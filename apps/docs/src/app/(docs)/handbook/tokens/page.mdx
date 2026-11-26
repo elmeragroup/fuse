@@ -1,5 +1,10 @@
 import { DocsPage, pageMetadata } from "../../../../components/docs-page";
-import { DensityMetricTable, DensityPartTable, OtherRoleTable } from "../../../../components/page-data";
+import {
+  DataEndpointTable,
+  DensityMetricTable,
+  DensityPartTable,
+  OtherRoleTable,
+} from "../../../../components/page-data";
 import { ColorTokenList } from "../../../../components/color-token-list";
 
 export const metadata = pageMetadata("/handbook/tokens");
@@ -27,6 +32,13 @@ To compare the brands' palettes, roles and contrast pairs side by side, open
 <h2 id="other-roles">Lengths and font weights</h2>
 
 <OtherRoleTable labelledBy="other-roles" />
+
+<h2 id="tokens-as-data">Tokens as data</h2>
+
+The same values are served as JSON, generated at docs build from the same composed themes that
+generate the stylesheet, so a tool or an agent can read a token's exact value instead of a swatch.
+
+<DataEndpointTable labelledBy="tokens-as-data" />
 
 <h2 id="what-a-component-reads">What a component reads</h2>
 

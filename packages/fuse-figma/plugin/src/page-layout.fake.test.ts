@@ -294,7 +294,7 @@ describe("the sections of each component page", () => {
   // Copied by hand from each docs page's `lede`. Select, File upload and Selection item hold inline
   // code, which the docs page shows as code and the kit shows without its backticks.
   it.each([
-    ["button", "Triggers an action."],
+    ["button", "Triggers an action. For an action that should take a second press, use ConfirmButton."],
     ["radio", "Radio controls, with a labeled group and a selectable card variant."],
     [
       "select",

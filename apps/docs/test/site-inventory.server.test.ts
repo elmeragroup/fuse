@@ -104,6 +104,21 @@ describe("llms.txt", () => {
       expect(text).toContain(`Markdown: ${component.markdownUrl}`);
     }
   });
+
+  it("indexes exactly the two theme data endpoints under Data", async () => {
+    // Oracle: the reviewed endpoint list, written here by hand rather than read from the list the
+    // index renders from. The endpoints' own payloads are covered by theme-catalog.server.test.ts.
+    const { text } = await fetchOk("/llms.txt");
+    const start = text.indexOf("## Data\n");
+    expect(start).toBeGreaterThan(-1);
+    const next = text.indexOf("\n## ", start + 1);
+    const data = text.slice(start, next === -1 ? undefined : next);
+    const rows = data.split("\n").filter((line) => line.startsWith("- "));
+    expect(rows.map((row) => /^- \[[^\]]+\]\(([^)]+)\): \S/u.exec(row)?.[1])).toEqual([
+      "/api/themes",
+      "/api/themes/figma",
+    ]);
+  });
 });
 
 describe("markdown endpoints", () => {
@@ -113,5 +128,17 @@ describe("markdown endpoints", () => {
     const markdown = await fetchText("/components/button.md");
     expect(markdown.startsWith("# ")).toBe(true);
     expect(markdown).toContain("## API reference");
+  });
+
+  it("advertises the markdown twin in the page head, so a reader of <head> alone finds it", async () => {
+    const html = await fetchText("/components/button");
+    const head = html.slice(html.indexOf("<head"), html.indexOf("</head>"));
+    expect(head).not.toBe("");
+    const link = (head.match(/<link [^>]*type="text\/markdown"[^>]*>/gu) ?? [])[0];
+    expect(link).toBeDefined();
+    expect(link).toContain('rel="alternate"');
+    // Next resolves the href against the site origin, so only its path is fixed.
+    const href = link?.match(/href="([^"]+)"/u)?.[1] ?? "";
+    expect(new URL(href, "https://fuse.invalid").pathname).toBe("/components/button.md");
   });
 });
