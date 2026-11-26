@@ -19,6 +19,7 @@ import type { StudioPage } from "../../src/studio/registration.ts";
 const GROUP_LABELS = {
   overview: "Overview",
   handbook: "Handbook",
+  patterns: "Patterns",
   blocks: "Blocks",
 } satisfies Record<StaticNavGroup, SearchGroup>;
 
@@ -74,6 +75,7 @@ export function buildSearchIndex(components: readonly DocsComponent[]): readonly
     pageEntry(HOME_PAGE, GROUP_LABELS.overview),
     ...staticPagesIn("overview").map((page) => pageEntry(page, GROUP_LABELS.overview)),
     ...staticPagesIn("handbook").map((page) => pageEntry(page, GROUP_LABELS.handbook)),
+    ...staticPagesIn("patterns").map((page) => pageEntry(page, GROUP_LABELS.patterns)),
     ...STUDIO_PAGES.map(studioEntry),
     ...components.map(componentEntry),
     ...staticPagesIn("blocks").map(blockEntry),

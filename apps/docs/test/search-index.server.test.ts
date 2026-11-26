@@ -24,7 +24,9 @@ describe("search index", () => {
 
   it("carries a group, a description and match keywords on every entry", () => {
     for (const entry of SEARCH_ENTRIES) {
-      expect(["Overview", "Handbook", "Studio", "Components", "Blocks"], entry.href).toContain(entry.group);
+      expect(["Overview", "Handbook", "Patterns", "Studio", "Components", "Blocks"], entry.href).toContain(
+        entry.group
+      );
       expect(entry.title, entry.href).not.toBe("");
       expect(entry.description, entry.href).not.toBe("");
       expect(entry.keywords.length, entry.href).toBeGreaterThan(0);
