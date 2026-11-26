@@ -47,6 +47,7 @@ export function renderLlmsTxt(
     "",
     ...section("Overview", [authoredRow(HOME_PAGE), ...staticPagesIn("overview").map(authoredRow)]),
     ...section("Handbook", staticPagesIn("handbook").map(authoredRow)),
+    ...section("Patterns", staticPagesIn("patterns").map(authoredRow)),
     ...section(
       "Studio",
       STUDIO_PAGES.map((page) => authoredRow({ ...page, label: page.title }))

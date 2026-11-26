@@ -8,7 +8,7 @@ import { COMPONENTS_PREFIX } from "./pages";
 /** Flat alphabetical list of every published component page, charts included. */
 export const COMPONENT_NAV: readonly NavItem[] = navItems(COMPONENT_OUTLINES, () => true);
 
-/** The complete five-group SideNav inventory, as `navGroups` builds it from the generated outlines. */
+/** The complete six-group SideNav inventory, as `navGroups` builds it from the generated outlines. */
 export const NAV_GROUPS: readonly NavGroup[] = navGroups(COMPONENT_OUTLINES);
 
 /** The outline of the component page a pathname serves, or `undefined` off the component pages. */
