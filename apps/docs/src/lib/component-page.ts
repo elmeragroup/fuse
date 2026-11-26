@@ -37,14 +37,17 @@ export function requireComponent(slug: string): ComponentPageEntry {
 }
 
 /**
- * Page metadata from the generated manifest: the slug-derived title, the lede, and a card that
- * points at the component's OG card.
+ * Page metadata from the generated manifest: the slug-derived title, the lede, a card that
+ * points at the component's OG card, and the markdown endpoint as a `text/markdown` alternate.
+ * The alternate is how a crawler or agent that reads only `<head>` finds the page's API as
+ * text; the visible View as Markdown link serves people.
  */
 export function componentMetadata(slug: string): Metadata {
   const component = requireComponent(slug);
   return {
     title: component.title,
     description: component.lede,
+    alternates: { types: { "text/markdown": component.markdownUrl } },
     ...ogMetadata({
       image: ogComponentPath(component.slug),
       alt: `Fuse: ${component.title}`,
