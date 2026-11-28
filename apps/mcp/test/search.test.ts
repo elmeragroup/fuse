@@ -122,6 +122,66 @@ describe("search", () => {
     });
   });
 
+  it.each([
+    { query: "frosted tooltip", href: "/chart#frosted-tooltip" },
+    { query: "inline text", href: "/span#part-1" },
+  ])("ranks a title with a heading or description that holds all of $query first", ({ query, href }) => {
+    // Tooltip's title holds one word. Chart's demo heading and Text Field's holds the rest, and
+    // Span's description holds the whole query.
+    const tooltip: CatalogDocument = { ...page("/tooltip", "A tooltip shows a label."), title: "Tooltip" };
+    const chart: CatalogDocument = {
+      ...page("/chart", "Plots data."),
+      title: "Chart",
+      sections: [
+        { id: "overview", depth: 2, markdown: "# Chart\n\nPlots data." },
+        { id: "frosted-tooltip", depth: 2, markdown: "## Frosted tooltip\n\nBlurs what is behind it." },
+      ],
+    };
+    const span: CatalogDocument = {
+      ...page("/span", "Wraps a run."),
+      title: "Span",
+      description: "Inline text.",
+    };
+    const textField: CatalogDocument = {
+      ...page("/text-field", "Takes a value."),
+      title: "Text Field",
+      sections: [
+        { id: "overview", depth: 2, markdown: "# Text Field\n\nTakes a value." },
+        { id: "inline", depth: 2, markdown: "## Inline\n\nSits in a sentence." },
+      ],
+    };
+    const pages = buildIndex([tooltip, chart, textField, span]);
+    expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
+  });
+
+  it("lands a part a page re-exports on the API section of the page that documents it", () => {
+    // Area Chart lists its parts but documents none. Chart documents both, and Clock documents
+    // only a marker, so Chart alone owns them.
+    const chart: CatalogDocument = {
+      ...page("/chart", "Plots data."),
+      title: "Chart",
+      sections: [
+        { id: "overview", depth: 2, markdown: "# Chart\n\nPlots data." },
+        { id: "api-chart-marker", depth: 3, markdown: "### Chart.Marker\n\nDraws a mark at a point." },
+        { id: "api-chart-line", depth: 3, markdown: "### Chart.Line\n\nDraws a series." },
+      ],
+    };
+    const clock: CatalogDocument = {
+      ...page("/clock", "Plots a day."),
+      title: "Clock",
+      sections: [{ id: "api-clock-marker", depth: 3, markdown: "### Clock.Marker\n\nMarks an hour." }],
+    };
+    const areaChart: CatalogDocument = {
+      ...page("/area-chart", "Fills under a series."),
+      title: "Area Chart",
+      keywords: ["AreaChart.Marker", "AreaChart.Line"],
+    };
+    const pages = buildIndex([areaChart, clock, chart]);
+    expect(search(pages, "AreaChart.Marker", 1).hits.map((hit) => hit.href)).toEqual([
+      "/chart#api-chart-marker",
+    ]);
+  });
+
   it("cuts an excerpt to 300 characters around the word that matched", () => {
     const long: CatalogDocument = {
       href: "/long",

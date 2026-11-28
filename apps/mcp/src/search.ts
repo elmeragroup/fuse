@@ -193,6 +193,11 @@ export type SearchIndex = {
   readonly sectionCount: number;
   /** The mean length in terms of a section's prose, for BM25's length normalization. */
   readonly averageProseLength: number;
+  /**
+   * The documented part each undocumented dotted keyword names, both lowercased, such as
+   * `chart.marker` for `areachart.marker`. See {@link partAliasesOf}.
+   */
+  readonly partAliases: ReadonlyMap<string, string>;
 };
 
 /** The heading text of a section, which is its first line without the leading hashes. */
@@ -247,6 +252,49 @@ function splitText(markdown: string) {
     }
   }
   return { prose: flatten(prose), code: flatten(code) };
+}
+
+/** The part of a dotted name after its namespace, such as `marker` in `areachart.marker`. */
+function memberOf(partName: string): string {
+  return partName.slice(partName.indexOf(".") + 1);
+}
+
+/** The API parts a document's sections document, lowercased. */
+function partsOf(entry: IndexedDocument): readonly string[] {
+  return entry.sections.flatMap((section) => (section.partName === undefined ? [] : [section.partName]));
+}
+
+/**
+ * Maps each dotted keyword that no API section documents to the part it re-exports. Area Chart
+ * lists `AreaChart.Marker` among its keywords, but its API reference only says that `AreaChart` is
+ * `Chart` under another name, so the part's props are in Chart's `Chart.Marker` section. The owner
+ * is the one other page that documents a part for every member the keywords name, as the docs
+ * generator decides that one page repeats another. A page with no such owner, or with more than
+ * one, maps nothing.
+ */
+function partAliasesOf(documents: readonly IndexedDocument[]): ReadonlyMap<string, string> {
+  const documented = new Set(documents.flatMap(partsOf));
+  const aliases = new Map<string, string>();
+  for (const entry of documents) {
+    const undocumented = entry.document.keywords
+      .filter((keyword) => keyword.includes("."))
+      .map((keyword) => keyword.toLowerCase())
+      .filter((keyword) => !documented.has(keyword));
+    if (undocumented.length === 0) continue;
+    const owners = documents.flatMap((other) => {
+      if (other === entry) return [];
+      const byMember = new Map(partsOf(other).map((part) => [memberOf(part), part]));
+      const parts = undocumented.flatMap((keyword) => {
+        const part = byMember.get(memberOf(keyword));
+        return part === undefined ? [] : [[keyword, part] as const];
+      });
+      return parts.length === undocumented.length ? [parts] : [];
+    });
+    const [owner, ...others] = owners;
+    if (owner === undefined || others.length > 0) continue;
+    for (const [keyword, part] of owner) aliases.set(keyword, part);
+  }
+  return aliases;
 }
 
 function fieldOf(text: string): Field {
@@ -317,6 +365,7 @@ export function buildIndex(documents: readonly CatalogDocument[]): SearchIndex {
     documentFrequency,
     sectionCount,
     averageProseLength: sectionCount === 0 ? 0 : proseTotal / sectionCount,
+    partAliases: partAliasesOf(indexed),
   };
 }
 
@@ -348,6 +397,8 @@ type Query = {
   /** The words written as identifiers, with a dot or an inner capital, such as `onValueChange`. */
   readonly identifiers: readonly {
     readonly lower: string;
+    /** The API part the identifier names: {@link lower}, or the part a re-export repeats. */
+    readonly part: string;
     readonly terms: readonly string[];
     /** The identifier whole, case aside, so `onOpenChange` does not match inside `onOpenChangeComplete`. */
     readonly whole: RegExp;
@@ -400,21 +451,36 @@ function scoreDocument(index: SearchIndex, entry: IndexedDocument, query: readon
 /**
  * Whether a query word names an API part, such as `Select.Root` or `AspectRatio`. A plain word,
  * such as `button`, names a page through its title instead, so it counts only when written as an
- * identifier, with a dot or an inner capital.
+ * identifier, with a dot or an inner capital. A re-export names the part it repeats, so
+ * `AreaChart.Marker` names `Chart.Marker`.
  */
 function namesPart(section: IndexedSection, query: Query): boolean {
-  return query.identifiers.some((identifier) => identifier.lower === section.partName);
+  return query.identifiers.some((identifier) => identifier.part === section.partName);
 }
 
 /**
- * How many of the query's identifiers a field holds whole and as written, case aside. An
- * identifier whose terms the field lacks cannot occur in it, so only fields that hold them all are
- * searched.
+ * Whether a section's heading holds every query term that the page's title leaves, as "Frosted
+ * tooltip" names Chart's demo of that name. A heading names what its section is about, so this
+ * outranks a page whose title or description holds only some of the terms. Holding every term
+ * anywhere in the section's prose is weaker evidence: a long API table holds "show", "loading",
+ * "state" and "button" without being about a button's loading state.
  */
-function literalsIn(field: Field, query: Query): number {
+function headsQuery(section: IndexedSection, rest: readonly string[]): boolean {
+  return rest.every((term) => section.headingTerms.has(term));
+}
+
+/**
+ * How many of the query's identifiers a section's heading or prose holds whole and as written,
+ * case aside. An identifier whose terms the prose lacks cannot occur in it, so only prose that
+ * holds them all is searched. The heading counts, so `TanStack Start` lands on the section of that
+ * name rather than on one whose prose mentions TanStack.
+ */
+function literalsIn(section: IndexedSection, query: Query): number {
+  const { prose } = section;
   return query.identifiers.filter(
     (identifier) =>
-      identifier.terms.every((term) => field.counts.has(term)) && identifier.whole.test(field.text)
+      identifier.whole.test(section.heading) ||
+      (identifier.terms.every((term) => prose.counts.has(term)) && identifier.whole.test(prose.text))
   ).length;
 }
 
@@ -422,19 +488,26 @@ function literalsIn(field: Field, query: Query): number {
 type SectionCandidate = {
   readonly section: IndexedSection;
   readonly namedPart: boolean;
-  /** How many of the query's identifiers, such as `onValueChange`, the prose holds as written. */
+  /**
+   * How many of the query's identifiers, such as `onValueChange`, the heading or prose holds as
+   * written.
+   */
   readonly literals: number;
+  /** Whether the heading holds every query term that the page's title leaves. */
+  readonly headed: boolean;
   readonly prose: number;
 };
 
 /**
  * How a page's sections compare, first rank first. A section the query names as an API part wins,
- * then the prose that holds the query's identifiers as written, then the stronger match in heading
- * and prose. Equal sections keep page order.
+ * then the heading or prose that holds the query's identifiers as written, then the heading that
+ * holds every query term the title leaves, then the stronger match in heading and prose. Equal
+ * sections keep page order.
  */
 const SECTION_RANKS: readonly ((candidate: SectionCandidate) => number)[] = [
   (candidate) => (candidate.namedPart ? 1 : 0),
   (candidate) => candidate.literals,
+  (candidate) => (candidate.headed ? 1 : 0),
   (candidate) => candidate.prose,
 ];
 
@@ -448,8 +521,17 @@ type PageCandidate = {
   readonly namedPart: boolean;
   /** Whether the query's terms are exactly the page's title, such as `Line chart`. */
   readonly namedTitle: boolean;
-  /** How many of the query's identifiers, such as `ColorSchemeScript`, the section's prose holds as written. */
+  /**
+   * How many of the query's identifiers, such as `ColorSchemeScript`, the section's heading or prose
+   * holds as written.
+   */
   readonly literals: number;
+  /**
+   * Whether the page's title and description, or its title and its section's heading, hold every
+   * query term, as Span's description is "Inline text." and the theming handbook has a section
+   * named "TanStack Start".
+   */
+  readonly headed: boolean;
   /**
    * How many of the query's terms the page's title and description hold. Keywords do not count,
    * because most of them are demo titles, such as the charts' "Step before".
@@ -464,17 +546,20 @@ type PageCandidate = {
 /**
  * How pages compare, first rank first. A page with an API part the query names comes first, so
  * `Chart.Line` lands on the Chart part rather than on the Line chart page, then a page the query
- * names by its title, then
- * the page whose prose holds more of the query's identifiers as written, so an export's own section
- * outranks a page whose title shares its words. Then the page whose title and description hold more
- * of the query's terms, so a word in one demo heading cannot lift a page past one that is about the
- * query, and of those the page whose title holds more of them. Then the stronger match in titles,
- * keywords, headings and prose. The sort is stable, so equal pages keep catalog order.
+ * names by its title, then the page whose section holds more of the query's identifiers as
+ * written, so an export's own section outranks a page whose title shares its words. Then the page
+ * whose title with its description or with its section's heading holds every query term, so
+ * "Frosted tooltip" lands on Chart's demo of that name rather than on Tooltip. Then the page whose
+ * title and description hold more of the query's terms, so one word in a demo heading cannot lift
+ * a page past one that is about the query, and of those the page whose title holds more of them.
+ * Then the stronger match in titles, keywords, headings and prose. The sort is stable, so equal
+ * pages keep catalog order.
  */
 const PAGE_RANKS: readonly ((candidate: PageCandidate) => number)[] = [
   (candidate) => (candidate.namedPart ? 1 : 0),
   (candidate) => (candidate.namedTitle ? 1 : 0),
   (candidate) => candidate.literals,
+  (candidate) => (candidate.headed ? 1 : 0),
   (candidate) => candidate.coverage,
   (candidate) => candidate.titled,
   (candidate) => candidate.prose,
@@ -508,14 +593,17 @@ function bestSection(
   let best: SectionCandidate | undefined;
   for (const section of entry.sections) {
     if (query.wantsApi && !section.id.startsWith("api-")) continue;
+    const namedPart = namesPart(section, query);
+    const prose = headingScore(index, section, rest) + bodyScore(index, section.prose, rest);
+    const inCode = rest.some((term) => section.code.counts.has(term));
+    if (!namedPart && prose === 0 && !inCode) continue;
     const candidate = {
       section,
-      namedPart: namesPart(section, query),
-      literals: literalsIn(section.prose, query),
-      prose: headingScore(index, section, rest) + bodyScore(index, section.prose, rest),
+      namedPart,
+      literals: literalsIn(section, query),
+      headed: headsQuery(section, rest),
+      prose,
     };
-    const inCode = rest.some((term) => section.code.counts.has(term));
-    if (!candidate.namedPart && candidate.prose === 0 && !inCode) continue;
     if (best === undefined || compareSections(candidate, best) < 0) best = candidate;
   }
   return best;
@@ -551,13 +639,17 @@ function rankPage(index: SearchIndex, entry: IndexedDocument, query: Query): Pag
   const fallback = query.wantsApi
     ? entry.sections.find((section) => section.id === API_REFERENCE_ID)
     : undefined;
+  const section = found?.section ?? fallback ?? entry.sections[0];
   return {
     entry,
-    section: found?.section ?? fallback ?? entry.sections[0],
+    section,
     rest,
     namedPart,
     namedTitle: namesTitle,
     literals: found?.literals ?? 0,
+    headed:
+      query.terms.every((term) => entry.titleTerms.has(term) || entry.descriptionTerms.has(term)) ||
+      (section !== undefined && headsQuery(section, rest)),
     coverage,
     titled: query.terms.length - rest.length,
     prose: proseRaw * share,
@@ -720,10 +812,9 @@ function stretchesOf(text: string): readonly Stretch[] {
 /**
  * A query's words as written, each with the terms it adds, for the `missing` list alone. A phrase
  * an alias rewrites is one word. This is a second reading of the query: the ranking reads it
- * through {@link withAliases} and {@link trimWord}, pinned to that behavior until #1183 settles
- * any change to the ranking. A word keeps only the terms the ranking searched for, so `missing`
- * never names a word for a term nothing looked up. A word left with no terms drops out, and of
- * the words that add the same terms, the first written stays.
+ * through {@link withAliases} and {@link trimWord}. A word keeps only the terms the ranking
+ * searched for, so `missing` never names a word for a term nothing looked up. A word left with no
+ * terms drops out, and of the words that add the same terms, the first written stays.
  */
 function writtenWords(text: string, searched: ReadonlySet<string>): readonly WrittenWord[] {
   const words = stretchesOf(text).flatMap((stretch) =>
@@ -742,8 +833,8 @@ function writtenWords(text: string, searched: ReadonlySet<string>): readonly Wri
   return [...byTerms.values()];
 }
 
-/** Reads a query's terms, its API words and its words as written. */
-function readQuery(text: string): Query {
+/** Reads a query's terms, its API words, its words as written and the parts its identifiers name. */
+function readQuery(text: string, partAliases: ReadonlyMap<string, string>): Query {
   const written = [...new Set(text.split(/\s+/u).map(trimWord))].filter(
     (word) => word.length > 0 && terms(word).some((term) => !API_WORDS.has(term))
   );
@@ -761,7 +852,7 @@ function readQuery(text: string): Query {
       .map((word) => {
         const lower = word.toLowerCase();
         const whole = new RegExp(`(?<![a-z0-9])${RegExp.escape(lower)}(?![a-z0-9])`, "iu");
-        return { lower, terms: terms(word), whole };
+        return { lower, part: partAliases.get(lower) ?? lower, terms: terms(word), whole };
       }),
   };
 }
@@ -777,7 +868,7 @@ function readQuery(text: string): Query {
  *   has no terms or nothing matches.
  */
 export function search(index: SearchIndex, query: string, limit: number): Results {
-  const parsed = readQuery(query);
+  const parsed = readQuery(query, index.partAliases);
   if (parsed.terms.length === 0) return { hits: [], anyPageHoldsAll: false };
   const ranked: PageCandidate[] = [];
   const named = [...new Set(parsed.written.flatMap((word) => word.terms))];
