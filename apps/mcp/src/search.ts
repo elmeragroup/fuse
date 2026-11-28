@@ -171,6 +171,8 @@ type IndexedSection = {
 type IndexedDocument = {
   readonly document: CatalogDocument;
   readonly titleTerms: ReadonlySet<string>;
+  /** The title lowercased without spaces, so `Button group` reads as the identifier `ButtonGroup`. */
+  readonly titleName: string;
   readonly keywordTerms: ReadonlySet<string>;
   readonly descriptionTerms: ReadonlySet<string>;
   /**
@@ -268,9 +270,8 @@ function partsOf(entry: IndexedDocument): readonly string[] {
  * Maps each dotted keyword that no API section documents to the part it re-exports. Area Chart
  * lists `AreaChart.Marker` among its keywords, but its API reference only says that `AreaChart` is
  * `Chart` under another name, so the part's props are in Chart's `Chart.Marker` section. The owner
- * is the one other page that documents a part for every member the keywords name, as the docs
- * generator decides that one page repeats another. A page with no such owner, or with more than
- * one, maps nothing.
+ * is the one other page that documents a part for every member the keywords name, by the part's
+ * name after its namespace. A page with no such owner, or with more than one, maps nothing.
  */
 function partAliasesOf(documents: readonly IndexedDocument[]): ReadonlyMap<string, string> {
   const documented = new Set(documents.flatMap(partsOf));
@@ -357,7 +358,16 @@ export function buildIndex(documents: readonly CatalogDocument[]): SearchIndex {
         ...section.code.counts.keys(),
       ]),
     ]);
-    return { document, titleTerms, keywordTerms, descriptionTerms, ownTerms, allTerms, sections };
+    return {
+      document,
+      titleTerms,
+      titleName: document.title.replace(/\s+/gu, "").toLowerCase(),
+      keywordTerms,
+      descriptionTerms,
+      ownTerms,
+      allTerms,
+      sections,
+    };
   });
   return {
     documents: indexed,
@@ -397,11 +407,17 @@ type Query = {
   /** The words written as identifiers, with a dot or an inner capital, such as `onValueChange`. */
   readonly identifiers: readonly {
     readonly lower: string;
-    /** The API part the identifier names: {@link lower}, or the part a re-export repeats. */
+    /**
+     * The API part the identifier names: {@link lower}, or the part a re-export repeats when the
+     * re-export is the query's only word. With other words, as in `BarChart.Marker heat pump
+     * output`, the re-exporting page's own section can hold them all, and the part's cannot.
+     */
     readonly part: string;
     readonly terms: readonly string[];
     /** The identifier whole, case aside, so `onOpenChange` does not match inside `onOpenChangeComplete`. */
     readonly whole: RegExp;
+    /** {@link whole}, but not as the namespace before a dot, for headings. */
+    readonly inHeading: RegExp;
   }[];
 };
 
@@ -451,8 +467,8 @@ function scoreDocument(index: SearchIndex, entry: IndexedDocument, query: readon
 /**
  * Whether a query word names an API part, such as `Select.Root` or `AspectRatio`. A plain word,
  * such as `button`, names a page through its title instead, so it counts only when written as an
- * identifier, with a dot or an inner capital. A re-export names the part it repeats, so
- * `AreaChart.Marker` names `Chart.Marker`.
+ * identifier, with a dot or an inner capital. A re-export written alone names the part it
+ * repeats, so `AreaChart.Marker` names `Chart.Marker`.
  */
 function namesPart(section: IndexedSection, query: Query): boolean {
   return query.identifiers.some((identifier) => identifier.part === section.partName);
@@ -470,16 +486,20 @@ function headsQuery(section: IndexedSection, rest: readonly string[]): boolean {
 }
 
 /**
- * How many of the query's identifiers a section's heading or prose holds whole and as written,
- * case aside. An identifier whose terms the prose lacks cannot occur in it, so only prose that
- * holds them all is searched. The heading counts, so `TanStack Start` lands on the section of that
- * name rather than on one whose prose mentions TanStack.
+ * How many of the query's identifiers a section holds whole and as written, case aside. The page's
+ * title holds the identifier it spells, so `ButtonGroup vertical` credits every Button group
+ * section and the heading "Vertical" picks among them, rather than an API section whose prose
+ * names `ButtonGroup`. A heading holds an identifier unless it only opens a part's name, so
+ * `TanStack Start` lands on the section of that name and `ButtonGroup.Separator` holds no
+ * `ButtonGroup`. An identifier whose terms the prose lacks cannot occur in it, so only prose that
+ * holds them all is searched.
  */
-function literalsIn(section: IndexedSection, query: Query): number {
+function literalsIn(entry: IndexedDocument, section: IndexedSection, query: Query): number {
   const { prose } = section;
   return query.identifiers.filter(
     (identifier) =>
-      identifier.whole.test(section.heading) ||
+      identifier.lower === entry.titleName ||
+      identifier.inHeading.test(section.heading) ||
       (identifier.terms.every((term) => prose.counts.has(term)) && identifier.whole.test(prose.text))
   ).length;
 }
@@ -600,7 +620,7 @@ function bestSection(
     const candidate = {
       section,
       namedPart,
-      literals: literalsIn(section, query),
+      literals: literalsIn(entry, section, query),
       headed: headsQuery(section, rest),
       prose,
     };
@@ -852,7 +872,9 @@ function readQuery(text: string, partAliases: ReadonlyMap<string, string>): Quer
       .map((word) => {
         const lower = word.toLowerCase();
         const whole = new RegExp(`(?<![a-z0-9])${RegExp.escape(lower)}(?![a-z0-9])`, "iu");
-        return { lower, part: partAliases.get(lower) ?? lower, terms: terms(word), whole };
+        const part = written.length === 1 ? (partAliases.get(lower) ?? lower) : lower;
+        const inHeading = new RegExp(`${whole.source}(?!\\.)`, "iu");
+        return { lower, part, terms: terms(word), whole, inHeading };
       }),
   };
 }

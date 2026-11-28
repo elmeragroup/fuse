@@ -154,9 +154,12 @@ describe("search", () => {
     expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
   });
 
-  it("lands a part a page re-exports on the API section of the page that documents it", () => {
+  it.each([
+    { query: "AreaChart.Marker", href: "/chart#api-chart-marker" },
+    { query: "AreaChart.Marker stacked", href: "/area-chart#stacked" },
+  ])("lands the re-exported part in $query on the section that holds the query", ({ query, href }) => {
     // Area Chart lists its parts but documents none. Chart documents both, and Clock documents
-    // only a marker, so Chart alone owns them.
+    // only a marker, so Chart alone owns them. Only Area Chart's demo holds "stacked".
     const chart: CatalogDocument = {
       ...page("/chart", "Plots data."),
       title: "Chart",
@@ -175,10 +178,31 @@ describe("search", () => {
       ...page("/area-chart", "Fills under a series."),
       title: "Area Chart",
       keywords: ["AreaChart.Marker", "AreaChart.Line"],
+      sections: [
+        { id: "overview", depth: 2, markdown: "# Area Chart\n\nFills under a series." },
+        { id: "stacked", depth: 2, markdown: "## Stacked\n\nPuts one series on another, with a marker." },
+      ],
     };
     const pages = buildIndex([areaChart, clock, chart]);
-    expect(search(pages, "AreaChart.Marker", 1).hits.map((hit) => hit.href)).toEqual([
-      "/chart#api-chart-marker",
+    expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
+  });
+
+  it("reads a page's name written as an identifier as its title, so the topic picks the section", () => {
+    const buttonGroup: CatalogDocument = {
+      ...page("/button-group", "Groups buttons."),
+      title: "Button Group",
+      sections: [
+        { id: "overview", depth: 2, markdown: "# Button Group\n\nGroups buttons." },
+        { id: "vertical", depth: 2, markdown: "## Vertical\n\nStacks the buttons in a column." },
+        {
+          id: "api-buttongroup-root",
+          depth: 3,
+          markdown: "### ButtonGroup.Root\n\n`ButtonGroup` lays buttons out horizontal or vertical.",
+        },
+      ],
+    };
+    expect(search(buildIndex([buttonGroup]), "ButtonGroup vertical", 1).hits.map((hit) => hit.href)).toEqual([
+      "/button-group#vertical",
     ]);
   });
 
