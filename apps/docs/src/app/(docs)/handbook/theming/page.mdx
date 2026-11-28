@@ -581,8 +581,8 @@ export default defineConfig({ plugins: [react(), fuseFirstPaint()] });
 
 Vite's default config loader runs this config. It leaves packages in `node_modules` out of the config
 bundle, so the bootstrap's source reaches the HTML as Fuse publishes it. The build puts the stylesheet
-link after the bootstrap. That order does not cause a flash: a stylesheet in `<head>` blocks first paint
-wherever it sits, and the bootstrap reads no style.
+link after the bootstrap. That order does not cause a flash, because a stylesheet in `<head>` blocks
+first paint wherever it sits and the bootstrap reads no style.
 
 The app entry, `src/main.tsx`, imports the stylesheets and wraps the app in one `ThemeProvider` that
 reads the same module. Leave the provider's `injectColorSchemeScript` at its default, `false`, because
@@ -601,7 +601,12 @@ import "./index.css";
 import App from "./App.tsx";
 import { colorScheme, theme } from "./theme.ts";
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (root === null) {
+  throw new Error("index.html needs an element with the id root");
+}
+
+createRoot(root).render(
   <StrictMode>
     <ThemeProvider theme={theme} {...colorScheme}>
       <App />
