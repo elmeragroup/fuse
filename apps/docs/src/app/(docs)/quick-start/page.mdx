@@ -78,17 +78,22 @@ entry.
 Fuse's type declarations, the root entry's included, name the global `Temporal` types, which come from
 TypeScript's own lib rather than from the polyfill. Type-check with TypeScript 6.0 or later and a `lib`
 that includes `esnext` or `esnext.temporal`. A tsconfig without `lib` takes it from `target`, so
-`"target": "esnext"` also works. TypeScript 5.9 and older have no Temporal lib. The tsconfig that
-`create-next-app` writes lists `esnext` already. The one in Vite's `react-ts` template lists `ES2023`,
-so add `"ESNext"` to `lib` in its `tsconfig.app.json`.
+`"target": "esnext"` also works. TypeScript 5.9 and older have no Temporal lib. An app needs both
+once it renders a date component, because its own code builds the Temporal values. An app that
+type-checks with `skipLibCheck` off needs both as soon as it imports the root `@elmeragroup/fuse`
+entry. A per-component entry such as `@elmeragroup/fuse/button` names no Temporal type.
 
-`skipLibCheck` does not replace the `lib`. Without the Temporal lib, `skipLibCheck` decides which
-failure you get:
+- A new `create-next-app` project lists `esnext` in `lib` and may install TypeScript 5. Upgrade
+  `typescript` to 6.0 or later.
+- Vite's `react-ts` template lists `ES2023`. Add `"ESNext"` to `lib` in its `tsconfig.app.json`.
 
-- With `skipLibCheck` off, Fuse's declarations report `Cannot find namespace 'Temporal'`.
-- With `skipLibCheck` on, the compiler hides those errors and types the date props `any`. ISO text then
-  type-checks and throws a `TypeError` when the component renders. The app's own code reports
-  `Cannot find name 'Temporal'` where it builds a value.
+`skipLibCheck` does not replace the `lib`. Without the Temporal lib:
+
+- ISO text type-checks as a date value and as a range's `start` or `end`, then throws a `TypeError`
+  when the component renders.
+- The app's own code reports `Cannot find name 'Temporal'` where it builds a value.
+- With `skipLibCheck` off, Fuse's declarations also report `Cannot find namespace 'Temporal'`. With it
+  on, the compiler hides those errors.
 
 The date components' date props (`value`, `defaultValue`, `minValue`, `maxValue` and a range's `start`
 and `end`) take Temporal objects, never ISO text, so a value is built in a client component. React
@@ -177,7 +182,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 The app's global stylesheet paints the canvas. With Tailwind it is the stylesheet from
 [Install](/quick-start#install), with the rule after the imports. Without Tailwind it is the app's own
-stylesheet, imported after Fuse's two.
+stylesheet, imported after Fuse's two. Write the rule once: the `src/index.css` rule in
+[Vite and client-rendered apps](/handbook/theming#vite) is this same rule.
+
+A new project's stylesheet usually paints the page already, and those rules win over the theme.
+Delete them before you add the rule:
+
+- `create-next-app` declares `--background` and `--foreground` on `:root`, once for light and once
+  under `prefers-color-scheme: dark`. Both are names of Fuse role tokens, so the page follows the
+  system's scheme whatever the theme resolves to. Delete both declarations in both places.
+- Vite's template sets `background`, `color` and `color-scheme` on `:root`, and that section says
+  what else it sets.
 
 {/* prettier-ignore */}
 ```css
