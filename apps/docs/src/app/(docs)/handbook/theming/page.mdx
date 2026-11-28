@@ -502,27 +502,152 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 <h2 id="vite">Vite and client-rendered apps</h2>
 
-Stamp brand and density into index.html at build time. Inject a raw classic script before the module
-entry through transformIndexHtml with order set to post. The apps/static-theme fixture demonstrates
-this adapter.
+A client-rendered app has no server to write `<html>`, so a Vite plugin writes the document attributes
+and the color scheme bootstrap into `index.html`. The files below give a Vite React app a correct first
+paint. They are checked against Vite 8 and its `react-ts` template.
 
-Vite's React template sets `--border` and `--accent` on `:root` in `src/index.css`, and both are names
-of Fuse role tokens. When that stylesheet loads after `themes.css`, its `:root` rule overrides both
-tokens in the neutral light theme, so delete those variables or rename them.
+The theme module, `src/theme.ts`, holds the document's theme, density and color scheme options. Both
+the Vite config and the app entry import it, so the document and the provider read one theme.
 
-1. Import documentAttributes and colorSchemeScriptSource in vite.config.ts, and pass the page's
-   density explicitly. Use the same document options as the React provider. Keep these calls out of
-   the client graph.
-2. Stamp the three brand attributes and data-density on html. Reject source HTML that already has them
-   so configuration cannot silently overwrite another owner.
-3. Put the generated classic bootstrap before the first module script. Hoist the generated stylesheet
-   links before it so background tokens exist before first paint. Keep the token-backed canvas rule in
-   the global stylesheet.
-4. Mount ThemeProvider with matching options, leaving injectColorSchemeScript at its default, false. A
-   bundling config loader can rewrite Function.prototype.toString and break the closed IIFE. The
-   fixture uses the native config loader with the built theme module.
-5. For route-specific forced first paint, use a separate HTML entry or a transform that resolves the
-   route and passes the same force to bootstrap and provider.
+{/* prettier-ignore */}
+```ts
+// src/theme.ts
+import type { ColorSchemeOptions, Density, ThemeInput } from "@elmeragroup/fuse/theme";
+
+export const theme = {
+  identity: "branded",
+  brand: "fkas",
+  segment: "private",
+} as const satisfies ThemeInput;
+
+export const density: Density = "comfortable";
+
+export const colorScheme = {
+  storageKey: "color-scheme",
+  defaultColorScheme: "system",
+  enableSystem: true,
+} as const satisfies ColorSchemeOptions;
+```
+
+`colorSchemeScriptSource(options)` returns the bootstrap as JavaScript source text. It takes the same
+color scheme options as `ThemeProvider`, and each is optional:
+
+- `storageKey`, the local storage key of the stored preference. The default is `"elmera-color-scheme"`.
+- `defaultColorScheme`, `"light"`, `"dark"` or `"system"`, used when nothing is stored. The default is
+  `"system"`.
+- `enableSystem`, whether `"system"` follows the `prefers-color-scheme` media query. The default is
+  `true`. When it is `false`, `"system"` resolves to light.
+- `forcedColorScheme`, a scheme that wins over the stored preference. It has no default.
+
+The Vite config, `vite.config.ts`, adds a plugin that stamps what `documentAttributes` returns on
+`<html>` and adds the bootstrap to `<head>`. `order: "pre"` runs the plugin before Vite adds the built
+module script and stylesheet link, so the bootstrap comes before both in the build. Without it, the
+bootstrap lands after the module script. The plugin throws when `index.html` already carries one of the
+attributes, because a browser keeps the first of two equal attributes and the hand-typed one would
+win. Leave them out of `index.html`.
+
+{/* prettier-ignore */}
+```ts
+// vite.config.ts
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import type { Plugin } from "vite";
+import { colorSchemeScriptSource, documentAttributes } from "@elmeragroup/fuse/theme";
+import { colorScheme, density, theme } from "./src/theme.ts";
+
+// One attribute of a start tag: its name, then an optional value, which may be quoted and hold ">".
+const ATTRIBUTE = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+const HTML_TAG = new RegExp(`<html((?:${ATTRIBUTE.source})*)\\s*>`, "i");
+
+function fuseFirstPaint(): Plugin {
+  return {
+    name: "fuse-first-paint",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        const attributes = Object.entries(documentAttributes({ theme, density }));
+        const tag = HTML_TAG.exec(html);
+        const own = tag?.[1] ?? "";
+        const names = new Set(Array.from(own.matchAll(ATTRIBUTE), (match) => match[1]?.toLowerCase()));
+        if (tag === null || attributes.some(([name]) => names.has(name))) {
+          throw new Error("index.html needs an <html> tag without Fuse's attributes");
+        }
+        const stamped = attributes.map(([name, value]) => ` ${name}="${value}"`).join("");
+        return {
+          html: html.replace(tag[0], () => `<html${own}${stamped}>`),
+          tags: [{ tag: "script", children: colorSchemeScriptSource(colorScheme), injectTo: "head" }],
+        };
+      },
+    },
+  };
+}
+
+export default defineConfig({ plugins: [react(), fuseFirstPaint()] });
+```
+
+Vite's default config loader runs this config. It leaves packages in `node_modules` out of the config
+bundle, so the bootstrap's source reaches the HTML as Fuse publishes it. The build puts the stylesheet
+link after the bootstrap. That order does not cause a flash, because a stylesheet in `<head>` blocks
+first paint wherever it sits and the bootstrap reads no style.
+
+The app entry, `src/main.tsx`, imports the stylesheets and wraps the app in one `ThemeProvider` that
+reads the same module. Leave the provider's `injectColorSchemeScript` at its default, `false`, because
+the plugin already wrote the bootstrap. A Tailwind v4 app leaves out the two Fuse stylesheet imports,
+because its `src/index.css` holds the imports the [Quick start](/quick-start#install) gives.
+
+{/* prettier-ignore */}
+```tsx
+// src/main.tsx
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { ThemeProvider } from "@elmeragroup/fuse/theme";
+import "@elmeragroup/fuse/styles.css";
+import "@elmeragroup/fuse/themes.css";
+import "./index.css";
+import App from "./App.tsx";
+import { colorScheme, theme } from "./theme.ts";
+
+const root = document.getElementById("root");
+if (root === null) {
+  throw new Error("index.html needs an element with the id root");
+}
+
+createRoot(root).render(
+  <StrictMode>
+    <ThemeProvider theme={theme} {...colorScheme}>
+      <App />
+    </ThemeProvider>
+  </StrictMode>
+);
+```
+
+The global stylesheet, `src/index.css`, paints the page with the theme's canvas. In a new app, replace
+the template's content with the rule below. In a Tailwind v4 app, keep the Quick start's imports at
+the top of the file and add the rule after them.
+
+Vite's template sets `--border` and `--accent` on `:root`, and both are names of Fuse role tokens.
+Because that stylesheet loads after `themes.css`, its `:root` rule overrides both tokens in the neutral
+light theme. The same rule sets `color-scheme`, `color` and `background`, which outrank the rule below
+and keep native controls in the system's scheme. If you keep the template's rules, delete those two
+variables or rename them, and delete the three declarations.
+
+{/* prettier-ignore */}
+```css
+/* src/index.css */
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+}
+```
+
+Check first paint in the build, with `vite build` and `vite preview`. In development, Vite adds its own
+module scripts ahead of the bootstrap and loads stylesheets through JavaScript, so the dev server shows
+a flash that the build does not.
+
+The plugin writes one bootstrap, so every route first-paints in the same scheme. A route that must
+first-paint in a forced scheme needs its own HTML entry, whose plugin passes `forcedColorScheme` to
+`colorSchemeScriptSource`, or a bootstrap that picks its options from `location.pathname`. Either way,
+the app entry passes the same `forcedColorScheme` to `ThemeProvider` on that route.
 
 <h2 id="own-tokens">Keeping your own tokens</h2>
 
