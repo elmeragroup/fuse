@@ -8,6 +8,7 @@ import { FormDemo } from "./demos/form-demo";
 import { FormServerErrors } from "./demos/form-server-errors";
 import { FormValidateOnChange } from "./demos/form-validate-on-change";
 import { FormValidateOnBlur } from "./demos/form-validate-on-blur";
+import { FormConfirmBeforeSubmit } from "./demos/form-confirm-before-submit";
 
 import { componentMetadata } from "../../../../lib/component-page";
 
@@ -58,6 +59,15 @@ When a schema decides validity and a change in one field can make another valid,
 
 <Demo slug="form" id="validate-on-blur" title="Validate on blur" level={3} file="form-validate-on-blur.tsx">
   <FormValidateOnBlur />
+</Demo>
+
+<Demo
+  slug="form"
+  id="confirm-before-submit"
+  title="Confirm before submit"
+  level={3}
+  file="form-confirm-before-submit.tsx">
+  <FormConfirmBeforeSubmit />
 </Demo>
 
 <ApiReference slug="form" />

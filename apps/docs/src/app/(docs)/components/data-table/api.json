@@ -762,13 +762,11 @@
         },
         {
           "name": "required",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "boolean | undefined",
           "shortType": null,
-          "defaultValue": "false",
-          "description": "Whether the user must tick the checkbox before submitting a form.",
+          "defaultValue": null,
+          "description": "Whether the user must check the box before the form submits. An unchecked submit shows the browser's message for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale, through a `Field.Error` in the checkbox's `Field.Root`. To word it, give that `Field.Error` `match=\"valueMissing\"` and the message as its children.",
           "required": false
         },
         {
@@ -946,13 +944,11 @@
         },
         {
           "name": "required",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "boolean | undefined",
           "shortType": null,
-          "defaultValue": "false",
-          "description": "Whether the user must tick the checkbox before submitting a form.",
+          "defaultValue": null,
+          "description": "Whether the user must check the box before the form submits. An unchecked submit shows the browser's message for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale, through a `Field.Error` in the checkbox's `Field.Root`. To word it, give that `Field.Error` `match=\"valueMissing\"` and the message as its children.",
           "required": false
         },
         {

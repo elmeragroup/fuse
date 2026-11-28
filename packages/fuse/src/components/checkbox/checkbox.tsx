@@ -20,6 +20,20 @@ import { checkboxVariants } from "./checkbox-variants";
 
 const slots = checkboxVariants();
 
+type CheckboxPrimitiveProps = ComponentProps<typeof CheckboxPrimitive.Root>;
+
+/** Props for `Checkbox`, Base UI's checkbox props. */
+type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
+  /**
+   * Whether the user must check the box before the form submits. An unchecked submit shows the
+   * browser's message for a missing value, such as Chromium's "Please check this box if you want
+   * to proceed.", in the browser's language rather than the `LocaleProvider` locale, through a
+   * `Field.Error` in the checkbox's `Field.Root`. To word it, give that `Field.Error`
+   * `match="valueMissing"` and the message as its children.
+   */
+  required?: CheckboxPrimitiveProps["required"];
+};
+
 /**
  * A 16px checkbox with no label, built on Base UI's checkbox, which owns the checked state. It
  * shows a `Minus` while indeterminate and a `Check` otherwise. Label it with `Field.Root` and
@@ -28,17 +42,14 @@ const slots = checkboxVariants();
  * including React's reset after a form action, keeps the shown state and the submitted value in
  * step. An uncontrolled checkbox does not return to `defaultChecked`.
  */
-export function Checkbox({
-  className,
-  inputRef,
-  ...props
-}: ComponentProps<typeof CheckboxPrimitive.Root>): ReactElement {
+export function Checkbox({ className, inputRef, required = false, ...props }: CheckboxProps): ReactElement {
   const syncedInputRef = useCheckedResetSync(inputRef);
   return (
     <CheckboxPrimitive.Root
       inputRef={syncedInputRef}
       data-slot="checkbox"
       className={mergeClassName(className, slots.root())}
+      required={required}
       {...definedProps(props)}
       data-skeleton-part={"checkbox" satisfies SkeletonPart}>
       <CheckboxPrimitive.Indicator

@@ -28,7 +28,14 @@ export type SelectFieldProps<Value = unknown> = {
   errorMessage?: ReactNode;
   /** Whether the field is invalid, with the invalid look. */
   isInvalid?: boolean;
-  /** Whether a selection is required, so the field blocks an empty submit with the required message. */
+  /**
+   * Whether a selection is required, so the field blocks an empty submit. An empty submit shows the
+   * browser's message for a missing value, such as Chromium's "Please fill out this field.", in the
+   * browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it
+   * is given, so it cannot replace only that message. To word it, compose `Field.Root`,
+   * the `Select` parts and a `Field.Error` with `match="valueMissing"` and the message as its
+   * children.
+   */
   isRequired?: boolean;
   /** Whether the field and the trigger are disabled. */
   isDisabled?: boolean;

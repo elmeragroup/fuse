@@ -38,7 +38,15 @@ export type TextFieldProps = {
   isDisabled?: boolean;
   /** Whether the field is marked invalid, with the invalid look. */
   isInvalid?: boolean;
-  /** Whether the input is required, so the browser's constraint check blocks an empty submit. */
+  /**
+   * Whether the input is required, so the browser's constraint check blocks an empty submit. An
+   * empty submit shows the browser's message for a missing value, such as Chromium's "Please fill
+   * out this field.", in the browser's language rather than the `LocaleProvider` locale.
+   * `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it,
+   * compose `Field.Root`, `Input` and a `Field.Error` with `match="valueMissing"` and the
+   * message as its children. Or leave this unset, pass `aria-required`, and return the message in
+   * `Form`'s `errors` when `onFormSubmit` gets an empty value.
+   */
   isRequired?: boolean;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */
   isPending?: boolean;

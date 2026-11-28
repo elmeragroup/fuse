@@ -129,7 +129,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the field needs a value. It reports an empty field missing, and a half-typed one incomplete.",
+          "description": "Whether the field needs a value. It reports an empty field missing, and a half-typed one incomplete. Its messages come from Fuse's dictionary in the `LocaleProvider` locale, such as \"Please fill out this field.\" in `en-US` and \"Fyll ut dette feltet.\" in `nb-NO`. To word them, pass `errorMessage`, which without `isInvalid` shows in their place once the field's own validation fails.",
           "required": false
         },
         {

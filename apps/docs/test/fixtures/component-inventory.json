@@ -855,7 +855,8 @@
       "form-demo.tsx",
       "form-server-errors.tsx",
       "form-validate-on-change.tsx",
-      "form-validate-on-blur.tsx"
+      "form-validate-on-blur.tsx",
+      "form-confirm-before-submit.tsx"
     ]
   },
   "frame": {
