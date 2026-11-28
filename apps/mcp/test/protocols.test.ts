@@ -241,6 +241,15 @@ describe("under the current setting", () => {
     }).pipe(Effect.scoped)
   );
 
+  it.effect("still refuses a browser page with 403 before it answers the protocol", () =>
+    Effect.gen(function* () {
+      const send = yield* serve({ _tag: "Current", legacyEndpoint });
+      const request = initialize("2025-06-18");
+      request.headers.set("origin", "https://example.com");
+      assert.strictEqual((yield* send(request)).status, 403);
+    }).pipe(Effect.scoped)
+  );
+
   it.effect("tells a client on an older protocol to upgrade when no legacy endpoint is set", () =>
     Effect.gen(function* () {
       const send = yield* serve({ _tag: "Current", legacyEndpoint: undefined });

@@ -223,7 +223,8 @@ const TransportLimits = HttpRouter.middleware(
           if (sessionId !== undefined && response.status === 204) sessions.forget(sessionId);
           return response;
         }
-        if (request.method !== "POST") return yield* httpEffect;
+        // Effect answers a request with an `Origin` header 403 before it reads the body.
+        if (request.method !== "POST" || request.headers.origin !== undefined) return yield* httpEffect;
         if (declaresOversizeBody(request.headers["content-length"])) return tooLarge;
         const read = yield* Effect.result(
           request.arrayBuffer.pipe(
