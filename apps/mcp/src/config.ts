@@ -5,7 +5,9 @@
 
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type * as TokenBucket from "./token-bucket.ts";
@@ -69,4 +71,63 @@ export class ServerConfig extends Context.Service<
    * `skills/` in the working directory.
    */
   static readonly layer = Layer.effect(ServerConfig, settings);
+}
+
+/**
+ * How long an older-protocol session may sit idle before it ends, and how many may be open at
+ * once. A session holds about 900 bytes of heap, Effect's record and the table's entry (10,000
+ * `initialize` calls on Node 24 grew the heap by 8.6 MB), so the default cap of 10,000 holds
+ * under 10 MB. One agent opens a session for each client it starts. The default idle time, an
+ * hour, outlasts the pauses between one agent's tool calls, and a client whose session ended
+ * starts another.
+ */
+export type SessionLimits = {
+  /** The idle time after which a session ends and its client gets 404. */
+  readonly idle: Duration.Duration;
+  /** The most sessions open at once. An `initialize` past it gets 503. */
+  readonly max: number;
+};
+
+/**
+ * Which MCP protocols the endpoint serves.
+ *
+ * - `Current` serves 2026-07-28 alone, which holds no session, so any replica answers any request.
+ *   A client on an older protocol gets an answer that names `legacyEndpoint` when it is set.
+ * - `Legacy` also serves 2025-11-25 and 2025-06-18 for the clients that stop there. Those keep a
+ *   session in the process, so the legacy app runs as one replica.
+ */
+export type ProtocolSetting =
+  | { readonly _tag: "Current"; readonly legacyEndpoint: URL | undefined }
+  | { readonly _tag: "Legacy"; readonly sessions: SessionLimits };
+
+/** The protocol setting, as `Config` reads it from the environment. */
+const protocolSetting = Config.Literals(["current", "legacy"], "FUSE_PROTOCOLS").pipe(
+  Config.withDefault("current"),
+  Config.flatMap((protocols): Config.Config<ProtocolSetting> =>
+    protocols === "current"
+      ? Config.URL("FUSE_LEGACY_ENDPOINT").pipe(
+          Config.option,
+          Config.map((endpoint) => ({ _tag: "Current", legacyEndpoint: Option.getOrUndefined(endpoint) }))
+        )
+      : Config.all({
+          idle: Config.Duration("FUSE_SESSION_IDLE").pipe(Config.withDefault(Duration.hours(1))),
+          max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(10_000)),
+        }).pipe(Config.map((sessions) => ({ _tag: "Legacy", sessions })))
+  )
+);
+
+/**
+ * The protocols the endpoint serves. It defaults to `Current` with no legacy endpoint, so a
+ * server built without it serves 2026-07-28 alone.
+ */
+export class Protocols extends Context.Reference<ProtocolSetting>("mcp/Protocols", {
+  defaultValue: () => ({ _tag: "Current", legacyEndpoint: undefined }),
+}) {
+  /**
+   * The setting from the environment. `FUSE_PROTOCOLS` is `current` (the default) or `legacy`.
+   * Under `current`, `FUSE_LEGACY_ENDPOINT` is the legacy app's URL. Under `legacy`,
+   * `FUSE_SESSION_IDLE` (a duration such as `30 minutes`, one hour by default) and
+   * `FUSE_MAX_SESSIONS` (10,000 by default) bound its sessions.
+   */
+  static readonly layer = Layer.effect(Protocols, protocolSetting);
 }

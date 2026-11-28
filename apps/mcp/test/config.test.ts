@@ -1,9 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 
-import { ServerConfig } from "../src/config.ts";
+import { Protocols, ServerConfig } from "../src/config.ts";
 
 // Unit under test: the settings layer, read from an environment. Oracle: the token bucket's
 // definition in token-bucket.ts. A call takes one whole token, so a burst that is not a positive
@@ -60,5 +62,47 @@ describe("ServerConfig", () => {
           assert.include(yield* usageLog({ FUSE_USAGE_LOG: other }), "FUSE_USAGE_LOG", other);
         }
       })
+  );
+});
+
+/** The protocol setting read from `env`, or the message startup fails with. */
+const protocolsFrom = (env: Record<string, string>) =>
+  Effect.service(Protocols).pipe(
+    Effect.provide(
+      Protocols.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))))
+    ),
+    Effect.mapError((error) => error.message),
+    Effect.result
+  );
+
+// Oracle: the variables `Protocols.layer` documents, which the deploy sets for each app.
+describe("Protocols", () => {
+  it.effect(
+    "reads the legacy setting with its session limits, and the current one with its legacy endpoint",
+    () =>
+      Effect.gen(function* () {
+        const legacy = yield* protocolsFrom({
+          FUSE_PROTOCOLS: "legacy",
+          FUSE_SESSION_IDLE: "30 minutes",
+          FUSE_MAX_SESSIONS: "50",
+        });
+        assert.deepStrictEqual(
+          legacy,
+          Result.succeed({ _tag: "Legacy", sessions: { idle: Duration.minutes(30), max: 50 } })
+        );
+        const current = yield* protocolsFrom({ FUSE_LEGACY_ENDPOINT: "https://mcp-legacy.example/mcp" });
+        assert.deepStrictEqual(
+          current,
+          Result.succeed({ _tag: "Current", legacyEndpoint: new URL("https://mcp-legacy.example/mcp") })
+        );
+      })
+  );
+
+  it.effect("fails startup on a protocol setting it does not know, naming it", () =>
+    Effect.gen(function* () {
+      const result = yield* protocolsFrom({ FUSE_PROTOCOLS: "2025-06-18" });
+      assert.strictEqual(result._tag, "Failure");
+      if (result._tag === "Failure") assert.include(result.failure, "FUSE_PROTOCOLS");
+    })
   );
 });
