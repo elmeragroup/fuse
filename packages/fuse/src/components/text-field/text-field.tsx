@@ -44,8 +44,8 @@ export type TextFieldProps = {
    * out this field.", in the browser's language rather than the `LocaleProvider` locale.
    * `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it,
    * compose `Field.Root`, `Input` and a `Field.Error` with `match="valueMissing"` and the
-   * message as its children. Or leave this unset, pass `aria-required`, and return the message in
-   * `Form`'s `errors` when `onFormSubmit` gets an empty value.
+   * message as its children. Or leave this unset, pass `aria-required`, and when `onFormSubmit`
+   * gets an empty value, pass a new `errors` object to `Form` with the message under this `name`.
    */
   isRequired?: boolean;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */

@@ -116,7 +116,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit. An empty submit shows the browser's message for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it, compose `Field.Root`, `Input` and a `Field.Error` with `match=\"valueMissing\"` and the message as its children. Or leave this unset, pass `aria-required`, and return the message in `Form`'s `errors` when `onFormSubmit` gets an empty value.",
+          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit. An empty submit shows the browser's message for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it, compose `Field.Root`, `Input` and a `Field.Error` with `match=\"valueMissing\"` and the message as its children. Or leave this unset, pass `aria-required`, and when `onFormSubmit` gets an empty value, pass a new `errors` object to `Form` with the message under this `name`.",
           "required": false
         },
         {

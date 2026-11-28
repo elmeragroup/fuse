@@ -28,6 +28,9 @@ export function FormConfirmBeforeSubmit() {
       await sendTransfer();
       setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
       setIsConfirming(false);
+    } catch {
+      // The dialog stays open, so the user can send again or cancel.
+      setStatus("The transfer failed. Nothing was sent.");
     } finally {
       // Clear it on a failure too, or the dialog cannot close.
       setIsSending(false);
