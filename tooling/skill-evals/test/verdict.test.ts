@@ -233,4 +233,16 @@ describe("decideVerdict", () => {
     }));
     expect(outcome(passes, "fuse-setup")).toBe("incomplete");
   });
+
+  it("gives no verdict when no agent ran, where both arms fail the untouched fixtures alike", () => {
+    const passes = run({ "trap-setup": EVEN, "trap-ui-a": EVEN, "trap-ui-b": EVEN, "trap-theming": EVEN }).map((pass) => ({
+      ...pass,
+      cells: pass.cells.map(({ agent: _agent, ...cell }) => ({ ...cell, checks: [{ passed: false }] })),
+    }));
+    expect(decideVerdict(PLAN, TASKS, passes).skills.map((skill) => skill.outcome)).toEqual([
+      "not run",
+      "not run",
+      "not run",
+    ]);
+  });
 });

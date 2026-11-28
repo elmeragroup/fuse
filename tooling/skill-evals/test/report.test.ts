@@ -80,4 +80,17 @@ describe("the pass's progress", () => {
       runs: ["| Runs | 2 counted (of 2) | 2 counted (of 2) |"],
     });
   });
+
+  it("counts a contaminated cell and its rerun as one cell, read from the rerun", () => {
+    const contaminated = { ...cell("with-skill", 1), outcome: { _tag: "set-apart" as const } };
+    const rerun = { ...cell("with-skill", 1), attempt: 1 };
+    const others = PLAN.filter((key) => !(key.arm === "with-skill" && key.repeat === 1)).map((key) =>
+      cell(key.arm, key.repeat)
+    );
+    expect(report([contaminated, rerun, ...others])).toEqual({
+      counts: { planned: 4, recorded: 4 },
+      progress: ["- 4 of 4 cells recorded. The pass is complete."],
+      runs: ["| Runs | 2 counted (of 2) | 2 counted (of 2) |"],
+    });
+  });
 });

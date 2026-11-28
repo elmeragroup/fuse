@@ -62,6 +62,11 @@ export type EvalOptions = {
   readonly freezeFile: string | undefined;
   /** The plan this pass runs part of, recorded for the verdict, or `undefined`. */
   readonly plan: RunPlan | undefined;
+  /**
+   * An earlier pass's folder whose fixture lockfiles this pass installs from, so a release in
+   * between cannot change what the fixtures install, or `undefined` to resolve them anew.
+   */
+  readonly lockfilesFrom: string | undefined;
 };
 
 /** The run cannot start: an option is out of range, a task is unknown or an input is missing. */
@@ -204,7 +209,8 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     tasks,
     path.join(packageRoot, "fixtures"),
     outDirectory,
-    environment
+    environment,
+    lockfilesOf(options.lockfilesFrom, tasks)
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
@@ -364,8 +370,17 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       message: `The records of ${lost.join(", ")} could not be written.`,
     });
   }
-  return { outDirectory, cells: yield* Ref.get(finished), tasks };
+  return { outDirectory, cells: yield* Ref.get(finished), tasks, freeze };
 });
+
+/** Each fixture's lockfile in an earlier pass's folder, or none without one. */
+function lockfilesOf(pass: string | undefined, tasks: readonly Task[]): ReadonlyMap<Task["fixture"], string> {
+  return new Map(
+    pass === undefined
+      ? []
+      : tasks.map((task) => [task.fixture, `${pass}/inputs/fixtures/${task.fixture}/pnpm-lock.yaml`] as const)
+  );
+}
 
 /** The freeze file disagrees with the pass, or it could not be read or written. */
 class FreezeMismatch extends Schema.TaggedError<FreezeMismatch>()("FreezeMismatch", {

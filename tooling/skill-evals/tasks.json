@@ -222,7 +222,7 @@
       "skill": "fuse-build-ui",
       "handsOverTo": [],
       "fixture": "vite-plain-fuse",
-      "prompt": "This Vite + React + TypeScript app already has the Fuse design system (@elmeragroup/fuse) installed and themed.\n\nBuild a 'Contact us' screen in src/App.tsx: a form with the fields Name, Email, Topic (a choice of Billing, Moving or Other) and Message (several lines of text), and a Send button. Each field shows an error message when it is left empty. Below the form, a 'How we use your data' button opens a dialog that explains it in a sentence or two. Lay the screen out as a centred column with space between the parts.",
+      "prompt": "This Vite + React + TypeScript app already has the Fuse design system (@elmeragroup/fuse) installed and themed.\n\nBuild a 'Contact us' screen in src/App.tsx: a form with fields labelled Name, Email, Topic (a dropdown with Billing, Moving and Other) and Message (several lines of text), and a Send button. Each field shows an error message when it is left empty. Below the form, a 'How we use your data' button opens a dialog that explains it in a sentence or two. Lay the screen out as a centred column with space between the parts.",
       "document": {
         "identity": "branded",
         "brand": "fkas",
@@ -246,7 +246,7 @@
               "name": "Email"
             },
             {
-              "roles": ["combobox", "radiogroup", "listbox"],
+              "roles": ["combobox"],
               "name": "Topic"
             },
             {

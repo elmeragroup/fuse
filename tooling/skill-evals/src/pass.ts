@@ -103,6 +103,8 @@ const INSTALL_TIMEOUT = Duration.minutes(5);
  * @param fixturesDirectory - `tooling/skill-evals/fixtures`.
  * @param runDirectory - The run's folder.
  * @param env - The environment the installs and checks start with.
+ * @param lockfiles - Each fixture's lockfile from an earlier pass, which the install keeps instead
+ *   of resolving the fixture again, or an empty map to resolve every fixture.
  * @returns The frozen fixtures, each task's untouched checks, each lockfile's digest and the Fuse
  *   version each fixture installs, `none` when it installs none.
  */
@@ -110,7 +112,8 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
   tasks: readonly Task[],
   fixturesDirectory: string,
   runDirectory: string,
-  env: Environment
+  env: Environment,
+  lockfiles: ReadonlyMap<FixtureName, string>
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -129,9 +132,13 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
         const app = path.join(root, "app");
         const directory = path.join(fixturesDirectory, name);
         yield* fs.copy(directory, app).pipe(Effect.mapError(failed));
+        const earlier = lockfiles.get(name);
+        if (earlier !== undefined) {
+          yield* fs.copyFile(earlier, path.join(app, "pnpm-lock.yaml")).pipe(Effect.mapError(failed));
+        }
         const install = yield* runCommand({
           executable: "pnpm",
-          args: ["install"],
+          args: earlier === undefined ? ["install"] : ["install", "--frozen-lockfile"],
           cwd: app,
           env,
           timeout: INSTALL_TIMEOUT,

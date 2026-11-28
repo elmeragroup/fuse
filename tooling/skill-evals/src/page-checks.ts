@@ -177,6 +177,8 @@ const runs = {
   },
 
   "field-errors": (check) => async (page) => {
+    // The submit button shows once the form renders, so the controls are there to count.
+    const submit = await button(page, check.submit);
     const controls = await Promise.all(
       check.controls.map(async (control) => {
         for (const role of control.roles) {
@@ -192,7 +194,7 @@ const runs = {
         };
       })
     );
-    await (await button(page, check.submit)).click();
+    await submit.click();
     const errors = await Promise.all(
       controls.map(async ({ name, locator }) => {
         await locator
@@ -448,10 +450,11 @@ export async function runPageCheck(
   // SAFETY: `runs` maps each kind to the runner for that kind, so the entry for `check.kind` takes
   // `check`; TypeScript cannot correlate the key with the union member it selects.
   const run = (runs[check.kind] as (check: PageCheck) => Run)(check);
-  const page = await browser.newPage();
   const pageErrors: string[] = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
+  let page: Page | undefined;
   try {
+    page = await browser.newPage();
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto(context.url.href, { waitUntil: "load", timeout: STEP_TIMEOUT_MS * 2 });
     const detail = await run(page, context, browser);
     return { name: check.name, passed: true, detail };
@@ -463,6 +466,6 @@ export async function runPageCheck(
     const errors = pageErrors.length === 0 ? "" : ` (page error: ${pageErrors[0] ?? ""})`;
     return { name: check.name, passed: false, detail: `${detail}${errors}` };
   } finally {
-    await page.close().catch(() => undefined);
+    await page?.close().catch(() => undefined);
   }
 }

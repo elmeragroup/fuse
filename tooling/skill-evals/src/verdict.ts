@@ -23,6 +23,8 @@ export const RULE_TEXT: readonly string[] = [
 export type VerdictCell = Pick<CellResult, "task" | "arm" | "repeat" | "attempt"> & {
   readonly outcome: { readonly _tag: CellResult["outcome"]["_tag"] };
   readonly checks: ReadonlyArray<{ readonly passed: boolean }>;
+  /** The Fuse version the app had installed after the run, if any. */
+  readonly fuseVersion?: string | undefined;
   readonly agent?:
     | {
         readonly run: {
@@ -67,7 +69,7 @@ export type ControlTurns = {
 export type SkillVerdict = {
   readonly skill: SkillName;
   readonly traps: readonly TrapResult[];
-  readonly outcome: "keep" | "cut" | "trim" | "undecided" | "incomplete";
+  readonly outcome: "keep" | "cut" | "trim" | "undecided" | "incomplete" | "not run";
   readonly reason: string;
 };
 
@@ -205,6 +207,11 @@ export function decideVerdict(
         reason,
       });
 
+      // A `--skip-agent` plan checks the untouched fixtures, where both arms fail alike; that tie is
+      // no measurement of the skill.
+      if (!passesCells.some((pass) => pass.cells.some((cell) => cell.agent !== undefined))) {
+        return verdict("not run", "no agent ran in these passes, so there is nothing to compare");
+      }
       const expected = plan.repeats * plan.models.length;
       const short = traps.filter(
         (trap) => trap.arms["with-skill"].recorded < expected || trap.arms.baseline.recorded < expected

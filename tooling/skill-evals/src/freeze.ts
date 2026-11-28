@@ -120,5 +120,28 @@ export function freezeDifferences(recorded: Freeze, current: Freeze): readonly s
   return differences;
 }
 
+/**
+ * The freeze as markdown, for the report of a pass and for the plan's verdict.
+ *
+ * @param freeze - The freeze.
+ * @returns Its lines.
+ */
+export function renderFreeze(freeze: Freeze): readonly string[] {
+  return [
+    "## Freeze",
+    "",
+    "A pass pools with another only when every line here is equal.",
+    "",
+    `- The server's commit: \`${freeze.serverCommit}\``,
+    `- Fuse installed by each fixture before the agent runs: ${Object.entries(freeze.fuseVersions)
+      .map(([fixture, version]) => `\`${fixture}\` ${version}`)
+      .join(", ")}`,
+    "",
+    "| Input | SHA-256 |",
+    "|---|---|",
+    ...freeze.hashes.map((input) => `| \`${input.name}\` | \`${input.sha256}\` |`),
+  ];
+}
+
 /** Decodes a freeze file's text. */
 export const decodeFreeze = Schema.decodeEffect(Schema.fromJsonString(Freeze));

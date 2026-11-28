@@ -98,7 +98,14 @@ const command = Command.make(
       return;
     }
     yield* runEvals(
-      { ...options, armOrderSeed: undefined, reruns: 0, freezeFile: freeze, plan: undefined },
+      {
+        ...options,
+        armOrderSeed: undefined,
+        reruns: 0,
+        freezeFile: freeze,
+        plan: undefined,
+        lockfilesFrom: undefined,
+      },
       repoRoot
     );
   })

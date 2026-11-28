@@ -12,7 +12,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { tmpdir } from "node:os";
 
-import { Freeze, freezeDifferences } from "./freeze.ts";
+import { Freeze, freezeDifferences, renderFreeze } from "./freeze.ts";
 import { loadPlan, RunPlan } from "./plan.ts";
 import { EvalsUnstartable, runEvals } from "./run-evals.ts";
 import type { EvalOptions } from "./run-evals.ts";
@@ -29,8 +29,33 @@ export type PlanOptions = Pick<EvalOptions, "concurrency" | "maxBudgetUsd" | "ti
   readonly freezeFile: string | undefined;
 };
 
-const verdictText = (tasks: readonly Task[], plan: RunPlan, passes: readonly PassCells[]) =>
-  ["# Fuse skill evals: verdict", "", ...renderVerdict(decideVerdict(plan, tasks, passes)), ""].join("\n");
+/** What one pass gives the plan's verdict: its model, its cells and its freeze. */
+type PooledPass = PassCells & { readonly freeze: Freeze };
+
+/**
+ * The verdict file: the verdict, the Fuse versions the cells installed and the freeze the passes
+ * share. A setup task installs Fuse itself, so its version is outside the freeze and is listed here,
+ * with a warning when the cells did not all install the same one.
+ */
+function verdictText(tasks: readonly Task[], plan: RunPlan, passes: readonly PooledPass[]): string {
+  const versions = [
+    ...new Set(
+      passes.flatMap((pass) =>
+        pass.cells.flatMap((cell) => (cell.fuseVersion === undefined ? [] : [cell.fuseVersion]))
+      )
+    ),
+  ].sort();
+  return [
+    "# Fuse skill evals: verdict",
+    "",
+    ...renderVerdict(decideVerdict(plan, tasks, passes)),
+    "",
+    `\`@elmeragroup/fuse\` the cells installed: ${versions.map((version) => `\`${version}\``).join(", ") || "none"}.${versions.length > 1 ? " **The cells did not all install one version**, so they did not all measure the same package." : ""}`,
+    "",
+    ...(passes[0] === undefined ? [] : renderFreeze(passes[0].freeze)),
+    "",
+  ].join("\n");
+}
 
 /**
  * Runs every pass the plan names, one model after the other, and writes the verdict over them.
@@ -53,7 +78,9 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
     return yield* new EvalsUnstartable({ message: `${out} already exists. Each plan writes a new folder.` });
   }
   const freezeFile = options.freezeFile ?? path.join(out, "freeze.json");
-  const passes: PassCells[] = [];
+  const passes: PooledPass[] = [];
+  // Every later pass installs the fixtures from the first pass's lockfiles.
+  let firstPass: string | undefined;
   for (const model of plan.models) {
     yield* Console.log(`\nPass for ${model}`);
     const pass = yield* runEvals(
@@ -68,10 +95,12 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
         reruns: plan.reruns,
         freezeFile,
         plan,
+        lockfilesFrom: firstPass,
       },
       repoRoot
     );
-    passes.push({ model, cells: pass.cells });
+    passes.push({ model, cells: pass.cells, freeze: pass.freeze });
+    firstPass ??= pass.outDirectory;
   }
   const file = path.join(out, "verdict.md");
   yield* fs
@@ -96,6 +125,7 @@ const PassRecord = Schema.Struct({
         _tag: Schema.Literals(["not-started", "unfinished", "set-apart", "counted"]),
       }),
       checks: Schema.Array(Schema.Struct({ passed: Schema.Boolean })),
+      fuseVersion: Schema.optional(Schema.String),
       agent: Schema.optional(
         Schema.Struct({
           run: Schema.Struct({
@@ -151,7 +181,7 @@ export const poolPasses = Effect.fn("poolPasses")(function* (directories: readon
   const text = verdictText(
     tasks,
     plan,
-    records.map(({ record }) => ({ model: record.model, cells: record.cells }))
+    records.map(({ record }) => ({ model: record.model, cells: record.cells, freeze: record.freeze }))
   );
   yield* Console.log(text);
   return text;

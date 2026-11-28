@@ -6,6 +6,7 @@
 
 import type { CellKey, CellResult } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
+import { renderFreeze } from "./freeze.ts";
 import type { Freeze } from "./freeze.ts";
 import type { RunPlan } from "./plan.ts";
 import { ARMS } from "./task.ts";
@@ -51,7 +52,7 @@ export type RunRecord = RunProvenance & {
   readonly untouched: Readonly<Record<string, readonly CheckResult[]>>;
   /** How many cells the pass runs. The pass is complete when every one has a record. */
   readonly plannedCells: number;
-  /** How many cells have a record so far, the length of `cells`. */
+  /** How many planned cells have a record so far; a cell's reruns count once. */
   readonly recordedCells: number;
   readonly cells: readonly CellResult[];
 };
@@ -86,7 +87,7 @@ export function runRecord(
     },
     untouched,
     plannedCells: planned,
-    recordedCells: cells.length,
+    recordedCells: finalAttempts(cells).length,
     cells,
   };
 }
@@ -289,18 +290,7 @@ export function renderReport(record: RunRecord, plan: readonly CellKey[]): strin
           `- Reruns of contaminated cells: ${reruns.map((cell) => `${cell.task} ${cell.arm} #${String(cell.repeat)} (${String(cell.attempt)})`).join(", ")}. Each task's counts read the last attempt.`,
         ]),
     "",
-    "## Freeze",
-    "",
-    "A pass pools with another only when every line here is equal.",
-    "",
-    `- The server's commit: \`${record.freeze.serverCommit}\``,
-    `- Fuse installed by each fixture before the agent runs: ${Object.entries(record.freeze.fuseVersions)
-      .map(([fixture, version]) => `\`${fixture}\` ${version}`)
-      .join(", ")}`,
-    "",
-    "| Input | SHA-256 |",
-    "|---|---|",
-    ...record.freeze.hashes.map((input) => `| \`${input.name}\` | \`${input.sha256}\` |`),
+    ...renderFreeze(record.freeze),
     "",
     ...tasks
       .map((task) => taskSection(task, plan, final, record.untouched[task.id]))
