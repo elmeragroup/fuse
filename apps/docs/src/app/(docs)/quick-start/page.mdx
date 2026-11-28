@@ -41,6 +41,7 @@ and your own unlayered reset win over them, except `hidden`, which preflight mak
 // app/layout.tsx — apps without Tailwind, once at the document root
 import "@elmeragroup/fuse/styles.css";
 import "@elmeragroup/fuse/themes.css";
+import "./globals.css"; // the app's own stylesheet, after Fuse's
 ```
 
 <h3 id="tailwind-v4-build">Does the build compile Tailwind v4?</h3>
@@ -76,8 +77,23 @@ entry.
 
 Fuse's type declarations, the root entry's included, name the global `Temporal` types, which come from
 TypeScript's own lib rather than from the polyfill. Type-check with TypeScript 6.0 or later and a `lib`
-that includes `esnext` (or `esnext.temporal`). With an older compiler or lib, Fuse's declarations
-report `Cannot find namespace 'Temporal'`, or, under `skipLibCheck`, the date props are typed `any`.
+that includes `esnext` or `esnext.temporal`. A tsconfig without `lib` takes it from `target`, so
+`"target": "esnext"` also works. TypeScript 5.9 and older have no Temporal lib. An app needs both
+once it renders a date component, because its own code builds the Temporal values. An app that
+type-checks with `skipLibCheck` off needs both as soon as it imports the root `@elmeragroup/fuse`
+entry. A per-component entry such as `@elmeragroup/fuse/button` names no Temporal type.
+
+- A new `create-next-app` project lists `esnext` in `lib` and may install TypeScript 5. Upgrade
+  `typescript` to 6.0 or later.
+- Vite's `react-ts` template lists `ES2023`. Add `"ESNext"` to `lib` in its `tsconfig.app.json`.
+
+`skipLibCheck` does not replace the `lib`. Without the Temporal lib:
+
+- ISO text type-checks as a date value and as a range's `start` or `end`, then throws a `TypeError`
+  when the component renders.
+- The app's own code reports `Cannot find name 'Temporal'` where it builds a value.
+- With `skipLibCheck` off, Fuse's declarations also report `Cannot find namespace 'Temporal'`. With it
+  on, the compiler hides those errors.
 
 The date components' date props (`value`, `defaultValue`, `minValue`, `maxValue` and a range's `start`
 and `end`) take Temporal objects, never ISO text, so a value is built in a client component. React
@@ -121,7 +137,12 @@ and no component page repeats it.
   `comfortable`, whatever the identity.
 - **`ColorSchemeScript`** in `<head>`, ahead of anything paintable, and leave the provider's
   `injectColorSchemeScript` at its default, `false`, so the bootstrap is emitted once.
+- **The page canvas** painted with the theme's `--background` and `--foreground`. Fuse's Tailwind
+  source, `styles.css`, `themes.css` and Tailwind's preflight all leave `html` and `body` unpainted, so
+  without this rule the page shows the browser's default canvas instead of the theme's.
 - **A skip link** as the first focusable element in `<body>`, targeting the `<main>` element's id.
+  Fuse ships no skip link component and no `skip-link` class. The class in the scaffold is the app's,
+  and the app's stylesheet styles it.
 - **Landmarks** — one `<main>`, labelled `<nav>`s, and a heading hierarchy that starts at `h1` and does
   not skip levels.
 
@@ -156,6 +177,57 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </body>
     </html>
   );
+}
+```
+
+The app's global stylesheet paints the canvas. With Tailwind it is the stylesheet from
+[Install](/quick-start#install), with the rule after the imports. Without Tailwind it is the app's own
+stylesheet, imported after Fuse's two. Write the rule once: the `src/index.css` rule in
+[Vite and client-rendered apps](/handbook/theming#vite) is this same rule.
+
+A new project's stylesheet usually paints the page already, and those rules win over the theme.
+Delete them before you add the rule:
+
+- `create-next-app` declares `--background` and `--foreground` on `:root`, once for light and once
+  under `prefers-color-scheme: dark`. Both are names of Fuse role tokens, so the page follows the
+  system's scheme whatever the theme resolves to. Delete both declarations in both places.
+- Vite's template sets `background`, `color` and `color-scheme` on `:root`, and that section says
+  what else it sets.
+
+{/* prettier-ignore */}
+```css
+/* app/globals.css, after the imports */
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+}
+```
+
+The same stylesheet styles the skip link. The link stays out of view until it takes focus, then shows
+at the top left of the viewport, over the page.
+
+{/* prettier-ignore */}
+```css
+/* app/globals.css */
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--background);
+  color: var(--foreground);
+  outline: 2px solid var(--ring);
 }
 ```
 
