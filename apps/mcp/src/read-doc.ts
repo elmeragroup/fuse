@@ -263,10 +263,19 @@ function short(text: string): string {
   return text.length <= SHORT_ANSWER_LENGTH ? text : `${text.slice(0, SHORT_ANSWER_LENGTH - 1)}…`;
 }
 
+/**
+ * What one href resolved to: docs text, a page with no markdown on this server, which is answered
+ * with its URL, or nothing. An over-budget answer still counts as resolved.
+ */
+export type HrefOutcome = "resolved" | "no-markdown" | "not-found";
+
+/** One block of a `read_doc` answer, with the href it answers, as requested, and what it resolved to. */
+export type Block = { readonly href: string; readonly text: string; readonly outcome: HrefOutcome };
+
 /** The docs text one href names, or the short answer that says why it names none. */
 type Target =
   | { readonly _tag: "Text"; readonly selection: Selection }
-  | { readonly _tag: "Answer"; readonly text: string };
+  | { readonly _tag: "Answer"; readonly text: string; readonly outcome: Exclude<HrefOutcome, "resolved"> };
 
 /** What a parsed href names. */
 function resolvePath(library: Library, path: string, fragment: string): Target {
@@ -274,7 +283,7 @@ function resolvePath(library: Library, path: string, fragment: string): Target {
   const entry = library.documents.get(path);
   if (entry === undefined) {
     const near = nearest(slug(path), library.pages);
-    return { _tag: "Answer", text: short(`${path} is no docs page.${near}`) };
+    return { _tag: "Answer", text: short(`${path} is no docs page.${near}`), outcome: "not-found" };
   }
   const { document } = entry;
   if (document.sections.length === 0) {
@@ -284,13 +293,18 @@ function resolvePath(library: Library, path: string, fragment: string): Target {
       text: short(
         `${document.title} has no markdown on this server yet. Read it at ${new URL(label, library.origin).href}`
       ),
+      outcome: "no-markdown",
     };
   }
   if (fragment === "") return { _tag: "Text", selection: entry.whole };
   const selection = entry.sections.get(fragment);
   if (selection !== undefined) return { _tag: "Text", selection };
   const near = nearest(fragment, entry.suggestions);
-  return { _tag: "Answer", text: short(`${document.href} has no section #${fragment}.${near}`) };
+  return {
+    _tag: "Answer",
+    text: short(`${document.href} has no section #${fragment}.${near}`),
+    outcome: "not-found",
+  };
 }
 
 /**
@@ -316,27 +330,30 @@ function reserveOf(target: Target): number {
  *
  * @param library - The library from {@link buildLibrary}.
  * @param hrefs - The requested hrefs, each with or without the docs origin, `.md` and a fragment.
- * @returns One text block per href, in request order. All of them together hold at most
- *   {@link CALL_BUDGET} characters. An href whose text does not fit gets its size and the hrefs of
- *   the sections under it, and earlier hrefs never take the room that answer needs.
+ * @returns One block per href, in request order, with the href and what it resolved to. All of them
+ *   together hold at most {@link CALL_BUDGET} characters. An href whose text does not fit gets its
+ *   size and the hrefs of the sections under it, and earlier hrefs never take the room that answer
+ *   needs.
  */
-export function readDocs(library: Library, hrefs: readonly string[]): readonly string[] {
+export function readDocs(library: Library, hrefs: readonly string[]): readonly Block[] {
   // A repeated href, in any spelling, resolves once.
   const resolved = new Map<string, Target>();
-  const targets = hrefs.map((href): Target => {
+  const resolve = (href: string): Target => {
     const parsed = parseHref(href, library.origin);
-    if (parsed._tag === "Invalid") return { _tag: "Answer", text: short(parsed.reason) };
+    if (parsed._tag === "Invalid")
+      return { _tag: "Answer", text: short(parsed.reason), outcome: "not-found" };
     const key = `${parsed.path}#${parsed.fragment}`;
     const known = resolved.get(key);
     if (known !== undefined) return known;
     const target = resolvePath(library, parsed.path, parsed.fragment);
     resolved.set(key, target);
     return target;
-  });
-  const reserves = targets.map(reserveOf);
+  };
+  const targets = hrefs.map((href) => ({ href, target: resolve(href) }));
+  const reserves = targets.map(({ target }) => reserveOf(target));
   let reserved = reserves.reduce((sum, reserve) => sum + reserve, 0);
   let left = CALL_BUDGET;
-  return targets.map((target, position) => {
+  return targets.map(({ href, target }, position): Block => {
     reserved -= reserves[position] ?? 0;
     const room = Math.max(0, left - reserved);
     let block: string;
@@ -347,6 +364,10 @@ export function readDocs(library: Library, hrefs: readonly string[]): readonly s
     // read-doc.catalog.test.ts holds. It keeps the call under the budget for any catalog.
     if (block.length > room) block = block.slice(0, room);
     left -= block.length;
-    return block;
+    return {
+      href,
+      text: block,
+      outcome: target._tag === "Answer" ? target.outcome : "resolved",
+    };
   });
 }

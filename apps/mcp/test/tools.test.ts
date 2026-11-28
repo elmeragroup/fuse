@@ -36,6 +36,7 @@ const ConfigLive = Layer.succeed(
     skillsDirectory: files.skillsDirectory,
     commit: "test",
     docsOrigin: new URL(ORIGIN),
+    usageLog: false,
     toolCalls: { refillPerSecond: 1, burst: 1 },
   })
 );

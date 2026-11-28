@@ -3,19 +3,23 @@
  * server generates the advertised input schema from it, and the handler decodes the call's
  * arguments with it, so a client cannot pass what the advertised schema rules out. Both tools
  * answer in plain text, with no `structuredContent`, so the agent reads markdown rather than
- * escaped JSON.
+ * escaped JSON. Each call writes one usage line, which `usage-log.ts` documents, unless the
+ * settings turn the log off.
  */
 
 import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import { Catalog } from "./catalog.ts";
+import { ServerConfig } from "./config.ts";
 import * as ReadDoc from "./read-doc.ts";
 import * as Search from "./search.ts";
+import * as UsageLog from "./usage-log.ts";
 
 /** The `search_docs` arguments. */
 const SearchDocsInput = Schema.Struct({
@@ -58,31 +62,59 @@ function textResult(blocks: readonly string[]): McpSchema.CallToolResult {
   return new McpSchema.CallToolResult({ content: blocks.map((text) => ({ type: "text", text })) });
 }
 
+/** The text blocks a tool answers with, and what it found, for the usage log. */
+type Answer = { readonly blocks: readonly string[]; readonly outcome: UsageLog.Outcome };
+
+/** What every handler needs to write its usage line: the server's commit, and whether to write it. */
+type UsageSettings = { readonly commit: string; readonly usageLog: boolean };
+
 /**
  * Decodes a call's arguments, then answers with `answer`. When the schema rejects the arguments,
  * the handler answers with a tool result that sets `isError`, which the agent reads and corrects,
- * rather than a protocol error.
+ * rather than a protocol error. Either way it writes the call's usage line, when `usage` asks for
+ * it.
  */
 function handler<S extends Schema.Top & { readonly DecodingServices: never }>(
-  name: string,
+  name: UsageLog.Tool,
   schema: S,
-  answer: (input: S["Type"]) => readonly string[]
+  usage: UsageSettings,
+  answer: (input: S["Type"]) => Answer
 ) {
   const decode = Schema.decodeUnknownEffect(schema);
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parse step: addTool hands over the call's arguments unchecked, and the schema decodes them here
   return (payload: unknown) =>
-    decode(payload).pipe(
-      Effect.map((input) => textResult(answer(input))),
-      Effect.catchTag("SchemaError", (error) =>
-        Effect.succeed(
-          new McpSchema.CallToolResult({
-            isError: true,
-            content: [{ type: "text", text: `Invalid ${name} arguments: ${error.message}` }],
+    Effect.gen(function* () {
+      const [elapsed, { result, outcome }] = yield* decode(payload).pipe(
+        Effect.map((input) => {
+          const { blocks, outcome } = answer(input);
+          return { result: textResult(blocks), outcome };
+        }),
+        Effect.catchTag("SchemaError", (error) =>
+          Effect.succeed({
+            result: new McpSchema.CallToolResult({
+              isError: true,
+              content: [{ type: "text", text: `Invalid ${name} arguments: ${error.message}` }],
+            }),
+            outcome: { _tag: "InvalidArguments" } as const,
           })
-        )
-      ),
-      Effect.withSpan(`tool.${name}`)
-    );
+        ),
+        Effect.timed
+      );
+      if (usage.usageLog) {
+        const { clientInfo } = yield* McpSchema.McpRequestContext;
+        yield* Effect.logInfo(
+          UsageLog.line({
+            tool: name,
+            commit: usage.commit,
+            client: clientInfo,
+            outcome,
+            result,
+            durationMs: Duration.toMillis(elapsed),
+          })
+        );
+      }
+      return result;
+    }).pipe(Effect.withSpan(`tool.${name}`));
 }
 
 /** The line under a hit's href that names the query words it lacks, or nothing for a full match. */
@@ -92,8 +124,8 @@ function missingLine(hit: Search.Hit): string {
 }
 
 /** The lines `search_docs` answers with. */
-function searchAnswer(index: Search.SearchIndex, query: string, limit: number): string {
-  const { hits, anyPageHoldsAll } = Search.search(index, query, limit);
+function searchText(query: string, results: Search.Results): string {
+  const { hits, anyPageHoldsAll } = results;
   if (hits.length === 0) {
     return `Nothing matches "${query}". Try other words, or read /llms.txt for the list of every page.`;
   }
@@ -107,11 +139,30 @@ function searchAnswer(index: Search.SearchIndex, query: string, limit: number): 
     : `No page holds every word of the query, and other words may find what it asks for.\n\n${list}`;
 }
 
+/** The `search_docs` answer, with the results it came from. */
+function searchAnswer(index: Search.SearchIndex, query: string, limit: number): Answer {
+  const results = Search.search(index, query, limit);
+  return { blocks: [searchText(query, results)], outcome: { _tag: "Search", query, results } };
+}
+
+/** The `read_doc` answer, with what each href resolved to. */
+function readAnswer(library: ReadDoc.Library, hrefs: readonly string[]): Answer {
+  const blocks = ReadDoc.readDocs(library, hrefs);
+  return {
+    blocks: blocks.map((block) => block.text),
+    outcome: {
+      _tag: "Read",
+      hrefs: blocks.map(({ href, outcome }) => ({ href, outcome })),
+    },
+  };
+}
+
 /** Registers `search_docs` and `read_doc` on the server, over the decoded catalog. */
 export const ToolsLive = Layer.effectDiscard(
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const { library, search } = yield* Catalog;
+    const usage = yield* ServerConfig;
     yield* server.addTool({
       tool: new McpSchema.Tool({
         name: "search_docs",
@@ -122,9 +173,9 @@ export const ToolsLive = Layer.effectDiscard(
         annotations: READ_ONLY,
       }),
       annotations: Context.empty(),
-      handle: handler("search_docs", SearchDocsInput, ({ query, limit }) => [
-        searchAnswer(search, query, limit ?? 8),
-      ]),
+      handle: handler("search_docs", SearchDocsInput, usage, ({ query, limit }) =>
+        searchAnswer(search, query, limit ?? 8)
+      ),
     });
     yield* server.addTool({
       tool: new McpSchema.Tool({
@@ -137,7 +188,7 @@ export const ToolsLive = Layer.effectDiscard(
         _meta: { "anthropic/maxResultSizeChars": ReadDoc.CALL_BUDGET },
       }),
       annotations: Context.empty(),
-      handle: handler("read_doc", ReadDocInput, ({ hrefs }) => ReadDoc.readDocs(library, hrefs)),
+      handle: handler("read_doc", ReadDocInput, usage, ({ hrefs }) => readAnswer(library, hrefs)),
     });
   })
 );

@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -22,10 +23,11 @@ import type { FixtureFiles } from "./fixtures.ts";
 // folder, the MCP Skills extension (a manifest digest is the SHA-256 of the bytes `resources/read`
 // serves), the transport limits of the server plan (a POST over 64 KiB is rejected, and tool
 // calls past the burst get 429), and RFC 9110 §10.1.1 (a server that answers a request with a
-// final status need not send 100 Continue, and the client then sends no body).
+// final status need not send 100 Continue, and the client then sends no body), and the usage line's
+// fields as usage-log.ts's module header lists them.
 
 /** Settings for a server over the fixture files, with its own token bucket. */
-function configFor(files: FixtureFiles, burst: number) {
+function configFor(files: FixtureFiles, burst: number, usageLog = false) {
   return Layer.succeed(
     ServerConfig,
     ServerConfig.of({
@@ -34,16 +36,27 @@ function configFor(files: FixtureFiles, burst: number) {
       skillsDirectory: files.skillsDirectory,
       commit: "abc123",
       docsOrigin: new URL("https://fuse.elmeragroup.no"),
+      usageLog,
       // Refills one token in about 30 years, so a run never sees one return.
       toolCalls: { refillPerSecond: 1e-9, burst },
     })
   );
 }
 
-/** A web handler over the routes, with its own settings and so its own token bucket. */
-function serve(files: FixtureFiles, burst: number) {
+/**
+ * A web handler over the routes, with its own settings and so its own token bucket. With a
+ * `logged` list, the usage log is on and the message of every log entry lands in the list.
+ */
+function serve(files: FixtureFiles, burst: number, logged?: unknown[]) {
+  const loggers = Logger.layer(
+    logged === undefined ? [] : [Logger.make(({ message }) => void logged.push(message))]
+  );
   const app = HttpRouter.toWebHandler(
-    RoutesLive.pipe(Layer.provide(configFor(files, burst)), Layer.provide(NodeServices.layer)),
+    RoutesLive.pipe(
+      Layer.provide(configFor(files, burst, logged !== undefined)),
+      Layer.provide(NodeServices.layer),
+      Layer.provide(loggers)
+    ),
     { disableLogger: true }
   );
   afterAll(app.dispose);
@@ -211,6 +224,41 @@ describe("without skills", () => {
     expect(tools.map(({ name }) => name)).toEqual(["search_docs", "read_doc"]);
     const { instructions } = await resultOf(await handler(rpc("server/discover")), Instructions);
     expect(instructions).not.toContain("skill://");
+  });
+});
+
+describe("with the usage log on", () => {
+  const logged: unknown[] = [];
+  const handler = serve(writeFixtures([]), 2, logged);
+
+  it("writes one line for a tool call, with the client and each href's outcome", async () => {
+    const hrefs = ["/components/button#usage", "/quick-start", "/components/nope"];
+    const { content } = await resultOf(
+      await handler(rpc("tools/call", { name: "read_doc", arguments: { hrefs } }, "read_doc")),
+      Schema.Struct({ content: Schema.Array(Schema.Struct({ text: Schema.String })) })
+    );
+    // The duration varies from run to run, so the test reads it back as a number and compares the rest.
+    const [{ durationMs }] = Schema.decodeUnknownSync(
+      Schema.Tuple([Schema.Struct({ durationMs: Schema.Finite })])
+    )(logged[0]);
+    expect(logged).toEqual([
+      [
+        {
+          event: "tool_call",
+          tool: "read_doc",
+          commit: "abc123",
+          client: { name: "test", version: "1" },
+          characters: content.reduce((sum, { text }) => sum + text.length, 0),
+          durationMs,
+          outcome: "answered",
+          hrefs: [
+            { href: "/components/button#usage", outcome: "resolved" },
+            { href: "/quick-start", outcome: "no-markdown" },
+            { href: "/components/nope", outcome: "not-found" },
+          ],
+        },
+      ],
+    ]);
   });
 });
 
