@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse/recipe-catalog";
 import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme";
 import { resolveThemeCatalog } from "@elmeragroup/fuse/theme-catalog";
 
@@ -193,7 +194,27 @@ describe("quick start page", () => {
   });
 });
 
+/** The icon titles inside the roster section labelled with one size class. */
+function titlesInSizeSection(html: string, size: string): string[] {
+  const start = html.indexOf(`<section aria-label="${size}">`);
+  expect(start, size).toBeGreaterThan(-1);
+  const section = html.slice(start, html.indexOf("</section>", start));
+  return [...section.matchAll(/<title>([^<]*)<\/title>/gu)].map((match) => match[1] ?? "");
+}
+
 describe("icons page", () => {
+  it("renders the whole curated roster, and nothing else, once per size", async () => {
+    const html = await fetchText("/handbook/icons");
+    // Unit under test: the served page's three grids. Oracle: the roster the package publishes
+    // through `recipe-catalog`, which the page's element also reads, so this pins what the page
+    // does with the list: every name once in each size, and no size left out.
+    for (const size of ["size-3", "size-4", "size-5"]) {
+      const titles = titlesInSizeSection(html, size);
+      expect(titles, `${size} renders each icon once`).toHaveLength(new Set(titles).size);
+      expect(new Set(titles), size).toEqual(new Set(PHOSPHOR_ICON_NAMES));
+    }
+  });
+
   it("draws the roster at the bold default", async () => {
     const html = await fetchText("/handbook/icons");
     // Oracle: the start of Phosphor's bold and regular Check paths (`dist/defs/Check.es.js`).
