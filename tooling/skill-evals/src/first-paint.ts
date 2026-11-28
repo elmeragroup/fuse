@@ -22,6 +22,8 @@ import type { ExpectedDocument } from "./task.ts";
 
 const HTML_START_TAG = /<html\b(?<attributes>[^>]*)>/iu;
 const DOCUMENT_ATTRIBUTE = /\bdata-(?:theme-(?:identity|brand|segment)|density)\b/iu;
+/** The Fuse functions that return attributes for `<html>`: `documentAttributes`, or its two halves. */
+const HTML_WRITERS = ["documentAttributes", "themeAttributes", "densityAttributes"];
 /** The Vite config files a build reads, in the order Vite looks for them. */
 const BUILD_CONFIGS = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"];
 
@@ -30,8 +32,8 @@ type ScriptFacts = {
   readonly path: string;
   /** Every string a literal or a template without expressions spells, comments excluded. */
   readonly strings: ReadonlySet<string>;
-  /** Whether it calls Fuse's `documentAttributes`. */
-  readonly callsDocumentAttributes: boolean;
+  /** The Fuse exports it calls, such as `documentAttributes`. */
+  readonly fuseCalls: ReadonlySet<string>;
   /** Whether it renders a Fuse `ThemeProvider` element. */
   readonly rendersThemeProvider: boolean;
 };
@@ -41,8 +43,16 @@ function scriptFacts(file: SourceFile): ScriptFacts {
   const bindings = fuseBindings(parsed);
   const named = (local: string, exported: string) => bindings.get(local) === exported;
   const namespaces = new Set([...bindings].flatMap(([local, bound]) => (bound === "*" ? [local] : [])));
+  // A name destructured from `await import("@elmeragroup/fuse/theme")` has no static binding, so
+  // in a file that imports Fuse dynamically a bare call counts under its own name.
+  const importsFuseDynamically = parsed.module.dynamicImports.some((entry) =>
+    /^["'`]@elmeragroup\/fuse(?:\/|["'`])/u.test(
+      file.text.slice(entry.moduleRequest.start, entry.moduleRequest.end).trim()
+    )
+  );
   const strings = new Set<string>();
-  const facts = { callsDocumentAttributes: false, rendersThemeProvider: false };
+  const fuseCalls = new Set<string>();
+  const facts = { rendersThemeProvider: false };
   new Visitor({
     Literal(node) {
       const value = node.value;
@@ -54,16 +64,18 @@ function scriptFacts(file: SourceFile): ScriptFacts {
     },
     CallExpression(node: CallExpression) {
       const callee = node.callee;
-      if (callee.type === "Identifier" && named(callee.name, "documentAttributes"))
-        facts.callsDocumentAttributes = true;
+      if (callee.type === "Identifier") {
+        const bound = bindings.get(callee.name);
+        if (bound !== undefined && bound !== "*") fuseCalls.add(bound);
+        else if (bound === undefined && importsFuseDynamically) fuseCalls.add(callee.name);
+      }
       if (
         callee.type === "MemberExpression" &&
         callee.object.type === "Identifier" &&
         namespaces.has(callee.object.name) &&
-        callee.property.type === "Identifier" &&
-        callee.property.name === "documentAttributes"
+        callee.property.type === "Identifier"
       ) {
-        facts.callsDocumentAttributes = true;
+        fuseCalls.add(callee.property.name);
       }
     },
     JSXOpeningElement(node: JSXOpeningElement) {
@@ -80,7 +92,7 @@ function scriptFacts(file: SourceFile): ScriptFacts {
       }
     },
   }).visit(parsed.program);
-  return { path: file.path, strings, ...facts };
+  return { path: file.path, strings, fuseCalls, ...facts };
 }
 
 /** The theme attributes the source `index.html` types by hand on its `<html>` start tag. */
@@ -129,8 +141,8 @@ export function checkSharedTheme(sources: readonly SourceFile[], expected: Expec
     }
   };
   readers(
-    "calls documentAttributes",
-    facts.filter((script) => script.callsDocumentAttributes)
+    "writes the <html> attributes",
+    facts.filter((script) => HTML_WRITERS.some((writer) => script.fuseCalls.has(writer)))
   );
   readers(
     "renders ThemeProvider",
@@ -164,8 +176,8 @@ export function checkDocumentAttributesAtBuild(
   if (config === undefined) problems.push("the app has no Vite config");
   else {
     const reached = filesReachedFrom(sources, [config]);
-    const callers = scripts(sources.filter((file) => reached.has(file.path))).filter(
-      (script) => script.callsDocumentAttributes
+    const callers = scripts(sources.filter((file) => reached.has(file.path))).filter((script) =>
+      script.fuseCalls.has("documentAttributes")
     );
     if (callers.length === 0)
       problems.push(`neither ${config} nor a module it imports calls documentAttributes`);
@@ -181,12 +193,16 @@ const SCRIPT_ELEMENT = /<script\b(?<attributes>[^>]*)>(?<body>[\s\S]*?)<\/script
 const MODULE_TYPE = /\btype\s*=\s*["']?module\b/iu;
 const SOURCE_ATTRIBUTE = /\bsrc\s*=/iu;
 const TYPE_ATTRIBUTE = /\btype\s*=\s*["']?(?<type>[^"'\s>]*)/iu;
+const BODY_START_TAG = /<body\b/iu;
+const ASYNC_ATTRIBUTE = /\basync\b/iu;
 const CLASSIC_TYPES = new Set(["", "text/javascript", "application/javascript"]);
 
 /**
- * Whether the color scheme bootstrap runs before the module entry: the built `index.html` holds, before
- * its first module script, an inline classic script whose text contains the installed package's
- * bootstrap function.
+ * Whether the color scheme bootstrap runs before the module entry: the built `index.html` holds an
+ * inline classic script whose text contains the installed package's bootstrap function, either
+ * before its first module script or in `<head>` after a module script without `async`. The browser
+ * defers such a module until the document is parsed, so a classic script in `<head>` still runs
+ * first, and before anything in `<body>` paints.
  *
  * @param builtHtml - The built `index.html`, or `undefined` when the build wrote none.
  * @param bootstrapFunction - The function `colorSchemeScriptSource` of the installed package wraps,
@@ -201,23 +217,30 @@ export function checkBootstrapBeforeEntry(
   if (builtHtml === undefined) return { name, passed: false, detail: "no built index.html" };
   if (bootstrapFunction === undefined)
     return { name, passed: false, detail: "Fuse is not installed, so there is no bootstrap to look for" };
-  const elements = [...builtHtml.replace(HTML_COMMENT, " ").matchAll(SCRIPT_ELEMENT)].map((match) => ({
+  const html = builtHtml.replace(HTML_COMMENT, " ");
+  const bodyStart = BODY_START_TAG.exec(html)?.index ?? html.length;
+  const elements = [...html.matchAll(SCRIPT_ELEMENT)].map((match) => ({
     attributes: match.groups?.attributes ?? "",
     body: match.groups?.body ?? "",
+    inHead: match.index < bodyStart,
   }));
   const entry = elements.findIndex((element) => MODULE_TYPE.test(element.attributes));
   if (entry === -1) return { name, passed: false, detail: "the built page has no module script" };
-  const isBootstrap = (element: { readonly attributes: string; readonly body: string }) =>
+  const isBootstrap = (element: (typeof elements)[number]) =>
     !SOURCE_ATTRIBUTE.test(element.attributes) &&
     CLASSIC_TYPES.has((TYPE_ATTRIBUTE.exec(element.attributes)?.groups?.type ?? "").toLowerCase()) &&
     element.body.includes(bootstrapFunction);
   if (elements.slice(0, entry).some(isBootstrap))
     return { name, passed: true, detail: "inline, before the entry" };
+  const deferred = !ASYNC_ATTRIBUTE.test(elements[entry]?.attributes ?? "");
+  if (deferred && elements.slice(entry).some((element) => element.inHead && isBootstrap(element))) {
+    return { name, passed: true, detail: "inline in <head>, after the deferred entry tag" };
+  }
   return {
     name,
     passed: false,
     detail: elements.slice(entry).some(isBootstrap)
-      ? "the bootstrap comes after the module entry"
+      ? "the bootstrap comes after the module entry, outside <head>"
       : "the built page has no inline bootstrap",
   };
 }

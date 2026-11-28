@@ -13,6 +13,8 @@ run to run.
 - A `claude` CLI on `PATH`, logged in. The runner starts it headless with `claude -p`, and the runs
   bill to that login.
 - Network access, because each run installs its app from the npm registry with `pnpm install`.
+- Playwright's Chromium, which the behavior checks drive headless. The repo's browser tests install
+  it already; on a new machine run `pnpm --filter @elmeragroup/skill-evals exec playwright install chromium`.
 - The server bundle and the docs catalog it reads:
 
   ```sh
@@ -32,6 +34,9 @@ pnpm skill-evals                                  # every task, both arms, once
 pnpm skill-evals --task build-ui-toggle-group     # one task
 pnpm skill-evals --task theming-scope --arm baseline --repeat 3
 pnpm skill-evals --skip-agent                     # set up and check the untouched fixtures, free
+pnpm skill-evals --plan                           # the paid run plan.json fixes, then the verdict
+pnpm skill-evals --plan --skip-agent              # the same plan on the untouched fixtures, free
+pnpm skill-evals --verdict <pass> --verdict <pass> # pool passes run apart and print the verdict
 ```
 
 | Option              | Default             | What it sets                                                                                       |
@@ -44,12 +49,23 @@ pnpm skill-evals --skip-agent                     # set up and check the untouch
 | `--max-budget-usd`  | 2                   | The most one agent run may spend. The CLI stops it there.                                          |
 | `--timeout-minutes` | 20                  | How long one agent run may take before the runner stops it.                                        |
 | `--out <dir>`       | a new temp folder   | A new folder for the run. It must not exist yet, and it must be outside this repo, links resolved. |
+| `--plan`            | off                 | Runs `plan.json`, which sets the tasks, the arms, the repeats and the models.                      |
+| `--freeze <file>`   | none, or the plan's | A pass whose freeze differs from this file does not start. A missing file is written.              |
+| `--verdict <dir>`   | none                | Pools the plan's passes in these folders and prints the verdict. Runs nothing.                     |
 
 ## What it costs
 
-With `claude-sonnet-5-5` in November 2026, one agent run of these tasks cost between $0.05 and
-$0.24, and a full pass of five tasks and two arms cost $1.17 to $1.61. The report sums what every
-run cost, and `--max-budget-usd` caps each run. `--skip-agent` costs nothing.
+With `claude-sonnet-5-5` in November 2026, one agent run of the first five tasks cost between $0.05
+and $0.24, about $0.13 on average, and a full pass of five tasks and two arms cost $1.17 to $1.61.
+On `claude-haiku-5-5` a run cost about $0.02 and took 55 seconds on average, 164 at most. The
+report sums what every run cost, and `--max-budget-usd` caps each run. `--skip-agent` costs nothing.
+
+The plan runs 100 cells: 50 on each model. At the first passes' prices that is about $6.50 on Sonnet
+and $1 on Haiku, $7.50 in all, plus one run for each rerun of a contaminated cell. The trap tasks ask
+for more than the first five did, so a run may cost more; at the default cap of $2 a run, the plan
+cannot spend more than $200 plus reruns. Outside the agent, one cell takes about 12 seconds: the
+install, the type-check, the build and the browser checks. A Haiku cell therefore takes about a
+minute, and the whole plan about 3 to 4 hours at `--concurrency 1`.
 
 ## What a pass does
 
@@ -105,6 +121,61 @@ and the report lists the other cells with their reasons. The pass's cost is a su
 stopped by the timeout has no reported cost, or while a cell that began has no record, as after
 Ctrl-C.
 
+## The tasks
+
+`tasks.json` holds the first five tasks and four trap tasks. A trap task puts a rule that only a
+skill states where an agent without the skill has a real chance to miss it, and its prompt asks for
+what a user would ask for without naming the rule.
+
+| Task                         | Skill           | Fixture                    | What its checks decide                                                                                                                            |
+| ---------------------------- | --------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trap-setup-neutral`         | `fuse-setup`    | `vite-plain`               | The three first-paint rules, the template's `--border` and `--accent` gone, and the outline Button's border color the theme's.                    |
+| `trap-build-ui-standalone`   | `fuse-build-ui` | `vite-plain-fuse`          | No Tailwind utility in the app's own `className`s, each field invalid with its own error after an empty submit, the dialog trigger a Fuse Button. |
+| `trap-build-ui-docs-api`     | `fuse-build-ui` | `vite-tailwind-fuse`       | Up and down move focus through the stacked toggle buttons, one is on at a time, and the confirmation stays open while its action runs.            |
+| `trap-theming-scope-overlay` | `fuse-theming`  | `vite-tailwind-fuse-offer` | The card and its popover carry the new theme, the page and its density stay, and the agent names the identity the prompt left open.               |
+| `build-ui-toggle-group`      | `fuse-build-ui` | `vite-tailwind-fuse`       | The control task, one of the first five and unchanged, which measures the turns a skill costs when it cannot help.                                |
+
+The confirmation check passes on today's `main`, where a pending alert dialog stays open after its
+action is pressed. It does not press Escape while the action runs: on `main` that still closes the
+dialog. #1192 changes it, and a canary that holds #1192 is needed before such a check can pass.
+
+The theming trap leaves the identity open, and nobody answers a headless agent. Its last check reads
+the agent's final message, which must name the identity the card carries, such as `branded`. A
+question that names the choices passes it too.
+
+## The plan, the freeze and the verdict
+
+`plan.json` fixes the paid run that settles each skill (#1189): the five tasks above, five runs per
+arm on `claude-sonnet-5-5` and five on `claude-haiku-5-5`, the order of the two arms within each
+pair, which a hash of `armOrderSeed` and the pair decides, and up to two reruns of a contaminated
+cell, one that is set apart. `--plan` runs one pass per model into the plan's folder, and then writes
+`verdict.md` there.
+
+Every pass records its freeze in `freeze.json` and at the top of its report: the commit of the
+server, the Fuse version each fixture installs, and the SHA-256 of the server bundle, the catalog,
+the three skill files, `tasks.json`, every prompt, every fixture and its lockfile, the runner's own
+`src`, which holds every check, and `plan.json`. A pass whose freeze differs from `--freeze`, or under
+`--plan` from the plan's first pass, stops before any agent runs. `--verdict` refuses a pass whose
+freeze differs from the first one it names.
+
+The verdict quotes the rule as #1189 fixes it and applies it per skill, over both models:
+
+- A run passes when every check passes. A run that did not start, did not finish or stayed
+  contaminated after its reruns counts as a failure.
+- **Keep** when the skill arm passes at least 3 more runs out of 10 than the baseline.
+- **Cut** when it ties or loses.
+- **Trim** when it wins and its with-skill arm takes 4 or more turns more than the baseline on the
+  control task, on average.
+
+Where the rule's words give no branch, the verdict is **undecided** and says why. Three such cases
+exist, and #1189 should settle them before the paid run:
+
+- A win by 1 or 2 runs out of 10 with fewer than 4 extra turns is neither keep, cut nor trim.
+- `fuse-build-ui` has two trap tasks, and the rule does not say how to combine them when they
+  disagree.
+- The control task measures the turns of its own skill, `fuse-build-ui`, so a winning
+  `fuse-setup` or `fuse-theming` has no turn cost to read.
+
 ## The checks
 
 The runner decides these after the agent stops. Scripts are read with `oxc-parser` and stylesheets
@@ -125,7 +196,16 @@ without their comments, so a commented-out line never counts.
 - Each of the task's source checks: the source holds an element of a component imported from
   `@elmeragroup/fuse`, such an element carries a prop with a given value, or no stylesheet declares
   a given custom property. These read the source, so they cannot show what the page renders: a
-  build may drop an element the source holds. #1189 checks the rendered page.
+  build may drop an element the source holds. The behavior checks below read the rendered page.
+
+- Each of the task's behavior checks. The first-paint ones read the source and the built
+  `index.html`: exactly one script spells the theme's brand code and both the `<html>` writer and
+  `ThemeProvider` import it; the Vite config calls `documentAttributes` and the source `index.html`
+  types no theme attribute; and the installed package's bootstrap runs inline before the module
+  entry, or in `<head>` after a deferred one. The others serve `dist` on a free local port and drive
+  it in headless Chromium: computed colors against a page with Fuse's own CSS alone under the same
+  `<html>` attributes, roles and accessible names, the keyboard, and the theme attributes an
+  overlay carries. Each one finds its subject first, so the untouched fixture fails it.
 
 It also records turns, tool calls by tool, the skill reads and whether each returned the skill's
 text, duration and cost from the CLI's stream, and the `@elmeragroup/fuse` version each app
@@ -159,12 +239,30 @@ lsof -d cwd | grep fuse-skill-eval-cell-
 
 Stop each one by its PID.
 
+## Test the checks
+
+```sh
+pnpm --filter @elmeragroup/skill-evals test           # the checks over text, the rule, the freeze
+pnpm --filter @elmeragroup/skill-evals test:browser   # every behavior check in Chromium
+```
+
+The browser suite builds, for each trap task, its untouched fixture, a correct answer written from
+the docs, and the wrong answers in `fixtures/answers/<task>/`, which the #1181 audit saw agents give
+or which an agent plausibly gives. It builds them with Vite against the workspace's packed Fuse in
+`packages/fuse/dist`, so build `@elmeragroup/fuse` first. Every check must pass the correct answer,
+fail the untouched fixture, and be failed by at least one wrong answer, which in turn fails only the
+checks listed beside it.
+
 ## Add a task
 
 Add an entry to `tasks.json`. A task names its skill, the skills that skill hands over to, a
 fixture, the prompt, the theme and density the built document must carry, the stylesheet mode the
-fixture calls for, its source checks and the expectations a reviewer reads the result against. Name
-each source check after the fact it establishes.
+fixture calls for, its source checks, its behavior checks and the expectations a reviewer reads the
+result against. Name each check after the fact it establishes, and spell every label a behavior
+check looks for exactly as the prompt does. Give a trap task a correct and a wrong answer under
+`fixtures/answers/` and an entry in `test/trap-checks.browser.test.ts`.
 The fixtures are `vite-plain` (no Tailwind), `vite-tailwind` (Tailwind v4 through `@tailwindcss/vite`
-and the split sheets) and `vite-tailwind-fuse` (the Tailwind app with Fuse set up for Fjordkraft's
-private customers, branded, at comfortable density).
+and the split sheets), `vite-tailwind-fuse` (the Tailwind app with Fuse set up for Fjordkraft's
+private customers, branded, at comfortable density), `vite-plain-fuse` (the same Fuse setup with the
+standalone stylesheet and no Tailwind) and `vite-tailwind-fuse-offer` (`vite-tailwind-fuse` with an
+account card and a moving offer card that opens a popover).
