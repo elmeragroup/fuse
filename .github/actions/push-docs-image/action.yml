@@ -1,14 +1,18 @@
 name: Push docs image
 description: >-
-  Build the docs image for linux/amd64 and push it to the Azure Container Registry, tagged
-  by commit SHA. The caller must already be logged in with azure/login.
+  Build the docs image and the MCP server image for linux/amd64 in one bake call, and push the
+  docs image to the Azure Container Registry, tagged by commit SHA. The MCP image is built and not
+  pushed, so a change that breaks it fails here. The caller must already be logged in with
+  azure/login.
 
 inputs:
   registry:
     description: Azure Container Registry name, without the .azurecr.io suffix.
     required: true
   sha:
-    description: Commit SHA the image is built from; becomes the image tag.
+    description: >-
+      Commit SHA the images are built from. It becomes the docs image tag, and both images answer
+      it at GET /healthz.
     required: true
   origin:
     description: >-
@@ -43,15 +47,20 @@ runs:
     - name: Set up Buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-    - name: Build and push
-      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+    # docker-bake.hcl builds both targets on one `source` stage, so both images hold one catalog.
+    # The MCP image has no app to run it yet, so it goes to no registry (#1172).
+    - name: Build both images and push the docs image
+      uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+      env:
+        DOCS_ORIGIN: ${{ inputs.origin }}
+        FUSE_COMMIT: ${{ inputs.sha }}
       with:
-        context: .
-        file: apps/docs/Dockerfile
-        platforms: linux/amd64
-        push: true
-        tags: ${{ steps.ref.outputs.image }}
-        build-args: |
-          DOCS_ORIGIN=${{ inputs.origin }}
-        cache-from: type=gha,scope=fuse-docs
-        cache-to: type=gha,mode=max,scope=fuse-docs
+        source: .
+        set: |
+          *.platform=linux/amd64
+          docs.tags=${{ steps.ref.outputs.image }}
+          docs.output=type=registry
+          docs.cache-from=type=gha,scope=fuse-docs
+          docs.cache-to=type=gha,mode=max,scope=fuse-docs
+          mcp.output=type=cacheonly
+          mcp.cache-from=type=gha,scope=fuse-docs
