@@ -555,6 +555,10 @@ import type { Plugin } from "vite";
 import { colorSchemeScriptSource, documentAttributes } from "@elmeragroup/fuse/theme";
 import { colorScheme, density, theme } from "./src/theme.ts";
 
+// One attribute of a start tag: its name, then an optional value, which may be quoted and hold ">".
+const ATTRIBUTE = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+const HTML_TAG = new RegExp(`<html((?:${ATTRIBUTE.source})*)\\s*>`, "i");
+
 function fuseFirstPaint(): Plugin {
   return {
     name: "fuse-first-paint",
@@ -562,13 +566,15 @@ function fuseFirstPaint(): Plugin {
       order: "pre",
       handler(html) {
         const attributes = Object.entries(documentAttributes({ theme, density }));
-        const open = /<html\b[^>]*>/.exec(html)?.[0];
-        if (open === undefined || attributes.some(([name]) => open.includes(`${name}=`))) {
+        const tag = HTML_TAG.exec(html);
+        const own = tag?.[1] ?? "";
+        const names = new Set(Array.from(own.matchAll(ATTRIBUTE), (match) => match[1]?.toLowerCase()));
+        if (tag === null || attributes.some(([name]) => names.has(name))) {
           throw new Error("index.html needs an <html> tag without Fuse's attributes");
         }
         const stamped = attributes.map(([name, value]) => ` ${name}="${value}"`).join("");
         return {
-          html: html.replace(open, `${open.slice(0, -1)}${stamped}>`),
+          html: html.replace(tag[0], () => `<html${own}${stamped}>`),
           tags: [{ tag: "script", children: colorSchemeScriptSource(colorScheme), injectTo: "head" }],
         };
       },
@@ -586,8 +592,8 @@ first paint wherever it sits and the bootstrap reads no style.
 
 The app entry, `src/main.tsx`, imports the stylesheets and wraps the app in one `ThemeProvider` that
 reads the same module. Leave the provider's `injectColorSchemeScript` at its default, `false`, because
-the plugin already wrote the bootstrap. A Tailwind v4 app imports its own stylesheet from the
-[Quick start](/quick-start#install) in place of the two Fuse stylesheets.
+the plugin already wrote the bootstrap. A Tailwind v4 app leaves out the two Fuse stylesheet imports,
+because its `src/index.css` holds the imports the [Quick start](/quick-start#install) gives.
 
 {/* prettier-ignore */}
 ```tsx
@@ -615,11 +621,15 @@ createRoot(root).render(
 );
 ```
 
-The global stylesheet, `src/index.css`, paints the page with the theme's canvas. Replace the template's
-content with this rule. The template sets `--border` and `--accent` on `:root`, and both are names of
-Fuse role tokens. Because that stylesheet loads after `themes.css`, its `:root` rule overrides both
-tokens in the neutral light theme. If you keep the template's rules, delete those two variables or
-rename them.
+The global stylesheet, `src/index.css`, paints the page with the theme's canvas. In a new app, replace
+the template's content with the rule below. In a Tailwind v4 app, keep the Quick start's imports at
+the top of the file and add the rule after them.
+
+Vite's template sets `--border` and `--accent` on `:root`, and both are names of Fuse role tokens.
+Because that stylesheet loads after `themes.css`, its `:root` rule overrides both tokens in the neutral
+light theme. The same rule sets `color-scheme`, `color` and `background`, which outrank the rule below
+and keep native controls in the system's scheme. If you keep the template's rules, delete those two
+variables or rename them, and delete the three declarations.
 
 {/* prettier-ignore */}
 ```css
@@ -634,9 +644,10 @@ Check first paint in the build, with `vite build` and `vite preview`. In develop
 module scripts ahead of the bootstrap and loads stylesheets through JavaScript, so the dev server shows
 a flash that the build does not.
 
-A route that must first-paint in a forced scheme needs its own HTML entry. Its plugin passes
-`forcedColorScheme` to `colorSchemeScriptSource`, and its app entry passes the same value to
-`ThemeProvider`.
+The plugin writes one bootstrap, so every route first-paints in the same scheme. A route that must
+first-paint in a forced scheme needs its own HTML entry, whose plugin passes `forcedColorScheme` to
+`colorSchemeScriptSource`, or a bootstrap that picks its options from `location.pathname`. Either way,
+the app entry passes the same `forcedColorScheme` to `ThemeProvider` on that route.
 
 <h2 id="own-tokens">Keeping your own tokens</h2>
 
