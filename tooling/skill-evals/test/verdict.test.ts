@@ -235,7 +235,12 @@ describe("decideVerdict", () => {
   });
 
   it("gives no verdict when no agent ran, where both arms fail the untouched fixtures alike", () => {
-    const passes = run({ "trap-setup": EVEN, "trap-ui-a": EVEN, "trap-ui-b": EVEN, "trap-theming": EVEN }).map((pass) => ({
+    const passes = run({
+      "trap-setup": EVEN,
+      "trap-ui-a": EVEN,
+      "trap-ui-b": EVEN,
+      "trap-theming": EVEN,
+    }).map((pass) => ({
       ...pass,
       cells: pass.cells.map(({ agent: _agent, ...cell }) => ({ ...cell, checks: [{ passed: false }] })),
     }));
