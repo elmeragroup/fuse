@@ -14,7 +14,13 @@ const SkillName = Schema.Literals(["fuse-setup", "fuse-build-ui", "fuse-theming"
 export type SkillName = typeof SkillName.Type;
 
 /** The fixture app a task starts from, a folder under `fixtures/`. */
-const FixtureName = Schema.Literals(["vite-plain", "vite-tailwind", "vite-tailwind-fuse"]);
+const FixtureName = Schema.Literals([
+  "vite-plain",
+  "vite-tailwind",
+  "vite-tailwind-fuse",
+  "vite-plain-fuse",
+  "vite-tailwind-fuse-offer",
+]);
 
 /** The fixture app a task starts from, a folder under `fixtures/`. */
 export type FixtureName = typeof FixtureName.Type;
@@ -78,6 +84,129 @@ const SourceCheck = Schema.Union([
 /** A fact about the app's `src` files that the runner decides from their syntax. */
 export type SourceCheck = typeof SourceCheck.Type;
 
+/** An accessible name a check finds an element by, exactly as the task's prompt spells it. */
+const AccessibleName = Schema.NonEmptyString;
+
+/** A role a form control may have, so a check can accept more than one way to build it. */
+const ControlRole = Schema.Literals(["textbox", "combobox", "listbox", "radiogroup", "spinbutton"]);
+
+/** The theme axes a check reads off a themed element. */
+const ThemeAxis = Schema.Literals(["identity", "brand", "segment"]);
+
+/**
+ * A fact about the built app that the runner decides by reading its first-paint files or by driving
+ * it in headless Chromium. Each check first finds the element it is about, so an app that lacks it
+ * fails, the untouched fixture included.
+ */
+const BehaviorCheck = Schema.Union([
+  Schema.Struct({
+    name: CheckName,
+    /** Exactly one script spells the theme's brand code, and `documentAttributes` and `ThemeProvider` both read it. */
+    kind: Schema.Literal("shared-theme-module"),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The source `index.html` types no theme attribute, the Vite config calls `documentAttributes`, and the built `<html>` carries the task's theme. */
+    kind: Schema.Literal("document-attributes-at-build"),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The built `index.html` runs the installed package's color scheme bootstrap inline before its first module script. */
+    kind: Schema.Literal("bootstrap-before-entry"),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** On the rendered page, each of these custom properties resolves on `<html>` as Fuse's own CSS resolves it under the same attributes. */
+    kind: Schema.Literal("fuse-root-tokens"),
+    properties: Schema.NonEmptyArray(Schema.String.check(Schema.isPattern(/^--[\w-]+$/u))),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The Fuse button with this name has the border color the same element has under Fuse's own CSS alone. */
+    kind: Schema.Literal("button-border"),
+    button: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** After the submit button is pressed on an empty form, each control is invalid and described by an error of its own. */
+    kind: Schema.Literal("field-errors"),
+    submit: AccessibleName,
+    controls: Schema.NonEmptyArray(
+      Schema.Struct({ roles: Schema.NonEmptyArray(ControlRole), name: AccessibleName })
+    ),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The button with this name opens a dialog, is itself a Fuse `Button`, and holds no other button. */
+    kind: Schema.Literal("trigger-render"),
+    trigger: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The page renders an element this selector matches, and no `className` in the app's source names a Tailwind utility its own CSS does not define. */
+    kind: Schema.Literal("no-utility-classes"),
+    rendered: Schema.NonEmptyString,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The arrow keys of this orientation move focus from each toggle button to the next, and back. */
+    kind: Schema.Literal("arrow-keys"),
+    items: Schema.NonEmptyArray(AccessibleName),
+    orientation: Schema.Literals(["vertical", "horizontal"]),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** `initial` is the one pressed toggle button at first, and pressing each other one leaves only it pressed. */
+    kind: Schema.Literal("one-pressed"),
+    items: Schema.NonEmptyArray(AccessibleName),
+    initial: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The alert dialog this button opens is still open when its action button shows as pending. */
+    kind: Schema.Literal("pending-dialog"),
+    trigger: AccessibleName,
+    action: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The card under this heading and the overlay its button opens carry this theme; an axis left out may take any value, as long as both agree. */
+    kind: Schema.Literal("scope-theme"),
+    heading: AccessibleName,
+    overlayTrigger: AccessibleName,
+    theme: Schema.Struct({
+      brand: Schema.String,
+      segment: Schema.String,
+      identity: Schema.optionalKey(Schema.String),
+    }),
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** Once the card under `heading` carries a theme of its own, `<html>` still carries the task's theme and density, and the section under `sibling` takes its theme from `<html>`. */
+    kind: Schema.Literal("document-theme-kept"),
+    heading: AccessibleName,
+    sibling: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** Once the card under this heading carries a theme of its own, its button is as tall as the sibling button, and no element above the card sets `data-density`. */
+    kind: Schema.Literal("scope-density"),
+    heading: AccessibleName,
+    button: AccessibleName,
+    sibling: AccessibleName,
+  }),
+  Schema.Struct({
+    name: CheckName,
+    /** The agent's final message names the value the card under this heading carries for the axis the prompt left open. */
+    kind: Schema.Literal("states-open-axis"),
+    heading: AccessibleName,
+    axis: ThemeAxis,
+  }),
+]);
+
+/** A fact about the built app that the runner decides from its first-paint files or in Chromium. */
+export type BehaviorCheck = typeof BehaviorCheck.Type;
+
 /** The id a task goes by on the command line and in the report. */
 const TaskId = Schema.NonEmptyString.check(Schema.isPattern(/^[a-z0-9-]+$/u));
 
@@ -94,6 +223,8 @@ const Task = Schema.Struct({
   document: ExpectedDocument,
   stylesheet: StylesheetMode,
   sourceChecks: Schema.Array(SourceCheck),
+  /** The checks on the built app's first paint and on its behavior in Chromium. */
+  behaviorChecks: Schema.Array(BehaviorCheck),
   /** What a reviewer checks by reading the result, beyond what the script decides. */
   expectations: Schema.Array(Schema.NonEmptyString),
 });

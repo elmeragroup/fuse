@@ -32,7 +32,8 @@ function isFuseSpecifier(specifier: string): boolean {
 
 const SCRIPT_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
 
-function isScript(path: string): boolean {
+/** Whether an app file is a script the checks parse. */
+export function isScript(path: string): boolean {
   return SCRIPT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }
 
@@ -40,7 +41,8 @@ function isStylesheet(path: string): boolean {
   return path.endsWith(".css");
 }
 
-const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
+/** An HTML comment, closed or running to the end of the text. */
+export const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 /** A quoted string, kept as it is, or a comment, removed. */
 const CSS_STRING_OR_COMMENT = /(?<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\/\*[\s\S]*?(?:\*\/|$)/gu;
 
@@ -101,7 +103,7 @@ export function checkDocument(html: string | undefined, expected: ExpectedDocume
 const CSS_IMPORT = /@import\s+(?:url\(\s*)?["'](?<specifier>[^"']+)["']/gu;
 
 /** A script parsed as TSX, which also reads plain TypeScript and JavaScript. */
-function parseScript(file: SourceFile): ParseResult {
+export function parseScript(file: SourceFile): ParseResult {
   return parseSync(file.path.replace(/\.[cm]?[jt]sx?$/u, ".tsx"), file.text, { lang: "tsx" });
 }
 
@@ -217,6 +219,48 @@ function joinRelative(fromFile: string, specifier: string): string | undefined {
 
 const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx", "/index.js"];
 
+/** The app file a specifier names from the file that imports it, or `undefined` when none matches. */
+function resolveRelative(
+  byPath: ReadonlyMap<string, SourceFile>,
+  fromFile: string,
+  specifier: string
+): string | undefined {
+  const joined = specifier.startsWith("/")
+    ? joinRelative("index.html", specifier.slice(1))
+    : joinRelative(fromFile, specifier);
+  if (joined === undefined) return undefined;
+  return RESOLVE_SUFFIXES.map((suffix) => `${joined}${suffix}`).find((path) => byPath.has(path));
+}
+
+/**
+ * The app's files that a set of entry files reach through relative imports, scripts and
+ * stylesheets alike.
+ *
+ * @param sources - The app's files.
+ * @param entries - The paths to start from, which are reached themselves when they exist.
+ * @returns The paths reached.
+ */
+export function filesReachedFrom(
+  sources: readonly SourceFile[],
+  entries: readonly string[]
+): ReadonlySet<string> {
+  const byPath = new Map(sources.map((file) => [file.path, file]));
+  const reached = new Set<string>();
+  const queue = entries.filter((entry) => byPath.has(entry));
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    if (reached.has(next)) continue;
+    reached.add(next);
+    const file = byPath.get(next);
+    if (file === undefined) continue;
+    for (const specifier of moduleImports(file)) {
+      if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
+      const target = resolveRelative(byPath, next, specifier);
+      if (target !== undefined && !reached.has(target)) queue.push(target);
+    }
+  }
+  return reached;
+}
+
 /**
  * The app's files the page reaches: the module scripts the source `index.html` loads, and every
  * file they reach through relative imports, scripts and stylesheets alike.
@@ -227,31 +271,13 @@ const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index
 export function reachableFiles(sources: readonly SourceFile[]): ReadonlySet<string> {
   const byPath = new Map(sources.map((file) => [file.path, file]));
   const page = byPath.get("index.html");
-  const reached = new Set<string>();
-  if (page === undefined) return reached;
-  const resolve = (fromFile: string, specifier: string): string | undefined => {
-    const joined = specifier.startsWith("/")
-      ? joinRelative("index.html", specifier.slice(1))
-      : joinRelative(fromFile, specifier);
-    if (joined === undefined) return undefined;
-    return RESOLVE_SUFFIXES.map((suffix) => `${joined}${suffix}`).find((path) => byPath.has(path));
-  };
-  const queue = [...page.text.replace(HTML_COMMENT, " ").matchAll(MODULE_SCRIPT)].flatMap((match) => {
-    const target = match.groups?.src === undefined ? undefined : resolve("index.html", match.groups.src);
+  if (page === undefined) return new Set();
+  const entries = [...page.text.replace(HTML_COMMENT, " ").matchAll(MODULE_SCRIPT)].flatMap((match) => {
+    const target =
+      match.groups?.src === undefined ? undefined : resolveRelative(byPath, "index.html", match.groups.src);
     return target === undefined ? [] : [target];
   });
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    if (reached.has(next)) continue;
-    reached.add(next);
-    const file = byPath.get(next);
-    if (file === undefined) continue;
-    for (const specifier of moduleImports(file)) {
-      if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
-      const target = resolve(next, specifier);
-      if (target !== undefined && !reached.has(target)) queue.push(target);
-    }
-  }
-  return reached;
+  return filesReachedFrom(sources, entries);
 }
 
 const SOURCE_DIRECTIVE = /@source\s+(?<negated>not\s+)?["'](?<path>[^"']+)["']/gu;
@@ -405,7 +431,7 @@ type FuseElement = {
 };
 
 /** The names a file imports from Fuse: each local name with the export it binds, `*` for a namespace. */
-function fuseBindings(parsed: ParseResult): ReadonlyMap<string, string> {
+export function fuseBindings(parsed: ParseResult): ReadonlyMap<string, string> {
   const bindings = new Map<string, string>();
   for (const statement of parsed.module.staticImports) {
     if (!isFuseSpecifier(statement.moduleRequest.value)) continue;

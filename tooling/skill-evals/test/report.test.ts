@@ -17,6 +17,7 @@ const TASK: Task = {
   document: { identity: "branded", brand: "fkas", segment: "private", density: "comfortable" },
   stylesheet: "tailwind",
   sourceChecks: [],
+  behaviorChecks: [],
   expectations: [],
 };
 

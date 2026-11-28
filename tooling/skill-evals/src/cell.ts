@@ -347,7 +347,12 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
       const checked =
         cellOutcome._tag === "not-started"
           ? { fuseVersion: undefined, checks: [] }
-          : yield* checkApp(appDirectory, task, settings.environment);
+          : yield* checkApp(
+              appDirectory,
+              task,
+              settings.environment,
+              agent?.run.ending._tag === "result" ? agent.run.ending.finalMessage : undefined
+            );
       yield* copyApp(appDirectory, path.join(recordDirectory, "app")).pipe(Effect.mapError(recordFailed));
       return {
         task: task.id,
