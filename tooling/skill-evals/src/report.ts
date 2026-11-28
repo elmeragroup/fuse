@@ -6,8 +6,11 @@
 
 import type { CellKey, CellResult } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
+import type { Freeze } from "./freeze.ts";
+import type { RunPlan } from "./plan.ts";
 import { ARMS } from "./task.ts";
 import type { Arm, Task } from "./task.ts";
+import { finalAttempts } from "./verdict.ts";
 
 /** A hash of one input, so two reports can be compared. */
 export type InputDigest = { readonly name: string; readonly sha256: string };
@@ -29,6 +32,10 @@ export type RunProvenance = {
    */
   readonly inputs: readonly InputDigest[];
   readonly startedAt: string;
+  /** What the pass was measured against, which another pass must match to pool with it. */
+  readonly freeze: Freeze;
+  /** The plan the pass runs part of, or `undefined` for a pass the command line chose. */
+  readonly plan: RunPlan | undefined;
 };
 
 /** The whole run, as the JSON file holds it. */
@@ -259,6 +266,8 @@ function taskSection(
  */
 export function renderReport(record: RunRecord, plan: readonly CellKey[]): string {
   const tasks = [...new Set(plan.map((key) => key.task))];
+  const final = finalAttempts(record.cells);
+  const reruns = record.cells.filter((cell) => cell.attempt > 0);
   return [
     "# Fuse skill evals",
     "",
@@ -269,16 +278,32 @@ export function renderReport(record: RunRecord, plan: readonly CellKey[]): strin
     `- ${String(record.recordedCells)} of ${String(record.plannedCells)} cells recorded. The pass is ${record.recordedCells === record.plannedCells ? "complete" : "not finished"}.`,
     `- Started ${record.startedAt}. Agent cost${record.cost._tag === "subtotal" ? ", a subtotal without the runs whose cost is unknown or not yet recorded" : ""}: $${record.cost.usd.toFixed(2)}`,
     "",
-    "<details><summary>Inputs, by SHA-256</summary>",
+    ...(record.plan === undefined
+      ? []
+      : [
+          `- Part of the plan in \`plan.json\`: ${String(record.plan.repeats)} runs per arm, arm order from the seed \`${record.plan.armOrderSeed}\`, a contaminated cell rerun up to ${String(record.plan.reruns)} times.`,
+        ]),
+    ...(reruns.length === 0
+      ? []
+      : [
+          `- Reruns of contaminated cells: ${reruns.map((cell) => `${cell.task} ${cell.arm} #${String(cell.repeat)} (${String(cell.attempt)})`).join(", ")}. Each task's counts read the last attempt.`,
+        ]),
+    "",
+    "## Freeze",
+    "",
+    "A pass pools with another only when every line here is equal.",
+    "",
+    `- The server's commit: \`${record.freeze.serverCommit}\``,
+    `- Fuse installed by each fixture before the agent runs: ${Object.entries(record.freeze.fuseVersions)
+      .map(([fixture, version]) => `\`${fixture}\` ${version}`)
+      .join(", ")}`,
     "",
     "| Input | SHA-256 |",
     "|---|---|",
-    ...record.inputs.map((input) => `| \`${input.name}\` | \`${input.sha256.slice(0, 16)}\` |`),
-    "",
-    "</details>",
+    ...record.freeze.hashes.map((input) => `| \`${input.name}\` | \`${input.sha256}\` |`),
     "",
     ...tasks
-      .map((task) => taskSection(task, plan, record.cells, record.untouched[task.id]))
+      .map((task) => taskSection(task, plan, final, record.untouched[task.id]))
       .filter((section) => section !== "")
       .flatMap((section) => [section, ""]),
   ].join("\n");

@@ -66,7 +66,13 @@ export type RunSettings = {
 };
 
 /** Which cell. */
-export type CellKey = { readonly task: Task; readonly arm: Arm; readonly repeat: number };
+export type CellKey = {
+  readonly task: Task;
+  readonly arm: Arm;
+  readonly repeat: number;
+  /** 0 for the first run, and 1 on for each rerun of a contaminated cell. */
+  readonly attempt: number;
+};
 
 /**
  * What a cell counts as. Each cell has exactly one, taken in this order: it did not start, its
@@ -112,6 +118,8 @@ export type CellResult = {
   readonly task: string;
   readonly arm: Arm;
   readonly repeat: number;
+  /** 0 for the first run, and 1 on for each rerun of a contaminated cell. */
+  readonly attempt: number;
   readonly outcome: CellOutcome;
   /**
    * What would set the cell apart: a with-skill agent that did not receive the skill before its
@@ -175,9 +183,13 @@ export const TEMPORARY_PREFIX = "fuse-skill-eval-";
 export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, key: CellKey) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { task, arm, repeat } = key;
-  yield* Effect.annotateCurrentSpan({ task: task.id, arm, repeat });
-  const recordDirectory = path.join(settings.outDirectory, task.id, `${arm}-${String(repeat)}`);
+  const { task, arm, repeat, attempt } = key;
+  yield* Effect.annotateCurrentSpan({ task: task.id, arm, repeat, attempt });
+  const recordDirectory = path.join(
+    settings.outDirectory,
+    task.id,
+    `${arm}-${String(repeat)}${attempt === 0 ? "" : `-rerun-${String(attempt)}`}`
+  );
   const prompt = promptFor(task, arm);
   const unstartable = (step: string) => (cause: { readonly message: string }) =>
     new CellUnstartable({ message: `${step}: ${cause.message}` });
@@ -192,7 +204,7 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         .pipe(Effect.mapError(unstartable("make the cell's folder")));
       const rootReal = yield* fs.realPath(root).pipe(Effect.mapError(unstartable("make the cell's folder")));
       const appDirectory = path.join(root, "app");
-      const attempt = Effect.gen(function* () {
+      const work = Effect.gen(function* () {
         const fixture = settings.fixtures.get(task.fixture);
         if (fixture === undefined)
           return yield* new CellUnstartable({ message: `no frozen ${task.fixture}` });
@@ -307,13 +319,14 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         return { server: listing, agent };
       });
 
-      const outcome = yield* attempt.pipe(Effect.result);
+      const outcome = yield* work.pipe(Effect.result);
       if (outcome._tag === "Failure") {
         if (outcome.failure._tag === "CellRecordFailed") return yield* outcome.failure;
         return {
           task: task.id,
           arm,
           repeat,
+          attempt,
           outcome: { _tag: "not-started", reason: outcome.failure.message },
           setApartReasons: [],
           appDirectory: path.join(recordDirectory, "app"),
@@ -358,6 +371,7 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         task: task.id,
         arm,
         repeat,
+        attempt,
         outcome: cellOutcome,
         setApartReasons,
         appDirectory: path.join(recordDirectory, "app"),

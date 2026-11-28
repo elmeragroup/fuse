@@ -103,7 +103,8 @@ const INSTALL_TIMEOUT = Duration.minutes(5);
  * @param fixturesDirectory - `tooling/skill-evals/fixtures`.
  * @param runDirectory - The run's folder.
  * @param env - The environment the installs and checks start with.
- * @returns The frozen fixtures, each task's untouched checks and each lockfile's digest.
+ * @returns The frozen fixtures, each task's untouched checks, each lockfile's digest and the Fuse
+ *   version each fixture installs, `none` when it installs none.
  */
 export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
   tasks: readonly Task[],
@@ -116,6 +117,7 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
   const fixtures = new Map<FixtureName, FrozenFixture>();
   const untouched: Record<string, readonly CheckResult[]> = {};
   const digests: InputDigest[] = [];
+  const fuseVersions: Record<string, string> = {};
   for (const name of [...new Set(tasks.map((task) => task.fixture))]) {
     const failed = (cause: { readonly message: string }) =>
       new PassUnprepared({ message: `Resolving the ${name} fixture failed: ${cause.message}` });
@@ -143,10 +145,12 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
         digests.push({ name: `fixtures/${name}/pnpm-lock.yaml`, sha256: sha256(bytes) });
         fixtures.set(name, { directory, lockfile });
         for (const task of tasks.filter((entry) => entry.fixture === name)) {
-          untouched[task.id] = (yield* checkApp(app, task, env, undefined)).checks;
+          const checked = yield* checkApp(app, task, env, undefined);
+          untouched[task.id] = checked.checks;
+          fuseVersions[name] = checked.fuseVersion ?? "none";
         }
       })
     );
   }
-  return { fixtures, untouched, digests };
+  return { fixtures, untouched, digests, fuseVersions };
 });

@@ -21,16 +21,16 @@ export class BrowserUnavailable extends Schema.TaggedError<BrowserUnavailable>()
   message: Schema.String,
 }) {}
 
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".json": "application/json",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-};
+const CONTENT_TYPES = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".mjs", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".svg", "image/svg+xml"],
+  [".json", "application/json"],
+  [".png", "image/png"],
+  [".woff2", "font/woff2"],
+]);
 
 /**
  * Serves a folder on a free port of 127.0.0.1 until the scope closes. A path outside the folder
@@ -52,7 +52,7 @@ export const serveDirectory = Effect.fn("browser.serveDirectory")(function* (dir
       readFile(target).then(
         (bytes) => {
           response.writeHead(200, {
-            "content-type": CONTENT_TYPES[path.extname(target)] ?? "application/octet-stream",
+            "content-type": CONTENT_TYPES.get(path.extname(target)) ?? "application/octet-stream",
           });
           response.end(bytes);
         },
@@ -116,11 +116,12 @@ export const runPageChecks = Effect.fn("browser.runPageChecks")(function* (
     Effect.gen(function* () {
       const url = yield* serveDirectory(distDirectory);
       const browser = yield* launchChromium;
-      const results: CheckResult[] = [];
-      for (const check of checks) {
-        results.push(yield* Effect.promise(() => runPageCheck(browser, check, { ...context, url })));
-      }
-      return results;
+      return yield* Effect.forEach(
+        checks,
+        (check): Effect.Effect<CheckResult> =>
+          Effect.promise(() => runPageCheck(browser, check, { ...context, url })),
+        { concurrency: 1 }
+      );
     })
   );
 });

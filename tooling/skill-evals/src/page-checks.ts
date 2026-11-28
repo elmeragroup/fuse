@@ -134,7 +134,7 @@ function resolvedRootColors(page: Page, properties: readonly string[]) {
 
 type Run = (page: Page, context: PageCheckContext, browser: Browser) => Promise<string>;
 
-const runs: { readonly [Kind in PageCheck["kind"]]: (check: Extract<PageCheck, { kind: Kind }>) => Run } = {
+const runs = {
   "fuse-root-tokens": (check) => async (page, context, browser) => {
     if (context.fuseCss === undefined) return fail("Fuse is not installed");
     await page
@@ -206,7 +206,7 @@ const runs: { readonly [Kind in PageCheck["kind"]]: (check: Extract<PageCheck, {
             .filter((id) => id !== "" && id !== "null")
             .filter((id) => {
               const target = document.getElementById(id);
-              return target !== null && (target.textContent ?? "").trim() !== "" && target.checkVisibility();
+              return target !== null && target.textContent.trim() !== "" && target.checkVisibility();
             })
         );
         return ids.length === 0 ? fail(`"${name}" is described by no visible error`) : { name, ids };
@@ -330,7 +330,6 @@ const runs: { readonly [Kind in PageCheck["kind"]]: (check: Extract<PageCheck, {
       `button named "${check.action}" in the alert dialog`
     );
     const [dialogHandle, actionHandle] = await Promise.all([dialog.elementHandle(), action.elementHandle()]);
-    if (dialogHandle === null || actionHandle === null) return fail("the alert dialog left the page");
     await action.click();
     // The page decides in one frame whether the dialog is gone or the action shows its pending state.
     const state = await page
@@ -431,7 +430,7 @@ const runs: { readonly [Kind in PageCheck["kind"]]: (check: Extract<PageCheck, {
       ? `the message names ${value}`
       : fail(`the card's ${check.axis} is ${value}, and the message does not name it`);
   },
-};
+} satisfies { readonly [Kind in PageCheck["kind"]]: (check: Extract<PageCheck, { kind: Kind }>) => Run };
 
 /**
  * Runs one check on a new page of the served app.

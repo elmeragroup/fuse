@@ -26,31 +26,6 @@ export class TailwindUnavailable extends Schema.TaggedError<TailwindUnavailable>
 /** A class token an app's `className` holds, with the file that holds it. */
 export type ClassToken = { readonly token: string; readonly file: string };
 
-/** Every string a syntax subtree spells in a string literal or a template literal part. */
-function strings(node: unknown, into: string[]): void {
-  if (Array.isArray(node)) {
-    for (const child of node) strings(child, into);
-    return;
-  }
-  if (!Predicate.isObject(node)) return;
-  if (Predicate.hasProperty(node, "type")) {
-    if (node.type === "Literal" && Predicate.hasProperty(node, "value") && Predicate.isString(node.value)) {
-      into.push(node.value);
-    }
-    if (
-      node.type === "TemplateElement" &&
-      Predicate.hasProperty(node, "value") &&
-      Predicate.isObject(node.value)
-    ) {
-      const cooked = Predicate.hasProperty(node.value, "cooked") ? node.value.cooked : undefined;
-      if (Predicate.isString(cooked)) into.push(cooked);
-    }
-  }
-  for (const [key, child] of Object.entries(node)) {
-    if (key !== "parent") strings(child, into);
-  }
-}
-
 /**
  * Every class token in the `className` attributes of the app's scripts: each string literal and
  * each template literal part inside the attribute's value, so `cn("flex", isOpen && "gap-4")`
@@ -64,10 +39,23 @@ export function classNameTokens(sources: readonly SourceFile[]): readonly ClassT
     .filter((file) => isScript(file.path))
     .flatMap((file) => {
       const found: string[] = [];
+      // How many `className` attributes the walk is inside; a string counts only inside one.
+      let depth = 0;
+      const isClassName = (node: JSXAttribute) =>
+        node.name.type === "JSXIdentifier" && node.name.name === "className";
       new Visitor({
         JSXAttribute(node: JSXAttribute) {
-          if (node.name.type === "JSXIdentifier" && node.name.name === "className")
-            strings(node.value, found);
+          if (isClassName(node)) depth += 1;
+        },
+        "JSXAttribute:exit"(node: JSXAttribute) {
+          if (isClassName(node)) depth -= 1;
+        },
+        Literal(node) {
+          const value = node.value;
+          if (depth > 0 && Predicate.isString(value)) found.push(value);
+        },
+        TemplateElement(node) {
+          if (depth > 0) found.push(node.value.cooked ?? node.value.raw);
         },
       }).visit(parseScript(file).program);
       const tokens = new Set(found.flatMap((text) => text.split(/\s+/u)).filter((token) => token !== ""));

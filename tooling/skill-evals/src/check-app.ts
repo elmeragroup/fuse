@@ -298,8 +298,10 @@ const behaviorChecks = Effect.fn("checkApp.behaviorChecks")(function* (
     app.html === undefined || pageChecks.length === 0
       ? new Map<string, CheckResult>()
       : yield* Effect.gen(function* () {
-          const css = yield* Effect.forEach(["styles.css", "themes.css"], (file) =>
-            fs.readFileString(path.join(packageDirectory, file)).pipe(Effect.option)
+          const css = yield* Effect.forEach(
+            ["styles.css", "themes.css"],
+            (file) => fs.readFileString(path.join(packageDirectory, file)).pipe(Effect.option),
+            { concurrency: 1 }
           );
           const fuseCss = css.every(Option.isSome) ? css.map((text) => text.value).join("\n") : undefined;
           const ownUtilities = pageChecks.some((check) => check.kind === "no-utility-classes")
@@ -359,7 +361,7 @@ const bootstrapFunction = Effect.fn("checkApp.bootstrapFunction")(function* (
     timeout: Duration.seconds(30),
   }).pipe(Effect.option);
   if (Option.isNone(run) || !succeeded(run.value)) return undefined;
-  const source = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String))(run.value.stdout.trim());
+  const source = Schema.decodeOption(Schema.fromJsonString(Schema.String))(run.value.stdout.trim());
   return Option.isSome(source) ? bootstrapFunctionOf(source.value) : undefined;
 });
 

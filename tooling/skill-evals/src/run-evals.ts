@@ -19,9 +19,13 @@ import { runCell } from "./cell.ts";
 import type { CellKey, CellResult, RunSettings } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
 import { runCommand, succeeded } from "./command.ts";
+import { decodeFreeze, freezeDifferences, hashTree, promptDigests, sha256Text } from "./freeze.ts";
+import type { Freeze } from "./freeze.ts";
 import { isInside, scrubEnvironment } from "./isolation.ts";
 import { encodeJsonText } from "./json-text.ts";
 import { freezeFixtures, snapshotInputs } from "./pass.ts";
+import { armOrder } from "./plan.ts";
+import type { RunPlan } from "./plan.ts";
 import { renderReport, runRecord } from "./report.ts";
 import type { RunProvenance } from "./report.ts";
 import { ARMS, loadTasks } from "./task.ts";
@@ -47,6 +51,17 @@ export type EvalOptions = {
   readonly out: string | undefined;
   /** Whether to run the agent, or only set up and check the untouched fixtures. */
   readonly agent: "run" | "skip";
+  /** The seed that orders the two arms within each pair, or `undefined` for with-skill first. */
+  readonly armOrderSeed: string | undefined;
+  /** How many times a contaminated cell is rerun, from 0. */
+  readonly reruns: number;
+  /**
+   * A freeze file: a pass whose freeze differs from it refuses to start, and a pass writes it when
+   * it does not exist yet. `undefined` records the freeze only in the pass's own folder.
+   */
+  readonly freezeFile: string | undefined;
+  /** The plan this pass runs part of, recorded for the verdict, or `undefined`. */
+  readonly plan: RunPlan | undefined;
 };
 
 /** The run cannot start: an option is out of range, a task is unknown or an input is missing. */
@@ -98,6 +113,8 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   }
   if (!(options.maxBudgetUsd > 0)) return yield* unstartable("--max-budget-usd must be above 0.");
   if (!(options.timeoutMinutes > 0)) return yield* unstartable("--timeout-minutes must be above 0.");
+  if (!Number.isInteger(options.reruns) || options.reruns < 0)
+    return yield* unstartable("The reruns must be a whole number from 0.");
 
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
   const checkout = {
@@ -190,6 +207,41 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     environment
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
 
+  const arms = options.arms === "both" ? ARMS : [options.arms];
+  const freeze: Freeze = {
+    serverCommit: checkoutCommit,
+    fuseVersions: frozen.fuseVersions,
+    hashes: [
+      ...snapshot.digests,
+      ...frozen.digests,
+      ...promptDigests(tasks, arms),
+      ...(yield* Effect.forEach(
+        [...new Set(tasks.map((task) => task.fixture))].sort(),
+        (fixture) =>
+          hashTree(path.join(packageRoot, "fixtures", fixture)).pipe(
+            Effect.map((sha256) => ({ name: `fixtures/${fixture}`, sha256 }))
+          ),
+        { concurrency: 1 }
+      )),
+      { name: "checks (tooling/skill-evals/src)", sha256: yield* hashTree(path.join(packageRoot, "src")) },
+      ...(options.plan === undefined
+        ? []
+        : [
+            {
+              name: "plan.json",
+              sha256: sha256Text(
+                yield* encodeJsonText(options.plan).pipe(
+                  Effect.mapError((cause) => unstartable(cause.message))
+                )
+              ),
+            },
+          ]),
+    ].toSorted((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0)),
+  };
+  yield* recordFreeze(freeze, options.freezeFile, outDirectory).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
+
   const provenance: RunProvenance = {
     model: options.model,
     checkoutCommit,
@@ -198,6 +250,8 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     claudeVersion,
     inputs: [...snapshot.digests, ...frozen.digests],
     startedAt,
+    freeze,
+    plan: options.plan,
   };
   const untouched: Readonly<Record<string, readonly CheckResult[]>> = frozen.untouched;
   const settings: RunSettings = {
@@ -215,11 +269,15 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     ],
   };
 
-  const arms = options.arms === "both" ? ARMS : [options.arms];
+  // Each repeat of a task is a pair of cells, one per arm; the seed orders the two within it.
   const keys: CellKey[] = tasks.flatMap((task) =>
-    arms.flatMap((arm) =>
-      Array.from({ length: options.repeat }, (_, index) => ({ task, arm, repeat: index + 1 }))
-    )
+    Array.from({ length: options.repeat }, (_, index) => index + 1).flatMap((repeat) => {
+      const order =
+        options.armOrderSeed === undefined || arms.length < 2
+          ? arms
+          : armOrder(options.armOrderSeed, { model: options.model, task: task.id, repeat });
+      return order.map((arm) => ({ task, arm, repeat, attempt: 0 }));
+    })
   );
   yield* Console.log(`Running ${String(keys.length)} cell(s)`);
 
@@ -261,30 +319,41 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     keys,
     (key) =>
       Effect.gen(function* () {
-        const label = `${key.task.id} ${key.arm} #${String(key.repeat)}`;
-        yield* Console.log(`▶ ${label}`);
-        yield* Ref.update(pending, (count) => count + 1);
-        yield* checkpoint;
-        const result = yield* runCell(settings, key).pipe(Effect.result);
-        if (result._tag === "Failure") {
-          yield* Console.error(`✗ ${label}: ${result.failure.message}`);
-          yield* Ref.update(unrecorded, (labels) => [...labels, label]);
-          return;
+        for (let attempt = 0; attempt <= options.reruns; attempt += 1) {
+          const cell = yield* runAndLog({ ...key, attempt });
+          // A contaminated cell is rerun; any other outcome is the cell's result.
+          if (cell?.outcome._tag !== "set-apart") return;
         }
-        const cell = result.success;
-        yield* Ref.update(finished, (cells) => [...cells, cell]);
-        yield* Ref.update(pending, (count) => count - 1);
-        yield* checkpoint;
-        const passed = cell.checks.filter((check) => check.passed).length;
-        const cost = cell.agent?.cost._tag === "known" ? ` $${cell.agent.cost.usd.toFixed(2)}` : "";
-        const state =
-          cell.outcome._tag === "not-started" || cell.outcome._tag === "unfinished"
-            ? `${OUTCOME_VERBS[cell.outcome._tag]}: ${cell.outcome.reason.split("\n")[0] ?? ""}`
-            : `${cell.outcome._tag}, ${String(passed)}/${String(cell.checks.length)} checks${cost}`;
-        yield* Console.log(`${cell.outcome._tag === "counted" ? "✓" : "✗"} ${label}: ${state}`);
       }),
     { concurrency: options.concurrency, discard: true }
   );
+
+  function runAndLog(key: CellKey) {
+    return Effect.gen(function* () {
+      const label = `${key.task.id} ${key.arm} #${String(key.repeat)}${key.attempt === 0 ? "" : ` rerun ${String(key.attempt)}`}`;
+      yield* Console.log(`▶ ${label}`);
+      yield* Ref.update(pending, (count) => count + 1);
+      yield* checkpoint;
+      const result = yield* runCell(settings, key).pipe(Effect.result);
+      if (result._tag === "Failure") {
+        yield* Console.error(`✗ ${label}: ${result.failure.message}`);
+        yield* Ref.update(unrecorded, (labels) => [...labels, label]);
+        return undefined;
+      }
+      const cell = result.success;
+      yield* Ref.update(finished, (cells) => [...cells, cell]);
+      yield* Ref.update(pending, (count) => count - 1);
+      yield* checkpoint;
+      const passed = cell.checks.filter((check) => check.passed).length;
+      const cost = cell.agent?.cost._tag === "known" ? ` $${cell.agent.cost.usd.toFixed(2)}` : "";
+      const state =
+        cell.outcome._tag === "not-started" || cell.outcome._tag === "unfinished"
+          ? `${OUTCOME_VERBS[cell.outcome._tag]}: ${cell.outcome.reason.split("\n")[0] ?? ""}`
+          : `${cell.outcome._tag}, ${String(passed)}/${String(cell.checks.length)} checks${cost}`;
+      yield* Console.log(`${cell.outcome._tag === "counted" ? "✓" : "✗"} ${label}: ${state}`);
+      return cell;
+    });
+  }
   yield* write;
   yield* Console.log(
     `\nReport: ${path.join(outDirectory, "report.md")}\nRecord: ${path.join(outDirectory, "results.json")}`
@@ -295,5 +364,43 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       message: `The records of ${lost.join(", ")} could not be written.`,
     });
   }
-  return outDirectory;
+  return { outDirectory, cells: yield* Ref.get(finished), tasks };
+});
+
+/** The freeze file disagrees with the pass, or it could not be read or written. */
+class FreezeMismatch extends Schema.TaggedError<FreezeMismatch>()("FreezeMismatch", {
+  message: Schema.String,
+}) {}
+
+/**
+ * Writes the pass's freeze into its folder, and checks it against the freeze file: a missing file
+ * gets this freeze, and a file that differs stops the pass before any agent runs.
+ */
+const recordFreeze = Effect.fn("runEvals.recordFreeze")(function* (
+  freeze: Freeze,
+  freezeFile: string | undefined,
+  outDirectory: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (cause: { readonly message: string }) => new FreezeMismatch({ message: cause.message });
+  const text = `${yield* encodeJsonText(freeze).pipe(Effect.mapError(failed))}\n`;
+  yield* fs.writeFileString(path.join(outDirectory, "freeze.json"), text).pipe(Effect.mapError(failed));
+  if (freezeFile === undefined) return;
+  if (!(yield* fs.exists(freezeFile).pipe(Effect.orElseSucceed(() => false)))) {
+    yield* fs.writeFileString(freezeFile, text).pipe(Effect.mapError(failed));
+    return;
+  }
+  const recorded = yield* fs.readFileString(freezeFile).pipe(
+    Effect.flatMap(decodeFreeze),
+    Effect.mapError((cause) =>
+      failed({ message: `The freeze ${freezeFile} cannot be read: ${cause.message}` })
+    )
+  );
+  const differences = freezeDifferences(recorded, freeze);
+  if (differences.length > 0) {
+    return yield* failed({
+      message: `This pass would not pool with the freeze ${freezeFile}, so it does not start:\n- ${differences.join("\n- ")}`,
+    });
+  }
 });

@@ -22,7 +22,7 @@ const TASK: Task = {
 };
 
 const PLAN: readonly CellKey[] = (["with-skill", "baseline"] as const).flatMap((arm) =>
-  [1, 2].map((repeat) => ({ task: TASK, arm, repeat }))
+  [1, 2].map((repeat) => ({ task: TASK, arm, repeat, attempt: 0 }))
 );
 
 const PROVENANCE: RunProvenance = {
@@ -33,6 +33,8 @@ const PROVENANCE: RunProvenance = {
   claudeVersion: "(not run)",
   inputs: [],
   startedAt: "2026-11-28T10:00:00.000Z",
+  freeze: { serverCommit: "0ff3ce522", fuseVersions: {}, hashes: [] },
+  plan: undefined,
 };
 
 function cell(arm: Arm, repeat: number): CellResult {
@@ -40,6 +42,7 @@ function cell(arm: Arm, repeat: number): CellResult {
     task: TASK.id,
     arm,
     repeat,
+    attempt: 0,
     outcome: { _tag: "counted" },
     setApartReasons: [],
     appDirectory: `/runs/${arm}-${String(repeat)}`,

@@ -15,6 +15,7 @@ import path from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
 import { runEvals } from "./run-evals.ts";
+import { poolPasses, runPlan } from "./run-plan.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -61,13 +62,45 @@ const evalFlags = {
     Flag.withDefault(false),
     Flag.map((skip): "run" | "skip" => (skip ? "skip" : "run"))
   ),
+  plan: Flag.Boolean("plan").pipe(
+    Flag.withDescription(
+      "Run plan.json: every planned task, both arms, each model in turn, with the arm order shuffled within each pair and a contaminated cell rerun, then write the keep, cut or trim verdict. --task, --arm, --repeat and --model do not apply."
+    ),
+    Flag.withDefault(false)
+  ),
+  freeze: Flag.String("freeze").pipe(
+    Flag.withDescription(
+      "A freeze file. A pass whose prompts, fixtures, skills, checks, catalog, server commit or installed Fuse differ from it refuses to start; a missing file is written. Default with --plan: the plan folder's own freeze.json."
+    ),
+    Flag.withMetavar("file"),
+    Flag.optional,
+    Flag.map(Option.getOrUndefined)
+  ),
+  verdict: Flag.String("verdict").pipe(
+    Flag.withDescription(
+      "Pool the passes in these folders, run from the plan, and print the verdict instead of running anything. Repeat it for each pass. A pass whose freeze differs from the first is refused."
+    ),
+    Flag.withMetavar("dir"),
+    Flag.atLeast(0)
+  ),
 };
 
 const command = Command.make(
   "skill-evals",
   evalFlags,
-  Effect.fn("cli.skillEvals")(function* (options) {
-    yield* runEvals(options, repoRoot);
+  Effect.fn("cli.skillEvals")(function* ({ plan, freeze, verdict, ...options }) {
+    if (verdict.length > 0) {
+      yield* poolPasses(verdict);
+      return;
+    }
+    if (plan) {
+      yield* runPlan({ ...options, freezeFile: freeze }, repoRoot);
+      return;
+    }
+    yield* runEvals(
+      { ...options, armOrderSeed: undefined, reruns: 0, freezeFile: freeze, plan: undefined },
+      repoRoot
+    );
   })
 ).pipe(
   Command.withDescription(
