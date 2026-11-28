@@ -25,7 +25,12 @@ export type DataTableSelectAllProps = Omit<
  * server paging, "all" cannot mean rows that have not loaded. It shows the indeterminate state
  * while some but not all page rows are selected.
  */
-export function DataTableSelectAll({ table, label, ...props }: DataTableSelectAllProps): ReactElement {
+export function DataTableSelectAll({
+  table,
+  label,
+  required = false,
+  ...props
+}: DataTableSelectAllProps): ReactElement {
   const strings = useLocalizedStrings(dataTableStrings);
   const all = table.getIsAllPageRowsSelected();
   return (
@@ -37,6 +42,7 @@ export function DataTableSelectAll({ table, label, ...props }: DataTableSelectAl
       onCheckedChange={(checked) => {
         table.toggleAllPageRowsSelected(checked);
       }}
+      required={required}
       {...props}
     />
   );
@@ -58,6 +64,7 @@ export function DataTableSelectRow({
   row,
   label,
   disabled,
+  required = false,
   ...props
 }: DataTableSelectRowProps): ReactElement {
   return (
@@ -69,6 +76,7 @@ export function DataTableSelectRow({
       onCheckedChange={(checked) => {
         row.toggleSelected(checked);
       }}
+      required={required}
       {...props}
     />
   );

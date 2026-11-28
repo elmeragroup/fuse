@@ -765,8 +765,8 @@
           "origin": "declared",
           "type": "boolean | undefined",
           "shortType": null,
-          "defaultValue": null,
-          "description": "Whether the user must check the box before the form submits. An unchecked submit shows the browser's message for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale, through a `Field.Error` in the checkbox's `Field.Root`. To word it, give that `Field.Error` `match=\"valueMissing\"` and the message as its children.",
+          "defaultValue": "false",
+          "description": "Whether the user must check the box before the form submits. Inside `Form`, put the checkbox in a `Field.Root` with the `name` and an empty `Field.Error`. Outside a `Field.Root`, `onFormSubmit` gets the box unchecked. Without a `Field.Error`, the submit is blocked with no message. The message is the browser's for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale. To word it, pass the `Field.Root` a `validate` that returns the message for the unchecked value `false` and `null` otherwise, such as `validate={(checked) => (checked ? null : \"Accept the terms to continue.\")}`.",
           "required": false
         },
         {
@@ -947,8 +947,8 @@
           "origin": "declared",
           "type": "boolean | undefined",
           "shortType": null,
-          "defaultValue": null,
-          "description": "Whether the user must check the box before the form submits. An unchecked submit shows the browser's message for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale, through a `Field.Error` in the checkbox's `Field.Root`. To word it, give that `Field.Error` `match=\"valueMissing\"` and the message as its children.",
+          "defaultValue": "false",
+          "description": "Whether the user must check the box before the form submits. Inside `Form`, put the checkbox in a `Field.Root` with the `name` and an empty `Field.Error`. Outside a `Field.Root`, `onFormSubmit` gets the box unchecked. Without a `Field.Error`, the submit is blocked with no message. The message is the browser's for a missing value, such as Chromium's \"Please check this box if you want to proceed.\", in the browser's language rather than the `LocaleProvider` locale. To word it, pass the `Field.Root` a `validate` that returns the message for the unchecked value `false` and `null` otherwise, such as `validate={(checked) => (checked ? null : \"Accept the terms to continue.\")}`.",
           "required": false
         },
         {

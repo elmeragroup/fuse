@@ -32,9 +32,12 @@ export type SelectFieldProps<Value = unknown> = {
    * Whether a selection is required, so the field blocks an empty submit. An empty submit shows the
    * browser's message for a missing value, such as Chromium's "Please fill out this field.", in the
    * browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it
-   * is given, so it cannot replace only that message. To word it, compose `Field.Root`,
-   * the `Select` parts and a `Field.Error` with `match="valueMissing"` and the message as its
-   * children.
+   * is given, so it cannot replace only that message. To word it, build the field from parts in
+   * place of `SelectField`: a `Field.Root` with the `name`, a `Field.Label`, the `Select` parts
+   * with `required` on `Select.Root`, and an empty `Field.Error` with no `match`. Pass the
+   * `Field.Root` a `validate` that returns the message while nothing is selected and `null`
+   * otherwise. The value is `null` while nothing is selected, so the check reads
+   * `validate={(value) => (value === null ? "Choose a plan." : null)}`.
    */
   isRequired?: boolean;
   /** Whether the field and the trigger are disabled. */

@@ -43,9 +43,12 @@ export type TextFieldProps = {
    * empty submit shows the browser's message for a missing value, such as Chromium's "Please fill
    * out this field.", in the browser's language rather than the `LocaleProvider` locale.
    * `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it,
-   * compose `Field.Root`, `Input` and a `Field.Error` with `match="valueMissing"` and the
-   * message as its children. Or leave this unset, pass `aria-required`, and when `onFormSubmit`
-   * gets an empty value, pass a new `errors` object to `Form` with the message under this `name`.
+   * build the field from parts in place of `TextField`: a `Field.Root` with the `name`, a
+   * `Field.Label`, an `Input` with `required`, and an empty `Field.Error` with no `match`. Pass
+   * the `Field.Root` a `validate` that returns the message for the empty value `""` and `null`
+   * otherwise, such as `validate={(value) => (value === "" ? "Enter an amount." : null)}`. The
+   * `Field.Error` without `match` still shows the browser's message for another constraint, such as
+   * `type="email"`, which `match="valueMissing"` would hide.
    */
   isRequired?: boolean;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */
