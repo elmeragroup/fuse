@@ -1,4 +1,4 @@
-import { createRef, useRef, useState } from "react";
+import { createRef, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
-import { overlayBackdropOf, renderThemed } from "../../../test/themed-browser-render";
+import { overlayBackdropOf, renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { AlertDialog } from "./index";
 
 type AlertDialogActions = NonNullable<
@@ -236,8 +236,8 @@ describe("AlertDialog", () => {
   ] as const)("%s", async (_label, actionState, pending) => {
     renderThemed(withLocale("en-US", <ConfirmDialog {...actionState} />));
     await openConfirm();
-    const action = page.getByRole("button", { name: ACTION, exact: true }).element();
-    const cancel = page.getByRole("button", { name: "Cancel", exact: true }).element();
+    const action = roleNamed("button", ACTION);
+    const cancel = roleNamed("button", "Cancel");
     expect(action.hasAttribute("data-pending")).toBe(pending);
     // Pending keeps both buttons focusable and blocks them through aria-disabled; a plain
     // disabled action is natively disabled, which needs no aria-disabled.
@@ -245,6 +245,11 @@ describe("AlertDialog", () => {
     expect(action.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
     expect(cancel.hasAttribute("disabled")).toBe(false);
     expect(cancel.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
+    // A destructive dialog opens on Cancel. Tabbing away and back proves Cancel is a tab stop.
+    await expect.element(page.getByRole("button", { name: "Cancel", exact: true })).toHaveFocus();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(cancel);
   });
 
   function ControlledConfirm({
@@ -281,8 +286,7 @@ describe("AlertDialog", () => {
   const DISMISSALS = {
     Escape: () => userEvent.keyboard("{Escape}"),
     // Forced: Playwright waits for an aria-disabled button to enable, and the press must land.
-    Cancel: () =>
-      userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }).element(), { force: true }),
+    Cancel: () => userEvent.click(roleNamed("button", "Cancel"), { force: true }),
   } as const;
 
   it.each([
@@ -308,6 +312,41 @@ describe("AlertDialog", () => {
       });
     }
   );
+
+  // Presses Escape in the commit that sets the action pending, after Content's layout effects and
+  // before any passive effect: the earliest moment a user could press it on the pending button.
+  function EscapeInPendingCommit({ isPerformingAction }: { isPerformingAction: boolean }) {
+    useLayoutEffect(() => {
+      if (isPerformingAction) {
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+        );
+      }
+    }, [isPerformingAction]);
+    return null;
+  }
+
+  it("ignores an Escape pressed in the commit that starts its action", async () => {
+    const onOpenChange = vi.fn();
+    const dialog = (isPerformingAction: boolean) =>
+      withLocale(
+        "en-US",
+        <AlertDialog.Root onOpenChange={onOpenChange}>
+          <AlertDialog.Trigger>Delete order</AlertDialog.Trigger>
+          <AlertDialog.Content title={TITLE} actionLabel={ACTION} isPerformingAction={isPerformingAction}>
+            {BODY}
+          </AlertDialog.Content>
+          <EscapeInPendingCommit isPerformingAction={isPerformingAction} />
+        </AlertDialog.Root>
+      );
+    const { rerender } = renderThemed(dialog(false));
+    const popup = await openConfirm();
+    onOpenChange.mockClear();
+
+    rerender(dialog(true));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(popup.isConnected && popup.hasAttribute("data-open")).toBe(true);
+  });
 
   it("closes from actionsRef while its action runs", async () => {
     const actionsRef = createRef<AlertDialogActions>();

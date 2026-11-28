@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useRef } from "react";
+import { createContext, use, useLayoutEffect, useRef } from "react";
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
@@ -99,19 +99,25 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
    */
   onAction?: () => void;
   /**
-   * Called when the cancel button is clicked. Cancel closes the dialog. While
-   * `isPerformingAction` is set, Cancel is disabled, so neither happens.
+   * Called when the cancel button is clicked. Cancel closes the dialog. It is not called while
+   * `isPerformingAction` is set, because Cancel is disabled then.
    */
   onCancel?: () => void;
   /**
    * Whether the action is running. The action button shows as pending, as Button's `isPending`
-   * does, and Cancel is disabled. Both stay focusable. While it is set, Escape and Cancel leave the
-   * dialog open, and `AlertDialog.Root` does not call `onOpenChange`. An outside press never closes
-   * an alert dialog. Clear it when the action ends. To close the dialog while it is set, set a
-   * controlled `open` to `false` or call `close()` on `actionsRef`.
+   * does, and Cancel is disabled. Both stay focusable. While it is true, Escape and Cancel do not
+   * close the dialog, and `AlertDialog.Root` does not call `onOpenChange`. A `Dialog.Close` of
+   * the consumer's own inside the content still calls its `onClick`, but the dialog stays open.
+   * An outside press never closes an alert dialog. To close the dialog from code while it is
+   * true, set `open` to `false` on a controlled dialog, or pass `actionsRef` to
+   * `AlertDialog.Root` and call `actionsRef.current?.close()`. Set it back to `false` when the
+   * action settles, on failure as well as on success, or the dialog stays open.
    */
   isPerformingAction?: boolean;
-  /** Whether the action button is disabled. Cancel stays enabled. */
+  /**
+   * Whether the action button is disabled. Cancel stays enabled, unless `isPerformingAction` is
+   * also true.
+   */
   isActionDisabled?: boolean;
   /**
    * Whether the dialog closes when the action button is clicked. Leave it off for an action that
@@ -140,7 +146,9 @@ export function AlertDialogContent({
 }: AlertDialogContentProps): ReactElement | null {
   const strings = useLocalizedStrings(alertDialogStrings);
   const performingActionRef = use(PerformingActionContext);
-  useEffect(() => {
+  // A layout effect, so the root sees the pending state before the browser paints the pending
+  // button. A passive effect runs after that paint, and an Escape in between closed the dialog.
+  useLayoutEffect(() => {
     if (performingActionRef === null) {
       return undefined;
     }
