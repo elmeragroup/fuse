@@ -106,7 +106,7 @@ describe("component page anatomy", () => {
     expect(html).toContain('data-rsc="client"');
     // The indicator's own text — HTML-escaped, since the label is a quoted directive.
     expect(html).toContain("&quot;use client&quot;");
-    expect(html).toContain("forwarded props from");
+    expect(html).toMatch(/also accepts \d+ props inherited from <code[^>]*>@base-ui\/react<\/code>/u);
     expect(html).toContain("Base UI primitive props");
     expect(html).toContain('id="api-button-focusableWhenDisabled"');
     expect(html).toContain("Whether the button should be focusable when disabled.");

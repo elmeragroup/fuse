@@ -4,7 +4,11 @@ import { cn } from "../../styles/cn";
 import { textareaVariants } from "./textarea-class";
 
 /** Props for {@link Textarea}. */
-export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label"> & {
+export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows" | "autoComplete"> & {
+  /** The `<textarea>`'s visible number of text lines. */
+  rows?: ComponentProps<"textarea">["rows"];
+  /** The `<textarea>`'s autofill hint, such as `"street-address"`. */
+  autoComplete?: ComponentProps<"textarea">["autoComplete"];
   /**
    * The control size, which the textarea also writes as `data-size`. `default` is the md control
    * size, and `sm` the sm one. The size sets the inline inset and the text size. At both sizes the

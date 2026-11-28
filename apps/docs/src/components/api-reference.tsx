@@ -10,6 +10,7 @@ import { toPartView } from "../lib/api-view";
 import type { ApiPartView } from "../lib/api-view";
 import { CLIENT_PART_NOTE } from "../lib/docs-model";
 import type { ApiFunction, ApiPart } from "../lib/docs-model";
+import { forwardedPropsNote } from "../lib/forwarded-props";
 import { componentHref } from "../lib/pages";
 import { ApiPropRows } from "./api-prop-rows";
 import { DocsCodeBlock } from "./docs-code-block";
@@ -148,7 +149,7 @@ export function ApiReference({ slug }: ApiReferenceProps): ReactElement {
       );
     }
     return reference === undefined ? (
-      <PartReference key={partView.name} partView={partView} />
+      <PartReference key={partView.name} partView={partView} note={forwardedPropsNote(apiPart)} />
     ) : (
       <FunctionReference key={partView.name} partView={partView} reference={reference} />
     );
@@ -256,29 +257,31 @@ function RscBadge({ partView }: { partView: ApiPartView }): ReactElement {
   );
 }
 
-/** One part's own reference: its heading, RSC badge and prop tables. */
-function PartReference({ partView }: { partView: ApiPartView }): ReactElement {
+/** One part's own reference: its heading, RSC badge, prop tables and the note on its inherited props. */
+function PartReference({
+  partView,
+  note,
+}: {
+  partView: ApiPartView;
+  note: string | undefined;
+}): ReactElement {
   return (
     <section className={part()} aria-labelledby={partView.anchor}>
       <PartHeader partView={partView} badge={<RscBadge partView={partView} />} />
-      {partView.propGroups.length === 0 ? (
-        <p className={partNote()}>Every prop is forwarded to the underlying part.</p>
-      ) : (
-        partView.propGroups.map((group) => (
-          <Fragment key={group.key}>
-            {group.label === null ? null : <h4 className={propGroupHeading()}>{group.label}</h4>}
-            <ApiPropRows
-              partName={group.label === null ? `${partView.name} props` : `${partView.name} ${group.label}`}
-              props={group.props}
-            />
-          </Fragment>
-        ))
-      )}
-      {partView.forwardedCount > 0 ? (
+      {partView.propGroups.map((group) => (
+        <Fragment key={group.key}>
+          {group.label === null ? null : <h4 className={propGroupHeading()}>{group.label}</h4>}
+          <ApiPropRows
+            partName={group.label === null ? `${partView.name} props` : `${partView.name} ${group.label}`}
+            props={group.props}
+          />
+        </Fragment>
+      ))}
+      {note === undefined ? null : (
         <p className={partNote()}>
-          Plus {partView.forwardedCount} forwarded props from {partView.forwardedFrom.join(", ")}.
+          <InlineMarkdown text={note} />
         </p>
-      ) : null}
+      )}
     </section>
   );
 }

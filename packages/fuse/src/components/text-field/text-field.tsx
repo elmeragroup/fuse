@@ -30,6 +30,10 @@ export type TextFieldProps = {
   name?: string;
   /** The input's placeholder text. */
   placeholder?: string;
+  /** The inner `<input>`'s `type`, such as `"email"` or `"password"`. */
+  type?: ComponentProps<"input">["type"];
+  /** The inner `<input>`'s autofill hint, such as `"email"` or `"one-time-code"`. */
+  autoComplete?: ComponentProps<"input">["autoComplete"];
   /** Whether the whole field and the input are hidden. */
   hidden?: boolean;
   /** Whether the input is read-only, with the muted read-only fill. */
@@ -73,7 +77,17 @@ export type TextFieldProps = {
   className?: string;
 } & Omit<
   ComponentProps<"input">,
-  "value" | "defaultValue" | "onChange" | "name" | "className" | "disabled" | "readOnly" | "required" | "size"
+  | "value"
+  | "defaultValue"
+  | "onChange"
+  | "name"
+  | "type"
+  | "autoComplete"
+  | "className"
+  | "disabled"
+  | "readOnly"
+  | "required"
+  | "size"
 >;
 
 /**

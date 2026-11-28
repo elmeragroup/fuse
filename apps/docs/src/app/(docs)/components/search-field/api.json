@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 297,
+      "forwardedCount": 295,
       "props": [
+        {
+          "name": "autoComplete",
+          "origin": "declared",
+          "type": "HTMLInputAutoCompleteAttribute | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The inner `<input>`'s autofill hint, such as `\"off\"`.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": "declared",
@@ -99,6 +108,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The visible label, rendered as `Field.Label`, which names the searchbox. Without it, name the field with `aria-label`.",
+          "required": false
+        },
+        {
+          "name": "maxLength",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The most characters the inner `<input>` takes.",
           "required": false
         },
         {

@@ -319,6 +319,17 @@ describe("generated markdown endpoints", () => {
     expect(markdown).toContain("| `focusableWhenDisabled` | `boolean \\| undefined` | `false`");
     expect(markdown).not.toContain("| `onClick` |");
   });
+
+  it("tells an agent that TextField's type and autofill hint reach its inner input", () => {
+    const markdown = endpoint("text-field");
+
+    expect(markdown).toContain(
+      '| `type` | `HTMLInputTypeAttribute \\| undefined` | — | no | The inner `<input>`\'s `type`, such as `"email"` or `"password"`. |'
+    );
+    expect(markdown).toContain(
+      '| `autoComplete` | `HTMLInputAutoCompleteAttribute \\| undefined` | — | no | The inner `<input>`\'s autofill hint, such as `"email"` or `"one-time-code"`. |'
+    );
+  });
 });
 
 describe("docs catalog", () => {

@@ -173,8 +173,8 @@ describe("the generated chart references", () => {
     expect(markdown).toContain(
       "Returns `FormattedText`. The visual and spoken label, with canonical spaces."
     );
-    expect(markdown).not.toMatch(/### formatChartValue · RSC: server\n\nSource: [^\n]*\n\nNo own props/u);
-    expect(markdown).not.toContain("forwarded props from `typescript`");
+    expect(markdown).not.toContain("`formatChartValue` has no props of its own");
+    expect(markdown).not.toContain("inherited from `typescript`");
   });
 
   it("renders the alias sentence and the owner links on the pages", async () => {

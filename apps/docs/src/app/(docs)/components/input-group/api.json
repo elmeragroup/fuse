@@ -274,7 +274,7 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 309,
+      "forwardedCount": 307,
       "props": [
         {
           "name": "aria-label",
@@ -286,12 +286,30 @@
           "required": false
         },
         {
+          "name": "autoComplete",
+          "origin": "declared",
+          "type": "HTMLInputAutoCompleteAttribute | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The `<input>`'s autofill hint, such as `\"email\"` or `\"one-time-code\"`.",
+          "required": false
+        },
+        {
           "name": "filter",
           "origin": "declared",
           "type": "\"numeric\" | undefined",
           "shortType": null,
           "defaultValue": null,
           "description": "Keeps digits only. The input strips every other character, typed, pasted or autofilled, before `onChange` and Field validation read the value. It sets `inputMode=\"numeric\"` when `inputMode` is unset. Use it with a text-like type, since under `type=\"number\"` it also strips the sign and the decimal separator. `maxLength` counts digits when the browser sends a cancelable `beforeinput` on a type with a selection API, which is `text`, `tel`, `search`, `url` or `password`. A pasted `912 34 567` then fits `maxLength={8}` whole. Elsewhere the browser cuts the text to `maxLength` before the input strips it. That happens under a type without a selection API, such as `email`, and for autofill that sends no cancelable `beforeinput`. There a pasted `912 34 567` becomes `912345`. An uncontrolled numeric input restores its `defaultValue` on a native form reset without calling `onChange`.",
+          "required": false
+        },
+        {
+          "name": "type",
+          "origin": "declared",
+          "type": "HTMLInputTypeAttribute | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The `<input>`'s `type`, such as `\"email\"` or `\"password\"`.",
           "required": false
         }
       ]
@@ -303,7 +321,7 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 293,
+      "forwardedCount": 292,
       "props": [
         {
           "name": "aria-label",
@@ -312,6 +330,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The textarea's name. A `Field.Root` around the group does not wire the textarea to its `Field.Label`, so name it here or with `aria-labelledby`.",
+          "required": false
+        },
+        {
+          "name": "rows",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The `<textarea>`'s visible number of text lines.",
           "required": false
         }
       ]

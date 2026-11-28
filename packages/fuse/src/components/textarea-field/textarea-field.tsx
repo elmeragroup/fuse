@@ -33,6 +33,12 @@ export type TextareaFieldProps = {
   defaultValue?: string;
   /** Called with the textarea's text on every edit. */
   onChange?: (value: string) => void;
+  /** The inner `<textarea>`'s `name`, which it submits under. */
+  name?: ComponentProps<"textarea">["name"];
+  /** The inner `<textarea>`'s visible number of text lines. */
+  rows?: ComponentProps<"textarea">["rows"];
+  /** The inner `<textarea>`'s autofill hint, such as `"street-address"`. */
+  autoComplete?: ComponentProps<"textarea">["autoComplete"];
   /**
    * The most characters the textarea takes. It also shows a `current/max` counter at the end of
    * the label row, including for `0`.
@@ -52,7 +58,17 @@ export type TextareaFieldProps = {
   size?: TextareaProps["size"];
 } & Omit<
   ComponentProps<typeof Textarea>,
-  "value" | "defaultValue" | "onChange" | "disabled" | "required" | "className" | "size" | "aria-label"
+  | "value"
+  | "defaultValue"
+  | "onChange"
+  | "name"
+  | "rows"
+  | "autoComplete"
+  | "disabled"
+  | "required"
+  | "className"
+  | "size"
+  | "aria-label"
 >;
 
 /**
