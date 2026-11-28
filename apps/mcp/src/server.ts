@@ -9,13 +9,16 @@
  */
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as McpProtocol from "effect/ai/McpProtocol";
 import * as McpServer from "effect/ai/McpServer";
 import * as ByteSize from "effect/ByteSize";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
@@ -128,16 +131,29 @@ const McpLive = Layer.unwrap(
 );
 
 /**
- * Every route of the server. It needs an `HttpRouter`, which `HttpRouter.serve` or
+ * Every route of the server. It needs an `HttpRouter`, which `HttpRouter.toHttpEffect` or
  * `HttpRouter.toWebHandler` provides, the settings, and a file system to read the catalog and
  * the skills from.
  */
 export const RoutesLive = Layer.mergeAll(McpLive, HealthLive).pipe(Layer.provide(Catalog.layer));
 
-/** The server on Node, listening on `PORT`, with its settings from the environment. */
+/**
+ * The server on Node, listening on `PORT`, with its settings from the environment.
+ *
+ * It builds the routes before the server layer, because `NodeHttpServer.layer` listens as it is
+ * built and attaches its `request` listener only when something serves on it. Under
+ * `HttpRouter.serve(RoutesLive)` the routes, which decode the catalog and load the skills, built
+ * in between, and a request accepted then found no listener and never got an answer (#1186).
+ * With the routes first, a catalog or skill that does not load also stops startup before the port
+ * opens.
+ */
 export const ServerLive = Layer.unwrap(
   Effect.gen(function* () {
     const { port } = yield* ServerConfig;
-    return HttpRouter.serve(RoutesLive).pipe(Layer.provide(NodeHttpServer.layer(createServer, { port })));
+    const app = yield* HttpRouter.toHttpEffect(RoutesLive);
+    return HttpServer.serve(app, HttpMiddleware.logger).pipe(
+      HttpServer.withLogAddress,
+      Layer.provide(NodeHttpServer.layer(createServer, { port }))
+    );
   })
-).pipe(Layer.provide(ServerConfig.layer));
+).pipe(Layer.provide([ServerConfig.layer, NodeServices.layer]));
