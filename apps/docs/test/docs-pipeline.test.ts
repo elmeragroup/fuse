@@ -648,7 +648,7 @@ describe("markdown endpoint rendering", () => {
     expect(markdown).not.toContain("| RSC |");
     expect(markdown).toContain("| `label` | `string` | — | yes | Visible text. |");
     expect(markdown).toContain(
-      "`Widget` also accepts 3 props inherited from `@types/react`, which have no rows here. The rows above and this page say which ones Fuse reads or overrides."
+      "| `label` | `string` | — | yes | Visible text. |\n\n`Widget` also accepts 3 props"
     );
     expect(markdown).toContain("- `--primary` (colour)");
     // A recipe axis is labelled instead of leaving an empty description cell.

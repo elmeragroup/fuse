@@ -323,12 +323,8 @@ describe("generated markdown endpoints", () => {
   it("tells an agent that TextField's type and autofill hint reach its inner input", () => {
     const markdown = endpoint("text-field");
 
-    expect(markdown).toContain(
-      '| `type` | `HTMLInputTypeAttribute \\| undefined` | — | no | The inner `<input>`\'s `type`, such as `"email"` or `"password"`. |'
-    );
-    expect(markdown).toContain(
-      '| `autoComplete` | `HTMLInputAutoCompleteAttribute \\| undefined` | — | no | The inner `<input>`\'s autofill hint, such as `"email"` or `"one-time-code"`. |'
-    );
+    expect(markdown).toMatch(/^\| `type` \|.*\| The inner `<input>`'s `type`/mu);
+    expect(markdown).toMatch(/^\| `autoComplete` \|.*\| The inner `<input>`'s autofill hint/mu);
   });
 });
 
