@@ -105,10 +105,16 @@ function isSitePage(href: string): boolean {
   return href.startsWith("/") && !href.startsWith("//") && !FILE_EXTENSION.test(pathname);
 }
 
+/** Whether an href names another site. */
+function isOtherSite(href: string): boolean {
+  return /^https?:\/\//iu.test(href);
+}
+
 /**
  * A markdown link. A link to one of the site's own pages goes through `next/link`, so it navigates
  * on the client and prefetches as the links of a TSX page do. Any other link, a same-page fragment
- * or a file the site serves included, stays a plain anchor.
+ * or a file the site serves included, stays a plain anchor. A link to another site carries
+ * `rel="noreferrer"`, which markdown has no syntax for.
  */
 export function MdxLink({ href, children, ...rest }: ComponentProps<"a">): ReactElement {
   if (href !== undefined && isSitePage(href)) {
@@ -118,8 +124,9 @@ export function MdxLink({ href, children, ...rest }: ComponentProps<"a">): React
       </Link>
     );
   }
+  const rel = href !== undefined && isOtherSite(href) ? { rel: "noreferrer" } : {};
   return (
-    <a href={href} {...rest}>
+    <a href={href} {...rel} {...rest}>
       {children}
     </a>
   );
