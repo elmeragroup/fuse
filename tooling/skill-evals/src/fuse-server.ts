@@ -185,8 +185,8 @@ const HEALTH_REQUEST_TIMEOUT = Duration.seconds(2);
 
 /**
  * Polls the health route until it answers 200 with `nonce`, keeping the last answer for a timeout's
- * message. Each request has its own timeout, because a request that reaches the server as it binds
- * its port can stay unanswered.
+ * message. Each request has its own timeout, so one request that never gets an answer cannot hold
+ * the poll until the start timeout.
  */
 const pollHealth = Effect.fn("FuseServer.pollHealth")(function* (
   url: URL,
