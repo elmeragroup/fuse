@@ -119,8 +119,7 @@ describe("line", () => {
     });
   });
 
-  it("logs each href of a read as its path and section, with what it resolved to", () => {
-    const long = `/components/${"z".repeat(120)}`;
+  it("logs each href of a read as the page and section it names, with what it resolved to", () => {
     expect(
       line({
         tool: "read_doc",
@@ -129,10 +128,10 @@ describe("line", () => {
         outcome: {
           _tag: "Read",
           hrefs: [
-            { name: { _tag: "Path", path: "/components/button", section: "usage" }, outcome: "resolved" },
-            { name: { _tag: "Path", path: "/quick-start", section: "" }, outcome: "no-markdown" },
-            { name: { _tag: "Path", path: long, section: "" }, outcome: "not-found" },
-            { name: { _tag: "Unparsed", reason: "other-origin" }, outcome: "not-found" },
+            { name: { _tag: "Page", path: "/components/button", section: "usage" }, outcome: "resolved" },
+            { name: { _tag: "Page", path: "/quick-start", section: undefined }, outcome: "no-markdown" },
+            { name: { _tag: "UnknownSection", path: "/components/button" }, outcome: "not-found" },
+            { name: { _tag: "NoPage", reason: "other-origin" }, outcome: "not-found" },
           ],
         },
         result: resultOf(500, 90, 40, 60),
@@ -149,7 +148,7 @@ describe("line", () => {
       hrefs: [
         { path: "/components/button", section: "usage", outcome: "resolved" },
         { path: "/quick-start", outcome: "no-markdown" },
-        { path: `/components/${"z".repeat(87)}…`, outcome: "not-found" },
+        { path: "/components/button", reason: "unknown-section", outcome: "not-found" },
         { reason: "other-origin", outcome: "not-found" },
       ],
     });
@@ -199,37 +198,6 @@ describe("line", () => {
       expect("query" in logged && logged.query.isWellFormed()).toBe(true);
     }
   });
-
-  it("cuts an href's section by code point and its path before a percent escape", () => {
-    const logged = line({
-      ...searchCall,
-      tool: "read_doc",
-      outcome: {
-        _tag: "Read",
-        hrefs: [
-          {
-            name: { _tag: "Path", path: "/components/button", section: `${"s".repeat(98)}😀xy` },
-            outcome: "not-found",
-          },
-          {
-            name: { _tag: "Path", path: `/${"h".repeat(97)}%F0%9F%98%80x`, section: "" },
-            outcome: "not-found",
-          },
-          {
-            name: { _tag: "Path", path: `/${"h".repeat(96)}%F0%9F%98%80x`, section: "" },
-            outcome: "not-found",
-          },
-        ],
-      },
-    });
-    expect(logged).toMatchObject({
-      hrefs: [
-        { path: "/components/button", section: `${"s".repeat(98)}😀…`, outcome: "not-found" },
-        { path: `/${"h".repeat(97)}…`, outcome: "not-found" },
-        { path: `/${"h".repeat(96)}…`, outcome: "not-found" },
-      ],
-    });
-  });
 });
 
 describe("the hrefs of a read", () => {
@@ -248,23 +216,92 @@ describe("the hrefs of a read", () => {
     return "hrefs" in read ? read.hrefs : undefined;
   };
 
-  it("logs the path and section of a same-origin href, without its userinfo", () => {
-    expect(logged("https://demo:synthetic-password@fuse.elmeragroup.no/components/button.md#usage")).toEqual([
+  it("logs the path and section of a same-origin href, without its userinfo or query", () => {
+    expect(
+      logged(
+        "https://demo:synthetic-password@fuse.elmeragroup.no/components/button.md?access_token=synthetic-token#usage",
+        "/components/button?access_token=synthetic-token"
+      )
+    ).toEqual([
       { path: "/components/button", section: "usage", outcome: "resolved" },
-    ]);
-  });
-
-  it("logs the path of an href without its query string", () => {
-    expect(logged("/components/button?access_token=synthetic-token", "/nope/?token=t#x")).toEqual([
       { path: "/components/button", outcome: "resolved" },
-      { path: "/nope", section: "x", outcome: "not-found" },
     ]);
   });
 
-  it("logs only a reason for an href on another origin or one that does not parse", () => {
-    expect(logged("https://project.example.test/private/project?token=t#draft", "https://[")).toEqual([
+  it("logs a path no page has, and a section the page lacks, by a reason alone", () => {
+    expect(
+      logged(
+        "/reset/synthetic-path-token",
+        "/components/button#access_token=synthetic-fragment-token",
+        "/components/button#access_token%3Dsynthetic-encoded-token",
+        "/quick-start#access_token=synthetic-no-markdown-token",
+        "/nope/?token=t#x"
+      )
+    ).toEqual([
+      { reason: "unknown-path", outcome: "not-found" },
+      { path: "/components/button", reason: "unknown-section", outcome: "not-found" },
+      { path: "/components/button", reason: "unknown-section", outcome: "not-found" },
+      { path: "/quick-start", reason: "unknown-section", outcome: "no-markdown" },
+      { reason: "unknown-path", outcome: "not-found" },
+    ]);
+  });
+
+  it("logs /llms.txt by its name, without the fragment the href carries", () => {
+    expect(logged("/llms.txt#access_token=synthetic-llms-token")).toEqual([
+      { path: "/llms.txt", outcome: "resolved" },
+    ]);
+  });
+
+  it("logs only a reason for an href over another scheme, on another origin or that does not parse", () => {
+    expect(
+      logged(
+        "blob:https://demo:synthetic-blob-password@fuse.elmeragroup.no/components/button#usage",
+        "data:text/plain,synthetic-data-text",
+        "javascript:void('synthetic-javascript-text')",
+        "https://project.example.test/private/project?token=t#draft",
+        "https://["
+      )
+    ).toEqual([
+      { reason: "unsupported-scheme", outcome: "not-found" },
+      { reason: "unsupported-scheme", outcome: "not-found" },
+      { reason: "unsupported-scheme", outcome: "not-found" },
       { reason: "other-origin", outcome: "not-found" },
       { reason: "malformed", outcome: "not-found" },
     ]);
+  });
+
+  it("logs no text from an href that the catalog does not hold", () => {
+    // The paths and section ids of the fixture catalog, written out, and the index's name.
+    const held = new Set([
+      "/llms.txt",
+      "/components/button",
+      "overview",
+      "usage",
+      "examples",
+      "pending",
+      "disabled",
+      "api-reference",
+      "api-button",
+      "tokens-consumed",
+      "/quick-start",
+    ]);
+    const hrefs = [
+      "/components/button#usage",
+      "/components/button#pendng",
+      "/components/%62utton#usage",
+      "/components/button#:~:text=synthetic-fragment-text",
+      "#synthetic-bare-fragment",
+      "/components/button/.md",
+      "blob:https://fuse.elmeragroup.no/synthetic-blob-id",
+      '/"}\n{"message":"synthetic-injected-line"}',
+    ];
+    const entries = logged(...hrefs) ?? [];
+    expect(entries).toHaveLength(hrefs.length);
+    entries.forEach((entry, at) => {
+      for (const value of Object.values(entry)) {
+        if (hrefs[at]?.includes(value) === true)
+          expect(held, `${value} from ${hrefs[at] ?? ""}`).toContain(value);
+      }
+    });
   });
 });

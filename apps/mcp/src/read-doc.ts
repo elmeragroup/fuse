@@ -195,17 +195,29 @@ export function buildLibrary(documents: readonly CatalogDocument[], index: strin
   };
 }
 
-/** The site path of an href, without the docs origin, a trailing slash or the `.md` suffix. */
+/**
+ * The site path of an href, without the docs origin, a trailing slash or the `.md` suffix, and its
+ * decoded fragment. An href over another scheme than http or https, such as `blob:`, `data:` or
+ * `javascript:`, or on another origin, or that does not parse, gets a reason and the text that
+ * answers it.
+ */
 function parseHref(
   href: string,
   origin: URL
 ):
   | { readonly _tag: "Path"; readonly path: string; readonly fragment: string }
-  | { readonly _tag: "Invalid"; readonly reason: UnparsedReason; readonly text: string } {
+  | { readonly _tag: "Invalid"; readonly reason: NoPageReason; readonly text: string } {
   const url = URL.parse(href.trim(), origin);
   const example = "Pass a docs path such as /components/button.";
   if (url === null)
     return { _tag: "Invalid", reason: "malformed", text: `${href} is not an href. ${example}` };
+  // A blob: URL's origin is the origin of the URL inside it, so the scheme is checked first.
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    return {
+      _tag: "Invalid",
+      reason: "unsupported-scheme",
+      text: `${href} is not an http or https URL. ${example}`,
+    };
   if (url.origin !== origin.origin)
     return {
       _tag: "Invalid",
@@ -274,17 +286,22 @@ function short(text: string): string {
  */
 export type HrefOutcome = "resolved" | "no-markdown" | "not-found";
 
-/** Why an href names no docs path: it is on another origin, or it does not parse as a URL. */
-export type UnparsedReason = "other-origin" | "malformed";
+/**
+ * Why an href names no page the catalog holds: no page has its path, it is over another scheme
+ * than http or https, it is on another origin, or it does not parse as a URL.
+ */
+export type NoPageReason = "unknown-path" | "unsupported-scheme" | "other-origin" | "malformed";
 
 /**
- * What an href names, as the server read it: the docs path, with no origin, userinfo, query, `.md`
- * or trailing slash, and the decoded fragment, empty when there is none. An href that names no
- * docs path keeps only the reason.
+ * What an href names, in names the server holds and never in the href's own text: a page by its
+ * catalog href, or `/llms.txt`, with the id of the section the page holds when the href asked for
+ * one; a page whose section the href asked for does not exist, by the page alone; or only the
+ * reason it names no page.
  */
 export type HrefName =
-  | { readonly _tag: "Path"; readonly path: string; readonly section: string }
-  | { readonly _tag: "Unparsed"; readonly reason: UnparsedReason };
+  | { readonly _tag: "Page"; readonly path: string; readonly section: string | undefined }
+  | { readonly _tag: "UnknownSection"; readonly path: string }
+  | { readonly _tag: "NoPage"; readonly reason: NoPageReason };
 
 /** One block of a `read_doc` answer, with what its href names and what it resolved to. */
 export type Block = { readonly name: HrefName; readonly text: string; readonly outcome: HrefOutcome };
@@ -297,33 +314,55 @@ type Target =
 /** An href as the server read it, with the docs text or the short answer it gets. */
 type Resolved = { readonly name: HrefName; readonly target: Target };
 
-/** What a parsed href names. */
-function resolvePath(library: Library, path: string, fragment: string): Target {
-  if (path === "/llms.txt") return { _tag: "Text", selection: library.llms };
+/** What a parsed href names, and the docs text or the short answer it gets. */
+function resolvePath(library: Library, path: string, fragment: string): Resolved {
+  // The index has no sections, so a fragment on it is ignored and not logged.
+  if (path === "/llms.txt") {
+    return {
+      name: { _tag: "Page", path, section: undefined },
+      target: { _tag: "Text", selection: library.llms },
+    };
+  }
   const entry = library.documents.get(path);
   if (entry === undefined) {
     const near = nearest(slug(path), library.pages);
-    return { _tag: "Answer", text: short(`${path} is no docs page.${near}`), outcome: "not-found" };
+    return {
+      name: { _tag: "NoPage", reason: "unknown-path" },
+      target: { _tag: "Answer", text: short(`${path} is no docs page.${near}`), outcome: "not-found" },
+    };
   }
   const { document } = entry;
+  const page: HrefName = { _tag: "Page", path: document.href, section: undefined };
+  const unknownSection: HrefName = { _tag: "UnknownSection", path: document.href };
   if (document.sections.length === 0) {
     const label = fragment === "" ? document.href : `${document.href}#${fragment}`;
     return {
-      _tag: "Answer",
-      text: short(
-        `${document.title} has no markdown on this server yet. Read it at ${new URL(label, library.origin).href}`
-      ),
-      outcome: "no-markdown",
+      name: fragment === "" ? page : unknownSection,
+      target: {
+        _tag: "Answer",
+        text: short(
+          `${document.title} has no markdown on this server yet. Read it at ${new URL(label, library.origin).href}`
+        ),
+        outcome: "no-markdown",
+      },
     };
   }
-  if (fragment === "") return { _tag: "Text", selection: entry.whole };
+  if (fragment === "") return { name: page, target: { _tag: "Text", selection: entry.whole } };
   const selection = entry.sections.get(fragment);
-  if (selection !== undefined) return { _tag: "Text", selection };
+  if (selection !== undefined) {
+    return {
+      name: { _tag: "Page", path: document.href, section: fragment },
+      target: { _tag: "Text", selection },
+    };
+  }
   const near = nearest(fragment, entry.suggestions);
   return {
-    _tag: "Answer",
-    text: short(`${document.href} has no section #${fragment}.${near}`),
-    outcome: "not-found",
+    name: unknownSection,
+    target: {
+      _tag: "Answer",
+      text: short(`${document.href} has no section #${fragment}.${near}`),
+      outcome: "not-found",
+    },
   };
 }
 
@@ -357,22 +396,19 @@ function reserveOf(target: Target): number {
  */
 export function readDocs(library: Library, hrefs: readonly string[]): readonly Block[] {
   // A repeated href, in any spelling, resolves once.
-  const resolved = new Map<string, Target>();
+  const resolved = new Map<string, Resolved>();
   const resolve = (href: string): Resolved => {
     const parsed = parseHref(href, library.origin);
     if (parsed._tag === "Invalid") {
       return {
-        name: { _tag: "Unparsed", reason: parsed.reason },
+        name: { _tag: "NoPage", reason: parsed.reason },
         target: { _tag: "Answer", text: short(parsed.text), outcome: "not-found" },
       };
     }
-    const name: HrefName = { _tag: "Path", path: parsed.path, section: parsed.fragment };
     const key = `${parsed.path}#${parsed.fragment}`;
-    const known = resolved.get(key);
-    if (known !== undefined) return { name, target: known };
-    const target = resolvePath(library, parsed.path, parsed.fragment);
-    resolved.set(key, target);
-    return { name, target };
+    const known = resolved.get(key) ?? resolvePath(library, parsed.path, parsed.fragment);
+    resolved.set(key, known);
+    return known;
   };
   const targets = hrefs.map(resolve);
   const reserves = targets.map(({ target }) => reserveOf(target));

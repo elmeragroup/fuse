@@ -51,9 +51,10 @@ export class ServerConfig extends Context.Service<
     /** The docs site's origin, which `read_doc` strips from an href and puts in the URL it answers with. */
     readonly docsOrigin: URL;
     /**
-     * Whether each tool call writes its usage line to stdout, as `usage-log.ts` documents. Off
-     * unless `FUSE_USAGE_LOG` is `true`, or `yes`, `on`, `1` or `y`. `false`, `no`, `off`, `0` and
-     * `n` keep it off, and any other value, `TRUE` among them, fails startup.
+     * Whether each tool call writes its usage line to stdout, as `usage-log.ts` documents. On when
+     * `FUSE_USAGE_LOG` is `true`, `yes`, `on`, `1` or `y`, and off when it is unset, empty,
+     * `false`, `no`, `off`, `0` or `n`: Effect's spellings of a boolean, which the server accepts
+     * on purpose. Any other value, an uppercase or padded spelling among them, fails startup.
      */
     readonly usageLog: boolean;
     /** The token bucket every tool call on this replica draws from. */
