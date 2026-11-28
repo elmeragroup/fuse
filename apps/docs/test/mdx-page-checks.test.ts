@@ -58,6 +58,22 @@ describe("mdxPageProblems", () => {
     expect(mdxPageProblems(source, PROSE_FILE)).toEqual([
       `${PROSE_FILE}: line 2 imports WidgetDemo, which the page never uses`,
     ]);
+    // A component page: the line counts from the top of the file, frontmatter included, and an
+    // import in the same block as an export is still checked on its own.
+    const componentPage = [
+      "---",
+      "lede: >",
+      "  A widget.",
+      "---",
+      "",
+      'import { WidgetDemo } from "./demos/widget-demo";',
+      'export const metadata = componentMetadata("widget");',
+      "",
+      "<ComponentIntro />",
+    ].join("\n");
+    expect(mdxPageProblems(componentPage, PROSE_FILE)).toEqual([
+      `${PROSE_FILE}: line 6 imports WidgetDemo, which the page never uses`,
+    ]);
   });
 
   it("fails an import of the library source, resolved from the page or by path, as APP_DEEP_IMPORT does", () => {

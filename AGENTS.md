@@ -74,8 +74,9 @@ An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchor
 library data and every table only through an element in `src/components/page-data.tsx`. `scripts/lib/prose-page.ts` splits the page into its markdown twin
 and fails on whatever it cannot print.
 oxlint reads no MDX, so `scripts/lib/mdx-page-checks.ts` holds every `page.mdx` to the lint rules
-it can break: each import is used, the library comes through its package entries and the Sidebar
-only on its own page, and no element takes a `className` or `style`.
+it can break: each import is used, and the library comes through its package entries and the
+Sidebar only on its own page. It also keeps `className` and `style` off every element, leaving
+styling to the TSX components a page renders.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.
 Each example stages one instance of the page's component, with its own parts and plain HTML.

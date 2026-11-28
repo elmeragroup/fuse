@@ -13,9 +13,10 @@
  *   resolves it.
  * - An import of the library Sidebar fails outside the Sidebar page, as `DOCS_CHROME_SIDEBAR`
  *   fails it.
- * - A `className` or `style` on any element fails. The class rules (`elmera/no-primitive-colors`,
- *   `shadcn/no-restyle`, `shadcn/no-unknown-classes`, `fuse/surface-muted-foreground`) check the
- *   classes a TSX file writes. A page writes none and leaves styling to the TSX components it renders.
+ * - A `className` or `style` on any element fails. This rule is stricter than lint, whose class rules
+ *   (`elmera/no-primitive-colors`, `shadcn/no-restyle`, `shadcn/no-unknown-classes`,
+ *   `fuse/surface-muted-foreground`) allow a role-token class. A page has no use for one: it leaves
+ *   styling to the TSX components it renders, where those rules apply, and no page styles an element.
  *
  * The routes axe sweep covers the accessibility rules, and the catalog check covers links.
  */
