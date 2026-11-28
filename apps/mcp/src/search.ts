@@ -196,10 +196,10 @@ export type SearchIndex = {
   /** The mean length in terms of a section's prose, for BM25's length normalization. */
   readonly averageProseLength: number;
   /**
-   * The documented part each undocumented dotted keyword names, both lowercased, such as
-   * `chart.marker` for `areachart.marker`. See {@link partAliasesOf}.
+   * The section that documents each re-exported part, by the part's name lowercased, such as
+   * `/components/chart#api-chart-marker` for `areachart.marker`. The docs generator resolves them.
    */
-  readonly partAliases: ReadonlyMap<string, string>;
+  readonly reexports: ReadonlyMap<string, string>;
 };
 
 /** The heading text of a section, which is its first line without the leading hashes. */
@@ -254,48 +254,6 @@ function splitText(markdown: string) {
     }
   }
   return { prose: flatten(prose), code: flatten(code) };
-}
-
-/** The part of a dotted name after its namespace, such as `marker` in `areachart.marker`. */
-function memberOf(partName: string): string {
-  return partName.slice(partName.indexOf(".") + 1);
-}
-
-/** The API parts a document's sections document, lowercased. */
-function partsOf(entry: IndexedDocument): readonly string[] {
-  return entry.sections.flatMap((section) => (section.partName === undefined ? [] : [section.partName]));
-}
-
-/**
- * Maps each dotted keyword that no API section documents to the part it re-exports. Area Chart
- * lists `AreaChart.Marker` among its keywords, but its API reference only says that `AreaChart` is
- * `Chart` under another name, so the part's props are in Chart's `Chart.Marker` section. The owner
- * is the one other page that documents a part for every member the keywords name, by the part's
- * name after its namespace. A page with no such owner, or with more than one, maps nothing.
- */
-function partAliasesOf(documents: readonly IndexedDocument[]): ReadonlyMap<string, string> {
-  const documented = new Set(documents.flatMap(partsOf));
-  const aliases = new Map<string, string>();
-  for (const entry of documents) {
-    const undocumented = entry.document.keywords
-      .filter((keyword) => keyword.includes("."))
-      .map((keyword) => keyword.toLowerCase())
-      .filter((keyword) => !documented.has(keyword));
-    if (undocumented.length === 0) continue;
-    const owners = documents.flatMap((other) => {
-      if (other === entry) return [];
-      const byMember = new Map(partsOf(other).map((part) => [memberOf(part), part]));
-      const parts = undocumented.flatMap((keyword) => {
-        const part = byMember.get(memberOf(keyword));
-        return part === undefined ? [] : [[keyword, part] as const];
-      });
-      return parts.length === undocumented.length ? [parts] : [];
-    });
-    const [owner, ...others] = owners;
-    if (owner === undefined || others.length > 0) continue;
-    for (const [keyword, part] of owner) aliases.set(keyword, part);
-  }
-  return aliases;
 }
 
 function fieldOf(text: string): Field {
@@ -375,7 +333,13 @@ export function buildIndex(documents: readonly CatalogDocument[]): SearchIndex {
     documentFrequency,
     sectionCount,
     averageProseLength: sectionCount === 0 ? 0 : proseTotal / sectionCount,
-    partAliases: partAliasesOf(indexed),
+    reexports: new Map(
+      documents.flatMap((document) =>
+        document.reexports.map(
+          ({ name, href, section }) => [name.toLowerCase(), `${href}#${section}`] as const
+        )
+      )
+    ),
   };
 }
 
@@ -408,11 +372,12 @@ type Query = {
   readonly identifiers: readonly {
     readonly lower: string;
     /**
-     * The API part the identifier names: {@link lower}, or the part a re-export repeats when the
-     * re-export is the query's only word. With other words, as in `BarChart.Marker heat pump
-     * output`, the re-exporting page's own section can hold them all, and the part's cannot.
+     * The section, as `href#id`, that documents the part a re-export repeats, when the identifier
+     * is a re-export and the query's only word. Stop words and the words that ask for the API do
+     * not count as words. With other words, as in `BarChart.Marker heat pump output`, the
+     * re-exporting page's own section can hold them all, and the part's cannot.
      */
-    readonly part: string;
+    readonly reexport: string | undefined;
     readonly terms: readonly string[];
     /** The identifier whole, case aside, so `onOpenChange` does not match inside `onOpenChangeComplete`. */
     readonly whole: RegExp;
@@ -465,40 +430,48 @@ function scoreDocument(index: SearchIndex, entry: IndexedDocument, query: readon
 }
 
 /**
- * Whether a query word names an API part, such as `Select.Root` or `AspectRatio`. A plain word,
- * such as `button`, names a page through its title instead, so it counts only when written as an
- * identifier, with a dot or an inner capital. A re-export written alone names the part it
- * repeats, so `AreaChart.Marker` names `Chart.Marker`.
+ * Whether a query word names a section's API part, such as `Select.Root` or `AspectRatio`. A plain
+ * word, such as `button`, names a page through its title instead, so it counts only when written
+ * as an identifier, with a dot or an inner capital. A re-export written alone names the section
+ * that documents the part it repeats, so `AreaChart.Marker` names Chart's `Chart.Marker`.
  */
-function namesPart(section: IndexedSection, query: Query): boolean {
-  return query.identifiers.some((identifier) => identifier.part === section.partName);
+function namesPart(entry: IndexedDocument, section: IndexedSection, query: Query): boolean {
+  return query.identifiers.some((identifier) =>
+    identifier.reexport === undefined
+      ? identifier.lower === section.partName
+      : identifier.reexport === `${entry.document.href}#${section.id}`
+  );
 }
 
 /**
- * Whether a section's heading holds every query term that the page's title leaves, as "Frosted
- * tooltip" names Chart's demo of that name. A heading names what its section is about, so this
- * outranks a page whose title or description holds only some of the terms. Holding every term
+ * Whether a section's heading holds every one of the terms, as "Frosted tooltip" holds the query
+ * terms that Chart's title leaves. A heading names what its section is about. Holding every term
  * anywhere in the section's prose is weaker evidence: a long API table holds "show", "loading",
  * "state" and "button" without being about a button's loading state.
  */
-function headsQuery(section: IndexedSection, rest: readonly string[]): boolean {
-  return rest.every((term) => section.headingTerms.has(term));
+function headsQuery(section: IndexedSection, wanted: readonly string[]): boolean {
+  return wanted.every((term) => section.headingTerms.has(term));
+}
+
+/** Whether a section's heading or prose holds every query term that the page's title leaves. */
+function answers(section: IndexedSection, rest: readonly string[]): boolean {
+  return rest.every((term) => section.headingTerms.has(term) || section.prose.counts.has(term));
 }
 
 /**
- * How many of the query's identifiers a section holds whole and as written, case aside. The page's
- * title holds the identifier it spells, so `ButtonGroup vertical` credits every Button group
- * section and the heading "Vertical" picks among them, rather than an API section whose prose
- * names `ButtonGroup`. A heading holds an identifier unless it only opens a part's name, so
- * `TanStack Start` lands on the section of that name and `ButtonGroup.Separator` holds no
- * `ButtonGroup`. An identifier whose terms the prose lacks cannot occur in it, so only prose that
- * holds them all is searched.
+ * How many of the query's identifiers a section holds whole and as written, case aside, in its
+ * heading or its prose, or, when `titled` is true, through the page's title. A heading counts, so
+ * `TanStack Start` lands on the section of that name, unless the identifier only opens a part's
+ * name: the heading `DateRangePicker.StartInput` holds no `DateRangePicker`, so that part does not
+ * tie with the sections whose prose names the component. The title holds the identifier it spells,
+ * as "Button group" spells `ButtonGroup`. An identifier whose terms the prose lacks cannot occur in
+ * it, so only prose that holds them all is searched.
  */
-function literalsIn(entry: IndexedDocument, section: IndexedSection, query: Query): number {
+function literalsIn(entry: IndexedDocument, section: IndexedSection, query: Query, titled: boolean): number {
   const { prose } = section;
   return query.identifiers.filter(
     (identifier) =>
-      identifier.lower === entry.titleName ||
+      (titled && identifier.lower === entry.titleName) ||
       identifier.inHeading.test(section.heading) ||
       (identifier.terms.every((term) => prose.counts.has(term)) && identifier.whole.test(prose.text))
   ).length;
@@ -510,24 +483,41 @@ type SectionCandidate = {
   readonly namedPart: boolean;
   /**
    * How many of the query's identifiers, such as `onValueChange`, the heading or prose holds as
-   * written.
+   * written or the page's title spells, counted only when the heading and prose hold every query
+   * term the title leaves. Zero for a section that lacks one of those terms.
    */
-  readonly literals: number;
+  readonly answered: number;
   /** Whether the heading holds every query term that the page's title leaves. */
   readonly headed: boolean;
+  /** How many of the query's identifiers the heading or prose holds as written. */
+  readonly spelled: number;
   readonly prose: number;
 };
 
 /**
- * How a page's sections compare, first rank first. A section the query names as an API part wins,
- * then the heading or prose that holds the query's identifiers as written, then the heading that
- * holds every query term the title leaves, then the stronger match in heading and prose. Equal
- * sections keep page order.
+ * How a page's sections compare, first rank first. Equal sections keep page order.
+ *
+ * 1. A section the query names as an API part.
+ * 2. More identifiers held by a section that also holds every other query term. The page's title
+ *    counts as holding the identifier it spells, so in `ButtonGroup vertical` the "Vertical" demo
+ *    competes with the API section whose prose spells `ButtonGroup`. A section that lacks one of
+ *    the other terms gets nothing here, so in `DataTable hide column` the `DataTable.ColumnToggle`
+ *    part, which holds "hide", outranks `DataTable.ResizeHandle`, whose prose spells `DataTable`
+ *    but never says "hide". An identifier is exact where a term is only stemmed, so this rank comes before
+ *    the heading. With the heading first, Button lands on its "Pending" demo, which does not spell
+ *    `isPending`, and the query leads with `Command.Back`, which repeats Button's prop.
+ * 3. A heading that holds every query term the title leaves, so `ButtonGroup vertical` then picks
+ *    the "Vertical" demo and `Halo dots` Chart's demo of that name over the `Chart.Dots` table.
+ * 4. More identifiers the heading or prose spells, without the title's credit, so in `DateRangePicker
+ *    start day name` the section whose prose names the component outranks `DateRangePicker.StartInput`,
+ *    which holds the words but not the name.
+ * 5. The stronger BM25 match in heading and prose.
  */
 const SECTION_RANKS: readonly ((candidate: SectionCandidate) => number)[] = [
   (candidate) => (candidate.namedPart ? 1 : 0),
-  (candidate) => candidate.literals,
+  (candidate) => candidate.answered,
   (candidate) => (candidate.headed ? 1 : 0),
+  (candidate) => candidate.spelled,
   (candidate) => candidate.prose,
 ];
 
@@ -543,13 +533,24 @@ type PageCandidate = {
   readonly namedTitle: boolean;
   /**
    * How many of the query's identifiers, such as `ColorSchemeScript`, the section's heading or prose
-   * holds as written.
+   * holds as written, or the page's title spells, as "Button group" spells `ButtonGroup`.
    */
   readonly literals: number;
   /**
-   * Whether the page's title and description, or its title and its section's heading, hold every
-   * query term, as Span's description is "Inline text." and the theming handbook has a section
-   * named "TanStack Start".
+   * Whether the query holds every term of the page's title and the section's heading or prose holds
+   * every other term, as Button's API section holds "label" for `button label`.
+   */
+  readonly namedPage: boolean;
+  /** Whether the page's title and description hold every query term, as Span's "Inline text." does. */
+  readonly described: boolean;
+  /**
+   * Whether the section is no API part and its heading alone holds every query term, as Frame's
+   * demo "Collapsible panels" does.
+   */
+  readonly entitled: boolean;
+  /**
+   * Whether the page's title and its section's heading hold every query term, as the theming
+   * handbook's section "TanStack Start" does.
    */
   readonly headed: boolean;
   /**
@@ -564,21 +565,34 @@ type PageCandidate = {
 };
 
 /**
- * How pages compare, first rank first. A page with an API part the query names comes first, so
- * `Chart.Line` lands on the Chart part rather than on the Line chart page, then a page the query
- * names by its title, then the page whose section holds more of the query's identifiers as
- * written, so an export's own section outranks a page whose title shares its words. Then the page
- * whose title with its description or with its section's heading holds every query term, so
- * "Frosted tooltip" lands on Chart's demo of that name rather than on Tooltip. Then the page whose
- * title and description hold more of the query's terms, so one word in a demo heading cannot lift
- * a page past one that is about the query, and of those the page whose title holds more of them.
- * Then the stronger match in titles, keywords, headings and prose. The sort is stable, so equal
- * pages keep catalog order.
+ * How pages compare, first rank first. The sort is stable, so equal pages keep catalog order.
+ *
+ * 1. A page with an API part the query names, so `Chart.Line` lands on the Chart part rather than
+ *    on the Line chart page, whose title holds both words.
+ * 2. A page the query names by its title.
+ * 3. More of the query's identifiers held as written by the section, or spelled by the title, so
+ *    an export's own section outranks a page whose title shares its words. An identifier is exact
+ *    where a term is only stemmed, so this rank comes before every rank that counts terms: with
+ *    them first, `isPending` lands on Loader's lead section, whose description holds "pending".
+ * 4. A page whose title and description hold every query term, as Span's "Inline text." does,
+ *    and Toggle group's "A set of buttons" does for `set button`.
+ * 5. A page whose title the query's written words name whole, when the section holds every other
+ *    term, so `button label` lands on Button's API section, which documents `aria-label`, rather
+ *    than on another component's demo headed "Label". A page whose title and description state the
+ *    whole query stays above it. {@link search} turns this rank off when a demo heading holds the
+ *    whole query.
+ * 6. A page whose title and section heading hold every query term, so `Frosted tooltip` lands on
+ *    Chart's demo of that name rather than on Tooltip, whose title holds one word.
+ * 7. More of the query's terms in the title and description, so one word in a demo heading cannot
+ *    lift a page past one that is about the query, and then more of them in the title.
+ * 8. The stronger match in titles, keywords, headings and prose.
  */
 const PAGE_RANKS: readonly ((candidate: PageCandidate) => number)[] = [
   (candidate) => (candidate.namedPart ? 1 : 0),
   (candidate) => (candidate.namedTitle ? 1 : 0),
   (candidate) => candidate.literals,
+  (candidate) => (candidate.described ? 1 : 0),
+  (candidate) => (candidate.namedPage ? 1 : 0),
   (candidate) => (candidate.headed ? 1 : 0),
   (candidate) => candidate.coverage,
   (candidate) => candidate.titled,
@@ -602,26 +616,31 @@ const comparePages = byRanks(PAGE_RANKS);
 /**
  * The section a page lands on. A query that asks for the API picks among the API parts, and lands
  * on `#api-reference` when no part matches. Any other query with nothing left to match lands on the
- * lead section.
+ * lead section. `titleSpells` says whether the page's title spells one of the query's identifiers,
+ * so a page whose title spells none counts each section's identifiers once.
  */
 function bestSection(
   index: SearchIndex,
   entry: IndexedDocument,
   query: Query,
-  rest: readonly string[]
+  rest: readonly string[],
+  titleSpells: boolean
 ): SectionCandidate | undefined {
   let best: SectionCandidate | undefined;
   for (const section of entry.sections) {
     if (query.wantsApi && !section.id.startsWith("api-")) continue;
-    const namedPart = namesPart(section, query);
+    const namedPart = namesPart(entry, section, query);
     const prose = headingScore(index, section, rest) + bodyScore(index, section.prose, rest);
     const inCode = rest.some((term) => section.code.counts.has(term));
     if (!namedPart && prose === 0 && !inCode) continue;
+    const spelled = literalsIn(entry, section, query, false);
+    const credited = titleSpells ? literalsIn(entry, section, query, true) : spelled;
     const candidate = {
       section,
       namedPart,
-      literals: literalsIn(entry, section, query),
+      answered: answers(section, rest) ? credited : 0,
       headed: headsQuery(section, rest),
+      spelled,
       prose,
     };
     if (best === undefined || compareSections(candidate, best) < 0) best = candidate;
@@ -639,11 +658,26 @@ function holds(entry: IndexedDocument, section: IndexedSection | undefined, term
   );
 }
 
+/**
+ * Whether the query's written words name every term of the page's title, counting only the words
+ * whose terms all lie in the title. `button` names Button in `button label`, and the glued
+ * `themeSET` in `apply the brand themeSET UP` names no Theming page, though its terms hold "theme".
+ */
+function namesWholeTitle(entry: IndexedDocument, query: Query): boolean {
+  const named = new Set(
+    query.written
+      .filter((word) => word.terms.every((term) => entry.titleTerms.has(term)))
+      .flatMap((word) => word.terms)
+  );
+  return entry.titleTerms.size > 0 && [...entry.titleTerms].every((term) => named.has(term));
+}
+
 function rankPage(index: SearchIndex, entry: IndexedDocument, query: Query): PageCandidate | undefined {
   // The words of the page's title pick the page, and its sections compete on the rest, so
   // "date picker" lands on the lead section and "button pending" on the section about pending.
   const rest = query.terms.filter((term) => !entry.titleTerms.has(term));
-  const found = bestSection(index, entry, query, rest);
+  const titleSpells = query.identifiers.some((identifier) => identifier.lower === entry.titleName);
+  const found = bestSection(index, entry, query, rest, titleSpells);
   // A query whose terms are exactly the page's title, such as `DatePicker`, names the page.
   const namesTitle =
     entry.titleTerms.size > 0 && rest.length === 0 && query.terms.length === entry.titleTerms.size;
@@ -666,10 +700,12 @@ function rankPage(index: SearchIndex, entry: IndexedDocument, query: Query): Pag
     rest,
     namedPart,
     namedTitle: namesTitle,
-    literals: found?.literals ?? 0,
-    headed:
-      query.terms.every((term) => entry.titleTerms.has(term) || entry.descriptionTerms.has(term)) ||
-      (section !== undefined && headsQuery(section, rest)),
+    literals:
+      found === undefined ? 0 : titleSpells ? literalsIn(entry, found.section, query, true) : found.spelled,
+    namedPage: section !== undefined && namesWholeTitle(entry, query) && answers(section, rest),
+    described: query.terms.every((term) => entry.titleTerms.has(term) || entry.descriptionTerms.has(term)),
+    entitled: section?.partName === undefined && section !== undefined && headsQuery(section, query.terms),
+    headed: section !== undefined && headsQuery(section, rest),
     coverage,
     titled: query.terms.length - rest.length,
     prose: proseRaw * share,
@@ -854,7 +890,7 @@ function writtenWords(text: string, searched: ReadonlySet<string>): readonly Wri
 }
 
 /** Reads a query's terms, its API words, its words as written and the parts its identifiers name. */
-function readQuery(text: string, partAliases: ReadonlyMap<string, string>): Query {
+function readQuery(text: string, reexports: ReadonlyMap<string, string>): Query {
   const written = [...new Set(text.split(/\s+/u).map(trimWord))].filter(
     (word) => word.length > 0 && terms(word).some((term) => !API_WORDS.has(term))
   );
@@ -872,9 +908,9 @@ function readQuery(text: string, partAliases: ReadonlyMap<string, string>): Quer
       .map((word) => {
         const lower = word.toLowerCase();
         const whole = new RegExp(`(?<![a-z0-9])${RegExp.escape(lower)}(?![a-z0-9])`, "iu");
-        const part = written.length === 1 ? (partAliases.get(lower) ?? lower) : lower;
+        const reexport = written.length === 1 ? reexports.get(lower) : undefined;
         const inHeading = new RegExp(`${whole.source}(?!\\.)`, "iu");
-        return { lower, part, terms: terms(word), whole, inHeading };
+        return { lower, reexport, terms: terms(word), whole, inHeading };
       }),
   };
 }
@@ -890,7 +926,7 @@ function readQuery(text: string, partAliases: ReadonlyMap<string, string>): Quer
  *   has no terms or nothing matches.
  */
 export function search(index: SearchIndex, query: string, limit: number): Results {
-  const parsed = readQuery(query, index.partAliases);
+  const parsed = readQuery(query, index.reexports);
   if (parsed.terms.length === 0) return { hits: [], anyPageHoldsAll: false };
   const ranked: PageCandidate[] = [];
   const named = [...new Set(parsed.written.flatMap((word) => word.terms))];
@@ -900,8 +936,11 @@ export function search(index: SearchIndex, query: string, limit: number): Result
     if (candidate !== undefined) ranked.push(candidate);
     anyPageHoldsAll ||= named.every((term) => entry.allTerms.has(term));
   }
+  // A demo heading that holds the whole query states it better than a page the query names by one
+  // word, so `Collapsible panels` lands on Frame's demo of that name rather than on Collapsible.
+  const stated = ranked.some((candidate) => candidate.entitled);
   // Excerpts are built for the returned hits alone.
-  const hits = ranked
+  const hits = (stated ? ranked.map((candidate) => ({ ...candidate, namedPage: false })) : ranked)
     .sort(comparePages)
     .slice(0, limit)
     .map((candidate) => hitOf(candidate, parsed));

@@ -99,7 +99,7 @@ describe("search on the generated catalog", () => {
     { query: "Chart.Line", href: "/components/chart#api-chart-line" },
     { query: "Chart.Bar", href: "/components/chart#api-chart-bar" },
     { query: "Chart.Area", href: "/components/chart#api-chart-area" },
-    // Area Chart lists this part and documents it only as Chart under another name.
+    // The catalog names Chart's part section for this Area Chart part, which the generator resolves.
     { query: "AreaChart.Marker", href: "/components/chart#api-chart-marker" },
   ])("lands the part $query on its API section", ({ query, href }) => {
     expect(hrefs(query, 1)).toEqual([href]);

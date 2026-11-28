@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Catalog, CatalogDocument, CatalogSection } from "@elmeragroup/docs-catalog";
 
-import { catalogProblems } from "../scripts/lib/catalog.ts";
+import { catalogProblems, componentReexports } from "../scripts/lib/catalog.ts";
+import type { DocsApiPart, DocsComponent } from "../src/lib/docs-model.ts";
 
 const usage: CatalogSection = {
   id: "usage",
@@ -30,6 +31,7 @@ const widget: CatalogDocument = {
     { id: "api-reference", depth: 2, markdown: "## API reference" },
     { id: "api-widget", depth: 3, markdown: "### Widget" },
   ],
+  reexports: [],
 };
 
 const theming: CatalogDocument = {
@@ -39,6 +41,7 @@ const theming: CatalogDocument = {
   description: "Themes.",
   keywords: ["/handbook/theming"],
   sections: [],
+  reexports: [],
 };
 
 const valid: Catalog = { documents: [widget, theming], index: "# Fuse\n" };
@@ -147,6 +150,28 @@ describe("docs catalog checks", () => {
       ],
     },
     {
+      rule: "a re-export whose section is in no document",
+      catalog: {
+        ...valid,
+        documents: [
+          {
+            ...theming,
+            reexports: [
+              { name: "Theme.Widget", href: "/components/widget", section: "api-widget" },
+              { name: "Theme.Gizmo", href: "/components/widget", section: "api-gizmo" },
+              { name: "Theme.Gadget", href: "/components/gadget", section: "api-gadget" },
+            ],
+          },
+          widget,
+        ],
+      },
+      components: COMPONENTS,
+      problems: [
+        "/handbook/theming re-exports Theme.Gizmo as /components/widget#api-gizmo, which names no section",
+        "/handbook/theming re-exports Theme.Gadget as /components/gadget#api-gadget, which names no section",
+      ],
+    },
+    {
       rule: "a link to a prop anchor of no part of a document",
       catalog: withWidgetSection("See [the prop](/components/widget#api-gizmo-isPending)."),
       components: COMPONENTS,
@@ -186,5 +211,56 @@ describe("docs catalog checks", () => {
     expect(
       catalogProblems(withWidgetSection("x".repeat(50_000)), COMPONENTS, SITE_FILES, PROP_ANCHORS)
     ).toEqual([]);
+  });
+});
+
+describe("component re-exports", () => {
+  // Unit under test: the section each alias part resolves to. Oracle: hand-written hrefs for a
+  // hand-built owner page whose parts the generation pass has already linked.
+  const part = (name: string): DocsApiPart => ({
+    name,
+    rsc: "client",
+    sourcePath: "packages/fuse/src/components/chart/chart.tsx",
+    forwardedFrom: [],
+    forwardedCount: 0,
+    props: [],
+  });
+  const page = (slug: string, fields: Partial<DocsComponent>): DocsComponent => ({
+    slug,
+    title: slug,
+    lede: "",
+    apis: [{ slug, entry: "@elmeragroup/fuse/chart" }],
+    sourcePath: "packages/fuse/src/components/chart/index.ts",
+    sourceUrl: "https://example.invalid/index.ts",
+    markdownUrl: `/components/${slug}.md`,
+    sections: [],
+    usage: "",
+    composition: null,
+    demos: [],
+    parts: [],
+    tokens: [],
+    ...fields,
+  });
+  const pie = page("pie-chart", { parts: [part("PieChart.Tooltip")] });
+  const chart = page("chart", {
+    parts: [
+      part("Chart.Marker"),
+      { ...part("Chart.Tooltip"), sameAs: { slug: "pie-chart", name: "PieChart.Tooltip" } },
+    ],
+  });
+  const area = page("area-chart", {
+    alias: { slug: "chart", name: "AreaChart", owner: "Chart" },
+    aliasParts: ["AreaChart.Marker", "AreaChart.Forecast", "AreaChart.Tooltip"],
+  });
+
+  it("resolves each alias part to the owner's part, or to the page the owner's part repeats", () => {
+    expect(componentReexports(area, [pie, chart, area])).toEqual([
+      { name: "AreaChart.Marker", href: "/components/chart", section: "api-chart-marker" },
+      { name: "AreaChart.Tooltip", href: "/components/pie-chart", section: "api-piechart-tooltip" },
+    ]);
+  });
+
+  it("gives a page that is no alias no re-exports", () => {
+    expect(componentReexports(chart, [pie, chart, area])).toEqual([]);
   });
 });

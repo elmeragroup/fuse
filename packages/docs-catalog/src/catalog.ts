@@ -23,6 +23,19 @@ const Section = Schema.Struct({
   markdown: Schema.String,
 });
 
+/**
+ * A part a page lists under its own name and documents only as another page's part, such as
+ * `AreaChart.Marker`, which is `Chart.Marker`.
+ */
+const Reexport = Schema.Struct({
+  /** The part's name on the page that lists it, such as `AreaChart.Marker`. */
+  name: Schema.String,
+  /** The href of the document whose section documents the part, such as `/components/chart`. */
+  href: Schema.String,
+  /** The id of that section, such as `api-chart-marker`. */
+  section: Schema.String,
+});
+
 /** One page of the docs site. */
 const Document = Schema.Struct({
   /** The canonical site-relative href, such as `/components/button`. */
@@ -35,6 +48,8 @@ const Document = Schema.Struct({
   keywords: Schema.Array(Schema.String),
   /** The page's sections in page order. Empty for a page that has no markdown yet. */
   sections: Schema.Array(Section),
+  /** The parts among `keywords` that another document's section documents. Empty on most pages. */
+  reexports: Schema.Array(Reexport),
 });
 
 /** The whole docs catalog. */
@@ -52,3 +67,6 @@ export type CatalogDocument = Catalog["documents"][number];
 
 /** One anchored section of a catalog document. */
 export type CatalogSection = CatalogDocument["sections"][number];
+
+/** One re-exported part of a catalog document and the section that documents it. */
+export type CatalogReexport = CatalogDocument["reexports"][number];
