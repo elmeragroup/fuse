@@ -15,9 +15,10 @@ import type { DocsDemo } from "../../src/lib/docs-model.ts";
 import { componentSlugs, resolveComponentPaths } from "./components.ts";
 import type { ApiEntryPaths, ComponentPaths } from "./components.ts";
 import type { ProblemLog } from "./errors.ts";
+import { mdxPageProblems } from "./mdx-page-checks.ts";
 import { readComponentPage } from "./page-source.ts";
 import type { ComponentPageSource } from "./page-source.ts";
-import { repoRelative, fuseRoot } from "./paths.ts";
+import { docsRoot, repoRelative, fuseRoot } from "./paths.ts";
 import { missingNavRoutes, missingStudioRoutes, staticRouteFiles, studioRouteFile } from "./routes.ts";
 import { readRscStatus } from "./rsc-status.ts";
 import { assertDocsFuseCssExports } from "./workspace-css.ts";
@@ -173,7 +174,7 @@ function readRenderedDemo(
   return { relative, raw };
 }
 
-/** Validates global read-only inputs. */
+/** Validates global read-only inputs, every `page.mdx` among them. */
 export function inspectGlobalDocs(problems: ProblemLog): void {
   assertDocsFuseCssExports(fuseRoot);
   for (const href of missingNavRoutes()) {
@@ -184,4 +185,17 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   for (const href of missingStudioRoutes()) {
     problems.add(`studio page ${href} has no route at ${repoRelative(studioRouteFile(href))}`);
   }
+  for (const file of mdxPageFiles()) {
+    for (const problem of mdxPageProblems(readFileSync(file, "utf8"), repoRelative(file))) {
+      problems.add(problem);
+    }
+  }
+}
+
+/** Every `page.mdx` under the docs app's routes, sorted, so a page needs no list to be checked. */
+function mdxPageFiles(): readonly string[] {
+  return readdirSync(path.join(docsRoot, "src/app"), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name === "page.mdx")
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .toSorted();
 }
