@@ -1,0 +1,75 @@
+import { DocsPage, pageMetadata } from "../../../components/docs-page";
+
+export const metadata = pageMetadata("/releases");
+
+<DocsPage href="/releases">
+
+<h2 id="current-readiness">Current readiness</h2>
+
+Automated npm publishing is **active**. Merges to `main` that change the package publish canaries, and
+the bot opens a Version Packages PR while changesets are pending. No stable version has shipped yet.
+Per-PR installable package previews and docs previews are planned, not available for every PR today;
+they wait on Vercel and pkg-pr-new.
+
+<h2 id="release-flow">Release flow</h2>
+
+Add a changeset with `pnpm changeset` for every PR that changes published behaviour, including API,
+styles, tokens, types, and shipped strings. Internal-only PRs use the `no-changeset` label instead.
+Pending notes accumulate on `main`. A push that changes the package publishes a canary, and the bot
+opens or updates the Version Packages PR by applying the pending notes (`pnpm release:version`,
+`changeset version` plus a lockfile refresh); merging that PR publishes the stable line. The changelog
+is generated and never hand-edited; the rest of the procedure lives in the
+[release runbook](https://github.com/elmeragroup/fuse/blob/main/scripts/RELEASE.md).
+
+**Publishing is a CI action.** A merge that changes the package publishes a canary, and stable
+releases ship by merging the Version Packages PR; a failed publication is retried from its recorded
+archive. The pipeline authenticates to npm through trusted publishing (OIDC), and its publish job holds
+no long-lived npm credential. Local publishing remains outside this flow.
+
+<h2 id="channels">Channels</h2>
+
+- **`canary`** — the live prerelease channel. A merge to `main` that changes the package publishes
+  `x.y.z-canary.N` under this tag. Install it with `pnpm add @elmeragroup/fuse@canary`.
+- **`latest`** — the dist-tag for stable releases from `main`. Prerelease versions never move it, so
+  until the first stable release it names the first canary, `0.1.0-canary.1`.
+- **Per-PR previews (planned)** — an installable build of each PR so a consuming app can trial a
+  change before merge. Previews carry no dist-tag and are not releases. They are not available for
+  every PR today.
+
+<h2 id="publish-gates">Publish gates</h2>
+
+The release workflow packs the tarball once and publishes only when these gates pass against those
+exact bytes.
+
+<h3 id="active-gates">Active publish gates</h3>
+
+- **`package:check`** — publint and arethetypeswrong, the exports map resolving against the published
+  shape, emitted-directive parity, peer ranges, runtime exports, the React compatibility matrix, the
+  Tailwind floor compile and packaged flag assets.
+- **`test:packed-consumer`** — the tarball renders controls at the documented geometry in both the
+  standalone-CSS and Tailwind-source modes, and a Vite production build of the tarball in
+  standalone-CSS mode serves its flag SVGs as external assets.
+  A packed Next App Router app renders server namespace parts, hydrates a client island and styles package classes through Tailwind source scanning.
+
+<h3 id="merge-gates">Merge gates</h3>
+
+The 24-theme token contract and the unit, type and browser suites run on every merge to `main`, not
+against the packed tarball.
+
+<h2 id="supply-chain">Provenance</h2>
+
+Trusted publishing completes its OIDC exchange only for a `merge.yml` or `publish-release.yml` run of
+this repository in the `npm` GitHub environment, and only `main` can deploy to that environment. Each
+version a merge publishes carries a signed provenance attestation that names the source repo, commit
+and workflow, and `npm audit signatures` verifies it. A retried publication carries no attestation,
+because it can run at a later commit than the one its archive came from. Required
+two-factor authentication for every org member is still a pending target control.
+
+<h2 id="licensing">Licensing</h2>
+
+The code is MIT, matching the whole dependency stack. Two constraints follow and bound what the
+tarball may contain. **The library never ships font files.** The app loads its fonts and sets
+`--font-sans` and `--font-heading`, as [the fonts page](/handbook/fonts) shows. Brand logos do ship
+publicly, in `@elmeragroup/fuse/icons`.
+
+</DocsPage>

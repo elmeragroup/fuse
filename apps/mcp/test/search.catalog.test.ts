@@ -133,6 +133,14 @@ describe("search on the generated catalog", () => {
     expect(hrefs(query, 1)).toEqual([href]);
   });
 
+  // The reduced-motion rule and the target-size floor each have a section of the accessibility page.
+  it.each([
+    { query: "reduced motion", href: "/accessibility#motion" },
+    { query: "target size", href: "/accessibility#target-size" },
+  ])("lands $query on the accessibility section that states it", ({ query, href }) => {
+    expect(hrefs(query, 1)).toEqual([href]);
+  });
+
   it.each([
     { query: "kanban board drag and drop", lacks: ["kanban", "board"] },
     { query: "rich text editor", lacks: ["rich", "editor"] },

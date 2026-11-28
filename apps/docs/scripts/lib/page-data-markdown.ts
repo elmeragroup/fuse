@@ -12,6 +12,7 @@ import {
   brandRows,
   curatedIconNames,
   legalThemeSlugs,
+  RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
 } from "../../src/lib/page-data.ts";
 import { markdownTable } from "./markdown.ts";
@@ -48,6 +49,10 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
   ],
   ["InstallCommand", () => ["```sh", INSTALL_COMMAND, "```"].join("\n")],
   ["LocaleTable", () => markdownTable(SUPPORTED_LOCALES_TABLE.headers, SUPPORTED_LOCALES_TABLE.rows)],
+  [
+    "ResponsibilitySplitTable",
+    () => markdownTable(RESPONSIBILITY_SPLIT_TABLE.headers, RESPONSIBILITY_SPLIT_TABLE.rows),
+  ],
   ["BrandSiteFontTable", () => markdownTable(BRAND_SITE_FONTS_TABLE.headers, BRAND_SITE_FONTS_TABLE.rows)],
   [
     "IconRoster",

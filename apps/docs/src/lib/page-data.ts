@@ -64,8 +64,8 @@ export function legalThemeSlugs(): readonly ThemeSlug[] {
 }
 
 /**
- * A table a prose page prints from fixed rows. A cell is plain text, and a span between backticks
- * in it is code, as markdown reads it.
+ * A table a prose page prints from fixed rows. A cell is plain text. A span between backticks in it
+ * is code, and `[text](/path)` is a link to a site page, as markdown reads them.
  */
 export type ProseTable = {
   /** The column headers, in order. */
@@ -113,6 +113,20 @@ export const BRAND_SITE_FONTS_TABLE: ProseTable = {
       "Hanken Grotesk",
       "OFL. The site loads it with `next/font` and an Arial fallback sized to match.",
     ],
+  ],
+};
+
+/** What the library owns and what the app owns, as the accessibility page splits them. */
+export const RESPONSIBILITY_SPLIT_TABLE: ProseTable = {
+  headers: ["The library owns", "Your app owns"],
+  rows: [
+    [
+      "Widget semantics and roles",
+      "Page structure: landmarks, heading order, skip links (see [Quick start](/quick-start))",
+    ],
+    ["Keyboard behaviour and roving focus", "`lang` attributes"],
+    ["Focus visibility", "Focus management across route changes"],
+    ["Correct-language built-in strings", "Final contrast when composing tokens in non-default pairings"],
   ],
 };
 

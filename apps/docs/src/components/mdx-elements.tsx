@@ -96,13 +96,22 @@ export function MdxCode({ className, children, ...rest }: ComponentProps<"code">
   return <DocsCodeBlock variant="standalone" className={className} source={text} />;
 }
 
+/** The extension that ends a site path naming a file, such as `/llms.txt` or a page's `.md` twin. */
+const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
+
+/** Whether a site href names a page, which `next/link` can route to, rather than a file. */
+function isSitePage(href: string): boolean {
+  const [pathname = ""] = href.split(/[?#]/u, 1);
+  return href.startsWith("/") && !href.startsWith("//") && !FILE_EXTENSION.test(pathname);
+}
+
 /**
  * A markdown link. A link to one of the site's own pages goes through `next/link`, so it navigates
  * on the client and prefetches as the links of a TSX page do. Any other link, a same-page fragment
- * included, stays a plain anchor.
+ * or a file the site serves included, stays a plain anchor.
  */
 export function MdxLink({ href, children, ...rest }: ComponentProps<"a">): ReactElement {
-  if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) {
+  if (href !== undefined && isSitePage(href)) {
     return (
       <Link href={href} {...rest}>
         {children}
