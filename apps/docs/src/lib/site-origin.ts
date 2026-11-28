@@ -4,7 +4,7 @@
  * turns the site-relative `/og/...` paths into them.
  *
  * The origin comes from `DOCS_ORIGIN`. Every page's metadata prerenders during `next build`, the
- * landing's included, so the build bakes the value into the HTML: `apps/docs/Dockerfile` takes it
+ * landing's included, so the build bakes the value into the HTML: the root `Dockerfile` takes it
  * as a build argument. The merge workflow passes the public domain `https://fuse.elmeragroup.no`;
  * the preview workflow reads a preview's URL from the Container Apps environment first
  * (`.github/scripts/docs-container-app.sh origin-preview`), so one input decides the origin of

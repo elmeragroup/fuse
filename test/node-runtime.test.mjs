@@ -9,7 +9,7 @@ import { repoRoot } from "./repo-tree.mjs";
 // The root `devEngines.runtime.version` is the one Node pin. pnpm downloads that release and runs
 // every script on it, and CI's setup-node reads it from package.json. Two declarations of the Node
 // version cannot read it, so this cross-checks them against it: the root `engines.node` range
-// contributors install with must admit it, and the docs image must build on it.
+// contributors install with must admit it, and the image Dockerfile must build on it.
 
 /** @param {string} path */
 function readText(path) {
@@ -29,7 +29,7 @@ it("admits the pinned Node in the root engines.node range", () => {
   expect(satisfies(pinned, range), `engines.node ${range} admits ${pinned}`).toBe(true);
 });
 
-it("builds the docs image on the pinned Node", () => {
-  const arg = /^ARG NODE_VERSION=(\S+)$/m.exec(readText("apps/docs/Dockerfile"))?.[1];
+it("builds the images on the pinned Node", () => {
+  const arg = /^ARG NODE_VERSION=(\S+)$/m.exec(readText("Dockerfile"))?.[1];
   expect(arg).toBe(pinned);
 });

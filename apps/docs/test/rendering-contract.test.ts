@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { docsBaseUrl, prerenderManifest } from "./docs-server";
+import { TEST_RUNTIME_COMMIT, docsBaseUrl, prerenderManifest } from "./docs-server";
 import { readDocumentBrand } from "./html";
 
 /*
@@ -106,6 +106,17 @@ describe("rendering contract", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("x-nextjs-cache")).toBe("HIT");
     expect(prerendered[pathname]).toMatchObject(STATIC_HANDLER);
+  });
+
+  // The deploy compares this body with the MCP server's `/healthz`, which answers its commit as
+  // plain text.
+  it("answers /healthz at request time with the running server's commit", async () => {
+    const { response, text } = await get("/healthz");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(text).toBe(TEST_RUNTIME_COMMIT);
+    expect(prerendered["/healthz"]).toBeUndefined();
   });
 
   // A param that `generateStaticParams` does not list runs the handler, which answers 404.

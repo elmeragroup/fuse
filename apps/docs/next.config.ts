@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.DOCS_DIST_DIR ?? (e2eBuild ? ".cache/next-e2e" : ".next"),
   /**
    * The container image runs `node apps/docs/server.js` from `.next/standalone` (see
-   * `Dockerfile`). Tracing from the workspace root keeps the linked workspace packages in
+   * the root `Dockerfile`). Tracing from the workspace root keeps the linked workspace packages in
    * that bundle instead of leaving them behind as pnpm symlinks. The e2e build skips the
    * bundle: `next start` serves it from its output directory, and nothing reads its standalone copy.
    */

@@ -13,7 +13,7 @@ case "$mode" in
 esac
 
 # origin-preview prints the origin a preview will serve, before the image is built: the docs
-# build bakes it in as DOCS_ORIGIN (apps/docs/Dockerfile) for absolute og:image URLs. It reads
+# build bakes it in as DOCS_ORIGIN (the root Dockerfile) for absolute og:image URLs. It reads
 # the environment's default domain rather than the app's FQDN, because the first deploy builds
 # the image before the app exists. A preview is its `pr-<n>` label URL,
 # `<app>---pr-<n>.<domain>`, the same URL the preview mode reports. Production has no origin

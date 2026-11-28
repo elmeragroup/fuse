@@ -64,6 +64,12 @@ export function prerenderedRoutes(e2eBuild = false): string[] {
  */
 const TEST_RUNTIME_ORIGIN = "https://og.fuse.test";
 
+/**
+ * The commit the suite's server reads as `FUSE_COMMIT` at runtime. The build never sees it, so
+ * `GET /healthz` can only answer it if the route reads the running server's environment.
+ */
+export const TEST_RUNTIME_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
 export type DocsServer = {
   url: string;
   close: () => Promise<void>;
@@ -120,6 +126,7 @@ export async function startDocsProductionServer({ e2eBuild = false } = {}): Prom
     NODE_ENV: "production",
     PORT: String(port),
     DOCS_ORIGIN: TEST_RUNTIME_ORIGIN,
+    FUSE_COMMIT: TEST_RUNTIME_COMMIT,
     DOCS_E2E_BUILD: e2eBuild ? "1" : "0",
   };
   if (e2eBuild) {
