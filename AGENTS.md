@@ -131,7 +131,7 @@ of any generic summary format, and attach the screenshots CONTRIBUTING.md asks f
 Apply every label from the [contribution flow](README.md#contribution-flow) that fits.
 Take PR screenshots with `pnpm shots`; read [its README](tooling/pr-shots/README.md) first.
 For release or changeset work, read [scripts/RELEASE.md](scripts/RELEASE.md).
-For palette changes, read the [consumer contrast exceptions](<apps/docs/src/app/(docs)/accessibility/page.tsx>).
+For palette changes, read the [consumer contrast exceptions](<apps/docs/src/app/(docs)/accessibility/page.mdx>).
 For a component docs page or its demos, read [the fuse-component-page skill](.agents/skills/fuse-component-page/SKILL.md).
 For JSDoc in `packages/fuse`, read [the fuse-jsdoc skill](.agents/skills/fuse-jsdoc/SKILL.md).
 For theme vocabulary, read [CONTEXT.md](CONTEXT.md).

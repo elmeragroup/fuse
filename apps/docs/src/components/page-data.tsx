@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import Link from "next/link";
 import { tv } from "tailwind-variants";
 
 import * as Icons from "@elmeragroup/fuse/icons";
@@ -13,6 +14,7 @@ import {
   brandRows,
   curatedIconNames,
   legalThemeSlugs,
+  RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
 } from "../lib/page-data";
 import { DocsPlainCodeBlock } from "./docs-code-block";
@@ -106,11 +108,33 @@ export function InstallCommand(): ReactElement {
   return <DocsPlainCodeBlock text={INSTALL_COMMAND} />;
 }
 
-/** A table cell's text, with each span between backticks as code. */
+/** A code span or a link to a site page, as a `ProseTable` cell writes them. */
+const CELL_MARKUP = /(`[^`]*`|\[[^\]]+\]\(\/[^)\s]*\))/u;
+
+/** A link's text and its site path, as `[text](/path)` writes them. */
+const CELL_LINK = /^\[([^\]]+)\]\((\/[^)\s]*)\)$/u;
+
+/** One piece of a table cell: a code span, a link to a site page, or plain text. */
+function CellPart({ part }: { readonly part: string }): ReactElement | string {
+  if (part.startsWith("`")) {
+    return <code>{part.slice(1, -1)}</code>;
+  }
+  const [, text, href] = CELL_LINK.exec(part) ?? [];
+  if (text === undefined || href === undefined) {
+    return part;
+  }
+  return <Link href={href}>{text}</Link>;
+}
+
+/** A table cell's text, with each span between backticks as code and each `[text](/path)` as a link. */
 function CellText({ text }: { readonly text: string }): ReactElement {
-  // Splitting on the backtick puts the code spans at the odd indexes.
+  // Splitting on a capturing pattern puts the code spans and links at the odd indexes.
   return (
-    <>{text.split("`").map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part))}</>
+    <>
+      {text
+        .split(CELL_MARKUP)
+        .map((part, index) => (index % 2 === 1 ? <CellPart key={index} part={part} /> : part))}
+    </>
   );
 }
 
@@ -147,6 +171,11 @@ function ProseTableView({ table, labelledBy }: { readonly table: ProseTable } & 
 /** Each supported locale and the language it writes. */
 export function LocaleTable({ labelledBy }: TableProps): ReactElement {
   return <ProseTableView table={SUPPORTED_LOCALES_TABLE} labelledBy={labelledBy} />;
+}
+
+/** What the library owns for accessibility, and what the app owns. */
+export function ResponsibilitySplitTable({ labelledBy }: TableProps): ReactElement {
+  return <ProseTableView table={RESPONSIBILITY_SPLIT_TABLE} labelledBy={labelledBy} />;
 }
 
 /** The body and heading fonts each brand site draws, and their licences. */

@@ -1,0 +1,42 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+
+export const metadata = pageMetadata("/handbook/llms-txt");
+
+<DocsPage href="/handbook/llms-txt">
+
+<h2 id="the-index">The index</h2>
+
+[`/llms.txt`](/llms.txt) is a plain-text index of every page on this site with a one-line description
+of each. It is generated at docs build from the same two inventories the sidebar renders — the authored
+page manifest and the component pages found on disk — so a new component page appears in it the moment
+its `page.mdx` lands. Nothing in it is written by hand.
+
+<h2 id="markdown-endpoints">Markdown endpoints</h2>
+
+Every component page has a plain-markdown twin at `/components/<name>.md` containing its generated API
+reference and the verbatim source of every demo. The **View as Markdown** link under each page's lede
+points at it. For example, [Accordion](/components/accordion) has
+[`/components/accordion.md`](/components/accordion.md).
+
+Some other pages, such as the quick start and the theming guide, have a twin too, at their own path
+with `.md` added. Each row of `/llms.txt` that ends in a `Markdown:` link names one.
+
+These are not a second rendering of the docs. The API tables, the RSC status, the tokens-consumed list
+and the demo source in a markdown endpoint come out of the same build pass that renders the HTML page —
+one pipeline with two live consumers today: the HTML docs you are reading, and anything reading
+markdown. The same demo corpus could feed visual-regression coverage, which is
+added when behavioral tests miss a visual regression or manual theme review stops scaling.
+
+<h2 id="why-not-a-registry">Why not a registry</h2>
+
+There is no shadcn-style component registry. The library is a packaged dependency, not copy-paste
+source, so a registry would ship a second, forkable copy of components that are meant to be upgraded by
+version bump. It is a roadmap note only if demand appears.
+
+<h2 id="using-it">Using it</h2>
+
+Point a coding assistant at `/llms.txt` to give it the map, then let it fetch the specific markdown
+endpoints it needs. That keeps the context small and the API details exact — the endpoint types are
+generated from the library's own source, so they cannot describe a prop the package does not have.
+
+</DocsPage>
