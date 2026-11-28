@@ -6,8 +6,7 @@
  * its own recipe. The sync reads a recipe's variant keys to list a component set's variants, and
  * builds the set from a browser capture of the real component. It also re-exports `cn`, with which
  * the sync adds a docs demo's consumer classes to a recipe as a component merges its `className`,
- * and the icon roster, from which the sync builds one Figma component per icon `/icons` publishes
- * and the docs icons page draws and lists the same icons.
+ * and the icon roster, from which the sync builds one Figma component per icon `/icons` publishes.
  * Meter's constants and its `meterToneCell` lookup come along, so the sync picks each Meter cell's
  * tone and icon from the table the component reads. Item's title face comes along with its part
  * recipes, since `Item.Title` renders it as it is, and so does its unclamped description face,
