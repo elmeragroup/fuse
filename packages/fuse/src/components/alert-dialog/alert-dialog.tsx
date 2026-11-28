@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { createContext, use, useEffect, useRef } from "react";
+import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
@@ -22,18 +22,43 @@ import type { DialogContentProps } from "../dialog/dialog";
 import { alertDialogVariants } from "./alert-dialog-variants";
 import { alertDialogStrings } from "./intl";
 
+// Whether the root's Content is performing its action. Content writes it, and the root reads it
+// when Base UI asks to close. It is a ref, not state, because nothing renders from it.
+const PerformingActionContext = createContext<RefObject<boolean> | null>(null);
+
 /**
  * The alert dialog's root, in Base UI's alert-dialog mode. That mode is always modal and ignores
  * backdrop clicks, so a stray pointer cannot dismiss a confirmation the user must answer. Escape
- * still closes it. Its props type omits `modal` and `disablePointerDismissal`, so neither can be
- * turned back on. Trigger and Content render through the public Dialog parts, which read the same
- * root context, so they keep Dialog's self focus ring and its other behavior with
- * `role="alertdialog"`.
+ * closes it, except while its Content's `isPerformingAction` is set. Its props type omits `modal`
+ * and `disablePointerDismissal`, so neither can be turned back on. Trigger and Content render
+ * through the public Dialog parts, which read the same root context, so they keep Dialog's self
+ * focus ring and its other behavior with `role="alertdialog"`.
  */
-export function AlertDialogRoot(props: ComponentProps<typeof AlertDialogPrimitive.Root>): ReactElement {
+export function AlertDialogRoot({
+  onOpenChange,
+  ...props
+}: ComponentProps<typeof AlertDialogPrimitive.Root>): ReactElement {
   // An alert dialog in a SkeletonReveal's ghost stays closed: its root would lock the page's scroll.
   const override = useOverlayRootOverride();
-  return <AlertDialogPrimitive.Root {...props} {...override} />;
+  const performingActionRef = useRef(false);
+  return (
+    <PerformingActionContext value={performingActionRef}>
+      <AlertDialogPrimitive.Root
+        onOpenChange={(open, eventDetails) => {
+          // Escape or Cancel while the action runs would close the dialog, and the user would then
+          // see the action's result anyway. A close the consumer makes, through `actionsRef` or a
+          // controlled `open`, still closes it.
+          if (!open && performingActionRef.current && eventDetails.reason !== "imperative-action") {
+            eventDetails.cancel();
+            return;
+          }
+          onOpenChange?.(open, eventDetails);
+        }}
+        {...props}
+        {...override}
+      />
+    </PerformingActionContext>
+  );
 }
 
 /**
@@ -73,11 +98,17 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
    * `isAutomaticallyCloseOnActionEnabled` is set, so close it when the action is done.
    */
   onAction?: () => void;
-  /** Called when the cancel button is clicked. Cancel always closes the dialog. */
+  /**
+   * Called when the cancel button is clicked. Cancel closes the dialog. While
+   * `isPerformingAction` is set, Cancel is disabled, so neither happens.
+   */
   onCancel?: () => void;
   /**
-   * Whether the action button shows as pending, as Button's `isPending` does. It sets
-   * `data-pending` and blocks clicks. Cancel stays enabled.
+   * Whether the action is running. The action button shows as pending, as Button's `isPending`
+   * does, and Cancel is disabled. Both stay focusable. While it is set, Escape and Cancel leave the
+   * dialog open, and `AlertDialog.Root` does not call `onOpenChange`. An outside press never closes
+   * an alert dialog. Clear it when the action ends. To close the dialog while it is set, set a
+   * controlled `open` to `false` or call `close()` on `actionsRef`.
    */
   isPerformingAction?: boolean;
   /** Whether the action button is disabled. Cancel stays enabled. */
@@ -108,6 +139,16 @@ export function AlertDialogContent({
   ...props
 }: AlertDialogContentProps): ReactElement | null {
   const strings = useLocalizedStrings(alertDialogStrings);
+  const performingActionRef = use(PerformingActionContext);
+  useEffect(() => {
+    if (performingActionRef === null) {
+      return undefined;
+    }
+    performingActionRef.current = isPerformingAction;
+    return () => {
+      performingActionRef.current = false;
+    };
+  }, [performingActionRef, isPerformingAction]);
   // One `initialFocus` on the popup, not two mirroring `autoFocus` booleans: destructive
   // confirmations land on Cancel, neutral ones on the primary action, and a caller's own
   // `initialFocus` wins over both. A disabled action is natively disabled and cannot take focus,
@@ -152,7 +193,16 @@ export function AlertDialogContent({
       <DialogDescription>{children}</DialogDescription>
       <DialogFooter>
         <AlertDialogPrimitive.Close
-          render={<Button ref={cancelRef} size="sm" variant="ghost" data-dialog-action-type="secondary" />}
+          disabled={isPerformingAction}
+          render={
+            <Button
+              ref={cancelRef}
+              size="sm"
+              variant="ghost"
+              focusableWhenDisabled={isPerformingAction}
+              data-dialog-action-type="secondary"
+            />
+          }
           onClick={onCancel}>
           {cancelLabel ?? strings.format("cancel")}
         </AlertDialogPrimitive.Close>

@@ -9,8 +9,8 @@
  *   - the header row: the title, and the title line, a box one title line tall holding the icon:
  *     WarningOctagon for a destructive dialog, Info for a neutral one;
  *   - the description, muted copy;
- *   - the footer row, holding the ghost small Cancel and the small action Button, destructive or
- *     default, pending while the dialog performs its action.
+ *   - the footer row, holding the ghost small Cancel, disabled while the dialog performs its action,
+ *     and the small action Button, destructive or default, pending while it does.
  *   The copy is the docs demos', which differs by cell, so no TEXT property sets it (one property
  *   holds one default); the action's label is the Button instance's own. The icon differs by cell too,
  *   so no swap property picks it.
@@ -37,12 +37,17 @@ function titleIcon(cell: Cell): IconManifest {
   };
 }
 
-/** The ghost small Cancel, `AlertDialog.Close` rendering a Button. */
+/** The ghost small Cancel, `AlertDialog.Close` rendering a Button, disabled while the dialog performs its action. */
 const CANCEL_MANIFEST: InstanceManifest = {
   kind: "instance",
   key: "cancel",
   of: BUTTON_MANIFEST,
-  cell: () => ({ variant: "ghost", size: "sm", state: "rest", icon: "none" }),
+  cell: (outer) => ({
+    variant: "ghost",
+    size: "sm",
+    state: outer.isPerformingAction === "true" ? "disabled" : "rest",
+    icon: "none",
+  }),
   properties: () => ({ text: { Label: CANCEL_LABEL } }),
   shownIn: always,
   exposed: true,

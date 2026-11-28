@@ -331,7 +331,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the action button shows as pending, as Button's `isPending` does. It sets `data-pending` and blocks clicks. Cancel stays enabled.",
+          "description": "Whether the action is running. The action button shows as pending, as Button's `isPending` does, and Cancel is disabled. Both stay focusable. While it is set, Escape and Cancel leave the dialog open, and `AlertDialog.Root` does not call `onOpenChange`. An outside press never closes an alert dialog. Clear it when the action ends. To close the dialog while it is set, set a controlled `open` to `false` or call `close()` on `actionsRef`.",
           "required": false
         },
         {
@@ -349,7 +349,7 @@
           "type": "(() => void) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Called when the cancel button is clicked. Cancel always closes the dialog.",
+          "description": "Called when the cancel button is clicked. Cancel closes the dialog. While `isPerformingAction` is set, Cancel is disabled, so neither happens.",
           "required": false
         },
         {

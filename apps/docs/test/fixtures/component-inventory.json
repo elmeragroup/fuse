@@ -57,7 +57,6 @@
       "alert-dialog-size-8xl.tsx",
       "alert-dialog-size-9xl.tsx",
       "alert-dialog-size-10xl.tsx",
-      "alert-dialog-pending.tsx",
       "alert-dialog-action-disabled.tsx",
       "alert-dialog-close-after-action.tsx",
       "alert-dialog-custom-icon.tsx",

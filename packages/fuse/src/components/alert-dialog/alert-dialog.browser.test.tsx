@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import type { ReactNode } from "react";
+import { createRef, useRef, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -9,6 +9,10 @@ import "../../../dist/themes.css";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
 import { overlayBackdropOf, renderThemed } from "../../../test/themed-browser-render";
 import { AlertDialog } from "./index";
+
+type AlertDialogActions = NonNullable<
+  NonNullable<ComponentProps<typeof AlertDialog.Root>["actionsRef"]>["current"]
+>;
 
 const CANCEL_COPY = {
   "nb-NO": "Avbryt",
@@ -227,19 +231,102 @@ describe("AlertDialog", () => {
   });
 
   it.each([
-    ["shows Button pending on", { isPerformingAction: true }, true],
-    ["disables", { isActionDisabled: true }, false],
-  ] as const)("%s the action button without disabling cancel", async (_label, actionState, pending) => {
+    ["shows Button pending on the action button and holds Cancel", { isPerformingAction: true }, true],
+    ["disables the action button without disabling Cancel", { isActionDisabled: true }, false],
+  ] as const)("%s", async (_label, actionState, pending) => {
     renderThemed(withLocale("en-US", <ConfirmDialog {...actionState} />));
     await openConfirm();
     const action = page.getByRole("button", { name: ACTION, exact: true }).element();
     const cancel = page.getByRole("button", { name: "Cancel", exact: true }).element();
     expect(action.hasAttribute("data-pending")).toBe(pending);
-    // Pending keeps the action focusable and blocks it through aria-disabled; a plain
+    // Pending keeps both buttons focusable and blocks them through aria-disabled; a plain
     // disabled action is natively disabled, which needs no aria-disabled.
     expect(action.hasAttribute("disabled")).toBe(!pending);
     expect(action.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
     expect(cancel.hasAttribute("disabled")).toBe(false);
+    expect(cancel.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
+  });
+
+  function ControlledConfirm({
+    isPerformingAction,
+    onCancel,
+  }: {
+    isPerformingAction: boolean;
+    onCancel: () => void;
+  }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <AlertDialog.Root open={open} onOpenChange={setOpen}>
+        <AlertDialog.Trigger>Delete order</AlertDialog.Trigger>
+        <AlertDialog.Content
+          title={TITLE}
+          actionLabel={ACTION}
+          isPerformingAction={isPerformingAction}
+          onCancel={onCancel}>
+          {BODY}
+        </AlertDialog.Content>
+      </AlertDialog.Root>
+    );
+  }
+
+  const DIALOGS = {
+    uncontrolled: (isPerformingAction: boolean, onCancel: () => void) => (
+      <ConfirmDialog isPerformingAction={isPerformingAction} onCancel={onCancel} />
+    ),
+    controlled: (isPerformingAction: boolean, onCancel: () => void) => (
+      <ControlledConfirm isPerformingAction={isPerformingAction} onCancel={onCancel} />
+    ),
+  } as const;
+
+  const DISMISSALS = {
+    Escape: () => userEvent.keyboard("{Escape}"),
+    // Forced: Playwright waits for an aria-disabled button to enable, and the press must land.
+    Cancel: () =>
+      userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }).element(), { force: true }),
+  } as const;
+
+  it.each([
+    ["Escape", "uncontrolled"],
+    ["Escape", "controlled"],
+    ["Cancel", "uncontrolled"],
+    ["Cancel", "controlled"],
+  ] as const)(
+    "ignores %s while its action runs and closes on Escape once it ends (%s)",
+    async (dismissal, mode) => {
+      const onCancel = vi.fn();
+      const { rerender } = renderThemed(withLocale("en-US", DIALOGS[mode](true, onCancel)));
+      const dialog = await openConfirm();
+
+      await DISMISSALS[dismissal]();
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(dialog.isConnected && dialog.hasAttribute("data-open")).toBe(true);
+
+      rerender(withLocale("en-US", DIALOGS[mode](false, onCancel)));
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => {
+        expect(page.getByRole("alertdialog").query()).toBeNull();
+      });
+    }
+  );
+
+  it("closes from actionsRef while its action runs", async () => {
+    const actionsRef = createRef<AlertDialogActions>();
+    renderThemed(
+      withLocale(
+        "en-US",
+        <AlertDialog.Root actionsRef={actionsRef}>
+          <AlertDialog.Trigger>Delete order</AlertDialog.Trigger>
+          <AlertDialog.Content title={TITLE} actionLabel={ACTION} isPerformingAction>
+            {BODY}
+          </AlertDialog.Content>
+        </AlertDialog.Root>
+      )
+    );
+    await openConfirm();
+    actionsRef.current?.close();
+    await vi.waitFor(() => {
+      expect(page.getByRole("alertdialog").query()).toBeNull();
+    });
   });
 
   it("stamps the load-bearing action-type hooks on both buttons", async () => {
