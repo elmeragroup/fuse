@@ -3,8 +3,8 @@
  * server generates the advertised input schema from it, and the handler decodes the call's
  * arguments with it, so a client cannot pass what the advertised schema rules out. Both tools
  * answer in plain text, with no `structuredContent`, so the agent reads markdown rather than
- * escaped JSON. Each call writes one usage line, which `usage-log.ts` documents, unless the
- * settings turn the log off.
+ * escaped JSON. Each call writes one usage line, which `usage-log.ts` documents, when the settings
+ * turn the log on.
  */
 
 import * as McpSchema from "effect/ai/McpSchema";
@@ -13,6 +13,7 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as References from "effect/References";
 import * as Schema from "effect/Schema";
 
 import { Catalog } from "./catalog.ts";
@@ -102,6 +103,8 @@ function handler<S extends Schema.Top & { readonly DecodingServices: never }>(
       );
       if (usage.usageLog) {
         const { clientInfo } = yield* McpSchema.McpRequestContext;
+        // Cleared so that the line holds what usage-log.ts documents and nothing a middleware
+        // annotated the request with.
         yield* Effect.logInfo(
           UsageLog.line({
             tool: name,
@@ -111,6 +114,9 @@ function handler<S extends Schema.Top & { readonly DecodingServices: never }>(
             result,
             durationMs: Duration.toMillis(elapsed),
           })
+        ).pipe(
+          Effect.provideService(References.CurrentLogAnnotations, {}),
+          Effect.provideService(References.CurrentLogSpans, [])
         );
       }
       return result;
@@ -152,7 +158,7 @@ function readAnswer(library: ReadDoc.Library, hrefs: readonly string[]): Answer 
     blocks: blocks.map((block) => block.text),
     outcome: {
       _tag: "Read",
-      hrefs: blocks.map(({ href, outcome }) => ({ href, outcome })),
+      hrefs: blocks.map(({ name, outcome }) => ({ name, outcome })),
     },
   };
 }

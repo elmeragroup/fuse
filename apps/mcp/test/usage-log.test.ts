@@ -1,8 +1,10 @@
 import * as McpSchema from "effect/ai/McpSchema";
 import { describe, expect, it } from "vitest";
 
+import { buildLibrary, readDocs } from "../src/read-doc.ts";
 import type { Hit } from "../src/search.ts";
 import { line } from "../src/usage-log.ts";
+import { catalog, ORIGIN } from "./fixtures.ts";
 
 // Unit under test: the usage line built from one tool call. Oracle: the field list in
 // usage-log.ts's module header, which the deploy's privacy note is written from. Each expected
@@ -27,6 +29,16 @@ const claudeCode: McpSchema.Implementation = {
   description: "Anthropic's agentic coding tool",
   websiteUrl: "https://claude.com/claude-code",
 };
+
+/** A search call with no client, for the cases that vary only its query. */
+const searchCall = {
+  tool: "search_docs",
+  commit: "abc123",
+  client: undefined,
+  outcome: { _tag: "Search", query: "", results: { hits: [], anyPageHoldsAll: false } },
+  result: resultOf(1),
+  durationMs: 1,
+} as const;
 
 describe("line", () => {
   it("counts the hits and the partial ones of a search, with the client's name and version alone", () => {
@@ -107,7 +119,7 @@ describe("line", () => {
     });
   });
 
-  it("logs each href of a read as written, with what it resolved to, cut to 100 characters", () => {
+  it("logs each href of a read as its path and section, with what it resolved to", () => {
     const long = `/components/${"z".repeat(120)}`;
     expect(
       line({
@@ -117,12 +129,13 @@ describe("line", () => {
         outcome: {
           _tag: "Read",
           hrefs: [
-            { href: "https://fuse.elmeragroup.no/components/button.md#usage", outcome: "resolved" },
-            { href: "/quick-start", outcome: "no-markdown" },
-            { href: long, outcome: "not-found" },
+            { name: { _tag: "Path", path: "/components/button", section: "usage" }, outcome: "resolved" },
+            { name: { _tag: "Path", path: "/quick-start", section: "" }, outcome: "no-markdown" },
+            { name: { _tag: "Path", path: long, section: "" }, outcome: "not-found" },
+            { name: { _tag: "Unparsed", reason: "other-origin" }, outcome: "not-found" },
           ],
         },
-        result: resultOf(500, 90, 40),
+        result: resultOf(500, 90, 40, 60),
         durationMs: 1.25,
       })
     ).toEqual({
@@ -130,13 +143,14 @@ describe("line", () => {
       tool: "read_doc",
       commit: "abc123",
       client: { name: "claude-code", version: "2.1.332" },
-      characters: 630,
+      characters: 690,
       durationMs: 1.3,
       outcome: "answered",
       hrefs: [
-        { href: "https://fuse.elmeragroup.no/components/button.md#usage", outcome: "resolved" },
-        { href: "/quick-start", outcome: "no-markdown" },
-        { href: `${long.slice(0, 99)}…`, outcome: "not-found" },
+        { path: "/components/button", section: "usage", outcome: "resolved" },
+        { path: "/quick-start", outcome: "no-markdown" },
+        { path: `/components/${"z".repeat(87)}…`, outcome: "not-found" },
+        { reason: "other-origin", outcome: "not-found" },
       ],
     });
   });
@@ -160,5 +174,97 @@ describe("line", () => {
       durationMs: 0.2,
       outcome: "invalid-arguments",
     });
+  });
+
+  it("cuts a query and the client's fields by code point, never inside an emoji", () => {
+    // The reviewer's query: 100 code points, 101 code units, which a cut by code unit split
+    // inside the emoji, leaving a lone surrogate that jq rejects.
+    const reviewed = line({
+      ...searchCall,
+      client: { name: `${"n".repeat(62)}😀x`, version: `${"v".repeat(63)}😀x` },
+      outcome: { ...searchCall.outcome, query: `${"q".repeat(98)}😀x` },
+    });
+    expect(reviewed).toMatchObject({
+      client: { name: `${"n".repeat(62)}😀x`, version: `${"v".repeat(63)}…` },
+      query: `${"q".repeat(98)}😀x`,
+    });
+    const longer = line({
+      ...searchCall,
+      outcome: { ...searchCall.outcome, query: `${"q".repeat(98)}😀xy` },
+    });
+    expect(longer).toMatchObject({ query: `${"q".repeat(98)}😀…` });
+    const lone = line({ ...searchCall, outcome: { ...searchCall.outcome, query: "lone \ud83d end" } });
+    expect(lone).toMatchObject({ query: "lone \ufffd end" });
+    for (const logged of [reviewed, longer, lone]) {
+      expect("query" in logged && logged.query.isWellFormed()).toBe(true);
+    }
+  });
+
+  it("cuts an href's section by code point and its path before a percent escape", () => {
+    const logged = line({
+      ...searchCall,
+      tool: "read_doc",
+      outcome: {
+        _tag: "Read",
+        hrefs: [
+          {
+            name: { _tag: "Path", path: "/components/button", section: `${"s".repeat(98)}😀xy` },
+            outcome: "not-found",
+          },
+          {
+            name: { _tag: "Path", path: `/${"h".repeat(97)}%F0%9F%98%80x`, section: "" },
+            outcome: "not-found",
+          },
+          {
+            name: { _tag: "Path", path: `/${"h".repeat(96)}%F0%9F%98%80x`, section: "" },
+            outcome: "not-found",
+          },
+        ],
+      },
+    });
+    expect(logged).toMatchObject({
+      hrefs: [
+        { path: "/components/button", section: `${"s".repeat(98)}😀…`, outcome: "not-found" },
+        { path: `/${"h".repeat(97)}…`, outcome: "not-found" },
+        { path: `/${"h".repeat(96)}…`, outcome: "not-found" },
+      ],
+    });
+  });
+});
+
+describe("the hrefs of a read", () => {
+  const library = buildLibrary(catalog.documents, catalog.index, new URL(ORIGIN));
+
+  /** The `hrefs` of the line for a read of these hrefs. */
+  const logged = (...hrefs: string[]) => {
+    const read = line({
+      tool: "read_doc",
+      commit: "abc123",
+      client: undefined,
+      outcome: { _tag: "Read", hrefs: readDocs(library, hrefs) },
+      result: resultOf(1),
+      durationMs: 1,
+    });
+    return "hrefs" in read ? read.hrefs : undefined;
+  };
+
+  it("logs the path and section of a same-origin href, without its userinfo", () => {
+    expect(logged("https://demo:synthetic-password@fuse.elmeragroup.no/components/button.md#usage")).toEqual([
+      { path: "/components/button", section: "usage", outcome: "resolved" },
+    ]);
+  });
+
+  it("logs the path of an href without its query string", () => {
+    expect(logged("/components/button?access_token=synthetic-token", "/nope/?token=t#x")).toEqual([
+      { path: "/components/button", outcome: "resolved" },
+      { path: "/nope", section: "x", outcome: "not-found" },
+    ]);
+  });
+
+  it("logs only a reason for an href on another origin or one that does not parse", () => {
+    expect(logged("https://project.example.test/private/project?token=t#draft", "https://[")).toEqual([
+      { reason: "other-origin", outcome: "not-found" },
+      { reason: "malformed", outcome: "not-found" },
+    ]);
   });
 });

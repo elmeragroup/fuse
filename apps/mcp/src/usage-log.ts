@@ -1,38 +1,65 @@
 /**
  * The usage log: one line per tool call, which tells what agents ask the docs for and what they
  * do not find. `tools.ts` writes it through Effect's logger, and `main.ts` prints each log entry
- * to stdout as one JSON object. `FUSE_USAGE_LOG=false` turns the log off, as do `no`, `off`, `0`
- * and `n`. Any value outside those and `true`, `yes`, `on`, `1` and `y` fails startup.
+ * to stdout as one JSON object. The log is off unless `FUSE_USAGE_LOG` is `true`, or another
+ * value that `config.ts` lists as on, because a line holds text that callers of an open endpoint wrote, and where the lines are
+ * kept, for how long and who reads them is decided with the deploy, which turns the log on then.
  *
- * The JSON object is Effect's: `message` holds the line below, `level` is `INFO` and `timestamp` is
- * the end of the call in ISO 8601. `spans` holds `http.span`, the milliseconds since the server
- * took the request, and `annotations` and `fiberId` are Effect's own and carry nothing about the
- * caller. The line holds these fields:
+ * The JSON object is Effect's. `message` holds the line below, `level` is `INFO`, `timestamp` is
+ * the end of the call in ISO 8601, and `fiberId` is the number of the fiber that wrote it, such as
+ * `#27`. `annotations` and `spans` are always `{}`: the handler clears both before it writes the
+ * line, so nothing a middleware annotates a request with reaches it. The line holds these fields:
  *
  * - `event`: always `"tool_call"`, which tells a usage line apart from other log entries.
  * - `tool`: `"search_docs"` or `"read_doc"`.
  * - `commit`: the commit the server was built from, as `FUSE_COMMIT` gives it.
- * - `client`: the `name` and `version` of the client, each cut to {@link CLIENT_FIELD_LENGTH}
- *   characters, from the `io.modelcontextprotocol/clientInfo` member of the request's `_meta`,
- *   which a 2026-07-28 client sends on every request. The field is left out when the request does
- *   not carry it. The client's other fields are not logged.
- * - `characters`: the characters of text the call returned.
+ * - `client`: the `name` and `version` the client claims for itself, each cut to
+ *   {@link CLIENT_FIELD_LENGTH} code points, from the `io.modelcontextprotocol/clientInfo` member
+ *   of the request's `_meta`, which a 2026-07-28 client sends on every request. The server does
+ *   not check either value. The field is left out when the request does not carry it, and the
+ *   client's other fields are never logged.
+ * - `characters`: the length of the text the call returned, in UTF-16 code units.
  * - `durationMs`: the time the server took to decode the arguments and build the answer, in
  *   milliseconds to one decimal.
  * - `outcome`: `"answered"`, or `"invalid-arguments"` when the arguments did not decode. An invalid
  *   call logs no other field, neither the arguments nor the error message, which repeats them.
- * - For an answered `search_docs`: `query`, the query cut to {@link LOGGED_TEXT_LENGTH} characters;
- *   `hits`, the number of results; `anyPageHoldsAll`, whether some page holds every word of the
- *   query; and `partialHits`, the number of results that carry a `Missing:` line.
- * - For an answered `read_doc`: `hrefs`, one `{ href, outcome }` per requested href in request
- *   order, with the href as the agent wrote it, cut to {@link LOGGED_TEXT_LENGTH} characters, and an
- *   outcome of `"resolved"` (docs text, or its size when it did not fit), `"no-markdown"` (a page
- *   with no markdown on this server, answered with its URL) or `"not-found"` (no such page or
- *   section, or not a docs href).
+ * - For an answered `search_docs`: `query`, the query cut to {@link LOGGED_TEXT_LENGTH} code
+ *   points; `hits`, the number of results; `anyPageHoldsAll`, whether some page holds every word
+ *   of the query; and `partialHits`, the number of results that carry a `Missing:` line.
+ * - For an answered `read_doc`: `hrefs`, one entry per requested href in request order, at most
+ *   eight, as the tool takes no more. For an href on the docs origin, the entry holds `path`, the
+ *   docs path the server read, such as `/components/button`, percent-encoded as in a URL, with no
+ *   origin, userinfo, query string, `.md` or trailing slash; `section`, the decoded fragment, left
+ *   out when the href has none; and `outcome`: `"resolved"` (docs text, or its size when it did not fit), `"no-markdown"`
+ *   (a page with no markdown on this server, answered with its URL) or `"not-found"` (no such page
+ *   or section). `path` and `section` are each cut to {@link LOGGED_TEXT_LENGTH} code points, and a
+ *   cut path never ends inside a percent escape. For an href that names no page or section, both
+ *   are text the caller chose. An
+ *   href on another origin, or one that does not parse as a URL, logs `reason`, `"other-origin"` or
+ *   `"malformed"`, and `outcome` `"not-found"`, and nothing copied from the href.
+ *
+ * A cut keeps whole code points and ends on `…` when it shortens the text, the `…` counted in the
+ * cap. A lone surrogate in a query, an href or a client field is logged as U+FFFD, so each line is
+ * valid UTF-8 JSON.
+ *
+ * The server writes one line for each call that reaches the tool's handler and returns. A call the
+ * rate limit refuses, a body over the size limit, a call to an unknown tool, a handler that fails
+ * with a defect and a client that disconnects before the answer is built write none. A defect
+ * writes an entry at level `ERROR` with an empty `message` and the error and its stack in `cause`,
+ * and a disconnect shows as an HTTP entry with status 499.
  *
  * The line holds nothing else about the caller: no IP address, no header, no session or thread id
  * from `_meta`. A query and an href are text an agent wrote, which may hold something from its
  * user's project, so both are cut short.
+ *
+ * Every HTTP request also writes one entry, whether the usage log is on or off. Its `message` is
+ * `"Sent HTTP response"`, or empty when the router failed the request, as for a 404. Its
+ * `annotations` hold `http.method`, `http.url`, the request path without the query string or the
+ * fragment, and `http.status`. `spans` holds `http.span`, the milliseconds the request took. A
+ * failed request also has `cause`, which repeats the method and the path, such as `HttpServerError:
+ * RouteNotFound (GET /miss)`. The path of a 404 is text the caller chose. A server that cannot
+ * start, or stops on an error, writes one JSON entry at level `ERROR` whose `message` says so and
+ * whose `cause` holds the error, as `main.ts` documents.
  */
 
 import type * as McpSchema from "effect/ai/McpSchema";
@@ -41,12 +68,13 @@ import type * as ReadDoc from "./read-doc.ts";
 import type * as Search from "./search.ts";
 
 /**
- * The most characters of a query or an href the log keeps. Most queries name a component and a
- * task in a few words, so 100 keeps them whole, and half the 200 the tool accepts.
+ * The most code points of a query, an href's path or its section the log keeps. Most queries name
+ * a component and a task in a few words, so 100 keeps them whole, and half the 200 the tool
+ * accepts.
  */
 export const LOGGED_TEXT_LENGTH = 100;
 
-/** The most characters of the client's name and of its version the log keeps. */
+/** The most code points of the client's name and of its version the log keeps. */
 export const CLIENT_FIELD_LENGTH = 64;
 
 /** The two tools. */
@@ -63,8 +91,8 @@ export type Outcome =
     }
   | {
       readonly _tag: "Read";
-      /** Each requested href, as the agent wrote it, with what it resolved to. */
-      readonly hrefs: readonly { readonly href: string; readonly outcome: ReadDoc.HrefOutcome }[];
+      /** Each requested href, as what it names, with what it resolved to. */
+      readonly hrefs: readonly { readonly name: ReadDoc.HrefName; readonly outcome: ReadDoc.HrefOutcome }[];
     }
   | { readonly _tag: "InvalidArguments" };
 
@@ -83,6 +111,11 @@ export type ToolCall = {
   /** The time the call took, in milliseconds. */
   readonly durationMs: number;
 };
+
+/** One href of a read, as the line logs it. */
+export type LoggedHref =
+  | { readonly path: string; readonly section?: string; readonly outcome: ReadDoc.HrefOutcome }
+  | { readonly reason: ReadDoc.UnparsedReason; readonly outcome: "not-found" };
 
 /** The fields every line holds. */
 type Common = {
@@ -106,14 +139,28 @@ export type UsageLine = Common &
       }
     | {
         readonly outcome: "answered";
-        readonly hrefs: readonly { readonly href: string; readonly outcome: ReadDoc.HrefOutcome }[];
+        readonly hrefs: readonly LoggedHref[];
       }
     | { readonly outcome: "invalid-arguments" }
   );
 
-/** Cuts text to `length` characters, the last one an ellipsis when it was longer. */
+/**
+ * Cuts text to `length` code points, the last one an ellipsis when it was longer, after it replaces
+ * each lone surrogate with U+FFFD.
+ */
 function cut(text: string, length: number): string {
-  return text.length <= length ? text : `${text.slice(0, length - 1)}…`;
+  const points = Array.from(text.toWellFormed());
+  return points.length <= length ? points.join("") : `${points.slice(0, length - 1).join("")}…`;
+}
+
+/** An href of a read as the line logs it: its path and section, cut, or why it names no path. */
+function loggedHref(name: ReadDoc.HrefName, outcome: ReadDoc.HrefOutcome): LoggedHref {
+  if (name._tag === "Unparsed") return { reason: name.reason, outcome: "not-found" };
+  // A path is percent-encoded ASCII. A cut that ends inside an escape drops what it kept of it.
+  const path = cut(name.path, LOGGED_TEXT_LENGTH).replace(/%[0-9A-Fa-f]?…$/u, "…");
+  return name.section === ""
+    ? { path, outcome }
+    : { path, section: cut(name.section, LOGGED_TEXT_LENGTH), outcome };
 }
 
 /**
@@ -121,8 +168,8 @@ function cut(text: string, length: number): string {
  *
  * @param call - The call: the tool, the server's commit, the client, what the tool found, the
  *   result and the duration.
- * @returns The line, with the query and hrefs cut to {@link LOGGED_TEXT_LENGTH} characters and the
- *   client to its name and version.
+ * @returns The line, with the query and each href's path and section cut to
+ *   {@link LOGGED_TEXT_LENGTH} code points and the client to its name and version.
  */
 export function line(call: ToolCall): UsageLine {
   const { client, outcome } = call;
@@ -162,10 +209,7 @@ export function line(call: ToolCall): UsageLine {
       return {
         ...common,
         outcome: "answered",
-        hrefs: outcome.hrefs.map(({ href, outcome: resolved }) => ({
-          href: cut(href, LOGGED_TEXT_LENGTH),
-          outcome: resolved,
-        })),
+        hrefs: outcome.hrefs.map(({ name, outcome: resolved }) => loggedHref(name, resolved)),
       };
     case "InvalidArguments":
       return { ...common, outcome: "invalid-arguments" };

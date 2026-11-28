@@ -201,12 +201,17 @@ function parseHref(
   origin: URL
 ):
   | { readonly _tag: "Path"; readonly path: string; readonly fragment: string }
-  | { readonly _tag: "Invalid"; readonly reason: string } {
+  | { readonly _tag: "Invalid"; readonly reason: UnparsedReason; readonly text: string } {
   const url = URL.parse(href.trim(), origin);
   const example = "Pass a docs path such as /components/button.";
-  if (url === null) return { _tag: "Invalid", reason: `${href} is not an href. ${example}` };
+  if (url === null)
+    return { _tag: "Invalid", reason: "malformed", text: `${href} is not an href. ${example}` };
   if (url.origin !== origin.origin)
-    return { _tag: "Invalid", reason: `${href} is not on ${origin.origin}. ${example}` };
+    return {
+      _tag: "Invalid",
+      reason: "other-origin",
+      text: `${href} is not on ${origin.origin}. ${example}`,
+    };
   let path = url.pathname;
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (path.endsWith(".md")) path = path.slice(0, -".md".length);
@@ -269,13 +274,28 @@ function short(text: string): string {
  */
 export type HrefOutcome = "resolved" | "no-markdown" | "not-found";
 
-/** One block of a `read_doc` answer, with the href it answers, as requested, and what it resolved to. */
-export type Block = { readonly href: string; readonly text: string; readonly outcome: HrefOutcome };
+/** Why an href names no docs path: it is on another origin, or it does not parse as a URL. */
+export type UnparsedReason = "other-origin" | "malformed";
+
+/**
+ * What an href names, as the server read it: the docs path, with no origin, userinfo, query, `.md`
+ * or trailing slash, and the decoded fragment, empty when there is none. An href that names no
+ * docs path keeps only the reason.
+ */
+export type HrefName =
+  | { readonly _tag: "Path"; readonly path: string; readonly section: string }
+  | { readonly _tag: "Unparsed"; readonly reason: UnparsedReason };
+
+/** One block of a `read_doc` answer, with what its href names and what it resolved to. */
+export type Block = { readonly name: HrefName; readonly text: string; readonly outcome: HrefOutcome };
 
 /** The docs text one href names, or the short answer that says why it names none. */
 type Target =
   | { readonly _tag: "Text"; readonly selection: Selection }
   | { readonly _tag: "Answer"; readonly text: string; readonly outcome: Exclude<HrefOutcome, "resolved"> };
+
+/** An href as the server read it, with the docs text or the short answer it gets. */
+type Resolved = { readonly name: HrefName; readonly target: Target };
 
 /** What a parsed href names. */
 function resolvePath(library: Library, path: string, fragment: string): Target {
@@ -330,30 +350,35 @@ function reserveOf(target: Target): number {
  *
  * @param library - The library from {@link buildLibrary}.
  * @param hrefs - The requested hrefs, each with or without the docs origin, `.md` and a fragment.
- * @returns One block per href, in request order, with the href and what it resolved to. All of them
- *   together hold at most {@link CALL_BUDGET} characters. An href whose text does not fit gets its
- *   size and the hrefs of the sections under it, and earlier hrefs never take the room that answer
- *   needs.
+ * @returns One block per href, in request order, with what the href names and what it resolved
+ *   to. All of them together hold at most {@link CALL_BUDGET} characters. An href whose text does
+ *   not fit gets its size and the hrefs of the sections under it, and earlier hrefs never take the
+ *   room that answer needs.
  */
 export function readDocs(library: Library, hrefs: readonly string[]): readonly Block[] {
   // A repeated href, in any spelling, resolves once.
   const resolved = new Map<string, Target>();
-  const resolve = (href: string): Target => {
+  const resolve = (href: string): Resolved => {
     const parsed = parseHref(href, library.origin);
-    if (parsed._tag === "Invalid")
-      return { _tag: "Answer", text: short(parsed.reason), outcome: "not-found" };
+    if (parsed._tag === "Invalid") {
+      return {
+        name: { _tag: "Unparsed", reason: parsed.reason },
+        target: { _tag: "Answer", text: short(parsed.text), outcome: "not-found" },
+      };
+    }
+    const name: HrefName = { _tag: "Path", path: parsed.path, section: parsed.fragment };
     const key = `${parsed.path}#${parsed.fragment}`;
     const known = resolved.get(key);
-    if (known !== undefined) return known;
+    if (known !== undefined) return { name, target: known };
     const target = resolvePath(library, parsed.path, parsed.fragment);
     resolved.set(key, target);
-    return target;
+    return { name, target };
   };
-  const targets = hrefs.map((href) => ({ href, target: resolve(href) }));
+  const targets = hrefs.map(resolve);
   const reserves = targets.map(({ target }) => reserveOf(target));
   let reserved = reserves.reduce((sum, reserve) => sum + reserve, 0);
   let left = CALL_BUDGET;
-  return targets.map(({ href, target }, position): Block => {
+  return targets.map(({ name, target }, position): Block => {
     reserved -= reserves[position] ?? 0;
     const room = Math.max(0, left - reserved);
     let block: string;
@@ -365,7 +390,7 @@ export function readDocs(library: Library, hrefs: readonly string[]): readonly B
     if (block.length > room) block = block.slice(0, room);
     left -= block.length;
     return {
-      href,
+      name,
       text: block,
       outcome: target._tag === "Answer" ? target.outcome : "resolved",
     };

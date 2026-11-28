@@ -26,7 +26,9 @@ const settings = Config.all({
   skillsDirectory: Config.NonEmptyString("FUSE_SKILLS_DIR").pipe(Config.withDefault("skills")),
   commit: Config.NonEmptyString("FUSE_COMMIT").pipe(Config.withDefault("development")),
   docsOrigin: Config.URL("FUSE_DOCS_ORIGIN").pipe(Config.withDefault(new URL("https://fuse.elmeragroup.no"))),
-  usageLog: Config.Boolean("FUSE_USAGE_LOG").pipe(Config.withDefault(true)),
+  // Off until the deploy decides where the lines are kept, for how long and who reads them, since a
+  // line holds a query and hrefs that callers of an open endpoint wrote.
+  usageLog: Config.Boolean("FUSE_USAGE_LOG").pipe(Config.withDefault(false)),
   toolCalls: Config.all({
     // token-bucket.ts gives the reasons for these defaults.
     refillPerSecond: Config.schema(PositiveFinite, "FUSE_TOOL_CALLS_PER_SECOND").pipe(Config.withDefault(50)),
@@ -48,7 +50,11 @@ export class ServerConfig extends Context.Service<
     readonly commit: string;
     /** The docs site's origin, which `read_doc` strips from an href and puts in the URL it answers with. */
     readonly docsOrigin: URL;
-    /** Whether each tool call writes its usage line to stdout, as `usage-log.ts` documents. */
+    /**
+     * Whether each tool call writes its usage line to stdout, as `usage-log.ts` documents. Off
+     * unless `FUSE_USAGE_LOG` is `true`, or `yes`, `on`, `1` or `y`. `false`, `no`, `off`, `0` and
+     * `n` keep it off, and any other value, `TRUE` among them, fails startup.
+     */
     readonly usageLog: boolean;
     /** The token bucket every tool call on this replica draws from. */
     readonly toolCalls: TokenBucket.Limits;
