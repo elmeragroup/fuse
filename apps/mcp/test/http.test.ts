@@ -48,15 +48,14 @@ function configFor(files: FixtureFiles, burst: number, usageLog = false) {
  * `logged` list, the usage log is on and the message of every log entry lands in the list.
  */
 function serve(files: FixtureFiles, burst: number, logged?: unknown[]) {
-  const loggers = Logger.layer(
-    logged === undefined ? [] : [Logger.make(({ message }) => void logged.push(message))]
+  const routes = RoutesLive.pipe(
+    Layer.provide(configFor(files, burst, logged !== undefined)),
+    Layer.provide(NodeServices.layer)
   );
   const app = HttpRouter.toWebHandler(
-    RoutesLive.pipe(
-      Layer.provide(configFor(files, burst, logged !== undefined)),
-      Layer.provide(NodeServices.layer),
-      Layer.provide(loggers)
-    ),
+    logged === undefined
+      ? routes
+      : routes.pipe(Layer.provide(Logger.layer([Logger.make(({ message }) => void logged.push(message))]))),
     { disableLogger: true }
   );
   afterAll(app.dispose);
@@ -237,6 +236,7 @@ describe("with the usage log on", () => {
       await handler(rpc("tools/call", { name: "read_doc", arguments: { hrefs } }, "read_doc")),
       Schema.Struct({ content: Schema.Array(Schema.Struct({ text: Schema.String })) })
     );
+    expect(logged).toHaveLength(1);
     // The duration varies from run to run, so the test reads it back as a number and compares the rest.
     const [{ durationMs }] = Schema.decodeUnknownSync(
       Schema.Tuple([Schema.Struct({ durationMs: Schema.Finite })])

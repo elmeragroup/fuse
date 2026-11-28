@@ -1,7 +1,8 @@
 /**
  * The usage log: one line per tool call, which tells what agents ask the docs for and what they
  * do not find. `tools.ts` writes it through Effect's logger, and `main.ts` prints each log entry
- * to stdout as one JSON object. `FUSE_USAGE_LOG=false` turns the log off.
+ * to stdout as one JSON object. `FUSE_USAGE_LOG=false` turns the log off, as do `no`, `off`, `0`
+ * and `n`. Any value outside those and `true`, `yes`, `on`, `1` and `y` fails startup.
  *
  * The JSON object is Effect's: `message` holds the line below, `level` is `INFO` and `timestamp` is
  * the end of the call in ISO 8601. `spans` holds `http.span`, the milliseconds since the server
