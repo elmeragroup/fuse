@@ -124,6 +124,15 @@ describe("search on the generated catalog", () => {
     expect(hrefs(query, 1)).toEqual([href]);
   });
 
+  // A font recipe, an icon's name and the locale provider each have a handbook section of their own.
+  it.each([
+    { query: "next/font", href: "/handbook/fonts#next-js" },
+    { query: "MagnifyingGlass", href: "/handbook/icons#phosphor-adapters" },
+    { query: "LocaleProvider", href: "/handbook/localization#locale-source" },
+  ])("lands $query on the handbook section that shows it", ({ query, href }) => {
+    expect(hrefs(query, 1)).toEqual([href]);
+  });
+
   it.each([
     { query: "kanban board drag and drop", lacks: ["kanban", "board"] },
     { query: "rich text editor", lacks: ["rich", "editor"] },

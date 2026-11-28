@@ -71,7 +71,7 @@ endpoint render.
 An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchored heading as
 `<h2 id="…">` or `<h3 id="…">` on its own line, give every fence a language and a
 `{/* prettier-ignore */}` line, write every link inline rather than as a reference, and print
-library data only through an element in `src/components/page-data.tsx`. `scripts/lib/prose-page.ts` splits the page into its markdown twin
+library data and every table only through an element in `src/components/page-data.tsx`. `scripts/lib/prose-page.ts` splits the page into its markdown twin
 and fails on whatever it cannot print.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.

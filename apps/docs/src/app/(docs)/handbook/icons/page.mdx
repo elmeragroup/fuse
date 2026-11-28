@@ -1,0 +1,117 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { IconRoster } from "../../../../components/page-data";
+
+export const metadata = pageMetadata("/handbook/icons");
+
+<DocsPage href="/handbook/icons">
+
+<h2 id="entries">The entries</h2>
+
+- `@elmeragroup/fuse/icons` — curated Phosphor adapters, bespoke marks, brand logos and `BrandLogo`.
+- `@elmeragroup/fuse/illustrations` — brand artwork.
+- `@elmeragroup/fuse/flags` — the generated flag-asset manifest, plus one static SVG per two-letter
+  country code.
+
+All three are subpath-only and none is re-exported from the package root. There is no `Icon`
+namespace, no SVG loader or SVGR requirement, no icon font, no default export and no remote-asset
+mode. Consumers import components.
+
+<h2 id="phosphor-adapters">Phosphor adapters</h2>
+
+Each curated icon is a generated wrapper around a single per-icon Phosphor module, so importing one
+icon costs one icon. The wrapper narrows the weight axis to three: `bold` by default, `regular` on
+request and `fill` for a selected or active state. Phosphor's regular stroke puts about 28% less ink
+on the page than the Lucide set the products used before, at every size; bold matches it.
+
+The full curated roster at the default weight, at `size-3`, `size-4` and `size-5`. Hover an icon to
+read its name.
+
+<IconRoster />
+
+The adapters are **server-safe** — no `"use client"` directive, no hooks, no icon context — so they
+render in a server component without pulling it into the client graph. They forward `ref`,
+`className`, `size`, `color` and the usual SVG attributes.
+
+The curated roster is exhaustive and generated from a literal manifest. Adding or removing an icon is a
+public API change and moves the manifest, the generated modules, the tests and a changeset together.
+
+<h2 id="accessibility">Accessible naming</h2>
+
+Every icon and logo takes an optional `title`, and that one prop decides its semantics:
+
+- **With `title`** — renders `role="img"` and an associated `<title>`. Use this when the icon carries
+  meaning on its own.
+- **Without** — renders `aria-hidden="true"` and `focusable="false"`. A decorative icon must not
+  accidentally acquire an accessible name.
+
+An icon-only button is a separate concern: the button needs the label, not the glyph, and the types
+enforce that.
+
+{/* prettier-ignore */}
+```tsx
+import { Check, MagnifyingGlass } from "@elmeragroup/fuse/icons";
+
+<Check />                       // decorative: aria-hidden, focusable="false"
+<Check title="Bekreftet" />     // meaningful: role="img" with a <title>
+<Check weight="regular" />      // lighter stroke than the bold default
+<Check weight="fill" />         // selected or active state
+```
+
+<h2 id="sizing-and-colour">Sizing and colour</h2>
+
+Icons size with `size` and inherit colour from `currentColor`, so they take the colour of the text
+around them without naming a token. Bespoke artwork keeps its own paint: fixed official colours stay
+fixed, and artwork already drawn in `currentColor` stays consumer-colourable. Neither is remapped onto
+theme role tokens.
+
+<h2 id="logos">Logos</h2>
+
+Each brand logo accepts `variant="full"` (default) or `variant="mark"`. `BrandLogo` takes a brand code
+and resolves the right one for you — useful when the brand is a runtime value rather than a literal.
+The full logos of the energy brands (Elmera Group, Fjordkraft, Fjordkraft Företag, TrøndelagKraft,
+Gudbrandsdal Energi, Telinet and Nordic Green Energy) paint their lettering in `currentColor`, so the
+name takes the text colour around it; `TrumfLogo` keeps its white lettering on a `currentColor` badge.
+A mark paints as it does in its full logo, alone or beside the name: Fjordkraft's face, which
+Fjordkraft Företag shares, and TrøndelagKraft's lamp ring and base take `currentColor` too. Marks
+drawn in brand colours keep them: TrøndelagKraft's yellow light, Gudbrandsdal Energi's orange
+gradient, Telinet's cyan dots and Nordic Green Energy's five leaves. Telinet letters the word
+"Telinet" in its dots' cyan too, as in its own logo, and only "Energi" takes the text colour. On a
+brand-coloured tile, set the text colour with the background, for example
+`bg-brand text-brand-foreground`.
+
+{/* prettier-ignore */}
+```tsx
+import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
+import { BrandLogo } from "@elmeragroup/fuse/icons";
+
+<BrandLogo brand="fkas" />              // Fjordkraft wordmark
+<BrandLogo brand="tkas" variant="mark" />
+<BrandLogo brand="tkas" className="[--logo-mark-ink:var(--brand-tkas)]" /> // turquoise lamp
+
+<DropdownMenu.Item>
+  <BrandLogo brand="fkas" variant="mark" className="size-3" />
+  Fjordkraft
+</DropdownMenu.Item>
+```
+
+TrøndelagKraft's own lockups draw the lamp's ring and base in an ink apart from the name. Set
+`--logo-mark-ink` on the logo or an ancestor to do the same: `var(--brand-tkas)` gives a turquoise lamp
+beside a text-coloured name, and `white` the look of the brand's hero. Without it the ring and base
+keep `currentColor`. No other logo reads it.
+
+`BrandLogo` is exhaustive over every brand code and reads no context: pass the brand explicitly. Its
+accessible name defaults to the brand's display name, and `elma` renders that name as text rather than
+inventing a mark.
+
+Size a mark through `className` on `BrandLogo`, as in the menu item above. An unsized mark takes the
+icon size of the menu row or button it sits in, and its artwork size elsewhere. A full logo sizes
+through its svg.
+
+<h2 id="flags">Flags</h2>
+
+Flags are packaged SVG files, not emoji: every operating system gets the same artwork. They ship
+outside the JavaScript bundles and are never inlined; the package check guards their file hashes. Four
+territories have phone-number entries but no pinned SVG and are excluded from flag-bearing country
+state rather than being given a misleading substitute.
+
+</DocsPage>

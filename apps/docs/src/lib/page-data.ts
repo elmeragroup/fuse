@@ -1,12 +1,16 @@
 /**
- * The library data an authored prose page prints. The page renders each list as HTML through
- * `src/components/page-data.tsx`, and the generation pass prints the same list as markdown in the
- * page's markdown endpoint, so the page and its endpoint cannot list different brands or themes.
+ * The library data and the tables an authored prose page prints. The page renders each list and
+ * table as HTML through `src/components/page-data.tsx`, and the generation pass prints the same rows
+ * as markdown in the page's markdown endpoint, so the page and its endpoint cannot list different
+ * brands, themes, icons or locales.
  *
- * It reads `@elmeragroup/fuse/theme-catalog` rather than `/theme`, because the generation pass runs
- * in Node and cannot load the client TSX that `/theme` re-exports.
+ * It reads `@elmeragroup/fuse/theme-catalog` rather than `/theme`, and the icon roster from
+ * `/recipe-catalog` rather than `/icons`, because the generation pass runs in Node and cannot load
+ * the client TSX that `/theme` re-exports or the icon components.
  */
 
+import { PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse/recipe-catalog";
+import type { SupportedLocale } from "@elmeragroup/fuse/theme";
 import { BRAND_CODES, BRANDS, LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme-catalog";
 import type { BrandCode, ThemeSegment, ThemeSlug } from "@elmeragroup/fuse/theme-catalog";
 
@@ -57,4 +61,69 @@ export const BRAND_COLUMNS: readonly BrandColumn[] = [
  */
 export function legalThemeSlugs(): readonly ThemeSlug[] {
   return LEGAL_THEMES.map(themeSlug);
+}
+
+/**
+ * A table a prose page prints from fixed rows. A cell is plain text, and a span between backticks
+ * in it is code, as markdown reads it.
+ */
+export type ProseTable = {
+  /** The column headers, in order. */
+  readonly headers: readonly string[];
+  /** Each row's cells, one per header. */
+  readonly rows: readonly (readonly string[])[];
+};
+
+/** The language each supported locale writes, in the order the localization page lists them. */
+const LOCALE_LANGUAGES = {
+  "nb-NO": "Norwegian Bokmål",
+  "sv-SE": "Swedish",
+  "en-US": "English",
+  "fi-FI": "Finnish",
+} as const satisfies Record<SupportedLocale, string>;
+
+/** The supported-locales table on the localization page: one row per `SupportedLocale` member. */
+export const SUPPORTED_LOCALES_TABLE: ProseTable = {
+  headers: ["Locale", "Language"],
+  rows: Object.entries(LOCALE_LANGUAGES).map(([locale, language]) => [`\`${locale}\``, language]),
+};
+
+/** The fonts the brand sites drew on 2026-11-03, as the fonts page lists them. Fuse names none. */
+export const BRAND_SITE_FONTS_TABLE: ProseTable = {
+  headers: ["Brand", "Site", "Body", "Headings", "Licence"],
+  rows: [
+    [
+      "Fjordkraft",
+      "fjordkraft.no",
+      "Roboto Flex",
+      "Neo Sans Std",
+      "Neo Sans is commercial (Monotype). Roboto Flex is OFL.",
+    ],
+    [
+      "TrøndelagKraft",
+      "trondelagkraft.no/strom/",
+      "Museo Sans (body text, h4, h6, inputs)",
+      "Mohr (h1 to h3, forms)",
+      "Commercial. Museo Sans is by exljbris and Mohr by Latinotype. styleguide.fjordkraft.no serves both.",
+    ],
+    [
+      "Gudbrandsdal Energi",
+      "ge.no",
+      "Hanken Grotesk",
+      "Hanken Grotesk",
+      "OFL. The site loads it with `next/font` and an Arial fallback sized to match.",
+    ],
+  ],
+};
+
+/** The name of one curated Phosphor icon that `@elmeragroup/fuse/icons` exports. */
+export type CuratedIconName = (typeof PHOSPHOR_ICON_NAMES)[number];
+
+/**
+ * The curated Phosphor roster, as the icons page draws it.
+ *
+ * @returns The names in the order `@elmeragroup/fuse/icons` publishes them.
+ */
+export function curatedIconNames(): readonly CuratedIconName[] {
+  return PHOSPHOR_ICON_NAMES;
 }

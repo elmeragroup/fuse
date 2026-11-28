@@ -1,0 +1,155 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { LocaleTable } from "../../../../components/page-data";
+import { MarketTimeZone } from "./demos/market-time-zone";
+
+export const metadata = pageMetadata("/handbook/localization");
+
+<DocsPage href="/handbook/localization">
+
+<h2 id="mechanism">The mechanism</h2>
+
+Components that render user-visible or assistive-technology-only strings — a dialog's close label, a
+combobox's empty state, pagination's landmark name — own a co-located dictionary of plain TypeScript
+modules, one per locale. At render time a component reads the app's locale from context and formats
+its keys through a tiny, dependency-free string runtime.
+
+There is no glob import, no JSON, no string-compiler build step, no locale-subsetting plugin and no ICU
+parser. Below roughly ten locales none of that pays for itself, and at four the whole eager payload is
+a few hundred bytes per string-bearing component. Plural, number and select cases are hand-written
+message functions.
+
+<h2 id="supported-locales">Supported locales</h2>
+
+The `SupportedLocale` union is exactly four members, and all four ship eagerly:
+
+<LocaleTable labelledBy="supported-locales" />
+
+The runtime's `en-US` fallback is defensive behaviour for invalid untyped JavaScript input — not a
+fifth public locale, and not a promise about regional variants. If the set ever approaches ten
+locales, per-locale module splitting becomes worth revisiting; at four it is not.
+
+<h2 id="locale-source">Where locale comes from</h2>
+
+One place: `LocaleProvider`, whose `locale` prop is **required**. Apps never pass a locale to an
+individual component.
+
+{/* prettier-ignore */}
+```tsx
+import { LocaleProvider } from "@elmeragroup/fuse/theme";
+
+<LocaleProvider locale="nb-NO">{children}</LocaleProvider>;
+```
+
+A single-country app sets it once. A multilingual whitelabel app re-renders the provider with the
+user's selection. The provider is plain data — no `navigator` sniffing, no hydration correction — so
+server and client render identically and no inline script is needed.
+
+Keep this in step with the `lang` attribute on `<html>`, which is your app's responsibility. See
+[Quick start](/quick-start).
+
+<h2 id="time-zone">Time zone</h2>
+
+`LocaleProvider` also takes an optional `timeZone`, an IANA name such as `Europe/Oslo`. Pass the zone
+of the market your data describes, not the viewer's.
+
+{/* prettier-ignore */}
+```tsx
+import { LocaleProvider } from "@elmeragroup/fuse/theme";
+
+// Norwegian spot prices and meter readings run on Oslo's clock, wherever the server or the
+// visitor is.
+<LocaleProvider locale="nb-NO" timeZone="Europe/Oslo">{children}</LocaleProvider>;
+```
+
+With a zone, the server and the browser write the same dates and hours, so the page hydrates cleanly.
+Without one, `Intl` uses the runtime's zone. A server and a browser in different zones then write
+different text, and React reports a hydration mismatch. An invalid name throws a `RangeError` when the
+provider renders.
+
+`DataTable` date and date-time cells format in the provider's zone unless a cell passes its own
+`timeZone`, and write every space as U+00A0, because engines disagree on spaces. Safari still joins an
+en-US medium date-time with "at" and an sv-SE long one without "kl.", so those two styles can
+mismatch. This table shows Oslo spot prices on the day Norway left summer time, when 02:00 came twice.
+Its rows hold UTC instants, and the provider turns them into Oslo hours on the server and in every
+browser.
+
+<Demo
+  section="handbook"
+  slug="localization"
+  id="market-time-zone"
+  title="Market time zone"
+  file="market-time-zone.tsx">
+  <MarketTimeZone />
+</Demo>
+
+<h2 id="override-precedence">Override precedence</h2>
+
+**An explicit string prop always wins over the dictionary.** Those props are optional: the dictionary
+guarantees a correct-language default, and the prop exists so you can control the copy — not so you
+have to supply translations.
+
+{/* prettier-ignore */}
+```tsx
+// The dictionary already returns "Ingen resultater." under nb-NO.
+// The prop exists for copy control, not for translation.
+<Combobox.Empty>Fant ingen avtaler.</Combobox.Empty>;
+```
+
+Note what stays yours. The library does not translate visible consumer content: preset item labels
+come from the visible children you wrote, loader labels stay consumer-supplied because the surrounding
+pending action provides the wording, and confirmation copy is consumer-owned.
+
+<h2 id="language-switcher">A language switcher</h2>
+
+Because locale is a provider prop and nothing more, a switcher is just state above the provider. No
+library API is involved beyond re-rendering it.
+
+{/* prettier-ignore */}
+```tsx
+"use client";
+
+import { useState } from "react";
+import { LocaleProvider } from "@elmeragroup/fuse/theme";
+import type { SupportedLocale } from "@elmeragroup/fuse/theme";
+
+const LOCALES = [
+  { code: "nb-NO", label: "Norsk" },
+  { code: "sv-SE", label: "Svenska" },
+  { code: "fi-FI", label: "Suomi" },
+  { code: "en-US", label: "English" },
+] as const satisfies readonly { code: SupportedLocale; label: string }[];
+
+export function LocalizedApp({ children }: { children: React.ReactNode }) {
+  const [locale, setLocale] = useState<SupportedLocale>("nb-NO");
+
+  return (
+    <LocaleProvider locale={locale}>
+      <label>
+        <span>Language</span>
+        <select
+          value={locale}
+          onChange={(event) => {
+            setLocale(event.target.value as SupportedLocale);
+          }}>
+          {LOCALES.map((option) => (
+            <option key={option.code} value={option.code}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {children}
+    </LocaleProvider>
+  );
+}
+```
+
+Update the document's `lang` alongside this, and persist the choice wherever you keep the rest of your
+user preferences.
+
+<h2 id="testing">Testing</h2>
+
+Every string-bearing component carries one test per shipped locale asserting the dictionary default
+renders, plus one test that a prop override wins.
+
+</DocsPage>
