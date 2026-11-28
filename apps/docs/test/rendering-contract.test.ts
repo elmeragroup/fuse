@@ -114,6 +114,7 @@ describe("rendering contract", () => {
     const { response, text } = await get("/healthz");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(text).toBe(TEST_RUNTIME_COMMIT);
     expect(prerendered["/healthz"]).toBeUndefined();
   });
