@@ -2,9 +2,19 @@ import type { ReactElement } from "react";
 
 import { tv } from "tailwind-variants";
 
+import * as Icons from "@elmeragroup/fuse/icons";
+import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
+
 import { INSTALL_COMMAND } from "../lib/docs-model";
-import type { BrandColumn, BrandRow } from "../lib/page-data";
-import { BRAND_COLUMNS, brandRows, legalThemeSlugs } from "../lib/page-data";
+import type { BrandColumn, BrandRow, CuratedIconName, ProseTable } from "../lib/page-data";
+import {
+  BRAND_COLUMNS,
+  BRAND_SITE_FONTS_TABLE,
+  brandRows,
+  curatedIconNames,
+  legalThemeSlugs,
+  SUPPORTED_LOCALES_TABLE,
+} from "../lib/page-data";
 import { DocsPlainCodeBlock } from "./docs-code-block";
 import { DocsTable } from "./docs-table";
 
@@ -17,12 +27,15 @@ import { DocsTable } from "./docs-table";
 const pageData = tv({
   slots: {
     mono: "text-xs font-mono",
+    rosterRoot: "not-prose flex w-full flex-col gap-6",
+    rosterLabel: "text-xs font-mono text-muted-foreground",
+    rosterGrid: "flex flex-wrap gap-3 text-foreground",
   },
 });
 
-const { mono } = pageData();
+const { mono, rosterRoot, rosterLabel, rosterGrid } = pageData();
 
-type BrandTableProps = {
+type TableProps = {
   /** The id of the heading the table sits under, which names its scroller. */
   readonly labelledBy: string;
 };
@@ -45,7 +58,7 @@ function BrandCell({ column, row }: { readonly column: BrandColumn; readonly row
 }
 
 /** Each brand's code, display name and segments, in `BRAND_COLUMNS`. */
-export function BrandTable({ labelledBy }: BrandTableProps): ReactElement {
+export function BrandTable({ labelledBy }: TableProps): ReactElement {
   return (
     <DocsTable.Wrap aria-labelledby={labelledBy}>
       <DocsTable.Root>
@@ -91,4 +104,80 @@ export function ThemeSlugList(): ReactElement {
 /** The command that installs the package. */
 export function InstallCommand(): ReactElement {
   return <DocsPlainCodeBlock text={INSTALL_COMMAND} />;
+}
+
+/** A table cell's text, with each span between backticks as code. */
+function CellText({ text }: { readonly text: string }): ReactElement {
+  // Splitting on the backtick puts the code spans at the odd indexes.
+  return (
+    <>{text.split("`").map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part))}</>
+  );
+}
+
+/** A fixed table, its headers and its rows, as `ProseTable` gives them. */
+function ProseTableView({ table, labelledBy }: { readonly table: ProseTable } & TableProps): ReactElement {
+  return (
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            {table.headers.map((header) => (
+              <DocsTable.HeaderCell key={header} scope="col">
+                {header}
+              </DocsTable.HeaderCell>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={row.join("|")}>
+              {row.map((cell, index) => (
+                <DocsTable.BodyCell key={table.headers[index]}>
+                  <CellText text={cell} />
+                </DocsTable.BodyCell>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/** Each supported locale and the language it writes. */
+export function LocaleTable({ labelledBy }: TableProps): ReactElement {
+  return <ProseTableView table={SUPPORTED_LOCALES_TABLE} labelledBy={labelledBy} />;
+}
+
+/** The body and heading fonts each brand site draws, and their licences. */
+export function BrandSiteFontTable({ labelledBy }: TableProps): ReactElement {
+  return <ProseTableView table={BRAND_SITE_FONTS_TABLE} labelledBy={labelledBy} />;
+}
+
+/** The icon component of each curated name, which fails to compile for a name `/icons` does not export. */
+const CURATED_ICONS: Readonly<Record<CuratedIconName, (props: ElmeraIconProps) => ReactElement>> = Icons;
+
+/** The three sizes products draw icons at most: 12px, 16px and 20px. */
+const ICON_SIZES = ["size-3", "size-4", "size-5"] as const;
+
+/**
+ * Every curated icon at the default weight, once per size, so stroke weight can be reviewed by eye.
+ * Each icon's title is its name, which shows on hover.
+ */
+export function IconRoster(): ReactElement {
+  return (
+    <div className={rosterRoot()}>
+      {ICON_SIZES.map((size) => (
+        <section key={size} aria-label={size}>
+          <p className={rosterLabel()}>{size}</p>
+          <div className={rosterGrid()}>
+            {curatedIconNames().map((name) => {
+              const Icon = CURATED_ICONS[name];
+              return <Icon key={name} title={name} className={size} />;
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 }

@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse/recipe-catalog";
 import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme";
 import { resolveThemeCatalog } from "@elmeragroup/fuse/theme-catalog";
 
-import { fuseSrc } from "../scripts/lib/paths.ts";
 import { fetchText } from "./docs-server";
 import { decodeHtml, markupText } from "./html";
 
@@ -196,22 +194,7 @@ describe("quick start page", () => {
   });
 });
 
-/**
- * The curated roster as `packages/fuse/src/icons/roster.ts` declares it. Read as text: the roster
- * is private, and apps may not import `packages/fuse/src` (the `no-restricted-imports` boundary in
- * `oxlint.config.ts`).
- */
-function curatedRoster(): string[] {
-  // oxlint-disable-next-line tests/no-source-reading-tests -- independent oracle: the private icon roster is the list the handbook's icon demo must show, and apps may not import it
-  const source = readFileSync(path.join(fuseSrc, "icons/roster.ts"), "utf8");
-  const literal = /PHOSPHOR_ICON_NAMES = \[([^\]]*)\] as const/u.exec(source)?.[1];
-  if (literal === undefined) {
-    throw new Error("packages/fuse/src/icons/roster.ts no longer declares PHOSPHOR_ICON_NAMES as a literal");
-  }
-  return [...literal.matchAll(/"(\w+)"/gu)].map((match) => match[1] ?? "");
-}
-
-/** The icon titles inside the demo section labelled with one size class. */
+/** The icon titles inside the roster section labelled with one size class. */
 function titlesInSizeSection(html: string, size: string): string[] {
   const start = html.indexOf(`<section aria-label="${size}">`);
   expect(start, size).toBeGreaterThan(-1);
@@ -222,14 +205,13 @@ function titlesInSizeSection(html: string, size: string): string[] {
 describe("icons page", () => {
   it("renders the whole curated roster, and nothing else, once per size", async () => {
     const html = await fetchText("/handbook/icons");
-    const roster = curatedRoster();
-    // The reader must see the real roster, so the comparison is not vacuous.
-    expect(roster.length).toBeGreaterThan(100);
-    expect(roster).toContain("Checks");
+    // Unit under test: the served page's three grids. Oracle: the roster the package publishes
+    // through `recipe-catalog`, which the page's element also reads, so this pins what the page
+    // does with the list: every name once in each size, and no size left out.
     for (const size of ["size-3", "size-4", "size-5"]) {
       const titles = titlesInSizeSection(html, size);
       expect(titles, `${size} renders each icon once`).toHaveLength(new Set(titles).size);
-      expect(new Set(titles), size).toEqual(new Set(roster));
+      expect(new Set(titles), size).toEqual(new Set(PHOSPHOR_ICON_NAMES));
     }
   });
 

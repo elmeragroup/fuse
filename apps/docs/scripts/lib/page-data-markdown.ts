@@ -6,7 +6,14 @@
 
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
-import { BRAND_COLUMNS, brandRows, legalThemeSlugs } from "../../src/lib/page-data.ts";
+import {
+  BRAND_COLUMNS,
+  BRAND_SITE_FONTS_TABLE,
+  brandRows,
+  curatedIconNames,
+  legalThemeSlugs,
+  SUPPORTED_LOCALES_TABLE,
+} from "../../src/lib/page-data.ts";
 import { markdownTable } from "./markdown.ts";
 
 /**
@@ -27,6 +34,7 @@ export function brandTableMarkdown(rows: readonly BrandRow[]): string {
 /**
  * The markdown that stands in for each library-data element, by element name. An element that
  * renders inline, such as the theme count, prints inline text, and a block element prints a block.
+ * A fixed table's cells are markdown already, so a span between backticks in one stays code.
  */
 export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
   ["BrandTable", () => brandTableMarkdown(brandRows())],
@@ -39,4 +47,13 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
         .join("\n"),
   ],
   ["InstallCommand", () => ["```sh", INSTALL_COMMAND, "```"].join("\n")],
+  ["LocaleTable", () => markdownTable(SUPPORTED_LOCALES_TABLE.headers, SUPPORTED_LOCALES_TABLE.rows)],
+  ["BrandSiteFontTable", () => markdownTable(BRAND_SITE_FONTS_TABLE.headers, BRAND_SITE_FONTS_TABLE.rows)],
+  [
+    "IconRoster",
+    () =>
+      curatedIconNames()
+        .map((name) => `- \`${name}\``)
+        .join("\n"),
+  ],
 ]);

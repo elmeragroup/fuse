@@ -1,0 +1,189 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { BrandSiteFontTable } from "../../../../components/page-data";
+
+export const metadata = pageMetadata("/handbook/fonts");
+
+<DocsPage href="/handbook/fonts">
+
+<h2 id="what-fuse-applies">What Fuse applies</h2>
+
+Fuse sets body text in `--font-sans` and headings in `--font-heading`. It loads no font files and
+names no families. Both variables default to the system font stack, in the `theme` layer, so your own
+CSS sets them without `!important`.
+
+Neutral themes use Inter and branded themes use Roboto. Fjordkraft headings use Neo Sans, a licensed
+font that your app loads from its own files. Fuse parts set the weights 400, 500, 600 and 700.
+
+<h2 id="next-js">Next.js</h2>
+
+`next/font` gives each family a generated name, so read it through its `variable`. Use
+`next/font/local` for a licensed face, or for any face you want the build to read from disk instead of
+downloading.
+
+{/* prettier-ignore */}
+```tsx
+// app/fonts.ts
+import { Inter, Roboto } from "next/font/google";
+import localFont from "next/font/local";
+
+// next/font reads its options at build time, so each one is a literal.
+export const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+});
+export const roboto = Roboto({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-roboto",
+});
+
+// A licensed face, from files your app holds.
+export const neoSans = localFont({
+  src: [
+    { path: "./fonts/NeoSans-Medium.woff2", weight: "500" },
+    { path: "./fonts/NeoSans-Bold.woff2", weight: "700" },
+  ],
+  variable: "--font-neo-sans",
+});
+```
+
+{/* prettier-ignore */}
+```tsx
+// app/layout.tsx
+import { inter, neoSans, roboto } from "./fonts";
+
+<html
+  lang="nb"
+  className={`${inter.variable} ${roboto.variable} ${neoSans.variable}`}
+  {...themeAttributes(theme)}>
+  <body className="font-sans">{children}</body>
+</html>;
+```
+
+{/* prettier-ignore */}
+```css
+:root,
+[data-theme-identity="neutral"] {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"] {
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"]:is([data-theme-brand="fkas"], [data-theme-brand="fkab"]) {
+  --font-heading: var(--font-neo-sans), var(--font-sans);
+}
+```
+
+Keep `preload` on for the faces the first paint draws, and pass `preload: false` for a face that only
+some theme scopes draw.
+
+<h2 id="fontsource">Any bundler</h2>
+
+`@fontsource` packages declare the faces under their real names. Import one stylesheet per weight, and
+declare Neo Sans with `@font-face`, as in the next recipe:
+
+{/* prettier-ignore */}
+```tsx
+// The module that renders <html>.
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/600.css";
+import "@fontsource/roboto/700.css";
+```
+
+{/* prettier-ignore */}
+```css
+:root,
+[data-theme-identity="neutral"] {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"] {
+  --font-sans: Roboto, ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"]:is([data-theme-brand="fkas"], [data-theme-brand="fkab"]) {
+  --font-heading: "Neo Sans", var(--font-sans);
+}
+```
+
+<h2 id="font-face">Plain CSS</h2>
+
+{/* prettier-ignore */}
+```css
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto";
+  src: url("/fonts/roboto-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Neo Sans";
+  src: url("/fonts/NeoSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+/* One rule per family and weight: 400, 500, 600 and 700. */
+
+:root,
+[data-theme-identity="neutral"] {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"] {
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+[data-theme-identity="branded"]:is([data-theme-brand="fkas"], [data-theme-brand="fkab"]) {
+  --font-heading: "Neo Sans", var(--font-sans);
+}
+```
+
+<h2 id="per-brand">Per brand</h2>
+
+Each recipe ends with the Fjordkraft heading rule. It names the branded identity as well as the brand,
+so it outweighs the identity rule.
+
+<h2 id="nested-themes">Nested themes</h2>
+
+The `font-family` on `<body>` resolves the variables once, at the body. If a page nests a `ThemeScope`
+of another identity, set the font on each scope:
+
+{/* prettier-ignore */}
+```css
+@layer base {
+  [data-theme-identity] {
+    font-family: var(--font-sans);
+  }
+}
+```
+
+To keep the page chrome in one font while its scopes switch, add `:not(:root)` to the identity and
+scope rules.
+
+<h2 id="brand-sites">Fonts on the brand sites</h2>
+
+The brand sites drew these fonts on 2026-11-03. Fuse names none of them.
+
+<BrandSiteFontTable labelledBy="brand-sites" />
+
+</DocsPage>
