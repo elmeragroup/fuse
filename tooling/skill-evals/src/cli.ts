@@ -161,7 +161,13 @@ const command = Command.make(
       return yield* extendPlan(extend, options.tasks, options.concurrency, repoRoot).pipe(Effect.asVoid);
     if (packaged.length > 0) {
       if (options.out === undefined) return yield* new EvalsUnstartable({ message: "--package needs --out <dir>." });
-      return yield* packageReading(packaged, options.out, readBefore, repoRoot).pipe(Effect.asVoid);
+      return yield* packageReading(
+        packaged,
+        options.out,
+        readBefore,
+        path.join(repoRoot, "tooling/skill-evals/fixtures/planted"),
+        repoRoot
+      ).pipe(Effect.asVoid);
     }
     if (scores.length > 0) return yield* importScores(key, scores).pipe(Effect.asVoid);
     if (fuseVersion === undefined)

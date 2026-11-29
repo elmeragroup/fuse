@@ -36,7 +36,7 @@ import type { Reading } from "./verdict.ts";
 /** The theming trap shows the reviewer the agent's final message beside its app. */
 const MESSAGE_TASK = "trap-theming-scope-overlay";
 const SKILL_URI = /skill:\/\/[^\s"'`)\]]*/gu;
-const SKILL_NAMES = new RegExp(SkillName.literals.map((name) => name.replace(/-/gu, "\\-")).join("|"), "gu");
+const SKILL_NAMES = new RegExp(SkillName.literals.join("|"), "gu");
 const REMOVED = "[removed]";
 /** Every packaged file gets this time, so no time says when or in which order an app was made. */
 const FIXED_TIME = new Date("2000-01-01T00:00:00.000Z");
@@ -165,6 +165,7 @@ const PriorKey = Schema.decodeEffect(Schema.fromJsonString(ReadingKey));
  *   checkout and every pass.
  * @param readBefore - Keys of earlier readings, whose cells this one leaves out, so an extension's
  *   reading holds only the new cells.
+ * @param plantedDirectory - The planted apps' folder, `fixtures/planted` in the package.
  * @param repoRoot - The checkout.
  * @returns The reading's folder and the key's path, outside it.
  */
@@ -172,6 +173,7 @@ export const packageReading = Effect.fn("packageReading")(function* (
   passDirectories: readonly string[],
   outDirectory: string,
   readBefore: readonly string[],
+  plantedDirectory: string,
   repoRoot: string
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -212,7 +214,7 @@ export const packageReading = Effect.fn("packageReading")(function* (
       return [{ pass, cell }];
     })
   );
-  const planted = (yield* loadPlanted(path.join(repoRoot, "tooling/skill-evals/fixtures/planted")).pipe(
+  const planted = (yield* loadPlanted(plantedDirectory).pipe(
     Effect.mapError(refused)
   )).filter((app) => pool.plan.tasks.includes(app.task));
   for (const app of planted) {
