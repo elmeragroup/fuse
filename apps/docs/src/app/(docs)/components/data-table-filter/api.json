@@ -82,7 +82,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 274,
       "props": [
         {
           "name": "children",
@@ -102,6 +102,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "required": false
+        },
+        {
+          "name": "disabled",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Whether every control in the bar is disabled: the Trigger, each chip's segments and Remove, and Clear. While it is set, Delete and Backspace remove no chip.",
           "required": false
         },
         {
@@ -562,7 +571,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "children",
@@ -582,6 +591,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The menu popup's id. Base UI generates one when it is unset.",
           "required": false
         },
         {

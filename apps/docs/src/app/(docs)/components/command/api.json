@@ -1044,11 +1044,19 @@
       "name": "Command.Collection",
       "rsc": "client",
       "sourcePath": "packages/fuse/src/components/command/command.tsx",
-      "forwardedFrom": [
-        "@base-ui/react"
-      ],
-      "forwardedCount": 1,
-      "props": []
+      "forwardedFrom": [],
+      "forwardedCount": 0,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "(item: any, index: number) => ReactNode",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "The function that renders one filtered item, such as a `Command.Item`. It receives the item and its index, and runs once per item of the enclosing Root, Page or Group.",
+          "required": true
+        }
+      ]
     },
     {
       "name": "Command.Item",
@@ -1058,8 +1066,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 273,
+      "forwardedCount": 272,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The row's content, such as its text and a `Command.Shortcut`.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -1481,8 +1498,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 273,
+      "forwardedCount": 272,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The row's content, which the chevron follows at its end.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {

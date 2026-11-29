@@ -201,8 +201,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 284,
+      "forwardedCount": 283,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The button's content, such as its label or an icon.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -390,7 +399,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "align",
@@ -413,6 +422,15 @@
           "shortType": "Union",
           "defaultValue": "0",
           "description": "The popup's shift along the side it opens on, in pixels.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The menu's items, groups and separators.",
           "required": false
         },
         {
@@ -444,6 +462,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "Determines the element to focus when the menu is closed. - `false`: Do not move focus. - `true`: Move focus based on the default behavior (trigger or previously focused element). - `RefObject`: Move focus to the ref element. - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`). Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The popup's id, which the `DropdownMenu.Trigger`'s `aria-controls` names. Base UI generates one when it is unset.",
           "required": false
         },
         {
@@ -612,7 +639,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "className",
@@ -645,6 +672,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether the component should ignore user interaction.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The id of the item's element, so another element can point at it. Base UI generates one when it is unset.",
           "required": false
         },
         {
@@ -734,7 +770,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 283,
+      "forwardedCount": 282,
       "props": [
         {
           "name": "className",
@@ -756,6 +792,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether to close the menu when the item is clicked.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The id of the link's element, so another element can point at it. Base UI generates one when it is unset.",
           "required": false
         },
         {
@@ -801,7 +846,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "checked",
@@ -856,6 +901,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether the component should ignore user interaction.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The id of the checkbox item's element, so another element can point at it. Base UI generates one when it is unset.",
           "required": false
         },
         {
@@ -1037,7 +1091,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "className",
@@ -1070,6 +1124,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether the component should ignore user interaction.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The id of the radio item's element, so another element can point at it. Base UI generates one when it is unset.",
           "required": false
         },
         {
@@ -1374,7 +1437,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "className",
@@ -1421,6 +1484,15 @@
           "required": false
         },
         {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The trigger's id. Without an `aria-label` or `aria-labelledby` of its own, the `DropdownMenu.SubContent` takes its name from it. Base UI generates one when it is unset.",
+          "required": false
+        },
+        {
           "name": "inset",
           "origin": "declared",
           "type": "boolean | undefined",
@@ -1449,6 +1521,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop. Set to `true` if the rendered element is a native button.",
+          "required": false
+        },
+        {
+          "name": "onClick",
+          "origin": "declared",
+          "type": "((event: BaseUIEvent<MouseEvent<HTMLDivElement, MouseEvent>>) => void) | undefined",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "Called when the user clicks the trigger.",
           "required": false
         },
         {
@@ -1494,7 +1575,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "align",
@@ -1517,6 +1598,15 @@
           "shortType": "Union",
           "defaultValue": "-3",
           "description": "The submenu's shift along the side it opens on, in pixels. The default `-3` lines the submenu's first item up with its trigger.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The submenu's items, groups and separators.",
           "required": false
         },
         {
@@ -1548,6 +1638,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "Determines the element to focus when the menu is closed. - `false`: Do not move focus. - `true`: Move focus based on the default behavior (trigger or previously focused element). - `RefObject`: Move focus to the ref element. - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`). Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.",
+          "required": false
+        },
+        {
+          "name": "id",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The submenu popup's id, which the `DropdownMenu.SubTrigger`'s `aria-controls` names. Base UI generates one when it is unset.",
           "required": false
         },
         {

@@ -28,16 +28,8 @@ import { repoRelative, repoRoot, fuseTsconfig } from "./paths.ts";
  * extractor cannot print a template-literal index signature, so it omits the chart's per-key colour
  * property `--chart-color-${string}` from every `ChartStyle` row, and the type's JSDoc documents it
  * instead. `acceptedDiagnostic` keeps that exception to the one file that declares it.
- *
- * `undocumented-dependency-prop` names a Base UI prop that has no JSDoc, so its part gets no row
- * for it and counts it as forwarded. The docs accept it until Fuse documents each such prop itself
- * (#1220).
  */
-const ALLOWED_WARNING_CODES = [
-  "unsupported-type-fallback",
-  "omitted-index-signature",
-  "undocumented-dependency-prop",
-] as const;
+const ALLOWED_WARNING_CODES = ["unsupported-type-fallback", "omitted-index-signature"] as const;
 
 /** The one module whose omitted index signature the docs accept: `ChartStyleVars`'s colour index. */
 const ACCEPTED_INDEX_SIGNATURE_FILE = path.join(

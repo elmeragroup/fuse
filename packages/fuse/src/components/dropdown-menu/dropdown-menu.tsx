@@ -72,11 +72,16 @@ export function DropdownMenuRoot(props: ComponentProps<typeof MenuPrimitive.Root
   return <MenuPrimitive.Root {...props} />;
 }
 
+type DropdownMenuTriggerPrimitiveProps = ComponentProps<typeof MenuPrimitive.Trigger>;
+
+/** Props for `DropdownMenu.Trigger`. */
+type DropdownMenuTriggerProps = DropdownMenuTriggerPrimitiveProps & {
+  /** The button's content, such as its label or an icon. */
+  children?: DropdownMenuTriggerPrimitiveProps["children"];
+};
+
 /** The button that opens the menu. It renders a plain `button`; pass `render` to render another element. */
-export function DropdownMenuTrigger({
-  className,
-  ...props
-}: ComponentProps<typeof MenuPrimitive.Trigger>): ReactElement {
+export function DropdownMenuTrigger({ className, ...props }: DropdownMenuTriggerProps): ReactElement {
   return (
     <MenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
@@ -92,6 +97,13 @@ export type DropdownMenuContentProps = ComponentProps<typeof MenuPrimitive.Popup
    * `start`, where Popover and Tooltip default to `center`.
    */
   align?: ComponentProps<typeof MenuPrimitive.Positioner>["align"];
+  /** The menu's items, groups and separators. */
+  children?: ComponentProps<typeof MenuPrimitive.Popup>["children"];
+  /**
+   * The popup's id, which the `DropdownMenu.Trigger`'s `aria-controls` names. Base UI generates one
+   * when it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.Popup>["id"];
 } & Omit<OverlayPositionerProps<ComponentProps<typeof MenuPrimitive.Positioner>>, "align"> &
   OverlayContainerProps;
 
@@ -163,6 +175,11 @@ export type DropdownMenuItemProps = ComponentProps<typeof MenuPrimitive.Item> & 
   inset?: boolean;
   /** The item's color. `destructive` paints it in the `error` color, for an action such as Delete. */
   variant?: "default" | "destructive";
+  /**
+   * The id of the item's element, so another element can point at it. Base UI generates one when
+   * it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.Item>["id"];
 };
 
 /** A menu action. */
@@ -183,11 +200,19 @@ export function DropdownMenuItem({
   );
 }
 
+type DropdownMenuLinkItemPrimitiveProps = ComponentProps<typeof MenuPrimitive.LinkItem>;
+
+/** Props for `DropdownMenu.LinkItem`. */
+type DropdownMenuLinkItemProps = DropdownMenuLinkItemPrimitiveProps & {
+  /**
+   * The id of the link's element, so another element can point at it. Base UI generates one when
+   * it is unset.
+   */
+  id?: DropdownMenuLinkItemPrimitiveProps["id"];
+};
+
 /** A menu item that is a link. Pass `href`, or a router link through `render`. */
-export function DropdownMenuLinkItem({
-  className,
-  ...props
-}: ComponentProps<typeof MenuPrimitive.LinkItem>): ReactElement {
+export function DropdownMenuLinkItem({ className, ...props }: DropdownMenuLinkItemProps): ReactElement {
   return (
     <MenuPrimitive.LinkItem
       data-slot="dropdown-menu-link-item"
@@ -203,6 +228,11 @@ export type DropdownMenuCheckboxItemProps = ComponentProps<typeof MenuPrimitive.
    * items that start with an icon. It sets `data-inset`.
    */
   inset?: boolean;
+  /**
+   * The id of the checkbox item's element, so another element can point at it. Base UI generates one
+   * when it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.CheckboxItem>["id"];
 };
 
 /** A menu item that toggles a setting, with a check mark at its end while checked. */
@@ -278,6 +308,11 @@ export type DropdownMenuRadioItemProps = ComponentProps<typeof MenuPrimitive.Rad
    * items that start with an icon. It sets `data-inset`.
    */
   inset?: boolean;
+  /**
+   * The id of the radio item's element, so another element can point at it. Base UI generates one
+   * when it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.RadioItem>["id"];
 };
 
 /** A menu item in a radio group, with a check mark at its end while selected. */
@@ -343,6 +378,13 @@ export type DropdownMenuSubTriggerProps = ComponentProps<typeof MenuPrimitive.Su
    * items that start with an icon. It sets `data-inset`.
    */
   inset?: boolean;
+  /**
+   * The trigger's id. Without an `aria-label` or `aria-labelledby` of its own, the
+   * `DropdownMenu.SubContent` takes its name from it. Base UI generates one when it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.SubmenuTrigger>["id"];
+  /** Called when the user clicks the trigger. */
+  onClick?: ComponentProps<typeof MenuPrimitive.SubmenuTrigger>["onClick"];
 };
 
 /** The item that opens a submenu, with a caret at its end. */
@@ -376,6 +418,13 @@ export type DropdownMenuSubContentProps = ComponentProps<typeof MenuPrimitive.Po
   side?: ComponentProps<typeof MenuPrimitive.Positioner>["side"];
   /** The gap between the `DropdownMenu.SubTrigger` and the submenu, in pixels. The default `0` puts the submenu against the parent menu. */
   sideOffset?: ComponentProps<typeof MenuPrimitive.Positioner>["sideOffset"];
+  /** The submenu's items, groups and separators. */
+  children?: ComponentProps<typeof MenuPrimitive.Popup>["children"];
+  /**
+   * The submenu popup's id, which the `DropdownMenu.SubTrigger`'s `aria-controls` names. Base UI
+   * generates one when it is unset.
+   */
+  id?: ComponentProps<typeof MenuPrimitive.Popup>["id"];
 } & OverlayContainerProps;
 
 /** A submenu's popup: the shared surface and motion with the submenu's chrome. */

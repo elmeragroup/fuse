@@ -27,7 +27,7 @@ const ToggleGroupContext = createContext<ToggleGroupContextValue>({});
 
 export type ToggleGroupRootProps = Omit<
   ComponentProps<typeof ToggleGroupPrimitive>,
-  "className" | "style" | "orientation"
+  "className" | "style"
 > & {
   /**
    * The direction the items run in. `horizontal` lays them out in a row, and `vertical` in a

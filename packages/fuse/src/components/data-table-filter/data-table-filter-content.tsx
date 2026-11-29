@@ -184,6 +184,8 @@ export type DataTableFilterContentProps = Omit<
    * down until the user taps the search.
    */
   children?: ReactNode;
+  /** The menu popup's id. Base UI generates one when it is unset. */
+  id?: ComponentProps<typeof MenuPrimitive.Popup>["id"];
 };
 
 /**

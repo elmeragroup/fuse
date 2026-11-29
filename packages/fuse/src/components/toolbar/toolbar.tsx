@@ -88,6 +88,8 @@ export type ToolbarInputProps = Omit<InputPrimitiveProps, "render"> & {
    * so put at most one input in a horizontal toolbar, as its last item.
    */
   render?: InputPrimitiveProps["render"];
+  /** The input's text at first, for an input that holds its own value. */
+  defaultValue?: InputPrimitiveProps["defaultValue"];
 };
 
 /** Props for `Toolbar.Group`, Base UI's toolbar group with `disabled`. */

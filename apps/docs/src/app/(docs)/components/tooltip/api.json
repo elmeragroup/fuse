@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@base-ui/react"
       ],
-      "forwardedCount": 1,
+      "forwardedCount": 0,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The tooltips that share the group's delay, anywhere inside it.",
+          "required": false
+        },
         {
           "name": "closeDelay",
           "origin": {

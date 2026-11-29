@@ -250,11 +250,19 @@ export function FieldTitle({ className, ...props }: ComponentProps<"div">): Reac
   );
 }
 
+type FieldControlPrimitiveProps = ComponentProps<typeof FieldPrimitive.Control>;
+
+/** Props for `Field.Control`. */
+type FieldControlProps = FieldControlPrimitiveProps & {
+  /** The input's text at first, for an input that holds its own value. */
+  defaultValue?: FieldControlPrimitiveProps["defaultValue"];
+};
+
 /**
  * An unstyled native `input` wired to its `Field.Root`. Pass a control that does not wire itself,
  * such as `Textarea`, to its `render`.
  */
-export function FieldControl(props: ComponentProps<typeof FieldPrimitive.Control>): ReactElement {
+export function FieldControl(props: FieldControlProps): ReactElement {
   return <FieldPrimitive.Control data-slot="field-control" {...definedProps(props)} />;
 }
 

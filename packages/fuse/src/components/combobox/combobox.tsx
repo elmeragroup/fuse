@@ -87,6 +87,8 @@ export function ComboboxRoot<
   // `NoInfer` checks `items` and `filteredItems` against `Value` without inferring it from either,
   // so `Value` takes its default from the array that decides it.
   props: Omit<ComboboxRootProps<Value, Multiple>, "items" | "filteredItems"> & {
+    /** The combobox's parts, such as a `Combobox.Input` and a `Combobox.Content`. */
+    children?: ComboboxRootProps<Value, Multiple>["children"];
     /**
      * The items to select from: a flat array, or an array of groups that each carry their own
      * `items`. Nullish entries are not supported.
@@ -331,15 +333,23 @@ export function ComboboxContent({
   );
 }
 
+type ComboboxListPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.List>;
+
+/** Props for `Combobox.List`. */
+type ComboboxListProps = ComboboxListPrimitiveProps & {
+  /**
+   * The options, such as `Combobox.Item` rows, or a function that renders one row for each
+   * filtered item and receives the item and its index.
+   */
+  children?: ComboboxListPrimitiveProps["children"];
+};
+
 /**
  * The scrolling list of options. It is the part that publishes `--inner-corner`. It pads its
  * rows inside the popup's corner, so a custom block placed in the List with `rounded-inner`
  * rounds like the rows. A block directly in `Combobox.Content` rounds with `--radius`.
  */
-export function ComboboxList({
-  className,
-  ...props
-}: ComponentProps<typeof ComboboxPrimitive.List>): ReactElement {
+export function ComboboxList({ className, ...props }: ComboboxListProps): ReactElement {
   return (
     <ComboboxPrimitive.List
       data-slot="combobox-list"
@@ -349,12 +359,16 @@ export function ComboboxList({
   );
 }
 
+type ComboboxItemPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.Item>;
+
+/** Props for `Combobox.Item`. */
+type ComboboxItemProps = ComboboxItemPrimitiveProps & {
+  /** The option's content, which the check mark follows while the option is selected. */
+  children?: ComboboxItemPrimitiveProps["children"];
+};
+
 /** An option, with a check while it is selected. */
-export function ComboboxItem({
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof ComboboxPrimitive.Item>): ReactElement {
+export function ComboboxItem({ className, children, ...props }: ComboboxItemProps): ReactElement {
   return (
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
@@ -392,10 +406,19 @@ export function ComboboxLabel({
   );
 }
 
+type ComboboxCollectionPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.Collection>;
+
+/** Props for `Combobox.Collection`. */
+type ComboboxCollectionProps = ComboboxCollectionPrimitiveProps & {
+  /**
+   * The function that renders one filtered item, such as a `Combobox.Item`. It receives the item
+   * and its index, and runs once per item of the nearest `items`.
+   */
+  children: ComboboxCollectionPrimitiveProps["children"];
+};
+
 /** The items of the nearest `items`, each rendered through its `children` function. */
-export function ComboboxCollection({
-  ...props
-}: ComponentProps<typeof ComboboxPrimitive.Collection>): ReactElement {
+export function ComboboxCollection({ ...props }: ComboboxCollectionProps): ReactElement {
   return <ComboboxPrimitive.Collection data-slot="combobox-collection" {...props} />;
 }
 

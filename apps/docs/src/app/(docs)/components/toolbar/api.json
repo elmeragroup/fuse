@@ -221,7 +221,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 305,
+      "forwardedCount": 304,
       "props": [
         {
           "name": "className",
@@ -232,6 +232,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "CSS class applied to the element, or a function that returns a class based on the component's state.",
+          "required": false
+        },
+        {
+          "name": "defaultValue",
+          "origin": "declared",
+          "type": "string | number | readonly string[] | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The input's text at first, for an input that holds its own value.",
           "required": false
         },
         {

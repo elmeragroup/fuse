@@ -763,10 +763,19 @@ export function CommandLabel({
   );
 }
 
+type CommandCollectionPrimitiveProps = ComponentProps<typeof AutocompletePrimitive.Collection>;
+
+/** Props for `Command.Collection`. */
+type CommandCollectionProps = CommandCollectionPrimitiveProps & {
+  /**
+   * The function that renders one filtered item, such as a `Command.Item`. It receives the item
+   * and its index, and runs once per item of the enclosing Root, Page or Group.
+   */
+  children: CommandCollectionPrimitiveProps["children"];
+};
+
 /** Renders the filtered items of the enclosing Root, Page or Group through its child function. */
-export function CommandCollection(
-  props: ComponentProps<typeof AutocompletePrimitive.Collection>
-): ReactElement {
+export function CommandCollection(props: CommandCollectionProps): ReactElement {
   return <AutocompletePrimitive.Collection {...props} />;
 }
 
@@ -779,6 +788,8 @@ export type CommandItemProps = Omit<CommandAutocompleteItemProps, "onClick"> & {
    * arrow keys move the highlight, which Base UI marks with `data-highlighted`.
    */
   onClick?: CommandAutocompleteItemProps["onClick"];
+  /** The row's content, such as its text and a `Command.Shortcut`. */
+  children?: CommandAutocompleteItemProps["children"];
 };
 
 type CommandItemStyle = CommandItemProps["style"];
@@ -830,12 +841,16 @@ export function CommandItem({ className, ref, style, ...props }: CommandItemProp
 }
 
 /** Props for `Command.PageTrigger`, which takes `Command.Item`'s props plus the page it opens. */
-export type CommandPageTriggerProps = CommandItemProps & {
+// `Omit` removes `children` from `CommandItemProps` before the redeclaration, because the API
+// extractor joins two Fuse blocks on one prop of an intersection (#1224).
+export type CommandPageTriggerProps = Omit<CommandItemProps, "children"> & {
   /**
    * The id of the `Command.Page` this row opens on click or Enter. Call `preventDefault()` in
    * `onClick` to keep the page closed.
    */
   page: string;
+  /** The row's content, which the chevron follows at its end. */
+  children?: CommandItemProps["children"];
 };
 
 /**

@@ -10,7 +10,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
         {
           "name": "aria-label",
@@ -49,6 +49,15 @@
           "defaultValue": null,
           "description": "How many items the selection holds. While it is above zero, the bar rises into place and a visually hidden live region beside it announces the count politely, such as \"3 selected\", each time it changes. When it returns to zero, the bar falls away and unmounts. If focus was in the bar, as after Clear, focus returns to the element it came from, such as a row checkbox. If that element is gone, as after deleting the selected rows, focus falls to the page.",
           "required": true
+        },
+        {
+          "name": "disabled",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Whether every `ActionBar.Clear` and `ActionBar.Button` in the bar is disabled. They stay in the arrow-key order.",
+          "required": false
         },
         {
           "name": "loopFocus",

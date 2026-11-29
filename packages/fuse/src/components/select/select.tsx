@@ -21,7 +21,10 @@ const selectContentSlots = selectContentVariants();
 
 /** The root that holds the Select's value and open state. Its parts go inside it. */
 export function SelectRoot<Value = unknown, Multiple extends boolean | undefined = false>(
-  props: SelectRootType.Props<Value, Multiple>
+  props: SelectRootType.Props<Value, Multiple> & {
+    /** The Select's parts: a `Select.Trigger` with its `Select.Value`, and a `Select.Content`. */
+    children?: SelectRootType.Props<Value, Multiple>["children"];
+  }
 ): ReactElement {
   return <SelectPrimitive.Root {...props} />;
 }
@@ -33,6 +36,8 @@ export type SelectTriggerProps = ComponentProps<typeof SelectPrimitive.Trigger> 
    * `sm` the sm one.
    */
   size?: "sm" | "default";
+  /** The trigger's content, such as a `Select.Value`, which the caret follows. */
+  children?: ComponentProps<typeof SelectPrimitive.Trigger>["children"];
 };
 
 /** The button that opens the popup and shows `Select.Value` beside a caret. */
@@ -102,6 +107,11 @@ export type SelectContentProps = Omit<
      * beside its trigger instead of off by the scope's offset.
      */
     alignItemWithTrigger?: ComponentProps<typeof SelectPrimitive.Positioner>["alignItemWithTrigger"];
+    /**
+     * The options, such as `Select.Item`, `Select.Group` and `Select.Separator`. They render in the
+     * list, between its scroll arrows.
+     */
+    children?: ComponentProps<typeof SelectPrimitive.Popup>["children"];
   } & OverlayContainerProps;
 
 /** The popup that lists the options, portaled with its positioner and scroll arrows. */
@@ -187,12 +197,16 @@ export function SelectContent({
   );
 }
 
+type SelectItemPrimitiveProps = ComponentProps<typeof SelectPrimitive.Item>;
+
+/** Props for `Select.Item`. */
+type SelectItemProps = SelectItemPrimitiveProps & {
+  /** The option's label, which the check mark follows while the option is selected. */
+  children?: SelectItemPrimitiveProps["children"];
+};
+
 /** An option, with its label and a check while it is selected. */
-export function SelectItem({
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof SelectPrimitive.Item>): ReactElement {
+export function SelectItem({ className, children, ...props }: SelectItemProps): ReactElement {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
