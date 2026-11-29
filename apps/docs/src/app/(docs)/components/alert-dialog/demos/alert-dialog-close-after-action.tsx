@@ -21,7 +21,7 @@ export function AlertDialogCloseAfterAction() {
           window.setTimeout(() => {
             setIsDeleting(false);
             setOpen(false);
-          }, 600);
+          }, 2000);
         }}>
         This permanently removes the order and cannot be undone.
       </AlertDialog.Content>

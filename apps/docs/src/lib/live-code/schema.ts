@@ -40,10 +40,12 @@ type ApiPropRow = Pick<ApiProp, "name" | "type" | "values" | "requires" | "defau
  * The artifact records neither which props are controlled nor which are booleans, so these are
  * read from names and printed types until the extractor records them (elmeragroup/internal#39).
  * A prop with an uncontrolled twin, such as `countryCode` beside `defaultCountryCode`, is
- * controlled state too, and so are the listed names without one.
+ * controlled state too, and so are the listed names without one. `AlertDialog.Content`'s
+ * `isPerformingAction` is state its demo sets and clears around the action. Set from the editor,
+ * it would keep the dialog open, with the editor's Reset behind the modal.
  */
 const UNSETTABLE =
-  /^(?:className|style|children|ref|key|id|nativeButton|keepMounted|loopFocus|tabIndex|checked|pressed|value|open|isOpen)$|^(?:aria-|data-|on[A-Z]|default[A-Z])/u;
+  /^(?:className|style|children|ref|key|id|nativeButton|keepMounted|loopFocus|tabIndex|checked|pressed|value|open|isOpen|isPerformingAction)$|^(?:aria-|data-|on[A-Z]|default[A-Z])/u;
 
 /** The printed types of a boolean prop, optional or nullable. */
 const BOOLEAN_TYPES: ReadonlySet<string> = new Set([
