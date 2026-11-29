@@ -43,9 +43,11 @@ export const MAX_BODY_BYTES = 64 * 1024;
 /**
  * The largest `initialize` body the legacy setting admits. Effect keeps the client's capabilities,
  * client info and metadata from it for as long as the session lasts, so this bounds what one
- * session costs. A real client's is a few hundred bytes: Codex sends 217.
+ * session costs. A real client's is a few hundred bytes: Codex sends 217 and VS Code 439. The
+ * protocol lets a client send its icon inline, and a handshake with one was 6.7 KiB, so the bound
+ * leaves room for that.
  */
-export const MAX_INITIALIZE_BYTES = 4 * 1024;
+export const MAX_INITIALIZE_BYTES = 8 * 1024;
 
 /** The protocol that holds no session, which every setting serves. */
 const STATELESS_VERSION = McpProtocol.v2026_07_28.protocolVersion;

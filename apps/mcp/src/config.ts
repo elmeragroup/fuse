@@ -97,12 +97,14 @@ export class ServerConfig extends Context.Service<
  * once. Effect's session map, under the repository's patch of `effect`, drops a session past
  * either limit, and ends its requests in flight.
  *
- * A session keeps what its client sent at `initialize`, which `transport.ts` bounds at 4 KiB. On
- * Node 26, after a collection, a handshake the size of Codex's holds 2 to 3.3 KB of heap, and the
- * worst 4 KiB body measured, arrays nested about 2,000 deep, holds about 107 KB. 1,000 such
- * sessions grew the heap by 107 MB, so the default maximum of 1,000 holds at most about 107 MB,
- * and at most 3.3 MB for clients like Codex. One agent opens a session for each client it starts. The default idle time, an hour, outlasts the pauses between one agent's tool calls, and
- * a client whose session ended starts another.
+ * A session keeps what its client sent at `initialize`, which `transport.ts` bounds at 8 KiB. On
+ * Node 26, after a collection, a handshake the size of Codex's holds 2 to 3.3 KB of heap. The
+ * costliest shape measured, arrays nested as deep as the bound allows, held about 110 KB for a
+ * 4 KiB body, and 1,000 of those grew the heap by about 110 MB. That is a measurement, not a
+ * ceiling. The default maximum of 500 admits the same total of handshake bytes at the 8 KiB
+ * bound, and holds under 2 MB for clients like Codex. One agent opens a session for each client
+ * it starts. The default idle time, an hour, outlasts the pauses between one agent's tool calls,
+ * and a client whose session ended starts another.
  */
 export type SessionLimits = {
   /** The idle time after which a session ends and its client gets 404. */
@@ -150,13 +152,14 @@ const protocolSetting = Config.Literals(["current", "legacy"], "FUSE_PROTOCOLS")
             idle: Config.schema(PositiveFiniteDuration, "FUSE_SESSION_IDLE").pipe(
               Config.withDefault(Duration.hours(1))
             ),
-            max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(1000)),
+            max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(500)),
           }),
           // One client opens one session when it starts, and the burst covers 100 that start at
-          // once. Codex retries a refused handshake twice, about a quarter second apart, then gives
-          // up without telling its user, so after a burst a refill of 2 a second still lets it in.
-          // At that rate, handshakes as fast as the bucket admits push the default 1,000 sessions
-          // out in about 8 minutes, sooner than the idle hour; each client dropped that way
+          // once. Codex retries a refused handshake at about a quarter second and again at about
+          // one and a quarter, then goes on without the server and does not tell its user. A
+          // refill of 2 a second lets both retries in after a burst, where 0.5 a second did not.
+          // At that rate, handshakes as fast as the bucket admits push the default 500 sessions
+          // out in about 4 minutes, sooner than the idle hour; each client dropped that way
           // initializes again.
           handshakes: Config.all({
             refillPerSecond: Config.schema(TokenRate, "FUSE_HANDSHAKES_PER_SECOND").pipe(
@@ -177,7 +180,7 @@ export class Protocols extends Context.Service<Protocols, ProtocolSetting>()("mc
    * The setting from the environment. `FUSE_PROTOCOLS` is `current` (the default) or `legacy`.
    * Under `current`, `FUSE_LEGACY_ENDPOINT` is the legacy app's URL. Under `legacy`,
    * `FUSE_SESSION_IDLE` (a duration such as `30 minutes`, one hour by default) and
-   * `FUSE_MAX_SESSIONS` (1,000 by default) bound its sessions, and `FUSE_HANDSHAKES_PER_SECOND`
+   * `FUSE_MAX_SESSIONS` (500 by default) bound its sessions, and `FUSE_HANDSHAKES_PER_SECOND`
    * (2 by default) and `FUSE_HANDSHAKE_BURST` (100 by default) its `initialize` calls.
    */
   static readonly layer = Layer.effect(Protocols, protocolSetting);

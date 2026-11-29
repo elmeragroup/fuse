@@ -391,19 +391,39 @@ describe("under the legacy setting", () => {
     }).pipe(Effect.scoped)
   );
 
-  it.effect("refuses an initialize over 4 KiB with 413, and charges it no handshake", () =>
+  it.effect("refuses an initialize over 8 KiB with 413, and charges it no handshake", () =>
     Effect.gen(function* () {
       const send = yield* serve(legacy(10, 1));
       const large = post("initialize", {
         protocolVersion: "2025-06-18",
         capabilities: {},
         clientInfo: { name: "test", version: "1" },
-        _meta: { padding: "x".repeat(4 * 1024) },
+        _meta: { padding: "x".repeat(8 * 1024) },
       });
       const refused = yield* send(large);
       assert.strictEqual(refused.status, 413);
       assert.isNull(refused.headers.get("mcp-session-id"));
       yield* open(send, "2025-06-18");
+    }).pipe(Effect.scoped)
+  );
+
+  // The protocol lets a client send its icon inline in its client info. A handshake with one was
+  // 6.7 KiB, which the bound must admit.
+  it.effect("admits an initialize whose client info carries an inline icon of 6 KiB", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(10, 1));
+      const withIcon = post("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: {
+          name: "test",
+          version: "1",
+          icons: [{ src: `data:image/png;base64,${"A".repeat(6 * 1024)}` }],
+        },
+      });
+      const admitted = yield* send(withIcon);
+      assert.strictEqual(admitted.status, 200);
+      assert.isNotNull(admitted.headers.get("mcp-session-id"));
     }).pipe(Effect.scoped)
   );
 
