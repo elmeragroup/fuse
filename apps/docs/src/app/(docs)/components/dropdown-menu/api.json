@@ -512,7 +512,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The content of the component. The group's items, with an optional `DropdownMenu.Label` that names them. A label names the items of the group it sits in, so render it inside a group.",
+          "description": "The group's items, with an optional `DropdownMenu.Label` that names them. A label names the items of the group it sits in, so render it inside a group.",
           "required": false
         },
         {

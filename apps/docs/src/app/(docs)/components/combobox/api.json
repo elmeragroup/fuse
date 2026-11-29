@@ -448,7 +448,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the component should ignore user interaction. Whether the input and its caret and clear buttons are disabled. `disabled` on `Combobox.Root` or `Field.Root` disables the input too.",
+          "description": "Whether the input and its caret and clear buttons are disabled. `disabled` on `Combobox.Root` or `Field.Root` disables the input too.",
           "required": false
         },
         {

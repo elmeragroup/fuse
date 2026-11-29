@@ -608,7 +608,10 @@ function reportDiagnostics(diagnostics: readonly ApiArtifactDiagnostic[]): void 
   const sites = new Map<string, Set<string>>();
   for (const { component, warning } of diagnostics) {
     const key = `${component}: ${warning.code}`;
-    const site = `${repoRelative(warning.filePath)}:${String(warning.line)}`;
+    const site =
+      warning.code === "undocumented-dependency-prop"
+        ? `${warning.part}.${warning.prop}`
+        : `${repoRelative(warning.filePath)}:${String(warning.line)}`;
     sites.set(key, (sites.get(key) ?? new Set<string>()).add(site));
   }
   for (const [key, where] of sites) {
