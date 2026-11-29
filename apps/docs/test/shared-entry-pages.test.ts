@@ -173,7 +173,11 @@ describe("the generated chart references", () => {
     expect(markdown).toContain(
       "Returns `FormattedText`. The visual and spoken label, with canonical spaces."
     );
-    expect(markdown).not.toContain("`formatChartValue`'s TypeScript type includes");
+    // A function's section ends where the next part's heading starts.
+    const start = markdown.indexOf("### formatChartValue · RSC: server");
+    const section = markdown.slice(start, markdown.indexOf("\n### ", start + 1));
+    expect(section).toContain("formatChartValue(value: number");
+    expect(section).not.toContain("TypeScript type includes");
   });
 
   it("renders the alias sentence and the owner links on the pages", async () => {

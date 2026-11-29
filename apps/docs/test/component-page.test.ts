@@ -121,10 +121,7 @@ describe("component page anatomy", () => {
     const count = artifact.parts.find((part) => part.name === "Button")?.forwardedCount;
     expect(count).toBeGreaterThan(0);
     expect(html).toMatch(
-      new RegExp(
-        `<code[^>]*>Button</code>(?:'|&#x27;)s TypeScript type includes ${String(count)} props without API rows\\.`,
-        "u"
-      )
+      new RegExp(`Its TypeScript type includes ${String(count)} props without API rows\\.`, "u")
     );
     expect(html).toContain("Base UI primitive props");
     expect(html).toContain('id="api-button-focusableWhenDisabled"');
