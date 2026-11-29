@@ -98,12 +98,12 @@ export class ServerConfig extends Context.Service<
  * either limit, and ends its requests in flight.
  *
  * A session keeps what its client sent at `initialize`, which `transport.ts` bounds at 4 KiB. On
- * Node 26, after a collection, a Codex handshake of 217 bytes holds about 3.3 KB of heap, and the
+ * Node 26, after a collection, a handshake the size of Codex's holds 2 to 3.3 KB of heap, and the
  * worst 4 KiB body measured, about 1,300 empty objects, holds about 87 KB. The default maximum of
- * 1,000 holds at most about 87 MB beside the server's own heap of about 52 MB, and about
- * 3.3 MB of real clients. One agent opens a session for each client it starts. The default idle
- * time, an hour, outlasts the pauses between one agent's tool calls, and a client whose session
- * ended starts another.
+ * 1,000 sessions then holds at most about 87 MB, and at most 3.3 MB for clients like Codex: 1,000
+ * full sessions at the bound grew the heap by 85.7 MB. One agent opens a session for each client it
+ * starts. The default idle time, an hour, outlasts the pauses between one agent's tool calls, and
+ * a client whose session ended starts another.
  */
 export type SessionLimits = {
   /** The idle time after which a session ends and its client gets 404. */
