@@ -24,7 +24,7 @@ needs the skill it measures in `apps/mcp/skills/<name>/SKILL.md`, its tasks in `
 that name as their `skill`, a rubric and planted apps for each trap task, and a `plan.json` that
 lists the trap tasks and names the skill's control task. The runner does not take a new skill's
 name yet: it accepts only the three retired names and asks for a control task for each of them
-(#1231).
+(#1239).
 
 Do these in order. Each step names the command and what it must show before the next one starts.
 
