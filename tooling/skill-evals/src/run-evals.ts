@@ -28,6 +28,7 @@ import { encodeJsonText } from "./json-text.ts";
 import { freezeFixtures, snapshotInputs } from "./pass.ts";
 import { armOrder } from "./plan.ts";
 import type { RunPlan } from "./plan.ts";
+import { checkCellInstalls } from "./preflight.ts";
 import { renderReport, runRecord } from "./report.ts";
 import type { RunProvenance } from "./report.ts";
 import { loadRubrics } from "./rubric.ts";
@@ -286,6 +287,13 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     environment,
     lockfilesOf(options.lockfilesFrom, frozenTasks)
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
+
+  // Every fixture installs as its cells will, and takes the agent's own add of Fuse, before any
+  // cell starts, so a minimum release age that refuses the pin stops the pass before it spends.
+  yield* Console.log("Installing each frozen fixture as a cell does, and adding Fuse as an agent does");
+  yield* checkCellInstalls(frozen.fixtures, environment, pinnedFuse).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
   const freeze: Freeze = {

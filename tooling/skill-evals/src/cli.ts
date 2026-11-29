@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import path from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
-import { importScores, packageReading } from "./reading.ts";
+import { importScores, packageReading, scanReading } from "./reading.ts";
 import { rescorePass } from "./rescore.ts";
 import { EvalsUnstartable, runEvals } from "./run-evals.ts";
 import { extendPlan, preflightCommand, runPlan } from "./run-plan.ts";
@@ -116,10 +116,18 @@ const evalFlags = {
   ),
   package: Flag.String("package").pipe(
     Flag.withDescription(
-      "Package these passes' trap cells, and the planted apps, for the blind reading into --out, under random ids, with the rubrics and the pinned docs. Repeat it for each pass. The key that maps the ids back is written beside --out, never inside it."
+      "Package these passes' trap cells, and the planted apps, for the blind reading into --out, under random ids, with the rubrics and the pinned docs. Repeat it for each pass; a rescore folder stands for the pass it scored. The key that maps the ids back is written beside --out, never inside it. Exits nonzero, naming each file and line, when an app names a marker of the arm, the model or the run."
     ),
     Flag.withMetavar("dir"),
     Flag.atLeast(0)
+  ),
+  scan: Flag.String("scan").pipe(
+    Flag.withDescription(
+      "Scan a reading's folder that --package wrote again for the markers its key lists, after a person removed a whole statement by hand. Exits nonzero and names each file and line on a hit."
+    ),
+    Flag.withMetavar("dir"),
+    Flag.optional,
+    Flag.map(Option.getOrUndefined)
   ),
   readBefore: Flag.String("read-before").pipe(
     Flag.withDescription(
@@ -159,6 +167,7 @@ const command = Command.make(
     rescore,
     extend,
     package: packaged,
+    scan,
     readBefore,
     plantedOnly,
     scores,
@@ -170,6 +179,7 @@ const command = Command.make(
     if (rescore !== undefined) return yield* rescorePass(rescore, repoRoot).pipe(Effect.asVoid);
     if (extend !== undefined)
       return yield* extendPlan(extend, options.tasks, options.concurrency, repoRoot).pipe(Effect.asVoid);
+    if (scan !== undefined) return yield* scanReading(scan);
     if (packaged.length > 0) {
       if (options.out === undefined)
         return yield* new EvalsUnstartable({ message: "--package needs --out <dir>." });

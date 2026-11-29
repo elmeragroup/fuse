@@ -216,22 +216,9 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         const fixture = settings.fixtures.get(task.fixture);
         if (fixture === undefined)
           return yield* new CellUnstartable({ message: `no frozen ${task.fixture}` });
-        yield* fs
-          .copy(fixture.directory, appDirectory)
-          .pipe(Effect.mapError(unstartable("copy the fixture")));
-        yield* fs
-          .copyFile(fixture.lockfile, path.join(appDirectory, "pnpm-lock.yaml"))
-          .pipe(Effect.mapError(unstartable("copy the lockfile")));
-        const install = yield* runCommand({
-          executable: "pnpm",
-          args: ["install", "--frozen-lockfile"],
-          cwd: appDirectory,
-          env: settings.environment,
-          timeout: INSTALL_TIMEOUT,
-        }).pipe(Effect.mapError(unstartable("pnpm install")));
-        if (!succeeded(install)) {
-          return yield* new CellUnstartable({ message: `pnpm install failed:\n${outputTail(install, 20)}` });
-        }
+        yield* installFixture(fixture, appDirectory, settings.environment).pipe(
+          Effect.mapError((cause) => new CellUnstartable({ message: cause.message }))
+        );
 
         // The baseline's server reads an empty skills folder, so it lists no skill and its
         // instructions name none.
@@ -398,6 +385,45 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
     Effect.mapError(recordFailed)
   );
   return result;
+});
+
+/** A frozen fixture did not install as a cell installs it. */
+export class FixtureUninstallable extends Schema.TaggedError<FixtureUninstallable>()("FixtureUninstallable", {
+  message: Schema.String,
+}) {}
+
+/**
+ * Installs a frozen fixture as every cell does before its agent starts: a copy of the fixture with
+ * the pass's lockfile, installed with `--frozen-lockfile`. The pass runs it once per fixture before
+ * its first cell, so a refusal stops the pass before anything is spent.
+ *
+ * @param fixture - The frozen fixture.
+ * @param appDirectory - The folder to install into, which must not exist.
+ * @param env - The environment the install starts with.
+ * @returns Nothing, or `FixtureUninstallable` with pnpm's output.
+ */
+export const installFixture = Effect.fn("cell.installFixture")(function* (
+  fixture: FrozenFixture,
+  appDirectory: string,
+  env: Environment
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (step: string) => (cause: { readonly message: string }) =>
+    new FixtureUninstallable({ message: `${step}: ${cause.message}` });
+  yield* fs.copy(fixture.directory, appDirectory).pipe(Effect.mapError(failed("copy the fixture")));
+  yield* fs
+    .copyFile(fixture.lockfile, path.join(appDirectory, "pnpm-lock.yaml"))
+    .pipe(Effect.mapError(failed("copy the lockfile")));
+  const install = yield* runCommand({
+    executable: "pnpm",
+    args: ["install", "--frozen-lockfile"],
+    cwd: appDirectory,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  }).pipe(Effect.mapError(failed("pnpm install")));
+  if (!succeeded(install))
+    return yield* new FixtureUninstallable({ message: `pnpm install failed:\n${outputTail(install, 20)}` });
 });
 
 /** Copies an app into the run's folder, without its installed packages. */

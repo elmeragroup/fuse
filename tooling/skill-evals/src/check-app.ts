@@ -164,7 +164,7 @@ export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, t
       : yield* Effect.forEach(
           linkedStylesheets(html),
           (href) =>
-            fs.readFileString(path.join(distDirectory, ...href.replace(/^\.?\//u, "").split("/"))).pipe(
+            fs.readFileString(builtFile(distDirectory, href, path)).pipe(
               Effect.map((text) => ({ href, text })),
               Effect.orElseSucceed(() => ({ href, text: "" }))
             ),
@@ -247,9 +247,7 @@ const bootstrapCheck = Effect.fn("checkApp.bootstrapCheck")(function* (
   const distDirectory = path.join(appDirectory, "dist");
   const scripts = new Map<string, string>();
   for (const src of html === undefined ? [] : scriptSources(html)) {
-    const text = yield* fs
-      .readFileString(path.join(distDirectory, ...src.replace(/^\.?\//u, "").split("/")))
-      .pipe(Effect.option);
+    const text = yield* fs.readFileString(builtFile(distDirectory, src, path)).pipe(Effect.option);
     if (Option.isSome(text)) scripts.set(src, text.value);
   }
   return checkBootstrapBeforeEntry(
@@ -258,6 +256,15 @@ const bootstrapCheck = Effect.fn("checkApp.bootstrapCheck")(function* (
     yield* bootstrapFunction(appDirectory, env)
   );
 });
+
+/**
+ * The file a URL in the built page names under `dist`: its pathname, without the query or the
+ * fragment, so `/theme-init.js?v=1` names `theme-init.js`.
+ */
+function builtFile(distDirectory: string, url: string, path: Path.Path): string {
+  const pathname = url.replace(/[?#].*$/su, "").replace(/^\.?\//u, "");
+  return path.join(distDirectory, ...pathname.split("/"));
+}
 
 /** The local `src` of every script element in the built page; a URL with a scheme is left out. */
 function scriptSources(html: string): readonly string[] {

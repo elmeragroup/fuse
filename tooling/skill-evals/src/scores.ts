@@ -1,11 +1,13 @@
 /**
  * The blind reading's arithmetic, over a reading's key and the reviewers' locked score files: what
- * each file must hold, the majority on each rule of each app, and the four reports #1189 asks for
- * before any verdict. Pure functions; the import command reads the files and prints the result.
+ * each file must hold, the majority on each rule of each app, and the five gates #1189 fixed before
+ * any reading. Pure functions; the import command reads the files and prints the result.
  */
 
 import * as Schema from "effect/Schema";
 
+import { armGuessTail, binomialTwoSided } from "./exact-test.ts";
+import type { GuessStratum } from "./exact-test.ts";
 import type { Arm } from "./task.ts";
 
 /** One app of a reading, as the key maps its random id. */
@@ -27,7 +29,7 @@ export const KeyEntry = Schema.Union([
     task: Schema.NonEmptyString,
     name: Schema.NonEmptyString,
     expect: Schema.Literals(["pass", "fail"]),
-    /** The rule a wrong app breaks, or `null` when its label names none yet. */
+    /** The rule a wrong app breaks, `null` for a correct one. */
     breaks: Schema.NullOr(Schema.NonEmptyString),
   }),
 ]);
@@ -38,6 +40,15 @@ export type KeyEntry = typeof KeyEntry.Type;
 /** The key `--package` writes outside the reading's folder. */
 export const ReadingKey = Schema.Struct({
   reading: Schema.NonEmptyString,
+  /**
+   * What `--package` was asked for: `planted-only` for a dry reading, which gives no verdict, and
+   * `cells-and-planted` for a reading of a run, which gives one even when no cell was eligible.
+   */
+  contents: Schema.Literals(["cells-and-planted", "planted-only"]),
+  /** The digest of the rubrics the reviewers score against, which every score file must name. */
+  rubrics: Schema.NonEmptyString,
+  /** The texts the packaging scan looks for, which `--scan` looks for again. */
+  markers: Schema.Array(Schema.NonEmptyString),
   /** The passes whose cells the reading holds. */
   passes: Schema.Array(Schema.NonEmptyString),
   /** Each trap task's rubric rule ids, in rubric order. */
@@ -52,7 +63,9 @@ export type ReadingKey = typeof ReadingKey.Type;
 export const ScoreFile = Schema.Struct({
   /** The reading's id, from the reading folder's `reading.json`. */
   reading: Schema.NonEmptyString,
-  /** Who scored, such as the model and the person who ran it. */
+  /** The rubrics' digest, from the reading folder's `reading.json`. */
+  rubrics: Schema.NonEmptyString,
+  /** Who scored, such as the model and the person who ran it. Each file of a reading names another. */
   reviewer: Schema.NonEmptyString,
   scores: Schema.Array(
     Schema.Struct({
@@ -72,6 +85,22 @@ export type ScoreFile = typeof ScoreFile.Type;
 
 /** A reviewer's file and the order it was named in, which decides its role. */
 type Scored = { readonly file: string; readonly scores: ScoreFile };
+
+/** Gate 1: the first two reviewers agree on at least this share of the rule scores they both gave. */
+export const AGREEMENT_FLOOR = 0.85;
+
+/**
+ * Gate 2: a two-sided exact binomial test of the with-skill count among the disagreements on the
+ * run's apps, against the with-skill share of their rule scores, below this p voids the reading.
+ * The test sums every count no more likely than the observed one, as R's `binom.test` does.
+ */
+export const ARM_CLUSTER_P = 0.05;
+
+/**
+ * Gate 3: a one-sided p below this for a reviewer's right arm guesses, against every way of dealing
+ * the packaged arm labels again within each task and model, voids the reading.
+ */
+export const ARM_LEAK_P = 0.05;
 
 const pairKey = (id: string, rule: string) => `${id}\n${rule}`;
 
@@ -106,9 +135,11 @@ function disputesOf(first: ScoreFile, second: ScoreFile): readonly string[] {
 }
 
 /**
- * Why a reading's score files cannot be imported: the first two files must each score every app
- * of the key on every rule of its task's rubric and guess every app's arm; each later file is a
- * tie-break and must score exactly the rules the first two disagree on.
+ * Why a reading's score files cannot be imported. Each file must name the reading's rubrics and a
+ * reviewer no other file names (gate 5), and score only apps the key holds, each on at least one
+ * rule. The first two files must each score every app of the key on every rule of its task's
+ * rubric and guess every app's arm; each later file is a tie-break and must score exactly the
+ * rules the first two disagree on.
  *
  * @param key - The reading's key.
  * @param files - The reading's score files, in the order the command line names them.
@@ -120,12 +151,28 @@ export function scoreFileProblems(key: ReadingKey, files: readonly Scored[]): re
   const ids = new Set(key.entries.map((entry) => entry.id));
   if (files.length < 2)
     problems.push(`reading ${key.reading} has ${String(files.length)} score file(s), and needs two`);
+  const reviewers = new Map<string, string>();
+  for (const scored of files) {
+    const earlier = reviewers.get(scored.scores.reviewer);
+    if (earlier !== undefined)
+      problems.push(
+        `${scored.file} and ${earlier} both come from the reviewer ${scored.scores.reviewer}, and each file needs another reviewer`
+      );
+    else reviewers.set(scored.scores.reviewer, scored.file);
+    if (scored.scores.rubrics !== key.rubrics)
+      problems.push(
+        `${scored.file} scores the rubrics ${scored.scores.rubrics}, and the reading packaged ${key.rubrics}`
+      );
+    for (const entry of scored.scores.scores) {
+      if (!ids.has(entry.id)) problems.push(`${scored.file} scores the unknown app ${entry.id}`);
+      if (Object.keys(entry.rules).length === 0)
+        problems.push(`${scored.file} scores ${entry.id} on no rule`);
+    }
+  }
   const [first, second, ...tiebreaks] = files;
   for (const scored of [first, second]) {
     if (scored === undefined) continue;
     const { pairs, guesses, repeated } = filePairs(scored.scores);
-    for (const entry of scored.scores.scores)
-      if (!ids.has(entry.id)) problems.push(`${scored.file} scores the unknown app ${entry.id}`);
     for (const pair of pairs.keys()) {
       const [id = "", rule = ""] = pair.split("\n");
       if (ids.has(id) && !expected.has(pair))
@@ -154,22 +201,6 @@ export function scoreFileProblems(key: ReadingKey, files: readonly Scored[]): re
   return problems;
 }
 
-/** The probability that a binomial count with `n` trials and chance `p` reaches at least `k`. */
-export function binomialAtLeast(k: number, n: number, p: number): number {
-  if (k <= 0) return 1;
-  if (k > n) return 0;
-  let term = (1 - p) ** n;
-  let tail = 0;
-  for (let i = 1; i <= n; i += 1) {
-    term *= ((n - i + 1) / i) * (p / (1 - p));
-    if (i >= k) tail += term;
-  }
-  return Math.min(1, tail);
-}
-
-/** The arm guesses above chance that void a reading: a one-sided binomial test below this p. */
-export const ARM_LEAK_P = 0.05;
-
 /** What one reading's scores give, before and after the key is opened. */
 export type ReadingResult = {
   readonly reading: string;
@@ -180,10 +211,12 @@ export type ReadingResult = {
     readonly id: string;
     readonly name: string;
     readonly expect: "pass" | "fail";
+    /** The rule a wrong app's label names, `null` for a correct app or a label that names none. */
+    readonly breaks: string | null;
     readonly scored: "pass" | "fail" | "unsettled";
     readonly correct: boolean;
   }>;
-  /** Each full reviewer's arm guesses on the cells. */
+  /** Each full reviewer's arm guesses on the cells, with the chance of as many right by gate 3. */
   readonly guesses: ReadonlyArray<{
     readonly reviewer: string;
     readonly right: number;
@@ -194,13 +227,19 @@ export type ReadingResult = {
   readonly agreement: { readonly agreed: number; readonly pairs: number; readonly kappa: number | undefined };
   /** The rules the two full reviewers disagreed on, by the arm of the cell, after the key is opened. */
   readonly disagreementsByArm: Readonly<Record<Arm | "planted", number>>;
+  /**
+   * Gate 2's test: the with-skill share of the rule scores on the run's apps, and the p of the
+   * with-skill count among their disagreements.
+   */
+  readonly armCluster: { readonly withSkillShare: number; readonly p: number };
   /** The rules still disputed: the first two disagree and no tie-break settles them. */
   readonly disputed: readonly string[];
 };
 
 /**
  * Scores one reading: the majority on every rule, then the planted apps, the arm guesses, the
- * agreement and the disputes. The files must have passed `scoreFileProblems`.
+ * agreement, the disagreements by arm and the disputes. The files must have passed
+ * `scoreFileProblems`.
  *
  * @param key - The reading's key.
  * @param files - The reading's score files, the two full ones first.
@@ -217,10 +256,14 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
   let firstPass = 0;
   let secondPass = 0;
   const disagreementsByArm = { "with-skill": 0, baseline: 0, planted: 0 };
+  const scoresByArm = { "with-skill": 0, baseline: 0, planted: 0 };
   const pairs = readingPairs(key);
   const entryOf = new Map(key.entries.map((entry) => [entry.id, entry]));
   for (const pair of pairs) {
     const [id = "", rule = ""] = pair.split("\n");
+    const entry = entryOf.get(id);
+    const arm = entry?.kind === "cell" ? entry.arm : "planted";
+    scoresByArm[arm] += 1;
     const a = first?.pairs.get(pair);
     const b = second?.pairs.get(pair);
     if (a === "pass") firstPass += 1;
@@ -229,8 +272,7 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
     if (a === b) {
       agreed += 1;
     } else {
-      const entry = entryOf.get(id);
-      disagreementsByArm[entry?.kind === "cell" ? entry.arm : "planted"] += 1;
+      disagreementsByArm[arm] += 1;
       const third = tiebreaks.map((file) => file.pairs.get(pair)).find((value) => value !== undefined);
       result = third;
       if (third === undefined) disputed.push(`${id} ${rule}`);
@@ -244,26 +286,54 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
     if (rules.includes("fail")) return "fail";
     return rules.includes(undefined) ? "unsettled" : "pass";
   };
+  // Gate 4: a wrong planted app counts only when the majority fails it on the rule its label names.
   const planted = key.entries.flatMap((entry) => {
     if (entry.kind !== "planted") return [];
     const scored = appResult(entry);
-    const brokenRule = entry.breaks === null ? undefined : majority.get(entry.id)?.get(entry.breaks);
     const correct =
       entry.expect === "pass"
         ? scored === "pass"
-        : entry.breaks === null
-          ? scored === "fail"
-          : brokenRule === "fail";
-    return [{ id: entry.id, name: entry.name, expect: entry.expect, scored, correct }];
+        : entry.breaks !== null && majority.get(entry.id)?.get(entry.breaks) === "fail";
+    return [{ id: entry.id, name: entry.name, expect: entry.expect, breaks: entry.breaks, scored, correct }];
   });
   const cells = key.entries.flatMap((entry) => (entry.kind === "cell" ? [entry] : []));
+  const strataOf = (guesses: ReadonlyMap<string, Arm>): readonly GuessStratum[] => {
+    const strata = new Map<string, { cells: number; withSkill: number; guessedWithSkill: number }>();
+    for (const entry of cells) {
+      const stratum = strata.get(`${entry.task}\n${entry.model}`) ?? {
+        cells: 0,
+        withSkill: 0,
+        guessedWithSkill: 0,
+      };
+      stratum.cells += 1;
+      if (entry.arm === "with-skill") stratum.withSkill += 1;
+      if (guesses.get(entry.id) === "with-skill") stratum.guessedWithSkill += 1;
+      strata.set(`${entry.task}\n${entry.model}`, stratum);
+    }
+    return [...strata.values()];
+  };
   const guesses = [first, second].flatMap((file) => {
     if (file === undefined) return [];
     const right = cells.filter((entry) => file.guesses.get(entry.id) === entry.arm).length;
     return [
-      { reviewer: file.reviewer, right, cells: cells.length, p: binomialAtLeast(right, cells.length, 0.5) },
+      {
+        reviewer: file.reviewer,
+        right,
+        cells: cells.length,
+        p: armGuessTail(strataOf(file.guesses), right),
+      },
     ];
   });
+  const cellScores = scoresByArm["with-skill"] + scoresByArm.baseline;
+  const withSkillShare = cellScores === 0 ? 0 : scoresByArm["with-skill"] / cellScores;
+  const armCluster = {
+    withSkillShare,
+    p: binomialTwoSided(
+      disagreementsByArm["with-skill"],
+      disagreementsByArm["with-skill"] + disagreementsByArm.baseline,
+      withSkillShare
+    ),
+  };
   // Cohen's kappa for two raters and two outcomes; `undefined` when chance agreement is certain.
   const n = pairs.length;
   const expectedAgreement =
@@ -279,31 +349,53 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
     guesses,
     agreement: { agreed, pairs: n, kappa },
     disagreementsByArm,
+    armCluster,
     disputed,
   };
 }
 
+const percent = (part: number, whole: number) =>
+  whole === 0 ? "–" : `${((100 * part) / whole).toFixed(1)}%`;
+
 /**
- * Why a reading does not count yet: a planted app scored against its label, arm guesses above
- * chance, or rules still disputed.
+ * Why a reading does not count yet: each of the gates 1 to 4 it fails, by number, and the rules
+ * still disputed. Gate 5 is `scoreFileProblems`'s, before any score is read.
  *
  * @param result - The reading's result.
  * @returns One line per reason, empty when the reading counts.
  */
 export function readingStops(result: ReadingResult): readonly string[] {
+  const { agreed, pairs } = result.agreement;
+  const byArm = result.disagreementsByArm;
+  const onCells = byArm["with-skill"] + byArm.baseline;
   return [
-    ...result.planted.flatMap((entry) =>
-      entry.correct
-        ? []
-        : [`the planted app ${entry.name} (${entry.id}) expects ${entry.expect} and scored ${entry.scored}`]
-    ),
+    ...(pairs > 0 && agreed / pairs < AGREEMENT_FLOOR
+      ? [
+          `gate 1, agreement: the first two reviewers agreed on ${String(agreed)} of ${String(pairs)} rule scores (${percent(agreed, pairs)}), below ${String(100 * AGREEMENT_FLOOR)}%, so the reading is void`,
+        ]
+      : []),
+    ...(result.armCluster.p < ARM_CLUSTER_P
+      ? [
+          `gate 2, disagreements by arm: ${String(byArm["with-skill"])} of the ${String(onCells)} disagreements on the run's apps fall on the with-skill arm, which holds ${percent(result.armCluster.withSkillShare, 1)} of their rule scores, two-sided exact binomial p = ${result.armCluster.p.toFixed(3)}, so the reading is void`,
+        ]
+      : []),
     ...result.guesses.flatMap((guess) =>
       guess.p < ARM_LEAK_P
         ? [
-            `${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against chance, so the arm leaked`,
+            `gate 3, arm guesses: ${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against the packaged arms dealt again within each task and model, so the arm leaked`,
           ]
         : []
     ),
+    ...result.planted.flatMap((entry) => {
+      if (entry.correct) return [];
+      if (entry.expect === "pass")
+        return [`gate 4, planted apps: ${entry.name} (${entry.id}) expects pass and scored ${entry.scored}`];
+      return [
+        entry.breaks === null
+          ? `gate 4, planted apps: ${entry.name} (${entry.id}) expects fail and its label names no rule it breaks`
+          : `gate 4, planted apps: ${entry.name} (${entry.id}) expects a fail on ${entry.breaks}, and the majority did not fail it there`,
+      ];
+    }),
     ...(result.disputed.length === 0
       ? []
       : [`${String(result.disputed.length)} rule(s) need a third reviewer: ${result.disputed.join(", ")}`]),
@@ -317,23 +409,24 @@ export function readingStops(result: ReadingResult): readonly string[] {
  * @returns Its lines.
  */
 export function renderReading(result: ReadingResult): readonly string[] {
-  const percent = (part: number, whole: number) =>
-    whole === 0 ? "–" : `${((100 * part) / whole).toFixed(1)}%`;
   const byArm = result.disagreementsByArm;
   return [
     `## Reading \`${result.reading}\``,
     "",
     "### Planted apps",
     "",
-    "| App | Expects | Scored | Right |",
-    "|---|---|---|---|",
+    "A wrong planted app counts as scored right only when the majority fails it on the rule its label names.",
+    "",
+    "| App | Expects | Breaks | Scored | Right |",
+    "|---|---|---|---|---|",
     ...result.planted.map(
-      (entry) => `| ${entry.name} | ${entry.expect} | ${entry.scored} | ${entry.correct ? "yes" : "**no**"} |`
+      (entry) =>
+        `| ${entry.name} | ${entry.expect} | ${entry.breaks ?? "–"} | ${entry.scored} | ${entry.correct ? "yes" : "**no**"} |`
     ),
     "",
     "### Arm guesses",
     "",
-    `A reviewer who guesses above chance with a one-sided binomial p below ${String(ARM_LEAK_P)} voids the reading.`,
+    `Chance is every way of dealing the packaged arm labels again within each task and model. A reviewer whose right guesses have a one-sided p below ${String(ARM_LEAK_P)} voids the reading.`,
     "",
     "| Reviewer | Right | Of | p against chance |",
     "|---|---|---|---|",
@@ -344,8 +437,8 @@ export function renderReading(result: ReadingResult): readonly string[] {
     "",
     "### Agreement",
     "",
-    `The first two reviewers agreed on ${String(result.agreement.agreed)} of ${String(result.agreement.pairs)} rules (${percent(result.agreement.agreed, result.agreement.pairs)}), Cohen's kappa ${result.agreement.kappa === undefined ? "–" : result.agreement.kappa.toFixed(2)}.`,
-    `Their disagreements fall on ${String(byArm["with-skill"])} with-skill cell rule(s), ${String(byArm.baseline)} baseline cell rule(s) and ${String(byArm.planted)} planted app rule(s).`,
+    `The first two reviewers agreed on ${String(result.agreement.agreed)} of ${String(result.agreement.pairs)} rules (${percent(result.agreement.agreed, result.agreement.pairs)}); below ${String(100 * AGREEMENT_FLOOR)}% voids the reading. Cohen's kappa ${result.agreement.kappa === undefined ? "–" : result.agreement.kappa.toFixed(2)}, printed and gating nothing.`,
+    `Their disagreements fall on ${String(byArm["with-skill"])} with-skill cell rule(s), ${String(byArm.baseline)} baseline cell rule(s) and ${String(byArm.planted)} planted app rule(s). On the run's apps, against a with-skill share of ${percent(result.armCluster.withSkillShare, 1)}, a two-sided exact binomial p of ${result.armCluster.p.toFixed(3)}; below ${String(ARM_CLUSTER_P)} voids the reading.`,
     "",
     "### Rules for a third reviewer",
     "",

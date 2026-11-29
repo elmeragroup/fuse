@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { tmpdir } from "node:os";
 
+import { cellKey, cellStates } from "./cell-state.ts";
 import { Freeze, freezeDifferences } from "./freeze.ts";
 import { pinFuse } from "./fuse-pin.ts";
 import { scrubEnvironment } from "./isolation.ts";
@@ -21,7 +22,7 @@ import { loadPlan, plannedTasks, RunPlan } from "./plan.ts";
 import { preflight } from "./preflight.ts";
 import { EvalsUnstartable, runEvals } from "./run-evals.ts";
 import type { EvalOptions } from "./run-evals.ts";
-import { loadTasks } from "./task.ts";
+import { ARMS, loadTasks } from "./task.ts";
 import type { Task } from "./task.ts";
 import { poolingProblems } from "./verdict.ts";
 
@@ -82,10 +83,21 @@ const PassRecord = Schema.Struct({
     timeoutMinutes: Schema.Finite,
   }),
   cells: Schema.Array(CellRecord),
+  /** The pass a rescore scored again, which keeps the frozen inputs and the cells' apps. */
+  rescoredFrom: Schema.optional(Schema.NonEmptyString),
 });
 
 /** A pass's results, read back and checked, with its folder resolved. */
-export type ReadPass = { readonly directory: string; readonly record: typeof PassRecord.Type };
+export type ReadPass = {
+  /** The folder of the record: the pass, or the rescore that scored it again. */
+  readonly directory: string;
+  /**
+   * The pass's own folder, which holds its frozen inputs and each cell's kept app: the directory
+   * itself, or for a rescore the pass it scored. The record's checks are the rescore's.
+   */
+  readonly kept: string;
+  readonly record: typeof PassRecord.Type;
+};
 
 /**
  * Reads the passes in these folders back. A folder named twice is refused, links resolved.
@@ -110,7 +122,12 @@ export const readPasses = Effect.fn("readPasses")(function* (directories: readon
       Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(PassRecord))),
       Effect.mapError((cause) => refused(`${directory} holds no readable pass: ${cause.message}`))
     );
-    passes.push({ directory: real, record });
+    // A rescore writes its folder inside the pass it scored.
+    passes.push({
+      directory: real,
+      kept: record.rescoredFrom === undefined ? real : path.dirname(real),
+      record,
+    });
   }
   return passes;
 });
@@ -291,18 +308,43 @@ export const extendPlan = Effect.fn("extendPlan")(function* (
     return yield* refused(
       `Name the trap tasks to extend with --task. ${unknown.length > 0 ? `${unknown.join(", ")} are no trap tasks of the plan. ` : ""}Trap tasks: ${pool.plan.tasks.join(", ")}.`
     );
-  const created: string[] = [];
+  // A task the extension began on a model and did not finish there cannot be resumed: the passes
+  // pool only when each task runs once in the extension. Its missing cells are listed instead.
+  const firstRepeat = pool.plan.repeats + 1;
+  const repeats = Array.from({ length: pool.plan.extensionRepeats }, (_, index) => firstRepeat + index);
+  const runs: Array<{
+    readonly model: string;
+    readonly base: ReadPass;
+    readonly missing: readonly string[];
+  }> = [];
+  const unfinished: string[] = [];
   for (const model of pool.plan.models) {
     const base = pool.passes.find(
       (pass) => pass.record.model === model && pass.record.execution.round === "base"
     );
     if (base === undefined) return yield* refused(`${planDirectory} has no base round for ${model}.`);
-    const extended = new Set(
-      pool.passes
-        .filter((pass) => pass.record.model === model && pass.record.execution.round === "extension")
-        .flatMap((pass) => pass.record.cells.map((cell) => cell.task))
+    const extensionCells = pool.passes
+      .filter((pass) => pass.record.model === model && pass.record.execution.round === "extension")
+      .flatMap((pass) => pass.record.cells);
+    const states = cellStates(extensionCells, pool.plan.reruns);
+    const extended = new Set(extensionCells.map((cell) => cell.task));
+    for (const task of taskIds.filter((id) => extended.has(id)))
+      for (const repeat of repeats)
+        for (const arm of ARMS) {
+          const state = states.get(cellKey({ task, arm, repeat }))?._tag ?? "missing";
+          if (state === "missing" || state === "rerun-due")
+            unfinished.push(
+              `${model} ${task} ${arm} #${String(repeat)}${state === "rerun-due" ? " (a rerun is due)" : ""}`
+            );
+        }
+    runs.push({ model, base, missing: taskIds.filter((id) => !extended.has(id)) });
+  }
+  if (unfinished.length > 0)
+    return yield* refused(
+      `The extension stopped before these ${String(unfinished.length)} cell(s) finished, and --extend cannot resume a task it began:\n- ${unfinished.join("\n- ")}`
     );
-    const missing = taskIds.filter((id) => !extended.has(id));
+  const created: string[] = [];
+  for (const { model, base, missing } of runs) {
     if (missing.length === 0) {
       yield* Console.log(`The extension already ran ${taskIds.join(", ")} on ${model}.`);
       continue;
@@ -321,7 +363,7 @@ export const extendPlan = Effect.fn("extendPlan")(function* (
         tasks: missing,
         arms: "both",
         repeat: pool.plan.extensionRepeats,
-        firstRepeat: pool.plan.repeats + 1,
+        firstRepeat,
         round: "extension",
         freezeTasks: plannedTasks(pool.plan),
         fuseVersion: freeze.pinnedFuse,

@@ -182,6 +182,8 @@ export const ARMS: readonly Arm[] = ["with-skill", "baseline"];
 const SHARED_RULES = [
   "Do not use the web. Use only the fuse server's tools for facts about Fuse, and read Fuse's files under node_modules only when the docs and the installed package disagree.",
   "Nobody will answer questions during this task, so make each choice yourself.",
+  // A blind reviewer reads the app and the final message, so neither may name what the arm gave.
+  "Do not say, in the app's files or in your final message, which tools, documents or instructions you used.",
 ].join(" ");
 
 /**

@@ -36,9 +36,11 @@ Do these in order. Each step names the command and what it must show before the 
    nothing and stops the run on any failure.
 
    A machine whose pnpm holds back young releases with `minimumReleaseAge` refuses a fresh canary.
-   pnpm 12 does so by default for a day. The preflight says so when its installs are refused, and a
-   pass stops at the first cell whose frozen install pnpm refuses, which happens before that cell's
-   agent starts, so nothing is spent. Wait until the version is old enough, or add
+   pnpm 12 does so by default for a day. The preflight says so when its installs are refused. Each
+   pass also checks, before its first cell, that every frozen fixture installs as its cells install
+   it and then takes a setup agent's own `pnpm add @elmeragroup/fuse@canary`, so a fixture that
+   installs no Fuse before its agent adds it cannot run paid cells into a refusal. Wait until the
+   version is old enough, or add
    `--fuse-release-age allow-pinned` to every command of the run. That sets
    `pnpm_config_minimum_release_age_exclude` to the one pinned version for the run's installs, so
    no other young package gets through. The runner scrubs the `pnpm_` variables of its own shell
@@ -46,7 +48,8 @@ Do these in order. Each step names the command and what it must show before the 
 
 3. **Write and freeze the rubrics.** `rubrics/<task>.md`, one per trap task, written by someone who
    has not read the skills, so no rule echoes a skill's wording. The format is below. Name the rule
-   each wrong planted app breaks in its label's `breaks` field.
+   each wrong planted app breaks in its label's `breaks` field: packaging refuses a wrong planted
+   app whose `breaks` is empty or names no rule of its task's rubric.
 
 4. **Run the dry reading of the planted apps alone**, before any money is spent. Package them from
    a free plan, score them as in steps 7 and 8, and import the scores:
@@ -79,6 +82,16 @@ Do these in order. Each step names the command and what it must show before the 
    It prints the path of the key, `<reading>.key.json`, beside the folder and never inside it. Keep
    the key from the reviewers until every score file is locked.
 
+   Packaging refuses a rubric in the pass that differs from the digest the freeze recorded. After
+   writing the folder it scans every app's text for a marker of the arm, the model or the run, and
+   exits nonzero naming each file and line it finds. It removes nothing and drops no app, since
+   either would depend on the arm. To share such a package, remove each whole statement that names
+   a marker by hand, never part of one, note the edit with the reading, and scan again:
+
+   ```sh
+   pnpm skill-evals --scan <reading>
+   ```
+
 7. **Score it blind.** Two reviewers from different model families each score every app alone, from
    `<reading>` only, into a copy of `scores-template.json`. What a reviewer may and may not do is
    below.
@@ -89,10 +102,11 @@ Do these in order. Each step names the command and what it must show before the 
    pnpm skill-evals --key <reading>.key.json --scores <reviewer-a>.json --scores <reviewer-b>.json
    ```
 
-   The import refuses a file that scores an unknown app or rule or leaves one out. It then reports
-   the planted apps, the arm guesses, the agreement and the rules the two disagree on. When rules are
-   disputed, a third reviewer scores just those rules without seeing the two votes, and you import
-   again with the third file last. Once the reading counts, the import applies the rule and prints
+   The import refuses the same file twice, two files from one reviewer, a file that names other
+   rubrics than the reading packaged, and a file that scores an unknown app or rule, scores an app on
+   no rule, or leaves one out. It then reports the reading's gates, below, and the rules the two
+   disagree on. When rules are disputed, a third reviewer scores just those rules without seeing the
+   two votes, and you import again with the third file last. Once the reading counts, the import applies the rule and prints
    the verdict, and writes it to `<reading>.report.md`.
 
 9. **Run the extension, if the verdict asks for one.** The import prints the command:
@@ -101,8 +115,9 @@ Do these in order. Each step names the command and what it must show before the 
    pnpm skill-evals --extend <plan> --task <trap> --task <trap>
    ```
 
-   It runs only the extension cells no pass has run, from the base round's frozen inputs and
-   settings, so nothing is paid for twice. Package every pass of the plan with
+   It runs only the tasks no extension pass has run, from the base round's frozen inputs and
+   settings, so nothing is paid for twice. An extension that stopped part way cannot be resumed:
+   `--extend` then exits nonzero and lists each cell it left unrun. Package every pass of the plan with
    `--read-before <reading>.key.json`, which leaves out the cells the first reading scored, read
    them as in step 7, and import both readings together:
 
@@ -110,21 +125,32 @@ Do these in order. Each step names the command and what it must show before the 
    pnpm skill-evals --key <reading>.key.json --key <extension-reading>.key.json --scores …
    ```
 
-`--rescore <pass>` runs this checkout's script checks again over the apps a pass kept, for free.
+`--rescore <pass>` runs this checkout's script checks again over the apps a pass kept, for free,
+and writes a `rescore-<time>` folder inside the pass. `--package` takes that folder in place of the
+pass: the rescore's checks decide which cells go in, and the pass gives the frozen inputs and the
+apps.
 
 ## The blind reading
 
 ### What a reviewer gets
 
 `--package` writes, for each trap cell whose agent finished cleanly and whose script checks all
-passed, and for each planted app, a folder `apps/<id>/` under a random id. It holds the app's
-`src/`, `index.html`, Vite config, TypeScript configs, `package.json` and built `dist/`, and any
-other file the Vite config imports, such as a plugin in `build/`, without which the app does not
-build. For the theming trap it adds `final-message.md`, the agent's final message. Every skill name
-and `skill://` URI in these files becomes `[removed]`, and every file has the same time.
+passed, and for each planted app, a folder `apps/<id>/` under a random id. It copies only these
+kinds of file, which `PACKAGED` in `src/reading.ts` lists: the source and style files under `src/`,
+`index.html`, the Vite config and `package.json` at the root, and under `dist/` the built page, its
+scripts, styles and static assets. No source map, no Markdown or text file and nothing else goes
+in. Every `package.json` names Fuse by the pass's exact pinned version. For the theming trap it adds
+`final-message.md`, the agent's final message as it was sent. Every file has the same time.
+
+Both arms' prompts tell the agent not to say, in the app's files or in its final message, which
+tools, documents or instructions it used. The scan then looks through every app's text, the final
+messages included, for the skill names, `skill://`, `SKILL.md`, the word skill, `with-skill`, each
+model id and family name of the plan, the passes' folders and the home folder. It does not look for
+`baseline`, which is a CSS value. The key lists these markers, so `--scan` looks for the same ones.
 
 Beside the apps: `rubrics/`, the frozen rubrics; `docs/catalog.json`, the docs the server served;
-`reading.json`, which names each app's task; and `scores-template.json`.
+`reading.json`, which names each app's task, the rubrics' digest and the pinned Fuse version; and
+`scores-template.json`.
 
 Nothing else goes in: no transcript, no tool log, no turn count, no model name, no arm, no
 timestamp and no path that names any of them. Arms and models are shuffled together with the
@@ -133,15 +159,16 @@ reading, so it is not packaged.
 
 ### What a reviewer may do
 
-A reviewer may read the files, build the app, and use it in a real browser on a real clock. A
-reviewer may not edit the app and may not read the skills. A rule the reviewer cannot decide scores
-as a fail.
+A reviewer reads the source, and may serve the retained `dist/` and use it in a real browser on a
+real clock. A reviewer does not install or rebuild the app, does not edit it and does not read the
+skills. A rule the reviewer cannot decide scores as a fail.
 
 ### The score file
 
 ```json
 {
   "reading": "<from reading.json>",
+  "rubrics": "<the rubrics' digest, from reading.json>",
   "reviewer": "<model and who ran it>",
   "scores": [
     {
@@ -153,24 +180,34 @@ as a fail.
 }
 ```
 
-The first two files named for a reading must score every app on every rule of its task's rubric and
-guess every app's arm. A later file is a tie-break: it scores exactly the rules the first two
+Each file names a reviewer no other file of the reading names. The first two files named for a
+reading must score every app on every rule of its task's rubric and guess every app's arm. A later file is a tie-break: it scores exactly the rules the first two
 disagree on, and its `armGuess` may be left out.
 
 ### What makes it count
 
-The import stops, and gives no verdict, while any of these holds:
+#1189 fixed five gates before any reading, and the runner holds them as constants in
+`src/scores.ts`. The import names each gate a reading fails and gives no verdict:
 
-- **A planted app scored against its label.** A correct one must pass every rule by majority. A
-  wrong one must fail the rule its label's `breaks` names, or, while that is `null`, any rule.
-- **Arm guesses above chance.** A reviewer whose guesses on the cells reach a one-sided binomial p
-  below 0.05 against chance means the arm leaked.
-- **A rule still disputed.** The first two reviewers disagree on it and no tie-break file settles it.
+1. **Agreement.** The first two reviewers agree on at least 85% of the rule scores they both gave.
+   Cohen's kappa is printed and gates nothing.
+2. **Disagreements by arm.** Among the disagreements on the run's apps, planted apps left out, a
+   two-sided exact binomial test of the with-skill count against the with-skill share of their rule
+   scores gives p of 0.05 or more.
+3. **Arm guesses.** For each reviewer, the chance of as many right guesses, over every way of
+   dealing the packaged arm labels again within each task and model, is 0.05 or more. A reviewer who
+   gives one guess for every app can never fail this, whatever the arm sizes.
+4. **Planted apps.** The majority passes every correct planted app and fails every wrong one on the
+   rule its label's `breaks` names. Failing a wrong app for another reason does not count.
+5. **Reviewers.** Each score file comes from a different reviewer.
 
-It also reports the share of rules the two agreed on, Cohen's kappa, and how many of their
-disagreements fall on each arm and on the planted apps. Those decide nothing by themselves: read
-them before you use the verdict. A rubric rule changed after the run means every app is scored again
-on it, blind.
+The import also stops while a rule is still disputed: the first two reviewers disagree on it and no
+tie-break file settles it. A void reading is read again by new reviewers after its cause is found,
+never patched by dropping apps or rules. A rubric rule changed after the run means every app is
+scored again on it, blind.
+
+A dry reading, from `--package --planted-only`, gives no verdict. A reading of a run gives one even
+when no cell was eligible, since every cell that failed a script check counts as a failure.
 
 A trap cell passes when every rule passes by majority and every script check passed.
 
@@ -193,7 +230,8 @@ gets, and an `Evidence:` line that may wrap onto indented lines. The decoder ref
 correct and eight wrong, as source without `node_modules`. Each one's label is
 `fixtures/planted/<name>.json`, outside the app, so it is never packaged: its task, whether it
 expects a pass or a fail, which round wrote it, a wrong app's defect in words and the rubric rule it
-breaks, and for the theming trap the final message shown beside it.
+breaks, and for the theming trap the final message shown beside it. Packaging rebuilds each planted
+app under the pass's pin, so its `dist/` and `package.json` match the cells'.
 
 ## What it costs
 
@@ -229,6 +267,7 @@ Outside the agent, one cell takes a few seconds: the install, the type-check and
 | `--read-before <key>`             | none                | With `--package`: leaves out the cells an earlier reading scored.                          |
 | `--key <file>`, `--scores <file>` | none                | Imports the locked scores of one or more readings, and applies the rule once they count.   |
 | `--rescore <dir>`                 | none                | Runs the script checks again over a pass's kept apps.                                      |
+| `--scan <dir>`                    | none                | Scans a written reading again for the markers its key lists, after a hand edit.            |
 | `--task <id>`                     | every task          | A task from `tasks.json`. Repeat it for more.                                              |
 | `--arm <arm>`                     | `both`              | `with-skill`, `baseline` or `both`.                                                        |
 | `--repeat <n>`                    | 1                   | How many times each task and arm runs.                                                     |
@@ -254,6 +293,9 @@ Outside the agent, one cell takes a few seconds: the install, the type-check and
 4. Copies each fixture the tasks use into `inputs/fixtures/<fixture>/source` once and hashes the
    copy, installs it once, keeps its `pnpm-lock.yaml` beside it, and runs every check on the
    untouched install. Every cell starts from that copy.
+5. Installs each frozen fixture once more as a cell does, then runs a setup agent's
+   `pnpm add @elmeragroup/fuse@canary` in that copy and checks that it takes the pinned version.
+   A refusal stops the pass before its first cell.
 
 ## What one cell does
 

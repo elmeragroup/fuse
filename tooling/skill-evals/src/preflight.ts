@@ -17,14 +17,15 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { TEMPORARY_PREFIX } from "./cell.ts";
+import { installFixture, TEMPORARY_PREFIX } from "./cell.ts";
+import type { FrozenFixture } from "./cell.ts";
 import { checkApp } from "./check-app.ts";
 import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
 import type { Environment } from "./isolation.ts";
 import { loadPlanted } from "./planted.ts";
 import type { PlantedApp } from "./planted.ts";
-import type { Task } from "./task.ts";
+import type { FixtureName, Task } from "./task.ts";
 
 /** The pin does not hold, or a planted app fails against the pinned Fuse. */
 export class PreflightFailed extends Schema.TaggedError<PreflightFailed>()("PreflightFailed", {
@@ -130,6 +131,64 @@ export const checkPin = Effect.fn("preflight.checkPin")(function* (
       `A frozen install of a fixture's lockfile installed ${reinstalled}, and the run pins ${version}`
     );
 }, Effect.scoped);
+
+/** The command a setup agent runs, which the Fuse server's docs give it. */
+const AGENT_ADD = ["add", "@elmeragroup/fuse@canary"] as const;
+
+/**
+ * Installs each frozen fixture as a cell does, through the cell's own install, and then adds Fuse
+ * in that copy as a setup agent does, before the pass starts any cell. A fixture that installs no
+ * Fuse still meets the machine's minimum release age when its agent adds it, so every fixture is
+ * checked both ways.
+ *
+ * @param fixtures - The pass's frozen fixtures.
+ * @param env - The environment every cell starts with, with the pin.
+ * @param version - The pinned version, which the add must install.
+ * @returns Nothing, or `PreflightFailed` naming the fixture and saying when the minimum release
+ *   age refused the version.
+ */
+export const checkCellInstalls = Effect.fn("preflight.checkCellInstalls")(function* (
+  fixtures: ReadonlyMap<FixtureName, FrozenFixture>,
+  env: Environment,
+  version: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (message: string) => new PreflightFailed({ message });
+  for (const [name, fixture] of fixtures) {
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: `${TEMPORARY_PREFIX}install-` });
+        const app = path.join(root, "app");
+        const installed = yield* installFixture(fixture, app, env).pipe(Effect.result);
+        if (installed._tag === "Failure")
+          return yield* failed(
+            AGE_REFUSALS.some((code) => installed.failure.message.includes(code))
+              ? ageMessage(version)
+              : `The ${name} fixture does not install as a cell installs it: ${installed.failure.message}`
+          );
+        const add = yield* runCommand({
+          executable: "pnpm",
+          args: AGENT_ADD,
+          cwd: app,
+          env,
+          timeout: INSTALL_TIMEOUT,
+        });
+        if (!succeeded(add))
+          return yield* failed(
+            refusedByAge(add)
+              ? ageMessage(version)
+              : `pnpm ${AGENT_ADD.join(" ")} in the installed ${name} fixture failed:\n${outputTail(add, 12)}`
+          );
+        const added = yield* installedVersion(app);
+        if (added !== version)
+          return yield* failed(
+            `pnpm ${AGENT_ADD.join(" ")} in the installed ${name} fixture installed ${added}, and the run pins ${version}`
+          );
+      })
+    );
+  }
+});
 
 /** What the preflight found for one planted app. */
 export type PlantedCheck = {
