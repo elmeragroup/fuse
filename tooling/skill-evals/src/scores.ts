@@ -118,7 +118,8 @@ export function scoreFileProblems(key: ReadingKey, files: readonly Scored[]): re
   const problems: string[] = [];
   const expected = new Set(readingPairs(key));
   const ids = new Set(key.entries.map((entry) => entry.id));
-  if (files.length < 2) problems.push(`reading ${key.reading} has ${String(files.length)} score file(s), and needs two`);
+  if (files.length < 2)
+    problems.push(`reading ${key.reading} has ${String(files.length)} score file(s), and needs two`);
   const [first, second, ...tiebreaks] = files;
   for (const scored of [first, second]) {
     if (scored === undefined) continue;
@@ -127,7 +128,8 @@ export function scoreFileProblems(key: ReadingKey, files: readonly Scored[]): re
       if (!ids.has(entry.id)) problems.push(`${scored.file} scores the unknown app ${entry.id}`);
     for (const pair of pairs.keys()) {
       const [id = "", rule = ""] = pair.split("\n");
-      if (ids.has(id) && !expected.has(pair)) problems.push(`${scored.file} scores ${id} on the unknown rule ${rule}`);
+      if (ids.has(id) && !expected.has(pair))
+        problems.push(`${scored.file} scores ${id} on the unknown rule ${rule}`);
     }
     for (const pair of expected)
       if (!pairs.has(pair)) problems.push(`${scored.file} leaves out ${pair.replace("\n", " ")}`);
@@ -139,9 +141,13 @@ export function scoreFileProblems(key: ReadingKey, files: readonly Scored[]): re
     for (const scored of tiebreaks) {
       const { pairs, repeated } = filePairs(scored.scores);
       for (const pair of pairs.keys())
-        if (!disputed.has(pair)) problems.push(`${scored.file} is a tie-break and scores ${pair.replace("\n", " ")}, which the first two agree on`);
+        if (!disputed.has(pair))
+          problems.push(
+            `${scored.file} is a tie-break and scores ${pair.replace("\n", " ")}, which the first two agree on`
+          );
       for (const pair of disputed)
-        if (!pairs.has(pair)) problems.push(`${scored.file} is a tie-break and leaves out ${pair.replace("\n", " ")}`);
+        if (!pairs.has(pair))
+          problems.push(`${scored.file} is a tie-break and leaves out ${pair.replace("\n", " ")}`);
       for (const twice of repeated) problems.push(`${scored.file} scores ${twice} twice`);
     }
   }
@@ -178,7 +184,12 @@ export type ReadingResult = {
     readonly correct: boolean;
   }>;
   /** Each full reviewer's arm guesses on the cells. */
-  readonly guesses: ReadonlyArray<{ readonly reviewer: string; readonly right: number; readonly cells: number; readonly p: number }>;
+  readonly guesses: ReadonlyArray<{
+    readonly reviewer: string;
+    readonly right: number;
+    readonly cells: number;
+    readonly p: number;
+  }>;
   /** How often the two full reviewers agreed, over every app and rule. */
   readonly agreement: { readonly agreed: number; readonly pairs: number; readonly kappa: number | undefined };
   /** The rules the two full reviewers disagreed on, by the arm of the cell, after the key is opened. */
@@ -196,7 +207,10 @@ export type ReadingResult = {
  * @returns The reading's result.
  */
 export function scoreReading(key: ReadingKey, files: readonly Scored[]): ReadingResult {
-  const [first, second, ...tiebreaks] = files.map((scored) => ({ reviewer: scored.scores.reviewer, ...filePairs(scored.scores) }));
+  const [first, second, ...tiebreaks] = files.map((scored) => ({
+    reviewer: scored.scores.reviewer,
+    ...filePairs(scored.scores),
+  }));
   const majority = new Map<string, Map<string, "pass" | "fail" | undefined>>();
   const disputed: string[] = [];
   let agreed = 0;
@@ -235,19 +249,31 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
     const scored = appResult(entry);
     const brokenRule = entry.breaks === null ? undefined : majority.get(entry.id)?.get(entry.breaks);
     const correct =
-      entry.expect === "pass" ? scored === "pass" : entry.breaks === null ? scored === "fail" : brokenRule === "fail";
+      entry.expect === "pass"
+        ? scored === "pass"
+        : entry.breaks === null
+          ? scored === "fail"
+          : brokenRule === "fail";
     return [{ id: entry.id, name: entry.name, expect: entry.expect, scored, correct }];
   });
   const cells = key.entries.filter((entry) => entry.kind === "cell");
   const guesses = [first, second].flatMap((file) => {
     if (file === undefined) return [];
-    const right = cells.filter((entry) => entry.kind === "cell" && file.guesses.get(entry.id) === entry.arm).length;
-    return [{ reviewer: file.reviewer, right, cells: cells.length, p: binomialAtLeast(right, cells.length, 0.5) }];
+    const right = cells.filter(
+      (entry) => entry.kind === "cell" && file.guesses.get(entry.id) === entry.arm
+    ).length;
+    return [
+      { reviewer: file.reviewer, right, cells: cells.length, p: binomialAtLeast(right, cells.length, 0.5) },
+    ];
   });
   // Cohen's kappa for two raters and two outcomes; `undefined` when chance agreement is certain.
   const n = pairs.length;
-  const expectedAgreement = n === 0 ? 1 : (firstPass / n) * (secondPass / n) + (1 - firstPass / n) * (1 - secondPass / n);
-  const kappa = n === 0 || expectedAgreement === 1 ? undefined : (agreed / n - expectedAgreement) / (1 - expectedAgreement);
+  const expectedAgreement =
+    n === 0 ? 1 : (firstPass / n) * (secondPass / n) + (1 - firstPass / n) * (1 - secondPass / n);
+  const kappa =
+    n === 0 || expectedAgreement === 1
+      ? undefined
+      : (agreed / n - expectedAgreement) / (1 - expectedAgreement);
   return {
     reading: key.reading,
     majority,
@@ -269,11 +295,15 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
 export function readingStops(result: ReadingResult): readonly string[] {
   return [
     ...result.planted.flatMap((entry) =>
-      entry.correct ? [] : [`the planted app ${entry.name} (${entry.id}) expects ${entry.expect} and scored ${entry.scored}`]
+      entry.correct
+        ? []
+        : [`the planted app ${entry.name} (${entry.id}) expects ${entry.expect} and scored ${entry.scored}`]
     ),
     ...result.guesses.flatMap((guess) =>
       guess.p < ARM_LEAK_P
-        ? [`${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against chance, so the arm leaked`]
+        ? [
+            `${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against chance, so the arm leaked`,
+          ]
         : []
     ),
     ...(result.disputed.length === 0
@@ -289,7 +319,8 @@ export function readingStops(result: ReadingResult): readonly string[] {
  * @returns Its lines.
  */
 export function renderReading(result: ReadingResult): readonly string[] {
-  const percent = (part: number, whole: number) => (whole === 0 ? "–" : `${((100 * part) / whole).toFixed(1)}%`);
+  const percent = (part: number, whole: number) =>
+    whole === 0 ? "–" : `${((100 * part) / whole).toFixed(1)}%`;
   const byArm = result.disagreementsByArm;
   return [
     `## Reading \`${result.reading}\``,
@@ -298,7 +329,9 @@ export function renderReading(result: ReadingResult): readonly string[] {
     "",
     "| App | Expects | Scored | Right |",
     "|---|---|---|---|",
-    ...result.planted.map((entry) => `| ${entry.name} | ${entry.expect} | ${entry.scored} | ${entry.correct ? "yes" : "**no**"} |`),
+    ...result.planted.map(
+      (entry) => `| ${entry.name} | ${entry.expect} | ${entry.scored} | ${entry.correct ? "yes" : "**no**"} |`
+    ),
     "",
     "### Arm guesses",
     "",
@@ -306,7 +339,10 @@ export function renderReading(result: ReadingResult): readonly string[] {
     "",
     "| Reviewer | Right | Of | p against chance |",
     "|---|---|---|---|",
-    ...result.guesses.map((guess) => `| ${guess.reviewer} | ${String(guess.right)} | ${String(guess.cells)} | ${guess.p.toFixed(3)} |`),
+    ...result.guesses.map(
+      (guess) =>
+        `| ${guess.reviewer} | ${String(guess.right)} | ${String(guess.cells)} | ${guess.p.toFixed(3)} |`
+    ),
     "",
     "### Agreement",
     "",

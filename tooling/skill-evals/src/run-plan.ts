@@ -45,8 +45,13 @@ const CellRecord = Schema.Struct({
     _tag: Schema.Literals(["not-started", "unfinished", "set-apart", "counted"]),
     stop: Schema.optional(Schema.Literals(["budget", "timeout", "error"])),
   }),
-  scoring: Schema.Struct({ _tag: Schema.Literals(["scored", "unscored"]), reason: Schema.optional(Schema.String) }),
-  checks: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, passed: Schema.Boolean, detail: Schema.String })),
+  scoring: Schema.Struct({
+    _tag: Schema.Literals(["scored", "unscored"]),
+    reason: Schema.optional(Schema.String),
+  }),
+  checks: Schema.Array(
+    Schema.Struct({ id: Schema.String, name: Schema.String, passed: Schema.Boolean, detail: Schema.String })
+  ),
   fuseVersion: Schema.optional(Schema.String),
   agent: Schema.optional(
     Schema.Struct({
@@ -144,7 +149,8 @@ export const poolPasses = Effect.fn("poolPasses")(function* (passes: readonly Re
       passes.map(({ record }) => record)
     ),
   ];
-  if (problems.length > 0) return yield* refused(`These passes do not pool for the plan:\n- ${problems.join("\n- ")}`);
+  if (problems.length > 0)
+    return yield* refused(`These passes do not pool for the plan:\n- ${problems.join("\n- ")}`);
   const tasks = yield* loadTasks(path.join(first.directory, "inputs/tasks.json")).pipe(
     Effect.mapError((cause) => refused(cause.message))
   );
@@ -152,7 +158,8 @@ export const poolPasses = Effect.fn("poolPasses")(function* (passes: readonly Re
 });
 
 /** The plan's trap tasks, which the preflight and packaging read. */
-const trapTasks = (plan: RunPlan, tasks: readonly Task[]) => tasks.filter((task) => plan.tasks.includes(task.id));
+const trapTasks = (plan: RunPlan, tasks: readonly Task[]) =>
+  tasks.filter((task) => plan.tasks.includes(task.id));
 
 /**
  * Runs the plan's base round: the preflight, then every trap and control task, both arms, on each
@@ -168,7 +175,8 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+  const unstartable = (cause: { readonly message: string }) =>
+    new EvalsUnstartable({ message: cause.message });
   const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
   const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
   const startedAt = DateTime.formatIso(yield* DateTime.now).replace(/[:.]/gu, "-");
@@ -218,7 +226,8 @@ const runPreflight = Effect.fn("runPlan.preflight")(function* (
   options: Pick<PlanOptions, "fuseVersion" | "fuseReleaseAge">,
   repoRoot: string
 ) {
-  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+  const unstartable = (cause: { readonly message: string }) =>
+    new EvalsUnstartable({ message: cause.message });
   const scrubbed = scrubEnvironment(process.env, [repoRoot]);
   return yield* Effect.scoped(
     pinFuse(options.fuseVersion, scrubbed, options.fuseReleaseAge).pipe(
@@ -240,7 +249,8 @@ export const preflightCommand = Effect.fn("preflightCommand")(function* (
 ) {
   const path = yield* Path.Path;
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+  const unstartable = (cause: { readonly message: string }) =>
+    new EvalsUnstartable({ message: cause.message });
   const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
   const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
   return yield* runPreflight(packageRoot, trapTasks(plan, tasks), options, repoRoot);
@@ -266,11 +276,14 @@ export const extendPlan = Effect.fn("extendPlan")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const refused = (message: string) => new EvalsUnstartable({ message });
-  const entries = yield* fs.readDirectory(planDirectory).pipe(Effect.mapError((cause) => refused(cause.message)));
+  const entries = yield* fs
+    .readDirectory(planDirectory)
+    .pipe(Effect.mapError((cause) => refused(cause.message)));
   const folders: string[] = [];
   for (const entry of entries.sort()) {
     const folder = path.join(planDirectory, entry);
-    if (yield* fs.exists(path.join(folder, "results.json")).pipe(Effect.orElseSucceed(() => false))) folders.push(folder);
+    if (yield* fs.exists(path.join(folder, "results.json")).pipe(Effect.orElseSucceed(() => false)))
+      folders.push(folder);
   }
   const pool = yield* poolPasses(yield* readPasses(folders));
   const unknown = taskIds.filter((id) => !pool.plan.tasks.includes(id));
@@ -280,7 +293,9 @@ export const extendPlan = Effect.fn("extendPlan")(function* (
     );
   const created: string[] = [];
   for (const model of pool.plan.models) {
-    const base = pool.passes.find((pass) => pass.record.model === model && pass.record.execution.round === "base");
+    const base = pool.passes.find(
+      (pass) => pass.record.model === model && pass.record.execution.round === "base"
+    );
     if (base === undefined) return yield* refused(`${planDirectory} has no base round for ${model}.`);
     const extended = new Set(
       pool.passes
@@ -293,7 +308,11 @@ export const extendPlan = Effect.fn("extendPlan")(function* (
       continue;
     }
     let index = 1;
-    while (yield* fs.exists(path.join(planDirectory, `${model}-extension-${String(index)}`)).pipe(Effect.orElseSucceed(() => false)))
+    while (
+      yield* fs
+        .exists(path.join(planDirectory, `${model}-extension-${String(index)}`))
+        .pipe(Effect.orElseSucceed(() => false))
+    )
       index += 1;
     const { freeze, execution } = base.record;
     yield* Console.log(`\nExtension of ${missing.join(", ")} for ${model}`);

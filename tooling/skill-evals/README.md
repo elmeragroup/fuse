@@ -217,28 +217,28 @@ Outside the agent, one cell takes a few seconds: the install, the type-check and
 
 ## Options
 
-| Option                           | Default             | What it sets                                                                                 |
-| -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
-| `--fuse-version <v>`             | none                | The exact Fuse version every install takes. Needed by `--plan`, `--preflight` and a pass.    |
-| `--fuse-release-age <a>`         | `enforce`           | `allow-pinned` lets the pinned version alone through the machine's minimum release age.      |
-| `--preflight`                    | off                 | The pin check and the planted apps, free.                                                    |
-| `--plan`                         | off                 | The plan's base round, which `plan.json` sets.                                               |
-| `--extend <plan-dir>`            | none                | The rule's extension for the trap tasks `--task` names.                                      |
-| `--package <dir>`                | none                | Packages these passes for a blind reading into `--out`. Repeat it for each pass.             |
-| `--planted-only`                 | off                 | With `--package`: the planted apps and no cell, for the dry reading.                         |
-| `--read-before <key>`            | none                | With `--package`: leaves out the cells an earlier reading scored.                            |
-| `--key <file>`, `--scores <file>` | none               | Imports the locked scores of one or more readings, and applies the rule once they count.     |
-| `--rescore <dir>`                | none                | Runs the script checks again over a pass's kept apps.                                        |
-| `--task <id>`                    | every task          | A task from `tasks.json`. Repeat it for more.                                                |
-| `--arm <arm>`                    | `both`              | `with-skill`, `baseline` or `both`.                                                          |
-| `--repeat <n>`                   | 1                   | How many times each task and arm runs.                                                       |
-| `--model <model>`                | `claude-sonnet-5-5` | The model both arms run.                                                                     |
-| `--concurrency <n>`              | 1                   | How many pairs run at once. The two arms of a pair always run one after the other.           |
-| `--max-budget-usd`               | 1                   | The most one agent run may spend, in either arm. The CLI stops it there.                     |
-| `--timeout-minutes`              | 20                  | How long one agent run may take before the runner stops it.                                  |
-| `--skip-agent`                   | off                 | Sets up and checks each untouched fixture without an agent. Free.                            |
-| `--out <dir>`                    | a new temp folder   | A new folder for the run or the reading, outside this repo and, for a reading, every pass.   |
-| `--freeze <file>`                | none, or the plan's | A pass whose freeze differs from this file does not start. A missing file is written.        |
+| Option                            | Default             | What it sets                                                                               |
+| --------------------------------- | ------------------- | ------------------------------------------------------------------------------------------ |
+| `--fuse-version <v>`              | none                | The exact Fuse version every install takes. Needed by `--plan`, `--preflight` and a pass.  |
+| `--fuse-release-age <a>`          | `enforce`           | `allow-pinned` lets the pinned version alone through the machine's minimum release age.    |
+| `--preflight`                     | off                 | The pin check and the planted apps, free.                                                  |
+| `--plan`                          | off                 | The plan's base round, which `plan.json` sets.                                             |
+| `--extend <plan-dir>`             | none                | The rule's extension for the trap tasks `--task` names.                                    |
+| `--package <dir>`                 | none                | Packages these passes for a blind reading into `--out`. Repeat it for each pass.           |
+| `--planted-only`                  | off                 | With `--package`: the planted apps and no cell, for the dry reading.                       |
+| `--read-before <key>`             | none                | With `--package`: leaves out the cells an earlier reading scored.                          |
+| `--key <file>`, `--scores <file>` | none                | Imports the locked scores of one or more readings, and applies the rule once they count.   |
+| `--rescore <dir>`                 | none                | Runs the script checks again over a pass's kept apps.                                      |
+| `--task <id>`                     | every task          | A task from `tasks.json`. Repeat it for more.                                              |
+| `--arm <arm>`                     | `both`              | `with-skill`, `baseline` or `both`.                                                        |
+| `--repeat <n>`                    | 1                   | How many times each task and arm runs.                                                     |
+| `--model <model>`                 | `claude-sonnet-5-5` | The model both arms run.                                                                   |
+| `--concurrency <n>`               | 1                   | How many pairs run at once. The two arms of a pair always run one after the other.         |
+| `--max-budget-usd`                | 1                   | The most one agent run may spend, in either arm. The CLI stops it there.                   |
+| `--timeout-minutes`               | 20                  | How long one agent run may take before the runner stops it.                                |
+| `--skip-agent`                    | off                 | Sets up and checks each untouched fixture without an agent. Free.                          |
+| `--out <dir>`                     | a new temp folder   | A new folder for the run or the reading, outside this repo and, for a reading, every pass. |
+| `--freeze <file>`                 | none, or the plan's | A pass whose freeze differs from this file does not start. A missing file is written.      |
 
 ## What a pass does
 

@@ -40,8 +40,16 @@ describe("parseRubric", () => {
   });
 
   it.each([
-    ["a heading that names another task", TEXT.replace("# example-task", "# other-task"), "the heading names other-task"],
-    ["a rule numbered out of order", TEXT.replace("2. `button-works`", "3. `button-works`"), "numbered out of order"],
+    [
+      "a heading that names another task",
+      TEXT.replace("# example-task", "# other-task"),
+      "the heading names other-task",
+    ],
+    [
+      "a rule numbered out of order",
+      TEXT.replace("2. `button-works`", "3. `button-works`"),
+      "numbered out of order",
+    ],
     ["an id used twice", TEXT.replace("`errors-own`", "`greeting-shown`"), "used twice"],
     ["a rule that is no question", TEXT.replace("by name?", "by name."), "no yes or no question"],
     [
@@ -50,7 +58,11 @@ describe("parseRubric", () => {
       "says nothing of its evidence",
     ],
     ["two rules", TEXT.slice(0, TEXT.indexOf("3. `errors-own`")), "it has 2 rules"],
-    ["a line of prose between rules", TEXT.replace("2. `button-works`", "Some notes.\n2. `button-works`"), "line 5"],
+    [
+      "a line of prose between rules",
+      TEXT.replace("2. `button-works`", "Some notes.\n2. `button-works`"),
+      "line 5",
+    ],
     ["an id that is not kebab-case", TEXT.replace("`greeting-shown`", "`Greeting`"), "expected a rule"],
   ])("refuses %s", (_, text, problem) => {
     const parsed = parseRubric(text, "example-task");
@@ -70,6 +82,8 @@ describe("loadRubrics", () => {
 
   it("names a task that has no rubric", async () => {
     const result = await load(["example-task", "trap-setup-neutral"]);
-    expect(result._tag === "Failure" ? result.failure.message : "").toContain("trap-setup-neutral.md is missing");
+    expect(result._tag === "Failure" ? result.failure.message : "").toContain(
+      "trap-setup-neutral.md is missing"
+    );
   });
 });

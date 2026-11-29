@@ -67,9 +67,9 @@ export const pinFuse = Effect.fn("fusePin.pinFuse")(function* (
   const exempt =
     releaseAge === "allow-pinned"
       ? {
-          pnpm_config_minimum_release_age_exclude: yield* encodeJsonText([`@elmeragroup/fuse@${version}`]).pipe(
-            Effect.mapError(failed)
-          ),
+          pnpm_config_minimum_release_age_exclude: yield* encodeJsonText([
+            `@elmeragroup/fuse@${version}`,
+          ]).pipe(Effect.mapError(failed)),
         }
       : {};
   return { env: { ...env, ...exempt, pnpm_config_global_pnpmfile: file }, text };

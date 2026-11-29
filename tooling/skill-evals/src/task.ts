@@ -164,11 +164,7 @@ export const loadTasks = Effect.fn("task.loadTasks")(function* (path: string) {
   for (const task of tasks) {
     if (seen.has(task.id)) return yield* invalid(`two tasks have the id ${task.id}`);
     seen.add(task.id);
-    const ids = [
-      ...BUILT_IN_CHECK_IDS,
-      ...task.sourceChecks.map((check) => check.id),
-      ...task.scriptChecks,
-    ];
+    const ids = [...BUILT_IN_CHECK_IDS, ...task.sourceChecks.map((check) => check.id), ...task.scriptChecks];
     const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
     if (repeated.length > 0)
       return yield* invalid(`task ${task.id} gives two checks the id ${repeated.join(", ")}`);

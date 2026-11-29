@@ -119,7 +119,9 @@ function run(
 const READ_ALL_PASSING = () => "pass" as const;
 
 function outcomeOf(passes: readonly PassCells[], skill: SkillName): SkillOutcome {
-  const found = decideVerdict(PLAN, TASKS, passes, READ_ALL_PASSING).skills.find((entry) => entry.skill === skill);
+  const found = decideVerdict(PLAN, TASKS, passes, READ_ALL_PASSING).skills.find(
+    (entry) => entry.skill === skill
+  );
   if (found === undefined) throw new Error(`no verdict for ${skill}`);
   return found.outcome;
 }
@@ -494,12 +496,14 @@ describe("poolingProblems", () => {
   });
 
   it("pools extension passes of one model that run different tasks", () => {
-    expect(poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-theming")])).toEqual([]);
+    expect(
+      poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-theming")])
+    ).toEqual([]);
   });
 
   it("refuses two extension passes of one model that run the same task", () => {
-    expect(poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-setup")])).toEqual([
-      "two passes run trap-setup in the extension of sonnet",
-    ]);
+    expect(
+      poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-setup")])
+    ).toEqual(["two passes run trap-setup in the extension of sonnet"]);
   });
 });

@@ -124,11 +124,7 @@ const resolveImports = Effect.fn("checkApp.resolveImports")(function* (
  * @param env - The environment the commands start with.
  * @returns The installed Fuse version and the checks, in report order.
  */
-export const checkApp = Effect.fn("checkApp")(function* (
-  appDirectory: string,
-  task: Task,
-  env: Environment
-) {
+export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, task: Task, env: Environment) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const command = (id: string, name: string, args: readonly string[]) =>
@@ -256,7 +252,11 @@ const scriptCheck = Effect.fn("checkApp.scriptCheck")(function* (
           .pipe(Effect.option);
         if (Option.isSome(text)) scripts.set(src, text.value);
       }
-      return checkBootstrapBeforeEntry(html, (src) => scripts.get(src), yield* bootstrapFunction(appDirectory, env));
+      return checkBootstrapBeforeEntry(
+        html,
+        (src) => scripts.get(src),
+        yield* bootstrapFunction(appDirectory, env)
+      );
     }
   }
 });

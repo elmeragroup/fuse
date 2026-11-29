@@ -58,14 +58,17 @@ const MAX_RULES = 6;
 export function parseRubric(
   text: string,
   task: string
-): { readonly _tag: "ok"; readonly rubric: Rubric } | { readonly _tag: "err"; readonly problems: readonly string[] } {
+):
+  | { readonly _tag: "ok"; readonly rubric: Rubric }
+  | { readonly _tag: "err"; readonly problems: readonly string[] } {
   const lines = text.replace(/\r\n/gu, "\n").split("\n");
   const problems: string[] = [];
   const content = lines.flatMap((line, index) => (line.trim() === "" ? [] : [{ line, number: index + 1 }]));
   const [heading, ...body] = content;
   const named = heading === undefined ? undefined : HEADING.exec(heading.line)?.groups?.task;
   if (named === undefined) problems.push("line 1: the rubric starts with `# <task id>`");
-  else if (named !== task) problems.push(`line ${String(heading?.number ?? 1)}: the heading names ${named}, the file ${task}`);
+  else if (named !== task)
+    problems.push(`line ${String(heading?.number ?? 1)}: the heading names ${named}, the file ${task}`);
 
   const rules: Array<{ id: string; question: string; evidence: string[]; number: number }> = [];
   let inEvidence = false;
@@ -90,10 +93,14 @@ export function parseRubric(
       current.evidence.push(continued);
       continue;
     }
-    problems.push(`line ${String(number)}: expected a rule, \`1. \`id\` Question?\`, or its \`   Evidence: …\` line`);
+    problems.push(
+      `line ${String(number)}: expected a rule, \`1. \`id\` Question?\`, or its \`   Evidence: …\` line`
+    );
   }
   if (rules.length < MIN_RULES || rules.length > MAX_RULES)
-    problems.push(`it has ${String(rules.length)} rules, and a rubric has ${String(MIN_RULES)} to ${String(MAX_RULES)}`);
+    problems.push(
+      `it has ${String(rules.length)} rules, and a rubric has ${String(MIN_RULES)} to ${String(MAX_RULES)}`
+    );
   const seen = new Set<string>();
   for (const rule of rules) {
     if (seen.has(rule.id)) problems.push(`line ${String(rule.number)}: the id ${rule.id} is used twice`);
@@ -109,7 +116,11 @@ export function parseRubric(
         _tag: "ok",
         rubric: {
           task,
-          rules: rules.map((rule) => ({ id: rule.id, question: rule.question, evidence: rule.evidence.join(" ") })),
+          rules: rules.map((rule) => ({
+            id: rule.id,
+            question: rule.question,
+            evidence: rule.evidence.join(" "),
+          })),
         },
       };
 }

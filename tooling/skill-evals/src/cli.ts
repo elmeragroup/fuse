@@ -122,7 +122,9 @@ const evalFlags = {
     Flag.atLeast(0)
   ),
   readBefore: Flag.String("read-before").pipe(
-    Flag.withDescription("With --package: an earlier reading's key, whose cells this reading leaves out. Repeat it for each."),
+    Flag.withDescription(
+      "With --package: an earlier reading's key, whose cells this reading leaves out. Repeat it for each."
+    ),
     Flag.withMetavar("key"),
     Flag.atLeast(0)
   ),
@@ -140,7 +142,9 @@ const evalFlags = {
     Flag.atLeast(0)
   ),
   key: Flag.String("key").pipe(
-    Flag.withDescription("With --scores: a reading's key, as --package printed it. Repeat it for each reading."),
+    Flag.withDescription(
+      "With --scores: a reading's key, as --package printed it. Repeat it for each reading."
+    ),
     Flag.withMetavar("file"),
     Flag.atLeast(0)
   ),
@@ -167,7 +171,8 @@ const command = Command.make(
     if (extend !== undefined)
       return yield* extendPlan(extend, options.tasks, options.concurrency, repoRoot).pipe(Effect.asVoid);
     if (packaged.length > 0) {
-      if (options.out === undefined) return yield* new EvalsUnstartable({ message: "--package needs --out <dir>." });
+      if (options.out === undefined)
+        return yield* new EvalsUnstartable({ message: "--package needs --out <dir>." });
       return yield* packageReading(
         packaged,
         options.out,
@@ -180,10 +185,15 @@ const command = Command.make(
     if (scores.length > 0) return yield* importScores(key, scores).pipe(Effect.asVoid);
     if (fuseVersion === undefined)
       return yield* new EvalsUnstartable({
-        message: "Name the exact Fuse version the run installs with --fuse-version, such as the version the docs describe.",
+        message:
+          "Name the exact Fuse version the run installs with --fuse-version, such as the version the docs describe.",
       });
-    if (preflightOnly) return yield* preflightCommand({ fuseVersion, fuseReleaseAge: options.fuseReleaseAge }, repoRoot).pipe(Effect.asVoid);
-    if (plan) return yield* runPlan({ ...options, fuseVersion, freezeFile: freeze }, repoRoot).pipe(Effect.asVoid);
+    if (preflightOnly)
+      return yield* preflightCommand({ fuseVersion, fuseReleaseAge: options.fuseReleaseAge }, repoRoot).pipe(
+        Effect.asVoid
+      );
+    if (plan)
+      return yield* runPlan({ ...options, fuseVersion, freezeFile: freeze }, repoRoot).pipe(Effect.asVoid);
     yield* runEvals(
       {
         ...options,

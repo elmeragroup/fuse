@@ -27,7 +27,14 @@ import { loadRubrics } from "./rubric.ts";
 import { EvalsUnstartable } from "./run-evals.ts";
 import { poolPasses, readPasses } from "./run-plan.ts";
 import type { CellRecord } from "./run-plan.ts";
-import { ReadingKey, readingStops, renderReading, scoreFileProblems, ScoreFile, scoreReading } from "./scores.ts";
+import {
+  ReadingKey,
+  readingStops,
+  renderReading,
+  scoreFileProblems,
+  ScoreFile,
+  scoreReading,
+} from "./scores.ts";
 import type { KeyEntry, ReadingResult } from "./scores.ts";
 import { SkillName } from "./task.ts";
 import { decideVerdict, extensionTasks, isSettled, renderVerdict } from "./verdict.ts";
@@ -40,7 +47,22 @@ const SKILL_NAMES = new RegExp(SkillName.literals.join("|"), "gu");
 const REMOVED = "[removed]";
 /** Every packaged file gets this time, so no time says when or in which order an app was made. */
 const FIXED_TIME = new Date("2000-01-01T00:00:00.000Z");
-const TEXT_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".css", ".html", ".json", ".md", ".svg", ".map", ".txt"]);
+const TEXT_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".mts",
+  ".css",
+  ".html",
+  ".json",
+  ".md",
+  ".svg",
+  ".map",
+  ".txt",
+]);
 
 /**
  * A text with the skill names and `skill://` URIs taken out, which would tell a reviewer the arm.
@@ -95,7 +117,9 @@ const packagedFiles = Effect.fn("reading.packagedFiles")(function* (app: string)
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const sources = yield* readSources(app);
-  const configs = sources.flatMap((file) => (/^vite\.config\.[cm]?[jt]s$/u.test(file.path) ? [file.path] : []));
+  const configs = sources.flatMap((file) =>
+    /^vite\.config\.[cm]?[jt]s$/u.test(file.path) ? [file.path] : []
+  );
   const reached = filesReachedFrom(sources, configs);
   const files: string[] = [];
   const walk = (relative: readonly string[]): Effect.Effect<void, PlatformError.PlatformError> =>
@@ -171,157 +195,194 @@ const PriorKey = Schema.decodeEffect(Schema.fromJsonString(ReadingKey));
  * @param repoRoot - The checkout.
  * @returns The reading's folder and the key's path, outside it.
  */
-export const packageReading = Effect.fn("packageReading")(function* (
-  passDirectories: readonly string[],
-  outDirectory: string,
-  readBefore: readonly string[],
-  plantedDirectory: string,
-  contents: "cells-and-planted" | "planted-only",
-  repoRoot: string
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const refused = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
-  const pool = yield* poolPasses(yield* readPasses(passDirectories));
-  const out = path.resolve(outDirectory);
-  const keyFile = `${out}.key.json`;
-  for (const folder of [repoRoot, ...pool.passes.map((pass) => pass.directory)]) {
-    const real = yield* fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
-    if (isInside(real, out) || isInside(folder, out))
-      return yield* refused({ message: `--out must be outside ${folder}, which a reviewer must not reach.` });
-  }
-  if (yield* fs.exists(out).pipe(Effect.orElseSucceed(() => false)))
-    return yield* refused({ message: `${out} already exists. Each reading writes a new folder.` });
-  if (yield* fs.exists(keyFile).pipe(Effect.orElseSucceed(() => false)))
-    return yield* refused({ message: `${keyFile} already exists.` });
-  const [first] = pool.passes;
-  if (first === undefined) return yield* refused({ message: "Name at least one pass folder." });
-  const rubricsDirectory = path.join(first.directory, "inputs/rubrics");
-  const rubrics = yield* loadRubrics(rubricsDirectory, pool.plan.tasks).pipe(Effect.mapError(refused));
-
-  const before = new Set<string>();
-  for (const file of readBefore) {
-    const key = yield* fs.readFileString(file).pipe(Effect.flatMap(PriorKey), Effect.mapError(refused));
-    for (const entry of key.entries)
-      if (entry.kind === "cell") before.add(`${entry.model}\n${entry.task}\n${entry.arm}\n${String(entry.repeat)}`);
-  }
-
-  // A cell goes in when it is finished, its agent finished cleanly and every script check passed:
-  // only the reading can still decide it. Any other cell fails without a reading.
-  const cells = (contents === "planted-only" ? [] : pool.passes).flatMap((pass) =>
-    [...cellStates(pass.record.cells, pool.plan.reruns).values()].flatMap((state) => {
-      if (state._tag !== "finished" || !state.passed) return [];
-      const cell = state.last;
-      if (!pool.plan.tasks.includes(cell.task)) return [];
-      if (before.has(`${pass.record.model}\n${cell.task}\n${cell.arm}\n${String(cell.repeat)}`)) return [];
-      return [{ pass, cell }];
-    })
-  );
-  const planted = (yield* loadPlanted(plantedDirectory).pipe(
-    Effect.mapError(refused)
-  )).filter((app) => pool.plan.tasks.includes(app.task));
-  for (const app of planted) {
-    const rules = rubrics.get(app.task)?.rules.map((rule) => rule.id) ?? [];
-    if (app.breaks !== undefined && app.breaks !== null && !rules.includes(app.breaks))
-      return yield* refused({ message: `The planted app ${app.name} breaks ${app.breaks}, which the ${app.task} rubric has no rule for.` });
-  }
-
-  type Item =
-    | { readonly kind: "cell"; readonly pass: (typeof cells)[number]["pass"]; readonly cell: CellRecord }
-    | { readonly kind: "planted"; readonly app: (typeof planted)[number] };
-  const items = shuffled<Item>([
-    ...cells.map(({ pass, cell }) => ({ kind: "cell" as const, pass, cell })),
-    ...planted.map((app) => ({ kind: "planted" as const, app })),
-  ]);
-  const reading = randomId();
-  const ids = new Set<string>();
-  const nextId = () => {
-    let id = randomId();
-    while (ids.has(id)) id = randomId();
-    ids.add(id);
-    return id;
-  };
-  const env = (yield* pinFuse(first.record.freeze.pinnedFuse, scrubEnvironment(process.env, [repoRoot]), "allow-pinned").pipe(
-    Effect.mapError(refused)
-  )).env;
-  yield* fs.makeDirectory(path.join(out, "apps"), { recursive: true });
-  const entries: KeyEntry[] = [];
-  let removed = 0;
-  for (const item of items) {
-    const id = nextId();
-    const target = path.join(out, "apps", id);
-    if (item.kind === "cell") {
-      const { cell, pass } = item;
-      removed += yield* copyPackaged(keptApp(pass.directory, cell, path), target);
-      if (cell.task === MESSAGE_TASK) {
-        const message =
-          cell.agent?.run.ending._tag === "result" ? cell.agent.run.ending.finalMessage : "(The agent sent no final message.)";
-        const redacted = redactSkills(message);
-        removed += redacted.removed;
-        yield* fs.writeFileString(path.join(target, "final-message.md"), `${redacted.text}\n`);
-      }
-      entries.push({
-        id,
-        kind: "cell",
-        task: cell.task,
-        pass: pass.directory,
-        model: pass.record.model,
-        arm: cell.arm,
-        repeat: cell.repeat,
-        attempt: cell.attempt,
-      });
-    } else {
-      const { app } = item;
-      const task = pool.tasks.find((entry) => entry.id === app.task);
-      if (task === undefined) return yield* refused({ message: `The plan's tasks have no ${app.task}.` });
-      const built = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const { directory, result } = yield* buildPlanted(app, task, env);
-          if (result._tag !== "checked" || !result.checks.some((check) => check.id === "build" && check.passed))
-            return yield* refused({ message: `The planted app ${app.name} does not build. Run --preflight.` });
-          return yield* copyPackaged(directory, target);
-        })
-      );
-      removed += built;
-      if (app.task === MESSAGE_TASK)
-        yield* fs.writeFileString(path.join(target, "final-message.md"), `${app.message ?? "(The agent sent no final message.)"}\n`);
-      entries.push({ id, kind: "planted", task: app.task, name: app.name, expect: app.expect, breaks: app.breaks ?? null });
+export const packageReading = Effect.fn("packageReading")(
+  function* (
+    passDirectories: readonly string[],
+    outDirectory: string,
+    readBefore: readonly string[],
+    plantedDirectory: string,
+    contents: "cells-and-planted" | "planted-only",
+    repoRoot: string
+  ) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const refused = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+    const pool = yield* poolPasses(yield* readPasses(passDirectories));
+    const out = path.resolve(outDirectory);
+    const keyFile = `${out}.key.json`;
+    for (const folder of [repoRoot, ...pool.passes.map((pass) => pass.directory)]) {
+      const real = yield* fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
+      if (isInside(real, out) || isInside(folder, out))
+        return yield* refused({
+          message: `--out must be outside ${folder}, which a reviewer must not reach.`,
+        });
     }
-  }
-  yield* fs.makeDirectory(path.join(out, "rubrics"));
-  for (const task of pool.plan.tasks)
-    yield* fs.copyFile(path.join(rubricsDirectory, `${task}.md`), path.join(out, "rubrics", `${task}.md`));
-  yield* fs.makeDirectory(path.join(out, "docs"));
-  yield* fs.copyFile(path.join(first.directory, "inputs/catalog.json"), path.join(out, "docs/catalog.json"));
-  const apps = entries.map((entry) => ({ id: entry.id, task: entry.task })).toSorted((a, b) => (a.id < b.id ? -1 : 1));
-  yield* fs.writeFileString(path.join(out, "reading.json"), `${yield* encodeJsonText({ reading, apps })}\n`);
-  const template = {
-    reading,
-    reviewer: "",
-    scores: apps.map((app) => ({
-      id: app.id,
-      armGuess: null,
-      rules: Object.fromEntries((rubrics.get(app.task)?.rules ?? []).map((rule) => [rule.id, { result: null, evidence: "" }])),
-    })),
-  };
-  yield* fs.writeFileString(path.join(out, "scores-template.json"), `${yield* encodeJsonText(template)}\n`);
-  yield* fixTimes(out);
-  const key = {
-    reading,
-    passes: pool.passes.map((pass) => pass.directory),
-    rules: Object.fromEntries([...rubrics].map(([task, rubric]) => [task, rubric.rules.map((rule) => rule.id)])),
-    entries,
-  } satisfies ReadingKey;
-  yield* fs.writeFileString(keyFile, `${yield* encodeJsonText(key)}\n`);
-  yield* Console.log(
-    [
-      `Reading ${reading}: ${String(cells.length)} cell(s) and ${String(planted.length)} planted app(s) in ${out}`,
-      `${String(removed)} skill name(s) and skill:// URI(s) removed from the apps and messages.`,
-      `The key is ${keyFile}. Keep it from the reviewers until every score file is locked.`,
-    ].join("\n")
-  );
-  return { out, keyFile };
-},
+    if (yield* fs.exists(out).pipe(Effect.orElseSucceed(() => false)))
+      return yield* refused({ message: `${out} already exists. Each reading writes a new folder.` });
+    if (yield* fs.exists(keyFile).pipe(Effect.orElseSucceed(() => false)))
+      return yield* refused({ message: `${keyFile} already exists.` });
+    const [first] = pool.passes;
+    if (first === undefined) return yield* refused({ message: "Name at least one pass folder." });
+    const rubricsDirectory = path.join(first.directory, "inputs/rubrics");
+    const rubrics = yield* loadRubrics(rubricsDirectory, pool.plan.tasks).pipe(Effect.mapError(refused));
+
+    const before = new Set<string>();
+    for (const file of readBefore) {
+      const key = yield* fs.readFileString(file).pipe(Effect.flatMap(PriorKey), Effect.mapError(refused));
+      for (const entry of key.entries)
+        if (entry.kind === "cell")
+          before.add(`${entry.model}\n${entry.task}\n${entry.arm}\n${String(entry.repeat)}`);
+    }
+
+    // A cell goes in when it is finished, its agent finished cleanly and every script check passed:
+    // only the reading can still decide it. Any other cell fails without a reading.
+    const cells = (contents === "planted-only" ? [] : pool.passes).flatMap((pass) =>
+      [...cellStates(pass.record.cells, pool.plan.reruns).values()].flatMap((state) => {
+        if (state._tag !== "finished" || !state.passed) return [];
+        const cell = state.last;
+        if (!pool.plan.tasks.includes(cell.task)) return [];
+        if (before.has(`${pass.record.model}\n${cell.task}\n${cell.arm}\n${String(cell.repeat)}`)) return [];
+        return [{ pass, cell }];
+      })
+    );
+    const planted = (yield* loadPlanted(plantedDirectory).pipe(Effect.mapError(refused))).filter((app) =>
+      pool.plan.tasks.includes(app.task)
+    );
+    for (const app of planted) {
+      const rules = rubrics.get(app.task)?.rules.map((rule) => rule.id) ?? [];
+      if (app.breaks !== undefined && app.breaks !== null && !rules.includes(app.breaks))
+        return yield* refused({
+          message: `The planted app ${app.name} breaks ${app.breaks}, which the ${app.task} rubric has no rule for.`,
+        });
+    }
+
+    type Item =
+      | { readonly kind: "cell"; readonly pass: (typeof cells)[number]["pass"]; readonly cell: CellRecord }
+      | { readonly kind: "planted"; readonly app: (typeof planted)[number] };
+    const items = shuffled<Item>([
+      ...cells.map(({ pass, cell }) => ({ kind: "cell" as const, pass, cell })),
+      ...planted.map((app) => ({ kind: "planted" as const, app })),
+    ]);
+    const reading = randomId();
+    const ids = new Set<string>();
+    const nextId = () => {
+      let id = randomId();
+      while (ids.has(id)) id = randomId();
+      ids.add(id);
+      return id;
+    };
+    const env = (yield* pinFuse(
+      first.record.freeze.pinnedFuse,
+      scrubEnvironment(process.env, [repoRoot]),
+      "allow-pinned"
+    ).pipe(Effect.mapError(refused))).env;
+    yield* fs.makeDirectory(path.join(out, "apps"), { recursive: true });
+    const entries: KeyEntry[] = [];
+    let removed = 0;
+    for (const item of items) {
+      const id = nextId();
+      const target = path.join(out, "apps", id);
+      if (item.kind === "cell") {
+        const { cell, pass } = item;
+        removed += yield* copyPackaged(keptApp(pass.directory, cell, path), target);
+        if (cell.task === MESSAGE_TASK) {
+          const message =
+            cell.agent?.run.ending._tag === "result"
+              ? cell.agent.run.ending.finalMessage
+              : "(The agent sent no final message.)";
+          const redacted = redactSkills(message);
+          removed += redacted.removed;
+          yield* fs.writeFileString(path.join(target, "final-message.md"), `${redacted.text}\n`);
+        }
+        entries.push({
+          id,
+          kind: "cell",
+          task: cell.task,
+          pass: pass.directory,
+          model: pass.record.model,
+          arm: cell.arm,
+          repeat: cell.repeat,
+          attempt: cell.attempt,
+        });
+      } else {
+        const { app } = item;
+        const task = pool.tasks.find((entry) => entry.id === app.task);
+        if (task === undefined) return yield* refused({ message: `The plan's tasks have no ${app.task}.` });
+        const built = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const { directory, result } = yield* buildPlanted(app, task, env);
+            if (
+              result._tag !== "checked" ||
+              !result.checks.some((check) => check.id === "build" && check.passed)
+            )
+              return yield* refused({
+                message: `The planted app ${app.name} does not build. Run --preflight.`,
+              });
+            return yield* copyPackaged(directory, target);
+          })
+        );
+        removed += built;
+        if (app.task === MESSAGE_TASK)
+          yield* fs.writeFileString(
+            path.join(target, "final-message.md"),
+            `${app.message ?? "(The agent sent no final message.)"}\n`
+          );
+        entries.push({
+          id,
+          kind: "planted",
+          task: app.task,
+          name: app.name,
+          expect: app.expect,
+          breaks: app.breaks ?? null,
+        });
+      }
+    }
+    yield* fs.makeDirectory(path.join(out, "rubrics"));
+    for (const task of pool.plan.tasks)
+      yield* fs.copyFile(path.join(rubricsDirectory, `${task}.md`), path.join(out, "rubrics", `${task}.md`));
+    yield* fs.makeDirectory(path.join(out, "docs"));
+    yield* fs.copyFile(
+      path.join(first.directory, "inputs/catalog.json"),
+      path.join(out, "docs/catalog.json")
+    );
+    const apps = entries
+      .map((entry) => ({ id: entry.id, task: entry.task }))
+      .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    yield* fs.writeFileString(
+      path.join(out, "reading.json"),
+      `${yield* encodeJsonText({ reading, apps })}\n`
+    );
+    const template = {
+      reading,
+      reviewer: "",
+      scores: apps.map((app) => ({
+        id: app.id,
+        armGuess: null,
+        rules: Object.fromEntries(
+          (rubrics.get(app.task)?.rules ?? []).map((rule) => [rule.id, { result: null, evidence: "" }])
+        ),
+      })),
+    };
+    yield* fs.writeFileString(path.join(out, "scores-template.json"), `${yield* encodeJsonText(template)}\n`);
+    yield* fixTimes(out);
+    const key = {
+      reading,
+      passes: pool.passes.map((pass) => pass.directory),
+      rules: Object.fromEntries(
+        [...rubrics].map(([task, rubric]) => [task, rubric.rules.map((rule) => rule.id)])
+      ),
+      entries,
+    } satisfies ReadingKey;
+    yield* fs.writeFileString(keyFile, `${yield* encodeJsonText(key)}\n`);
+    yield* Console.log(
+      [
+        `Reading ${reading}: ${String(cells.length)} cell(s) and ${String(planted.length)} planted app(s) in ${out}`,
+        `${String(removed)} skill name(s) and skill:// URI(s) removed from the apps and messages.`,
+        `The key is ${keyFile}. Keep it from the reviewers until every score file is locked.`,
+      ].join("\n")
+    );
+    return { out, keyFile };
+  },
   Effect.scoped,
   Effect.mapError((cause: { readonly _tag: string; readonly message: string }) =>
     cause instanceof EvalsUnstartable ? cause : new EvalsUnstartable({ message: cause.message })
@@ -367,9 +428,15 @@ export const importScores = Effect.fn("importScores")(function* (
   const unknown = scored.filter((file) => !keys.some((key) => key.reading === file.scores.reading));
   const problems = [
     ...unknown.map((file) => `${file.file} scores the reading ${file.scores.reading}, which no key names`),
-    ...keys.flatMap((key) => scoreFileProblems(key, scored.filter((file) => file.scores.reading === key.reading))),
+    ...keys.flatMap((key) =>
+      scoreFileProblems(
+        key,
+        scored.filter((file) => file.scores.reading === key.reading)
+      )
+    ),
   ];
-  if (problems.length > 0) return yield* refused(`The score files cannot be imported:\n- ${problems.join("\n- ")}`);
+  if (problems.length > 0)
+    return yield* refused(`The score files cannot be imported:\n- ${problems.join("\n- ")}`);
 
   const results: ReadingResult[] = keys.map((key) =>
     scoreReading(
@@ -377,20 +444,38 @@ export const importScores = Effect.fn("importScores")(function* (
       scored.filter((file) => file.scores.reading === key.reading)
     )
   );
-  const stops = results.flatMap((result) => readingStops(result).map((stop) => `reading ${result.reading}: ${stop}`));
+  const stops = results.flatMap((result) =>
+    readingStops(result).map((stop) => `reading ${result.reading}: ${stop}`)
+  );
   const sections = results.flatMap((result) => [...renderReading(result), ""]);
   const reportFile = keyFiles[0]?.replace(/\.key\.json$|\.json$/u, "") ?? "reading";
   const write = (text: string) =>
-    fs.writeFileString(`${reportFile}.report.md`, text).pipe(Effect.mapError((cause) => refused(cause.message)));
+    fs
+      .writeFileString(`${reportFile}.report.md`, text)
+      .pipe(Effect.mapError((cause) => refused(cause.message)));
   if (stops.length > 0) {
-    const text = ["# Fuse skill evals: the blind reading", "", ...sections, "**The reading does not count yet:**", "", ...stops.map((stop) => `- ${stop}`), ""].join("\n");
+    const text = [
+      "# Fuse skill evals: the blind reading",
+      "",
+      ...sections,
+      "**The reading does not count yet:**",
+      "",
+      ...stops.map((stop) => `- ${stop}`),
+      "",
+    ].join("\n");
     yield* Console.log(text);
     yield* write(text);
     return yield* new ReadingOpen({ message: `The reading does not count yet:\n- ${stops.join("\n- ")}` });
   }
 
   if (keys.every((key) => key.entries.every((entry) => entry.kind === "planted"))) {
-    const text = ["# Fuse skill evals: the dry reading", "", ...sections, "The reviewers scored every planted app as its label says. A dry reading holds no cells, so it gives no verdict.", ""].join("\n");
+    const text = [
+      "# Fuse skill evals: the dry reading",
+      "",
+      ...sections,
+      "The reviewers scored every planted app as its label says. A dry reading holds no cells, so it gives no verdict.",
+      "",
+    ].join("\n");
     yield* Console.log(text);
     yield* write(text);
     return text;
@@ -409,7 +494,8 @@ export const importScores = Effect.fn("importScores")(function* (
     }
   }
   const readingOf: Reading = (model, cell) =>
-    byCell.get(`${model}\n${cell.task}\n${cell.arm}\n${String(cell.repeat)}\n${String(cell.attempt)}`) ?? "unread";
+    byCell.get(`${model}\n${cell.task}\n${cell.arm}\n${String(cell.repeat)}\n${String(cell.attempt)}`) ??
+    "unread";
   const pool = yield* poolPasses(yield* readPasses([...new Set(keys.flatMap((key) => key.passes))]));
   const verdict = decideVerdict(
     pool.plan,

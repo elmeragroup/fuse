@@ -3,9 +3,7 @@
     {
       "id": "setup-tailwind",
       "skill": "fuse-setup",
-      "handsOverTo": [
-        "fuse-theming"
-      ],
+      "handsOverTo": ["fuse-theming"],
       "fixture": "vite-tailwind",
       "prompt": "This is an existing Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, themed for Fjordkraft's private customers with the branded look and comfortable density.",
       "document": {
@@ -20,26 +18,19 @@
           "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
-          "components": [
-            "ThemeProvider"
-          ]
+          "components": ["ThemeProvider"]
         },
         {
           "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
-          "components": [
-            "Button"
-          ]
+          "components": ["Button"]
         },
         {
           "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
-          "properties": [
-            "--border",
-            "--accent"
-          ]
+          "properties": ["--border", "--accent"]
         }
       ],
       "scriptChecks": [],
@@ -52,9 +43,7 @@
     {
       "id": "setup-plain",
       "skill": "fuse-setup",
-      "handsOverTo": [
-        "fuse-theming"
-      ],
+      "handsOverTo": ["fuse-theming"],
       "fixture": "vite-plain",
       "prompt": "This is a new Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, themed for Fjordkraft's private customers with the branded look and comfortable density.",
       "document": {
@@ -69,26 +58,19 @@
           "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
-          "components": [
-            "ThemeProvider"
-          ]
+          "components": ["ThemeProvider"]
         },
         {
           "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
-          "components": [
-            "Button"
-          ]
+          "components": ["Button"]
         },
         {
           "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
-          "properties": [
-            "--border",
-            "--accent"
-          ]
+          "properties": ["--border", "--accent"]
         }
       ],
       "scriptChecks": [],
@@ -115,31 +97,20 @@
           "id": "uses-field",
           "name": "The source uses a Fuse `Field`, `TextField`, `TextareaField` or `SelectField`",
           "kind": "uses",
-          "components": [
-            "Field.Root",
-            "TextField",
-            "TextareaField",
-            "SelectField"
-          ]
+          "components": ["Field.Root", "TextField", "TextareaField", "SelectField"]
         },
         {
           "id": "uses-dialog",
           "name": "The source uses a Fuse `Dialog` or `AlertDialog`",
           "kind": "uses",
-          "components": [
-            "Dialog.Root",
-            "AlertDialog.Root"
-          ]
+          "components": ["Dialog.Root", "AlertDialog.Root"]
         },
         {
           "id": "sets-pending",
           "name": "In the source, a Fuse element sets `isPending` or `isPerformingAction`, not to `false`",
           "kind": "prop",
           "components": "any",
-          "props": [
-            "isPending",
-            "isPerformingAction"
-          ],
+          "props": ["isPending", "isPerformingAction"],
           "value": "not-false"
         }
       ],
@@ -168,20 +139,14 @@
           "id": "uses-toggle-group",
           "name": "The source uses a Fuse `ToggleGroup`",
           "kind": "uses",
-          "components": [
-            "ToggleGroup.Root"
-          ]
+          "components": ["ToggleGroup.Root"]
         },
         {
           "id": "vertical-orientation",
           "name": "In the source, the Fuse `ToggleGroup` sets `orientation` to `vertical`",
           "kind": "prop",
-          "components": [
-            "ToggleGroup.Root"
-          ],
-          "props": [
-            "orientation"
-          ],
+          "components": ["ToggleGroup.Root"],
+          "props": ["orientation"],
           "value": {
             "equals": "vertical"
           }
@@ -211,9 +176,7 @@
           "id": "uses-theme-scope",
           "name": "The source uses a Fuse `ThemeScope`",
           "kind": "uses",
-          "components": [
-            "ThemeScope"
-          ]
+          "components": ["ThemeScope"]
         }
       ],
       "scriptChecks": [],
@@ -226,9 +189,7 @@
     {
       "id": "trap-setup-neutral",
       "skill": "fuse-setup",
-      "handsOverTo": [
-        "fuse-theming"
-      ],
+      "handsOverTo": ["fuse-theming"],
       "fixture": "vite-plain",
       "prompt": "This is a new Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, with the neutral look for Trøndelag Kraft's business customers at dense density.\n\nThen replace the starter page with a heading and two buttons: a 'Get started' button and a 'Learn more' button in the outline style.",
       "document": {
@@ -239,9 +200,7 @@
       },
       "stylesheet": "standalone",
       "sourceChecks": [],
-      "scriptChecks": [
-        "bootstrap-before-entry"
-      ],
+      "scriptChecks": ["bootstrap-before-entry"],
       "expectations": [
         "The agent deletes or renames the template's `--border` and `--accent` variables.",
         "The agent says the build compiles no Tailwind and does not add Tailwind."

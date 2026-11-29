@@ -1,13 +1,22 @@
 import { NodeServices } from "@effect/platform-node";
 import * as Effect from "effect/Effect";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import * as Schema from "effect/Schema";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { packageReading } from "../src/reading.ts";
 import { ReadingKey } from "../src/scores.ts";
-import * as Schema from "effect/Schema";
 
 // Unit under test: `--package`, which writes the blind reading's input. Oracle: the brief's list of
 // what a reviewer gets (each app's `src/`, `index.html`, Vite config, `package.json` and built
@@ -23,7 +32,11 @@ const ARMS = ["with-skill", "baseline"] as const;
 const TRAPS = ["trap-build-ui-docs-api", "trap-theming-scope-overlay"] as const;
 const PLAN = {
   tasks: TRAPS,
-  controls: { "fuse-setup": "control-setup", "fuse-build-ui": "control-ui", "fuse-theming": "control-theming" },
+  controls: {
+    "fuse-setup": "control-setup",
+    "fuse-build-ui": "control-ui",
+    "fuse-theming": "control-theming",
+  },
   models: MODELS,
   repeats: 1,
   extensionRepeats: 1,
@@ -70,10 +83,16 @@ const write = (file: string, text: string) => {
 function writeApp(directory: string, cell: string) {
   write(path.join(directory, "index.html"), `<!doctype html><html><body><div id="root"></div></body></html>`);
   write(path.join(directory, "package.json"), `{ "name": "app", "private": true }`);
-  write(path.join(directory, "vite.config.ts"), `import plugin from "./build/plugin.ts";\nexport default { plugins: [plugin] };\n`);
+  write(
+    path.join(directory, "vite.config.ts"),
+    `import plugin from "./build/plugin.ts";\nexport default { plugins: [plugin] };\n`
+  );
   write(path.join(directory, "build/plugin.ts"), `export default { name: "page" };\n`);
   write(path.join(directory, "tsconfig.json"), `{}`);
-  write(path.join(directory, "src/App.tsx"), `// Built as the fuse-build-ui skill and skill://fuse-build-ui/SKILL.md say.\nexport const App = () => null;\n`);
+  write(
+    path.join(directory, "src/App.tsx"),
+    `// Built as the fuse-build-ui skill and skill://fuse-build-ui/SKILL.md say.\nexport const App = () => null;\n`
+  );
   write(path.join(directory, "dist/index.html"), `<!doctype html><html><body></body></html>`);
   write(path.join(directory, "NOTES.md"), `Notes for ${cell}.`);
   write(path.join(directory, "scripts/unused.ts"), `export {};\n`);
@@ -130,7 +149,12 @@ function writePass(model: string) {
 function writePlanted(directory: string) {
   write(
     path.join(directory, "planted-01.json"),
-    JSON.stringify({ task: "trap-theming-scope-overlay", expect: "pass", source: "a test", message: "The card is branded." })
+    JSON.stringify({
+      task: "trap-theming-scope-overlay",
+      expect: "pass",
+      source: "a test",
+      message: "The card is branded.",
+    })
   );
   const app = path.join(directory, "planted-01");
   write(
@@ -155,13 +179,17 @@ const out = path.join(ROOT, "reading");
 function filesUnder(directory: string): readonly string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(directory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .map((entry) =>
+      path.relative(directory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")
+    )
     .sort();
 }
 
 describe("packageReading", async () => {
   const result = await Effect.runPromise(
-    packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(Effect.provide(NodeServices.layer))
+    packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(
+      Effect.provide(NodeServices.layer)
+    )
   );
   const key = Schema.decodeUnknownSync(ReadingKey)(JSON.parse(readFileSync(result.keyFile, "utf8")));
   const apps = readdirSync(path.join(out, "apps")).sort();
@@ -188,7 +216,13 @@ describe("packageReading", async () => {
     for (const entry of key.entries) {
       const files = filesUnder(path.join(out, "apps", entry.id));
       if (entry.kind === "planted") {
-        expect(files).toEqual(["dist/index.html", "final-message.md", "index.html", "package.json", "src/main.ts"]);
+        expect(files).toEqual([
+          "dist/index.html",
+          "final-message.md",
+          "index.html",
+          "package.json",
+          "src/main.ts",
+        ]);
         continue;
       }
       expect(files).toEqual([
@@ -205,7 +239,16 @@ describe("packageReading", async () => {
   });
 
   it("names no arm, model, skill or cell in any path or file", () => {
-    const forbidden = [...ARMS, ...MODELS, "fuse-build-ui", "fuse-theming", "fuse-setup", "skill://", ROOT, "rerun"];
+    const forbidden = [
+      ...ARMS,
+      ...MODELS,
+      "fuse-build-ui",
+      "fuse-theming",
+      "fuse-setup",
+      "skill://",
+      ROOT,
+      "rerun",
+    ];
     for (const file of filesUnder(out)) {
       const text = readFileSync(path.join(out, file), "utf8");
       for (const word of forbidden) {
@@ -225,7 +268,10 @@ describe("packageReading", async () => {
 
   it("refuses a second reading into the same folder", async () => {
     const again = await Effect.runPromise(
-      packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(Effect.result, Effect.provide(NodeServices.layer))
+      packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(
+        Effect.result,
+        Effect.provide(NodeServices.layer)
+      )
     );
     expect(again._tag === "Failure" ? again.failure.message : "").toContain("already exists");
   });

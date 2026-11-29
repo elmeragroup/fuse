@@ -46,7 +46,9 @@ const installedVersion = Effect.fn("preflight.installedVersion")(function* (app:
     .readFileString(path.join(app, "node_modules/@elmeragroup/fuse/package.json"))
     .pipe(Effect.option);
   if (text._tag === "None") return "none";
-  const decoded = Schema.decodeOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))(text.value);
+  const decoded = Schema.decodeOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))(
+    text.value
+  );
   return decoded._tag === "Some" ? decoded.value.version : "unreadable";
 });
 
@@ -93,9 +95,19 @@ export const checkPin = Effect.fn("preflight.checkPin")(function* (
     return yield* failed(`pnpm add @elmeragroup/fuse@canary installed ${added}, and the run pins ${version}`);
   const resolved = path.join(root, "resolved");
   yield* fs.copy(fixture, resolved);
-  const resolve = yield* runCommand({ executable: "pnpm", args: ["install"], cwd: resolved, env, timeout: INSTALL_TIMEOUT });
+  const resolve = yield* runCommand({
+    executable: "pnpm",
+    args: ["install"],
+    cwd: resolved,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  });
   if (!succeeded(resolve))
-    return yield* failed(refusedByAge(resolve) ? ageMessage(version) : `Installing a fixture under the pin failed:\n${outputTail(resolve, 12)}`);
+    return yield* failed(
+      refusedByAge(resolve)
+        ? ageMessage(version)
+        : `Installing a fixture under the pin failed:\n${outputTail(resolve, 12)}`
+    );
   const frozen = path.join(root, "frozen");
   yield* fs.copy(fixture, frozen);
   yield* fs.copyFile(path.join(resolved, "pnpm-lock.yaml"), path.join(frozen, "pnpm-lock.yaml"));
@@ -108,18 +120,24 @@ export const checkPin = Effect.fn("preflight.checkPin")(function* (
   });
   if (!succeeded(install))
     return yield* failed(
-      refusedByAge(install) ? ageMessage(version) : `A frozen install of a fixture's lockfile failed:\n${outputTail(install, 12)}`
+      refusedByAge(install)
+        ? ageMessage(version)
+        : `A frozen install of a fixture's lockfile failed:\n${outputTail(install, 12)}`
     );
   const reinstalled = yield* installedVersion(frozen);
   if (reinstalled !== version)
-    return yield* failed(`A frozen install of a fixture's lockfile installed ${reinstalled}, and the run pins ${version}`);
+    return yield* failed(
+      `A frozen install of a fixture's lockfile installed ${reinstalled}, and the run pins ${version}`
+    );
 }, Effect.scoped);
 
 /** What the preflight found for one planted app. */
 export type PlantedCheck = {
   readonly app: PlantedApp;
   /** The script checks, or why the app could not be installed. */
-  readonly result: { readonly _tag: "checked"; readonly checks: readonly CheckResult[] } | { readonly _tag: "uninstallable"; readonly reason: string };
+  readonly result:
+    | { readonly _tag: "checked"; readonly checks: readonly CheckResult[] }
+    | { readonly _tag: "uninstallable"; readonly reason: string };
 };
 
 /**
@@ -160,7 +178,8 @@ function plantedProblem(check: PlantedCheck): string | undefined {
   if (result._tag === "uninstallable") return `${app.name}: pnpm install failed:\n${result.reason}`;
   const failed = result.checks.filter((entry) => !entry.passed);
   const build = result.checks.find((entry) => entry.id === "build");
-  if (build?.passed !== true) return `${app.name} does not build: ${build?.detail.split("\n")[0] ?? "no build check"}`;
+  if (build?.passed !== true)
+    return `${app.name} does not build: ${build?.detail.split("\n")[0] ?? "no build check"}`;
   if (app.expect === "pass" && failed.length > 0)
     return `${app.name} is correct and fails ${failed.map((entry) => `${entry.id} (${entry.detail.split("\n")[0] ?? ""})`).join(", ")}`;
   return undefined;
@@ -190,12 +209,12 @@ export const preflight = Effect.fn("preflight")(function* (
       CommandUnstartable: (cause) => Effect.fail(failed(cause)),
     })
   );
-  const planted = (yield* loadPlanted(path.join(packageRoot, "fixtures/planted")).pipe(Effect.mapError(failed))).flatMap(
-    (app) => {
-      const task = tasks.find((entry) => entry.id === app.task);
-      return task === undefined ? [] : [{ app, task }];
-    }
-  );
+  const planted = (yield* loadPlanted(path.join(packageRoot, "fixtures/planted")).pipe(
+    Effect.mapError(failed)
+  )).flatMap((app) => {
+    const task = tasks.find((entry) => entry.id === app.task);
+    return task === undefined ? [] : [{ app, task }];
+  });
   yield* Console.log(`Preflight: installing, building and checking ${String(planted.length)} planted app(s)`);
   const checks = yield* Effect.forEach(
     planted,
@@ -203,7 +222,8 @@ export const preflight = Effect.fn("preflight")(function* (
       Effect.scoped(buildPlanted(app, task, env)).pipe(
         Effect.map(({ result }): PlantedCheck => ({ app, result })),
         Effect.catchTags({
-          PlatformError: (cause) => Effect.succeed<PlantedCheck>({ app, result: { _tag: "uninstallable", reason: cause.message } }),
+          PlatformError: (cause) =>
+            Effect.succeed<PlantedCheck>({ app, result: { _tag: "uninstallable", reason: cause.message } }),
           CommandUnstartable: (cause) =>
             Effect.succeed<PlantedCheck>({ app, result: { _tag: "uninstallable", reason: cause.message } }),
         })
@@ -226,6 +246,8 @@ export const preflight = Effect.fn("preflight")(function* (
       message: `The preflight fails against Fuse ${version}, so no pass starts:\n- ${problems.join("\n- ")}`,
     });
   }
-  yield* Console.log(`Preflight: the pin holds, every planted app builds, and every correct one passes its script checks`);
+  yield* Console.log(
+    `Preflight: the pin holds, every planted app builds, and every correct one passes its script checks`
+  );
   return checks;
 });

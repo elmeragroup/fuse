@@ -340,8 +340,12 @@ describe("checkBootstrapBeforeEntry", () => {
   const BOOTSTRAP = "function(o){document.documentElement.dataset.scheme=o}";
   const ENTRY = `<script type="module" crossorigin src="/assets/index.js"></script>`;
   const INLINE = `<script>(${BOOTSTRAP})({})</script>`;
-  const page = (head: string, body = "") => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
-  const files: Readonly<Record<string, string>> = { "/theme-init.js": `(${BOOTSTRAP})({})`, "/other.js": "1" };
+  const page = (head: string, body = "") =>
+    `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+  const files: Readonly<Record<string, string>> = {
+    "/theme-init.js": `(${BOOTSTRAP})({})`,
+    "/other.js": "1",
+  };
 
   it.each([
     ["inline before the entry", page(`${INLINE}${ENTRY}`)],

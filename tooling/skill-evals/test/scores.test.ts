@@ -68,7 +68,9 @@ function file(
       scores: Object.entries(results).map(([id, rules]) => ({
         id,
         ...(guesses?.[id] === undefined ? {} : { armGuess: guesses[id] }),
-        rules: Object.fromEntries(Object.entries(rules).map(([rule, result]) => [rule, { result, evidence: "seen" }])),
+        rules: Object.fromEntries(
+          Object.entries(rules).map(([rule, result]) => [rule, { result, evidence: "seen" }])
+        ),
       })),
     },
   };
@@ -87,11 +89,7 @@ describe("scoreFileProblems", () => {
   it.each([
     ["an unknown id", { ...TRUE, zz: { one: "pass", two: "pass" } } as Results, "scores the unknown app zz"],
     ["an unknown rule", withResult("c1", "three", "pass"), "scores c1 on the unknown rule three"],
-    [
-      "a left-out rule",
-      { ...TRUE, c1: { one: "pass" } } as Results,
-      "leaves out c1 two",
-    ],
+    ["a left-out rule", { ...TRUE, c1: { one: "pass" } } as Results, "leaves out c1 two"],
     [
       "a left-out app",
       Object.fromEntries(Object.entries(TRUE).filter(([id]) => id !== "c2")),
@@ -102,19 +100,23 @@ describe("scoreFileProblems", () => {
   });
 
   it("refuses a full file without an arm guess for every app", () => {
-    expect(scoreFileProblems(KEY, [file("a", TRUE, {}), file("b", TRUE)])).toContain("a.json guesses no arm for c1");
+    expect(scoreFileProblems(KEY, [file("a", TRUE, {}), file("b", TRUE)])).toContain(
+      "a.json guesses no arm for c1"
+    );
   });
 
   it("refuses one file", () => {
-    expect(scoreFileProblems(KEY, [file("a", TRUE)])).toEqual(["reading r1 has 1 score file(s), and needs two"]);
+    expect(scoreFileProblems(KEY, [file("a", TRUE)])).toEqual([
+      "reading r1 has 1 score file(s), and needs two",
+    ]);
   });
 
   it("takes a tie-break file that scores exactly the disputed rules, and refuses one that scores more", () => {
     const disputed = [file("a", TRUE), file("b", withResult("c1", "two", "fail"))];
     expect(scoreFileProblems(KEY, [...disputed, file("c", { c1: { two: "pass" } }, undefined)])).toEqual([]);
-    expect(scoreFileProblems(KEY, [...disputed, file("c", { c1: { one: "pass", two: "pass" } }, undefined)])).toEqual([
-      "c.json is a tie-break and scores c1 one, which the first two agree on",
-    ]);
+    expect(
+      scoreFileProblems(KEY, [...disputed, file("c", { c1: { one: "pass", two: "pass" } }, undefined)])
+    ).toEqual(["c.json is a tie-break and scores c1 one, which the first two agree on"]);
   });
 });
 
@@ -140,7 +142,11 @@ describe("scoreReading", () => {
 
   it("stops when the majority scores a planted app against its label", () => {
     // Both reviewers fail the correct planted app; and both pass the wrong one's broken rule.
-    const wrong = { ...TRUE, "p-good": { one: "fail", two: "pass" }, "p-bad": { one: "pass", two: "pass" } } as Results;
+    const wrong = {
+      ...TRUE,
+      "p-good": { one: "fail", two: "pass" },
+      "p-bad": { one: "pass", two: "pass" },
+    } as Results;
     expect(readingStops(scoreReading(KEY, [file("a", wrong), file("b", wrong)]))).toEqual([
       "the planted app good (p-good) expects pass and scored fail",
       "the planted app bad (p-bad) expects fail and scored pass",
@@ -153,10 +159,16 @@ describe("scoreReading", () => {
     expect(readingStops(scoreReading(KEY, [file("a", TRUE, right), file("b", TRUE)]))).toEqual([]);
     const many: ReadingKey = {
       ...KEY,
-      entries: Array.from({ length: 10 }, (_, index) => cell(`c${String(index)}`, index % 2 === 0 ? "with-skill" : "baseline")),
+      entries: Array.from({ length: 10 }, (_, index) =>
+        cell(`c${String(index)}`, index % 2 === 0 ? "with-skill" : "baseline")
+      ),
     };
-    const results = Object.fromEntries(many.entries.map((entry) => [entry.id, { one: "pass", two: "pass" }])) as Results;
-    const guessesRight = Object.fromEntries(many.entries.map((entry) => [entry.id, entry.kind === "cell" ? entry.arm : "baseline"]));
+    const results = Object.fromEntries(
+      many.entries.map((entry) => [entry.id, { one: "pass", two: "pass" }])
+    ) as Results;
+    const guessesRight = Object.fromEntries(
+      many.entries.map((entry) => [entry.id, entry.kind === "cell" ? entry.arm : "baseline"])
+    );
     const leak = scoreReading(many, [file("a", results, guessesRight), file("b", results, guessesRight)]);
     expect(leak.guesses[0]).toMatchObject({ right: 10, cells: 10 });
     expect(readingStops(leak)[0]).toContain("so the arm leaked");

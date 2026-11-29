@@ -212,7 +212,9 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       ? checkoutCommit
       : (yield* fs.readFileString(path.join(options.inputsFrom, "freeze.json")).pipe(
           Effect.flatMap(decodeFreeze),
-          Effect.mapError((cause) => unstartable(`${options.inputsFrom ?? ""} has no readable freeze: ${cause.message}`))
+          Effect.mapError((cause) =>
+            unstartable(`${options.inputsFrom ?? ""} has no readable freeze: ${cause.message}`)
+          )
         )).serverCommit;
   const changed = yield* command("git", ["diff", "HEAD", "--name-only"]);
   const claudeVersion = options.agent === "run" ? yield* command("claude", ["--version"]) : "(not run)";

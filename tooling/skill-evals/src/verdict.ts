@@ -226,7 +226,11 @@ function cellsByModel(plan: RunPlan, passes: readonly PassCells[]) {
 type ModelStates = ReturnType<typeof cellsByModel>;
 
 /** How the pooled passes and the reading count each trap task's runs. */
-type Counting = { readonly states: ModelStates; readonly reading: Reading; readonly traps: ReadonlySet<string> };
+type Counting = {
+  readonly states: ModelStates;
+  readonly reading: Reading;
+  readonly traps: ReadonlySet<string>;
+};
 
 function tally(counting: Counting, task: string, arm: Arm, repeats: number): ArmTally {
   let passed = 0;
@@ -401,7 +405,9 @@ export function decideVerdict(
     (pass) => pass.execution.mode === "paid" && pass.cells.some((cell) => cell.outcome._tag !== "not-started")
   );
   const extendedTasks = new Set(
-    passes.filter((pass) => pass.execution.round === "extension").flatMap((pass) => pass.cells.map((cell) => cell.task))
+    passes
+      .filter((pass) => pass.execution.round === "extension")
+      .flatMap((pass) => pass.cells.map((cell) => cell.task))
   );
   return {
     models: plan.models,

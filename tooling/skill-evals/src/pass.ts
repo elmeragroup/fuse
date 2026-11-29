@@ -94,7 +94,8 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
     skillDigests.push(yield* digest(`skills/${folder}/SKILL.md`, file));
   }
   const rubricDigests: InputDigest[] = [];
-  for (const name of rubricFiles) rubricDigests.push(yield* digest(`rubrics/${name}`, path.join(snapshot.rubricsDirectory, name)));
+  for (const name of rubricFiles)
+    rubricDigests.push(yield* digest(`rubrics/${name}`, path.join(snapshot.rubricsDirectory, name)));
   const inputs: PassInputs = { ...snapshot, skills };
   return {
     inputs,

@@ -666,7 +666,8 @@ export function checkBootstrapBeforeEntry(
     if (src === undefined) return element.body.includes(bootstrapFunction);
     return !ASYNC_OR_DEFER.test(element.attributes) && scriptFile(src)?.includes(bootstrapFunction) === true;
   };
-  if (elements.slice(0, entry).some(isBootstrap)) return { id, name, passed: true, detail: "before the entry" };
+  if (elements.slice(0, entry).some(isBootstrap))
+    return { id, name, passed: true, detail: "before the entry" };
   const deferred = !/\basync\b/iu.test(elements[entry]?.attributes ?? "");
   if (deferred && elements.slice(entry).some((element) => element.inHead && isBootstrap(element)))
     return { id, name, passed: true, detail: "in <head>, after the deferred entry tag" };
