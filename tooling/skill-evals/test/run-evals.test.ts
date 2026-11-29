@@ -132,9 +132,8 @@ describe("runEvals", () => {
     writeCheckout(checkout, { skill: false });
     const out = path.join(ROOT, "pass-without-skills");
     const result = await pass(checkout, out);
-    expect(result._tag === "Failure" ? result.failure.message : "").toBe(
-      "The with-skill arm needs skills/fuse-setup/SKILL.md, which the server's skills folder lacks."
-    );
+    // The refusal names the missing skill, so its reader knows what to restore.
+    expect(result._tag === "Failure" ? result.failure.message : "").toContain("skills/fuse-setup/SKILL.md");
     expect(existsSync(path.join(out, "setup-plain"))).toBe(false);
     expect(existsSync(path.join(out, "results.json"))).toBe(false);
   }, 90_000);

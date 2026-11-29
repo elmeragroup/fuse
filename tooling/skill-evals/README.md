@@ -18,7 +18,8 @@ deleted them from `apps/mcp/skills/`. Their text is in git history at `4da142ec2
 base round's freeze records, such as `git show 4da142ec2:apps/mcp/skills/fuse-setup/SKILL.md`.
 
 A pass that runs the `with-skill` arm stops before its first cell when `apps/mcp/skills/` lacks a
-skill its tasks name, so `--plan` on the checkout as it is now refuses and spends nothing. A new plan
+skill its tasks name, so `--plan` on the checkout as it is now refuses and spends nothing, with or without
+`--skip-agent`. A new plan
 needs the skill it measures in `apps/mcp/skills/<name>/SKILL.md`, its tasks in `tasks.json` with
 that name as their `skill`, a rubric and planted apps for each trap task, and a `plan.json` that
 lists the trap tasks and names the skill's control task.
