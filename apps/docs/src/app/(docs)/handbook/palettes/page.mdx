@@ -1,0 +1,51 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { PaletteInspector } from "../../../../components/palette-inspector";
+
+export const metadata = pageMetadata("/handbook/palettes");
+
+<DocsPage href="/handbook/palettes">
+
+The tables below show each brand's palettes, which color roles point at them, and how each role pair
+measures against WCAG AA. Every table has one column per brand. The switches above them set the
+identity, segment and color scheme for every column. A brand with one segment, such as Telinet, shows
+a hatched cell for the other.
+
+<PaletteInspector />
+
+<h2 id="brand-palettes">Brand palettes</h2>
+
+Every theme carries three ramps of eleven steps: `--brand-neutral-50` to `--brand-neutral-950`, a grey
+tinted with the brand hue, and the brand palettes `--brand-1-*` and `--brand-2-*`. They are tokens like
+the roles, so `bg-brand-1-600` and `text-brand-neutral-900` work. A ramp changes with the brand and
+segment, and stays the same across identities and color schemes.
+
+Every ramp comes from the same recipe: each step sits at a lightness every brand shares. A brand
+palette passes through a color the brand already curates, its seed, at the step nearest the seed's
+lightness, and the table marks that step. Palette 1 is seeded by the brand color. Telinet and
+Gudbrandsdal Energi curate a second color, which seeds palette 2. Every other brand has one color, so
+each step of its palette 2 points at the same step of palette 1. See [Theming](/handbook/theming) for
+how a product uses a step.
+
+<h2 id="roles">Roles</h2>
+
+A role cell shows the role's color. An arrow names the token the role points at, such as a neutral
+`--dialog` at `popover` or a branded `--muted` at `brand-neutral-100`. An equals sign names a ramp step
+whose color the role holds without pointing at it, such as `--feature`, the seed of palette 1. Use a
+role where one exists, so the product follows the theme, and a ramp step for a tone no role has.
+
+<h2 id="contrast">Contrast</h2>
+
+A contrast cell shows the pair in its own colors, its WCAG 2.2 ratio truncated to two decimals and its
+level for normal text: AA from 4.5:1 and AAA from 7:1. The grade reads the ratio at full precision, so
+a pair never rounds up to AA. A translucent foreground is composited over its surface first, as the
+browser paints it.
+
+The **text-grade pairs** are the pairs Fuse's contrast gate holds at 4.5:1 in every theme and scheme.
+A theme that fails one does not build. The **other role pairs** are each remaining role with its
+`-foreground` on top, plus the pairs the token contract names. Fuse's contrast tests hold some of them
+to a floor of their own and leave the rest unchecked, so some fall below AA. `feature-foreground` is
+decorative, and the [accessibility page](/accessibility#accepted-deviations) lists the other
+deviations Fuse accepts. To see a theme's pairs in context, open the
+[theme matrix](/handbook/theme-matrix).
+
+</DocsPage>

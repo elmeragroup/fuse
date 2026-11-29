@@ -12,9 +12,11 @@
  * reader takes the same id from the same element. Each section copies its stretch of the page's
  * text as written, indentation and blank lines included, and edits only the MDX in it. A heading
  * element becomes a markdown heading, a `<Demo>` becomes its heading and its demo's source, and a
- * library-data element becomes the markdown `page-data-markdown.ts` prints for it. A section element,
- * such as a block's files, prints sections of its own in its place, and only an anchored heading or
- * a `<Demo>` may follow it, so no prose lands in its last section. An MDX comment
+ * library-data element becomes the markdown `page-data-markdown.ts` prints for it. A section
+ * element, on a line of its own, prints more than a block in its place: sections of its own where
+ * it stands, such as a block's files, after which only an anchored heading or a `<Demo>` may come,
+ * or markdown at the end of later sections and sections after those, so a table sits under the
+ * heading it belongs to while the page shows it higher. An MDX comment
  * goes, or becomes a markdown comment where the blocks around it would otherwise join. Any other
  * element or `{expression}` fails the page, so the endpoint never drops what the page renders. So
  * does a reference-style link, because a section read alone would lose a definition that another
@@ -98,11 +100,32 @@ export type ProsePageInput = {
   readonly readDemo: (location: ProseDemoLocation) => ProseDemo | null;
   /** The markdown of each library-data element the page may render, by element name. */
   readonly dataElements: ReadonlyMap<string, () => string>;
-  /**
-   * The sections each section element prints in its place, by element name. The first of them is
-   * a second-level section, so the sections before the element do not take them in.
-   */
-  readonly sectionElements: ReadonlyMap<string, () => readonly CatalogSection[]>;
+  /** What each section element the page may render prints, by element name. */
+  readonly sectionElements: ReadonlyMap<string, () => SectionPrint>;
+};
+
+/**
+ * What a section element prints. `Opens` prints sections where the element stands, the first of
+ * them at the second level, so the sections before the element do not take them in. `Adds` prints
+ * markdown in its place and adds to later sections, such as an interactive table that stands above
+ * the headings whose sections its rows belong to.
+ */
+export type SectionPrint =
+  | { readonly _tag: "Opens"; readonly sections: readonly CatalogSection[] }
+  | {
+      readonly _tag: "Adds";
+      /** The markdown in the element's place. */
+      readonly inPlace: string;
+      /** What the element adds to each later section, by the section's id. */
+      readonly sections: ReadonlyMap<string, SectionAddition>;
+    };
+
+/** What an element adds to a later section. */
+export type SectionAddition = {
+  /** The markdown the section ends with. */
+  readonly markdown: string;
+  /** Sections that follow the section and any it holds, each one level below it. */
+  readonly subsections: readonly CatalogSection[];
 };
 
 /** The parser options `@next/mdx` compiles a page with: MDX, and GitHub's extensions from `remark-gfm`. */
@@ -160,12 +183,18 @@ type OpenSection = {
   start: number | null;
   end: number;
   readonly parts: Part[];
+  /** The markdown a section element earlier on the page ends this section with, or `null`. */
+  addition: string | null;
+  /** The sections a section element prints right after this one. */
+  readonly following: CatalogSection[];
 };
 
-/** A section of the page: one read from the page's text, or one a section element printed. */
-type PageSection =
-  | { readonly _tag: "Read"; readonly section: OpenSection }
-  | { readonly _tag: "Printed"; readonly section: CatalogSection };
+/** The additions one element prints into later sections, and the index of the section it stands in. */
+type PendingAdditions = {
+  readonly element: MdxJsxFlowElement;
+  readonly from: number;
+  readonly sections: ReadonlyMap<string, SectionAddition>;
+};
 
 /** How the markdown prints an MDX comment: gone, or as a markdown comment that keeps two blocks apart. */
 type CommentPrint = "remove" | "separate";
@@ -227,65 +256,123 @@ function readSections(reader: Reader): readonly CatalogSection[] {
     start: null,
     end: 0,
     parts: [],
+    addition: null,
+    following: [],
   };
-  const sections: PageSection[] = [{ _tag: "Read", section: current }];
-  // The section element whose sections the page last printed, until a heading or demo follows it.
-  let printedBy: MdxJsxFlowElement | null = null;
+  const sections = [current];
+  const pending: PendingAdditions[] = [];
+  // The element whose sections the page last opened, until a heading or demo follows it.
+  let openedBy: MdxJsxFlowElement | null = null;
   for (const node of pageElement(reader).children) {
-    const printed = readSectionElement(reader, node);
-    if (printed !== null) {
-      sections.push(...printed.sections.map((section) => ({ _tag: "Printed", section }) as const));
-      printedBy = printed.element;
+    const element = readSectionElement(reader, node);
+    if (element?.print._tag === "Opens") {
+      current.following.push(...element.print.sections);
+      openedBy = element.node;
       continue;
     }
     const opened = isElement(node, "Demo") ? readDemoSection(reader, node) : readHeading(reader, node);
     if (opened !== null) {
-      if (opened.depth === 3 && sections.length === 1) fail(node, "opens an <h3> before any <h2>");
-      sections.push({ _tag: "Read", section: opened });
+      if (opened.depth === 3 && sections.length === 1 && current.following.length === 0) {
+        fail(node, "opens an <h3> before any <h2>");
+      }
+      sections.push(opened);
       current = opened;
-      printedBy = null;
+      openedBy = null;
       continue;
     }
-    if (printedBy !== null) {
-      fail(node, `follows <${printedBy.name ?? ""}>, which only an anchored heading or a <Demo> may follow`);
+    if (openedBy !== null) {
+      fail(node, `follows <${openedBy.name ?? ""}>, which only an anchored heading or a <Demo> may follow`);
     }
     current.anchor ??= node;
     current.start ??= lineStart(input.source, offset(node, "start"));
     current.end = offset(node, "end");
-    current.parts.push(isComment(node) ? { _tag: "Comment", node } : readBlock(reader, node));
+    if (isComment(node)) {
+      current.parts.push({ _tag: "Comment", node });
+    } else if (element === null) {
+      current.parts.push(readBlock(reader, node));
+    } else {
+      const { inPlace } = element.print;
+      current.parts.push({
+        _tag: "Block",
+        edits: [replacement(node, inPlace)],
+        expected: markdownNodes(inPlace),
+      });
+      pending.push({ element: element.node, from: sections.length - 1, sections: element.print.sections });
+    }
   }
-  return sections.map((entry) =>
-    entry._tag === "Printed"
-      ? entry.section
-      : { id: entry.section.id, depth: entry.section.depth, markdown: printSection(reader, entry.section) }
-  );
+  for (const additions of pending) addToSections(reader, sections, additions);
+  return sections.flatMap((section) => [
+    { id: section.id, depth: section.depth, markdown: printSection(reader, section) },
+    ...section.following,
+  ]);
 }
 
 /**
- * A section element and the sections it prints, or `null` when the node is not one. The element
- * holds no children and no attributes, because its printer reads neither, and its sections open at
+ * A section element and what it prints, or `null` when the node is not one. The element holds no
+ * children and no attributes, because its printer reads neither, and the sections it opens start at
  * the second level.
  */
 function readSectionElement(
   reader: Reader,
   node: RootContent
-): { readonly element: MdxJsxFlowElement; readonly sections: readonly CatalogSection[] } | null {
+): { readonly node: MdxJsxFlowElement; readonly print: SectionPrint } | null {
   if (node.type !== "mdxJsxFlowElement") return null;
-  const print = reader.input.sectionElements.get(node.name ?? "");
+  const name = node.name ?? "";
+  const print = reader.input.sectionElements.get(name);
   if (print === undefined) return null;
-  if (node.children.length > 0)
-    reader.fail(node, `wraps content in <${node.name ?? ""}>, which prints its own`);
+  if (node.children.length > 0) reader.fail(node, `wraps content in <${name}>, which prints its own`);
   if (node.attributes.length > 0) {
-    reader.fail(
-      node,
-      `gives <${node.name ?? ""}> an attribute; remove it, since a section element takes none`
-    );
+    reader.fail(node, `gives <${name}> an attribute; remove it, since a section element takes none`);
   }
-  const sections = print();
-  if (sections[0]?.depth !== 2) {
-    reader.fail(node, `renders <${node.name ?? ""} />, whose sections do not open at the second level`);
+  const printed = print();
+  if (printed._tag === "Opens" && printed.sections[0]?.depth !== 2) {
+    reader.fail(node, `renders <${name} />, whose sections do not open at the second level`);
   }
-  return { element: node, sections };
+  return { node, print: printed };
+}
+
+/**
+ * Hands each later section what an element adds to it. A section takes one element's additions. A
+ * section that takes subsections holds no `<h3>` of its own, since its subsections follow it
+ * directly, and each subsection opens one level below it under an id no other section has.
+ */
+function addToSections(reader: Reader, sections: readonly OpenSection[], additions: PendingAdditions): void {
+  const { element, from } = additions;
+  const name = element.name ?? "";
+  const ids = new Set(sections.flatMap((section) => [section, ...section.following]).map(({ id }) => id));
+  for (const [id, addition] of additions.sections) {
+    const at = sections.findIndex((section, index) => index > from && section.id === id);
+    const section = sections[at];
+    if (section === undefined) {
+      reader.fail(
+        element,
+        `renders <${name} />, which prints into a section "${id}" that no later heading opens`
+      );
+    }
+    if (section.addition !== null || section.following.length > 0) {
+      reader.fail(
+        element,
+        `renders <${name} />, which prints into the section "${id}" another element prints into`
+      );
+    }
+    if (addition.subsections.length > 0 && (sections[at + 1]?.depth ?? 2) > section.depth) {
+      reader.fail(
+        element,
+        `renders <${name} />, which prints sections after "${id}", a section that holds an <h3>`
+      );
+    }
+    for (const subsection of addition.subsections) {
+      if (subsection.depth !== section.depth + 1 || ids.has(subsection.id)) {
+        reader.fail(
+          element,
+          `renders <${name} />, whose section "${subsection.id}" does not open one level below "${id}" under an id of its own`
+        );
+      }
+      ids.add(subsection.id);
+    }
+    section.addition = addition.markdown;
+    section.following.push(...addition.subsections);
+  }
 }
 
 /**
@@ -354,6 +441,11 @@ function readDemoSection(reader: Reader, element: MdxJsxFlowElement): OpenSectio
   const declaration = readDemoDeclaration(attributes);
   if (Result.isFailure(declaration)) return fail(element, declaration.failure);
   const { slug, id, title, file } = declaration.success;
+  for (const child of element.children) {
+    if (child.type === "mdxJsxFlowElement" && input.sectionElements.has(child.name ?? "")) {
+      fail(child, `renders <${child.name ?? ""} /> inside a <Demo>, which prints none of its sections`);
+    }
+  }
   const section = attributes.get("section") ?? "";
   const routeSection = DOCS_ROUTE_SECTIONS.find((name) => name === section);
   if (routeSection === undefined || `/${section}/${slug}` !== input.page.href) {
@@ -418,6 +510,8 @@ function openSection(
         expected: [{ kind: "heading", content: "", children: title }, ...body],
       },
     ],
+    addition: null,
+    following: [],
   };
 }
 
@@ -486,9 +580,10 @@ function sectionMarkdown(
             part._tag === "Block" ? part.edits : [commentEdit(source, part.node, prints.get(part.node))]
           )
         ).trimEnd();
-  if (section.lead === null) return body;
+  const added = section.addition === null ? body : `${body}\n\n${section.addition}`;
+  if (section.lead === null) return added;
   const { markdown } = section.lead;
-  return body === "" ? markdown : `${markdown}\n\n${body.replace(/^\n+/u, "")}`;
+  return added === "" ? markdown : `${markdown}\n\n${added.replace(/^\n+/u, "")}`;
 }
 
 /** The nodes a section's markdown must parse to, with each MDX comment printed as `prints` says. */
@@ -502,6 +597,7 @@ function expectedNodes(
       if (part._tag === "Block") return part.expected;
       return prints.get(part.node) === "separate" ? markdownNodes(SEPARATOR) : [];
     }),
+    ...(section.addition === null ? [] : markdownNodes(section.addition)),
   ];
 }
 
@@ -658,6 +754,12 @@ function dataElementMarkdown(reader: Reader, element: MdxElement): string {
   const name = element.name ?? "";
   const markdown = reader.input.dataElements.get(name);
   if (markdown !== undefined && element.children.length === 0) return markdown();
+  if (reader.input.sectionElements.has(name)) {
+    return reader.fail(
+      element,
+      `renders <${name} /> inside a line; a section element takes a line of its own`
+    );
+  }
   if (/^[A-Z]/u.test(name) && element.children.length === 0) {
     return reader.fail(element, `renders <${name} />, which has no markdown`);
   }

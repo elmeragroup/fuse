@@ -6,13 +6,8 @@ import { tv } from "tailwind-variants";
 import * as Icons from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 
-import {
-  APP_SHELL_BLOCK,
-  BLOCK_FILES_SECTION_ID,
-  BLOCK_FOLDER,
-  readBlockFiles,
-} from "../app/(docs)/blocks/app-shell/block-files";
-import { APP_BASE } from "../app/(docs)/blocks/app-shell/demos/app-config";
+import { DENSITY_CATALOG } from "../generated/density-catalog";
+import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
 import { INSTALL_COMMAND } from "../lib/docs-model";
 import type { BrandColumn, BrandRow, CuratedIconName, ProseTable } from "../lib/page-data";
 import {
@@ -24,7 +19,6 @@ import {
   RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
 } from "../lib/page-data";
-import { BlockPreview } from "./block-preview";
 import { DocsPlainCodeBlock } from "./docs-code-block";
 import { DocsTable } from "./docs-table";
 
@@ -219,18 +213,95 @@ export function IconRoster(): ReactElement {
   );
 }
 
-/**
- * The app shell block's live preview and its Code view, which holds every file of the block. The
- * markdown twin prints the files in its place, one section each.
- */
-export function AppShellPreview(): ReactElement {
+/** Every theme role that holds a length or a font weight, with what it is for. */
+export function OtherRoleTable({ labelledBy }: TableProps): ReactElement {
   return (
-    <BlockPreview
-      id={BLOCK_FILES_SECTION_ID}
-      title="App shell"
-      src={APP_BASE}
-      folder={BLOCK_FOLDER}
-      files={readBlockFiles(APP_SHELL_BLOCK)}
-    />
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            <DocsTable.HeaderCell scope="col">Token</DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col">What it is for</DocsTable.HeaderCell>
+          </tr>
+        </thead>
+        <tbody>
+          {OTHER_ROLE_TOKENS.map((token) => (
+            <tr key={token.name}>
+              <DocsTable.BodyCell>
+                <code>{token.name}</code>
+              </DocsTable.BodyCell>
+              <DocsTable.BodyCell>{token.description}</DocsTable.BodyCell>
+            </tr>
+          ))}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/** Every density metric, grouped by the role that reads it, in px per density. */
+export function DensityMetricTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            <DocsTable.HeaderCell scope="col">Role</DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col">Metric</DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col" numeric>
+              Dense
+            </DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col" numeric>
+              Comfortable
+            </DocsTable.HeaderCell>
+          </tr>
+        </thead>
+        <tbody>
+          {DENSITY_CATALOG.flatMap(({ role, metrics }) =>
+            metrics.map((metric) => (
+              <tr key={metric.name} data-density-metric={metric.name}>
+                <DocsTable.BodyCell>{role}</DocsTable.BodyCell>
+                <DocsTable.BodyCell>
+                  <code>{`--${metric.name}`}</code>
+                </DocsTable.BodyCell>
+                <DocsTable.BodyCell numeric>{`${String(metric.dense)}px`}</DocsTable.BodyCell>
+                <DocsTable.BodyCell numeric>{`${String(metric.comfortable)}px`}</DocsTable.BodyCell>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/** Every part's declared density role, by `data-slot` or a `slot[data-x=y]` override. */
+export function DensityPartTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            <DocsTable.HeaderCell scope="col">Role</DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col">Parts</DocsTable.HeaderCell>
+          </tr>
+        </thead>
+        <tbody>
+          {DENSITY_CATALOG.map(({ role, parts }) => (
+            <tr key={role} data-density-role={role}>
+              <DocsTable.BodyCell>{role}</DocsTable.BodyCell>
+              <DocsTable.BodyCell>
+                {parts.map((part, index) => (
+                  <span key={part}>
+                    {index === 0 ? null : ", "}
+                    <code>{part}</code>
+                  </span>
+                ))}
+              </DocsTable.BodyCell>
+            </tr>
+          ))}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
   );
 }

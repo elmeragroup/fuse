@@ -87,7 +87,13 @@ import { renderLlmsTxt } from "./lib/llms.ts";
 import { markdownTwinFiles, pruneUnwrittenMarkdown } from "./lib/markdown-pruning.ts";
 import { componentPropAnchors, componentSections, joinSections } from "./lib/markdown.ts";
 import { renderOgCardColors } from "./lib/og-card-colors.ts";
-import { PAGE_DATA_MARKDOWN, PAGE_DATA_SECTIONS } from "./lib/page-data-markdown.ts";
+import type { CatalogPageData } from "./lib/page-data-markdown.ts";
+import {
+  catalogPageDataMarkdown,
+  catalogSectionElements,
+  PAGE_DATA_MARKDOWN,
+  PAGE_DATA_SECTIONS,
+} from "./lib/page-data-markdown.ts";
 import { buildPaletteCatalog, renderPaletteCatalog } from "./lib/palette-catalog.ts";
 import { partIdentities } from "./lib/part-identity.ts";
 import {
@@ -107,7 +113,7 @@ import { buildSearchIndex, renderSearchIndex } from "./lib/search.ts";
 import { collectRecipeSources } from "./lib/sources.ts";
 import { renderFigmaThemeCatalog } from "./lib/theme-catalog-figma.ts";
 import { buildThemeCatalog, renderThemeCatalog } from "./lib/theme-catalog.ts";
-import { buildTokenReference, renderTokenReference } from "./lib/token-reference.ts";
+import { buildOtherRoleReference, buildTokenReference, renderTokenReference } from "./lib/token-reference.ts";
 import { extractTokens, readColorTokenMapFromFile } from "./lib/tokens.ts";
 import type { ColorTokenMap } from "./lib/tokens.ts";
 
@@ -490,7 +496,12 @@ function readProseDemo({ section, slug, file }: ProseDemoLocation): ProseDemo | 
  * The sections of each authored page written as `page.mdx`, keyed by href. A page that breaks the
  * prose page shape adds its problem and has no sections.
  */
-function proseDocuments(problems: ProblemLog): ReadonlyMap<string, readonly CatalogSection[]> {
+function proseDocuments(
+  problems: ProblemLog,
+  pageData: CatalogPageData
+): ReadonlyMap<string, readonly CatalogSection[]> {
+  const dataElements = new Map([...PAGE_DATA_MARKDOWN, ...catalogPageDataMarkdown(pageData)]);
+  const sectionElements = new Map([...PAGE_DATA_SECTIONS, ...catalogSectionElements(pageData)]);
   const documents = new Map<string, readonly CatalogSection[]>();
   for (const page of STATIC_PAGES) {
     const file = proseRouteFile(page.href);
@@ -500,8 +511,8 @@ function proseDocuments(problems: ProblemLog): ReadonlyMap<string, readonly Cata
       page,
       label: repoRelative(file),
       readDemo: readProseDemo,
-      dataElements: PAGE_DATA_MARKDOWN,
-      sectionElements: PAGE_DATA_SECTIONS,
+      dataElements,
+      sectionElements,
     });
     if (Result.isFailure(sections)) problems.add(sections.failure.message);
     else documents.set(page.href, sections.success);
@@ -515,10 +526,10 @@ function emitCatalog(json: string): void {
 }
 
 /** The theme tokens the Tokens page lists, read from the library's own `@theme` block. */
-function emitTokenReference(colors: ColorTokenMap, catalog: ResolvedThemeCatalog): void {
+function emitTokenReference(data: CatalogPageData): void {
   writeFile(
     path.join(generatedDir, "token-reference.ts"),
-    `${BANNER}${renderTokenReference(buildTokenReference(colors, catalog))}`
+    `${BANNER}${renderTokenReference(data.colorTokens, data.otherRoles)}`
   );
 }
 
@@ -544,11 +555,8 @@ function emitLandingFacts(catalog: ResolvedThemeCatalog, components: readonly Do
 }
 
 /** The density roles, metrics and parts the tokens handbook page renders. */
-function emitDensityCatalog(catalog: ResolvedThemeCatalog): void {
-  writeFile(
-    path.join(generatedDir, "density-catalog.ts"),
-    `${BANNER}${renderDensityCatalog(buildDensityCatalog(catalog))}`
-  );
+function emitDensityCatalog(roles: CatalogPageData["density"]): void {
+  writeFile(path.join(generatedDir, "density-catalog.ts"), `${BANNER}${renderDensityCatalog(roles)}`);
 }
 
 /** The colors the Open Graph card paints, as hex. */
@@ -557,11 +565,8 @@ function emitOgCardColors(catalog: ResolvedThemeCatalog): void {
 }
 
 /** Every legal theme's palettes, roles and graded contrast pairs, which the palettes handbook page shows. */
-function emitPaletteCatalog(catalog: ResolvedThemeCatalog): void {
-  writeFile(
-    path.join(generatedDir, "palette-catalog.ts"),
-    `${BANNER}${renderPaletteCatalog(buildPaletteCatalog(catalog))}`
-  );
+function emitPaletteCatalog(palettes: CatalogPageData["palettes"]): void {
+  writeFile(path.join(generatedDir, "palette-catalog.ts"), `${BANNER}${renderPaletteCatalog(palettes)}`);
 }
 
 /** The theme studio's modules: its theme seeds, slot-to-tokens index and density metric order. */
@@ -674,7 +679,16 @@ async function main(): Promise<void> {
   // The markdown endpoints, the search index, `llms.txt` and the catalog all come from the
   // checked catalog, so it is checked and encoded before any of them is written.
   const entries = buildSearchIndex(components);
-  const prose = proseDocuments(problems);
+  // The tokens and palettes pages render these from `src/generated/`, and their markdown endpoints
+  // print the same values, so each is built once and handed to both.
+  const catalog = resolveThemeCatalog();
+  const pageData: CatalogPageData = {
+    colorTokens: buildTokenReference(colors, catalog),
+    otherRoles: buildOtherRoleReference(catalog),
+    density: buildDensityCatalog(catalog),
+    palettes: buildPaletteCatalog(catalog),
+  };
+  const prose = proseDocuments(problems, pageData);
   const home = homeSections(navGroups(components.map(toOutline)));
   const docsCatalog = buildCatalog({
     entries,
@@ -715,14 +729,13 @@ async function main(): Promise<void> {
     emitComponentOutlines(components);
     emitApiDrift(generated.artifacts.values());
     emitApiReferenceExtras(components);
-    const catalog = resolveThemeCatalog();
-    emitTokenReference(colors, catalog);
+    emitTokenReference(pageData);
     emitThemeCatalog(buildThemeCatalog(catalog));
     emitFigmaThemeCatalog(catalog);
     emitLandingFacts(catalog, components);
     emitOgCardColors(catalog);
-    emitDensityCatalog(catalog);
-    emitPaletteCatalog(catalog);
+    emitDensityCatalog(pageData.density);
+    emitPaletteCatalog(pageData.palettes);
     await emitStudio(catalog, inspections, components);
     emitMarkdownEndpoints(docsCatalog);
     emitSearchIndex(entries);

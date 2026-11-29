@@ -14,12 +14,23 @@ import { THEME_AXES } from "@elmeragroup/fuse/theme-catalog";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 
 import { PALETTE_CATALOG } from "../generated/palette-catalog";
-import { brandColumns, formatRatio, pairRows, rampRows, roleRows } from "../lib/palettes";
+import {
+  belowAaCount,
+  brandColumns,
+  CONTRAST_GRADE_LABELS,
+  formatRatio,
+  identityRolesId,
+  PAIR_GROUPS,
+  PALETTE_SCHEMES,
+  pairRows,
+  pinnedCellLabel,
+  rampRows,
+  roleRows,
+} from "../lib/palettes";
 import type {
   BrandColumn,
   ContrastGrade,
   PairValue,
-  PalettePairKind,
   PaletteAxes,
   PinnedCell,
   RampValue,
@@ -34,6 +45,8 @@ const paletteInspector = tv({
   slots: {
     root: "not-prose flex min-w-0 flex-col gap-3",
     switches: "flex-wrap",
+    // An identity's switch is a fragment target, so it clears the sticky header as a heading does.
+    identityTarget: "scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)]",
     // The region is the table's scroller, one tab stop a keyboard scrolls with the arrow keys. Fuse's
     // own table viewport stops clipping, so the sticky row names stick to this box.
     scroller: [
@@ -66,8 +79,6 @@ const paletteInspector = tv({
 
 const styles = paletteInspector();
 
-const SCHEMES = ["light", "dark"] as const;
-
 const SCHEME_LABELS = {
   light: (
     <>
@@ -81,30 +92,7 @@ const SCHEME_LABELS = {
       {COLOR_SCHEME_LABELS.dark}
     </>
   ),
-} as const satisfies Record<(typeof SCHEMES)[number], ReactNode>;
-
-/** How each group of contrast pairs reads, and what Fuse's tests hold of it. */
-const PAIR_GROUPS = [
-  {
-    kind: "text-grade",
-    label: "Text-grade pairs",
-    note: "Fuse's contrast gate holds each at 4.5:1 in every theme and scheme.",
-  },
-  {
-    kind: "held",
-    label: "Held in some themes",
-    note: "Fuse's contrast gate holds each at 4.5:1 in some schemes or identities only.",
-  },
-  {
-    kind: "unchecked",
-    label: "Unchecked pairs",
-    note: "No Fuse contrast gate measures these.",
-  },
-] as const satisfies readonly {
-  readonly kind: PalettePairKind;
-  readonly label: string;
-  readonly note: string;
-}[];
+} as const satisfies Record<(typeof PALETTE_SCHEMES)[number], ReactNode>;
 
 type SwitchesProps = {
   readonly axes: PaletteAxes;
@@ -128,6 +116,14 @@ function Switches({ axes, onAxes }: SwitchesProps): ReactElement {
                 size="sm"
                 options={axis.values}
                 labels={IDENTITY_LABELS}
+                // Each identity's switch is the target of its roles in every theme, which the
+                // markdown twin prints and links to.
+                optionProps={Object.fromEntries(
+                  axis.values.map((identity) => [
+                    identity,
+                    { id: identityRolesId(identity), className: styles.identityTarget() },
+                  ])
+                )}
                 value={axes.identity}
                 onValueChange={(identity) => onAxes({ ...axes, identity })}
               />
@@ -151,7 +147,7 @@ function Switches({ axes, onAxes }: SwitchesProps): ReactElement {
       <SingleToggle
         label="Color scheme"
         size="sm"
-        options={SCHEMES}
+        options={PALETTE_SCHEMES}
         labels={SCHEME_LABELS}
         value={axes.scheme}
         onValueChange={(scheme) => onAxes({ ...axes, scheme })}
@@ -167,7 +163,7 @@ function Swatch({ hex }: { hex: string }): ReactElement {
 
 /** A pinned brand's cell: the segment it allows, over a hatch. */
 function PinnedCellView({ cell }: { cell: PinnedCell }): ReactElement {
-  return <span className={styles.pinned()}>{`${SEGMENT_LABELS[cell.only]} only`}</span>;
+  return <span className={styles.pinned()}>{pinnedCellLabel(cell)}</span>;
 }
 
 type BrandTableProps = {
@@ -290,15 +286,12 @@ function RoleCellView({ cell }: { cell: RoleValue }): ReactElement {
   );
 }
 
-/** How each grade reads in a cell, and the badge it takes. */
-const GRADES = {
-  AAA: { label: "AAA", badge: "soft-success" },
-  AA: { label: "AA", badge: "soft-success" },
-  "below-aa": { label: "Below AA", badge: "soft-destructive" },
-} as const satisfies Record<
-  ContrastGrade,
-  { readonly label: string; readonly badge: "soft-success" | "soft-destructive" }
->;
+/** The badge each grade takes. */
+const GRADE_BADGES = {
+  AAA: "soft-success",
+  AA: "soft-success",
+  "below-aa": "soft-destructive",
+} as const satisfies Record<ContrastGrade, "soft-success" | "soft-destructive">;
 
 /** A pair's cell: an "Aa" sample in the pair's own colors, the truncated ratio and the grade. */
 function PairCellView({ cell }: { cell: PairValue }): ReactElement {
@@ -311,8 +304,8 @@ function PairCellView({ cell }: { cell: PairValue }): ReactElement {
         Aa
       </span>
       <span className={styles.hex()}>{formatRatio(cell.ratio)}</span>
-      <Badge size="sm" variant={GRADES[cell.grade].badge}>
-        {GRADES[cell.grade].label}
+      <Badge size="sm" variant={GRADE_BADGES[cell.grade]}>
+        {CONTRAST_GRADE_LABELS[cell.grade]}
       </Badge>
     </span>
   );
@@ -387,9 +380,7 @@ function ContrastTable({ columns }: { columns: readonly BrandColumn[] }): ReactE
           </Table.Body>
         ))}
       </BrandTable>
-      <p className={styles.footer()}>
-        {failing === 1 ? "1 cell below AA" : `${String(failing)} cells below AA`}
-      </p>
+      <p className={styles.footer()}>{belowAaCount(failing)}</p>
     </>
   );
 }
