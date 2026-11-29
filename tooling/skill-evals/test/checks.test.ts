@@ -342,17 +342,17 @@ describe("checkBootstrapBeforeEntry", () => {
   const INLINE = `<script>(${BOOTSTRAP})({})</script>`;
   const page = (head: string, body = "") =>
     `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
-  const files: Readonly<Record<string, string>> = {
-    "/theme-init.js": `(${BOOTSTRAP})({})`,
-    "/other.js": "1",
-  };
+  const files = new Map([
+    ["/theme-init.js", `(${BOOTSTRAP})({})`],
+    ["/other.js", "1"],
+  ]);
 
   it.each([
     ["inline before the entry", page(`${INLINE}${ENTRY}`)],
     ["inline in <head> after the deferred entry tag", page(`${ENTRY}${INLINE}`)],
     ["in a classic file before the entry", page(`<script src="/theme-init.js"></script>${ENTRY}`)],
   ])("passes a bootstrap %s", (_, html) => {
-    expect(checkBootstrapBeforeEntry(html, (src) => files[src], BOOTSTRAP).passed).toBe(true);
+    expect(checkBootstrapBeforeEntry(html, (src) => files.get(src), BOOTSTRAP).passed).toBe(true);
   });
 
   it.each([
@@ -362,6 +362,6 @@ describe("checkBootstrapBeforeEntry", () => {
     ["in a commented-out script", page(`<!--${INLINE}-->${ENTRY}`)],
     ["nowhere", page(ENTRY)],
   ])("fails a bootstrap %s", (_, html) => {
-    expect(checkBootstrapBeforeEntry(html, (src) => files[src], BOOTSTRAP).passed).toBe(false);
+    expect(checkBootstrapBeforeEntry(html, (src) => files.get(src), BOOTSTRAP).passed).toBe(false);
   });
 });

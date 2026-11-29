@@ -93,9 +93,11 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
     skills.set(`skill://${folder}/SKILL.md`, yield* fs.readFileString(file).pipe(Effect.mapError(failed)));
     skillDigests.push(yield* digest(`skills/${folder}/SKILL.md`, file));
   }
-  const rubricDigests: InputDigest[] = [];
-  for (const name of rubricFiles)
-    rubricDigests.push(yield* digest(`rubrics/${name}`, path.join(snapshot.rubricsDirectory, name)));
+  const rubricDigests = yield* Effect.forEach(
+    rubricFiles,
+    (name) => digest(`rubrics/${name}`, path.join(snapshot.rubricsDirectory, name)),
+    { concurrency: 1 }
+  );
   const inputs: PassInputs = { ...snapshot, skills };
   return {
     inputs,

@@ -396,12 +396,17 @@ describe("the second review's cases", () => {
       ...pass,
       cells: [
         ...pass.cells,
-        ...[1, 2].map((attempt) => ({
+        {
           ...cell("trap-setup", "with-skill", 1, [true]),
-          attempt,
+          attempt: 1,
           outcome: { _tag: "set-apart" as const },
-          ...(attempt === 2 ? { scoring: { _tag: "unscored" as const }, checks: [] } : {}),
-        })),
+        },
+        {
+          ...cell("trap-setup", "with-skill", 1, []),
+          attempt: 2,
+          outcome: { _tag: "set-apart" as const },
+          scoring: { _tag: "unscored" as const },
+        },
       ],
     }));
     expect(verdictOf(passes, "fuse-setup")).toBe("keep");

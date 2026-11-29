@@ -26,7 +26,7 @@ import type { CheckResult, Resolution, SourceDirective, SourceFile } from "./che
 import { outputTail, runCommand, succeeded } from "./command.ts";
 import { isInside } from "./isolation.ts";
 import type { Environment } from "./isolation.ts";
-import type { ScriptCheck, Task } from "./task.ts";
+import type { Task } from "./task.ts";
 
 const CHECK_TIMEOUT = Duration.minutes(5);
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".css", ".html"]);
@@ -226,39 +226,37 @@ export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, t
     ),
     checkFuseImports(sources, resolutions),
     ...task.sourceChecks.map((check) => checkSource(srcFiles, check)),
-    ...(yield* Effect.forEach(task.scriptChecks, (check) => scriptCheck(check, appDirectory, html, env), {
+    ...(yield* Effect.forEach(task.scriptChecks, () => bootstrapCheck(appDirectory, html, env), {
       concurrency: 1,
     })).map(fromBuild),
   ];
   return { fuseVersion: Option.getOrUndefined(version), checks };
 });
 
-/** One of the task's own script checks, over the built page. */
-const scriptCheck = Effect.fn("checkApp.scriptCheck")(function* (
-  check: ScriptCheck,
+/**
+ * The `bootstrap-before-entry` check over the built page: it reads the built files the page's
+ * scripts name and the installed package's bootstrap function.
+ */
+const bootstrapCheck = Effect.fn("checkApp.bootstrapCheck")(function* (
   appDirectory: string,
   html: string | undefined,
   env: Environment
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  switch (check) {
-    case "bootstrap-before-entry": {
-      const distDirectory = path.join(appDirectory, "dist");
-      const scripts = new Map<string, string>();
-      for (const src of html === undefined ? [] : scriptSources(html)) {
-        const text = yield* fs
-          .readFileString(path.join(distDirectory, ...src.replace(/^\.?\//u, "").split("/")))
-          .pipe(Effect.option);
-        if (Option.isSome(text)) scripts.set(src, text.value);
-      }
-      return checkBootstrapBeforeEntry(
-        html,
-        (src) => scripts.get(src),
-        yield* bootstrapFunction(appDirectory, env)
-      );
-    }
+  const distDirectory = path.join(appDirectory, "dist");
+  const scripts = new Map<string, string>();
+  for (const src of html === undefined ? [] : scriptSources(html)) {
+    const text = yield* fs
+      .readFileString(path.join(distDirectory, ...src.replace(/^\.?\//u, "").split("/")))
+      .pipe(Effect.option);
+    if (Option.isSome(text)) scripts.set(src, text.value);
   }
+  return checkBootstrapBeforeEntry(
+    html,
+    (src) => scripts.get(src),
+    yield* bootstrapFunction(appDirectory, env)
+  );
 });
 
 /** The local `src` of every script element in the built page; a URL with a scheme is left out. */

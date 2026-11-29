@@ -70,7 +70,7 @@ const TEXT_EXTENSIONS = new Set([
  * @param text - A file's text or the agent's final message.
  * @returns The text, and how many names and URIs it lost.
  */
-export function redactSkills(text: string): { readonly text: string; readonly removed: number } {
+export function redactSkills(text: string) {
   let removed = 0;
   const out = text
     .replace(SKILL_URI, () => {
@@ -92,7 +92,11 @@ function shuffled<A>(items: readonly A[]): readonly A[] {
   const copy = [...items];
   for (let index = copy.length - 1; index > 0; index -= 1) {
     const swap = randomInt(index + 1);
-    [copy[index], copy[swap]] = [copy[swap] as A, copy[index] as A];
+    const here = copy[index];
+    const there = copy[swap];
+    if (here === undefined || there === undefined) continue;
+    copy[index] = there;
+    copy[swap] = here;
   }
   return copy;
 }
@@ -385,7 +389,7 @@ export const packageReading = Effect.fn("packageReading")(
   },
   Effect.scoped,
   Effect.mapError((cause: { readonly _tag: string; readonly message: string }) =>
-    cause instanceof EvalsUnstartable ? cause : new EvalsUnstartable({ message: cause.message })
+    Schema.is(EvalsUnstartable)(cause) ? cause : new EvalsUnstartable({ message: cause.message })
   )
 );
 
@@ -411,19 +415,27 @@ export const importScores = Effect.fn("importScores")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const refused = (message: string) => new EvalsUnstartable({ message });
-  const keys = yield* Effect.forEach(keyFiles, (file) =>
-    fs.readFileString(file).pipe(
-      Effect.flatMap(PriorKey),
-      Effect.mapError((cause) => refused(`${file} is no reading key: ${cause.message}`))
-    )
+  const keys = yield* Effect.forEach(
+    keyFiles,
+    (file) =>
+      fs.readFileString(file).pipe(
+        Effect.flatMap(PriorKey),
+        Effect.mapError((cause) => refused(`${file} is no reading key: ${cause.message}`))
+      ),
+    { concurrency: 1 }
   );
   if (keys.length === 0) return yield* refused("Name each reading's key with --key.");
-  const scored = yield* Effect.forEach(scoreFiles, (file) =>
-    fs.readFileString(file).pipe(
-      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(ScoreFile))),
-      Effect.map((scores) => ({ file, scores })),
-      Effect.mapError((cause) => refused(`${file} is no score file: ${cause.message}`))
-    )
+  const scored = yield* Effect.forEach(
+    scoreFiles,
+    (file) =>
+      fs.readFileString(file).pipe(
+        Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(ScoreFile))),
+        Effect.mapBoth({
+          onSuccess: (scores) => ({ file, scores }),
+          onFailure: (cause) => refused(`${file} is no score file: ${cause.message}`),
+        })
+      ),
+    { concurrency: 1 }
   );
   const unknown = scored.filter((file) => !keys.some((key) => key.reading === file.scores.reading));
   const problems = [

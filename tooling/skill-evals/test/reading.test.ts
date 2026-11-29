@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { packageReading } from "../src/reading.ts";
 import { ReadingKey } from "../src/scores.ts";
@@ -24,8 +24,7 @@ import { ReadingKey } from "../src/scores.ts";
 // never reach the folder: a transcript, a tool log, a turn count, a model, an arm, a timestamp, a
 // skill name or a path that names a cell. The test builds two passes by hand, one per model.
 
-const ROOT = realpathSync(mkdtempSync(path.join(tmpdir(), "skill-evals-reading-")));
-afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+let ROOT = "";
 
 const MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 const ARMS = ["with-skill", "baseline"] as const;
@@ -171,11 +170,6 @@ function writePlanted(directory: string) {
   write(path.join(app, "src/main.ts"), `export {};\n`);
 }
 
-const passes = MODELS.map(writePass);
-const planted = path.join(ROOT, "planted");
-writePlanted(planted);
-const out = path.join(ROOT, "reading");
-
 function filesUnder(directory: string): readonly string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -185,17 +179,33 @@ function filesUnder(directory: string): readonly string[] {
     .sort();
 }
 
-describe("packageReading", async () => {
-  const result = await Effect.runPromise(
-    packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(
-      Effect.provide(NodeServices.layer)
-    )
-  );
-  const key = Schema.decodeUnknownSync(ReadingKey)(JSON.parse(readFileSync(result.keyFile, "utf8")));
-  const apps = readdirSync(path.join(out, "apps")).sort();
+describe("packageReading", () => {
+  let passes: readonly string[] = [];
+  let planted = "";
+  let out = "";
+  let keyFile = "";
+  let key: ReadingKey = { reading: "", passes: [], rules: {}, entries: [] };
+  let apps: readonly string[] = [];
+
+  beforeAll(async () => {
+    ROOT = realpathSync(mkdtempSync(path.join(tmpdir(), "skill-evals-reading-")));
+    passes = MODELS.map(writePass);
+    planted = path.join(ROOT, "planted");
+    writePlanted(planted);
+    out = path.join(ROOT, "reading");
+    const result = await Effect.runPromise(
+      packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(
+        Effect.provide(NodeServices.layer)
+      )
+    );
+    keyFile = result.keyFile;
+    key = Schema.decodeUnknownSync(ReadingKey)(JSON.parse(readFileSync(keyFile, "utf8")));
+    apps = readdirSync(path.join(out, "apps")).sort();
+    return () => rmSync(ROOT, { recursive: true, force: true });
+  });
 
   it("writes the key outside the reading's folder", () => {
-    expect(path.relative(out, result.keyFile).startsWith("..")).toBe(true);
+    expect(path.relative(out, keyFile).startsWith("..")).toBe(true);
     expect(key.entries.map((entry) => entry.id).sort()).toEqual(apps);
   });
 

@@ -36,47 +36,45 @@ const KEY: ReadingKey = {
 type Results = Readonly<Record<string, Readonly<Record<string, "pass" | "fail">>>>;
 
 /** What the reviewers agree a careful reading gives: every cell passes, and the wrong planted app fails `two`. */
-const TRUE: Results = {
+const TRUE = {
   c1: { one: "pass", two: "pass" },
   c2: { one: "pass", two: "pass" },
   c3: { one: "pass", two: "pass" },
   c4: { one: "pass", two: "pass" },
   "p-good": { one: "pass", two: "pass" },
   "p-bad": { one: "pass", two: "fail" },
-};
+} satisfies Results;
 
 /** Guesses that match the arm on half the cells, as chance would. */
-const CHANCE: Readonly<Record<string, "with-skill" | "baseline">> = {
+const CHANCE = {
   c1: "with-skill",
   c2: "with-skill",
   c3: "baseline",
   c4: "baseline",
   "p-good": "baseline",
   "p-bad": "with-skill",
-};
+} satisfies Readonly<Record<string, "with-skill" | "baseline">>;
 
 function file(
   reviewer: string,
   results: Results,
-  guesses: Readonly<Record<string, "with-skill" | "baseline">> | undefined = CHANCE
-): { readonly file: string; readonly scores: ScoreFile } {
-  return {
-    file: `${reviewer}.json`,
-    scores: {
-      reading: "r1",
-      reviewer,
-      scores: Object.entries(results).map(([id, rules]) => ({
-        id,
-        ...(guesses?.[id] === undefined ? {} : { armGuess: guesses[id] }),
-        rules: Object.fromEntries(
-          Object.entries(rules).map(([rule, result]) => [rule, { result, evidence: "seen" }])
-        ),
-      })),
-    },
+  guesses: Readonly<Record<string, "with-skill" | "baseline">> = CHANCE
+) {
+  const scores: ScoreFile = {
+    reading: "r1",
+    reviewer,
+    scores: Object.entries(results).map(([id, rules]) => {
+      const scored = Object.fromEntries(
+        Object.entries(rules).map(([rule, result]) => [rule, { result, evidence: "seen" }])
+      );
+      const armGuess = guesses[id];
+      return armGuess === undefined ? { id, rules: scored } : { id, armGuess, rules: scored };
+    }),
   };
+  return { file: `${reviewer}.json`, scores };
 }
 
-const withResult = (id: string, rule: string, result: "pass" | "fail"): Results => ({
+const withResult = (id: keyof typeof TRUE, rule: string, result: "pass" | "fail") => ({
   ...TRUE,
   [id]: { ...TRUE[id], [rule]: result },
 });
@@ -87,9 +85,13 @@ describe("scoreFileProblems", () => {
   });
 
   it.each([
-    ["an unknown id", { ...TRUE, zz: { one: "pass", two: "pass" } } as Results, "scores the unknown app zz"],
+    [
+      "an unknown id",
+      { ...TRUE, zz: { one: "pass", two: "pass" } } satisfies Results,
+      "scores the unknown app zz",
+    ],
     ["an unknown rule", withResult("c1", "three", "pass"), "scores c1 on the unknown rule three"],
-    ["a left-out rule", { ...TRUE, c1: { one: "pass" } } as Results, "leaves out c1 two"],
+    ["a left-out rule", { ...TRUE, c1: { one: "pass" } } satisfies Results, "leaves out c1 two"],
     [
       "a left-out app",
       Object.fromEntries(Object.entries(TRUE).filter(([id]) => id !== "c2")),
@@ -113,9 +115,9 @@ describe("scoreFileProblems", () => {
 
   it("takes a tie-break file that scores exactly the disputed rules, and refuses one that scores more", () => {
     const disputed = [file("a", TRUE), file("b", withResult("c1", "two", "fail"))];
-    expect(scoreFileProblems(KEY, [...disputed, file("c", { c1: { two: "pass" } }, undefined)])).toEqual([]);
+    expect(scoreFileProblems(KEY, [...disputed, file("c", { c1: { two: "pass" } }, {})])).toEqual([]);
     expect(
-      scoreFileProblems(KEY, [...disputed, file("c", { c1: { one: "pass", two: "pass" } }, undefined)])
+      scoreFileProblems(KEY, [...disputed, file("c", { c1: { one: "pass", two: "pass" } }, {})])
     ).toEqual(["c.json is a tie-break and scores c1 one, which the first two agree on"]);
   });
 });
@@ -134,7 +136,7 @@ describe("scoreReading", () => {
   it("stops at a disagreement until a third reviewer settles it, and the majority stands", () => {
     const disputed = [file("a", TRUE), file("b", withResult("c1", "two", "fail"))];
     expect(readingStops(scoreReading(KEY, disputed))).toEqual(["1 rule(s) need a third reviewer: c1 two"]);
-    const settled = scoreReading(KEY, [...disputed, file("c", { c1: { two: "fail" } }, undefined)]);
+    const settled = scoreReading(KEY, [...disputed, file("c", { c1: { two: "fail" } }, {})]);
     expect(readingStops(settled)).toEqual([]);
     expect(settled.majority.get("c1")?.get("two")).toBe("fail");
     expect(settled.disagreementsByArm).toEqual({ "with-skill": 1, baseline: 0, planted: 0 });
@@ -146,7 +148,7 @@ describe("scoreReading", () => {
       ...TRUE,
       "p-good": { one: "fail", two: "pass" },
       "p-bad": { one: "pass", two: "pass" },
-    } as Results;
+    } satisfies Results;
     expect(readingStops(scoreReading(KEY, [file("a", wrong), file("b", wrong)]))).toEqual([
       "the planted app good (p-good) expects pass and scored fail",
       "the planted app bad (p-bad) expects fail and scored pass",
@@ -164,8 +166,8 @@ describe("scoreReading", () => {
       ),
     };
     const results = Object.fromEntries(
-      many.entries.map((entry) => [entry.id, { one: "pass", two: "pass" }])
-    ) as Results;
+      many.entries.map((entry) => [entry.id, { one: "pass" as const, two: "pass" as const }])
+    );
     const guessesRight = Object.fromEntries(
       many.entries.map((entry) => [entry.id, entry.kind === "cell" ? entry.arm : "baseline"])
     );

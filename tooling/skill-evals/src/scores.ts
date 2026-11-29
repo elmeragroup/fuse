@@ -256,12 +256,10 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
           : brokenRule === "fail";
     return [{ id: entry.id, name: entry.name, expect: entry.expect, scored, correct }];
   });
-  const cells = key.entries.filter((entry) => entry.kind === "cell");
+  const cells = key.entries.flatMap((entry) => (entry.kind === "cell" ? [entry] : []));
   const guesses = [first, second].flatMap((file) => {
     if (file === undefined) return [];
-    const right = cells.filter(
-      (entry) => entry.kind === "cell" && file.guesses.get(entry.id) === entry.arm
-    ).length;
+    const right = cells.filter((entry) => file.guesses.get(entry.id) === entry.arm).length;
     return [
       { reviewer: file.reviewer, right, cells: cells.length, p: binomialAtLeast(right, cells.length, 0.5) },
     ];
