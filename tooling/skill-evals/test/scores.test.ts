@@ -191,11 +191,15 @@ describe("scoreReading", () => {
   });
 
   // Gate 4 of #1189: failing a wrong planted app for another reason does not count.
-  it("stops when a wrong planted app fails on another rule than its label names, or its label names none", () => {
+  it("stops when a wrong planted app fails on another rule than its label names", () => {
     const elsewhere = { ...TRUE, "p-bad": { one: "fail", two: "pass" } } satisfies Results;
     expect(readingStops(scoreReading(KEY, [file("a", elsewhere), file("b", elsewhere)]))).toEqual([
       "gate 4, planted apps: bad (p-bad) expects a fail on two, and the majority did not fail it there",
     ]);
+  });
+
+  it("stops when a wrong planted app's label names no rule, though the majority failed it", () => {
+    const elsewhere = { ...TRUE, "p-bad": { one: "fail", two: "pass" } } satisfies Results;
     const unnamed: ReadingKey = {
       ...KEY,
       entries: KEY.entries.map((entry) => (entry.id === "p-bad" ? { ...entry, breaks: null } : entry)),
