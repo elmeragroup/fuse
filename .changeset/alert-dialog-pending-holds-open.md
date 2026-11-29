@@ -9,4 +9,6 @@ while the action kept running, so its result showed after the dialog had gone. T
 while the action runs, set a controlled `open` to `false` or call `close()` on `actionsRef`.
 
 `onCancel` is no longer called while the action runs, so code that used Cancel to abort work in flight
-must leave `isPerformingAction` unset for as long as the work can still be aborted.
+must leave `isPerformingAction` unset for as long as the work can still be aborted. Set
+`isActionDisabled` for that time, so a second press on the action cannot start the work again while
+Cancel still works.
