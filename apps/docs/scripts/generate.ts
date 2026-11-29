@@ -64,6 +64,7 @@ import { navGroups } from "../src/lib/nav-groups.ts";
 import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
 import { studioGeneratedFiles } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
+import { APP_SHELL_ROUTE_SOURCES, readBlockRoutes } from "./lib/block-routes.ts";
 import { buildCatalog, catalogProblems, componentReexports } from "./lib/catalog.ts";
 import { resolveComponentPaths, SHARED_ENTRY_PAGES } from "./lib/components.ts";
 import type { ApiEntryPaths } from "./lib/components.ts";
@@ -559,6 +560,18 @@ function emitDensityCatalog(roles: CatalogPageData["density"]): void {
   writeFile(path.join(generatedDir, "density-catalog.ts"), `${BANNER}${renderDensityCatalog(roles)}`);
 }
 
+/** The app shell block's routes, which its page's route table renders. */
+function emitAppShellRoutes(routes: CatalogPageData["appShellRoutes"]): void {
+  writeFile(
+    path.join(generatedDir, "app-shell-routes.ts"),
+    `${BANNER}import type { BlockRoute } from "../app/(docs)/blocks/app-shell/block-files";
+
+/** Each route of the app shell block, as \`scripts/lib/block-routes.ts\` reads it. */
+export const APP_SHELL_ROUTES: readonly BlockRoute[] = ${JSON.stringify(routes, null, 2)};
+`
+  );
+}
+
 /** The colors the Open Graph card paints, as hex. */
 function emitOgCardColors(catalog: ResolvedThemeCatalog): void {
   writeFile(path.join(generatedDir, "og-card-colors.ts"), `${BANNER}${renderOgCardColors(catalog)}`);
@@ -682,11 +695,14 @@ async function main(): Promise<void> {
   // The tokens and palettes pages render these from `src/generated/`, and their markdown endpoints
   // print the same values, so each is built once and handed to both.
   const catalog = resolveThemeCatalog();
+  const appShellRoutes = readBlockRoutes(APP_SHELL_ROUTE_SOURCES);
+  if (Result.isFailure(appShellRoutes)) problems.add(appShellRoutes.failure.message);
   const pageData: CatalogPageData = {
     colorTokens: buildTokenReference(colors, catalog),
     otherRoles: buildOtherRoleReference(catalog),
     density: buildDensityCatalog(catalog),
     palettes: buildPaletteCatalog(catalog),
+    appShellRoutes: Result.getOrElse(appShellRoutes, () => []),
   };
   const prose = proseDocuments(problems, pageData);
   const home = homeSections(navGroups(components.map(toOutline)));
@@ -735,6 +751,7 @@ async function main(): Promise<void> {
     emitLandingFacts(catalog, components);
     emitOgCardColors(catalog);
     emitDensityCatalog(pageData.density);
+    emitAppShellRoutes(pageData.appShellRoutes);
     emitPaletteCatalog(pageData.palettes);
     await emitStudio(catalog, inspections, components);
     emitMarkdownEndpoints(docsCatalog);

@@ -100,9 +100,6 @@ export function readBlockFiles(block: BlockDirectory): readonly BlockSourceFile[
   });
 }
 
-/** The block's configuration, whose page list names each route below the mount point. */
-const APP_CONFIG_FILE = "app-config.ts";
-
 /** One route of the block, as the page lists it for an app that owns the whole site. */
 export type BlockRoute = {
   /** The route, `/` for the home page. */
@@ -117,80 +114,6 @@ export type BlockRoute = {
   readonly file: string;
 };
 
-/** A block's configuration and the docs site's own route files for its pages. */
-export type BlockRouteSources = {
-  /** The block's `demos/` directory, which holds `app-config.ts`. */
-  readonly demos: DocsRouteFile;
-  /** The folder the docs site mounts the block at, with one `page.tsx` per route. */
-  readonly preview: DocsRouteFile;
-};
-
-/** Where the app shell block's configuration and the docs site's preview routes live. */
-export const APP_SHELL_ROUTE_SOURCES: BlockRouteSources = {
-  demos: APP_SHELL_BLOCK.demos,
-  preview: {
-    absolute: path.join(process.cwd(), "src/app/(blocks)/blocks/app-shell/preview"),
-    repoPath: "apps/docs/src/app/(blocks)/blocks/app-shell/preview",
-  },
-};
-
-/** One page in `app-config.ts`'s page list: its route below the mount point and its label. */
-const PAGE_DEFINITION = /\broute: "([^"]*)",\s*label: "([^"]*)"/gu;
-
-/** The import of a page component from the block's `demos/` directory. */
-const PAGE_IMPORT = /import \{ (\w+) \} from "[^"]*\/demos\/([\w-]+)";/gu;
-
-/**
- * Reads every route of a block, in sidebar order, with the page file that serves it in an app whose
- * `APP_BASE` is `""` and the layout sits at `app/(app)/layout.tsx`. The routes and labels come from
- * `app-config.ts`'s page list, read as text, because the generator runs in Node and cannot load the
- * icons the file imports. The component each route renders comes from the docs site's own route
- * file for it, which mounts the block at its preview. Both the page and its markdown twin read the
- * routes here.
- *
- * @param sources - The block's configuration and the docs site's route files for its pages.
- * @returns Each route with its page file and the component it renders.
- * @throws When the page list does not read as one route and label per page, or a route has no
- * route file in the preview, or that file does not import exactly one component from `demos/`.
- */
-export function readBlockRoutes(sources: BlockRouteSources): readonly BlockRoute[] {
-  const configPath = `${sources.demos.repoPath}/${APP_CONFIG_FILE}`;
-  const config = readFileSync(path.join(sources.demos.absolute, APP_CONFIG_FILE), "utf8");
-  const pages = [...config.matchAll(PAGE_DEFINITION)];
-  const declared = config.match(/\broute: "/gu)?.length ?? 0;
-  if (pages.length === 0 || pages.length !== declared) {
-    throw new Error(
-      `${configPath} declares ${String(declared)} routes, but ${String(pages.length)} read as a route followed by its label.`
-    );
-  }
-  return pages.map(([, route = "", label = ""]) => {
-    const routeFile = `${sources.preview.repoPath}${route}/page.tsx`;
-    let source: string;
-    try {
-      source = readFileSync(path.join(sources.preview.absolute, route, "page.tsx"), "utf8");
-    } catch (cause) {
-      throw new Error(`${configPath} names the route "${route}", but ${routeFile} does not exist.`, {
-        cause,
-      });
-    }
-    const imports = [...source.matchAll(PAGE_IMPORT)];
-    const [only] = imports;
-    if (only === undefined || imports.length !== 1) {
-      throw new Error(
-        `${routeFile} imports ${String(imports.length)} components from demos/, where one is expected.`
-      );
-    }
-    const [, component = "", module = ""] = only;
-    return {
-      route: route === "" ? "/" : route,
-      label,
-      pageFile: `app/(app)${route}/page.tsx`,
-      component,
-      file: `${module}.tsx`,
-    };
-  });
-}
-
 /** The folder the page tells the reader to copy the block into, beside the app's layout. */
 const BLOCK_COPY_FOLDER = "_block";
 
@@ -199,7 +122,7 @@ const BLOCK_COPY_FOLDER = "_block";
  * file that serves it, and the import that file opens with. A page file sits as deep below the
  * layout as its route, so the home page imports from `./_block` and the rest from `../_block`.
  *
- * @param routes - The block's routes, as {@link readBlockRoutes} reads them.
+ * @param routes - The block's routes, as the generation pass reads them into `src/generated/app-shell-routes.ts`.
  * @returns The table, with each path and import as code.
  */
 export function blockRouteTable(routes: readonly BlockRoute[]): ProseTable {
