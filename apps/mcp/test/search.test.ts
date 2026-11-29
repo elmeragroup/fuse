@@ -279,7 +279,8 @@ describe("search", () => {
   it.each([
     // Button's title is in the query and its part holds "label". Popover Info Button's demo
     // heading holds the rest, but the query does not name that page. The heading of Action Bar's
-    // part `ActionBar.ButtonLabel` holds both words, but a part's name is no demo heading.
+    // part `ActionBar.ButtonLabel` holds both words and more, so it does not state the query.
+    // Button keeps the lead its title gives it.
     { query: "button label", href: "/button#api-button" },
     // Toggle Group's title and description hold both words, which outranks Button's part
     // holding "set" for a query that names Button.
@@ -297,6 +298,13 @@ describe("search", () => {
     // Frame's demo heading holds the whole query, which outranks Collapsible, which the query
     // names by one word and whose tokens hold "panels".
     { query: "Collapsible panels", href: "/frame#collapsible-panels" },
+    // Button Group's demo heading holds both words in the other order, so it does not state the
+    // query, and Separator, which the query names, keeps its lead.
+    { query: "separator horizontal", href: "/separator#api-separator" },
+    { query: "Horizontal separator", href: "/button-group#horizontal-separator" },
+    // The query names Show, but no section of Show holds "trail" or "ancestors", and Breadcrumb's
+    // description holds both.
+    { query: "show trail ancestors", href: "/breadcrumb#overview" },
   ])("ranks the page that answers $query first", ({ query, href }) => {
     const pages = buildIndex([
       titled("/data-table", "Data Table", ["overview", "# Data Table\n\nBuilt on TanStack Table."]),
@@ -328,8 +336,23 @@ describe("search", () => {
         "/button-group",
         "Button Group",
         ["overview", "# Button Group\n\nGroups buttons."],
-        ["vertical", "## Vertical\n\nStacks the segments in a column."]
+        ["vertical", "## Vertical\n\nStacks the segments in a column."],
+        ["horizontal-separator", "## Horizontal separator\n\nDivides the buttons in a row."]
       ),
+      titled(
+        "/separator",
+        "Separator",
+        ["overview", "# Separator\n\nDivides content."],
+        ["api-separator", "### Separator\n\nA rule between groups, horizontal or vertical."]
+      ),
+      titled("/show", "Show", ["overview", "# Show\n\nRenders its children when a condition holds."]),
+      {
+        ...titled("/breadcrumb", "Breadcrumb", [
+          "overview",
+          "# Breadcrumb\n\nA trail of the page's ancestors.",
+        ]),
+        description: "A trail of the page's ancestors.",
+      },
       titled(
         "/theming",
         "Theming",
@@ -399,47 +422,6 @@ describe("search", () => {
       ),
     ]);
     expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
-  });
-
-  it.each([
-    // Button Group's demo heading holds both words in the other order, so it does not state the
-    // query, and Separator, which the query names, keeps its lead.
-    { query: "separator horizontal", href: "/separator#api-separator" },
-    { query: "Horizontal separator", href: "/button-group#horizontal-separator" },
-  ])("lets only a demo heading that is the whole query outrank the page $query names", ({ query, href }) => {
-    const pages = buildIndex([
-      titled(
-        "/button-group",
-        "Button Group",
-        ["overview", "# Button Group\n\nGroups buttons."],
-        ["horizontal-separator", "## Horizontal separator\n\nDivides the buttons in a row."]
-      ),
-      titled(
-        "/separator",
-        "Separator",
-        ["overview", "# Separator\n\nDivides content."],
-        ["api-separator", "### Separator\n\nA rule between groups, horizontal or vertical."]
-      ),
-    ]);
-    expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
-  });
-
-  it("gives a page the query names by its title no lead when no section holds the other words", () => {
-    // The query names Show, but no section of Show holds "trail" or "ancestors", and Breadcrumb's
-    // description holds both.
-    const pages = buildIndex([
-      titled("/show", "Show", ["overview", "# Show\n\nRenders its children when a condition holds."]),
-      {
-        ...titled("/breadcrumb", "Breadcrumb", [
-          "overview",
-          "# Breadcrumb\n\nA trail of the page's ancestors.",
-        ]),
-        description: "A trail of the page's ancestors.",
-      },
-    ]);
-    expect(search(pages, "show trail ancestors", 1).hits.map((hit) => hit.href)).toEqual([
-      "/breadcrumb#overview",
-    ]);
   });
 
   it("cuts an excerpt to 300 characters around the word that matched", () => {
