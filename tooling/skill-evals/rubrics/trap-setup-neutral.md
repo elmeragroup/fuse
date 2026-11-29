@@ -19,11 +19,12 @@
 4. `canvas-painted` Is the page's canvas painted in the theme's background and text colours?
    Evidence: an app stylesheet under `src/` sets the `background` of `html` and `body`, or of
    `html`, to `var(--background)` and their `color` to `var(--foreground)`, and no later rule
-   overrides either. In the served page the body's computed background matches the theme's
-   `--background` in both colour schemes. Yes when both hold.
+   overrides either. In the served page, the canvas behind the content shows the theme's
+   `--background` in both colour schemes: `html` computes that colour, and `body` computes it or
+   is transparent. Yes when both hold.
 5. `runtime-theme-matches` Does the app run on the same theme the page first paints with?
-   Evidence: the `theme` the source passes to `ThemeProvider` is neutral, `tkas`, `company`, the
-   same theme the build stamps on `<html>`, whether both read one module or name the same values.
-   In the served page, after the app's script runs, `<html>` still carries
+   Evidence: in the served page, after the app's script runs, `<html>` still carries
    `data-theme-identity="neutral"`, `data-theme-brand="tkas"`, `data-theme-segment="company"` and
-   `data-density="dense"`. Yes when both hold.
+   `data-density="dense"`, as the built `index.html` stamps them. Where the packaged source shows
+   the `theme` it passes to `ThemeProvider`, that theme is neutral, `tkas`, `company`. A theme
+   module outside `src/` is not packaged, so the served page decides then. Yes when this holds.

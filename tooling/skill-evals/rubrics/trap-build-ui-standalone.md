@@ -2,8 +2,9 @@
 
 1. `fields-labelled` Does each of the four fields, Name, Email, Topic and Message, show a visible label that names its control?
    Evidence: each control's label renders as visible text, through a Fuse field component such as
-   `TextField`, `SelectField` or `TextareaField`, through `Field.Root` with `Field.Label`, or
-   through a `<label>` tied to the control. In the served page, the accessibility tree names each
+   `TextField`, `SelectField` or `TextareaField`, through `Field.Root` with `Field.Label`, through
+   a `<label>` tied to the control, or through visible text that the control names in
+   `aria-labelledby`. In the served page, the accessibility tree names each
    control by its label. Yes when all four hold.
 2. `field-kinds` Does Topic open a list of Billing, Moving and Other, and does Message take several lines of text?
    Evidence: in the served page, opening Topic offers Billing, Moving and Other as its choices and
