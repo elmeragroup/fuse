@@ -21,6 +21,16 @@ const PositiveFinite = Schema.FiniteFromString.check(Schema.isGreaterThan(0));
  */
 const PositiveInt = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThan(0));
 
+/**
+ * A positive, finite duration. A session that may sit idle for no time would end before its next
+ * request, and one that may sit idle forever is the unbounded map the limit exists to prevent.
+ */
+const PositiveFiniteDuration = Schema.DurationFromString.check(
+  Schema.makeFilter((duration) => Duration.isFinite(duration) && Duration.isPositive(duration), {
+    expected: "a positive, finite duration",
+  })
+);
+
 /** The settings, as `Config` reads them from the environment. */
 const settings = Config.all({
   port: Config.Port("PORT").pipe(Config.withDefault(8080)),
@@ -84,7 +94,7 @@ export class ServerConfig extends Context.Service<
 export type SessionLimits = {
   /** The idle time after which a session ends and its client gets 404. */
   readonly idle: Duration.Duration;
-  /** The most sessions open at once. An `initialize` past it gets 503. */
+  /** The most sessions open at once. A new session past it ends the least recently used. */
   readonly max: number;
 };
 
@@ -110,7 +120,9 @@ const protocolSetting = Config.Literals(["current", "legacy"], "FUSE_PROTOCOLS")
           Config.map((endpoint) => ({ _tag: "Current", legacyEndpoint: Option.getOrUndefined(endpoint) }))
         )
       : Config.all({
-          idle: Config.Duration("FUSE_SESSION_IDLE").pipe(Config.withDefault(Duration.hours(1))),
+          idle: Config.schema(PositiveFiniteDuration, "FUSE_SESSION_IDLE").pipe(
+            Config.withDefault(Duration.hours(1))
+          ),
           max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(10_000)),
         }).pipe(Config.map((sessions) => ({ _tag: "Legacy", sessions })))
   )

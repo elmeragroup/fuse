@@ -4,8 +4,11 @@
  *
  * By default the endpoint speaks protocol 2026-07-28 alone, which holds no session, so any replica
  * answers any request. The legacy setting (`FUSE_PROTOCOLS=legacy`) adds 2025-11-25 and
- * 2025-06-18, which keep a session in the process, so that app runs as one replica and ends its
- * sessions through `sessions.ts`. Subscriptions are off, because the tools and skills never
+ * 2025-06-18, which keep a session in the process, so that app runs as one replica. Effect's own
+ * session map bounds itself through the `sessions` option of `McpServer.layerHttp`, which the
+ * repository's patch of `effect` adds (`pnpm-workspace.yaml` says why and how to redo it): a
+ * session idle past the limit, or the least recently used one when a new session meets the
+ * maximum, is dropped, and its client's next request gets 404 and initializes again. Subscriptions are off, because the tools and skills never
  * change while the process runs. `allowedOrigins` stays unset, so a request with an `Origin`
  * header, which a browser page sends, gets 403.
  */
@@ -19,8 +22,6 @@ import type * as Arr from "effect/Array";
 import * as ByteSize from "effect/ByteSize";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -36,7 +37,6 @@ import { createServer } from "node:http";
 import { Catalog } from "./catalog.ts";
 import { Protocols, ServerConfig } from "./config.ts";
 import { instructions } from "./instructions.ts";
-import * as Sessions from "./sessions.ts";
 import { loadSkills, skillsLayer } from "./skills.ts";
 import * as TokenBucket from "./token-bucket.ts";
 import { ToolsLive } from "./tools.ts";
@@ -149,28 +149,8 @@ function olderProtocolRefusal(
 }
 
 /**
- * Ends a session in Effect's map, through the endpoint's own `DELETE` route, which is the only
- * way in. It runs on its own fiber, because the router sets the route on the fiber it runs on.
- */
-const endSession = Effect.fnUntraced(function* (router: HttpRouter.HttpRouter, sessionId: string) {
-  const request = HttpServerRequest.fromWeb(
-    new Request(`http://localhost${MCP_PATH}`, { method: "DELETE", headers: { "mcp-session-id": sessionId } })
-  );
-  // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- HttpRouter types the dispatch it returns with unknown errors, and Effect.ignore drops them below
-  const fiber = yield* router
-    .asHttpEffect()
-    .pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-      Effect.scoped,
-      Effect.ignore,
-      Effect.forkChild
-    );
-  yield* Fiber.join(fiber);
-});
-
-/**
  * Admits a POST to `/mcp` only when its body is at most {@link MAX_BODY_BYTES}, its protocol is
- * one the endpoint serves, its session is open, and, for a tool call, when the replica's token
+ * one the endpoint serves, and, for a tool call, when the replica's token
  * bucket holds a token.
  *
  * A `Content-Length` over the limit gets 413 before the body is read. The Node adapter answers
@@ -182,19 +162,12 @@ const endSession = Effect.fnUntraced(function* (router: HttpRouter.HttpRouter, s
  * Protocol 2026-07-28 also sends it in the `Mcp-Method` header, and rejects a request whose
  * header differs from its body.
  *
- * Under the legacy setting, the middleware keeps the session table in `sessions.ts`. A request
- * that names a session the table does not hold gets 404, which tells the client to send
- * `initialize` again. An `initialize` while the cap is reached gets 503. An `initialize` takes no
- * token from the bucket, because the cap already bounds what it holds, and it runs uninterruptibly,
- * so a client that hangs up cannot leave Effect a session the table never saw.
  */
 const TransportLimits = HttpRouter.middleware(
   Effect.gen(function* () {
     const { toolCalls } = yield* ServerConfig;
     const protocols = yield* Protocols;
-    const router = yield* HttpRouter.HttpRouter;
     const bucket = yield* Ref.make(TokenBucket.full(toolCalls, yield* Clock.currentTimeMillis));
-    const sessions = protocols._tag === "Legacy" ? Sessions.make(protocols.sessions) : undefined;
     const tooLarge = rejection(413, serverError(`The request body is over ${String(MAX_BODY_BYTES)} bytes.`));
 
     const admitToolCall = Effect.gen(function* () {
@@ -217,12 +190,6 @@ const TransportLimits = HttpRouter.middleware(
     return (httpEffect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
-        if (request.method === "DELETE" && sessions !== undefined) {
-          const sessionId = request.headers["mcp-session-id"];
-          const response = yield* httpEffect;
-          if (sessionId !== undefined && response.status === 204) sessions.forget(sessionId);
-          return response;
-        }
         // Effect answers a request with an `Origin` header 403 before it reads the body.
         if (request.method !== "POST" || request.headers.origin !== undefined) return yield* httpEffect;
         if (declaresOversizeBody(request.headers["content-length"])) return tooLarge;
@@ -261,56 +228,7 @@ const TransportLimits = HttpRouter.middleware(
           }
           return yield* httpEffect;
         });
-        if (sessions === undefined) return yield* limited;
-
-        const now = yield* Clock.currentTimeMillis;
-        const sessionId = request.headers["mcp-session-id"];
-        if (sessionId !== undefined) {
-          const lookup = sessions.lookup(sessionId, now);
-          if (lookup._tag === "Expired") yield* endSession(router, sessionId);
-          if (lookup._tag !== "Open") {
-            return rejection(404, serverError("The session has ended. Send initialize to start a new one."), {
-              id,
-            });
-          }
-          return yield* limited;
-        }
-        if (message?.method !== "initialize") return yield* limited;
-
-        return yield* Effect.uninterruptible(
-          Effect.gen(function* () {
-            const { admission, expired } = sessions.reserve(now);
-            yield* Effect.forEach(expired, (ended) => endSession(router, ended), {
-              concurrency: 1,
-              discard: true,
-            });
-            if (admission._tag === "Full") {
-              const seconds = String(admission.retryAfterSeconds);
-              return rejection(
-                503,
-                serverError(`The server holds as many sessions as it allows. Retry in ${seconds} seconds.`),
-                {
-                  headers: { "retry-after": seconds },
-                  id,
-                }
-              );
-            }
-            const exit = yield* Effect.exit(httpEffect);
-            if (exit._tag === "Failure") {
-              sessions.settle(undefined, now);
-              return yield* exit;
-            }
-            // Effect sets `Mcp-Session-Id` in a handler that runs as the response is sent, so the
-            // table reads it in a handler registered after Effect's.
-            yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-              Effect.sync(() => {
-                sessions.settle(response.headers["mcp-session-id"], now);
-                return response;
-              })
-            );
-            return exit.value;
-          })
-        );
+        return yield* limited;
       });
   })
 );
@@ -347,6 +265,10 @@ const McpLive = Layer.unwrap(
       protocols: served,
       allowSessionTermination: protocols._tag === "Legacy",
       allowSubscriptions: false,
+      sessions:
+        protocols._tag === "Legacy"
+          ? { idleTimeToLive: protocols.sessions.idle, capacity: protocols.sessions.max }
+          : undefined,
       registrations: Layer.mergeAll(ToolsLive, skillsLayer(skills)),
     }).pipe(Layer.provide(TransportLimits.layer));
   })

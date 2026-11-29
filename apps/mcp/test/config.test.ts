@@ -98,6 +98,21 @@ describe("Protocols", () => {
       })
   );
 
+  it.effect("fails startup on session limits that are zero, negative or infinite, naming the setting", () =>
+    Effect.gen(function* () {
+      for (const idle of ["0 seconds", "-5 minutes", "Infinity"]) {
+        const result = yield* protocolsFrom({ FUSE_PROTOCOLS: "legacy", FUSE_SESSION_IDLE: idle });
+        assert.strictEqual(result._tag, "Failure", idle);
+        if (result._tag === "Failure") assert.include(result.failure, "FUSE_SESSION_IDLE", idle);
+      }
+      for (const max of ["0", "-1", "1.5", "Infinity"]) {
+        const result = yield* protocolsFrom({ FUSE_PROTOCOLS: "legacy", FUSE_MAX_SESSIONS: max });
+        assert.strictEqual(result._tag, "Failure", max);
+        if (result._tag === "Failure") assert.include(result.failure, "FUSE_MAX_SESSIONS", max);
+      }
+    })
+  );
+
   it.effect("fails startup on a protocol setting it does not know, naming it", () =>
     Effect.gen(function* () {
       const result = yield* protocolsFrom({ FUSE_PROTOCOLS: "2025-06-18" });

@@ -145,3 +145,15 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Canary line of the in-house tooling package; each bump names the exact version.
   - "@elmeragroup/internal@0.2.0-canary.23"
+
+patchedDependencies:
+  # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in
+  # Effect's own map, which has no expiry and no limit, so an open endpoint is memory anyone can
+  # fill. The patch adds a `sessions` option to `McpServer.layerHttp` that bounds that map: a
+  # session idle past `idleTimeToLive` is dropped when the map is next touched, and a new session
+  # at `capacity` drops the least recently used. Without the option nothing changes, and only
+  # apps/mcp passes it. It patches the compiled files and declarations that are installed, not the
+  # sources. It goes away when the stateful HTTP runtime takes an idle limit and a maximum
+  # upstream. Redo it on every `effect` bump: `pnpm patch effect@<version>`, then
+  # `pnpm patch-commit`. apps/mcp/test/protocols.test.ts goes red without it.
+  effect@4.1.4: patches/effect@4.1.4.patch

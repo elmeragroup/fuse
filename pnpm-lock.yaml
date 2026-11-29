@@ -283,6 +283,9 @@ catalogs:
 overrides:
   '@effect/platform-node-shared': 4.1.4
 
+patchedDependencies:
+  effect@4.1.4: 1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6
+
 importers:
 
   .:
@@ -313,7 +316,7 @@ importers:
         version: 7.8.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.10.12(eslint@10.8.1(jiti@2.7.0)(supports-color@8.1.1))(turbo@2.10.12)
@@ -437,7 +440,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -497,17 +500,17 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       '@elmeragroup/docs-catalog':
         specifier: workspace:*
         version: link:../../packages/docs-catalog
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(vitest@5.0.0)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -589,7 +592,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
     devDependencies:
       '@elmeragroup/typescript-config':
         specifier: workspace:*
@@ -757,7 +760,7 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       '@elmeragroup/color':
         specifier: workspace:*
         version: link:../color
@@ -766,7 +769,7 @@ importers:
         version: link:../fuse
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.3
@@ -776,7 +779,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(vitest@5.0.0)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -839,14 +842,14 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(vitest@5.0.0)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -895,13 +898,13 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       '@elmeragroup/fuse':
         specifier: workspace:*
         version: link:../../packages/fuse
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       pixelmatch:
         specifier: 'catalog:'
         version: 7.2.0
@@ -914,7 +917,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(vitest@5.0.0)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -950,10 +953,10 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       mdast-util-from-markdown:
         specifier: 'catalog:'
         version: 2.0.3(supports-color@8.1.1)
@@ -966,7 +969,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(vitest@5.0.0)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -990,10 +993,10 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.4(effect@4.1.4)(redis@6.2.1)
+        version: 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.4
+        version: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.148.0
@@ -5645,19 +5648,19 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@effect/platform-node-shared@4.1.4(effect@4.1.4)':
+  '@effect/platform-node-shared@4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.4
+      effect: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.2.1)':
+  '@effect/platform-node@4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(redis@6.2.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.4(effect@4.1.4)
-      effect: 4.1.4
+      '@effect/platform-node-shared': 4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))
+      effect: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       redis: 6.2.1
       undici: 8.12.4
     transitivePeerDependencies:
@@ -5695,15 +5698,15 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.70.0
       '@effect/tsgo-win32-x64': 0.70.0
 
-  '@effect/vitest@4.1.4(effect@4.1.4)(vitest@5.0.0)':
+  '@effect/vitest@4.1.4(effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6))(vitest@5.0.0)':
     dependencies:
-      effect: 4.1.4
+      effect: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       vitest: 5.0.0(@types/node@26.6.6)(@vitest/browser-playwright@5.0.0)(@vitest/ui@5.0.0)(vite@8.3.0(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
 
   '@elmeragroup/internal@0.2.0-canary.23':
     dependencies:
       '@oxlint/plugins': 1.93.0
-      effect: 4.1.4
+      effect: 4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6)
       tsrs: 0.25.0-ts7.1.0-beta
       undici: 8.12.4
 
@@ -7283,7 +7286,7 @@ snapshots:
 
   dts-resolver@3.0.0: {}
 
-  effect@4.1.4: {}
+  effect@4.1.4(patch_hash=1c487e9eeb43e1035e1ddb9f3d0823d29aad778bfb2f0d476d2c569370af35a6): {}
 
   electron-to-chromium@1.5.464:
     optional: true

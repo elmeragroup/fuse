@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HttpEffect from "effect/http/HttpEffect";
@@ -9,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
+import * as Tracer from "effect/Tracer";
 
 import { Protocols, ServerConfig } from "../src/config.ts";
 import type { ProtocolSetting } from "../src/config.ts";
@@ -36,6 +38,7 @@ const serve = Effect.fnUntraced(function* (setting: ProtocolSetting, burst: numb
         skillsDirectory: files.skillsDirectory,
         commit: "abc123",
         docsOrigin: new URL("https://fuse.elmeragroup.no"),
+        usageLog: false,
         // Refills one token in about 30 years, so a run never sees one return.
         toolCalls: { refillPerSecond: 1e-9, burst },
       })
@@ -47,7 +50,8 @@ const serve = Effect.fnUntraced(function* (setting: ProtocolSetting, burst: numb
   const handler = HttpEffect.toWebHandlerWith<never, Scope.Scope | HttpServerRequest.HttpServerRequest>(
     yield* Effect.context<never>()
   )(app);
-  return (request: Request) => Effect.promise(() => handler(request));
+  return (request: Request, context: Context.Context<never> = Context.empty()) =>
+    Effect.promise(() => handler(request, context));
 });
 
 /** The legacy setting with the test's idle time and `max` sessions. */
@@ -73,18 +77,44 @@ function post(method: string, params: Schema.JsonObject, session?: Session): Req
   return new Request("http://localhost/mcp", { method: "POST", headers, body: JSON.stringify(body) });
 }
 
-/** A DELETE that ends `session`. */
-function end(session: Session): Request {
-  return new Request("http://localhost/mcp", { method: "DELETE", headers: { "mcp-session-id": session.id } });
+/** A DELETE that ends `session`, cut off when `signal` aborts. */
+function end(session: Session, signal?: AbortSignal): Request {
+  return new Request("http://localhost/mcp", {
+    method: "DELETE",
+    headers: { "mcp-session-id": session.id },
+    ...(signal === undefined ? {} : { signal }),
+  });
 }
 
-/** An `initialize` that offers `version`. */
-function initialize(version: string): Request {
-  return post("initialize", {
+/** An `initialize` that offers `version`, cut off when `signal` aborts. */
+function initialize(version: string, signal?: AbortSignal): Request {
+  const request = post("initialize", {
     protocolVersion: version,
     capabilities: {},
     clientInfo: { name: "test", version: "1" },
   });
+  return signal === undefined ? request : new Request(request, { signal });
+}
+
+/**
+ * A request context whose tracer aborts `controller` as the `initialize` handler's span ends: after
+ * Effect registers the session, and before the response that names it is sent.
+ */
+function abortAfterInitialize(controller: AbortController): Context.Context<never> {
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options);
+      if (options.name.endsWith("initialize")) {
+        const endSpan = span.end.bind(span);
+        span.end = (endTime, exit) => {
+          endSpan(endTime, exit);
+          controller.abort();
+        };
+      }
+      return span;
+    },
+  });
+  return Context.make(Tracer.Tracer, tracer);
 }
 
 /** An open session: its id and the protocol it negotiated. */
@@ -104,6 +134,16 @@ const errorOf = Effect.fnUntraced(function* (response: Response) {
     Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
   )(body);
   return decoded.error.message;
+});
+
+/** For each session, whether a call on it gets 200. Each call makes its session the most recently used. */
+const liveOf = Effect.fnUntraced(function* (
+  send: (request: Request) => Effect.Effect<Response>,
+  sessions: readonly Session[]
+) {
+  const live: boolean[] = [];
+  for (const session of sessions) live.push((yield* send(post("tools/list", {}, session))).status === 200);
+  return live;
 });
 
 const Text = Schema.Struct({ content: Schema.Tuple([Schema.Struct({ text: Schema.String })]) });
@@ -163,48 +203,82 @@ describe("under the legacy setting", () => {
     );
   }
 
-  it.effect("ends a session idle past the limit with 404, and the client starts another", () =>
+  it.effect("drops the least recently used session past the maximum, and its client gets 404", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(3));
+      const first = yield* open(send, "2025-06-18");
+      const second = yield* open(send, "2025-11-25");
+      const third = yield* open(send, "2025-06-18");
+      // A call makes the first session the most recently used, so the second is the oldest.
+      assert.strictEqual((yield* send(post("tools/list", {}, first))).status, 200);
+      const newest = yield* open(send, "2025-06-18");
+      assert.strictEqual((yield* send(post("tools/list", {}, second))).status, 404);
+      assert.deepStrictEqual(yield* liveOf(send, [first, third, newest]), [true, true, true]);
+      // The dropped client initializes again, which drops the next least recently used.
+      const reopened = yield* open(send, "2025-11-25");
+      assert.deepStrictEqual(yield* liveOf(send, [first, third, newest, reopened]), [
+        false,
+        true,
+        true,
+        true,
+      ]);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("drops a session idle past the limit, and a call within it starts its idle time again", () =>
     Effect.gen(function* () {
       const send = yield* serve(legacy(10));
-      const session = yield* open(send, "2025-06-18");
+      const kept = yield* open(send, "2025-06-18");
+      const idle = yield* open(send, "2025-11-25");
       yield* TestClock.adjust(Duration.subtract(IDLE, Duration.millis(1)));
-      // A request just before the limit keeps the session and starts its idle time again.
-      assert.strictEqual((yield* send(post("tools/list", {}, session))).status, 200);
-      yield* TestClock.adjust(Duration.subtract(IDLE, Duration.millis(1)));
-      assert.strictEqual((yield* send(post("tools/list", {}, session))).status, 200);
-      yield* TestClock.adjust(IDLE);
-      const expired = yield* send(post("tools/list", {}, session));
-      assert.strictEqual(expired.status, 404);
-      assert.strictEqual(
-        yield* errorOf(expired),
-        "The session has ended. Send initialize to start a new one."
-      );
-      // Effect no longer holds the session either, so its own DELETE finds nothing to end.
-      assert.strictEqual((yield* send(end(session))).status, 404);
-      const next = yield* open(send, "2025-06-18");
+      assert.strictEqual((yield* send(post("tools/list", {}, kept))).status, 200);
+      yield* TestClock.adjust(Duration.millis(1));
+      assert.strictEqual((yield* send(post("tools/list", {}, idle))).status, 404);
+      assert.strictEqual((yield* send(post("tools/list", {}, kept))).status, 200);
+      // Effect no longer holds the session either, so a DELETE finds nothing to end.
+      assert.strictEqual((yield* send(end(idle))).status, 404);
+      const next = yield* open(send, "2025-11-25");
       assert.strictEqual((yield* send(post("tools/list", {}, next))).status, 200);
     }).pipe(Effect.scoped)
   );
 
-  it.effect("refuses an initialize past the cap with 503 until a session ends", () =>
+  it.effect("counts a session whose client hung up before its initialize was answered, and drops it", () =>
     Effect.gen(function* () {
-      const send = yield* serve(legacy(2));
+      const send = yield* serve(legacy(3));
       const first = yield* open(send, "2025-06-18");
-      yield* TestClock.adjust(Duration.minutes(10));
+      // The client hangs up as the initialize handler returns, after Effect has registered the
+      // session and before the response that names it is sent.
+      const hangUp = new AbortController();
+      // The test never reads the response, as the client that hung up never receives it.
+      yield* send(initialize("2025-06-18", hangUp.signal), abortAfterInitialize(hangUp));
+      assert.isTrue(hangUp.signal.aborted);
+      // The abandoned session holds a place, so the third session opened since drops the first.
       const second = yield* open(send, "2025-11-25");
-      const refused = yield* send(initialize("2025-06-18"));
-      assert.strictEqual(refused.status, 503);
-      // The first session, idle 10 minutes, ends 20 minutes from now.
-      assert.strictEqual(refused.headers.get("retry-after"), String(20 * 60));
-      // A client that ends its own session frees its slot.
-      assert.strictEqual((yield* send(end(second))).status, 204);
       const third = yield* open(send, "2025-06-18");
-      assert.strictEqual((yield* send(initialize("2025-06-18"))).status, 503);
-      // A session idle past the limit ends when an initialize needs its slot.
-      yield* TestClock.adjust(Duration.minutes(20));
-      yield* open(send, "2025-06-18");
-      assert.strictEqual((yield* send(end(first))).status, 404);
-      assert.strictEqual((yield* send(post("tools/list", {}, third))).status, 200);
+      assert.deepStrictEqual(yield* liveOf(send, [first, second, third]), [false, true, true]);
+      // It is now the least recently used, and the next session drops it.
+      const fourth = yield* open(send, "2025-11-25");
+      assert.deepStrictEqual(yield* liveOf(send, [second, third, fourth]), [true, true, true]);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("leaves no session it cannot drop after handshakes that run at once and a DELETE cut off", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(3));
+      const concurrent = yield* Effect.all(
+        [open(send, "2025-06-18"), open(send, "2025-11-25"), open(send, "2025-06-18")],
+        { concurrency: "unbounded" }
+      );
+      const cutOff = new AbortController();
+      cutOff.abort();
+      yield* Effect.exit(send(end(concurrent[0], cutOff.signal)));
+      const fresh = [
+        yield* open(send, "2025-06-18"),
+        yield* open(send, "2025-11-25"),
+        yield* open(send, "2025-06-18"),
+      ];
+      assert.deepStrictEqual(yield* liveOf(send, concurrent), [false, false, false]);
+      assert.deepStrictEqual(yield* liveOf(send, fresh), [true, true, true]);
     }).pipe(Effect.scoped)
   );
 

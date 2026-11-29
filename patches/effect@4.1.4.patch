@@ -1,0 +1,118 @@
+diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
+index 0d27695a965ebb5bb573fc7636e66ea9eb877177..00056930b4ce97f62b96bb5e7c3a2e2f6481e069 100644
+--- a/dist/ai/McpServer.d.ts
++++ b/dist/ai/McpServer.d.ts
+@@ -819,6 +819,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+     readonly allowSessionTermination?: boolean | undefined;
+     readonly allowSubscriptions?: boolean | undefined;
+     readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
++    /** Bounds the sessions of the protocols before 2026-07-28: a session idle past `idleTimeToLive` ends, and a new session past `capacity` ends the least recently used. Unbounded when omitted. */
++    readonly sessions?: {
++        readonly idleTimeToLive: Duration.Input;
++        readonly capacity: number;
++    } | undefined;
+ }) => Layer.Layer<McpServer | McpRequest.From<"Requires", ProvidedServices<Protocols, true>>, Cause.IllegalArgumentError | RE, HttpRouter.HttpRouter | RegistrationServices<RR> | HttpRouter.Request.From<"Requires", RemainingRequestServices<RR, ProvidedServices<Protocols, true>>>>;
+ /**
+  * Registers a request-scoped Streamable HTTP MCP endpoint at `options.path`.
+diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
+index d675c7feba0f00b8d573427d154608e3dc0ccfe5..accf77981ecf6bc2aaf9e307af937c37a07b473e 100644
+--- a/dist/ai/McpServer.js
++++ b/dist/ai/McpServer.js
+@@ -1812,7 +1812,7 @@ const mcpStdioSerialization = protocols => {
+  * @since 4.0.0
+  */
+ export const layerHttp = options => {
+-  const runtime = McpRuntime.layer(options.protocols);
++  const runtime = McpRuntime.layer(options.protocols, options.sessions);
+   return layerWithRuntime(options, "http").pipe(Layer.provide(layerMcpProtocolHttp(options)), Layer.provide(runtime), Layer.provide(RpcSerialization.layerJsonRpc()));
+ };
+ /**
+diff --git a/dist/ai/internal/mcpRuntime.js b/dist/ai/internal/mcpRuntime.js
+index 88238ffacc4206a0e2958d067d0c4f337469cbdf..fa053059d0df1c31169f6d842376688a7176ba16 100644
+--- a/dist/ai/internal/mcpRuntime.js
++++ b/dist/ai/internal/mcpRuntime.js
+@@ -1,4 +1,6 @@
+ import * as Cause from "../../Cause.js";
++import * as Clock from "../../Clock.js";
++import * as Duration from "../../Duration.js";
+ import * as Context from "../../Context.js";
+ import * as SecureRandom from "../../crypto/SecureRandom.js";
+ import * as Effect from "../../Effect.js";
+@@ -73,9 +75,14 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
+ /**
+  * @internal
+  */
+-export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
++export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, sessions) {
+   const statefulProtocol = protocols.find(protocol => protocol.runtime._tag === "Stateful");
+-  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make();
++  const limits = sessions === undefined ? undefined : {
++    idleMillis: Duration.toMillis(sessions.idleTimeToLive),
++    capacity: sessions.capacity,
++    clock: yield* Clock.Clock
++  };
++  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make(limits);
+   const protocolVersions = protocols.map(protocol => protocol.protocolVersion);
+   let statelessDescriptor;
+   let statelessProtocol;
+@@ -486,5 +493,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+ /**
+  * @internal
+  */
+-export const layer = protocols => Layer.effect(ServerRuntime)(make(protocols));
++export const layer = (protocols, sessions) => Layer.effect(ServerRuntime)(make(protocols, sessions));
+ //# sourceMappingURL=mcpRuntime.js.map
+\ No newline at end of file
+diff --git a/dist/ai/internal/mcpStatefulRuntime.js b/dist/ai/internal/mcpStatefulRuntime.js
+index 8dc76b8517b220a92f6f719e7acf40d9c8d3fdca..77baa920cd45f8cb2ec8add93c09295b40f98a59 100644
+--- a/dist/ai/internal/mcpStatefulRuntime.js
++++ b/dist/ai/internal/mcpStatefulRuntime.js
+@@ -20,8 +20,15 @@ const makeSession = registration => ({
+ /**
+  * @internal
+  */
+-export const make = () => {
++export const make = limits => {
++  // Insertion order is use order: a lookup moves its session to the end.
+   const bySessionId = new Map();
++  const dropIdle = now => {
++    for (const [sessionId, session] of bySessionId) {
++      if (now - session.usedAt < limits.idleMillis) break;
++      bySessionId.delete(sessionId);
++    }
++  };
+   const byClientId = new Map();
+   const initializedClientIds = new Set();
+   const resolveSession = (clientId, headers) => {
+@@ -35,6 +42,11 @@ export const make = () => {
+   return {
+     registerHttp: (sessionId, registration) => {
+       const session = makeSession(registration);
++      if (limits !== undefined) {
++        session.usedAt = limits.clock.currentTimeMillisUnsafe();
++        dropIdle(session.usedAt);
++        while (bySessionId.size >= limits.capacity) bySessionId.delete(bySessionId.keys().next().value);
++      }
+       bySessionId.set(sessionId, session);
+       return session;
+     },
+@@ -44,7 +56,18 @@ export const make = () => {
+       return session;
+     },
+     resolve: resolveSession,
+-    resolveSessionId: sessionId => bySessionId.get(sessionId),
++    resolveSessionId: sessionId => {
++      if (limits === undefined) return bySessionId.get(sessionId);
++      const now = limits.clock.currentTimeMillisUnsafe();
++      dropIdle(now);
++      const session = bySessionId.get(sessionId);
++      if (session !== undefined) {
++        session.usedAt = now;
++        bySessionId.delete(sessionId);
++        bySessionId.set(sessionId, session);
++      }
++      return session;
++    },
+     terminateSession: sessionId => bySessionId.delete(sessionId),
+     setLogLevel: (level, clientId, headers) => Effect.sync(() => {
+       const session = resolveSession(clientId, headers);
