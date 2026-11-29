@@ -1,5 +1,6 @@
 import { DocsPage, pageMetadata } from "../../../../components/docs-page";
 import { AppShellPreview } from "../../../../components/app-shell-preview";
+import { AppShellRouteTable } from "../../../../components/page-data";
 
 export const metadata = pageMetadata("/blocks/app-shell");
 
@@ -96,6 +97,12 @@ export default function Page() {
   return <MeteringPointsPage />;
 }
 ```
+
+The other pages follow the same pattern. With `APP_BASE` set to `""`, the table gives each
+route of the block, the page file that serves it and the import that file opens with. Overview's
+page file serves `/`, so delete any `app/page.tsx` the app already has, or the two clash.
+
+<AppShellRouteTable labelledBy="copy-it" />
 
 Replace `power-data.ts` with your API. The pages read nothing else, and its types say what each one
 needs.

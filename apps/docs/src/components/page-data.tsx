@@ -6,6 +6,8 @@ import { tv } from "tailwind-variants";
 import * as Icons from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 
+import { blockRouteTable } from "../app/(docs)/blocks/app-shell/block-files";
+import { APP_SHELL_ROUTES } from "../generated/app-shell-routes";
 import { DENSITY_CATALOG } from "../generated/density-catalog";
 import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
 import { INSTALL_COMMAND } from "../lib/docs-model";
@@ -141,7 +143,11 @@ function CellText({ text }: { readonly text: string }): ReactElement {
 }
 
 /** A fixed table, its headers and its rows, as `ProseTable` gives them. */
-function ProseTableView({ table, labelledBy }: { readonly table: ProseTable } & TableProps): ReactElement {
+function ProseTableView({
+  table,
+  labelledBy,
+  bodyCellClassName,
+}: { readonly table: ProseTable; readonly bodyCellClassName?: string } & TableProps): ReactElement {
   return (
     <DocsTable.Wrap aria-labelledby={labelledBy}>
       <DocsTable.Root>
@@ -158,7 +164,7 @@ function ProseTableView({ table, labelledBy }: { readonly table: ProseTable } & 
           {table.rows.map((row) => (
             <tr key={row.join("|")}>
               {row.map((cell, index) => (
-                <DocsTable.BodyCell key={table.headers[index]}>
+                <DocsTable.BodyCell key={table.headers[index]} className={bodyCellClassName}>
                   <CellText text={cell} />
                 </DocsTable.BodyCell>
               ))}
@@ -183,6 +189,19 @@ export function ResponsibilitySplitTable({ labelledBy }: TableProps): ReactEleme
 /** The body and heading fonts each brand site draws, and their licences. */
 export function BrandSiteFontTable({ labelledBy }: TableProps): ReactElement {
   return <ProseTableView table={BRAND_SITE_FONTS_TABLE} labelledBy={labelledBy} />;
+}
+
+/** Each route of the app shell block, with the page file that serves it and the import it opens with. */
+export function AppShellRouteTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <ProseTableView
+      table={blockRouteTable(APP_SHELL_ROUTES)}
+      labelledBy={labelledBy}
+      // The page files and imports are long code with few spaces. Below `sm` they break anywhere
+      // rather than push the table past a phone's width; wider, they break only at spaces and hyphens.
+      bodyCellClassName="max-sm:[&_code]:wrap-anywhere"
+    />
+  );
 }
 
 /** The icon component of each curated name, which fails to compile for a name `/icons` does not export. */

@@ -11,8 +11,10 @@ import { THEME_AXES } from "@elmeragroup/fuse/theme-catalog";
 import {
   APP_SHELL_BLOCK,
   BLOCK_FOLDER,
+  blockRouteTable,
   readBlockFiles,
 } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
+import type { BlockRoute } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { DensityCatalogRole, TokenRef } from "../../src/lib/docs-model.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
@@ -117,7 +119,7 @@ export const PAGE_DATA_SECTIONS: ReadonlyMap<string, () => SectionPrint> = new M
   ],
 ]);
 
-/** The data the generation pass builds from the resolved theme catalog, which the elements below print. */
+/** The data the generation pass builds from the resolved theme catalog and the block sources, which the elements below print. */
 export type CatalogPageData = {
   /** The tokens page's colour token list, as `src/generated/token-reference.ts` holds it. */
   readonly colorTokens: readonly TokenRef[];
@@ -127,6 +129,8 @@ export type CatalogPageData = {
   readonly density: readonly DensityCatalogRole[];
   /** The palettes page's catalog, as `src/generated/palette-catalog.ts` holds it. */
   readonly palettes: PaletteCatalog;
+  /** The app shell page's routes, as `src/generated/app-shell-routes.ts` holds them. */
+  readonly appShellRoutes: readonly BlockRoute[];
 };
 
 /** Prose text with each character markdown would read as markup escaped, so it prints as written. */
@@ -496,7 +500,7 @@ export function paletteInspectorPrint(catalog: PaletteCatalog, snapshot: Palette
  * catalog, by element name. The pass hands it the same rows it writes into `src/generated/`, which
  * the elements render.
  *
- * @param data - The token list, density roles and palette catalog the pass built.
+ * @param data - The token list, density roles, palette catalog and app shell routes the pass built.
  * @returns The markdown of each element, by name.
  */
 export function catalogPageDataMarkdown(data: CatalogPageData): ReadonlyMap<string, () => string> {
@@ -506,6 +510,13 @@ export function catalogPageDataMarkdown(data: CatalogPageData): ReadonlyMap<stri
     ["DensityMetricTable", () => densityMetricTableMarkdown(data.density)],
     ["DensityPartTable", () => densityPartTableMarkdown(data.density)],
     ["ThemeMatrix", () => themeMatrixMarkdown(brandThemeRows())],
+    [
+      "AppShellRouteTable",
+      () => {
+        const table = blockRouteTable(data.appShellRoutes);
+        return markdownTable(table.headers, table.rows);
+      },
+    ],
   ]);
 }
 

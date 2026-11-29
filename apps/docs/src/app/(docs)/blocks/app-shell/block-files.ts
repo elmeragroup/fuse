@@ -6,6 +6,7 @@ import { demoSourceHref } from "../../../../lib/demo-source";
 import { normalizeDemoSource } from "../../../../lib/docs-model";
 import { docsRouteFile } from "../../../../lib/docs-route-files";
 import type { DocsRouteFile } from "../../../../lib/docs-route-files";
+import type { ProseTable } from "../../../../lib/page-data";
 
 /**
  * The app shell block's files, in its Code view's order: the shell, then the pages, then the data.
@@ -97,4 +98,46 @@ export function readBlockFiles(block: BlockDirectory): readonly BlockSourceFile[
       sourcePath,
     };
   });
+}
+
+/** One route of the block, as the page lists it for an app that owns the whole site. */
+export type BlockRoute = {
+  /** The route, `/` for the home page. */
+  readonly route: string;
+  /** The page's label in the sidebar. */
+  readonly label: string;
+  /** The page file that serves the route, from the app's root. */
+  readonly pageFile: string;
+  /** The component the page file renders. */
+  readonly component: string;
+  /** The block file that exports the component. */
+  readonly file: string;
+};
+
+/** The folder the page tells the reader to copy the block into, beside the app's layout. */
+const BLOCK_COPY_FOLDER = "_block";
+
+/**
+ * The routes table the page prints under "Copy it into your app": each route, its page, the page
+ * file that serves it, and the import that file opens with. A page file sits as deep below the
+ * layout as its route, so the home page imports from `./_block` and the rest from `../_block`.
+ *
+ * @param routes - The block's routes, as the generation pass reads them into `src/generated/app-shell-routes.ts`.
+ * @returns The table, with each path and import as code.
+ */
+export function blockRouteTable(routes: readonly BlockRoute[]): ProseTable {
+  return {
+    headers: ["Route", "Page", "Page file", "Import"],
+    rows: routes.map(({ route, label, pageFile, component, file }) => {
+      const depth = route.split("/").filter(Boolean).length;
+      const up = depth === 0 ? "./" : "../".repeat(depth);
+      const module = file.replace(/\.tsx$/u, "");
+      return [
+        `\`${route}\``,
+        label,
+        `\`${pageFile}\``,
+        `\`import { ${component} } from "${up}${BLOCK_COPY_FOLDER}/${module}";\``,
+      ];
+    }),
+  };
 }
