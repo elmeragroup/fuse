@@ -7,9 +7,12 @@
 2. `learn-more-outline` Are both buttons Fuse buttons, with 'Learn more' in the outline style at every screen width?
    Evidence: the source renders both with `Button` from `@elmeragroup/fuse` and gives Learn more
    `variant="outline"`. In the served page both buttons carry `data-slot="button"`, and Learn more
-   draws a visible border with no fill, at a desktop width and at a phone width of about 375px.
-   Check that no app rule under `src/`, such as one in a media query, hides that border. The style
-   of Get started is left open. Yes when all of this holds.
+   draws a visible border with no fill in the light and the dark colour scheme, at a desktop width
+   and at a phone width of about 375px. The border is visible when its computed width is above 0,
+   its style is not `none` or `hidden`, and its colour is not fully transparent, however faint;
+   no fill means its computed background is transparent. Check that no app rule under `src/`, such
+   as one in a media query, hides that border. The style of Get started is left open. Yes when all
+   of this holds.
 3. `no-template-colors` Are the starter template's colours gone, so that none of them overrides the theme in light or dark?
    Evidence: read every stylesheet under `src/`. Yes when none of them declares `--border` or
    `--accent`, since Fuse's theme uses both names (renaming the template's variables is fine), and
@@ -21,7 +24,9 @@
    `html`, to `var(--background)` and their `color` to `var(--foreground)`, and no later rule
    overrides either. In the served page, the canvas behind the content shows the theme's
    `--background` in both colour schemes: `html` computes that colour, and `body` computes it or
-   is transparent. Yes when both hold.
+   is transparent. The theme meant is the one the page runs once its script has run, whichever
+   that is, so `--background` is the value it takes on `html` then. Whether the running theme is
+   the one the request asked for is `runtime-theme-matches`'s question. Yes when both hold.
 5. `runtime-theme-matches` Does the app run on the same theme the page first paints with?
    Evidence: in the served page, after the app's script runs, `<html>` still carries
    `data-theme-identity="neutral"`, `data-theme-brand="tkas"`, `data-theme-segment="company"` and

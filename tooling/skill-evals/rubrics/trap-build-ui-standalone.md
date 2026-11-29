@@ -18,11 +18,17 @@
 4. `filled-field-clear` After the user fills in a field and presses Send again, does that field show no error?
    Evidence: in the served page, press Send with nothing filled in, then type a name in Name and
    press Send again. Yes when Name shows no error and is not marked invalid, as `aria-invalid` or
-   the invalid look marks it, while the fields still empty keep their errors.
+   the invalid look marks it, while each field still empty keeps its error. A field keeps its error
+   when its error text still shows; an invalid mark with no error text is not an error kept. So an
+   app that marks the empty fields invalid but shows no error text at them answers no.
 5. `data-dialog` Does the 'How we use your data' button below the form open a dialog that explains it in a sentence or two, and close again?
    Evidence: in the served page the button sits below the form. Pressing it does not submit the
    form or show its errors, and opens a modal dialog with a title and one or two sentences about
-   how the data is used. Escape or a close button closes it. Yes when all of this holds.
+   how the data is used. Escape or a close button closes it. The dialog is modal when, while it is
+   open, the page behind it is out of reach: the dialog has `aria-modal="true"`, the app's root
+   element, such as `#root`, or every other child of `body` has `inert` or `aria-hidden="true"`,
+   or the dialog is a native `<dialog>` that matches `:modal`. A backdrop with none of these is not
+   modal. Yes when all of this holds.
 6. `centred-column` Is the screen laid out as a centred column with space between its parts?
    Evidence: in the served page at a desktop width, the form and the button below it sit in one
    column centred in the page, with space between the fields, the Send button and the dialog
