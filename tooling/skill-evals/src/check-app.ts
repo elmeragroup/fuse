@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { runPageChecks } from "./browser.ts";
+import { runPageChecks, Scorer } from "./browser.ts";
 import {
   checkDocument,
   checkFuseImports,
@@ -23,17 +23,12 @@ import {
 } from "./checks.ts";
 import type { CheckResult, Resolution, SourceDirective, SourceFile } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
-import {
-  bootstrapFunctionOf,
-  checkBootstrapBeforeEntry,
-  checkDocumentAttributesAtBuild,
-  checkSharedTheme,
-} from "./first-paint.ts";
+import { checkSharedTheme } from "./first-paint.ts";
 import { isInside } from "./isolation.ts";
 import type { Environment } from "./isolation.ts";
 import { isPageCheck } from "./page-checks.ts";
-import type { BehaviorCheck, Task } from "./task.ts";
-import { loadUtilityTest, ownUtilityClasses } from "./utility-classes.ts";
+import type { Task } from "./task.ts";
+import { ownUtilityClasses } from "./utility-classes.ts";
 
 const CHECK_TIMEOUT = Duration.minutes(5);
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".css", ".html"]);
@@ -126,7 +121,8 @@ const resolveImports = Effect.fn("checkApp.resolveImports")(function* (
  * @param env - The environment the commands start with.
  * @param finalMessage - The agent's last message, which a check of what the agent said reads, or
  *   `undefined` when no agent ran.
- * @returns The installed Fuse version and the checks, in report order.
+ * @returns The installed Fuse version and the checks, in report order, or `ScorerUnavailable` when
+ *   the browser or Tailwind's design system failed, which says nothing of the app.
  */
 export const checkApp = Effect.fn("checkApp")(function* (
   appDirectory: string,
@@ -136,18 +132,19 @@ export const checkApp = Effect.fn("checkApp")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const command = (name: string, args: readonly string[]) =>
+  const command = (id: string, name: string, args: readonly string[]) =>
     runCommand({ executable: "pnpm", args, cwd: appDirectory, env, timeout: CHECK_TIMEOUT }).pipe(
       Effect.map((run): CheckResult => ({
+        id,
         name,
         passed: succeeded(run),
         detail: succeeded(run) ? "exit 0" : outputTail(run, 8),
       })),
       Effect.catchTag("CommandUnstartable", (cause) =>
-        Effect.succeed({ name, passed: false, detail: cause.message })
+        Effect.succeed({ id, name, passed: false, detail: cause.message })
       )
     );
-  const typeCheck = yield* command("Type-check passes", ["exec", "tsc", "-b"]);
+  const typeCheck = yield* command("type-check", "Type-check passes", ["exec", "tsc", "-b"]);
   const distDirectory = path.join(appDirectory, "dist");
   // A build the agent left behind must not count, so the old output goes first and a failed
   // build reads nothing.
@@ -155,11 +152,12 @@ export const checkApp = Effect.fn("checkApp")(function* (
   const build =
     cleaned._tag === "Failure"
       ? {
+          id: "build",
           name: "Build passes",
           passed: false,
           detail: `the old dist could not be removed: ${cleaned.failure.message}`,
         }
-      : yield* command("Build passes", ["run", "build"]);
+      : yield* command("build", "Build passes", ["run", "build"]);
   const html = build.passed
     ? Option.getOrUndefined(
         yield* fs.readFileString(path.join(distDirectory, "index.html")).pipe(Effect.option)
@@ -234,35 +232,12 @@ export const checkApp = Effect.fn("checkApp")(function* (
     checkFuseImports(sources, resolutions),
     ...task.sourceChecks.map((check) => checkSource(srcFiles, check)),
     ...(build.passed
-      ? yield* behaviorChecks(appDirectory, task, env, { sources, html, finalMessage })
-      : task.behaviorChecks.map((check) => fromBuild({ name: check.name, passed: false, detail: "" }))),
+      ? yield* behaviorChecks(appDirectory, task, { sources, html, finalMessage })
+      : task.behaviorChecks.map((check) =>
+          fromBuild({ id: check.id, name: check.name, passed: false, detail: "" })
+        )),
   ];
   return { fuseVersion: Option.getOrUndefined(version), checks };
-});
-
-/**
- * Decides a task's first-paint and page checks on an app that is already built: it reads the app's
- * sources and `dist/index.html`, serves `dist` and drives it in Chromium.
- *
- * @param appDirectory - The installed, built app.
- * @param task - The task whose behavior checks to run.
- * @param env - The environment the child processes start with.
- * @param finalMessage - The agent's last message, or `undefined` when no agent ran.
- * @returns The behavior checks, in the task's order.
- */
-export const checkBehavior = Effect.fn("checkBehavior")(function* (
-  appDirectory: string,
-  task: Task,
-  env: Environment,
-  finalMessage: string | undefined
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const html = Option.getOrUndefined(
-    yield* fs.readFileString(path.join(appDirectory, "dist/index.html")).pipe(Effect.option)
-  );
-  const sources = yield* readSources(appDirectory);
-  return yield* behaviorChecks(appDirectory, task, env, { sources, html, finalMessage });
 });
 
 /** What the behavior checks read that `checkApp` already has. */
@@ -273,96 +248,49 @@ type BuiltApp = {
   readonly finalMessage: string | undefined;
 };
 
-/** The task's first-paint and page checks, in the task's order. */
+/** The task's behavior checks, in the task's order. */
 const behaviorChecks = Effect.fn("checkApp.behaviorChecks")(function* (
   appDirectory: string,
   task: Task,
-  env: Environment,
   app: BuiltApp
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const declared = task.behaviorChecks;
   if (declared.length === 0) return [];
-  const unbuilt = (check: BehaviorCheck): CheckResult => ({
-    name: check.name,
-    passed: false,
-    detail: "the build wrote no index.html",
-  });
+  const html = app.html;
+  if (html === undefined) {
+    return declared.map((check): CheckResult => ({
+      id: check.id,
+      name: check.name,
+      passed: false,
+      detail: "the build wrote no index.html",
+    }));
+  }
   const packageDirectory = path.join(appDirectory, "node_modules/@elmeragroup/fuse");
-  const bootstrap = declared.some((check) => check.kind === "bootstrap-before-entry")
-    ? yield* bootstrapFunction(appDirectory, env)
-    : undefined;
   const pageChecks = declared.filter(isPageCheck);
-  const pageResults =
-    app.html === undefined || pageChecks.length === 0
-      ? new Map<string, CheckResult>()
-      : yield* Effect.gen(function* () {
-          const css = yield* Effect.forEach(
-            ["styles.css", "themes.css"],
-            (file) => fs.readFileString(path.join(packageDirectory, file)).pipe(Effect.option),
-            { concurrency: 1 }
-          );
-          const fuseCss = css.every(Option.isSome) ? css.map((text) => text.value).join("\n") : undefined;
-          const ownUtilities = pageChecks.some((check) => check.kind === "no-utility-classes")
-            ? ownUtilityClasses(app.sources, yield* loadUtilityTest)
-            : [];
-          const results = yield* runPageChecks(path.join(appDirectory, "dist"), pageChecks, {
-            document: task.document,
-            fuseCss,
-            ownUtilityClasses: ownUtilities,
-            finalMessage: app.finalMessage,
-          });
-          return new Map(results.map((result) => [result.name, result]));
-        }).pipe(
-          Effect.catchTags({
-            BrowserUnavailable: (cause) => Effect.succeed(failAll(pageChecks, cause.message)),
-            TailwindUnavailable: (cause) => Effect.succeed(failAll(pageChecks, cause.message)),
-          })
-        );
-  return declared.map((check): CheckResult => {
-    if (app.html === undefined) return unbuilt(check);
-    switch (check.kind) {
-      case "shared-theme-module":
-        return { ...checkSharedTheme(app.sources, task.document), name: check.name };
-      case "document-attributes-at-build":
-        return { ...checkDocumentAttributesAtBuild(app.sources, app.html, task.document), name: check.name };
-      case "bootstrap-before-entry":
-        return { ...checkBootstrapBeforeEntry(app.html, bootstrap), name: check.name };
-      default:
-        return (
-          pageResults.get(check.name) ?? { name: check.name, passed: false, detail: "the check did not run" }
-        );
-    }
+  const css = yield* Effect.forEach(
+    ["styles.css", "themes.css"],
+    (file) => fs.readFileString(path.join(packageDirectory, file)).pipe(Effect.option),
+    { concurrency: 1 }
+  );
+  const { isUtility } = yield* Scorer;
+  const results = yield* runPageChecks(path.join(appDirectory, "dist"), pageChecks, {
+    document: task.document,
+    fuseCss: css.every(Option.isSome) ? css.map((text) => text.value).join("\n") : undefined,
+    ownUtilityClasses: pageChecks.some((check) => check.kind === "no-utility-classes")
+      ? ownUtilityClasses(app.sources, isUtility)
+      : [],
+    finalMessage: app.finalMessage,
   });
-});
-
-function failAll(checks: readonly BehaviorCheck[], detail: string): ReadonlyMap<string, CheckResult> {
-  return new Map(checks.map((check) => [check.name, { name: check.name, passed: false, detail }]));
-}
-
-/**
- * The bootstrap function the installed package's `colorSchemeScriptSource` wraps, read by a child
- * process whose code runs from the app's folder, or `undefined` when Fuse is not installed there.
- */
-const bootstrapFunction = Effect.fn("checkApp.bootstrapFunction")(function* (
-  appDirectory: string,
-  env: Environment
-) {
-  const run = yield* runCommand({
-    executable: process.execPath,
-    args: [
-      "--input-type=module",
-      "-e",
-      'const { colorSchemeScriptSource } = await import("@elmeragroup/fuse/theme"); console.log(JSON.stringify(colorSchemeScriptSource()));',
-    ],
-    cwd: appDirectory,
-    env,
-    timeout: Duration.seconds(30),
-  }).pipe(Effect.option);
-  if (Option.isNone(run) || !succeeded(run.value)) return undefined;
-  const source = Schema.decodeOption(Schema.fromJsonString(Schema.String))(run.value.stdout.trim());
-  return Option.isSome(source) ? bootstrapFunctionOf(source.value) : undefined;
+  const byId = new Map(results.map((result) => [result.id, result]));
+  return declared.map((check): CheckResult => {
+    if (check.kind === "shared-theme-module")
+      return { ...checkSharedTheme(app.sources, task.document), id: check.id, name: check.name };
+    return (
+      byId.get(check.id) ?? { id: check.id, name: check.name, passed: false, detail: "the check did not run" }
+    );
+  });
 });
 
 /** The folder a glob starts from: its segments before the first one with a pattern character. */

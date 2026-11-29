@@ -1,9 +1,13 @@
 /**
  * Headless Chromium over a built app: a static server for its `dist` on a free local port, and the
- * Playwright browser the repo's browser tests already install. Both close with the scope.
+ * Playwright browser the repo's browser tests already install. The browser and Tailwind's design
+ * system belong to the `Scorer`, which a pass builds once before any agent runs, so a machine that
+ * cannot score fails before it spends anything.
  */
 
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -13,13 +17,47 @@ import { chromium } from "playwright";
 import type { Browser } from "playwright";
 
 import type { CheckResult } from "./checks.ts";
-import { runPageCheck } from "./page-checks.ts";
+import { runPageCheck, ScorerBroke } from "./page-checks.ts";
 import type { PageCheck, PageCheckContext } from "./page-checks.ts";
+import { loadUtilityTest } from "./utility-classes.ts";
+import type { UtilityTest } from "./utility-classes.ts";
 
-/** The static server or the browser could not start. */
-export class BrowserUnavailable extends Schema.TaggedError<BrowserUnavailable>()("BrowserUnavailable", {
+/**
+ * The scorer could not run: Chromium did not start or broke, Tailwind's design system did not
+ * load, or the static server did not start. A cell it hits stays unscored; it says nothing of the
+ * app.
+ */
+export class ScorerUnavailable extends Schema.TaggedError<ScorerUnavailable>()("ScorerUnavailable", {
   message: Schema.String,
 }) {}
+
+/** What scoring an app needs beyond the app: the browser, and Tailwind's design system. */
+export class Scorer extends Context.Service<
+  Scorer,
+  {
+    /** The headless Chromium every page check opens its contexts in. */
+    readonly browser: Browser;
+    /** Whether Tailwind compiles a class token. */
+    readonly isUtility: UtilityTest;
+    /** The browser's version, which the freeze records. */
+    readonly chromiumVersion: string;
+  }
+>()("@elmeragroup/skill-evals/Scorer") {
+  /**
+   * Launches Chromium and loads Tailwind's design system once, for as long as the layer lives.
+   * Building it is the preflight: it fails with `ScorerUnavailable` before any cell runs.
+   */
+  static readonly layer = Layer.effect(
+    Scorer,
+    Effect.gen(function* () {
+      const browser = yield* launchChromium;
+      const isUtility = yield* loadUtilityTest.pipe(
+        Effect.mapError((cause) => new ScorerUnavailable({ message: cause.message }))
+      );
+      return { browser, isUtility, chromiumVersion: browser.version() };
+    })
+  );
+}
 
 const CONTENT_TYPES = new Map([
   [".html", "text/html; charset=utf-8"],
@@ -61,12 +99,10 @@ export const serveDirectory = Effect.fn("browser.serveDirectory")(function* (dir
     void send(file, path.extname(file) === "");
   });
   const port = yield* Effect.acquireRelease(
-    Effect.callback<number, BrowserUnavailable>((resume) => {
+    Effect.callback<number, ScorerUnavailable>((resume) => {
       server.once("error", (cause) =>
         resume(
-          Effect.fail(
-            new BrowserUnavailable({ message: `The static server did not start: ${cause.message}` })
-          )
+          Effect.fail(new ScorerUnavailable({ message: `The static server did not start: ${cause.message}` }))
         )
       );
       server.listen(0, "127.0.0.1", () => {
@@ -82,16 +118,12 @@ export const serveDirectory = Effect.fn("browser.serveDirectory")(function* (dir
   return new URL(`http://127.0.0.1:${String(port)}/`);
 });
 
-/**
- * Launches headless Chromium until the scope closes.
- *
- * @returns The browser, or `BrowserUnavailable` when Playwright's Chromium is not installed.
- */
-export const launchChromium = Effect.acquireRelease(
+/** Headless Chromium until the scope closes, or `ScorerUnavailable` when it does not start. */
+const launchChromium = Effect.acquireRelease(
   Effect.tryPromise({
     try: () => chromium.launch({ headless: true }),
     catch: (cause) =>
-      new BrowserUnavailable({
+      new ScorerUnavailable({
         message: `Chromium did not start. Install it with \`pnpm --filter @elmeragroup/skill-evals exec playwright install chromium\`: ${cause instanceof Error ? (cause.message.split("\n")[0] ?? "") : String(cause)}`,
       }),
   }),
@@ -99,12 +131,13 @@ export const launchChromium = Effect.acquireRelease(
 ).pipe(Effect.withSpan("browser.launchChromium"));
 
 /**
- * Serves a built app, opens it in Chromium and runs each check on a page of its own.
+ * Serves a built app and runs each check on pages of its own in the scorer's Chromium.
  *
  * @param distDirectory - The app's build output.
  * @param checks - The page checks, in report order.
  * @param context - What the checks compare against, without the URL, which this sets.
- * @returns Each check's result, or `BrowserUnavailable` when the server or the browser did not start.
+ * @returns Each check's result, or `ScorerUnavailable` when the server did not start or the
+ *   browser broke.
  */
 export const runPageChecks = Effect.fn("browser.runPageChecks")(function* (
   distDirectory: string,
@@ -112,14 +145,20 @@ export const runPageChecks = Effect.fn("browser.runPageChecks")(function* (
   context: Omit<PageCheckContext, "url">
 ) {
   if (checks.length === 0) return [];
+  const { browser } = yield* Scorer;
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const url = yield* serveDirectory(distDirectory);
-      const browser = yield* launchChromium;
       return yield* Effect.forEach(
         checks,
-        (check): Effect.Effect<CheckResult> =>
-          Effect.promise(() => runPageCheck(browser, check, { ...context, url })),
+        (check): Effect.Effect<CheckResult, ScorerUnavailable> =>
+          Effect.tryPromise({
+            try: () => runPageCheck(browser, check, { ...context, url }),
+            catch: (cause) =>
+              new ScorerUnavailable({
+                message: `Chromium broke during "${check.name}": ${cause instanceof ScorerBroke ? cause.message : String(cause)}`,
+              }),
+          }),
         { concurrency: 1 }
       );
     })

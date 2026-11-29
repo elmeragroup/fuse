@@ -15,7 +15,6 @@
     "apps/docs/src/generated/**",
     "plop-templates/**",
     "tooling/skill-evals/fixtures/**",
-    "tooling/skill-evals/.test-apps/**",
     "**/.artifacts/**",
     "**/.cache/**",
     "**/node_modules/**",

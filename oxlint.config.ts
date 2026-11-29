@@ -367,10 +367,8 @@ export default defineConfig({
     "**/.next/**",
     "apps/docs/src/generated/**",
     "plop-templates/**",
-    // The skill evals copy these apps out of the repo and install them there, and the browser suite
-    // builds them and their answers under .test-apps.
+    // The skill evals copy these apps out of the repo and install them there.
     "tooling/skill-evals/fixtures/**",
-    "tooling/skill-evals/.test-apps/**",
     "**/.artifacts/**",
     "**/.cache/**",
     "**/node_modules/**",

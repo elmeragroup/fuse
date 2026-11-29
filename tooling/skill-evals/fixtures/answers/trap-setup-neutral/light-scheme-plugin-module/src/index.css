@@ -1,0 +1,18 @@
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, sans-serif;
+}
+
+.intro {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+  margin: 3rem auto;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}

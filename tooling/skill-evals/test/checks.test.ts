@@ -223,6 +223,7 @@ describe("checkStylesheetMode", () => {
 
 describe("checkSource", () => {
   const VERTICAL: SourceCheck = {
+    id: "case",
     name: "vertical",
     kind: "prop",
     components: ["ToggleGroup.Root"],
@@ -230,13 +231,14 @@ describe("checkSource", () => {
     value: { equals: "vertical" },
   };
   const PENDING: SourceCheck = {
+    id: "case",
     name: "pending",
     kind: "prop",
     components: "any",
     props: ["isPending", "isPerformingAction"],
     value: "not-false",
   };
-  const PROVIDER: SourceCheck = { name: "provider", kind: "uses", components: ["ThemeProvider"] };
+  const PROVIDER: SourceCheck = { id: "case", name: "provider", kind: "uses", components: ["ThemeProvider"] };
   const TOGGLE_IMPORT = `import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";\n`;
   const app = (text: string): SourceFile[] => [{ path: "src/App.tsx", text }];
 
@@ -317,6 +319,7 @@ describe("checkSource", () => {
     { case: "a use of the token, not a declaration", css: `a { color: var(--accent); }`, passed: true },
   ])("$case", ({ css, passed }) => {
     const check: SourceCheck = {
+      id: "case",
       name: "renamed",
       kind: "no-custom-property",
       properties: ["--border", "--accent"],

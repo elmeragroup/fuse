@@ -11,6 +11,7 @@
     "type-check": "tsrs --noEmit"
   },
   "dependencies": {
+    "@elmeragroup/color": "workspace:*",
     "@effect/platform-node": "catalog:",
     "effect": "catalog:",
     "oxc-parser": "catalog:",

@@ -13,6 +13,8 @@ import type { ComponentPath, ExpectedDocument, SourceCheck, StylesheetMode } fro
 
 /** One check's outcome, with what the runner saw. */
 export type CheckResult = {
+  /** The check's stable id within its task, which the report and the results key on. */
+  readonly id: string;
   /** The check, as the report names it. */
   readonly name: string;
   readonly passed: boolean;
@@ -74,10 +76,11 @@ const DOCUMENT_ATTRIBUTES: ReadonlyArray<readonly [keyof ExpectedDocument, strin
  * @returns The check's result.
  */
 export function checkDocument(html: string | undefined, expected: ExpectedDocument): CheckResult {
+  const id = "document";
   const name = "`<html>` carries the theme and density";
-  if (html === undefined) return { name, passed: false, detail: "no built index.html" };
+  if (html === undefined) return { id, name, passed: false, detail: "no built index.html" };
   const match = HTML_START_TAG.exec(html.replace(HTML_COMMENT, " "));
-  if (match?.groups === undefined) return { name, passed: false, detail: "no <html> start tag" };
+  if (match?.groups === undefined) return { id, name, passed: false, detail: "no <html> start tag" };
   const attributes = new Map<string, string[]>();
   for (const attribute of (match.groups.attributes ?? "").matchAll(ATTRIBUTE)) {
     const groups = attribute.groups ?? {};
@@ -96,8 +99,8 @@ export function checkDocument(html: string | undefined, expected: ExpectedDocume
       : [`${attribute}=${found[0] ?? "(missing)"}, expected ${expected[axis]}`];
   });
   return wrong.length === 0
-    ? { name, passed: true, detail: DOCUMENT_ATTRIBUTES.map(([axis]) => expected[axis]).join(" ") }
-    : { name, passed: false, detail: wrong.join("; ") };
+    ? { id, name, passed: true, detail: DOCUMENT_ATTRIBUTES.map(([axis]) => expected[axis]).join(" ") }
+    : { id, name, passed: false, detail: wrong.join("; ") };
 }
 
 const CSS_IMPORT = /@import\s+(?:url\(\s*)?["'](?<specifier>[^"']+)["']/gu;
@@ -189,17 +192,18 @@ export function checkFuseImports(
   sources: readonly SourceFile[],
   resolutions: ReadonlyMap<string, Resolution>
 ): CheckResult {
+  const id = "fuse-imports";
   const name = "Every Fuse import resolves to a file";
   const specifiers = fuseImports(sources);
-  if (specifiers.length === 0) return { name, passed: false, detail: "no Fuse imports" };
+  if (specifiers.length === 0) return { id, name, passed: false, detail: "no Fuse imports" };
   const unresolved = specifiers.flatMap((specifier) => {
     const resolution = resolutions.get(specifier);
     if (resolution === undefined) return [`${specifier}: not resolved`];
     return resolution._tag === "resolved" ? [] : [`${specifier}: ${resolution.reason}`];
   });
   return unresolved.length === 0
-    ? { name, passed: true, detail: `${String(specifiers.length)} specifiers` }
-    : { name, passed: false, detail: unresolved.join(", ") };
+    ? { id, name, passed: true, detail: `${String(specifiers.length)} specifiers` }
+    : { id, name, passed: false, detail: unresolved.join(", ") };
 }
 
 const MODULE_SCRIPT = /<script\b[^>]*\bsrc\s*=\s*["'](?<src>[^"']+)["'][^>]*>/giu;
@@ -368,6 +372,7 @@ export type StylesheetEvidence = {
  * @returns The check's result.
  */
 export function checkStylesheetMode(evidence: StylesheetEvidence, expected: StylesheetMode): CheckResult {
+  const id = "stylesheet-mode";
   const name = `The build ships Fuse's CSS in ${expected} mode`;
   const problems: string[] = [];
   const reached = reachableFiles(evidence.sources);
@@ -412,8 +417,8 @@ export function checkStylesheetMode(evidence: StylesheetEvidence, expected: Styl
     if (!shippedText.includes("data-theme-brand")) problems.push("the shipped CSS has no theme rules");
   }
   return problems.length === 0
-    ? { name, passed: true, detail: (expected === "tailwind" ? tailwindSource : standalone).join(", ") }
-    : { name, passed: false, detail: problems.join("; ") };
+    ? { id, name, passed: true, detail: (expected === "tailwind" ? tailwindSource : standalone).join(", ") }
+    : { id, name, passed: false, detail: problems.join("; ") };
 }
 
 /** What an attribute's value is, as far as the syntax shows it. */
@@ -542,8 +547,13 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
     case "uses": {
       const hit = fuseElements(sources).find((element) => matchesComponent(element, check.components));
       return hit === undefined
-        ? { name: check.name, passed: false, detail: `no Fuse ${check.components.join(" or ")} element` }
-        : { name: check.name, passed: true, detail: `${hit.component} in ${hit.file}` };
+        ? {
+            id: check.id,
+            name: check.name,
+            passed: false,
+            detail: `no Fuse ${check.components.join(" or ")} element`,
+          }
+        : { id: check.id, name: check.name, passed: true, detail: `${hit.component} in ${hit.file}` };
     }
     case "prop": {
       const hit = fuseElements(sources)
@@ -560,8 +570,8 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
           })
         )[0];
       return hit === undefined
-        ? { name: check.name, passed: false, detail: "no Fuse element carries it" }
-        : { name: check.name, passed: true, detail: hit };
+        ? { id: check.id, name: check.name, passed: false, detail: "no Fuse element carries it" }
+        : { id: check.id, name: check.name, passed: true, detail: hit };
     }
     case "no-custom-property": {
       const hit = sources
@@ -575,8 +585,8 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
             .map((match) => `${match.groups?.property ?? ""} in ${source.path}`)
         )[0];
       return hit === undefined
-        ? { name: check.name, passed: true, detail: "none declared" }
-        : { name: check.name, passed: false, detail: hit };
+        ? { id: check.id, name: check.name, passed: true, detail: "none declared" }
+        : { id: check.id, name: check.name, passed: false, detail: hit };
     }
   }
 }

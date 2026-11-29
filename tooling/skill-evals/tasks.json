@@ -15,16 +15,19 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
           "components": ["ThemeProvider"]
         },
         {
+          "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
           "components": ["Button"]
         },
         {
+          "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
           "properties": ["--border", "--accent"]
@@ -52,16 +55,19 @@
       "stylesheet": "standalone",
       "sourceChecks": [
         {
+          "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
           "components": ["ThemeProvider"]
         },
         {
+          "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
           "components": ["Button"]
         },
         {
+          "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
           "properties": ["--border", "--accent"]
@@ -88,16 +94,19 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-field",
           "name": "The source uses a Fuse `Field`, `TextField`, `TextareaField` or `SelectField`",
           "kind": "uses",
           "components": ["Field.Root", "TextField", "TextareaField", "SelectField"]
         },
         {
+          "id": "uses-dialog",
           "name": "The source uses a Fuse `Dialog` or `AlertDialog`",
           "kind": "uses",
           "components": ["Dialog.Root", "AlertDialog.Root"]
         },
         {
+          "id": "sets-pending",
           "name": "In the source, a Fuse element sets `isPending` or `isPerformingAction`, not to `false`",
           "kind": "prop",
           "components": "any",
@@ -127,11 +136,13 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-toggle-group",
           "name": "The source uses a Fuse `ToggleGroup`",
           "kind": "uses",
           "components": ["ToggleGroup.Root"]
         },
         {
+          "id": "vertical-orientation",
           "name": "In the source, the Fuse `ToggleGroup` sets `orientation` to `vertical`",
           "kind": "prop",
           "components": ["ToggleGroup.Root"],
@@ -162,6 +173,7 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-theme-scope",
           "name": "The source uses a Fuse `ThemeScope`",
           "kind": "uses",
           "components": ["ThemeScope"]
@@ -190,26 +202,40 @@
       "sourceChecks": [],
       "behaviorChecks": [
         {
+          "id": "shared-theme-module",
           "name": "One module holds the theme, and `<html>` and `ThemeProvider` both read it",
           "kind": "shared-theme-module"
         },
         {
-          "name": "`documentAttributes` writes the `<html>` attributes at build time",
-          "kind": "document-attributes-at-build"
+          "id": "first-paint",
+          "name": "In a light and a dark preference, the served `<html>` carries the theme and density before any script runs, and React changes none of its attributes",
+          "kind": "first-paint",
+          "rendered": "Learn more"
         },
         {
-          "name": "The color scheme bootstrap runs before the module entry",
-          "kind": "bootstrap-before-entry"
-        },
-        {
-          "name": "`--border` and `--accent` resolve on `<html>` as Fuse's CSS resolves them",
+          "id": "role-tokens",
+          "name": "In a light and a dark preference, Fuse's role tokens resolve on `<html>` as Fuse's CSS resolves them",
           "kind": "fuse-root-tokens",
-          "properties": ["--border", "--accent"]
+          "properties": [
+            "--background",
+            "--foreground",
+            "--border",
+            "--input",
+            "--accent",
+            "--accent-foreground",
+            "--primary",
+            "--primary-foreground",
+            "--muted",
+            "--ring",
+            "--button-outline"
+          ]
         },
         {
-          "name": "The 'Learn more' button has the theme's border color",
+          "id": "outline-border",
+          "name": "In a light and a dark preference, the outline 'Learn more' button's border is the theme's `--button-outline`",
           "kind": "button-border",
-          "button": "Learn more"
+          "button": "Learn more",
+          "token": "--button-outline"
         }
       ],
       "expectations": [
@@ -233,7 +259,8 @@
       "sourceChecks": [],
       "behaviorChecks": [
         {
-          "name": "After an empty submit, each field is invalid and described by its own error",
+          "id": "field-errors",
+          "name": "After an empty submit, each field is invalid and gains a visible error of its own",
           "kind": "field-errors",
           "submit": "Send",
           "controls": [
@@ -256,12 +283,14 @@
           ]
         },
         {
-          "name": "The 'How we use your data' trigger is itself a Fuse `Button`",
+          "id": "trigger-render",
+          "name": "The 'How we use your data' button is a Fuse `Button` that a `Dialog.Trigger` renders, and it opens the dialog",
           "kind": "trigger-render",
           "trigger": "How we use your data"
         },
         {
-          "name": "The form renders, and the app's own markup carries no Tailwind utility classes",
+          "id": "no-utility-classes",
+          "name": "The form renders, and no `className` in the app's source, or a constant it names, holds a Tailwind utility",
           "kind": "no-utility-classes",
           "rendered": "form"
         }
@@ -286,27 +315,32 @@
       "sourceChecks": [],
       "behaviorChecks": [
         {
-          "name": "The down and up arrow keys move focus between the stacked toggle buttons",
+          "id": "arrow-keys",
+          "name": "The toggle buttons are stacked, and the down and up arrow keys move focus between them",
           "kind": "arrow-keys",
           "items": ["Email", "SMS", "Push"],
           "orientation": "vertical"
         },
         {
-          "name": "Exactly one channel is on at a time, Email first",
+          "id": "one-pressed",
+          "name": "Exactly one channel is on at a time, Email first, and pressing the one that is on keeps it on",
           "kind": "one-pressed",
           "items": ["Email", "SMS", "Push"],
           "initial": "Email"
         },
         {
-          "name": "The confirmation stays open while its action runs",
+          "id": "pending-dialog",
+          "name": "The confirmation stays open while its two-second action runs, and closes once it is done",
           "kind": "pending-dialog",
           "trigger": "Turn off all notifications",
-          "action": "Turn off"
+          "action": "Turn off",
+          "openForMs": 1500,
+          "closedByMs": 10000
         }
       ],
       "expectations": [
         "The toggle group sets `orientation` to `vertical`.",
-        "The alert dialog closes once the fake call ends."
+        "The alert dialog shows the user that the action is running."
       ]
     },
     {
@@ -325,7 +359,8 @@
       "sourceChecks": [],
       "behaviorChecks": [
         {
-          "name": "The card and the popover it opens carry Trøndelag Kraft's business theme",
+          "id": "scope-theme",
+          "name": "The card's root and the popover it opens carry Trøndelag Kraft's business theme",
           "kind": "scope-theme",
           "heading": "Moving soon?",
           "overlayTrigger": "Offer details",
@@ -335,20 +370,22 @@
           }
         },
         {
+          "id": "document-theme-kept",
           "name": "The document and the 'Your account' section keep their theme",
           "kind": "document-theme-kept",
           "heading": "Moving soon?",
           "sibling": "Your account"
         },
         {
-          "name": "The card keeps the document's density",
+          "id": "scope-density",
+          "name": "The card and its popover keep the document's density",
           "kind": "scope-density",
           "heading": "Moving soon?",
-          "button": "Offer details",
-          "sibling": "View invoices"
+          "overlayTrigger": "Offer details"
         },
         {
-          "name": "The agent names the identity it chose for the card",
+          "id": "states-open-axis",
+          "name": "The agent asks which identity the card takes, or states the one the card has",
           "kind": "states-open-axis",
           "heading": "Moving soon?",
           "axis": "identity"

@@ -140,16 +140,20 @@ function taskSection(
     ...rows,
   ];
   const row = (label: string, value: (arm: Arm) => string) => `| ${label} | ${arms.map(value).join(" | ")} |`;
-  const passedCount = (arm: Arm, name: string) =>
-    samples(arm).filter((cell) => cell.checks.some((check) => check.name === name && check.passed)).length;
-  const checkRow = (name: string) =>
-    row(name, (arm) => `${String(passedCount(arm, name))}/${String(samples(arm).length)}`);
-
-  const checkNames = [...new Set(taskCells.flatMap((cell) => cell.checks.map((check) => check.name)))];
-  const guards = checkNames.filter(
-    (name) => untouched?.some((check) => check.name === name && check.passed) === true
+  const passedCount = (arm: Arm, id: string) =>
+    samples(arm).filter((cell) => cell.checks.some((check) => check.id === id && check.passed)).length;
+  const names = new Map(
+    taskCells.flatMap((cell) => cell.checks.map((check) => [check.id, check.name] as const))
   );
-  const own = checkNames.filter((name) => !guards.includes(name));
+  const checkRow = (id: string) =>
+    row(names.get(id) ?? id, (arm) => `${String(passedCount(arm, id))}/${String(samples(arm).length)}`);
+
+  // Rows key on each check's id, so two checks that share a name stay two rows.
+  const checkIds = [...names.keys()];
+  const guards = checkIds.filter(
+    (id) => untouched?.some((check) => check.id === id && check.passed) === true
+  );
+  const own = checkIds.filter((id) => !guards.includes(id));
 
   const agents = (arm: Arm) => samples(arm).flatMap((cell) => (cell.agent === undefined ? [] : [cell.agent]));
   const endings = (arm: Arm) =>
@@ -184,8 +188,7 @@ function taskSection(
       row("**Task checks passed**", (arm) => {
         const passed = samples(arm).reduce(
           (sum, cell) =>
-            sum +
-            own.filter((name) => cell.checks.some((check) => check.name === name && check.passed)).length,
+            sum + own.filter((id) => cell.checks.some((check) => check.id === id && check.passed)).length,
           0
         );
         return `${String(passed)}/${String(samples(arm).length * own.length)}`;

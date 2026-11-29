@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { Visitor } from "oxc-parser";
-import type { JSXAttribute } from "oxc-parser";
+import type { JSXAttribute, MemberExpression, ObjectExpression, VariableDeclaration } from "oxc-parser";
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
 import { isScript, parseScript } from "./checks.ts";
@@ -26,10 +26,128 @@ export class TailwindUnavailable extends Schema.TaggedError<TailwindUnavailable>
 /** A class token an app's `className` holds, with the file that holds it. */
 export type ClassToken = { readonly token: string; readonly file: string };
 
+/** A stretch of a file's text, as the parser's offsets give it. */
+type Span = { readonly start: number; readonly end: number };
+
+const within = (outer: Span, inner: Span) => inner.start >= outer.start && inner.end <= outer.end;
+
+/** What a file holds that decides which strings a `className` spells. */
+type ClassSources = {
+  /** Each string literal and template part, with where it is. */
+  readonly strings: ReadonlyArray<Span & { readonly text: string }>;
+  /** Each identifier read as a value, with where it is. Keys and member properties are left out. */
+  readonly references: ReadonlyArray<Span & { readonly name: string }>;
+  /** Each `name.key` read on an identifier. */
+  readonly members: ReadonlyArray<Span & { readonly object: string; readonly key: string }>;
+  /** Each non-computed key of an object literal, with its value's span. */
+  readonly properties: ReadonlyArray<Span & { readonly key: string; readonly value: Span }>;
+  /** Each `const` identifier, with its initializer's span. */
+  readonly constants: ReadonlyMap<string, Span>;
+  /** Each `className` attribute's value. */
+  readonly classNames: readonly Span[];
+};
+
+function classSources(file: SourceFile): ClassSources {
+  const strings: Array<Span & { readonly text: string }> = [];
+  const identifiers: Array<Span & { readonly name: string }> = [];
+  const members: Array<Span & { readonly object: string; readonly key: string }> = [];
+  const properties: Array<Span & { readonly key: string; readonly value: Span }> = [];
+  const constants = new Map<string, Span>();
+  const classNames: Span[] = [];
+  /** Identifiers that are not read as values: member properties and object keys. */
+  const names = new Set<number>();
+  new Visitor({
+    VariableDeclaration(node: VariableDeclaration) {
+      if (node.kind !== "const") return;
+      for (const declarator of node.declarations) {
+        if (declarator.id.type === "Identifier" && declarator.init !== null)
+          constants.set(declarator.id.name, { start: declarator.init.start, end: declarator.init.end });
+      }
+    },
+    JSXAttribute(node: JSXAttribute) {
+      if (node.name.type === "JSXIdentifier" && node.name.name === "className" && node.value !== null)
+        classNames.push({ start: node.value.start, end: node.value.end });
+    },
+    Literal(node) {
+      const value = node.value;
+      if (Predicate.isString(value)) strings.push({ start: node.start, end: node.end, text: value });
+    },
+    TemplateElement(node) {
+      strings.push({ start: node.start, end: node.end, text: node.value.cooked ?? node.value.raw });
+    },
+    MemberExpression(node: MemberExpression) {
+      if (node.computed || node.property.type !== "Identifier") return;
+      names.add(node.property.start);
+      if (node.object.type === "Identifier")
+        members.push({ start: node.start, end: node.end, object: node.object.name, key: node.property.name });
+    },
+    ObjectExpression(node: ObjectExpression) {
+      for (const property of node.properties) {
+        if (property.type !== "Property" || property.computed) continue;
+        if (property.key.type === "Identifier" && !property.shorthand) names.add(property.key.start);
+        const key =
+          property.key.type === "Identifier"
+            ? property.key.name
+            : property.key.type === "Literal" && Predicate.isString(property.key.value)
+              ? property.key.value
+              : undefined;
+        if (key !== undefined)
+          properties.push({
+            start: property.start,
+            end: property.end,
+            key,
+            value: { start: property.value.start, end: property.value.end },
+          });
+      }
+    },
+    Identifier(node) {
+      identifiers.push({ start: node.start, end: node.end, name: node.name });
+    },
+  }).visit(parseScript(file).program);
+  const references = identifiers.filter((identifier) => !names.has(identifier.start));
+  return { strings, references, members, properties, constants, classNames };
+}
+
 /**
- * Every class token in the `className` attributes of the app's scripts: each string literal and
- * each template literal part inside the attribute's value, so `cn("flex", isOpen && "gap-4")`
- * yields both tokens.
+ * The strings a stretch of a file spells, following the constants it names: an identifier bound by
+ * a `const` in the same file reads its initializer, and `name.key` on a constant object literal
+ * reads that key's value. An import, such as a CSS module's `styles`, spells nothing.
+ */
+function spelledStrings(file: ClassSources, span: Span): readonly string[] {
+  const found: string[] = [];
+  const followed = new Set<string>();
+  const visit = (stretch: Span) => {
+    const members = file.members.filter((member) => within(stretch, member));
+    const inMember = (inner: Span) => members.some((member) => within(member, inner));
+    found.push(...file.strings.filter((string) => within(stretch, string)).map((string) => string.text));
+    for (const reference of file.references.filter((entry) => within(stretch, entry) && !inMember(entry))) {
+      const init = file.constants.get(reference.name);
+      if (init !== undefined && !followed.has(reference.name)) {
+        followed.add(reference.name);
+        visit(init);
+      }
+    }
+    for (const member of members) {
+      const init = file.constants.get(member.object);
+      const property =
+        init === undefined
+          ? undefined
+          : file.properties.find((entry) => within(init, entry) && entry.key === member.key);
+      const key = `${member.object}.${member.key}`;
+      if (property !== undefined && !followed.has(key)) {
+        followed.add(key);
+        visit(property.value);
+      }
+    }
+  };
+  visit(span);
+  return found;
+}
+
+/**
+ * Every class token in the `className` attributes of the app's scripts: each string the
+ * attribute's value spells, inside calls such as `cn("flex", isOpen && "gap-4")` and through the
+ * constants it names in the same file, such as `const column = "flex flex-col"`.
  *
  * @param sources - The app's files.
  * @returns The tokens, each once per file, in file order.
@@ -38,26 +156,8 @@ export function classNameTokens(sources: readonly SourceFile[]): readonly ClassT
   return sources
     .filter((file) => isScript(file.path))
     .flatMap((file) => {
-      const found: string[] = [];
-      // How many `className` attributes the walk is inside; a string counts only inside one.
-      let depth = 0;
-      const isClassName = (node: JSXAttribute) =>
-        node.name.type === "JSXIdentifier" && node.name.name === "className";
-      new Visitor({
-        JSXAttribute(node: JSXAttribute) {
-          if (isClassName(node)) depth += 1;
-        },
-        "JSXAttribute:exit"(node: JSXAttribute) {
-          if (isClassName(node)) depth -= 1;
-        },
-        Literal(node) {
-          const value = node.value;
-          if (depth > 0 && Predicate.isString(value)) found.push(value);
-        },
-        TemplateElement(node) {
-          if (depth > 0) found.push(node.value.cooked ?? node.value.raw);
-        },
-      }).visit(parseScript(file).program);
+      const parsed = classSources(file);
+      const found = parsed.classNames.flatMap((span) => spelledStrings(parsed, span));
       const tokens = new Set(found.flatMap((text) => text.split(/\s+/u)).filter((token) => token !== ""));
       return [...tokens].map((token) => ({ token, file: file.path }));
     });
