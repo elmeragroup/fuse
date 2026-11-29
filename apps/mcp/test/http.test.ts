@@ -1,5 +1,6 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
@@ -13,6 +14,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ServerConfig } from "../src/config.ts";
+import { JsonLogger } from "../src/json-logger.ts";
 import { RoutesLive } from "../src/server.ts";
 import { writeFixtures } from "./fixtures.ts";
 import type { FixtureFiles } from "./fixtures.ts";
@@ -22,10 +24,11 @@ import type { FixtureFiles } from "./fixtures.ts";
 // folder, the MCP Skills extension (a manifest digest is the SHA-256 of the bytes `resources/read`
 // serves), the transport limits of the server plan (a POST over 64 KiB is rejected, and tool
 // calls past the burst get 429), and RFC 9110 §10.1.1 (a server that answers a request with a
-// final status need not send 100 Continue, and the client then sends no body).
+// final status need not send 100 Continue, and the client then sends no body), and the usage line's
+// fields as usage-log.ts's module header lists them.
 
 /** Settings for a server over the fixture files, with its own token bucket. */
-function configFor(files: FixtureFiles, burst: number) {
+function configFor(files: FixtureFiles, burst: number, usageLog = false) {
   return Layer.succeed(
     ServerConfig,
     ServerConfig.of({
@@ -34,18 +37,46 @@ function configFor(files: FixtureFiles, burst: number) {
       skillsDirectory: files.skillsDirectory,
       commit: "abc123",
       docsOrigin: new URL("https://fuse.elmeragroup.no"),
+      usageLog,
       // Refills one token in about 30 years, so a run never sees one return.
       toolCalls: { refillPerSecond: 1e-9, burst },
     })
   );
 }
 
-/** A web handler over the routes, with its own settings and so its own token bucket. */
-function serve(files: FixtureFiles, burst: number) {
-  const app = HttpRouter.toWebHandler(
-    RoutesLive.pipe(Layer.provide(configFor(files, burst)), Layer.provide(NodeServices.layer)),
-    { disableLogger: true }
+/**
+ * A web handler over the routes, with its own settings and so its own token bucket. With a
+ * `printed` list, the usage log is on, the server logs through the JSON logger `main.ts` runs
+ * with, and each line that logger prints lands in the list. Every request then runs inside a log
+ * annotation and a log span, as a middleware that annotates requests would add.
+ */
+function serve(files: FixtureFiles, burst: number, printed?: unknown[]) {
+  const routes = RoutesLive.pipe(
+    Layer.provide(configFor(files, burst, printed !== undefined)),
+    Layer.provide(NodeServices.layer)
   );
+  const app =
+    printed === undefined
+      ? HttpRouter.toWebHandler(routes, { disableLogger: true })
+      : HttpRouter.toWebHandler(
+          routes.pipe(
+            Layer.provide(JsonLogger),
+            Layer.provide(
+              Layer.succeed(Console.Console, {
+                ...globalThis.console,
+                log: (...lines: readonly unknown[]) => printed.push(...lines),
+              })
+            )
+          ),
+          {
+            disableLogger: true,
+            middleware: (request) =>
+              request.pipe(
+                Effect.annotateLogs("caller.header", "synthetic"),
+                Effect.withLogSpan("caller.span")
+              ),
+          }
+        );
   afterAll(app.dispose);
   return app.handler;
 }
@@ -211,6 +242,57 @@ describe("without skills", () => {
     expect(tools.map(({ name }) => name)).toEqual(["search_docs", "read_doc"]);
     const { instructions } = await resultOf(await handler(rpc("server/discover")), Instructions);
     expect(instructions).not.toContain("skill://");
+  });
+});
+
+describe("with the usage log on", () => {
+  const printed: unknown[] = [];
+  const handler = serve(writeFixtures([]), 2, printed);
+
+  it("prints one JSON line for a tool call, with the documented fields alone", async () => {
+    const hrefs = [
+      "https://demo:synthetic-password@fuse.elmeragroup.no/components/button?access_token=t#usage",
+      "/quick-start",
+      "https://project.example.test/private",
+    ];
+    const { content } = await resultOf(
+      await handler(rpc("tools/call", { name: "read_doc", arguments: { hrefs } }, "read_doc")),
+      Schema.Struct({ content: Schema.Array(Schema.Struct({ text: Schema.String })) })
+    );
+    expect(printed).toHaveLength(1);
+    const [printedLine] = Schema.decodeUnknownSync(Schema.Tuple([Schema.String]))(printed);
+    // The timestamp, the fiber and the duration vary from run to run, so the test reads them back
+    // with their documented types and compares the rest.
+    const entry = Schema.decodeSync(
+      Schema.fromJsonString(
+        Schema.Struct({
+          timestamp: Schema.String,
+          fiberId: Schema.String,
+          message: Schema.Struct({ durationMs: Schema.Finite }),
+        })
+      )
+    )(printedLine);
+    expect(JSON.parse(printedLine)).toEqual({
+      message: {
+        event: "tool_call",
+        tool: "read_doc",
+        commit: "abc123",
+        client: { name: "test", version: "1" },
+        characters: content.reduce((sum, { text }) => sum + text.length, 0),
+        durationMs: entry.message.durationMs,
+        outcome: "answered",
+        hrefs: [
+          { path: "/components/button", section: "usage", outcome: "resolved" },
+          { path: "/quick-start", outcome: "no-markdown" },
+          { reason: "other-origin", outcome: "not-found" },
+        ],
+      },
+      level: "INFO",
+      timestamp: entry.timestamp,
+      annotations: {},
+      spans: {},
+      fiberId: entry.fiberId,
+    });
   });
 });
 
