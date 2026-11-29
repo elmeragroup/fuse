@@ -6,6 +6,11 @@ import { tv } from "tailwind-variants";
 import * as Icons from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 
+import {
+  APP_SHELL_ROUTE_SOURCES,
+  blockRouteTable,
+  readBlockRoutes,
+} from "../app/(docs)/blocks/app-shell/block-files";
 import { DENSITY_CATALOG } from "../generated/density-catalog";
 import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
 import { INSTALL_COMMAND } from "../lib/docs-model";
@@ -183,6 +188,16 @@ export function ResponsibilitySplitTable({ labelledBy }: TableProps): ReactEleme
 /** The body and heading fonts each brand site draws, and their licences. */
 export function BrandSiteFontTable({ labelledBy }: TableProps): ReactElement {
   return <ProseTableView table={BRAND_SITE_FONTS_TABLE} labelledBy={labelledBy} />;
+}
+
+/** Each route of the app shell block, with the page file that serves it and the import it opens with. */
+export function AppShellRouteTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <ProseTableView
+      table={blockRouteTable(readBlockRoutes(APP_SHELL_ROUTE_SOURCES))}
+      labelledBy={labelledBy}
+    />
+  );
 }
 
 /** The icon component of each curated name, which fails to compile for a name `/icons` does not export. */

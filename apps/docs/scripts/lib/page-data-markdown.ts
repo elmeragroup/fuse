@@ -10,8 +10,11 @@ import { THEME_AXES } from "@elmeragroup/fuse/theme-catalog";
 
 import {
   APP_SHELL_BLOCK,
+  APP_SHELL_ROUTE_SOURCES,
   BLOCK_FOLDER,
+  blockRouteTable,
   readBlockFiles,
+  readBlockRoutes,
 } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { DensityCatalogRole, TokenRef } from "../../src/lib/docs-model.ts";
@@ -90,6 +93,13 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
     () => markdownTable(RESPONSIBILITY_SPLIT_TABLE.headers, RESPONSIBILITY_SPLIT_TABLE.rows),
   ],
   ["BrandSiteFontTable", () => markdownTable(BRAND_SITE_FONTS_TABLE.headers, BRAND_SITE_FONTS_TABLE.rows)],
+  [
+    "AppShellRouteTable",
+    () => {
+      const table = blockRouteTable(readBlockRoutes(APP_SHELL_ROUTE_SOURCES));
+      return markdownTable(table.headers, table.rows);
+    },
+  ],
   [
     "IconRoster",
     () =>
