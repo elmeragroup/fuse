@@ -122,23 +122,35 @@ function pageListOf(config: ParsedFile, configPath: string): readonly ObjectExpr
 
 /** The string a page object gives a key, failing on any other shape. */
 function stringField(config: ParsedFile, page: ObjectExpression, key: "route" | "label"): string {
-  for (const property of page.properties) {
-    if (property.type === "SpreadElement") {
-      throw new BlockRouteProblem(
-        config.at(property.start),
-        "a page spreads another object, so its route and label cannot be read"
-      );
-    }
-    if (property.computed || property.key.type !== "Identifier" || property.key.name !== key) continue;
-    const value = property.value;
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an ESTree Literal's value kind is known only at runtime
-    if (value.type === "Literal" && typeof value.value === "string") return value.value;
+  // A spread anywhere can set the key, and a later one overrides an earlier literal, so any spread fails.
+  const spread = page.properties.find((property) => property.type === "SpreadElement");
+  if (spread !== undefined) {
     throw new BlockRouteProblem(
-      config.at(value.start),
-      `the page's ${key} is ${value.type}, where a string literal is expected`
+      config.at(spread.start),
+      "a page spreads another object, so its route and label cannot be read"
     );
   }
-  throw new BlockRouteProblem(config.at(page.start), `a page has no ${key}`);
+  const named = page.properties.filter(
+    (property) =>
+      property.type === "Property" &&
+      !property.computed &&
+      ((property.key.type === "Identifier" && property.key.name === key) ||
+        (property.key.type === "Literal" && property.key.value === key))
+  );
+  const [property] = named;
+  if (property?.type !== "Property" || named.length !== 1) {
+    throw new BlockRouteProblem(
+      config.at(page.start),
+      `a page gives ${key} ${String(named.length)} times, where once is expected`
+    );
+  }
+  const value = property.value;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an ESTree Literal's value kind is known only at runtime
+  if (value.type === "Literal" && typeof value.value === "string") return value.value;
+  throw new BlockRouteProblem(
+    config.at(value.start),
+    `the page's ${key} is ${value.type}, where a string literal is expected`
+  );
 }
 
 /** The block component a preview route's default export renders, and the block file that exports it. */

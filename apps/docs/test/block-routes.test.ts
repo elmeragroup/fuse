@@ -107,7 +107,7 @@ const PAGE_DEFINITIONS = [
     const sources = blockWith(
       `const PAGE_DEFINITIONS = [
   { route: "", label: "Overview" },
-  // { route: "/billing", label: "Billing" },
+  // { route: "/settings", label: "Account" },
   { route: "/settings", label: "Settings" },
 ];
 `,
@@ -138,7 +138,7 @@ import { SettingsPage as Screen } from "../../demos/settings-page";`,
       `const SHARED = { group: "Portfolio" };
 const PAGE_DEFINITIONS = [
   { route: "", label: "Overview" },
-  { ...SHARED, route: "/settings", label: "Settings" },
+  { route: "/settings", label: "Settings", ...SHARED },
 ];
 `,
       PREVIEW_FILES
