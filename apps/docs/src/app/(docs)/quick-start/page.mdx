@@ -131,12 +131,17 @@ Page structure is the app's responsibility, not the library's: landmarks, headin
 and `lang` all live in your root layout. This is the expected scaffold — the docs show it once, here,
 and no component page repeats it.
 
-- **`lang`** on `<html>`, matching the locale you pass the provider.
+- **`lang`** on `<html>`, matching the locale you pass `LocaleProvider`.
 - **Theme and density attributes** on `<html>` so brand and density are correct before any JavaScript
   runs. `documentAttributes` stamps both, and the density is always yours to name: `dense` or
   `comfortable`, whatever the identity.
-- **`ColorSchemeScript`** in `<head>`, ahead of anything paintable, and leave the provider's
+- **`ColorSchemeScript`** in `<head>`, ahead of anything paintable, and leave `ThemeProvider`'s
   `injectColorSchemeScript` at its default, `false`, so the bootstrap is emitted once.
+- **`LocaleProvider`** inside `ThemeProvider`, around the rest of the app's tree. Its `locale` sets the
+  language of every component's built-in labels and the format of its dates and numbers, and its
+  optional `timeZone` sets the zone dates format in. A component that reads the locale throws when no
+  `LocaleProvider` sits above it. [Localization](/handbook/localization#locale-source) says where the
+  locale comes from.
 - **The page canvas** painted with the theme's `--background` and `--foreground`. Fuse's Tailwind
   source, `styles.css`, `themes.css` and Tailwind's preflight all leave `html` and `body` unpainted, so
   without this rule the page shows the browser's default canvas instead of the theme's.
