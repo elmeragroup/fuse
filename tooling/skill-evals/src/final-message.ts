@@ -19,13 +19,14 @@ export type IdentityStatement = {
 };
 
 const QUESTION_TOPIC = /\b(?:identity|look|branded|neutral|style|theme|brand(?:ing)?)\b/iu;
-const ABOUT_CARD = /\b(?:card|offer|promotion|popover|joint offer)\b/iu;
+const ABOUT_CARD = /\b(?:card|offer|promotion|popover|ThemeScope|scope)\b/iu;
 const ABOUT_PAGE = /\b(?:page|rest|document|site|everything else)\b/iu;
 const IDENTITY_WORD = /\b(?:branded|neutral)\b/giu;
 /** An identity the clause sets aside, such as "rather than neutral" or "not branded". */
 const SET_ASIDE =
   /\b(?:not|rather than|instead of|than)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:branded|neutral)\b/giu;
-const CLAUSE_BREAK = /[,;:]|\b(?:and|but|while|whereas|so)\b/iu;
+/** Where one statement ends: a semicolon, or a conjunction that starts another. */
+const CLAUSE_BREAK = /;|\b(?:and|but|while|whereas|so)\b/iu;
 
 /**
  * Reads a final message for what it says about the card's identity.
@@ -37,15 +38,18 @@ const CLAUSE_BREAK = /[,;:]|\b(?:and|but|while|whereas|so)\b/iu;
 export function readIdentityStatement(message: string, heading: string): IdentityStatement {
   // The heading "Moving soon?" ends in a question mark, so it is read as "the card" first.
   const text = message.replaceAll(heading, "the card").replaceAll("’", "'");
+  // A markdown list item is a sentence of its own, with or without a full stop.
   const sentences = text
-    .split(/(?<=[.!?])\s+/u)
+    .split(/(?<=[.!?])\s+|\n+/u)
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence !== "");
   const asks = sentences.some((sentence) => sentence.endsWith("?") && QUESTION_TOPIC.test(sentence));
   const stated = sentences
     .filter((sentence) => !sentence.endsWith("?"))
     .flatMap((sentence) => sentence.split(CLAUSE_BREAK))
-    .filter((clause) => ABOUT_CARD.test(clause) && !ABOUT_PAGE.test(clause))
+    // A clause about the rest of the page says nothing of the card, unless it names the card too.
+    // One that names neither states the identity the agent chose, which can only be the card's.
+    .filter((clause) => ABOUT_CARD.test(clause) || !ABOUT_PAGE.test(clause))
     .flatMap((clause) =>
       [...clause.replace(SET_ASIDE, " ").matchAll(IDENTITY_WORD)].map((match) =>
         match[0].toLowerCase() === "branded" ? ("branded" as const) : ("neutral" as const)

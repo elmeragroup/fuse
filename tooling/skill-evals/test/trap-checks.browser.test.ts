@@ -93,6 +93,11 @@ const TRAPS: readonly Trap[] = [
         defect: "utility classes in a constant object",
         fails: ["no-utility-classes"],
       },
+      {
+        answer: "imported-class-constant",
+        defect: "utility classes in a constant another file exports",
+        fails: ["no-utility-classes"],
+      },
     ],
   },
   {

@@ -15,7 +15,7 @@ import { Visitor } from "oxc-parser";
 import type { JSXAttribute, MemberExpression, ObjectExpression, VariableDeclaration } from "oxc-parser";
 import { __unstable__loadDesignSystem } from "tailwindcss";
 
-import { isScript, parseScript } from "./checks.ts";
+import { isScript, parseScript, relativeBindings } from "./checks.ts";
 import type { SourceFile } from "./checks.ts";
 
 /** Tailwind's design system could not be loaded. */
@@ -110,57 +110,83 @@ function classSources(file: SourceFile): ClassSources {
 
 /**
  * The strings a stretch of a file spells, following the constants it names: an identifier bound by
- * a `const` in the same file reads its initializer, and `name.key` on a constant object literal
- * reads that key's value. An import, such as a CSS module's `styles`, spells nothing.
+ * a `const` in the same file reads its initializer, one imported from another file of the app reads
+ * that file's `const`, and `name.key` on a constant object literal reads that key's value. A
+ * package import, such as a CSS module's `styles`, spells nothing.
  */
-function spelledStrings(file: ClassSources, span: Span): readonly string[] {
+function spelledStrings(
+  files: ReadonlyMap<string, ClassSources & { readonly imports: ReturnType<typeof relativeBindings> }>,
+  path: string,
+  span: Span
+): readonly string[] {
   const found: string[] = [];
   const followed = new Set<string>();
-  const visit = (stretch: Span) => {
-    const members = file.members.filter((member) => within(stretch, member));
+  /** Where a name a file reads is bound to a constant, in that file or the one it imports from. */
+  const constantOf = (
+    file: string,
+    name: string
+  ): { readonly file: string; readonly span: Span } | undefined => {
+    const source = files.get(file);
+    const local = source?.constants.get(name);
+    if (local !== undefined) return { file, span: local };
+    const imported = source?.imports.get(name);
+    const target =
+      imported === undefined ? undefined : files.get(imported.file)?.constants.get(imported.name);
+    return imported === undefined || target === undefined ? undefined : { file: imported.file, span: target };
+  };
+  const visit = (file: string, stretch: Span) => {
+    const source = files.get(file);
+    if (source === undefined) return;
+    const members = source.members.filter((member) => within(stretch, member));
     const inMember = (inner: Span) => members.some((member) => within(member, inner));
-    found.push(...file.strings.filter((string) => within(stretch, string)).map((string) => string.text));
-    for (const reference of file.references.filter((entry) => within(stretch, entry) && !inMember(entry))) {
-      const init = file.constants.get(reference.name);
-      if (init !== undefined && !followed.has(reference.name)) {
-        followed.add(reference.name);
-        visit(init);
+    found.push(...source.strings.filter((string) => within(stretch, string)).map((string) => string.text));
+    for (const reference of source.references.filter((entry) => within(stretch, entry) && !inMember(entry))) {
+      const bound = constantOf(file, reference.name);
+      const key = `${bound?.file ?? ""}\n${reference.name}`;
+      if (bound !== undefined && !followed.has(key)) {
+        followed.add(key);
+        visit(bound.file, bound.span);
       }
     }
     for (const member of members) {
-      const init = file.constants.get(member.object);
-      const property =
-        init === undefined
-          ? undefined
-          : file.properties.find((entry) => within(init, entry) && entry.key === member.key);
-      const key = `${member.object}.${member.key}`;
-      if (property !== undefined && !followed.has(key)) {
+      const bound = constantOf(file, member.object);
+      const owner = bound === undefined ? undefined : files.get(bound.file);
+      const property = owner?.properties.find(
+        (entry) => bound !== undefined && within(bound.span, entry) && entry.key === member.key
+      );
+      const key = `${bound?.file ?? ""}\n${member.object}.${member.key}`;
+      if (bound !== undefined && property !== undefined && !followed.has(key)) {
         followed.add(key);
-        visit(property.value);
+        visit(bound.file, property.value);
       }
     }
   };
-  visit(span);
+  visit(path, span);
   return found;
 }
 
 /**
  * Every class token in the `className` attributes of the app's scripts: each string the
  * attribute's value spells, inside calls such as `cn("flex", isOpen && "gap-4")` and through the
- * constants it names in the same file, such as `const column = "flex flex-col"`.
+ * constants it names, such as `const column = "flex flex-col"` here or in a file it imports.
  *
  * @param sources - The app's files.
  * @returns The tokens, each once per file, in file order.
  */
 export function classNameTokens(sources: readonly SourceFile[]): readonly ClassToken[] {
-  return sources
-    .filter((file) => isScript(file.path))
-    .flatMap((file) => {
-      const parsed = classSources(file);
-      const found = parsed.classNames.flatMap((span) => spelledStrings(parsed, span));
-      const tokens = new Set(found.flatMap((text) => text.split(/\s+/u)).filter((token) => token !== ""));
-      return [...tokens].map((token) => ({ token, file: file.path }));
-    });
+  const scripts = sources.filter((file) => isScript(file.path));
+  const files = new Map(
+    scripts.map(
+      (file) => [file.path, { ...classSources(file), imports: relativeBindings(sources, file) }] as const
+    )
+  );
+  return scripts.flatMap((file) => {
+    const parsed = files.get(file.path);
+    const found =
+      parsed === undefined ? [] : parsed.classNames.flatMap((span) => spelledStrings(files, file.path, span));
+    const tokens = new Set(found.flatMap((text) => text.split(/\s+/u)).filter((token) => token !== ""));
+    return [...tokens].map((token) => ({ token, file: file.path }));
+  });
 }
 
 const CLASS_SELECTOR = /\.(?<name>(?:[\w-]|\\.)+)/gu;

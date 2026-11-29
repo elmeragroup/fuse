@@ -435,6 +435,33 @@ type FuseElement = {
   readonly attributes: ReadonlyMap<string, AttributeValue>;
 };
 
+/**
+ * The names a script imports from the app's own files: each local name with the file that
+ * exports it and the name it exports there. A namespace import and an unresolved path are left out.
+ *
+ * @param sources - The app's files.
+ * @param file - The importing script.
+ * @returns Each imported local name's file and exported name.
+ */
+export function relativeBindings(
+  sources: readonly SourceFile[],
+  file: SourceFile
+): ReadonlyMap<string, { readonly file: string; readonly name: string }> {
+  const byPath = new Map(sources.map((source) => [source.path, source]));
+  const bindings = new Map<string, { readonly file: string; readonly name: string }>();
+  for (const statement of parseScript(file).module.staticImports) {
+    const specifier = statement.moduleRequest.value;
+    if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
+    const target = resolveRelative(byPath, file.path, specifier);
+    if (target === undefined) continue;
+    for (const entry of statement.entries) {
+      if (entry.importName.kind === "Name" && entry.importName.name !== null)
+        bindings.set(entry.localName.value, { file: target, name: entry.importName.name });
+    }
+  }
+  return bindings;
+}
+
 /** The names a file imports from Fuse: each local name with the export it binds, `*` for a namespace. */
 export function fuseBindings(parsed: ParseResult): ReadonlyMap<string, string> {
   const bindings = new Map<string, string>();

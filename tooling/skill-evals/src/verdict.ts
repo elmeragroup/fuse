@@ -356,6 +356,9 @@ export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: rea
       // no measurement of the skill.
       if (!ran) return result(open("not run", "no agent ran, or none started, in these passes"));
       if (!complete(base)) return result(open("incomplete", unfinished(base)));
+      // The control's cells must be finished too, or a pending rerun reads as an unknown turn cost.
+      const controlRuns = trapResults(states, [control.task], plan.repeats);
+      if (!complete(controlRuns)) return result(open("incomplete", unfinished(controlRuns)));
 
       // Two trap tasks: a win by 3 or more out of 10 on one and a tie or a loss on the other trims.
       if (base.length > 1) {

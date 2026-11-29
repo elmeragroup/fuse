@@ -282,6 +282,28 @@ describe("the rule of #1189", () => {
     expect(verdictOf(run({}).slice(0, 1), "fuse-setup")).toBe("incomplete");
   });
 
+  it("gives no verdict while a control cell's rerun is due", () => {
+    // A win by 3 out of 10, and one control-setup cell contaminated with its reruns still due.
+    const passes = run({
+      "trap-setup": [
+        { "with-skill": 4, baseline: 2 },
+        { "with-skill": 3, baseline: 2 },
+      ],
+    }).map((pass, index) =>
+      index === 0
+        ? {
+            ...pass,
+            cells: pass.cells.map((entry) =>
+              entry.task === "control-setup" && entry.arm === "with-skill" && entry.repeat === 1
+                ? { ...entry, outcome: { _tag: "set-apart" as const } }
+                : entry
+            ),
+          }
+        : pass
+    );
+    expect(verdictOf(passes, "fuse-setup")).toBe("incomplete");
+  });
+
   it("says not run when no agent started in a paid pass", () => {
     const failed = run({}).map((pass) => ({
       ...pass,

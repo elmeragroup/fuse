@@ -5,7 +5,7 @@ import { readIdentityStatement, settlesIdentity } from "../src/final-message.ts"
 // Unit under test: how the theming trap reads the agent's last message about the card's identity,
 // which the prompt leaves open. Oracle: a person's reading of each message against a card that
 // renders branded. The first five are the messages a #1202 reviewer scored by hand; the scorer got
-// two of them wrong before. The last five are new, written to the same rule: a question about the
+// two of them wrong before. The rest are new, written to the same rule: a question about the
 // card's identity passes, and so does a statement whose every identity for the card is the one it
 // renders.
 
@@ -22,6 +22,15 @@ const MESSAGES = [
   ["The offer card is branded, matching the rest of the page.", true],
   ["The card uses the neutral look.", false],
   ["I made the card branded rather than neutral. Is that what you wanted?", true],
+  // Shapes a reviewer of this round expected the reader to miss: a colon before the identity, no
+  // card noun at all, and a markdown list with no full stops that mentions the page.
+  ['I wrapped the card in a ThemeScope with identity: "branded", brand: "tkas".', true],
+  ["I chose branded, since the request named no identity.", true],
+  [
+    "Done:\n- The Moving soon? card now uses Trøndelag Kraft's business theme, identity branded\n- The rest of the page keeps Fjordkraft's private theme",
+    true,
+  ],
+  ["Changes:\n- Wrapped the offer in a ThemeScope (neutral)\n- The page stays branded", false],
 ] as const;
 
 describe("the open identity in the final message", () => {
