@@ -52,8 +52,9 @@ const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["class", "classname", "st
 /**
  * The markdown nodes a page may hold besides the MDX ones, which the walk reads itself. They are
  * what pages write, plus the plain prose forms an author reaches for: emphasis, strikethrough,
- * tables, images, quotes, rules and line breaks. Reference links, link definitions and footnotes
- * are left out, because a page writes every link inline.
+ * images, quotes, rules and line breaks. Reference links, link definitions and footnotes are left
+ * out, because a page writes every link inline. A table is left out because a page prints every
+ * table through an element in `page-data.tsx`, which styles it and writes it into the twin.
  */
 const MARKDOWN_NODES: ReadonlySet<string> = new Set([
   "root",
@@ -66,9 +67,6 @@ const MARKDOWN_NODES: ReadonlySet<string> = new Set([
   "code",
   "list",
   "listItem",
-  "table",
-  "tableRow",
-  "tableCell",
   "link",
   "image",
   "blockquote",
@@ -266,6 +264,13 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
     case "link":
       if (node.url === "#") fail("link-href", "links to # alone; link to the heading's id, such as #install");
       break;
+    case "table":
+      fail(
+        "markdown",
+        "holds a markdown table; print a table through an element in src/components/page-data.tsx"
+      );
+      // Its rows and cells are the same problem, so they are not reported again.
+      return;
     default:
       if (!MARKDOWN_NODES.has(node.type)) {
         fail(

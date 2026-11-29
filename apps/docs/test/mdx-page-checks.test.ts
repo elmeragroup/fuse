@@ -77,10 +77,6 @@ describe("mdxFileProblems", () => {
       "",
       "---",
       "",
-      "| Prop | Default |",
-      "| ---- | ------- |",
-      "| size | `md`    |",
-      "",
       '<Demo title="Frame" level={3} open wide={true}>',
       "  <WidgetDemo />",
       "</Demo>",
@@ -207,6 +203,13 @@ describe("mdxFileProblems", () => {
       `${LABEL}:9 [element] writes <notes.Entry>, but the file does not import notes and apps/docs/mdx-components.tsx does not register it; import it`,
       `${LABEL}:11 [element] writes <Svg:Path>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
       `${LABEL}:13 [element] writes <Widget-foo>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a markdown table once, and points at page-data.tsx", () => {
+    const source = prosePage([], ["| Prop | Default |", "| ---- | ------- |", "| size | `md`    |"]);
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [markdown] holds a markdown table; print a table through an element in src/components/page-data.tsx`,
     ]);
   });
 
