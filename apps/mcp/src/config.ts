@@ -86,8 +86,8 @@ export class ServerConfig extends Context.Service<
 /**
  * How long an older-protocol session may sit idle before it ends, and how many may be open at
  * once. Effect's session map, under the repository's patch of `effect`, drops a session past
- * either limit. A session holds about 900 bytes of heap (10,000 `initialize` calls on Node 24
- * grew the heap by 8.6 MB), so the default maximum of 10,000 holds under 10 MB. One agent opens a
+ * either limit. A session holds about 740 bytes of heap (10,000 `initialize` calls on Node 24
+ * grew the heap by 7.4 MB after a collection), so the default maximum of 10,000 holds under 10 MB. One agent opens a
  * session for each client it starts. The default idle time, an hour, outlasts the pauses between
  * one agent's tool calls, and a client whose session ended starts another.
  */
