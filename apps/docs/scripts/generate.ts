@@ -616,6 +616,24 @@ function reportDiagnostics(diagnostics: readonly ApiArtifactDiagnostic[]): void 
   }
 }
 
+/**
+ * Reads every component page. Reading one stops at its first shape problem by throwing, so that
+ * problem joins the ones already logged and the run fails with all of them, not with the throw alone.
+ */
+function inspectComponentsOrReport(problems: ProblemLog): ReturnType<typeof componentInspections> {
+  try {
+    return componentInspections();
+  } catch (error) {
+    const thrown =
+      error instanceof DocsGenerationError
+        ? error.problems
+        : [error instanceof Error ? error.message : String(error)];
+    for (const problem of thrown) problems.add(problem);
+    problems.throwIfFailed();
+    throw error;
+  }
+}
+
 async function main(): Promise<void> {
   // Every input check runs before anything is written, so a failing run leaves the
   // committed api.json files and the generated site exactly as it found them. Global
@@ -625,7 +643,7 @@ async function main(): Promise<void> {
   const problems = new ProblemLog();
   inspectGlobalDocs(problems);
   const colors = readColorTokenMapFromFile(path.join(fuseSrc, "styles/fuse.css"));
-  const inspections = componentInspections();
+  const inspections = inspectComponentsOrReport(problems);
   const inspected = inspections.map((inspection) => ({
     inspection,
     demos: inspectComponentDemos(inspection, problems),
@@ -682,25 +700,34 @@ async function main(): Promise<void> {
     throw new DocsGenerationError([`the docs catalog does not encode: ${encoded.failure.message}`]);
   }
 
-  emitComponentPages(components);
-  emitComponentOutlines(components);
-  emitApiDrift(generated.artifacts.values());
-  emitApiReferenceExtras(components);
-  const catalog = resolveThemeCatalog();
-  emitTokenReference(colors, catalog);
-  emitThemeCatalog(buildThemeCatalog(catalog));
-  emitFigmaThemeCatalog(catalog);
-  emitLandingFacts(catalog, components);
-  emitOgCardColors(catalog);
-  emitDensityCatalog(catalog);
-  emitPaletteCatalog(catalog);
-  await emitStudio(catalog, inspections, components);
-  emitMarkdownEndpoints(docsCatalog);
-  emitSearchIndex(entries);
-  emitLlmsTxt(docsCatalog.index);
-  emitCatalog(encoded.success);
-  pruneStale(generatedDir);
-  pruneUnwrittenMarkdown(publicDir, markdownTwinFiles(docsCatalog));
+  // The checks above wrote none of the manifests, so only a failure from here on can leave one
+  // half-written for the bundler to pick up.
+  try {
+    emitComponentPages(components);
+    emitComponentOutlines(components);
+    emitApiDrift(generated.artifacts.values());
+    emitApiReferenceExtras(components);
+    const catalog = resolveThemeCatalog();
+    emitTokenReference(colors, catalog);
+    emitThemeCatalog(buildThemeCatalog(catalog));
+    emitFigmaThemeCatalog(catalog);
+    emitLandingFacts(catalog, components);
+    emitOgCardColors(catalog);
+    emitDensityCatalog(catalog);
+    emitPaletteCatalog(catalog);
+    await emitStudio(catalog, inspections, components);
+    emitMarkdownEndpoints(docsCatalog);
+    emitSearchIndex(entries);
+    emitLlmsTxt(docsCatalog.index);
+    emitCatalog(encoded.success);
+    pruneStale(generatedDir);
+    pruneUnwrittenMarkdown(publicDir, markdownTwinFiles(docsCatalog));
+  } catch (error) {
+    rmSync(path.join(generatedDir, "component-pages.ts"), { force: true });
+    rmSync(path.join(generatedDir, "component-outlines.ts"), { force: true });
+    rmSync(path.join(generatedDir, "api-reference-extras.ts"), { force: true });
+    throw error;
+  }
   process.stdout.write(
     `docs: generated ${String(components.length)} component pages, ${String(
       components.reduce((total, component) => total + component.demos.length, 0)
@@ -715,8 +742,4 @@ try {
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
-  // Leave no half-written manifest behind for the bundler to pick up.
-  rmSync(path.join(generatedDir, "component-pages.ts"), { force: true });
-  rmSync(path.join(generatedDir, "component-outlines.ts"), { force: true });
-  rmSync(path.join(generatedDir, "api-reference-extras.ts"), { force: true });
 }

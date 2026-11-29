@@ -7,6 +7,8 @@
  * than keeping a second copy.
  */
 
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,9 +17,10 @@ import type { DocsDemo } from "../../src/lib/docs-model.ts";
 import { componentSlugs, resolveComponentPaths } from "./components.ts";
 import type { ApiEntryPaths, ComponentPaths } from "./components.ts";
 import type { ProblemLog } from "./errors.ts";
+import { mdxProviderComponents, mdxSourceProblems } from "./mdx-page-checks.ts";
 import { readComponentPage } from "./page-source.ts";
 import type { ComponentPageSource } from "./page-source.ts";
-import { repoRelative, fuseRoot } from "./paths.ts";
+import { docsRoot, repoRelative, fuseRoot } from "./paths.ts";
 import { missingNavRoutes, missingStudioRoutes, staticRouteFiles, studioRouteFile } from "./routes.ts";
 import { readRscStatus } from "./rsc-status.ts";
 import { assertDocsFuseCssExports } from "./workspace-css.ts";
@@ -173,7 +176,7 @@ function readRenderedDemo(
   return { relative, raw };
 }
 
-/** Validates global read-only inputs. */
+/** Validates global read-only inputs, every MDX file under `src` among them. */
 export function inspectGlobalDocs(problems: ProblemLog): void {
   assertDocsFuseCssExports(fuseRoot);
   for (const href of missingNavRoutes()) {
@@ -184,4 +187,37 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   for (const href of missingStudioRoutes()) {
     problems.add(`studio page ${href} has no route at ${repoRelative(studioRouteFile(href))}`);
   }
+  const context = {
+    fuseEntries: fuseEntrySpecifiers(),
+    registered: mdxProviderComponents(readFileSync(MDX_PROVIDER, "utf8"), repoRelative(MDX_PROVIDER)),
+  };
+  for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), context)) {
+    problems.add(problem);
+  }
+}
+
+/** The file whose `useMDXComponents` registers the components every MDX file renders without an import. */
+const MDX_PROVIDER = path.join(docsRoot, "mdx-components.tsx");
+
+/** The part of the library's `package.json` that names its entries. */
+const FuseManifest = Schema.fromJsonString(
+  Schema.Struct({ name: Schema.String, exports: Schema.Record(Schema.String, Schema.Unknown) })
+);
+
+/**
+ * The specifiers of the library's package entries, such as `@elmeragroup/fuse/button`, read from its
+ * `exports` map. A wildcard entry names no one specifier, so it is left out.
+ */
+function fuseEntrySpecifiers(): ReadonlySet<string> {
+  const file = path.join(fuseRoot, "package.json");
+  const manifest = Schema.decodeResult(FuseManifest)(readFileSync(file, "utf8"));
+  if (Result.isFailure(manifest)) {
+    throw new Error(`${repoRelative(file)} does not name its entries: ${manifest.failure.message}`);
+  }
+  const { name, exports } = manifest.success;
+  return new Set(
+    Object.keys(exports)
+      .filter((key) => !key.includes("*"))
+      .map((key) => (key === "." ? name : `${name}/${key.slice(2)}`))
+  );
 }

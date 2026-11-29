@@ -12,7 +12,7 @@ const sidebarBoard = tv({
   slots: {
     root: "flex flex-col gap-4 p-8",
     // Layout and the sidebar roles only: the library Sidebar stays on its own page
-    // (test/docs-chrome-imports.test.ts), so this is the shape of one, painted by its tokens.
+    // (`DOCS_CHROME_SIDEBAR` in oxlint.config.ts), so this is the shape of one, painted by its tokens.
     frame: "flex h-96 overflow-hidden rounded-lg border border-border",
     sidebar:
       "flex w-56 shrink-0 flex-col gap-1 border-e border-sidebar-border bg-sidebar p-2 text-sidebar-foreground",

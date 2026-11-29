@@ -1,0 +1,458 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { mdxFileProblems, mdxProviderComponents, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
+import type { MdxContext } from "../scripts/lib/mdx-page-checks.ts";
+import { parsePageLede } from "../scripts/lib/page-frontmatter.ts";
+
+const FILE = "app/(docs)/handbook/widgets/page.mdx";
+const LABEL = `apps/docs/src/${FILE}`;
+const CONTEXT: MdxContext = {
+  fuseEntries: new Set(["@elmeragroup/fuse", "@elmeragroup/fuse/card", "@elmeragroup/fuse/sidebar"]),
+  registered: new Set(["Demo", "ComponentIntro"]),
+};
+
+/**
+ * A prose page: line 1 imports `DocsPage`, `imports` follow from line 2, then the metadata export,
+ * then `<DocsPage>` with `body` starting `imports.length + 7` lines down.
+ */
+function prosePage(imports: readonly string[], body: readonly string[]): string {
+  return [
+    'import { DocsPage, pageMetadata } from "../../../../components/docs-page";',
+    ...imports,
+    "",
+    'export const metadata = pageMetadata("/handbook/widgets");',
+    "",
+    '<DocsPage href="/handbook/widgets">',
+    "",
+    ...body,
+    "",
+    "</DocsPage>",
+    "",
+  ].join("\n");
+}
+
+function problems(source: string, file = FILE): readonly string[] {
+  return mdxFileProblems({ source, file }, CONTEXT);
+}
+
+// Every expected diagnostic below is written by hand from the allowlist in the module's doc: what
+// a page may hold, and the instruction each rule gives instead.
+describe("mdxFileProblems", () => {
+  it("passes a page that uses every allowed form, past its frontmatter and code fences", () => {
+    const source = [
+      "---",
+      "lede: >",
+      "  Wraps one <Widget> in a frame.",
+      "---",
+      "",
+      'import { WidgetDemo } from "./demos/widget-demo";',
+      'import WidgetFrame from "./demos/widget-frame";',
+      'import { Ærlig as Honest } from "./demos/aerlig";',
+      'import { ApiTable } from "../../../../components/page-data";',
+      'import { Card } from "@elmeragroup/fuse/card";',
+      'import widget from "./demos/widget.tsx";',
+      'import { componentMetadata as metadataFor } from "../../../../lib/component-page.ts";',
+      "",
+      'export const metadata = metadataFor("widget");',
+      "",
+      "<ComponentIntro />",
+      "",
+      '<h2 id="usage">Usage</h2>',
+      "",
+      "## Plain heading",
+      "",
+      "See [the install step](#install), [the site](/quick-start) and ![a frame](/frame.png).",
+      "Text with *emphasis*, **strength**, ~~a strike~~ and `code`,  ",
+      "then a hard break.",
+      "",
+      "- One item",
+      "- Two items",
+      "",
+      "1. First",
+      "",
+      "> A quote.",
+      "",
+      "---",
+      "",
+      '<Demo title="Frame" level={3} open wide={true}>',
+      "  <WidgetDemo />",
+      "</Demo>",
+      "",
+      "<WidgetFrame />",
+      "",
+      "<Honest />",
+      "",
+      "<Card.Root />",
+      "",
+      "<widget.Part />",
+      "",
+      '<h3 id="api">API</h3>',
+      "",
+      "<ApiTable />",
+      "",
+      "{/* prettier-ignore */}",
+      "```tsx",
+      'import * as Everything from "react";',
+      'export const answer = <p className="bg-red-500" style={{}} />;',
+      "```",
+    ].join("\n");
+    expect(problems(source)).toEqual([]);
+  });
+
+  it("accepts the frontmatter the component reader accepts: a byte-order mark and spaces after the closing fence", () => {
+    const withMark = "\uFEFF---\nlede: Wraps one <Widget>.\n---\n\n<ComponentIntro />\n";
+    const trailingSpaces = "---\nlede: Wraps one <Widget>.\n---   \n\n<ComponentIntro />\n";
+    // Oracle: the component reader's own parse of the same two files.
+    expect(parsePageLede(withMark, "with-mark")).toBe("Wraps one <Widget>.");
+    expect(parsePageLede(trailingSpaces, "trailing-spaces")).toBe("Wraps one <Widget>.");
+    expect(problems(withMark)).toEqual([]);
+    expect(problems(trailingSpaces)).toEqual([]);
+  });
+
+  it("fails a frontmatter block that is never closed", () => {
+    expect(problems("---\nlede: A widget.\n\n<ComponentIntro />\n")).toEqual([
+      `${LABEL}:1 [mdx] opens a frontmatter block it never closes; close it with a --- line`,
+    ]);
+  });
+
+  it("fails every ESM statement but a static import and the one metadata export", () => {
+    const source = [
+      'export { Sidebar } from "./demos/sidebar";',
+      'export * from "./demos/widget-demo";',
+      'export const loaded = import("./demos/widget-demo");',
+      'export const metadata = pageMetadata("/handbook/widgets");',
+      'export const title = "Widgets";',
+      'export const Red = () => <span style={{ color: "red" }} />;',
+      "",
+      '<DocsPage href="/handbook/widgets" />',
+      "",
+      'import { DocsPage, pageMetadata } from "../../../../components/docs-page";',
+    ].join("\n");
+    const instead =
+      'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx';
+    expect(problems(source)).toEqual([
+      `${LABEL}:1 [esm-statement] ${instead}`,
+      `${LABEL}:2 [esm-statement] ${instead}`,
+      `${LABEL}:3 [esm-statement] ${instead}`,
+      `${LABEL}:5 [esm-statement] ${instead}`,
+      `${LABEL}:6 [esm-statement] ${instead}`,
+    ]);
+    expect(problems(prosePage(['export const metadata = pageMetadata("/again");'], []))).toEqual([
+      `${LABEL}:4 [esm-statement] exports metadata a second time; keep one metadata export`,
+    ]);
+  });
+
+  it("fails a namespace import, read by destructuring or not, and an import for its side effect", () => {
+    const source = prosePage(
+      [
+        'import * as Demos from "./demos/widget-demo";',
+        "export const { WidgetDemo } = Demos;",
+        'import "./widgets.css";',
+      ],
+      ["<Demos.WidgetFrame />"]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [import-form] imports * as Demos; import each component by name`,
+      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx`,
+      `${LABEL}:4 [import-form] imports ./widgets.css for its side effect; a page imports only components it renders`,
+    ]);
+  });
+
+  it("fails a metadata export that calls anything but pageMetadata or componentMetadata from its own module", () => {
+    const instead =
+      "the metadata export calls pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page";
+    const unimported = ['export const metadata = eval("/handbook/widgets");', "", "<ComponentIntro />"].join(
+      "\n"
+    );
+    expect(problems(unimported)).toEqual([`${LABEL}:1 [metadata] calls eval; ${instead}`]);
+    const otherFunction = [
+      'import { useTheme } from "../../../../components/theme";',
+      "",
+      'export const metadata = useTheme("button");',
+    ].join("\n");
+    expect(problems(otherFunction)).toEqual([`${LABEL}:3 [metadata] calls useTheme; ${instead}`]);
+    const otherModule = [
+      'import { pageMetadata } from "../../../../lib/component-page";',
+      "",
+      'export const metadata = pageMetadata("/handbook/widgets");',
+    ].join("\n");
+    expect(problems(otherModule)).toEqual([`${LABEL}:3 [metadata] calls pageMetadata; ${instead}`]);
+  });
+
+  it("fails a metadata call that passes anything but one string", () => {
+    const twoArguments = [
+      'import { pageMetadata } from "../../../../components/docs-page";',
+      "",
+      'export const metadata = pageMetadata("/handbook/widgets", "extra");',
+    ].join("\n");
+    expect(problems(twoArguments)).toEqual([
+      `${LABEL}:3 [metadata] passes pageMetadata something other than one string; call it with one, as pageMetadata("/href") or componentMetadata("slug")`,
+    ]);
+  });
+
+  it("fails a component the file neither imports nor finds registered, and a name the compiler reads as HTML", () => {
+    const source = prosePage(
+      [],
+      ["<ReviewNotice />", "", "<notes.Entry />", "", "<Svg:Path />", "", "<Widget-foo />", "", "<Demo />"]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [element] writes <ReviewNotice>, but the file does not import ReviewNotice and apps/docs/mdx-components.tsx does not register it; import it`,
+      `${LABEL}:9 [element] writes <notes.Entry>, but the file does not import notes and apps/docs/mdx-components.tsx does not register it; import it`,
+      `${LABEL}:11 [element] writes <Svg:Path>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+      `${LABEL}:13 [element] writes <Widget-foo>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a markdown table once, and points at page-data.tsx", () => {
+    const source = prosePage([], ["| Prop | Default |", "| ---- | ------- |", "| size | `md`    |"]);
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [markdown] holds a markdown table; print a table through an element in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a markdown node outside the allowlist: a reference link, its definition and a footnote", () => {
+    const source = prosePage(
+      [],
+      ["See [the start][start].", "", "[start]: /quick-start", "", "A note.[^1]", "", "[^1]: The note."]
+    );
+    const instead = "which a page may not hold; write prose, lists, fences and inline links";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [markdown] holds a markdown linkReference, ${instead}`,
+      `${LABEL}:9 [markdown] holds a markdown definition, ${instead}`,
+      `${LABEL}:11 [markdown] holds a markdown footnoteReference, ${instead}`,
+      `${LABEL}:13 [markdown] holds a markdown footnoteDefinition, ${instead}`,
+    ]);
+  });
+
+  it("reports a parse error at the line the parser names", () => {
+    expect(problems(prosePage([], ["{1 +}"]))).toEqual([
+      `${LABEL}:7 [mdx] is not valid MDX: Could not parse expression with acorn`,
+    ]);
+  });
+
+  it("fails an import from outside the page's folder, src/components, src/lib/component-page and the library's entries", () => {
+    const source = prosePage(
+      [
+        'import { Widget } from "../other/widget";',
+        'import { Fragment } from "react";',
+        'import { Button } from "@elmeragroup/fuse/button-internals";',
+      ],
+      ["<Widget />", "", "<Fragment />", "", "<Button />"]
+    );
+    const allowed =
+      "a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse";
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [import-source] imports ../other/widget; ${allowed}`,
+      `${LABEL}:3 [import-source] imports react; ${allowed}`,
+      `${LABEL}:4 [import-source] imports @elmeragroup/fuse/button-internals; ${allowed}`,
+    ]);
+  });
+
+  it("fails an import of the library source, resolved from the page or written as a path", () => {
+    const source = prosePage(
+      [
+        'import { Card } from "../../../../../../../packages/fuse/lib/../src/components/card";',
+        'import { Tile } from "@repo/packages/fuse/src/tile";',
+      ],
+      ["<Card />", "", "<Tile />"]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [fuse-source] imports ../../../../../../../packages/fuse/lib/../src/components/card; a docs page takes @elmeragroup/fuse through its package entries, never packages/fuse/src`,
+      `${LABEL}:3 [fuse-source] imports @repo/packages/fuse/src/tile; a docs page takes @elmeragroup/fuse through its package entries, never packages/fuse/src`,
+    ]);
+  });
+
+  it("fails the library Sidebar outside the Sidebar page's subtree", () => {
+    const source = prosePage(
+      [
+        'import { Sidebar } from "@elmeragroup/fuse/sidebar";',
+        'import { Sidebar as Nav } from "@elmeragroup/fuse";',
+      ],
+      ["<Sidebar.Root />", "", "<Nav.Root />"]
+    );
+    const instead =
+      "imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components";
+    expect(problems(source)).toEqual([`${LABEL}:2 [sidebar] ${instead}`, `${LABEL}:3 [sidebar] ${instead}`]);
+  });
+
+  it("fails an import used only as a word: in a string, a comment, text or a heading", () => {
+    const source = prosePage(
+      ['import { Button } from "@elmeragroup/fuse";', 'import { _Hidden } from "./demos/hidden";'],
+      ['<Demo title="Button" />', "", "{/* Button */}", "", "## Button", "", "A Button and _Hidden."]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [unused-import] imports Button and never uses it as an element or its metadata call; delete the import`,
+      `${LABEL}:3 [unused-import] imports _Hidden and never uses it as an element or its metadata call; delete the import`,
+    ]);
+  });
+
+  it("fails a spread, and an attribute expression other than a number or a boolean", () => {
+    const source = prosePage(
+      [],
+      [
+        '<Demo {...{ style: { color: "inherit" } }} />',
+        "",
+        "<Demo render={<span />} />",
+        "",
+        '<Demo title={"Widgets"} />',
+      ]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [jsx-attribute] spreads {...{ style: { color: "inherit" } }} into <Demo>; write each attribute by name`,
+      `${LABEL}:9 [jsx-attribute] gives <Demo> render={<span />}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
+      `${LABEL}:11 [jsx-attribute] gives <Demo> title={"Widgets"}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a className or a style on any element, whatever its case", () => {
+    const source = prosePage(
+      [],
+      [
+        '<Demo className="bg-red-500" />',
+        "",
+        '<h2 id="usage" style={{ color: "red" }}>Usage</h2>',
+        "",
+        '<h3 id="api" class="text-danger">API</h3>',
+        "",
+        '<Demo STYLE="padding: 0" />',
+      ]
+    );
+    const instead =
+      "a page carries no styling, so move the styled element into a component in src/components/page-data.tsx";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [no-style] gives <Demo> a className; ${instead}`,
+      `${LABEL}:9 [no-style] gives <h2> a style; ${instead}`,
+      `${LABEL}:11 [no-style] gives <h3> a class; ${instead}`,
+      `${LABEL}:13 [no-style] gives <Demo> a STYLE; ${instead}`,
+    ]);
+  });
+
+  it("fails a body expression, JSX and an import() among them", () => {
+    const source = prosePage(
+      [],
+      ['{<span style={{ color: "red" }} />}', "", 'There are {import("./count")} widgets.']
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [body-expression] writes the expression {<span style={{ color: "red" }} />}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
+      `${LABEL}:9 [body-expression] writes the expression {import("./count")}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails an HTML element other than an anchored heading, a heading attribute other than its id, and a fragment", () => {
+    const source = prosePage(
+      [],
+      [
+        "<p>Prose.</p>",
+        "",
+        '<a href="/quick-start">Start</a>',
+        "",
+        "<>Prose.</>",
+        "",
+        '<h2 id="usage" title="Usage">Usage</h2>',
+      ]
+    );
+    const instead =
+      "a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [element] writes <p>; ${instead}`,
+      `${LABEL}:9 [element] writes <a>; ${instead}`,
+      `${LABEL}:11 [element] writes a fragment <>; write its children without it`,
+      `${LABEL}:13 [element] gives <h2> title; an anchored heading carries one string id and nothing else`,
+    ]);
+  });
+
+  it("fails a heading with no text", () => {
+    const source = prosePage([], ["## {/* prettier-ignore */}", "", '<h3 id="empty"></h3>']);
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [heading-text] writes a heading with no text; give it text or delete it`,
+      `${LABEL}:9 [heading-text] writes an <h3> with no text; give it text or delete it`,
+    ]);
+  });
+
+  it("fails a link to # alone", () => {
+    expect(problems(prosePage([], ["Back to [the top](#)."]))).toEqual([
+      `${LABEL}:7 [link-href] links to # alone; link to the heading's id, such as #install`,
+    ]);
+  });
+});
+
+describe("mdxSourceProblems", () => {
+  let srcDir = "";
+  afterEach(() => {
+    rmSync(srcDir, { recursive: true, force: true });
+  });
+
+  function write(file: string, source: string): void {
+    mkdirSync(path.join(srcDir, path.dirname(file)), { recursive: true });
+    writeFileSync(path.join(srcDir, file), source);
+  }
+
+  it("checks every MDX file under src, not only pages, and skips the generated tree", () => {
+    srcDir = mkdtempSync(path.join(tmpdir(), "mdx-page-checks-"));
+    const sidebarImport = 'import { Sidebar } from "@elmeragroup/fuse/sidebar";\n\n<Sidebar.Root />\n';
+    write("components/notes.mdx", sidebarImport);
+    write("app/(docs)/components/sidebar/demos/rail.mdx", sidebarImport);
+    write("generated/stale.mdx", "<p {...props} />\n");
+    expect(mdxSourceProblems(srcDir, CONTEXT)).toEqual([
+      "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
+    ]);
+  });
+});
+
+describe("an MDX file directly under src", () => {
+  it("imports a sibling, and not a module above src", () => {
+    const source =
+      'import { Note } from "./note";\nimport { Plan } from "../plan";\n\n<Note />\n\n<Plan />\n';
+    expect(mdxFileProblems({ source, file: "notes.mdx" }, CONTEXT)).toEqual([
+      "apps/docs/src/notes.mdx:2 [import-source] imports ../plan; a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse",
+    ]);
+  });
+});
+
+describe("mdxProviderComponents", () => {
+  const PROVIDER = "apps/docs/mdx-components.tsx";
+
+  function provider(members: readonly string[]): string {
+    return [
+      'import { DemoFrame, MDX_HEADINGS, MdxLink } from "./src/components/mdx-elements";',
+      "const EXTRA = { Aside: DemoFrame };",
+      "export function useMDXComponents() {",
+      `  return { ${members.join(", ")} };`,
+      "}",
+      "",
+    ].join("\n");
+  }
+
+  it("reads a key written as a name, as a string or as a string in brackets, past the heading overrides", () => {
+    const source = provider([
+      "...MDX_HEADINGS",
+      "a: MdxLink",
+      "DemoFrame",
+      '"Demo": DemoFrame',
+      '["DefaultDemo"]: DemoFrame',
+    ]);
+    expect([...mdxProviderComponents(source, PROVIDER)]).toEqual(["a", "DemoFrame", "Demo", "DefaultDemo"]);
+  });
+
+  it("stops on a spread that could hold components, naming the provider", () => {
+    expect(() => mdxProviderComponents(provider(["...EXTRA", "a: MdxLink"]), PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx spreads EXTRA into the object useMDXComponents returns; write each component as its own property, so the MDX check can read its name"
+    );
+  });
+
+  it("stops on a key computed from anything but a string", () => {
+    expect(() => mdxProviderComponents(provider(["[DemoFrame.name]: DemoFrame"]), PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx computes the key DemoFrame.name in the object useMDXComponents returns; write the key as a name or a string, so the MDX check can read it"
+    );
+  });
+
+  it("stops when useMDXComponents returns anything but an object literal", () => {
+    const source = "const components = {};\nexport function useMDXComponents() {\n  return components;\n}\n";
+    expect(() => mdxProviderComponents(source, PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx has no useMDXComponents that returns an object literal"
+    );
+  });
+});

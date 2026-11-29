@@ -99,7 +99,7 @@ export type ProsePageInput = {
 };
 
 /** The parser options `@next/mdx` compiles a page with: MDX, and GitHub's extensions from `remark-gfm`. */
-const MDX_GRAMMAR = {
+export const MDX_GRAMMAR = {
   extensions: [mdxjs(), gfm()],
   mdastExtensions: [mdxFromMarkdown(), gfmFromMarkdown()],
 };
