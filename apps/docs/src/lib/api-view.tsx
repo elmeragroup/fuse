@@ -21,9 +21,6 @@ export type ApiPartView = {
   rsc: RscStatus;
   /** How the part's RSC status reads on the page. */
   rscLabel: string;
-  /** Packages whose props this part forwards. */
-  forwardedFrom: readonly string[];
-  forwardedCount: number;
   propGroups: readonly ApiPropGroupView[];
 };
 
@@ -69,8 +66,6 @@ export function toPartView(part: ApiPart): ApiPartView {
     anchor: apiPartAnchor(part.name),
     rsc: part.rsc,
     rscLabel: rscLabel(part.rsc),
-    forwardedFrom: part.forwardedFrom,
-    forwardedCount: part.forwardedCount,
     propGroups,
   };
 }

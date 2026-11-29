@@ -16,7 +16,11 @@ import { inputVariants } from "./input-class";
  * Props for {@link InputControl}. They are the native input attributes, the native numeric `size`
  * included, and the digits-only filter.
  */
-export type InputControlProps = ComponentProps<"input"> & {
+export type InputControlProps = Omit<ComponentProps<"input">, "type" | "autoComplete"> & {
+  /** The `<input>`'s `type`, such as `"email"` or `"password"`. */
+  type?: ComponentProps<"input">["type"];
+  /** The `<input>`'s autofill hint, such as `"email"` or `"one-time-code"`. */
+  autoComplete?: ComponentProps<"input">["autoComplete"];
   /**
    * Keeps digits only. The input strips every other character, typed, pasted or autofilled,
    * before `onChange` and Field validation read the value. It sets `inputMode="numeric"` when

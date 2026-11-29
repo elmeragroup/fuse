@@ -66,6 +66,10 @@ export type SearchFieldProps = {
   name?: string;
   /** The input's placeholder text. */
   placeholder?: string;
+  /** The inner `<input>`'s autofill hint, such as `"off"`. */
+  autoComplete?: ComponentProps<"input">["autoComplete"];
+  /** The most characters a user can enter in the inner `<input>`. */
+  maxLength?: ComponentProps<"input">["maxLength"];
   /**
    * The clear button's name. Defaults to the `searchField.clear` row of the locale dictionary,
    * "Clear search" in English. The button shows while the field holds text. It is out of the tab
@@ -100,6 +104,8 @@ export type SearchFieldProps = {
   | "onSubmit"
   | "name"
   | "placeholder"
+  | "autoComplete"
+  | "maxLength"
   | "className"
   | "disabled"
   | "readOnly"

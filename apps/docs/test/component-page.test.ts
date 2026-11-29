@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import type { ComponentApiArtifact } from "../src/lib/docs-model";
 import { COMPONENT_INVENTORY } from "./component-inventory";
 import { fetchText } from "./docs-server";
 import { markupText } from "./html";
+
+const docsRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The reviewed demo files of the Button page, the oracle for how many frames it renders. */
 const BUTTON_DEMOS = COMPONENT_INVENTORY.get("button")?.demos ?? [];
@@ -106,7 +112,20 @@ describe("component page anatomy", () => {
     expect(html).toContain('data-rsc="client"');
     // The indicator's own text — HTML-escaped, since the label is a quoted directive.
     expect(html).toContain("&quot;use client&quot;");
-    expect(html).toContain("forwarded props from");
+    // Oracle: the committed artifact's count of `Button`'s props without rows.
+    // SAFETY: generation rewrites any committed artifact that disagrees with its serializer, and
+    // the drift check (`api-artifact.test.ts`) fails on that rewrite.
+    const artifact = JSON.parse(
+      readFileSync(join(docsRoot, "src/app/(docs)/components/button/api.json"), "utf8")
+    ) as ComponentApiArtifact;
+    const count = artifact.parts.find((part) => part.name === "Button")?.forwardedCount;
+    expect(count).toBeGreaterThan(0);
+    expect(html).toMatch(
+      new RegExp(
+        `<code[^>]*>Button</code>(?:'|&#x27;)s TypeScript type includes ${String(count)} props without API rows\\.`,
+        "u"
+      )
+    );
     expect(html).toContain("Base UI primitive props");
     expect(html).toContain('id="api-button-focusableWhenDisabled"');
     expect(html).toContain("Whether the button should be focusable when disabled.");

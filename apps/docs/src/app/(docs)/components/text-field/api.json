@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 299,
+      "forwardedCount": 297,
       "props": [
+        {
+          "name": "autoComplete",
+          "origin": "declared",
+          "type": "HTMLInputAutoCompleteAttribute | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The inner `<input>`'s autofill hint, such as `\"email\"` or `\"one-time-code\"`.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": "declared",
@@ -176,6 +185,15 @@
             "default",
             "sm"
           ]
+        },
+        {
+          "name": "type",
+          "origin": "declared",
+          "type": "HTMLInputTypeAttribute | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The inner `<input>`'s `type`, such as `\"email\"` or `\"password\"`.",
+          "required": false
         },
         {
           "name": "value",

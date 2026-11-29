@@ -9,7 +9,7 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 293,
+      "forwardedCount": 291,
       "props": [
         {
           "name": "aria-label",
@@ -18,6 +18,24 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The textarea's name when no visible label names it. For a visible label, put it in a `Field.Root` with a `Field.Label` and pass it to `Field.Control`'s `render`, as in `<Field.Control render={<Textarea />} />`. Field does not wire a bare `Textarea` in a root.",
+          "required": false
+        },
+        {
+          "name": "autoComplete",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The `<textarea>`'s autofill hint, such as `\"street-address\"`.",
+          "required": false
+        },
+        {
+          "name": "rows",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The `<textarea>`'s `rows` attribute. By default Fuse sizes the textarea to its content with `field-sizing: content`, so `rows` does not set its height in a browser that supports `field-sizing`.",
           "required": false
         },
         {
