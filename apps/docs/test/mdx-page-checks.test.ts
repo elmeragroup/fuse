@@ -132,7 +132,7 @@ describe("mdxFileProblems", () => {
       'import { DocsPage, pageMetadata } from "../../../../components/docs-page";',
     ].join("\n");
     const instead =
-      'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx';
+      'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component';
     expect(problems(source)).toEqual([
       `${LABEL}:1 [esm-statement] ${instead}`,
       `${LABEL}:2 [esm-statement] ${instead}`,
@@ -156,7 +156,7 @@ describe("mdxFileProblems", () => {
     );
     expect(problems(source)).toEqual([
       `${LABEL}:2 [import-form] imports * as Demos; import each component by name`,
-      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx`,
+      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
       `${LABEL}:4 [import-form] imports ./widgets.css for its side effect; a page imports only components it renders`,
     ]);
   });
@@ -201,15 +201,15 @@ describe("mdxFileProblems", () => {
     expect(problems(source)).toEqual([
       `${LABEL}:7 [element] writes <ReviewNotice>, but the file does not import ReviewNotice and apps/docs/mdx-components.tsx does not register it; import it`,
       `${LABEL}:9 [element] writes <notes.Entry>, but the file does not import notes and apps/docs/mdx-components.tsx does not register it; import it`,
-      `${LABEL}:11 [element] writes <Svg:Path>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
-      `${LABEL}:13 [element] writes <Widget-foo>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+      `${LABEL}:11 [element] writes <Svg:Path>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
+      `${LABEL}:13 [element] writes <Widget-foo>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
     ]);
   });
 
-  it("fails a markdown table once, and points at page-data.tsx", () => {
+  it("fails a markdown table once, and points at where a data element lives", () => {
     const source = prosePage([], ["| Prop | Default |", "| ---- | ------- |", "| size | `md`    |"]);
     expect(problems(source)).toEqual([
-      `${LABEL}:7 [markdown] holds a markdown table; print a table through an element in src/components/page-data.tsx`,
+      `${LABEL}:7 [markdown] holds a markdown table; print a table through an element in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
     ]);
   });
 
@@ -302,8 +302,8 @@ describe("mdxFileProblems", () => {
     );
     expect(problems(source)).toEqual([
       `${LABEL}:7 [jsx-attribute] spreads {...{ style: { color: "inherit" } }} into <Demo>; write each attribute by name`,
-      `${LABEL}:9 [jsx-attribute] gives <Demo> render={<span />}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
-      `${LABEL}:11 [jsx-attribute] gives <Demo> title={"Widgets"}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
+      `${LABEL}:9 [jsx-attribute] gives <Demo> render={<span />}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
+      `${LABEL}:11 [jsx-attribute] gives <Demo> title={"Widgets"}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
     ]);
   });
 
@@ -321,7 +321,7 @@ describe("mdxFileProblems", () => {
       ]
     );
     const instead =
-      "a page carries no styling, so move the styled element into a component in src/components/page-data.tsx";
+      "a page carries no styling, so move the styled element into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component";
     expect(problems(source)).toEqual([
       `${LABEL}:7 [no-style] gives <Demo> a className; ${instead}`,
       `${LABEL}:9 [no-style] gives <h2> a style; ${instead}`,
@@ -336,8 +336,8 @@ describe("mdxFileProblems", () => {
       ['{<span style={{ color: "red" }} />}', "", 'There are {import("./count")} widgets.']
     );
     expect(problems(source)).toEqual([
-      `${LABEL}:7 [body-expression] writes the expression {<span style={{ color: "red" }} />}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
-      `${LABEL}:9 [body-expression] writes the expression {import("./count")}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
+      `${LABEL}:7 [body-expression] writes the expression {<span style={{ color: "red" }} />}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
+      `${LABEL}:9 [body-expression] writes the expression {import("./count")}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx, or a module of its own in src/components for a client component`,
     ]);
   });
 
@@ -355,7 +355,7 @@ describe("mdxFileProblems", () => {
       ]
     );
     const instead =
-      "a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx";
+      "a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx, or a module of its own in src/components for a client component";
     expect(problems(source)).toEqual([
       `${LABEL}:7 [element] writes <p>; ${instead}`,
       `${LABEL}:9 [element] writes <a>; ${instead}`,

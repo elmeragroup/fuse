@@ -36,6 +36,9 @@ const docsPage = tv({
       // The shell lays a block page out wide, so its preview has the room of a desktop window. The
       // prose keeps its measure, and the preview stands apart from the prose around it.
       block: "mt-5 [&>:not([data-slot=block-preview])]:max-w-[720px] [&>[data-slot=block-preview]]:my-10",
+      // A wide page gives its `not-prose` tables the full width, and its prose keeps the docs' reading
+      // measure. The padding keeps the 16px a first and last paragraph's margins add on a wide page.
+      wide: "py-4 *:not-[.not-prose]:max-w-[39rem]",
     },
   },
 });
@@ -56,9 +59,7 @@ export function DocsPage({ href, children }: DocsPageProps): ReactElement {
     <>
       <DocsPageTitle>{page.label}</DocsPageTitle>
       <DocsLede>{page.description}</DocsLede>
-      <DocsProse className={docsPage({ layout: page.layout === "block" ? "block" : "page" })}>
-        {children}
-      </DocsProse>
+      <DocsProse className={docsPage({ layout: page.layout ?? "page" })}>{children}</DocsProse>
     </>
   );
 }

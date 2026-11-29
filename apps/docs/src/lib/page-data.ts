@@ -63,6 +63,24 @@ export function legalThemeSlugs(): readonly ThemeSlug[] {
   return LEGAL_THEMES.map(themeSlug);
 }
 
+/** One brand's row of the theme matrix's markdown: the brand and the slug of each legal theme it has. */
+export type BrandThemesRow = BrandRow & {
+  /** The brand's legal themes, in `LEGAL_THEMES` order. */
+  readonly themes: readonly ThemeSlug[];
+};
+
+/**
+ * Every legal theme, grouped by brand, as the theme matrix page's markdown lists them.
+ *
+ * @returns One row per brand, in `BRAND_CODES` order.
+ */
+export function brandThemeRows(): readonly BrandThemesRow[] {
+  return brandRows().map((row) => ({
+    ...row,
+    themes: LEGAL_THEMES.filter((theme) => theme.brand === row.code).map(themeSlug),
+  }));
+}
+
 /**
  * A table a prose page prints from fixed rows. A cell is plain text. A span between backticks in it
  * is code, and `[text](/path)` is a link to a site page, as markdown reads them.

@@ -113,6 +113,11 @@ export type TokenRef = {
   isColor: boolean;
   /** What the token is for, from the theme catalog. Only the tokens handbook list carries it. */
   description?: string;
+  /**
+   * The color as CSS hex when every theme resolves the token to the same one in both schemes, such
+   * as a brand primitive. Only the tokens handbook list carries it.
+   */
+  constantValue?: string;
 };
 
 /**

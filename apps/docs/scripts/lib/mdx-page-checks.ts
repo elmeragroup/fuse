@@ -44,6 +44,14 @@ const FUSE_SOURCE = /(?:^|\/)packages\/fuse\/src(?:\/|$)/u;
 /** The script extension an author may write on a relative import, which resolution ignores. */
 const SCRIPT_EXTENSION = /\.(?:[cm]?[jt]sx?)$/u;
 
+/**
+ * Where a page's data elements and any other styled or computed content live, as the diagnostics
+ * name it: `page-data.tsx` for a server element, and a module of its own for a client component, so
+ * a page loads only the client code it renders.
+ */
+const DATA_ELEMENT_HOME =
+  "src/components/page-data.tsx, or a module of its own in src/components for a client component";
+
 /** The host elements a page may write: the anchored headings, which carry nothing but an `id`. */
 const HOST_ELEMENTS: ReadonlySet<string> = new Set(["h2", "h3"]);
 
@@ -55,7 +63,7 @@ const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["class", "classname", "st
  * what pages write, plus the plain prose forms an author reaches for: emphasis, strikethrough,
  * images, quotes, rules and line breaks. Reference links, link definitions and footnotes are left
  * out, because a page writes every link inline. A table is left out because a page prints every
- * table through an element in `page-data.tsx`, which styles it and writes it into the twin.
+ * table through a data element, which styles it and writes it into the twin.
  */
 const MARKDOWN_NODES: ReadonlySet<string> = new Set([
   "root",
@@ -294,7 +302,7 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
       if ((node.data?.estree?.body.length ?? 1) !== 0) {
         fail(
           "body-expression",
-          `writes the expression {${node.value.trim()}}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`
+          `writes the expression {${node.value.trim()}}; a page's braces hold only a comment, so compute the content in a component in ${DATA_ELEMENT_HOME}`
         );
       }
       break;
@@ -310,10 +318,7 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
       if (node.url === "#") fail("link-href", "links to # alone; link to the heading's id, such as #install");
       break;
     case "table":
-      fail(
-        "markdown",
-        "holds a markdown table; print a table through an element in src/components/page-data.tsx"
-      );
+      fail("markdown", `holds a markdown table; print a table through an element in ${DATA_ELEMENT_HOME}`);
       // Its rows and cells are the same problem, so they are not reported again.
       return;
     default:
@@ -351,7 +356,7 @@ function readElement(
   } else if (!HOST_ELEMENTS.has(name)) {
     fail(
       "element",
-      `writes <${name}>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`
+      `writes <${name}>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in ${DATA_ELEMENT_HOME}`
     );
   } else if (textOf(node).trim() === "") {
     fail("heading-text", `writes an <${name}> with no text; give it text or delete it`);
@@ -364,7 +369,7 @@ function readElement(
     if (STYLE_ATTRIBUTES.has(attribute.name.toLowerCase())) {
       fail(
         "no-style",
-        `gives <${name}> a ${attribute.name}; a page carries no styling, so move the styled element into a component in src/components/page-data.tsx`
+        `gives <${name}> a ${attribute.name}; a page carries no styling, so move the styled element into a component in ${DATA_ELEMENT_HOME}`
       );
       continue;
     }
@@ -382,7 +387,7 @@ function readElement(
     if (!isLiteralValue(value.data?.estree)) {
       fail(
         "jsx-attribute",
-        `gives <${name}> ${attribute.name}={${value.value}}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`
+        `gives <${name}> ${attribute.name}={${value.value}}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in ${DATA_ELEMENT_HOME}`
       );
     }
   }
@@ -454,7 +459,7 @@ function readEsm(
     if (metadata._tag === "Other") {
       fail(
         "esm-statement",
-        'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx'
+        `writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in ${DATA_ELEMENT_HOME}`
       );
       continue;
     }

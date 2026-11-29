@@ -1,0 +1,66 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { DensityMetricTable, DensityPartTable, OtherRoleTable } from "../../../../components/page-data";
+import { ColorTokenList } from "../../../../components/color-token-list";
+
+export const metadata = pageMetadata("/handbook/tokens");
+
+<DocsPage href="/handbook/tokens">
+
+A token is a CSS custom property with a semantic name. Components are written against tokens and never
+against literal colours, so the same component markup paints correctly under all twenty-four themes.
+The swatches below show live values for whichever theme the header picker is on.
+
+Most role tokens are colours. The rest hold a length, such as `--radius` or the paragraph line height
+`--paragraph-leading-base`, or a font weight, such as `--selection-title-weight` or
+`--heading-1-weight`, and the [theming page](/handbook/theming) says what each identity sets them to.
+
+<h2 id="colour-tokens">Colour tokens</h2>
+
+This list is generated from the library's own `@theme` block — the map that decides which token a
+utility such as `bg-primary` actually reads — so it cannot fall out of step with the stylesheet.
+
+<ColorTokenList />
+
+To compare the brands' palettes, roles and contrast pairs side by side, open
+[Palettes & contrast](/handbook/palettes).
+
+<h2 id="other-roles">Lengths and font weights</h2>
+
+These are the role tokens that hold a length or a font weight rather than a colour.
+
+<OtherRoleTable labelledBy="other-roles" />
+
+<h2 id="what-a-component-reads">What a component reads</h2>
+
+Every component page ends with a **Tokens consumed** section listing the exact custom properties that
+component's recipe touches, collected statically at docs build from the recipe and its CSS. It is
+generated, never hand-maintained: if that extraction ever stops being reliable the section is dropped
+rather than typed out by hand.
+
+<h2 id="density">Density</h2>
+
+Density has two settings, `dense` and `comfortable`, resolved once on the document root. It is not a
+theme axis: the theme cascade decides colour, the root decides sizing, and no scope nests a second
+density. Both settings are stamped explicitly, including `dense`.
+
+Every part declares a density role, which names the metrics it reads. A **control** is an interactive
+single-line box, a **row** one line of a collection, a **surface** a shell that pads content or a stack
+that spaces groups, and a **label** the words that describe a control, or the text of a notice beside
+the controls. A **layout** part is sized by its children and a **fixed** part is identical at both
+densities. A row keeps its text size, so it grows only in height and padding, and a gap between one
+part's own pieces stays fixed.
+
+Button pads its labels with its own `--control-px-button-*` and `--control-px-button-icon-*` families,
+so text fields, Select and Toggle keep their narrower inset. A shell pads with one of three surface
+tiers, picked by what it holds, and subtracts the same tier from the corner it hands its inner parts,
+so padding and inner corner cannot drift apart. Outer corners do not change with density.
+
+<h3 id="density-metrics">Metrics by role</h3>
+
+<DensityMetricTable labelledBy="density-metrics" />
+
+<h3 id="density-parts">Parts by role</h3>
+
+<DensityPartTable labelledBy="density-parts" />
+
+</DocsPage>

@@ -2,9 +2,14 @@ import * as Result from "effect/Result";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { describe, expect, it } from "vitest";
 
-import { brandTableMarkdown } from "../scripts/lib/page-data-markdown.ts";
+import {
+  brandTableMarkdown,
+  colorTokenTableMarkdown,
+  paletteInspectorPrint,
+} from "../scripts/lib/page-data-markdown.ts";
 import { proseSections } from "../scripts/lib/prose-page.ts";
-import type { ProsePageInput } from "../scripts/lib/prose-page.ts";
+import type { ProsePageInput, SectionAddition } from "../scripts/lib/prose-page.ts";
+import type { PaletteBrandTheme, PaletteCatalog, PaletteScheme } from "../src/lib/palettes.ts";
 
 const PAGE = { href: "/handbook/widgets", label: "Widgets", description: "How widgets work." };
 
@@ -71,12 +76,18 @@ const input: ProsePageInput = {
   sectionElements: new Map([
     [
       "WidgetFiles",
-      () => [
-        { id: "files", depth: 2, markdown: "## Files\n\nOne file." },
-        { id: "widget-ts", depth: 3, markdown: "### widget.ts" },
-      ],
+      () => ({
+        _tag: "Opens",
+        sections: [
+          { id: "files", depth: 2, markdown: "## Files\n\nOne file." },
+          { id: "widget-ts", depth: 3, markdown: "### widget.ts" },
+        ],
+      }),
     ],
-    ["WidgetDetail", () => [{ id: "detail", depth: 3, markdown: "### Detail" }]],
+    [
+      "WidgetDetail",
+      () => ({ _tag: "Opens", sections: [{ id: "detail", depth: 3, markdown: "### Detail" }] }),
+    ],
   ]),
 };
 
@@ -221,6 +232,87 @@ describe("prose page sections", () => {
   });
 });
 
+describe("section elements that add to later sections", () => {
+  /** A page whose inspector stands in the lead and prints its table under Set up. */
+  const inspectorPage = (body: string, sections: ReadonlyMap<string, SectionAddition>): ProsePageInput => ({
+    ...input,
+    source: `<DocsPage href="/handbook/widgets">\n\n${body}\n\n</DocsPage>\n`,
+    sectionElements: new Map([
+      ["WidgetInspector", () => ({ _tag: "Adds", inPlace: "The tables print below.", sections })],
+    ]),
+  });
+  const table = { markdown: "| A |\n| --- |\n| 1 |", subsections: [] };
+  const themes = { id: "setup-themes", depth: 3, markdown: "### Themes\n\nTwo themes." } as const;
+
+  it("prints an element in its place, at the end of the section it names, and its sections after that one", () => {
+    // Unit under test: proseSections. Oracle: the hand-written sections below. The element's table
+    // ends Set up, after the page's own prose, and its section follows Set up, before Last.
+    const sections = Result.getOrThrow(
+      proseSections(
+        inspectorPage(
+          [
+            "Lead.",
+            "",
+            "<WidgetInspector />",
+            "",
+            '<h2 id="setup">Set up</h2>',
+            "",
+            "Setup prose.",
+            "",
+            '<h2 id="last">Last</h2>',
+            "",
+            "Last prose.",
+          ].join("\n"),
+          new Map([["setup", { ...table, subsections: [themes] }]])
+        )
+      )
+    );
+
+    expect(sections).toEqual([
+      {
+        id: "overview",
+        depth: 2,
+        markdown: "# Widgets\n\nHow widgets work.\n\nLead.\n\nThe tables print below.",
+      },
+      { id: "setup", depth: 2, markdown: "## Set up\n\nSetup prose.\n\n| A |\n| --- |\n| 1 |" },
+      themes,
+      { id: "last", depth: 2, markdown: "## Last\n\nLast prose." },
+    ]);
+  });
+
+  it.each([
+    {
+      rule: "prints into a section no later heading opens",
+      body: '<h2 id="setup">Set up</h2>\n\n<WidgetInspector />',
+      sections: new Map([["setup", table]]),
+      problem: 'renders <WidgetInspector />, which prints into a section "setup" that no later heading opens',
+    },
+    {
+      rule: "stands inside a line, where its later sections have no place",
+      body: 'Here is <WidgetInspector />.\n\n<h2 id="setup">Set up</h2>',
+      sections: new Map([["setup", table]]),
+      problem: "renders <WidgetInspector /> inside a line; a section element takes a line of its own",
+    },
+    {
+      rule: "takes an attribute its printer ignores, so the page could change while its markdown stays",
+      body: '<WidgetInspector scheme="dark" />\n\n<h2 id="setup">Set up</h2>',
+      sections: new Map([["setup", table]]),
+      problem: "gives <WidgetInspector> an attribute; remove it, since a section element takes none",
+    },
+    {
+      rule: "prints sections after a section that holds an <h3>, which would land above that <h3>'s own",
+      body: '<WidgetInspector />\n\n<h2 id="setup">Set up</h2>\n\n<h3 id="detail">Detail</h3>',
+      sections: new Map([["setup", { ...table, subsections: [themes] }]]),
+      problem:
+        'renders <WidgetInspector />, which prints sections after "setup", a section that holds an <h3>',
+    },
+  ])("fails a section element that $rule", ({ body, sections, problem }) => {
+    const result = proseSections(inspectorPage(body, sections));
+
+    expect(Result.isFailure(result) ? result.failure.message : "no problem").toContain(problem);
+  });
+});
+
 describe("prose page title and lede", () => {
   it.each([
     {
@@ -333,5 +425,225 @@ describe("library-data tables", () => {
         "| `fkse` | Tele\\|net | private |",
       ].join("\n")
     );
+  });
+  it("prints each colour token's purpose, and its supplied hex or Per theme", () => {
+    // Unit under test: colorTokenTableMarkdown. Oracle: these hand-written rows, with an asterisk in
+    // a description escaped so it prints as written rather than opening emphasis.
+    expect(
+      colorTokenTableMarkdown([
+        { name: "--background", isColor: true, description: "The page fill." },
+        {
+          name: "--brand-fkas",
+          isColor: true,
+          description: "A brand-* primitive, the *same* everywhere.",
+          constantValue: "#FF5604",
+        },
+      ])
+    ).toBe(
+      [
+        "| Token | What it is for | Value |",
+        "| --- | --- | --- |",
+        "| `--background` | The page fill. | Per theme |",
+        "| `--brand-fkas` | A brand-\\* primitive, the \\*same\\* everywhere. | `#FF5604` |",
+        "",
+        "Per theme marks a token whose color changes with the theme. [Palettes & contrast](/handbook/palettes) lists the palette steps of every brand and segment, and the color of each role in every theme.",
+      ].join("\n")
+    );
+  });
+
+  it("prints the palette inspector's tables under their headings, with each role and failing pair in every theme", () => {
+    // Unit under test: paletteInspectorPrint. Oracle: the markdown below, written by hand from this
+    // two-brand catalog. Telinet allows only the private segment and has a branded theme whose dark
+    // pair falls below AA. Fjordkraft's company palette 1 starts with a step that points at another,
+    // its private foreground equals a ramp step, and two of the three neutral themes share a
+    // foreground, which prints as every other theme's.
+    const scheme = (values: readonly string[], ratio: number): PaletteScheme => ({
+      values,
+      aliases: values.map(() => null),
+      ratios: [ratio],
+    });
+    const theme = (
+      identity: PaletteBrandTheme["identity"],
+      segment: PaletteBrandTheme["segment"],
+      seed: "50" | "100" | null,
+      light: PaletteScheme,
+      dark: PaletteScheme = light
+    ): PaletteBrandTheme => ({
+      identity,
+      segment,
+      seeds: { neutral: null, 1: seed, 2: null },
+      schemes: { light, dark },
+    });
+    const catalog: PaletteCatalog = {
+      tokens: ["background", "foreground", "brand-1-50", "brand-1-100"],
+      roles: ["background", "foreground"],
+      ramps: [
+        {
+          scale: "1",
+          steps: [
+            { step: "50", token: "brand-1-50" },
+            { step: "100", token: "brand-1-100" },
+          ],
+        },
+      ],
+      pairs: [{ foreground: "foreground", background: "background", kind: "text-grade" }],
+      brands: [
+        {
+          code: "fkas",
+          name: "Fjordkraft",
+          segments: ["private", "company"],
+          themes: [
+            theme("neutral", "private", "100", {
+              ...scheme(["#FFFFFF", "#FF0000", "#FFF0F0", "#FF0000"], 3.999),
+              aliases: ["popover", null, null, null],
+            }),
+            theme("neutral", "company", null, {
+              ...scheme(["#FFFFFF", "#000000", "#FF0000", "#FF0000"], 3.999),
+              aliases: [null, null, "brand-1-100", null],
+            }),
+          ],
+        },
+        {
+          code: "fkse",
+          name: "Telinet",
+          segments: ["private"],
+          themes: [
+            theme("neutral", "private", "50", scheme(["#FFFFFF", "#000000", "#F0F0FF", "#0000FF"], 7)),
+            theme(
+              "branded",
+              "private",
+              "50",
+              scheme(["#EEEEEE", "#000000", "#F0F0FF", "#0000FF"], 4.6),
+              scheme(["#000000", "#EEEEEE", "#F0F0FF", "#0000FF"], 2.5)
+            ),
+          ],
+        },
+      ],
+    };
+    const legend = (identity: string) =>
+      `A theme is named by its brand code and segment: \`fkas-private\` is the theme \`${identity}-fkas-private\`. The brand codes are \`fkas\` Fjordkraft and \`fkse\` Telinet. A cell lists each color and the themes that paint it. A color more than half the themes share comes last, as every other theme's.`;
+    const opening = "Neutral identity, Private segment and Light scheme";
+
+    expect(
+      paletteInspectorPrint(catalog, { identity: "neutral", segment: "private", scheme: "light" })
+    ).toEqual({
+      _tag: "Adds",
+      inPlace:
+        "The tables print under the headings below: each segment's brand palettes under Brand palettes, each role's color in every theme under Roles and in [Roles in every Neutral theme](/handbook/palettes#roles-neutral) and [Roles in every Branded theme](/handbook/palettes#roles-branded), and the contrast pairs under Contrast.",
+      sections: new Map([
+        [
+          "brand-palettes",
+          {
+            markdown: [
+              "The brand palettes are the same in every identity and color scheme, so they print once per segment.",
+              "",
+              "Brand palettes, Private segment:",
+              "",
+              "| Step | Fjordkraft | Telinet |",
+              "| --- | --- | --- |",
+              "| `brand-1-50` | `#FFF0F0` | `#F0F0FF` seed |",
+              "| `brand-1-100` | `#FF0000` seed | `#0000FF` |",
+              "",
+              "Brand palettes, Company segment:",
+              "",
+              "| Step | Fjordkraft | Telinet |",
+              "| --- | --- | --- |",
+              "| `brand-1-50` | `#FF0000` → `brand-1-100` | Private only |",
+              "| `brand-1-100` | `#FF0000` | Private only |",
+            ].join("\n"),
+            subsections: [],
+          },
+        ],
+        [
+          "roles",
+          {
+            markdown: [
+              "For a role's color in another theme, read [Roles in every Neutral theme](/handbook/palettes#roles-neutral) or [Roles in every Branded theme](/handbook/palettes#roles-branded), which give every theme in both color schemes.",
+              "",
+              `Roles in the ${opening}, the theme the page opens on, with the token each role points at:`,
+              "",
+              "| Role | Fjordkraft | Telinet |",
+              "| --- | --- | --- |",
+              "| `background` | `#FFFFFF` → `popover` | `#FFFFFF` |",
+              "| `foreground` | `#FF0000` = `brand-1-100` | `#000000` |",
+            ].join("\n"),
+            subsections: [
+              {
+                id: "roles-neutral",
+                depth: 3,
+                markdown: [
+                  "### Roles in every Neutral theme",
+                  "",
+                  `Each role's color in every Neutral theme, light and dark. ${legend("neutral")}`,
+                  "",
+                  "Neutral identity, Light scheme:",
+                  "",
+                  "| Role | Color, by theme |",
+                  "| --- | --- |",
+                  "| `background` | `#FFFFFF` in every theme |",
+                  "| `foreground` | `#FF0000` `fkas-private`; `#000000` every other theme |",
+                  "",
+                  "Neutral identity, Dark scheme:",
+                  "",
+                  "| Role | Color, by theme |",
+                  "| --- | --- |",
+                  "| `background` | `#FFFFFF` in every theme |",
+                  "| `foreground` | `#FF0000` `fkas-private`; `#000000` every other theme |",
+                ].join("\n"),
+              },
+              {
+                id: "roles-branded",
+                depth: 3,
+                markdown: [
+                  "### Roles in every Branded theme",
+                  "",
+                  `Each role's color in every Branded theme, light and dark. ${legend("branded")}`,
+                  "",
+                  "Branded identity, Light scheme:",
+                  "",
+                  "| Role | Color, by theme |",
+                  "| --- | --- |",
+                  "| `background` | `#EEEEEE` in every theme |",
+                  "| `foreground` | `#000000` in every theme |",
+                  "",
+                  "Branded identity, Dark scheme:",
+                  "",
+                  "| Role | Color, by theme |",
+                  "| --- | --- |",
+                  "| `background` | `#000000` in every theme |",
+                  "| `foreground` | `#EEEEEE` in every theme |",
+                ].join("\n"),
+              },
+            ],
+          },
+        ],
+        [
+          "contrast",
+          {
+            markdown: [
+              `Contrast, text-grade pairs, ${opening}. Fuse's contrast gate holds each at 4.5:1 in every theme and scheme.`,
+              "",
+              "| Pair | Fjordkraft | Telinet |",
+              "| --- | --- | --- |",
+              "| `foreground` on `background` | 3.99:1 Below AA | 7.00:1 AAA |",
+              "",
+              `1 cell below AA in the ${opening}.`,
+              "",
+              "The pairs below AA in every theme, by color scheme, identity and brand:",
+              "",
+              "- Fjordkraft, `neutral-fkas-private`, Light: `foreground` on `background` 3.99:1",
+              "- Fjordkraft, `neutral-fkas-company`, Light: `foreground` on `background` 3.99:1",
+              "- Telinet, `neutral-fkse-private`, Light: none",
+              "- Telinet, `branded-fkse-private`, Light: none",
+              "- Fjordkraft, `neutral-fkas-private`, Dark: `foreground` on `background` 3.99:1",
+              "- Fjordkraft, `neutral-fkas-company`, Dark: `foreground` on `background` 3.99:1",
+              "- Telinet, `neutral-fkse-private`, Dark: none",
+              "- Telinet, `branded-fkse-private`, Dark: `foreground` on `background` 2.50:1",
+            ].join("\n"),
+            subsections: [],
+          },
+        ],
+      ]),
+    });
   });
 });

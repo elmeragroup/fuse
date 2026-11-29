@@ -12,6 +12,8 @@
 import type { BrandCode, ThemeIdentity, ThemeSegment } from "@elmeragroup/fuse/theme";
 import type { RampScale, RampStep, ResolvedColorScheme, TokenEntry } from "@elmeragroup/fuse/theme-catalog";
 
+import { SEGMENT_LABELS } from "./theme";
+
 /** A contract token whose value is a color: a role, such as `primary`, or a ramp step. */
 export type ColorTokenName = Extract<TokenEntry, { readonly kind: "color" }>["name"];
 
@@ -95,6 +97,46 @@ const AAA_RATIO = 7;
 /** A contrast ratio's WCAG 2.2 level for normal text. */
 export type ContrastGrade = "AAA" | "AA" | "below-aa";
 
+/** How each grade reads in a contrast cell. */
+export const CONTRAST_GRADE_LABELS = {
+  AAA: "AAA",
+  AA: "AA",
+  "below-aa": "Below AA",
+} as const satisfies Record<ContrastGrade, string>;
+
+/** How each group of contrast pairs reads, and what Fuse's tests hold of it, in table order. */
+export const PAIR_GROUPS = [
+  {
+    kind: "text-grade",
+    label: "Text-grade pairs",
+    note: "Fuse's contrast gate holds each at 4.5:1 in every theme and scheme.",
+  },
+  {
+    kind: "held",
+    label: "Held in some themes",
+    note: "Fuse's contrast gate holds each at 4.5:1 in some schemes or identities only.",
+  },
+  {
+    kind: "unchecked",
+    label: "Unchecked pairs",
+    note: "No Fuse contrast gate measures these.",
+  },
+] as const satisfies readonly {
+  readonly kind: PalettePairKind;
+  readonly label: string;
+  readonly note: string;
+}[];
+
+/**
+ * How the contrast table counts the cells below AA, such as `3 cells below AA`.
+ *
+ * @param count - How many cells grade below AA.
+ * @returns The count as the table's footer reads it.
+ */
+export function belowAaCount(count: number): string {
+  return count === 1 ? "1 cell below AA" : `${String(count)} cells below AA`;
+}
+
 /**
  * The WCAG 2.2 level a contrast ratio reaches for normal text.
  *
@@ -119,6 +161,9 @@ export function formatRatio(ratio: number): string {
   return `${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`;
 }
 
+/** The color schemes the scheme switch picks between, in its order. */
+export const PALETTE_SCHEMES = ["light", "dark"] as const satisfies readonly ResolvedColorScheme[];
+
 /** The theme coordinates the switches pick. Each column is one brand. */
 export type PaletteAxes = {
   readonly identity: ThemeIdentity;
@@ -138,6 +183,16 @@ export type BrandColumn =
 
 /** What a column shows in any row for a brand pinned to the other segment. */
 export type PinnedCell = { readonly _tag: "pinned"; readonly only: ThemeSegment };
+
+/**
+ * How a pinned brand's cell reads, such as `Company only`.
+ *
+ * @param cell - The pinned cell.
+ * @returns The one segment the brand allows, as the cell names it.
+ */
+export function pinnedCellLabel(cell: PinnedCell): string {
+  return `${SEGMENT_LABELS[cell.only]} only`;
+}
 
 /** The message a stale generated catalog fails with. */
 function stale(what: string): Error {

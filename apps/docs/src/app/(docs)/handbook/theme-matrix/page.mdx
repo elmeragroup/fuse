@@ -1,0 +1,35 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { ThemeMatrix } from "../../../../components/theme-matrix";
+
+export const metadata = pageMetadata("/handbook/theme-matrix");
+
+<DocsPage href="/handbook/theme-matrix">
+
+Every cell below renders the same components. Nothing in the markup names a brand — each cell is
+wrapped in a `ThemeScope` carrying one theme coordinate, and the cascade does the rest. That is the
+whole whitelabel argument in one screen.
+
+There are twenty-four cells because there are twenty-four legal permutations: two identities × seven
+brands × two segments, minus the four the pin table forbids. `fkab` is pinned to `company` and `fkse`
+to `private`, so `*-fkab-private` and `*-fkse-company` are not expressible — they are absent here
+rather than drawn and crossed out. See [Brands & segments](/handbook/brands-and-segments).
+
+Density is not an axis of this grid. It is a colour grid, and the document root of this site stays
+`dense` throughout.
+
+<ThemeMatrix />
+
+Dark palettes apply to all twenty-four themes. Neutral themes share a neutral palette and retain their
+brand accents. Fjordkraft company and Fjordkraft Företag use the Bedrift palette. Gudbrandsdal
+Energi's dark palette is provisional, derived from the GE design references. To compare the brands'
+palettes, roles and contrast pairs side by side, open [Palettes & contrast](/handbook/palettes).
+
+<h2 id="overlays">Overlays stay in their cell</h2>
+
+Open the **Overlay** button in any cell. The popup is portalled, and a portal rendered outside its
+themed scope would silently take the page's theme instead. It does not: overlay components default
+their portal container to the nearest `ThemeScope` element, so the popup lands inside the cell that
+opened it and is painted in that cell's colours. An explicit `container` prop still overrides that
+when an app needs it.
+
+</DocsPage>
