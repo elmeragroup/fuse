@@ -30,8 +30,8 @@ import { repoRelative, repoRoot, fuseTsconfig } from "./paths.ts";
  * instead. `acceptedDiagnostic` keeps that exception to the one file that declares it.
  *
  * `undocumented-dependency-prop` names a Base UI prop that has no JSDoc, so its part gets no row
- * for it and counts it as forwarded. The docs accept it until Fuse redeclares each such prop with
- * its own JSDoc.
+ * for it and counts it as forwarded. The docs accept it until Fuse documents each such prop itself
+ * (#1220).
  */
 const ALLOWED_WARNING_CODES = [
   "unsupported-type-fallback",
