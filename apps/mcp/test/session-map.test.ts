@@ -2,11 +2,11 @@ import { assert, describe, it } from "@effect/vitest";
 import * as McpProtocol from "effect/ai/McpProtocol";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -147,8 +147,8 @@ describe("the session map of the patched effect", () => {
 
   it.effect("refuses a capacity below one when the layer is built", () =>
     Effect.gen(function* () {
-      const built = yield* Effect.exit(serve(0, yield* makeSlow));
-      assert.isTrue(Exit.isFailure(built));
+      const refused = yield* Effect.flip(serve(0, yield* makeSlow));
+      assert.instanceOf(refused, Cause.IllegalArgumentError);
     }).pipe(Effect.scoped)
   );
 
