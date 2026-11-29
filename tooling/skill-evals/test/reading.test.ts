@@ -202,7 +202,9 @@ describe("packageReading", () => {
     key = Schema.decodeUnknownSync(ReadingKey)(JSON.parse(readFileSync(keyFile, "utf8")));
     apps = readdirSync(path.join(out, "apps")).sort();
     return () => rmSync(ROOT, { recursive: true, force: true });
-  });
+    // Packaging installs and builds the planted app with pnpm, which a loaded CI runner can take
+    // longer than Vitest's 10 seconds to start.
+  }, 60_000);
 
   it("writes the key outside the reading's folder", () => {
     expect(path.relative(out, keyFile).startsWith("..")).toBe(true);
