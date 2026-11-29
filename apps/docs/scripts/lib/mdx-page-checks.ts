@@ -1,210 +1,359 @@
 /**
- * The lint rules that a `page.mdx` would break if it were a `page.tsx`.
+ * What an MDX file under `apps/docs/src` may hold, stated as an allowlist.
  *
- * oxlint reads no MDX, so a docs page written as `page.mdx` misses every rule that
- * `oxlint.config.ts` sets for `apps/docs/src`. This module checks the rules that can fire on what an
- * MDX page holds, which is its imports and the elements it renders. It parses the page with the
- * grammar the site compiles it with, so an import or an element shown in a code fence is code, not
- * part of the page.
+ * oxlint reads no MDX, and MDX allows any JavaScript, so a check that looked for the forms lint would
+ * reject would have to rewrite lint by hand. This module turns it around: a page is prose, headings,
+ * fences and a few elements, so it states those and fails on everything else. The code the lint rules
+ * guard against then cannot be written in a page at all.
  *
- * - An import binding the page never uses fails, as `no-unused-vars` fails it.
- * - An import of `packages/fuse/src` fails, as `APP_DEEP_IMPORT` in `oxlint.config.ts` fails it.
- *   A relative specifier is resolved from the page's own folder first, as `fuse/restricted-imports`
- *   resolves it.
- * - An import of the library Sidebar fails outside the Sidebar page, as `DOCS_CHROME_SIDEBAR`
- *   fails it.
- * - A `className` or `style` on any element fails. This rule is stricter than lint, whose class rules
- *   (`elmera/no-primitive-colors`, `shadcn/no-restyle`, `shadcn/no-unknown-classes`,
- *   `fuse/surface-muted-foreground`) allow a role-token class. A page has no use for one: it leaves
- *   styling to the TSX components it renders, where those rules apply, and no page styles an element.
- *
- * The routes axe sweep covers the accessibility rules, and the catalog check covers links.
+ * It parses each file with the grammar the site compiles it with, so an import or an element shown in
+ * a code fence is part of the fence, not of the page.
  */
 
-import type { Nodes } from "mdast";
+import type { Nodes, Root } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { splitFrontmatter } from "./page-frontmatter.ts";
 import { MDX_GRAMMAR } from "./prose-page.ts";
 
-/** A page that may import the library Sidebar, by the folder its `page.mdx` sits in. */
-const SIDEBAR_PAGE_DIR = "apps/docs/src/app/(docs)/components/sidebar";
+/** How a diagnostic names a file: its path from the repo root. */
+const DOCS_SRC = "apps/docs/src";
+
+/** The subtree whose files may import the library Sidebar, relative to `apps/docs/src`. */
+const SIDEBAR_SUBTREE = "app/(docs)/components/sidebar/";
+
+/** The docs app's components, which a page may import from, relative to `apps/docs/src`. */
+const DOCS_COMPONENTS = "components/";
+
+/** The one docs module outside `components/` a page imports, for its `componentMetadata` call. */
+const COMPONENT_PAGE_MODULE = "lib/component-page";
 
 /** A resolved specifier that reaches the library's source, as `APP_DEEP_IMPORT` matches it. */
 const FUSE_SOURCE = /(?:^|\/)packages\/fuse\/src(?:\/|$)/u;
 
-/** A name an expression or statement may use. Strings and comments count too, so a check never fails a page that uses the name. */
-const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
+/** The host elements a page may write: the anchored headings, which carry nothing but an `id`. */
+const HOST_ELEMENTS: ReadonlySet<string> = new Set(["h2", "h3"]);
 
 /** The attributes that style an element. */
 const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["className", "style"]);
 
-/** One binding an import declares. */
-type ImportBinding = {
-  /** The name the page uses for it. */
-  readonly local: string;
-  /** The export it names, or `null` for a default or namespace import. */
-  readonly imported: string | null;
-};
+/** The one export a page writes. */
+const METADATA_EXPORT = "metadata";
 
-/** One import declaration of the page. */
-type PageImport = {
-  /** The line the declaration starts on. */
-  readonly line: number;
-  /** The specifier as written. */
-  readonly specifier: string;
-  readonly bindings: readonly ImportBinding[];
-};
+/** An ESM block or an expression as the MDX grammar parses it, an `estree` program. */
+type Program = NonNullable<NonNullable<Extract<Nodes, { type: "mdxjsEsm" }>["data"]>["estree"]>;
 
-/** What a walk over the page collects. */
-type PageFacts = {
-  readonly imports: PageImport[];
-  /** Every name the page may use outside its import declarations. */
+/** What a walk over one file collects. */
+type FileFacts = {
+  /** The bindings the file's imports declare, by local name, with the line of their import. */
+  readonly imports: Map<string, number>;
+  /** The names the file uses as a JSX tag or as its metadata call. */
   readonly used: Set<string>;
-  /** The problems found while walking, each with the line it is on. */
   readonly problems: Problem[];
+  metadataExports: number;
 };
 
-/** One problem and the line it is on, which orders the problems of a page. */
-type Problem = { readonly line: number; readonly text: string };
+/** One problem: where it is, which rule it breaks, what is wrong and what to do instead. */
+type Problem = { readonly line: number; readonly rule: string; readonly text: string };
+
+/** One MDX file to check. */
+type MdxFile = {
+  /** The file's text. */
+  readonly source: string;
+  /** The file's path relative to `apps/docs/src`, with `/` separators, such as `app/(docs)/quick-start/page.mdx`. */
+  readonly file: string;
+};
 
 /**
- * The problems of one `page.mdx`, each naming the file, the line and the rule it breaks.
+ * Checks every MDX file under a docs source tree, skipping the generated tree.
  *
- * @param source - The text of the page.
- * @param file - The page's repo-relative path, such as `apps/docs/src/app/(docs)/quick-start/page.mdx`.
- * @returns The problems in page order, or none when the page passes.
+ * @param srcDir - The docs app's `src` folder.
+ * @param fuseEntries - The specifiers of the library's package entries, such as `@elmeragroup/fuse/button`.
+ * @returns Every problem of every file, in path order, or none when all pass.
  */
-export function mdxPageProblems(source: string, file: string): readonly string[] {
-  let root;
-  try {
-    root = fromMarkdown(blankFrontmatter(source), MDX_GRAMMAR);
-  } catch (error) {
-    return [`${file}: it is not valid MDX: ${error instanceof Error ? error.message : String(error)}`];
-  }
-  const facts: PageFacts = { imports: [], used: new Set(), problems: [] };
-  walk(root, file, facts);
-  for (const declaration of facts.imports) {
-    facts.problems.push(...importProblems(declaration, file, facts.used));
-  }
-  return facts.problems.toSorted((left, right) => left.line - right.line).map((problem) => problem.text);
+export function mdxSourceProblems(srcDir: string, fuseEntries: ReadonlySet<string>): readonly string[] {
+  return readdirSync(srcDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".mdx"))
+    .map((entry) => path.relative(srcDir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .filter((file) => !file.split("/").includes("generated"))
+    .toSorted()
+    .flatMap((file) =>
+      mdxFileProblems({ source: readFileSync(path.join(srcDir, file), "utf8"), file }, fuseEntries)
+    );
 }
 
 /**
- * The page with its YAML frontmatter, if it opens with one, blanked to spaces. `remark-frontmatter`
- * claims the block when the site compiles the page. The checks read no frontmatter, and blanking it
- * keeps every line number.
+ * The problems of one MDX file, each naming the file, the line, the rule and what to do instead.
+ *
+ * @param page - The file's text and its path relative to `apps/docs/src`.
+ * @param fuseEntries - The specifiers of the library's package entries, such as `@elmeragroup/fuse/button`.
+ * @returns The problems in line order, or none when the file passes.
  */
-function blankFrontmatter(source: string): string {
-  return source.replace(/^---\n[\s\S]*?\n---(?=\n|$)/u, (block) => block.replace(/[^\n]/gu, " "));
+export function mdxFileProblems(page: MdxFile, fuseEntries: ReadonlySet<string>): readonly string[] {
+  const label = `${DOCS_SRC}/${page.file}`;
+  const parsed = parseFile(page.source);
+  if (parsed._tag === "Unparsable") return [`${label}:${String(parsed.line)} [mdx] ${parsed.reason}`];
+  const facts: FileFacts = { imports: new Map(), used: new Set(), problems: [], metadataExports: 0 };
+  walk(parsed.root, page, fuseEntries, facts);
+  for (const [binding, line] of facts.imports) {
+    if (!facts.used.has(binding)) {
+      facts.problems.push({
+        line,
+        rule: "unused-import",
+        text: `imports ${binding} and never uses it as an element or its metadata call; delete the import`,
+      });
+    }
+  }
+  return facts.problems
+    .toSorted((left, right) => left.line - right.line)
+    .map((problem) => `${label}:${String(problem.line)} [${problem.rule}] ${problem.text}`);
 }
 
-function walk(node: Nodes, file: string, facts: PageFacts): void {
+/** A file's tree, or why it has none. */
+type ParsedFile =
+  | { readonly _tag: "Parsed"; readonly root: Root }
+  | { readonly _tag: "Unparsable"; readonly line: number; readonly reason: string };
+
+/**
+ * Parses a file as the site compiles it. A file that opens with a `---` fence, after any byte-order
+ * mark, has its frontmatter split off by the component reader's own `splitFrontmatter`, so a block
+ * that reader and `remark-frontmatter` accept is accepted here. The block is blanked to its newlines,
+ * so every line number stays the file's own.
+ */
+function parseFile(text: string): ParsedFile {
+  const source = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  let body = source;
+  if (source.startsWith("---\n")) {
+    try {
+      const rest = splitFrontmatter(source, "").body;
+      body = source.slice(0, source.length - rest.length).replace(/[^\n]/gu, " ") + rest;
+    } catch {
+      return {
+        _tag: "Unparsable",
+        line: 1,
+        reason: "opens a frontmatter block it never closes; close it with a --- line",
+      };
+    }
+  }
+  try {
+    return { _tag: "Parsed", root: fromMarkdown(body, MDX_GRAMMAR) };
+  } catch (error) {
+    const line = /(\d+):\d+/u.exec(error instanceof Error ? error.message : "")?.[1];
+    return {
+      _tag: "Unparsable",
+      line: line === undefined ? 1 : Number(line),
+      reason: `is not valid MDX: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+/** The text a node shows: its own value, or its children's text joined. */
+function textOf(node: Nodes): string {
+  if ("value" in node && (node.type === "text" || node.type === "inlineCode")) return node.value;
+  return "children" in node ? node.children.map((child) => textOf(child)).join("") : "";
+}
+
+function walk(node: Nodes, page: MdxFile, fuseEntries: ReadonlySet<string>, facts: FileFacts): void {
+  const line = node.position?.start.line ?? 0;
+  const fail = (rule: string, text: string): void => {
+    facts.problems.push({ line, rule, text });
+  };
   switch (node.type) {
     case "mdxjsEsm":
-      readEsm(node.value, node.data?.estree?.body ?? [], node.position?.start.offset ?? 0, facts);
+      readEsm(node.data?.estree, page, fuseEntries, facts);
       break;
     case "mdxFlowExpression":
     case "mdxTextExpression":
-      addNames(facts.used, node.value);
-      break;
-    case "mdxJsxFlowElement":
-    case "mdxJsxTextElement": {
-      const name = node.name ?? "";
-      facts.used.add(name.split(".")[0] ?? name);
-      for (const attribute of node.attributes) {
-        if (attribute.type === "mdxJsxExpressionAttribute") {
-          addNames(facts.used, attribute.value);
-          continue;
-        }
-        if (STYLE_ATTRIBUTES.has(attribute.name)) {
-          const line = node.position?.start.line ?? 0;
-          facts.problems.push({
-            line,
-            text: `${file}: line ${String(line)} gives <${name}> a ${attribute.name}; a page.mdx writes no styling, so style the TSX component it renders`,
-          });
-        }
-        const { value } = attribute;
-        if (value === null || value === undefined) continue;
-        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an MDX attribute's value is a string or an expression node
-        addNames(facts.used, typeof value === "string" ? "" : value.value);
+      if ((node.data?.estree?.body.length ?? 1) !== 0) {
+        fail(
+          "body-expression",
+          `writes the expression {${node.value.trim()}}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`
+        );
       }
       break;
-    }
+    case "mdxJsxFlowElement":
+    case "mdxJsxTextElement":
+      readElement(node, fail, facts);
+      break;
+    case "heading":
+      if (textOf(node).trim() === "")
+        fail("heading-text", "writes a heading with no text; give it text or delete it");
+      break;
+    case "link":
+      if (node.url === "#") fail("link-href", "links to # alone; link to the heading's id, such as #install");
+      break;
     default:
       break;
   }
-  if ("children" in node) for (const child of node.children) walk(child, file, facts);
+  if ("children" in node) for (const child of node.children) walk(child, page, fuseEntries, facts);
 }
 
-/** The statements of an ESM block, as the MDX grammar's `estree` gives them. */
-type EsmStatements = NonNullable<NonNullable<Extract<Nodes, { type: "mdxjsEsm" }>["data"]>["estree"]>["body"];
-
-/**
- * Records an ESM block's imports, and the names its other statements use. Offsets in the
- * statements count from the start of the page, and `blockStart` is where the block starts.
- */
-function readEsm(text: string, statements: EsmStatements, blockStart: number, facts: PageFacts): void {
-  for (const statement of statements) {
-    const [start, end] = statement.range ?? [blockStart, blockStart + text.length];
-    if (statement.type !== "ImportDeclaration") {
-      addNames(facts.used, text.slice(start - blockStart, end - blockStart));
+/** One JSX element: its name, its attributes and, for a heading, its text. */
+function readElement(
+  node: Extract<Nodes, { type: "mdxJsxFlowElement" | "mdxJsxTextElement" }>,
+  fail: (rule: string, text: string) => void,
+  facts: FileFacts
+): void {
+  const { name } = node;
+  if (name === null) {
+    fail("element", "writes a fragment <>; write its children without it");
+    return;
+  }
+  if (/^[a-z]/u.test(name)) {
+    if (!HOST_ELEMENTS.has(name)) {
+      fail(
+        "element",
+        `writes <${name}>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`
+      );
+    } else if (textOf(node).trim() === "") {
+      fail("heading-text", `writes an <${name}> with no text; give it text or delete it`);
+    }
+  } else {
+    facts.used.add(name.split(".")[0] ?? name);
+  }
+  for (const attribute of node.attributes) {
+    if (attribute.type === "mdxJsxExpressionAttribute") {
+      fail("jsx-attribute", `spreads {${attribute.value}} into <${name}>; write each attribute by name`);
       continue;
     }
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an import's source literal holds a string
-    const specifier = typeof statement.source.value === "string" ? statement.source.value : "";
-    facts.imports.push({
-      line: statement.loc?.start.line ?? 0,
-      specifier,
-      bindings: statement.specifiers.map((binding) => ({
-        local: binding.local.name,
-        imported:
-          binding.type !== "ImportSpecifier"
-            ? null
-            : binding.imported.type === "Identifier"
-              ? binding.imported.name
-              : String(binding.imported.value),
-      })),
-    });
-  }
-}
-
-function addNames(used: Set<string>, text: string): void {
-  for (const [name] of text.matchAll(IDENTIFIER)) used.add(name);
-}
-
-/** The problems of one import declaration: a binding the page never uses, or a module it may not import. */
-function importProblems(
-  declaration: PageImport,
-  file: string,
-  used: ReadonlySet<string>
-): readonly Problem[] {
-  const { line } = declaration;
-  const at = `${file}: line ${String(line)}`;
-  const problems: Problem[] = [];
-  for (const binding of declaration.bindings) {
-    if (!used.has(binding.local)) {
-      problems.push({ line, text: `${at} imports ${binding.local}, which the page never uses` });
+    if (STYLE_ATTRIBUTES.has(attribute.name)) {
+      fail(
+        "no-style",
+        `gives <${name}> a ${attribute.name}; a page carries no styling, so move the styled element into a component in src/components/page-data.tsx`
+      );
+      continue;
+    }
+    const { value } = attribute;
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an MDX attribute's value is absent, a string or an expression node
+    if (value === null || value === undefined || typeof value === "string") continue;
+    if (!isLiteralValue(value.data?.estree)) {
+      fail(
+        "jsx-attribute",
+        `gives <${name}> ${attribute.name}={${value.value}}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`
+      );
     }
   }
-  const resolved = declaration.specifier.startsWith(".")
-    ? path.posix.join(path.posix.dirname(file), declaration.specifier)
-    : declaration.specifier;
+}
+
+/** Whether an attribute expression is one number or boolean literal, such as `{3}`. */
+function isLiteralValue(program: Program | null | undefined): boolean {
+  const [statement, ...rest] = program?.body ?? [];
+  if (statement?.type !== "ExpressionStatement" || rest.length !== 0) return false;
+  const { expression } = statement;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a literal's value is a string, number, boolean, null, RegExp or bigint
+  return expression.type === "Literal" && ["number", "boolean"].includes(typeof expression.value);
+}
+
+/**
+ * Reads one ESM block: static imports with named or default bindings from an allowed module, and
+ * the one `export const metadata = call("literal")`. Every other statement fails.
+ */
+function readEsm(
+  program: Program | null | undefined,
+  page: MdxFile,
+  fuseEntries: ReadonlySet<string>,
+  facts: FileFacts
+): void {
+  for (const statement of program?.body ?? []) {
+    const line = statement.loc?.start.line ?? 0;
+    const fail = (rule: string, text: string): void => {
+      facts.problems.push({ line, rule, text });
+    };
+    if (statement.type === "ImportDeclaration") {
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an import's source literal holds a string
+      const specifier = typeof statement.source.value === "string" ? statement.source.value : "";
+      const problem = importSourceProblem(specifier, page.file, fuseEntries);
+      if (problem !== null) fail(problem.rule, problem.text);
+      if (statement.specifiers.length === 0) {
+        fail(
+          "import-form",
+          `imports ${specifier} for its side effect; a page imports only components it renders`
+        );
+      }
+      for (const binding of statement.specifiers) {
+        if (binding.type === "ImportNamespaceSpecifier") {
+          fail("import-form", `imports * as ${binding.local.name}; import each component by name`);
+          continue;
+        }
+        facts.imports.set(binding.local.name, line);
+        const imported =
+          binding.type === "ImportSpecifier" && binding.imported.type === "Identifier"
+            ? binding.imported.name
+            : null;
+        const sidebar =
+          specifier === "@elmeragroup/fuse/sidebar" ||
+          (specifier === "@elmeragroup/fuse" && imported === "Sidebar");
+        if (sidebar && !page.file.startsWith(SIDEBAR_SUBTREE)) {
+          fail(
+            "sidebar",
+            "imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components"
+          );
+        }
+      }
+      continue;
+    }
+    const callee = metadataCallee(statement);
+    if (callee === null) {
+      fail(
+        "esm-statement",
+        'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx'
+      );
+      continue;
+    }
+    facts.metadataExports += 1;
+    if (facts.metadataExports > 1)
+      fail("esm-statement", "exports metadata a second time; keep one metadata export");
+    facts.used.add(callee);
+  }
+}
+
+/** The function an `export const metadata = fn("literal", …)` calls, or `null` for any other statement. */
+function metadataCallee(statement: Program["body"][number]): string | null {
+  if (statement.type !== "ExportNamedDeclaration" || statement.declaration?.type !== "VariableDeclaration")
+    return null;
+  const { declaration } = statement;
+  const [declarator, ...rest] = declaration.declarations;
+  if (declaration.kind !== "const" || declarator === undefined || rest.length !== 0) return null;
+  const { id, init } = declarator;
+  if (id.type !== "Identifier" || id.name !== METADATA_EXPORT) return null;
+  if (init?.type !== "CallExpression" || init.callee.type !== "Identifier") return null;
+  const literals = init.arguments.every(
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a literal's value is a string, number, boolean, null, RegExp or bigint
+    (argument) => argument.type === "Literal" && typeof argument.value === "string"
+  );
+  return literals ? init.callee.name : null;
+}
+
+/**
+ * Why a page may not import a module, or `null` when it may. A page imports from its own folder, the
+ * docs app's components, the component-page metadata module and the library's package entries.
+ */
+function importSourceProblem(
+  specifier: string,
+  file: string,
+  fuseEntries: ReadonlySet<string>
+): { readonly rule: string; readonly text: string } | null {
+  if (fuseEntries.has(specifier)) return null;
+  const folder = path.posix.dirname(file);
+  const resolved = specifier.startsWith(".") ? path.posix.join(folder, specifier) : specifier;
   if (FUSE_SOURCE.test(resolved)) {
-    problems.push({
-      line,
-      text: `${at} imports ${declaration.specifier}; a docs page consumes @elmeragroup/fuse through its package exports, never packages/fuse/src`,
-    });
+    return {
+      rule: "fuse-source",
+      text: `imports ${specifier}; a docs page takes @elmeragroup/fuse through its package entries, never packages/fuse/src`,
+    };
   }
-  const sidebar =
-    declaration.specifier === "@elmeragroup/fuse/sidebar" ||
-    (declaration.specifier === "@elmeragroup/fuse" &&
-      declaration.bindings.some((binding) => binding.imported === "Sidebar"));
-  if (sidebar && path.posix.dirname(file) !== SIDEBAR_PAGE_DIR) {
-    problems.push({
-      line,
-      text: `${at} imports the library Sidebar, which only the Sidebar page demonstrates`,
-    });
+  if (
+    specifier.startsWith(".") &&
+    (resolved.startsWith(`${folder}/`) ||
+      resolved.startsWith(DOCS_COMPONENTS) ||
+      resolved === COMPONENT_PAGE_MODULE)
+  ) {
+    return null;
   }
-  return problems;
+  return {
+    rule: "import-source",
+    text: `imports ${specifier}; a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse`,
+  };
 }

@@ -73,10 +73,14 @@ An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchor
 `{/* prettier-ignore */}` line, write every link inline rather than as a reference, and print
 library data and every table only through an element in `src/components/page-data.tsx`. `scripts/lib/prose-page.ts` splits the page into its markdown twin
 and fails on whatever it cannot print.
-oxlint reads no MDX, so `scripts/lib/mdx-page-checks.ts` holds every `page.mdx` to the lint rules
-it can break: each import is used, and the library comes through its package entries and the
-Sidebar only on its own page. It also keeps `className` and `style` off every element, leaving
-styling to the TSX components a page renders.
+An MDX file imports by name from its own folder, `src/components`, `src/lib/component-page` or a
+package entry of `@elmeragroup/fuse`, renders each import as an element, and imports the library
+Sidebar only under the Sidebar page. Its one other statement is
+`export const metadata = pageMetadata("/href")` or `componentMetadata("slug")`. It writes no
+`className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
+expression only as a number or boolean such as `level={3}`, and braces only around a comment. Put
+styled or computed content in a component in `src/components/page-data.tsx`.
+`pnpm --filter docs generate` checks each `.mdx` under `src` against these rules.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.
 Each example stages one instance of the page's component, with its own parts and plain HTML.

@@ -7,6 +7,8 @@
  * than keeping a second copy.
  */
 
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,7 +17,7 @@ import type { DocsDemo } from "../../src/lib/docs-model.ts";
 import { componentSlugs, resolveComponentPaths } from "./components.ts";
 import type { ApiEntryPaths, ComponentPaths } from "./components.ts";
 import type { ProblemLog } from "./errors.ts";
-import { mdxPageProblems } from "./mdx-page-checks.ts";
+import { mdxSourceProblems } from "./mdx-page-checks.ts";
 import { readComponentPage } from "./page-source.ts";
 import type { ComponentPageSource } from "./page-source.ts";
 import { docsRoot, repoRelative, fuseRoot } from "./paths.ts";
@@ -174,7 +176,7 @@ function readRenderedDemo(
   return { relative, raw };
 }
 
-/** Validates global read-only inputs, every `page.mdx` among them. */
+/** Validates global read-only inputs, every MDX file under `src` among them. */
 export function inspectGlobalDocs(problems: ProblemLog): void {
   assertDocsFuseCssExports(fuseRoot);
   for (const href of missingNavRoutes()) {
@@ -185,17 +187,30 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   for (const href of missingStudioRoutes()) {
     problems.add(`studio page ${href} has no route at ${repoRelative(studioRouteFile(href))}`);
   }
-  for (const file of mdxPageFiles()) {
-    for (const problem of mdxPageProblems(readFileSync(file, "utf8"), repoRelative(file))) {
-      problems.add(problem);
-    }
+  for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), fuseEntrySpecifiers())) {
+    problems.add(problem);
   }
 }
 
-/** Every `page.mdx` under the docs app's routes, sorted, so a page needs no list to be checked. */
-function mdxPageFiles(): readonly string[] {
-  return readdirSync(path.join(docsRoot, "src/app"), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name === "page.mdx")
-    .map((entry) => path.join(entry.parentPath, entry.name))
-    .toSorted();
+/** The part of the library's `package.json` that names its entries. */
+const FuseManifest = Schema.fromJsonString(
+  Schema.Struct({ name: Schema.String, exports: Schema.Record(Schema.String, Schema.Unknown) })
+);
+
+/**
+ * The specifiers of the library's package entries, such as `@elmeragroup/fuse/button`, read from its
+ * `exports` map. A wildcard entry names no one specifier, so it is left out.
+ */
+function fuseEntrySpecifiers(): ReadonlySet<string> {
+  const file = path.join(fuseRoot, "package.json");
+  const manifest = Schema.decodeResult(FuseManifest)(readFileSync(file, "utf8"));
+  if (Result.isFailure(manifest)) {
+    throw new Error(`${repoRelative(file)} does not name its entries: ${manifest.failure.message}`);
+  }
+  const { name, exports } = manifest.success;
+  return new Set(
+    Object.keys(exports)
+      .filter((key) => !key.includes("*"))
+      .map((key) => (key === "." ? name : `${name}/${key.slice(2)}`))
+  );
 }

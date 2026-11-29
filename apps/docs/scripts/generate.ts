@@ -682,25 +682,34 @@ async function main(): Promise<void> {
     throw new DocsGenerationError([`the docs catalog does not encode: ${encoded.failure.message}`]);
   }
 
-  emitComponentPages(components);
-  emitComponentOutlines(components);
-  emitApiDrift(generated.artifacts.values());
-  emitApiReferenceExtras(components);
-  const catalog = resolveThemeCatalog();
-  emitTokenReference(colors, catalog);
-  emitThemeCatalog(buildThemeCatalog(catalog));
-  emitFigmaThemeCatalog(catalog);
-  emitLandingFacts(catalog, components);
-  emitOgCardColors(catalog);
-  emitDensityCatalog(catalog);
-  emitPaletteCatalog(catalog);
-  await emitStudio(catalog, inspections, components);
-  emitMarkdownEndpoints(docsCatalog);
-  emitSearchIndex(entries);
-  emitLlmsTxt(docsCatalog.index);
-  emitCatalog(encoded.success);
-  pruneStale(generatedDir);
-  pruneUnwrittenMarkdown(publicDir, markdownTwinFiles(docsCatalog));
+  // The checks above wrote none of the manifests, so only a failure from here on can leave one
+  // half-written for the bundler to pick up.
+  try {
+    emitComponentPages(components);
+    emitComponentOutlines(components);
+    emitApiDrift(generated.artifacts.values());
+    emitApiReferenceExtras(components);
+    const catalog = resolveThemeCatalog();
+    emitTokenReference(colors, catalog);
+    emitThemeCatalog(buildThemeCatalog(catalog));
+    emitFigmaThemeCatalog(catalog);
+    emitLandingFacts(catalog, components);
+    emitOgCardColors(catalog);
+    emitDensityCatalog(catalog);
+    emitPaletteCatalog(catalog);
+    await emitStudio(catalog, inspections, components);
+    emitMarkdownEndpoints(docsCatalog);
+    emitSearchIndex(entries);
+    emitLlmsTxt(docsCatalog.index);
+    emitCatalog(encoded.success);
+    pruneStale(generatedDir);
+    pruneUnwrittenMarkdown(publicDir, markdownTwinFiles(docsCatalog));
+  } catch (error) {
+    rmSync(path.join(generatedDir, "component-pages.ts"), { force: true });
+    rmSync(path.join(generatedDir, "component-outlines.ts"), { force: true });
+    rmSync(path.join(generatedDir, "api-reference-extras.ts"), { force: true });
+    throw error;
+  }
   process.stdout.write(
     `docs: generated ${String(components.length)} component pages, ${String(
       components.reduce((total, component) => total + component.demos.length, 0)
@@ -715,8 +724,4 @@ try {
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
-  // Leave no half-written manifest behind for the bundler to pick up.
-  rmSync(path.join(generatedDir, "component-pages.ts"), { force: true });
-  rmSync(path.join(generatedDir, "component-outlines.ts"), { force: true });
-  rmSync(path.join(generatedDir, "api-reference-extras.ts"), { force: true });
 }

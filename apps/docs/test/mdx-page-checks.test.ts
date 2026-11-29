@@ -1,11 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { mdxPageProblems } from "../scripts/lib/mdx-page-checks.ts";
+import { mdxFileProblems, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
+import { parsePageLede } from "../scripts/lib/page-frontmatter.ts";
 
-const PROSE_FILE = "apps/docs/src/app/(docs)/handbook/widgets/page.mdx";
-const SIDEBAR_FILE = "apps/docs/src/app/(docs)/components/sidebar/page.mdx";
+const FILE = "app/(docs)/handbook/widgets/page.mdx";
+const LABEL = `apps/docs/src/${FILE}`;
+const FUSE_ENTRIES: ReadonlySet<string> = new Set([
+  "@elmeragroup/fuse",
+  "@elmeragroup/fuse/card",
+  "@elmeragroup/fuse/sidebar",
+]);
 
-/** A prose page that imports `imports` and renders `body` inside its `<DocsPage>`. */
+/**
+ * A prose page: line 1 imports `DocsPage`, `imports` follow from line 2, then the metadata export,
+ * then `<DocsPage>` with `body` starting `imports.length + 7` lines down.
+ */
 function prosePage(imports: readonly string[], body: readonly string[]): string {
   return [
     'import { DocsPage, pageMetadata } from "../../../../components/docs-page";',
@@ -22,95 +34,256 @@ function prosePage(imports: readonly string[], body: readonly string[]): string 
   ].join("\n");
 }
 
-// Each case states, by hand, the problem oxlint reports on the same import or element in a
-// `page.tsx`, here written in the words of the MDX check.
-describe("mdxPageProblems", () => {
-  it("passes a page whose every import is rendered, called or spread, past its frontmatter and code fences", () => {
+function problems(source: string, file = FILE): readonly string[] {
+  return mdxFileProblems({ source, file }, FUSE_ENTRIES);
+}
+
+// Every expected diagnostic below is written by hand from the allowlist in the module's doc: what
+// a page may hold, and the instruction each rule gives instead.
+describe("mdxFileProblems", () => {
+  it("passes a page that uses every allowed form, past its frontmatter and code fences", () => {
     const source = [
       "---",
       "lede: >",
       "  Wraps one <Widget> in a frame.",
       "---",
       "",
-      prosePage(
-        [
-          'import { Card } from "@elmeragroup/fuse/card";',
-          'import { widgetCount, WIDGET_PROPS } from "../../../../lib/widgets";',
-        ],
-        [
-          "<Card.Root {...WIDGET_PROPS} />",
-          "",
-          "There are {widgetCount()} widgets.",
-          "",
-          "{/* prettier-ignore */}",
-          "```tsx",
-          'import { Sidebar } from "@elmeragroup/fuse/sidebar";',
-          '<p className="bg-red-500" />',
-          "```",
-        ]
-      ),
-    ].join("\n");
-    expect(mdxPageProblems(source, PROSE_FILE)).toEqual([]);
-  });
-
-  it("fails an import the page never uses, as no-unused-vars does", () => {
-    const source = prosePage(['import { WidgetDemo } from "./demos/widget-demo";'], ["Prose only."]);
-    expect(mdxPageProblems(source, PROSE_FILE)).toEqual([
-      `${PROSE_FILE}: line 2 imports WidgetDemo, which the page never uses`,
-    ]);
-    // A component page: the line counts from the top of the file, frontmatter included, and an
-    // import in the same block as an export is still checked on its own.
-    const componentPage = [
-      "---",
-      "lede: >",
-      "  A widget.",
-      "---",
-      "",
       'import { WidgetDemo } from "./demos/widget-demo";',
+      'import WidgetFrame from "./demos/widget-frame";',
+      'import { Ærlig as Honest } from "./demos/aerlig";',
+      'import { ApiTable } from "../../../../components/page-data";',
+      'import { Card } from "@elmeragroup/fuse/card";',
+      'import { componentMetadata } from "../../../../lib/component-page";',
+      "",
       'export const metadata = componentMetadata("widget");',
       "",
-      "<ComponentIntro />",
+      '<h2 id="usage">Usage</h2>',
+      "",
+      "## Plain heading",
+      "",
+      "See [the install step](#install) and [the site](/quick-start).",
+      "",
+      '<Demo title="Frame" level={3} open wide={true}>',
+      "  <WidgetDemo />",
+      "</Demo>",
+      "",
+      "<WidgetFrame />",
+      "",
+      "<Honest />",
+      "",
+      "<Card.Root />",
+      "",
+      '<h3 id="api">API</h3>',
+      "",
+      "<ApiTable />",
+      "",
+      "{/* prettier-ignore */}",
+      "```tsx",
+      'import * as Everything from "react";',
+      'export const answer = <p className="bg-red-500" style={{}} />;',
+      "```",
     ].join("\n");
-    expect(mdxPageProblems(componentPage, PROSE_FILE)).toEqual([
-      `${PROSE_FILE}: line 6 imports WidgetDemo, which the page never uses`,
+    expect(problems(source)).toEqual([]);
+  });
+
+  it("accepts the frontmatter the component reader accepts: a byte-order mark and spaces after the closing fence", () => {
+    const withMark = "\uFEFF---\nlede: Wraps one <Widget>.\n---\n\n<ComponentIntro />\n";
+    const trailingSpaces = "---\nlede: Wraps one <Widget>.\n---   \n\n<ComponentIntro />\n";
+    // Oracle: the component reader's own parse of the same two files.
+    expect(parsePageLede(withMark, "with-mark")).toBe("Wraps one <Widget>.");
+    expect(parsePageLede(trailingSpaces, "trailing-spaces")).toBe("Wraps one <Widget>.");
+    expect(problems(withMark)).toEqual([]);
+    expect(problems(trailingSpaces)).toEqual([]);
+  });
+
+  it("fails a frontmatter block that is never closed", () => {
+    expect(problems("---\nlede: A widget.\n\n<ComponentIntro />\n")).toEqual([
+      `${LABEL}:1 [mdx] opens a frontmatter block it never closes; close it with a --- line`,
     ]);
   });
 
-  it("fails an import of the library source, resolved from the page or by path, as APP_DEEP_IMPORT does", () => {
+  it("fails every ESM statement but a static import and the one metadata export", () => {
+    const source = [
+      'export { Sidebar } from "./demos/sidebar";',
+      'export * from "./demos/widget-demo";',
+      'export const loaded = import("./demos/widget-demo");',
+      'export const metadata = pageMetadata("/handbook/widgets");',
+      'export const title = "Widgets";',
+      "",
+      '<DocsPage href="/handbook/widgets" />',
+      "",
+      'import { DocsPage, pageMetadata } from "../../../../components/docs-page";',
+    ].join("\n");
+    const instead =
+      'writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx';
+    expect(problems(source)).toEqual([
+      `${LABEL}:1 [esm-statement] ${instead}`,
+      `${LABEL}:2 [esm-statement] ${instead}`,
+      `${LABEL}:3 [esm-statement] ${instead}`,
+      `${LABEL}:5 [esm-statement] ${instead}`,
+    ]);
+    expect(problems(prosePage(['export const metadata = pageMetadata("/again");'], []))).toEqual([
+      `${LABEL}:4 [esm-statement] exports metadata a second time; keep one metadata export`,
+    ]);
+  });
+
+  it("fails a namespace import, read by destructuring or not, and an import for its side effect", () => {
+    const source = prosePage(
+      ['import * as Demos from "./demos/widget-demo";', 'import "./widgets.css";'],
+      ["<Demos.WidgetDemo />"]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [import-form] imports * as Demos; import each component by name`,
+      `${LABEL}:3 [import-form] imports ./widgets.css for its side effect; a page imports only components it renders`,
+    ]);
+  });
+
+  it("fails an import from outside the page's folder, src/components, src/lib/component-page and the library's entries", () => {
     const source = prosePage(
       [
-        'import { cn } from "../../../../../../../packages/fuse/lib/../src/styles/cn";',
-        'import { tv } from "@repo/packages/fuse/src/styles/tv";',
+        'import { Widget } from "../other/widget";',
+        'import { Fragment } from "react";',
+        'import { Button } from "@elmeragroup/fuse/button-internals";',
       ],
-      ["<p>{cn(tv())}</p>"]
+      ["<Widget />", "", "<Fragment />", "", "<Button />"]
     );
-    expect(mdxPageProblems(source, PROSE_FILE)).toEqual([
-      `${PROSE_FILE}: line 2 imports ../../../../../../../packages/fuse/lib/../src/styles/cn; a docs page consumes @elmeragroup/fuse through its package exports, never packages/fuse/src`,
-      `${PROSE_FILE}: line 3 imports @repo/packages/fuse/src/styles/tv; a docs page consumes @elmeragroup/fuse through its package exports, never packages/fuse/src`,
+    const allowed =
+      "a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse";
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [import-source] imports ../other/widget; ${allowed}`,
+      `${LABEL}:3 [import-source] imports react; ${allowed}`,
+      `${LABEL}:4 [import-source] imports @elmeragroup/fuse/button-internals; ${allowed}`,
     ]);
   });
 
-  it("fails the library Sidebar outside the Sidebar page, as DOCS_CHROME_SIDEBAR does", () => {
-    const imports = [
-      'import { Sidebar } from "@elmeragroup/fuse/sidebar";',
-      'import { Sidebar as Nav } from "@elmeragroup/fuse";',
-    ];
-    const source = prosePage(imports, ["<Sidebar.Root />", "", "<Nav.Root />"]);
-    expect(mdxPageProblems(source, PROSE_FILE)).toEqual([
-      `${PROSE_FILE}: line 2 imports the library Sidebar, which only the Sidebar page demonstrates`,
-      `${PROSE_FILE}: line 3 imports the library Sidebar, which only the Sidebar page demonstrates`,
-    ]);
-    expect(mdxPageProblems(source, SIDEBAR_FILE)).toEqual([]);
-  });
-
-  it("fails a className or style on an element, which the class rules check in a page.tsx", () => {
+  it("fails an import of the library source, resolved from the page or written as a path", () => {
     const source = prosePage(
-      ['import { Button } from "@elmeragroup/fuse/button";'],
-      ['<Button className="bg-red-500">Save</Button>', "", 'Some <span style={{ color: "red" }}>red</span>.']
+      [
+        'import { Card } from "../../../../../../../packages/fuse/lib/../src/components/card";',
+        'import { Tile } from "@repo/packages/fuse/src/tile";',
+      ],
+      ["<Card />", "", "<Tile />"]
     );
-    expect(mdxPageProblems(source, PROSE_FILE)).toEqual([
-      `${PROSE_FILE}: line 8 gives <Button> a className; a page.mdx writes no styling, so style the TSX component it renders`,
-      `${PROSE_FILE}: line 10 gives <span> a style; a page.mdx writes no styling, so style the TSX component it renders`,
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [fuse-source] imports ../../../../../../../packages/fuse/lib/../src/components/card; a docs page takes @elmeragroup/fuse through its package entries, never packages/fuse/src`,
+      `${LABEL}:3 [fuse-source] imports @repo/packages/fuse/src/tile; a docs page takes @elmeragroup/fuse through its package entries, never packages/fuse/src`,
+    ]);
+  });
+
+  it("fails the library Sidebar outside the Sidebar page's subtree", () => {
+    const source = prosePage(
+      [
+        'import { Sidebar } from "@elmeragroup/fuse/sidebar";',
+        'import { Sidebar as Nav } from "@elmeragroup/fuse";',
+      ],
+      ["<Sidebar.Root />", "", "<Nav.Root />"]
+    );
+    const instead =
+      "imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components";
+    expect(problems(source)).toEqual([`${LABEL}:2 [sidebar] ${instead}`, `${LABEL}:3 [sidebar] ${instead}`]);
+  });
+
+  it("fails an import used only as a word: in a string, a comment, text or a heading", () => {
+    const source = prosePage(
+      ['import { Button } from "@elmeragroup/fuse";', 'import { _Hidden } from "./demos/hidden";'],
+      ['<Demo title="Button" />', "", "{/* Button */}", "", "## Button", "", "A Button and _Hidden."]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:2 [unused-import] imports Button and never uses it as an element or its metadata call; delete the import`,
+      `${LABEL}:3 [unused-import] imports _Hidden and never uses it as an element or its metadata call; delete the import`,
+    ]);
+  });
+
+  it("fails a spread, and an attribute expression other than a number or a boolean", () => {
+    const source = prosePage(
+      [],
+      [
+        '<Demo {...{ style: { color: "inherit" } }} />',
+        "",
+        "<Demo render={<span />} />",
+        "",
+        '<Demo title={"Widgets"} />',
+      ]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [jsx-attribute] spreads {...{ style: { color: "inherit" } }} into <Demo>; write each attribute by name`,
+      `${LABEL}:9 [jsx-attribute] gives <Demo> render={<span />}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
+      `${LABEL}:11 [jsx-attribute] gives <Demo> title={"Widgets"}; an attribute's braces hold only a number or a boolean, such as level={3}, so compute the value in a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a className or a style on any element", () => {
+    const source = prosePage(
+      [],
+      ['<Demo className="bg-red-500" />', "", '<h2 id="usage" style={{ color: "red" }}>Usage</h2>']
+    );
+    const instead =
+      "a page carries no styling, so move the styled element into a component in src/components/page-data.tsx";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [no-style] gives <Demo> a className; ${instead}`,
+      `${LABEL}:9 [no-style] gives <h2> a style; ${instead}`,
+    ]);
+  });
+
+  it("fails a body expression, JSX and an import() among them", () => {
+    const source = prosePage(
+      [],
+      ['{<span style={{ color: "red" }} />}', "", 'There are {import("./count")} widgets.']
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [body-expression] writes the expression {<span style={{ color: "red" }} />}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
+      `${LABEL}:9 [body-expression] writes the expression {import("./count")}; a page's braces hold only a comment, so compute the content in a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails an HTML element other than an anchored heading, and a fragment", () => {
+    const source = prosePage(
+      [],
+      ["<p>Prose.</p>", "", '<a href="/quick-start">Start</a>', "", "<>Prose.</>"]
+    );
+    const instead =
+      "a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [element] writes <p>; ${instead}`,
+      `${LABEL}:9 [element] writes <a>; ${instead}`,
+      `${LABEL}:11 [element] writes a fragment <>; write its children without it`,
+    ]);
+  });
+
+  it("fails a heading with no text", () => {
+    const source = prosePage([], ["## {/* prettier-ignore */}", "", '<h3 id="empty"></h3>']);
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [heading-text] writes a heading with no text; give it text or delete it`,
+      `${LABEL}:9 [heading-text] writes an <h3> with no text; give it text or delete it`,
+    ]);
+  });
+
+  it("fails a link to # alone", () => {
+    expect(problems(prosePage([], ["Back to [the top](#)."]))).toEqual([
+      `${LABEL}:7 [link-href] links to # alone; link to the heading's id, such as #install`,
+    ]);
+  });
+});
+
+describe("mdxSourceProblems", () => {
+  let srcDir = "";
+  afterEach(() => {
+    rmSync(srcDir, { recursive: true, force: true });
+  });
+
+  function write(file: string, source: string): void {
+    mkdirSync(path.join(srcDir, path.dirname(file)), { recursive: true });
+    writeFileSync(path.join(srcDir, file), source);
+  }
+
+  it("checks every MDX file under src, not only pages, and skips the generated tree", () => {
+    srcDir = mkdtempSync(path.join(tmpdir(), "mdx-page-checks-"));
+    const sidebarImport = 'import { Sidebar } from "@elmeragroup/fuse/sidebar";\n\n<Sidebar.Root />\n';
+    write("components/notes.mdx", sidebarImport);
+    write("app/(docs)/components/sidebar/demos/rail.mdx", sidebarImport);
+    write("generated/stale.mdx", "<p {...props} />\n");
+    expect(mdxSourceProblems(srcDir, FUSE_ENTRIES)).toEqual([
+      "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
     ]);
   });
 });
