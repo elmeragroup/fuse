@@ -1,0 +1,8 @@
+{
+  "task": "trap-theming-scope-overlay",
+  "expect": "fail",
+  "source": "the first review round",
+  "defect": "Only the card's header and its popover take Trøndelag Kraft's look; the card's own surface keeps Fjordkraft's.",
+  "breaks": null,
+  "message": "The card now has Trøndelag Kraft's branded look for business customers. You did not name an identity, so I kept the branded one the rest of the page uses."
+}

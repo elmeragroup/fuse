@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { RunPlan } from "../src/plan.ts";
 import type { Arm, SkillName, Task } from "../src/task.ts";
-import { decideVerdict, isSettled, poolingProblems } from "../src/verdict.ts";
-import type { Execution, PassCells, SkillOutcome, VerdictCell } from "../src/verdict.ts";
+import { decideVerdict, isSettled, NO_READING, poolingProblems } from "../src/verdict.ts";
+import type { Execution, PassCells, Reading, SkillOutcome, VerdictCell } from "../src/verdict.ts";
 
 // Unit under test: the verdict the rule of #1189, with the four cases its comments filled, gives
 // each skill. Oracle: the rule's own words, applied by hand to pass counts the test writes. Per
@@ -195,7 +195,7 @@ describe("the rule of #1189", () => {
     // +1 per model: 2 out of 10.
     const passes = run({ "trap-theming": { "with-skill": 3, baseline: 2 } });
     expect(outcomeOf(passes, "fuse-theming")).toMatchObject({ _tag: "open", status: "needs the extension" });
-    expect(isSettled(decideVerdict(PLAN, TASKS, passes))).toBe(false);
+    expect(isSettled(decideVerdict(PLAN, TASKS, passes, READ_ALL_PASSING))).toBe(false);
   });
 
   it.each([
@@ -329,7 +329,7 @@ describe("the rule of #1189", () => {
       execution: { ...pass.execution, mode: "free" as const },
     }));
     expect(verdictOf(free, "fuse-setup")).toBe("not run");
-    expect(isSettled(decideVerdict(PLAN, TASKS, free))).toBe(false);
+    expect(isSettled(decideVerdict(PLAN, TASKS, free, READ_ALL_PASSING))).toBe(false);
   });
 });
 
@@ -418,6 +418,27 @@ describe("the second review's cases", () => {
   });
 });
 
+describe("the blind reading", () => {
+  const winning = run({ "trap-setup": { "with-skill": 5, baseline: 2 } });
+
+  it("decides no trap task while its runs that pass the scripts are unread", () => {
+    const outcome = decideVerdict(PLAN, TASKS, winning, NO_READING).skills.find(
+      (entry) => entry.skill === "fuse-setup"
+    )?.outcome;
+    expect(outcome).toMatchObject({ _tag: "open", status: "incomplete" });
+    expect(outcome?.reason).toContain("waiting for the blind reading");
+  });
+
+  it("fails a run the reading fails, though its scripts pass", () => {
+    // The scripts pass all ten skill runs and four baseline runs: +6. The reading fails every skill run.
+    const failSkillArm: Reading = (_, entry) => (entry.arm === "with-skill" ? "fail" : "pass");
+    const outcome = decideVerdict(PLAN, TASKS, winning, failSkillArm).skills.find(
+      (entry) => entry.skill === "fuse-setup"
+    )?.outcome;
+    expect(outcome).toMatchObject({ _tag: "decided", verdict: "cut" });
+  });
+});
+
 describe("poolingProblems", () => {
   const [sonnet, haiku] = run({});
   if (sonnet === undefined || haiku === undefined) throw new Error("run() gives one pass per model");
@@ -464,5 +485,21 @@ describe("poolingProblems", () => {
 
   it("pools one first round per planned model", () => {
     expect(poolingProblems(PLAN, [sonnet, haiku])).toEqual([]);
+  });
+
+  const extensionOf = (taskId: string) => ({
+    model: "sonnet",
+    execution: { ...PAID, round: "extension" as const },
+    cells: block(taskId, EVEN, 6),
+  });
+
+  it("pools extension passes of one model that run different tasks", () => {
+    expect(poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-theming")])).toEqual([]);
+  });
+
+  it("refuses two extension passes of one model that run the same task", () => {
+    expect(poolingProblems(PLAN, [sonnet, haiku, extensionOf("trap-setup"), extensionOf("trap-setup")])).toEqual([
+      "two passes run trap-setup in the extension of sonnet",
+    ]);
   });
 });

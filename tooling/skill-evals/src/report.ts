@@ -101,8 +101,14 @@ export function runRecord(
   };
 }
 
+/** A cell the counts read: its agent finished cleanly and its checks ran. */
 function isSample(cell: CellResult): boolean {
-  return cell.outcome._tag === "counted";
+  return cell.outcome._tag === "counted" && cell.scoring._tag === "scored";
+}
+
+/** A counted cell whose checks could not run, which waits for a rescore. */
+function isUnscored(cell: CellResult): boolean {
+  return cell.outcome._tag === "counted" && cell.scoring._tag === "unscored";
 }
 
 /** Each outcome as the report counts it. */
@@ -135,7 +141,8 @@ function taskSection(
   task: Task,
   plan: readonly CellKey[],
   cells: readonly CellResult[],
-  untouched: readonly CheckResult[] | undefined
+  untouched: readonly CheckResult[] | undefined,
+  maxBudget: number
 ): string {
   const taskCells = cells.filter((cell) => cell.task === task.id);
   if (taskCells.length === 0) return "";
@@ -170,21 +177,28 @@ function taskSection(
   const toolNames = [
     ...new Set(taskCells.flatMap((cell) => Object.keys(cell.agent?.run.toolCalls ?? {}))),
   ].sort();
+  const budgetStops = (arm: Arm) =>
+    all(arm).filter((cell) => cell.outcome._tag === "unfinished" && cell.outcome.stop === "budget").length;
   const statusCount = (arm: Arm) => {
     const group = all(arm);
     const counts = Object.entries(OUTCOME_LABELS).flatMap(([tag, label]) => {
-      const count = group.filter((cell) => cell.outcome._tag === tag).length;
+      const count = group.filter((cell) => cell.outcome._tag === tag && !isUnscored(cell)).length;
       return tag === "counted" || count > 0 ? [`${String(count)} ${label}`] : [];
     });
+    const unscored = group.filter(isUnscored).length;
+    if (unscored > 0) counts.splice(1, 0, `${String(unscored)} unscored`);
     return `${counts.join(", ")} (of ${String(planned(arm))})`;
   };
 
   const lines = [
     `## ${task.id}`,
     "",
-    `Skill \`${task.skill}\`, fixture \`${task.fixture}\`. A check row counts the counted cells that passed it, and a number is the mean over counted cells.`,
+    `Skill \`${task.skill}\`, fixture \`${task.fixture}\`. A check row counts the scored cells that passed it, out of the scored cells, and a number is the mean over them. An unscored cell waits for a rescore and is left out.`,
     "",
-    ...table([row("Runs", statusCount)]),
+    ...table([
+      row("Runs", statusCount),
+      row("Stopped by the budget", (arm) => `${String(budgetStops(arm))} at $${String(maxBudget)}`),
+    ]),
     "",
     "Holds before the agent runs, on the untouched fixture:",
     "",
@@ -256,7 +270,9 @@ function taskSection(
             ? [`- ${label} did not finish: ${cell.outcome.reason}`]
             : cell.outcome._tag === "set-apart"
               ? [`- ${label} is set apart`]
-              : [];
+              : cell.scoring._tag === "unscored"
+                ? [`- ${label} is unscored: ${firstLine(cell.scoring.reason)}`]
+                : [];
       const reasons = cell.setApartReasons.map((reason) => `  - ${reason}`);
       const failed = isSample(cell)
         ? cell.checks
@@ -308,7 +324,7 @@ export function renderReport(record: RunRecord, plan: readonly CellKey[]): strin
     ...renderFreeze(record.freeze),
     "",
     ...tasks
-      .map((task) => taskSection(task, plan, final, record.untouched[task.id]))
+      .map((task) => taskSection(task, plan, final, record.untouched[task.id], record.execution.maxBudgetUsd))
       .filter((section) => section !== "")
       .flatMap((section) => [section, ""]),
   ].join("\n");

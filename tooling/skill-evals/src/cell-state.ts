@@ -62,7 +62,9 @@ export function cellState<Attempt extends AttemptRecord>(
     undefined
   );
   if (last === undefined) return { _tag: "missing" };
-  if (last.outcome._tag === "set-apart" && last.attempt < reruns) return { _tag: "rerun-due", last };
+  // A contaminated attempt never counts, so once its reruns are used up it is a failure, scored or not.
+  if (last.outcome._tag === "set-apart")
+    return last.attempt < reruns ? { _tag: "rerun-due", last } : { _tag: "finished", passed: false, last };
   if (last.outcome._tag !== "not-started" && last.scoring._tag === "unscored")
     return { _tag: "unscored", last };
   const passed =

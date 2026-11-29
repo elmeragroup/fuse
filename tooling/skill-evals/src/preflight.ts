@@ -1,9 +1,13 @@
 /**
- * The free check a plan runs before any agent: every correct answer in
- * `fixtures/answers/correct.json`, laid over its task's fixture, installed from the registry at the
- * exact Fuse version the plan pins, type-checked, built and scored. The browser suite builds the
- * same answers against the workspace's Fuse, so a published canary that breaks a correct answer, or
- * a check, would otherwise show only in the paid pass.
+ * The free check a plan runs before any agent, and `--preflight` runs alone. It proves three
+ * things against the exact Fuse version the run pins:
+ *
+ * - a fresh `pnpm add @elmeragroup/fuse@canary`, as a setup agent runs it, installs the pinned
+ *   version, and a frozen install of that lockfile does too. A machine whose minimum release age
+ *   holds the version back fails here, before anything is spent;
+ * - every planted app installs and builds, so `--package` can put it in the reading;
+ * - every correct planted app passes every script check of its task, so a script check cannot fail
+ *   an app a person would call correct.
  */
 
 import * as Console from "effect/Console";
@@ -15,97 +19,194 @@ import * as Schema from "effect/Schema";
 
 import { TEMPORARY_PREFIX } from "./cell.ts";
 import { checkApp } from "./check-app.ts";
+import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
 import type { Environment } from "./isolation.ts";
+import { loadPlanted } from "./planted.ts";
+import type { PlantedApp } from "./planted.ts";
 import type { Task } from "./task.ts";
 
-/** The correct answers of each trap task, with the last message their agent would have sent. */
-const CorrectAnswers = Schema.Record(
-  Schema.String,
-  Schema.Array(Schema.Struct({ answer: Schema.NonEmptyString, message: Schema.optional(Schema.String) }))
-);
-
-/** The correct answers of each trap task, as `fixtures/answers/correct.json` lists them. */
-export type CorrectAnswers = typeof CorrectAnswers.Type;
-
-/** A correct answer failed against the published Fuse, or the preflight could not run. */
+/** The pin does not hold, or a planted app fails against the pinned Fuse. */
 export class PreflightFailed extends Schema.TaggedError<PreflightFailed>()("PreflightFailed", {
   message: Schema.String,
 }) {}
 
-/**
- * Reads the correct answers.
- *
- * @param file - `fixtures/answers/correct.json`.
- * @returns The answers by task id, or `PreflightFailed` when the file does not parse.
- */
-export const loadCorrectAnswers = Effect.fn("preflight.loadCorrectAnswers")(function* (file: string) {
+const INSTALL_TIMEOUT = Duration.minutes(5);
+const AGE_REFUSAL = "ERR_PNPM_NO_MATURE_MATCHING_VERSION";
+
+const installedVersion = Effect.fn("preflight.installedVersion")(function* (app: string) {
   const fs = yield* FileSystem.FileSystem;
-  return yield* fs.readFileString(file).pipe(
-    Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(CorrectAnswers))),
-    Effect.mapError((cause) => new PreflightFailed({ message: `${file} is invalid: ${cause.message}` }))
-  );
+  const path = yield* Path.Path;
+  const text = yield* fs
+    .readFileString(path.join(app, "node_modules/@elmeragroup/fuse/package.json"))
+    .pipe(Effect.option);
+  if (text._tag === "None") return "none";
+  const decoded = Schema.decodeOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))(text.value);
+  return decoded._tag === "Some" ? decoded.value.version : "unreadable";
 });
 
-const INSTALL_TIMEOUT = Duration.minutes(5);
+/**
+ * Checks that a fresh add of `@elmeragroup/fuse@canary` and a frozen install of its lockfile both
+ * install the pinned version.
+ *
+ * @param version - The pinned version.
+ * @param env - The environment with the pin.
+ * @returns Nothing, or `PreflightFailed` saying what was installed instead, or that the machine's
+ *   minimum release age refused the version.
+ */
+export const checkPin = Effect.fn("preflight.checkPin")(function* (version: string, env: Environment) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (message: string) => new PreflightFailed({ message });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: `${TEMPORARY_PREFIX}pin-` });
+  const fresh = path.join(root, "fresh");
+  yield* fs.makeDirectory(fresh);
+  yield* fs.writeFileString(path.join(fresh, "package.json"), '{ "name": "pin-check", "private": true }\n');
+  const add = yield* runCommand({
+    executable: "pnpm",
+    args: ["add", "@elmeragroup/fuse@canary", "--ignore-scripts"],
+    cwd: fresh,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  });
+  if (!succeeded(add)) {
+    const output = `${add.stdout}\n${add.stderr}`;
+    return yield* failed(
+      output.includes(AGE_REFUSAL)
+        ? `This machine's pnpm minimum release age holds back @elmeragroup/fuse@${version}, so the run cannot install it. Wait until it is old enough, or rerun with --fuse-release-age allow-pinned to let this one version through.`
+        : `pnpm add @elmeragroup/fuse@canary under the pin failed:\n${outputTail(add, 12)}`
+    );
+  }
+  const added = yield* installedVersion(fresh);
+  if (added !== version)
+    return yield* failed(`pnpm add @elmeragroup/fuse@canary installed ${added}, and the run pins ${version}`);
+  const frozen = path.join(root, "frozen");
+  yield* fs.makeDirectory(frozen);
+  for (const file of ["package.json", "pnpm-lock.yaml"]) yield* fs.copyFile(path.join(fresh, file), path.join(frozen, file));
+  const install = yield* runCommand({
+    executable: "pnpm",
+    args: ["install", "--frozen-lockfile", "--ignore-scripts"],
+    cwd: frozen,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  });
+  if (!succeeded(install)) return yield* failed(`A frozen install of the pinned lockfile failed:\n${outputTail(install, 12)}`);
+  const reinstalled = yield* installedVersion(frozen);
+  if (reinstalled !== version)
+    return yield* failed(`A frozen install of the pinned lockfile installed ${reinstalled}, and the run pins ${version}`);
+}, Effect.scoped);
+
+/** What the preflight found for one planted app. */
+export type PlantedCheck = {
+  readonly app: PlantedApp;
+  /** The script checks, or why the app could not be installed. */
+  readonly result: { readonly _tag: "checked"; readonly checks: readonly CheckResult[] } | { readonly _tag: "uninstallable"; readonly reason: string };
+};
 
 /**
- * Installs, builds and scores every correct answer of the given tasks, two at a time.
+ * Installs a planted app under the pin in a folder the scope removes, and runs its task's script
+ * checks, which build it.
  *
- * @param packageRoot - `tooling/skill-evals`.
- * @param tasks - The plan's tasks; answers of other tasks are skipped.
- * @param env - The environment with the plan's Fuse pin, so the answers install what the cells will.
- * @returns The number of answers checked, or `PreflightFailed` naming each check a correct answer failed.
+ * @param app - The planted app.
+ * @param task - Its task.
+ * @param env - The environment with the pin.
+ * @returns The installed app's folder, with its built `dist`, and the checks.
  */
-export const preflight = Effect.fn("preflight")(function* (
-  packageRoot: string,
-  tasks: readonly Task[],
+export const buildPlanted = Effect.fn("preflight.buildPlanted")(function* (
+  app: PlantedApp,
+  task: Task,
   env: Environment
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const answers = yield* loadCorrectAnswers(path.join(packageRoot, "fixtures/answers/correct.json"));
-  const apps = tasks.flatMap((task) => (answers[task.id] ?? []).map((entry) => ({ task, ...entry })));
-  yield* Console.log(`Preflight: building ${String(apps.length)} correct answer(s) against the pinned Fuse`);
-  const failures = yield* Effect.forEach(
-    apps,
-    (app) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const label = `${app.task.id}/${app.answer}`;
-          const root = yield* fs.makeTempDirectoryScoped({ prefix: `${TEMPORARY_PREFIX}preflight-` });
-          const directory = path.join(root, "app");
-          yield* fs.copy(path.join(packageRoot, "fixtures", app.task.fixture), directory);
-          yield* fs.copy(path.join(packageRoot, "fixtures/answers", app.task.id, app.answer), directory, {
-            overwrite: true,
-          });
-          const install = yield* runCommand({
-            executable: "pnpm",
-            args: ["install"],
-            cwd: directory,
-            env,
-            timeout: INSTALL_TIMEOUT,
-          });
-          if (!succeeded(install)) return [`${label}: pnpm install failed:\n${outputTail(install, 8)}`];
-          const result = yield* checkApp(directory, app.task, env);
-          return result.checks
-            .filter((check) => !check.passed)
-            .map((check) => `${label} fails ${check.id}: ${check.detail.split("\n")[0] ?? ""}`);
-        })
-      ).pipe(
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: `${TEMPORARY_PREFIX}planted-` });
+  const directory = path.join(root, "app");
+  yield* fs.copy(app.directory, directory);
+  const install = yield* runCommand({
+    executable: "pnpm",
+    args: ["install"],
+    cwd: directory,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  });
+  if (!succeeded(install))
+    return { directory, result: { _tag: "uninstallable", reason: outputTail(install, 8) } } as const;
+  const checked = yield* checkApp(directory, task, env);
+  return { directory, result: { _tag: "checked", checks: checked.checks } } as const;
+});
+
+/** Why a planted app fails the preflight, or `undefined` when it holds. */
+function plantedProblem(check: PlantedCheck): string | undefined {
+  const { app, result } = check;
+  if (result._tag === "uninstallable") return `${app.name}: pnpm install failed:\n${result.reason}`;
+  const failed = result.checks.filter((entry) => !entry.passed);
+  const build = result.checks.find((entry) => entry.id === "build");
+  if (build?.passed !== true) return `${app.name} does not build: ${build?.detail.split("\n")[0] ?? "no build check"}`;
+  if (app.expect === "pass" && failed.length > 0)
+    return `${app.name} is correct and fails ${failed.map((entry) => `${entry.id} (${entry.detail.split("\n")[0] ?? ""})`).join(", ")}`;
+  return undefined;
+}
+
+/**
+ * Runs the preflight.
+ *
+ * @param packageRoot - `tooling/skill-evals`.
+ * @param tasks - The plan's trap tasks; planted apps of other tasks are skipped.
+ * @param version - The pinned version.
+ * @param env - The environment with the pin.
+ * @returns Each planted app's checks, or `PreflightFailed` naming what does not hold.
+ */
+export const preflight = Effect.fn("preflight")(function* (
+  packageRoot: string,
+  tasks: readonly Task[],
+  version: string,
+  env: Environment
+) {
+  const path = yield* Path.Path;
+  const failed = (cause: { readonly message: string }) => new PreflightFailed({ message: cause.message });
+  yield* Console.log(`Preflight: a fresh add and a frozen install of @elmeragroup/fuse@${version}`);
+  yield* checkPin(version, env).pipe(
+    Effect.catchTags({
+      PlatformError: (cause) => Effect.fail(failed(cause)),
+      CommandUnstartable: (cause) => Effect.fail(failed(cause)),
+    })
+  );
+  const planted = (yield* loadPlanted(path.join(packageRoot, "fixtures/planted")).pipe(Effect.mapError(failed))).flatMap(
+    (app) => {
+      const task = tasks.find((entry) => entry.id === app.task);
+      return task === undefined ? [] : [{ app, task }];
+    }
+  );
+  yield* Console.log(`Preflight: installing, building and checking ${String(planted.length)} planted app(s)`);
+  const checks = yield* Effect.forEach(
+    planted,
+    ({ app, task }) =>
+      Effect.scoped(buildPlanted(app, task, env)).pipe(
+        Effect.map(({ result }): PlantedCheck => ({ app, result })),
         Effect.catchTags({
-          PlatformError: (cause) => Effect.succeed([`${app.task.id}/${app.answer}: ${cause.message}`]),
-          CommandUnstartable: (cause) => Effect.succeed([`${app.task.id}/${app.answer}: ${cause.message}`]),
+          PlatformError: (cause) => Effect.succeed<PlantedCheck>({ app, result: { _tag: "uninstallable", reason: cause.message } }),
+          CommandUnstartable: (cause) =>
+            Effect.succeed<PlantedCheck>({ app, result: { _tag: "uninstallable", reason: cause.message } }),
         })
       ),
     { concurrency: 2 }
   );
-  const failed = failures.flat();
-  if (failed.length > 0) {
+  for (const check of checks) {
+    const scripts =
+      check.result._tag === "checked"
+        ? check.result.checks.map((entry) => `${entry.id} ${entry.passed ? "pass" : "fail"}`).join(", ")
+        : "uninstallable";
+    yield* Console.log(`  ${check.app.name} (${check.app.task}, expects ${check.app.expect}): ${scripts}`);
+  }
+  const problems = checks.flatMap((check) => {
+    const problem = plantedProblem(check);
+    return problem === undefined ? [] : [problem];
+  });
+  if (problems.length > 0) {
     return yield* new PreflightFailed({
-      message: `A correct answer fails against the pinned Fuse, so no pass starts:\n- ${failed.join("\n- ")}`,
+      message: `The preflight fails against Fuse ${version}, so no pass starts:\n- ${problems.join("\n- ")}`,
     });
   }
-  yield* Console.log(`Preflight: all ${String(apps.length)} correct answer(s) pass`);
-  return apps.length;
+  yield* Console.log(`Preflight: the pin holds, every planted app builds, and every correct one passes its script checks`);
+  return checks;
 });

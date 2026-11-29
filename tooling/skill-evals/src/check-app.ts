@@ -33,8 +33,13 @@ const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs",
 /** Folders that hold no app source: installed packages and build output. */
 const SKIPPED_FOLDERS = new Set(["node_modules", "dist"]);
 
-/** Every source file of the app outside `node_modules` and `dist`, by its path from the app root. */
-const readSources = Effect.fn("checkApp.readSources")(function* (appDirectory: string) {
+/**
+ * Every source file of the app outside `node_modules` and `dist`, by its path from the app root.
+ *
+ * @param appDirectory - The app.
+ * @returns Its scripts, stylesheets and HTML files, in path order.
+ */
+export const readSources = Effect.fn("checkApp.readSources")(function* (appDirectory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const files: SourceFile[] = [];

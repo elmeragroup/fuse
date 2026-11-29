@@ -22,7 +22,7 @@ import type { CheckResult } from "./checks.ts";
 import { runCommand, succeeded } from "./command.ts";
 import { decodeFreeze, freezeDifferences, hashTree, promptDigests, sha256Text } from "./freeze.ts";
 import type { Freeze } from "./freeze.ts";
-import { pinFuse, resolveCanary } from "./fuse-pin.ts";
+import { pinFuse } from "./fuse-pin.ts";
 import { isInside, scrubEnvironment } from "./isolation.ts";
 import { encodeJsonText } from "./json-text.ts";
 import { freezeFixtures, snapshotInputs } from "./pass.ts";
@@ -30,6 +30,7 @@ import { armOrder } from "./plan.ts";
 import type { RunPlan } from "./plan.ts";
 import { renderReport, runRecord } from "./report.ts";
 import type { RunProvenance } from "./report.ts";
+import { loadRubrics } from "./rubric.ts";
 import { ARMS, loadTasks } from "./task.ts";
 import type { Arm, Task } from "./task.ts";
 
@@ -52,11 +53,19 @@ export type EvalOptions = {
    * task, so an extension that runs fewer still pools with the first round.
    */
   readonly freezeTasks: readonly string[] | undefined;
+  /** The exact `@elmeragroup/fuse` version every install of the pass resolves, the agent's included. */
+  readonly fuseVersion: string;
   /**
-   * The exact `@elmeragroup/fuse` version every install of the pass resolves, or `undefined` to pin
-   * what the `canary` tag names when the pass starts. A plan's later passes take the first's.
+   * Whether the installs may take the pinned Fuse version though the machine's minimum release age
+   * holds it back. Only that one version is let through.
    */
-  readonly fuseVersion: string | undefined;
+  readonly fuseReleaseAge: "enforce" | "allow-pinned";
+  /**
+   * An earlier pass's folder whose frozen inputs this pass runs from: its server bundle, catalog,
+   * skills, rubrics, task file and fixtures, and its server commit. `undefined` takes them from the
+   * checkout. The rule's extension runs from its base round's inputs.
+   */
+  readonly inputsFrom: string | undefined;
   readonly model: string;
   /** How many cells run at once, from 1. */
   readonly concurrency: number;
@@ -139,12 +148,27 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     return yield* unstartable("The reruns must be a whole number from 0.");
 
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const checkout = {
-    serverBundle: path.join(repoRoot, "apps/mcp/dist/main.mjs"),
-    catalogFile: path.join(repoRoot, "apps/docs/src/generated/catalog.json"),
-    skillsDirectory: path.join(repoRoot, "apps/mcp/skills"),
-    taskFile: path.join(packageRoot, "tasks.json"),
-  };
+  const frozenInputs = options.inputsFrom === undefined ? undefined : path.join(options.inputsFrom, "inputs");
+  const checkout =
+    frozenInputs === undefined
+      ? {
+          serverBundle: path.join(repoRoot, "apps/mcp/dist/main.mjs"),
+          catalogFile: path.join(repoRoot, "apps/docs/src/generated/catalog.json"),
+          skillsDirectory: path.join(repoRoot, "apps/mcp/skills"),
+          rubricsDirectory: path.join(packageRoot, "rubrics"),
+          taskFile: path.join(packageRoot, "tasks.json"),
+        }
+      : {
+          serverBundle: path.join(frozenInputs, "server/main.mjs"),
+          catalogFile: path.join(frozenInputs, "catalog.json"),
+          skillsDirectory: path.join(frozenInputs, "skills"),
+          rubricsDirectory: path.join(frozenInputs, "rubrics"),
+          taskFile: path.join(frozenInputs, "tasks.json"),
+        };
+  const fixtureSource = (name: string) =>
+    frozenInputs === undefined
+      ? path.join(packageRoot, "fixtures", name)
+      : path.join(frozenInputs, "fixtures", name, "source");
   for (const [file, how] of [
     [checkout.serverBundle, "pnpm --filter mcp build"],
     [checkout.catalogFile, "pnpm exec turbo run generate --filter=docs"],
@@ -178,6 +202,15 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       )
     );
   const checkoutCommit = yield* command("git", ["rev-parse", "--short", "HEAD"]);
+  // The server bundle and the catalog were built from the checkout, or from the commit the pass
+  // whose inputs this one takes recorded.
+  const serverCommit =
+    options.inputsFrom === undefined
+      ? checkoutCommit
+      : (yield* fs.readFileString(path.join(options.inputsFrom, "freeze.json")).pipe(
+          Effect.flatMap(decodeFreeze),
+          Effect.mapError((cause) => unstartable(`${options.inputsFrom ?? ""} has no readable freeze: ${cause.message}`))
+        )).serverCommit;
   const changed = yield* command("git", ["diff", "HEAD", "--name-only"]);
   const claudeVersion = options.agent === "run" ? yield* command("claude", ["--version"]) : "(not run)";
   const startedAt = DateTime.formatIso(yield* DateTime.now);
@@ -210,10 +243,8 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
 
   const forbiddenFolders = [...new Set([repoRoot, repoReal, requested, outDirectory])];
   const scrubbed = scrubEnvironment(process.env, forbiddenFolders);
-  const pinnedFuse =
-    options.fuseVersion ??
-    (yield* resolveCanary(scrubbed).pipe(Effect.mapError((cause) => unstartable(cause.message))));
-  const pin = yield* pinFuse(pinnedFuse, scrubbed).pipe(
+  const pinnedFuse = options.fuseVersion;
+  const pin = yield* pinFuse(pinnedFuse, scrubbed, options.fuseReleaseAge).pipe(
     Effect.mapError((cause) => unstartable(cause.message))
   );
   const environment = pin.env;
@@ -234,9 +265,18 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   yield* Console.log(
     `Resolving ${String(new Set(tasks.map((task) => task.fixture)).size)} fixture(s) in ${outDirectory}`
   );
+  // A paid pass of the plan needs every trap task's rubric, since only the blind reading can pass
+  // its cells. A free pass may run before the rubrics are written.
+  if (options.plan !== undefined && options.agent === "run") {
+    const traps = options.plan.tasks;
+    yield* loadRubrics(
+      snapshot.inputs.rubricsDirectory,
+      tasks.flatMap((task) => (traps.includes(task.id) ? [task.id] : []))
+    ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
+  }
   const frozen = yield* freezeFixtures(
     frozenTasks,
-    path.join(packageRoot, "fixtures"),
+    fixtureSource,
     outDirectory,
     environment,
     lockfilesOf(options.lockfilesFrom, frozenTasks)
@@ -244,7 +284,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
   const freeze: Freeze = {
-    serverCommit: checkoutCommit,
+    serverCommit,
     fuseVersions: frozen.fuseVersions,
     pinnedFuse,
     environment: {

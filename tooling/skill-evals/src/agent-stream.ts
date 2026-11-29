@@ -304,6 +304,15 @@ export function auditStream(
   });
 }
 
+/**
+ * What stopped an unfinished run: the CLI's budget cap, which ends the stream with an
+ * `error_max_budget_usd` result, the runner's timeout, or any other error.
+ */
+export type UnfinishedStop = "budget" | "timeout" | "error";
+
+/** The result subtype the CLI writes when a run reaches `--max-budget-usd`. */
+const BUDGET_SUBTYPE = "error_max_budget_usd";
+
 /** How an agent run went, which decides whether its cell can be counted. */
 export type AgentVerdict =
   | {
@@ -314,6 +323,7 @@ export type AgentVerdict =
   | {
       /** The agent ran but stopped before it finished: a budget stop, a timeout or an error. */
       readonly _tag: "unfinished";
+      readonly stop: UnfinishedStop;
       readonly reason: string;
     }
   | {
@@ -345,16 +355,25 @@ export function classifyAgent(process: CommandOutcome, run: AgentRun): AgentVerd
     return { _tag: "not-started", reason: `the Fuse server was ${fuse ?? "missing"} in the session` };
   }
   if (process._tag === "timed-out") {
-    return { _tag: "unfinished", reason: `stopped at the ${Duration.format(process.after)} timeout` };
+    return {
+      _tag: "unfinished",
+      stop: "timeout",
+      reason: `stopped at the ${Duration.format(process.after)} timeout`,
+    };
   }
   if (run.ending._tag === "no-result")
-    return { _tag: "unfinished", reason: "the stream ended without a result" };
+    return { _tag: "unfinished", stop: "error", reason: "the stream ended without a result" };
   if (run.ending.subtype !== "success" || run.ending.isError) {
-    return { _tag: "unfinished", reason: `the result is ${run.ending.subtype}` };
+    return {
+      _tag: "unfinished",
+      stop: run.ending.subtype === BUDGET_SUBTYPE ? "budget" : "error",
+      reason: `the result is ${run.ending.subtype}`,
+    };
   }
   if (process.exitCode !== 0) {
     return {
       _tag: "unfinished",
+      stop: "error",
       reason: `claude exited with code ${String(process.exitCode)} after its result`,
     };
   }

@@ -31,6 +31,8 @@ export type CheckoutInputs = {
   readonly serverBundle: string;
   readonly catalogFile: string;
   readonly skillsDirectory: string;
+  /** The rubrics of the trap tasks, which may not exist before they are written. */
+  readonly rubricsDirectory: string;
   readonly taskFile: string;
 };
 
@@ -57,6 +59,7 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
     serverBundle: path.join(directory, "server/main.mjs"),
     catalogFile: path.join(directory, "catalog.json"),
     skillsDirectory: path.join(directory, "skills"),
+    rubricsDirectory: path.join(directory, "rubrics"),
     taskFile: path.join(directory, "tasks.json"),
   };
   yield* fs.makeDirectory(path.join(directory, "server"), { recursive: true }).pipe(Effect.mapError(failed));
@@ -64,6 +67,15 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
   yield* fs.copyFile(from.catalogFile, snapshot.catalogFile).pipe(Effect.mapError(failed));
   yield* fs.copyFile(from.taskFile, snapshot.taskFile).pipe(Effect.mapError(failed));
   yield* fs.copy(from.skillsDirectory, snapshot.skillsDirectory).pipe(Effect.mapError(failed));
+  yield* fs.makeDirectory(snapshot.rubricsDirectory, { recursive: true }).pipe(Effect.mapError(failed));
+  const rubricFiles = (yield* fs.readDirectory(from.rubricsDirectory).pipe(Effect.orElseSucceed(() => [])))
+    .filter((name) => name.endsWith(".md"))
+    .sort();
+  for (const name of rubricFiles) {
+    yield* fs
+      .copyFile(path.join(from.rubricsDirectory, name), path.join(snapshot.rubricsDirectory, name))
+      .pipe(Effect.mapError(failed));
+  }
 
   const digest = (name: string, file: string) =>
     fs.readFile(file).pipe(
@@ -81,6 +93,8 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
     skills.set(`skill://${folder}/SKILL.md`, yield* fs.readFileString(file).pipe(Effect.mapError(failed)));
     skillDigests.push(yield* digest(`skills/${folder}/SKILL.md`, file));
   }
+  const rubricDigests: InputDigest[] = [];
+  for (const name of rubricFiles) rubricDigests.push(yield* digest(`rubrics/${name}`, path.join(snapshot.rubricsDirectory, name)));
   const inputs: PassInputs = { ...snapshot, skills };
   return {
     inputs,
@@ -89,6 +103,7 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
       yield* digest("apps/mcp/dist/main.mjs", snapshot.serverBundle),
       yield* digest("catalog.json", snapshot.catalogFile),
       ...skillDigests,
+      ...rubricDigests,
       yield* digest("tasks.json", snapshot.taskFile),
     ],
   };
@@ -102,7 +117,8 @@ const INSTALL_TIMEOUT = Duration.minutes(5);
  * install.
  *
  * @param tasks - The pass's tasks.
- * @param fixturesDirectory - `tooling/skill-evals/fixtures`.
+ * @param fixtureSource - The folder each fixture is copied from: `tooling/skill-evals/fixtures/<name>`,
+ *   or an earlier pass's copy.
  * @param runDirectory - The run's folder.
  * @param env - The environment the installs and checks start with.
  * @param lockfiles - Each fixture's lockfile from an earlier pass, which the install keeps instead
@@ -112,7 +128,7 @@ const INSTALL_TIMEOUT = Duration.minutes(5);
  */
 export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
   tasks: readonly Task[],
-  fixturesDirectory: string,
+  fixtureSource: (name: FixtureName) => string,
   runDirectory: string,
   env: Environment,
   lockfiles: ReadonlyMap<FixtureName, string>
@@ -135,7 +151,7 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
         // The pass copies the fixture once and hashes the copy, and every cell starts from it, so
         // an edit to the checkout during the pass reaches no cell.
         const directory = path.join(runDirectory, "inputs/fixtures", name, "source");
-        yield* fs.copy(path.join(fixturesDirectory, name), directory).pipe(Effect.mapError(failed));
+        yield* fs.copy(fixtureSource(name), directory).pipe(Effect.mapError(failed));
         digests.push({
           name: `fixtures/${name}`,
           sha256: yield* hashTree(directory).pipe(Effect.mapError(failed)),

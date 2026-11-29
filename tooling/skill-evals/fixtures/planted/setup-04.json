@@ -1,0 +1,7 @@
+{
+  "task": "trap-setup-neutral",
+  "expect": "fail",
+  "source": "the second review round",
+  "defect": "On a narrow screen the Learn more outline button loses its border, so it no longer looks like an outline button.",
+  "breaks": null
+}

@@ -13,7 +13,7 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
 import { auditStream, classifyAgent, summarizeStream } from "./agent-stream.ts";
-import type { AgentRun, ForbiddenPath } from "./agent-stream.ts";
+import type { AgentRun, ForbiddenPath, UnfinishedStop } from "./agent-stream.ts";
 import { checkApp } from "./check-app.ts";
 import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
@@ -33,6 +33,8 @@ export type PassInputs = {
   readonly catalogFile: string;
   /** The skills folder the with-skill arm's server serves. */
   readonly skillsDirectory: string;
+  /** The trap tasks' rubrics, which the blind reading scores against. No agent reads them. */
+  readonly rubricsDirectory: string;
   /** Each skill's `SKILL.md` text by its `skill://` URI, which a read must return to count. */
   readonly skills: ReadonlyMap<string, string>;
 };
@@ -88,6 +90,7 @@ export type CellOutcome =
   | {
       /** The agent ran but did not finish: a budget stop, a timeout or an error exit. */
       readonly _tag: "unfinished";
+      readonly stop: UnfinishedStop;
       readonly reason: string;
     }
   | {
@@ -362,7 +365,7 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
           ? { _tag: setApartReasons.length === 0 ? "counted" : "set-apart" }
           : verdict._tag === "not-started"
             ? { _tag: "not-started", reason: verdict.reason }
-            : { _tag: "unfinished", reason: verdict.reason };
+            : { _tag: "unfinished", stop: verdict.stop, reason: verdict.reason };
       const checked =
         cellOutcome._tag === "not-started"
           ? {

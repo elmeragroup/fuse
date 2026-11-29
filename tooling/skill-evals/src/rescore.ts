@@ -16,7 +16,6 @@ import * as Schema from "effect/Schema";
 
 import { TEMPORARY_PREFIX } from "./cell.ts";
 import { checkApp } from "./check-app.ts";
-import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
 import { Freeze, hashTree, sha256Text } from "./freeze.ts";
 import { pinFuse } from "./fuse-pin.ts";
@@ -88,8 +87,32 @@ function appFolder(pass: string, cell: RescoredCell, path: Path.Path): string {
   );
 }
 
-const tally = (checks: readonly CheckResult[] | RescoredCell["checks"]) =>
-  `${String(checks.filter((check) => check.passed).length)}/${String(checks.length)}`;
+/** One check whose result differs between two scorings of a cell, by its id. */
+type CheckChange = { readonly id: string; readonly before: string; readonly after: string };
+
+const resultOf = (checks: ReadonlyArray<{ readonly id: string; readonly passed: boolean }>, id: string) => {
+  const found = checks.find((check) => check.id === id);
+  return found === undefined ? "absent" : found.passed ? "pass" : "fail";
+};
+
+/**
+ * The checks whose result differs between two scorings of one cell, compared by id, so two checks
+ * that swap results, or a check added or dropped, show though the passing count is the same.
+ *
+ * @param before - The checks the pass recorded.
+ * @param after - The checks the rescore ran.
+ * @returns Each check that differs, in the order the ids first appear.
+ */
+export function changedChecks(
+  before: ReadonlyArray<{ readonly id: string; readonly passed: boolean }>,
+  after: ReadonlyArray<{ readonly id: string; readonly passed: boolean }>
+): readonly CheckChange[] {
+  const ids = [...new Set([...before, ...after].map((check) => check.id))];
+  return ids.flatMap((id) => {
+    const change = { id, before: resultOf(before, id), after: resultOf(after, id) };
+    return change.before === change.after ? [] : [change];
+  });
+}
 
 /**
  * Rescores a pass with the checks in this checkout.
@@ -116,7 +139,9 @@ export const rescorePass = Effect.fn("rescorePass")(
     const checksHash = yield* hashTree(path.join(packageRoot, "src")).pipe(Effect.mapError(refused));
     const pin = yield* pinFuse(
       pass.freeze.pinnedFuse,
-      scrubEnvironment(process.env, [repoRoot, passDirectory])
+      scrubEnvironment(process.env, [repoRoot, passDirectory]),
+      // The pass installed this version, so a rescore takes it whatever its age.
+      "allow-pinned"
     ).pipe(Effect.mapError(refused));
     yield* Console.log(
       `Rescoring ${String(pass.cells.length)} cell(s) of ${passDirectory} with Fuse ${pass.freeze.pinnedFuse}`
@@ -183,11 +208,12 @@ export const rescorePass = Effect.fn("rescorePass")(
     const record = { ...pass, freeze: { ...pass.freeze, hashes }, rescoredFrom: passDirectory, cells };
     const changed = cells.flatMap((cell, index) => {
       const before = pass.cells[index];
-      return before === undefined || tally(before.checks) === tally(cell.checks)
+      return before === undefined
         ? []
-        : [
-            `| ${cell.task} | ${cell.arm} | ${String(cell.repeat)} | ${String(cell.attempt)} | ${tally(before.checks)} | ${tally(cell.checks)} |`,
-          ];
+        : changedChecks(before.checks, cell.checks).map(
+            (change) =>
+              `| ${cell.task} | ${cell.arm} | ${String(cell.repeat)} | ${String(cell.attempt)} | ${change.id} | ${change.before} | ${change.after} |`
+          );
     });
     const report = [
       `# Rescore of ${passDirectory}`,
@@ -195,11 +221,15 @@ export const rescorePass = Effect.fn("rescorePass")(
       `- The checks' hash: \`${checksHash}\`, \`tasks.json\` \`${sha256Text(taskText)}\``,
       `- ${String(cells.filter((cell) => cell.scoring._tag === "unscored" && cell.outcome._tag !== "not-started").length)} cell(s) stayed unscored.`,
       "",
-      "Cells whose passing checks changed:",
+      "Checks whose result changed:",
       "",
       ...(changed.length === 0
         ? ["None."]
-        : ["| Task | Arm | Repeat | Attempt | Before | After |", "|---|---|---|---|---|---|", ...changed]),
+        : [
+            "| Task | Arm | Repeat | Attempt | Check | Before | After |",
+            "|---|---|---|---|---|---|---|",
+            ...changed,
+          ]),
       "",
     ].join("\n");
     yield* fs.makeDirectory(path.join(out, "inputs"), { recursive: true });

@@ -1,7 +1,9 @@
 /**
- * The paid run as `plan.json` fixes it: one pass per model, then, for a skill that wins by 1 or 2
- * out of 10, the rule's one extension, every pass checked against one freeze, and the rule's verdict
- * over all of them. Pooling also works on passes run apart, as long as they pool.
+ * The paid run as `plan.json` fixes it, in the steps the blind reading needs: `--plan` runs the
+ * base round, one pass per model, and checks that the passes pool; the reading then decides which
+ * skills need the rule's one extension, and `--extend` runs only those cells, from the base round's
+ * frozen inputs. Every command that pools passes, the plan, the extension, packaging and the score
+ * import, checks them with one validator, `poolPasses`.
  */
 
 import * as Console from "effect/Console";
@@ -12,151 +14,27 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { tmpdir } from "node:os";
 
-import { Freeze, freezeDifferences, renderFreeze } from "./freeze.ts";
-import { pinFuse, resolveCanary } from "./fuse-pin.ts";
+import { Freeze, freezeDifferences } from "./freeze.ts";
+import { pinFuse } from "./fuse-pin.ts";
 import { scrubEnvironment } from "./isolation.ts";
 import { loadPlan, plannedTasks, RunPlan } from "./plan.ts";
 import { preflight } from "./preflight.ts";
 import { EvalsUnstartable, runEvals } from "./run-evals.ts";
 import type { EvalOptions } from "./run-evals.ts";
 import { loadTasks } from "./task.ts";
-import { decideVerdict, extensionTasks, poolingProblems, renderVerdict } from "./verdict.ts";
-import type { PassCells, Verdict } from "./verdict.ts";
+import type { Task } from "./task.ts";
+import { poolingProblems } from "./verdict.ts";
 
 /** What the command line sets for a planned run; the plan sets the rest. */
-export type PlanOptions = Pick<EvalOptions, "concurrency" | "maxBudgetUsd" | "timeoutMinutes" | "agent"> & {
+export type PlanOptions = Pick<
+  EvalOptions,
+  "concurrency" | "maxBudgetUsd" | "timeoutMinutes" | "agent" | "fuseVersion" | "fuseReleaseAge"
+> & {
   /** The plan's folder, which must not exist yet: it holds one pass folder per model and round. */
   readonly out: string | undefined;
   /** A freeze recorded before, such as by a `--skip-agent` pass, or `undefined` for the plan's own. */
   readonly freezeFile: string | undefined;
 };
-
-/** The verdict was written, and a skill still has a status instead of a verdict. */
-export class VerdictOpen extends Schema.TaggedError<VerdictOpen>()("VerdictOpen", {
-  message: Schema.String,
-}) {}
-
-/** What one pass gives the plan's verdict: its model, how it ran, its cells and its freeze. */
-type PooledPass = PassCells & { readonly freeze: Freeze };
-
-/**
- * The verdict file: the verdict, the Fuse versions the cells installed and the freeze the passes
- * share.
- */
-function verdictText(verdict: Verdict, passes: readonly PooledPass[]): string {
-  const versions = [
-    ...new Set(
-      passes.flatMap((pass) =>
-        pass.cells.flatMap((cell) => (cell.fuseVersion === undefined ? [] : [cell.fuseVersion]))
-      )
-    ),
-  ].sort();
-  return [
-    "# Fuse skill evals: verdict",
-    "",
-    ...renderVerdict(verdict),
-    "",
-    `\`@elmeragroup/fuse\` the cells installed: ${versions.map((version) => `\`${version}\``).join(", ") || "none"}.`,
-    "",
-    ...(passes[0] === undefined ? [] : renderFreeze(passes[0].freeze)),
-    "",
-  ].join("\n");
-}
-
-const openSkills = (verdict: Verdict) =>
-  verdict.skills.flatMap((skill) =>
-    skill.outcome._tag === "open" ? [`${skill.skill} ${skill.outcome.status}: ${skill.outcome.reason}`] : []
-  );
-
-/**
- * Runs every pass the plan names, one model after the other, then the extension the verdict asks
- * for, and writes the verdict over them.
- *
- * @param options - The command line's settings.
- * @param repoRoot - The checkout.
- * @returns The plan's folder, or `VerdictOpen` once the verdict is written while a skill has none.
- */
-export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, repoRoot: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const unstartable = (cause: { readonly message: string }) =>
-    new EvalsUnstartable({ message: cause.message });
-  const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
-  const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
-  const startedAt = DateTime.formatIso(yield* DateTime.now).replace(/[:.]/gu, "-");
-  const out = path.resolve(options.out ?? path.join(tmpdir(), "fuse-skill-evals", `plan-${startedAt}`));
-  if (yield* fs.exists(out).pipe(Effect.orElseSucceed(() => false))) {
-    return yield* new EvalsUnstartable({ message: `${out} already exists. Each plan writes a new folder.` });
-  }
-  const freezeFile = options.freezeFile ?? path.join(out, "freeze.json");
-  const everyTask = plannedTasks(plan);
-  // One version for the preflight and every pass: the canary the tag names now.
-  const scrubbed = scrubEnvironment(process.env, [repoRoot]);
-  const fuseVersion = yield* resolveCanary(scrubbed).pipe(Effect.mapError(unstartable));
-  yield* Effect.scoped(
-    pinFuse(fuseVersion, scrubbed).pipe(
-      Effect.flatMap((pin) =>
-        preflight(
-          packageRoot,
-          tasks.filter((task) => plan.tasks.includes(task.id)),
-          pin.env
-        )
-      )
-    )
-  ).pipe(Effect.mapError(unstartable));
-  const passes: PooledPass[] = [];
-  // Every later pass installs the fixtures from the first pass's lockfiles.
-  let firstPass: string | undefined;
-  const round = Effect.fn("runPlan.round")(function* (
-    taskIds: readonly string[],
-    kind: "base" | "extension"
-  ) {
-    for (const model of plan.models) {
-      yield* Console.log(`\n${kind === "base" ? "Pass" : "Extension"} for ${model}`);
-      const pass = yield* runEvals(
-        {
-          ...options,
-          tasks: taskIds,
-          arms: "both",
-          repeat: kind === "base" ? plan.repeats : plan.extensionRepeats,
-          firstRepeat: kind === "base" ? 1 : plan.repeats + 1,
-          round: kind,
-          freezeTasks: everyTask,
-          model,
-          out: path.join(out, kind === "base" ? model : `${model}-extension`),
-          armOrderSeed: plan.armOrderSeed,
-          reruns: plan.reruns,
-          freezeFile,
-          plan,
-          lockfilesFrom: firstPass,
-          fuseVersion,
-        },
-        repoRoot
-      );
-      passes.push({ model, execution: pass.execution, cells: pass.cells, freeze: pass.freeze });
-      firstPass ??= pass.outDirectory;
-    }
-  });
-  yield* round(everyTask, "base");
-  let verdict = decideVerdict(plan, tasks, passes);
-  const extension = extensionTasks(verdict);
-  if (extension.length > 0) {
-    yield* Console.log(`\nThe rule extends ${extension.join(", ")} once.`);
-    yield* round(extension, "extension");
-    verdict = decideVerdict(plan, tasks, passes);
-  }
-  const file = path.join(out, "verdict.md");
-  yield* fs
-    .writeFileString(file, verdictText(verdict, passes))
-    .pipe(Effect.mapError((cause) => unstartable({ message: `Writing ${file} failed: ${cause.message}` })));
-  yield* Console.log(`\nVerdict: ${file}`);
-  const open = openSkills(verdict);
-  if (open.length > 0) {
-    return yield* new VerdictOpen({ message: `${file} holds no verdict for:\n- ${open.join("\n- ")}` });
-  }
-  return out;
-});
 
 const CellRecord = Schema.Struct({
   task: Schema.String,
@@ -165,22 +43,26 @@ const CellRecord = Schema.Struct({
   attempt: Schema.Int,
   outcome: Schema.Struct({
     _tag: Schema.Literals(["not-started", "unfinished", "set-apart", "counted"]),
+    stop: Schema.optional(Schema.Literals(["budget", "timeout", "error"])),
   }),
-  scoring: Schema.Struct({ _tag: Schema.Literals(["scored", "unscored"]) }),
-  checks: Schema.Array(Schema.Struct({ passed: Schema.Boolean })),
+  scoring: Schema.Struct({ _tag: Schema.Literals(["scored", "unscored"]), reason: Schema.optional(Schema.String) }),
+  checks: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, passed: Schema.Boolean, detail: Schema.String })),
   fuseVersion: Schema.optional(Schema.String),
   agent: Schema.optional(
     Schema.Struct({
       run: Schema.Struct({
         model: Schema.optional(Schema.String),
         ending: Schema.Union([
-          Schema.TaggedStruct("result", { turns: Schema.Int }),
+          Schema.TaggedStruct("result", { turns: Schema.Int, finalMessage: Schema.String }),
           Schema.TaggedStruct("no-result", {}),
         ]),
       }),
     })
   ),
 });
+
+/** A cell as pooling, packaging and the import read it back from a pass's `results.json`. */
+export type CellRecord = typeof CellRecord.Type;
 
 /** What pooling reads back from a pass's `results.json`. */
 const PassRecord = Schema.Struct({
@@ -197,14 +79,14 @@ const PassRecord = Schema.Struct({
   cells: Schema.Array(CellRecord),
 });
 
-/** A pass's results, read back and checked. */
-type ReadPass = { readonly directory: string; readonly record: typeof PassRecord.Type };
+/** A pass's results, read back and checked, with its folder resolved. */
+export type ReadPass = { readonly directory: string; readonly record: typeof PassRecord.Type };
 
 /**
  * Reads the passes in these folders back. A folder named twice is refused, links resolved.
  *
  * @param directories - The passes' folders.
- * @returns Each pass's record.
+ * @returns Each pass's record, with its folder's real path.
  */
 export const readPasses = Effect.fn("readPasses")(function* (directories: readonly string[]) {
   const fs = yield* FileSystem.FileSystem;
@@ -219,86 +101,230 @@ export const readPasses = Effect.fn("readPasses")(function* (directories: readon
     const earlier = seen.get(real);
     if (earlier !== undefined) return yield* refused(`${directory} and ${earlier} are one pass.`);
     seen.set(real, directory);
-    const record = yield* fs.readFileString(path.join(directory, "results.json")).pipe(
+    const record = yield* fs.readFileString(path.join(real, "results.json")).pipe(
       Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(PassRecord))),
       Effect.mapError((cause) => refused(`${directory} holds no readable pass: ${cause.message}`))
     );
-    passes.push({ directory, record });
+    passes.push({ directory: real, record });
   }
   return passes;
 });
 
+/** Passes that pool for a plan, with the plan and the tasks they ran. */
+export type Pool = {
+  readonly plan: RunPlan;
+  readonly tasks: readonly Task[];
+  readonly passes: readonly ReadPass[];
+};
+
 /**
- * Pools passes that were run apart and prints the verdict over them. Every pass must carry the
- * plan and a freeze equal to the first pass's, and together they must pool for the plan: one
- * first round per planned model, at most one extension each, run one way.
+ * The one validator every command that pools passes uses. Every pass must carry the plan and a
+ * freeze equal to the first pass's, and together they must pool for the plan: one base round per
+ * model, each task at most once in the extension, run one way, every cell on the pinned Fuse.
  *
- * @param directories - The passes' folders, each with its `results.json` and `inputs/tasks.json`.
- * @returns The verdict's markdown, also printed, or `VerdictOpen` once printed while a skill has
- *   none.
+ * @param passes - The passes, read back.
+ * @returns The plan, the first pass's tasks and the passes, or `EvalsUnstartable` naming every
+ *   reason they do not pool.
  */
-export const poolPasses = Effect.fn("poolPasses")(function* (directories: readonly string[]) {
+export const poolPasses = Effect.fn("poolPasses")(function* (passes: readonly ReadPass[]) {
   const path = yield* Path.Path;
   const refused = (message: string) => new EvalsUnstartable({ message });
-  const records = yield* readPasses(directories);
-  const [first, ...others] = records;
+  const [first, ...others] = passes;
   if (first === undefined) return yield* refused("Name at least one pass folder.");
   const plan = first.record.plan;
   if (plan === undefined) return yield* refused(`${first.directory} was not run from the plan.`);
-  for (const other of others) {
-    const differences = freezeDifferences(first.record.freeze, other.record.freeze);
-    if (differences.length > 0) {
-      return yield* refused(
-        `${other.directory} does not pool with ${first.directory}:\n- ${differences.join("\n- ")}`
-      );
-    }
-  }
-  const passes: readonly PooledPass[] = records.map(({ record }) => ({
-    model: record.model,
-    execution: record.execution,
-    cells: record.cells,
-    freeze: record.freeze,
-  }));
-  const problems = poolingProblems(plan, passes);
-  if (problems.length > 0)
-    return yield* refused(`These passes do not pool for the plan:\n- ${problems.join("\n- ")}`);
+  const problems = [
+    ...others.flatMap((other) =>
+      freezeDifferences(first.record.freeze, other.record.freeze).map(
+        (difference) => `${other.directory} differs from ${first.directory}: ${difference}`
+      )
+    ),
+    ...poolingProblems(
+      plan,
+      passes.map(({ record }) => record)
+    ),
+  ];
+  if (problems.length > 0) return yield* refused(`These passes do not pool for the plan:\n- ${problems.join("\n- ")}`);
   const tasks = yield* loadTasks(path.join(first.directory, "inputs/tasks.json")).pipe(
     Effect.mapError((cause) => refused(cause.message))
   );
-  const verdict = decideVerdict(plan, tasks, passes);
-  const text = verdictText(verdict, passes);
-  yield* Console.log(text);
-  const open = openSkills(verdict);
-  if (open.length > 0) return yield* new VerdictOpen({ message: `No verdict for:\n- ${open.join("\n- ")}` });
-  return text;
+  return { plan, tasks, passes } satisfies Pool;
+});
+
+/** The plan's trap tasks, which the preflight and packaging read. */
+const trapTasks = (plan: RunPlan, tasks: readonly Task[]) => tasks.filter((task) => plan.tasks.includes(task.id));
+
+/**
+ * Runs the plan's base round: the preflight, then every trap and control task, both arms, on each
+ * model in turn, with the arm order balanced within each block of five pairs and a contaminated cell
+ * rerun. It ends once the passes pool. No verdict follows from scripts alone, so the next step is
+ * the blind reading.
+ *
+ * @param options - The command line's settings.
+ * @param repoRoot - The checkout.
+ * @returns The plan's folder.
+ */
+export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, repoRoot: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const packageRoot = path.join(repoRoot, "tooling/skill-evals");
+  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+  const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
+  const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
+  const startedAt = DateTime.formatIso(yield* DateTime.now).replace(/[:.]/gu, "-");
+  const out = path.resolve(options.out ?? path.join(tmpdir(), "fuse-skill-evals", `plan-${startedAt}`));
+  if (yield* fs.exists(out).pipe(Effect.orElseSucceed(() => false))) {
+    return yield* new EvalsUnstartable({ message: `${out} already exists. Each plan writes a new folder.` });
+  }
+  const freezeFile = options.freezeFile ?? path.join(out, "freeze.json");
+  yield* runPreflight(packageRoot, trapTasks(plan, tasks), options, repoRoot);
+  const directories: string[] = [];
+  for (const model of plan.models) {
+    yield* Console.log(`\nBase round for ${model}`);
+    const pass = yield* runEvals(
+      {
+        ...options,
+        tasks: plannedTasks(plan),
+        arms: "both",
+        repeat: plan.repeats,
+        firstRepeat: 1,
+        round: "base",
+        freezeTasks: plannedTasks(plan),
+        model,
+        out: path.join(out, model),
+        armOrderSeed: plan.armOrderSeed,
+        reruns: plan.reruns,
+        freezeFile,
+        plan,
+        // Every later pass installs the fixtures from the first pass's lockfiles.
+        lockfilesFrom: directories[0],
+        inputsFrom: undefined,
+      },
+      repoRoot
+    );
+    directories.push(pass.outDirectory);
+  }
+  yield* poolPasses(yield* readPasses(directories));
+  yield* Console.log(
+    `\nThe base round pools. Package it for the blind reading:\n  pnpm skill-evals ${directories.map((directory) => `--package ${directory}`).join(" ")} --out <dir>`
+  );
+  return out;
+});
+
+/** The plan's preflight with the run's pin: the pin holds, and the planted apps build and pass. */
+const runPreflight = Effect.fn("runPlan.preflight")(function* (
+  packageRoot: string,
+  traps: readonly Task[],
+  options: Pick<PlanOptions, "fuseVersion" | "fuseReleaseAge">,
+  repoRoot: string
+) {
+  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
+  const scrubbed = scrubEnvironment(process.env, [repoRoot]);
+  return yield* Effect.scoped(
+    pinFuse(options.fuseVersion, scrubbed, options.fuseReleaseAge).pipe(
+      Effect.flatMap((pin) => preflight(packageRoot, traps, options.fuseVersion, pin.env))
+    )
+  ).pipe(Effect.mapError(unstartable));
 });
 
 /**
- * The plan's preflight on its own: every correct answer of the plan's trap tasks, against the Fuse
- * version the canary tag names now.
+ * The plan's preflight on its own, which costs nothing.
  *
+ * @param options - The pinned version and the release-age setting.
  * @param repoRoot - The checkout.
- * @returns The number of answers checked.
+ * @returns Each planted app's checks.
  */
-export const preflightCommand = Effect.fn("preflightCommand")(function* (repoRoot: string) {
+export const preflightCommand = Effect.fn("preflightCommand")(function* (
+  options: Pick<PlanOptions, "fuseVersion" | "fuseReleaseAge">,
+  repoRoot: string
+) {
   const path = yield* Path.Path;
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const unstartable = (cause: { readonly message: string }) =>
-    new EvalsUnstartable({ message: cause.message });
+  const unstartable = (cause: { readonly message: string }) => new EvalsUnstartable({ message: cause.message });
   const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
   const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
-  const scrubbed = scrubEnvironment(process.env, [repoRoot]);
-  const version = yield* resolveCanary(scrubbed).pipe(Effect.mapError(unstartable));
-  yield* Console.log(`Pinning @elmeragroup/fuse ${version}`);
-  return yield* Effect.scoped(
-    pinFuse(version, scrubbed).pipe(
-      Effect.flatMap((pin) =>
-        preflight(
-          packageRoot,
-          tasks.filter((task) => plan.tasks.includes(task.id)),
-          pin.env
-        )
-      )
-    )
-  ).pipe(Effect.mapError(unstartable));
+  return yield* runPreflight(packageRoot, trapTasks(plan, tasks), options, repoRoot);
+});
+
+/**
+ * Runs the rule's one extension for these trap tasks: on each model, the tasks no extension pass of
+ * the plan has run yet, from the base round's frozen inputs and settings, so nothing of the base
+ * round is run or paid for again. A task the extension already ran on a model is skipped there.
+ *
+ * @param planDirectory - The plan's folder, which holds its base passes and any extension passes.
+ * @param taskIds - The trap tasks the verdict asks to extend.
+ * @param concurrency - How many pairs run at once.
+ * @param repoRoot - The checkout, whose checks must still match the freeze.
+ * @returns The new extension passes' folders.
+ */
+export const extendPlan = Effect.fn("extendPlan")(function* (
+  planDirectory: string,
+  taskIds: readonly string[],
+  concurrency: number,
+  repoRoot: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const refused = (message: string) => new EvalsUnstartable({ message });
+  const entries = yield* fs.readDirectory(planDirectory).pipe(Effect.mapError((cause) => refused(cause.message)));
+  const folders: string[] = [];
+  for (const entry of entries.sort()) {
+    const folder = path.join(planDirectory, entry);
+    if (yield* fs.exists(path.join(folder, "results.json")).pipe(Effect.orElseSucceed(() => false))) folders.push(folder);
+  }
+  const pool = yield* poolPasses(yield* readPasses(folders));
+  const unknown = taskIds.filter((id) => !pool.plan.tasks.includes(id));
+  if (taskIds.length === 0 || unknown.length > 0)
+    return yield* refused(
+      `Name the trap tasks to extend with --task. ${unknown.length > 0 ? `${unknown.join(", ")} are no trap tasks of the plan. ` : ""}Trap tasks: ${pool.plan.tasks.join(", ")}.`
+    );
+  const created: string[] = [];
+  for (const model of pool.plan.models) {
+    const base = pool.passes.find((pass) => pass.record.model === model && pass.record.execution.round === "base");
+    if (base === undefined) return yield* refused(`${planDirectory} has no base round for ${model}.`);
+    const extended = new Set(
+      pool.passes
+        .filter((pass) => pass.record.model === model && pass.record.execution.round === "extension")
+        .flatMap((pass) => pass.record.cells.map((cell) => cell.task))
+    );
+    const missing = taskIds.filter((id) => !extended.has(id));
+    if (missing.length === 0) {
+      yield* Console.log(`The extension already ran ${taskIds.join(", ")} on ${model}.`);
+      continue;
+    }
+    let index = 1;
+    while (yield* fs.exists(path.join(planDirectory, `${model}-extension-${String(index)}`)).pipe(Effect.orElseSucceed(() => false)))
+      index += 1;
+    const { freeze, execution } = base.record;
+    yield* Console.log(`\nExtension of ${missing.join(", ")} for ${model}`);
+    const pass = yield* runEvals(
+      {
+        tasks: missing,
+        arms: "both",
+        repeat: pool.plan.extensionRepeats,
+        firstRepeat: pool.plan.repeats + 1,
+        round: "extension",
+        freezeTasks: plannedTasks(pool.plan),
+        fuseVersion: freeze.pinnedFuse,
+        // The base round's installs took this version, so the extension takes it whatever its age.
+        fuseReleaseAge: "allow-pinned",
+        model,
+        concurrency,
+        maxBudgetUsd: freeze.environment.maxBudgetUsd,
+        timeoutMinutes: freeze.environment.timeoutMinutes,
+        out: path.join(planDirectory, `${model}-extension-${String(index)}`),
+        agent: execution.mode === "paid" ? "run" : "skip",
+        armOrderSeed: pool.plan.armOrderSeed,
+        reruns: pool.plan.reruns,
+        freezeFile: path.join(planDirectory, "freeze.json"),
+        plan: pool.plan,
+        lockfilesFrom: base.directory,
+        inputsFrom: base.directory,
+      },
+      repoRoot
+    );
+    created.push(pass.outDirectory);
+  }
+  yield* poolPasses(yield* readPasses([...folders, ...created]));
+  return created;
 });

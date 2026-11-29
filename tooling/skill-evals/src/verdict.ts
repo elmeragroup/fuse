@@ -71,14 +71,31 @@ export type PassCells = {
   readonly cells: readonly VerdictCell[];
 };
 
+/**
+ * What the blind reading says of one trap cell's app: every rubric rule passed by majority, one
+ * failed, or the reading holds no score for it.
+ */
+export type ReadingResult = "pass" | "fail" | "unread";
+
+/**
+ * The blind reading's result for a trap cell's last attempt, by the model its pass ran. A control
+ * cell needs no reading: it gives the turn cost only.
+ */
+export type Reading = (model: string, cell: VerdictCell) => ReadingResult;
+
+/** The reading before any score is imported: every trap cell is unread, so no trap task decides. */
+export const NO_READING: Reading = () => "unread";
+
 /** How one arm of one trap task did over the pooled passes. */
 export type ArmTally = {
-  /** Finished runs whose every check passed. */
+  /** Finished runs whose every script check passed and whose every rubric rule passed by majority. */
   readonly passed: number;
   /** Runs the plan asks for. */
   readonly planned: number;
-  /** Runs that are finished, the reruns not counted twice. */
+  /** Runs that are finished, the reruns not counted twice, and read when the reading can decide them. */
   readonly finished: number;
+  /** Finished runs the reading has not scored, though only it can decide them. */
+  readonly unread: number;
 };
 
 /** One trap task's result. */
@@ -141,12 +158,21 @@ export function poolingProblems(plan: RunPlan, passes: readonly PassCells[]): re
   const seen = new Set<string>();
   for (const pass of passes) {
     if (!plan.models.includes(pass.model)) problems.push(`${pass.model} is not one of the plan's models`);
-    const round = `${pass.model} ${pass.execution.round}`;
-    if (seen.has(round)) problems.push(`two passes are the ${pass.execution.round} round of ${pass.model}`);
-    seen.add(round);
+    const tasks = new Set(pass.cells.map((cell) => cell.task));
+    if (pass.execution.round === "base") {
+      const round = `${pass.model}\nbase`;
+      if (seen.has(round)) problems.push(`two passes are the base round of ${pass.model}`);
+      seen.add(round);
+    }
+    // The extension may run in several passes, one per skill that needs it, but each task once.
+    for (const task of pass.execution.round === "extension" ? tasks : []) {
+      const key = `${pass.model}\nextension\n${task}`;
+      if (seen.has(key)) problems.push(`two passes run ${task} in the extension of ${pass.model}`);
+      seen.add(key);
+    }
   }
   for (const pass of passes.filter((entry) => entry.execution.round === "extension")) {
-    if (!seen.has(`${pass.model} base`)) problems.push(`${pass.model} has an extension and no first round`);
+    if (!seen.has(`${pass.model}\nbase`)) problems.push(`${pass.model} has an extension and no base round`);
   }
   const [first, ...others] = passes;
   for (const other of others) {
@@ -188,37 +214,52 @@ export function poolingProblems(plan: RunPlan, passes: readonly PassCells[]): re
 
 /** Each planned model's cells, the extension's with its first round's. */
 function cellsByModel(plan: RunPlan, passes: readonly PassCells[]) {
-  return plan.models.map((model) =>
-    cellStates(
+  return plan.models.map((model) => ({
+    model,
+    states: cellStates(
       passes.filter((pass) => pass.model === model).flatMap((pass) => pass.cells),
       plan.reruns
-    )
-  );
+    ),
+  }));
 }
 
-function tally(states: ReturnType<typeof cellsByModel>, task: string, arm: Arm, repeats: number): ArmTally {
+type ModelStates = ReturnType<typeof cellsByModel>;
+
+/** How the pooled passes and the reading count each trap task's runs. */
+type Counting = { readonly states: ModelStates; readonly reading: Reading; readonly traps: ReadonlySet<string> };
+
+function tally(counting: Counting, task: string, arm: Arm, repeats: number): ArmTally {
   let passed = 0;
   let finished = 0;
-  for (const model of states) {
+  let unread = 0;
+  for (const { model, states } of counting.states) {
     for (let repeat = 1; repeat <= repeats; repeat += 1) {
-      const state = model.get(cellKey({ task, arm, repeat }));
+      const state = states.get(cellKey({ task, arm, repeat }));
       if (state?._tag !== "finished") continue;
+      // A run whose scripts failed, or that did not count, fails without a reading. One that the
+      // scripts pass needs the reading on a trap task.
+      if (!state.passed || !counting.traps.has(task)) {
+        finished += 1;
+        if (state.passed) passed += 1;
+        continue;
+      }
+      const read = counting.reading(model, state.last);
+      if (read === "unread") {
+        unread += 1;
+        continue;
+      }
       finished += 1;
-      if (state.passed) passed += 1;
+      if (read === "pass") passed += 1;
     }
   }
-  return { passed, planned: repeats * states.length, finished };
+  return { passed, planned: repeats * counting.states.length, finished, unread };
 }
 
-function trapResults(
-  states: ReturnType<typeof cellsByModel>,
-  traps: readonly string[],
-  repeats: number
-): readonly TrapResult[] {
+function trapResults(counting: Counting, traps: readonly string[], repeats: number): readonly TrapResult[] {
   return traps.map((task) => {
     const arms = {
-      "with-skill": tally(states, task, "with-skill", repeats),
-      baseline: tally(states, task, "baseline", repeats),
+      "with-skill": tally(counting, task, "with-skill", repeats),
+      baseline: tally(counting, task, "baseline", repeats),
     };
     return { task, arms, margin: arms["with-skill"].passed - arms.baseline.passed };
   });
@@ -238,7 +279,9 @@ function unfinished(traps: readonly TrapResult[]): string {
         const counts = trap.arms[arm];
         return counts.finished === counts.planned
           ? []
-          : [`${trap.task} ${arm} has ${String(counts.finished)} of ${String(counts.planned)} runs finished`];
+          : [
+              `${trap.task} ${arm} has ${String(counts.finished)} of ${String(counts.planned)} runs finished${counts.unread === 0 ? "" : `, ${String(counts.unread)} waiting for the blind reading`}`,
+            ];
       })
     )
     .join("; ");
@@ -261,12 +304,12 @@ function band(margin: number, runs: number): Band {
 const out = (margin: number, runs: number) =>
   `${margin > 0 ? "+" : ""}${String(margin)} out of ${String(runs)} runs per arm`;
 
-function controlTurns(states: ReturnType<typeof cellsByModel>, skill: SkillName, task: string): ControlTurns {
+function controlTurns(states: ModelStates, skill: SkillName, task: string): ControlTurns {
   const arm = (which: Arm): ArmTurns => {
     let sum = 0;
     let runs = 0;
     for (const model of states) {
-      for (const state of model.values()) {
+      for (const state of model.states.values()) {
         const cell = state._tag === "finished" ? state.last : undefined;
         if (cell?.task !== task || cell.arm !== which || cell.outcome._tag !== "counted") continue;
         if (cell.agent?.run.ending._tag !== "result") continue;
@@ -315,64 +358,73 @@ function afterTurnCost(control: ControlTurns, won: string): SkillOutcome {
 }
 
 /**
- * Applies the rule to the pooled passes.
+ * The trim to one trap: on a skill with two trap tasks, a win by 3 or more out of 10 runs per arm
+ * on one, scaled to its runs, and a tie or a loss on the other.
+ */
+function trimToOne(traps: readonly TrapResult[]): SkillOutcome | undefined {
+  if (traps.length < 2) return undefined;
+  const bands = traps.map((trap) => band(trap.margin, trap.arms["with-skill"].planned));
+  const winners = traps.filter((_, index) => bands[index] === "keep-margin");
+  const [winner] = winners;
+  if (winners.length !== 1 || winner === undefined || bands.some((entry) => entry === "small-win"))
+    return undefined;
+  return {
+    _tag: "decided",
+    verdict: "trim",
+    reason: `it wins ${winner.task} by ${out(winner.margin, winner.arms["with-skill"].planned)} and ties or loses the other trap, so trim it to the rules ${winner.task} tests`,
+  };
+}
+
+/**
+ * Applies the rule to the pooled passes and the blind reading.
  *
  * @param plan - The plan the passes ran.
  * @param tasks - The tasks, to read each one's skill.
  * @param passes - The passes, which `poolingProblems` found to pool.
+ * @param reading - The blind reading's result for each trap cell. A trap run passes only when its
+ *   script checks pass and the reading passes it; `NO_READING` leaves every trap task undecided.
  * @returns Each skill's verdict or status, with the counts and the control turns it rests on.
  */
-export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: readonly PassCells[]): Verdict {
+export function decideVerdict(
+  plan: RunPlan,
+  tasks: readonly Task[],
+  passes: readonly PassCells[],
+  reading: Reading
+): Verdict {
   const skillOf = new Map(tasks.map((task) => [task.id, task.skill]));
-  const states = cellsByModel(plan, passes);
+  const counting: Counting = { states: cellsByModel(plan, passes), reading, traps: new Set(plan.tasks) };
   const skills = [...new Set(plan.tasks.flatMap((id) => skillOf.get(id) ?? []))];
   // A run that never started counts as a failure, but passes in which no agent started at all
-  // measured nothing, as a `--skip-agent` pass does not.
+  // measured nothing, and neither does a `--skip-agent` pass. The classified outcome decides it,
+  // since a CLI that exited before its session still leaves a record.
   const ran = passes.some(
-    (pass) => pass.execution.mode === "paid" && pass.cells.some((cell) => cell.agent !== undefined)
+    (pass) => pass.execution.mode === "paid" && pass.cells.some((cell) => cell.outcome._tag !== "not-started")
   );
-  const extended = passes.some((pass) => pass.execution.round === "extension");
+  const extendedTasks = new Set(
+    passes.filter((pass) => pass.execution.round === "extension").flatMap((pass) => pass.cells.map((cell) => cell.task))
+  );
   return {
     models: plan.models,
     skills: skills.map((skill): SkillVerdict => {
       const trapIds = plan.tasks.filter((id) => skillOf.get(id) === skill);
-      const control = controlTurns(states, skill, plan.controls[skill]);
-      const base = trapResults(states, trapIds, plan.repeats);
+      const control = controlTurns(counting.states, skill, plan.controls[skill]);
+      const base = trapResults(counting, trapIds, plan.repeats);
       const result = (
         outcome: SkillOutcome,
         traps = base,
         round: "base" | "extension" = "base"
-      ): SkillVerdict => ({
-        skill,
-        traps,
-        round,
-        control,
-        outcome,
-      });
+      ): SkillVerdict => ({ skill, traps, round, control, outcome });
       const open = (status: "not run" | "incomplete" | "needs the extension", reason: string) =>
         ({ _tag: "open", status, reason }) as const;
 
-      // A `--skip-agent` plan checks the untouched fixtures, where both arms fail alike; that tie is
-      // no measurement of the skill.
       if (!ran) return result(open("not run", "no agent ran, or none started, in these passes"));
       if (!complete(base)) return result(open("incomplete", unfinished(base)));
       // The control's cells must be finished too, or a pending rerun reads as an unknown turn cost.
-      const controlRuns = trapResults(states, [control.task], plan.repeats);
+      const controlRuns = trapResults(counting, [control.task], plan.repeats);
       if (!complete(controlRuns)) return result(open("incomplete", unfinished(controlRuns)));
 
-      // Two trap tasks: a win by 3 or more out of 10 on one and a tie or a loss on the other trims.
-      if (base.length > 1) {
-        const bands = base.map((trap) => band(trap.margin, trap.arms["with-skill"].planned));
-        const winners = base.filter((_, index) => bands[index] === "keep-margin");
-        const [winner] = winners;
-        if (winners.length === 1 && winner !== undefined && bands.every((entry) => entry !== "small-win")) {
-          return result({
-            _tag: "decided",
-            verdict: "trim",
-            reason: `it wins ${winner.task} by ${out(winner.margin, winner.arms["with-skill"].planned)} and ties or loses the other trap, so trim it to the rules ${winner.task} tests`,
-          });
-        }
-      }
+      const trimmed = trimToOne(base);
+      if (trimmed !== undefined) return result(trimmed);
       const { runs, margin } = pooled(base);
       const reading = band(margin, runs);
       if (reading === "tie-or-loss") {
@@ -381,8 +433,7 @@ export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: rea
       if (reading === "keep-margin") return result(afterTurnCost(control, `it wins by ${out(margin, runs)}`));
 
       // A win by 1 or 2 out of 10: one extension, then 5 or more out of 20 keeps.
-      const all = trapResults(states, trapIds, plan.repeats + plan.extensionRepeats);
-      if (!extended) {
+      if (!trapIds.some((id) => extendedTasks.has(id))) {
         return result(
           open(
             "needs the extension",
@@ -390,7 +441,11 @@ export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: rea
           )
         );
       }
+      const all = trapResults(counting, trapIds, plan.repeats + plan.extensionRepeats);
       if (!complete(all)) return result(open("incomplete", unfinished(all)), all, "extension");
+      // After the extension the trim to one trap applies again, its 3 out of 10 scaled to the runs.
+      const trimmedAfter = trimToOne(all);
+      if (trimmedAfter !== undefined) return result(trimmedAfter, all, "extension");
       const extendedTotals = pooled(all);
       return extendedTotals.margin * 20 >= 5 * extendedTotals.runs
         ? result(
