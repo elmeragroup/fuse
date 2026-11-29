@@ -1,6 +1,6 @@
 /**
  * The server instructions, which a client loads when it connects. Claude Code reads at most 4,096
- * characters of them. With three skills the text holds about 1,770.
+ * characters of them. With no skill the text holds about 1,570, and each skill adds a line.
  */
 
 import { HREFS_PER_CALL } from "./read-doc.ts";

@@ -48,15 +48,17 @@ bundled file beside `catalog.json` and `skills/`, so it reads nothing else at ru
 
 ## Shipped skills
 
-The MCP server serves each folder of `apps/mcp/skills/` as `skill://<folder>/SKILL.md`. Write each
-skill under the `writing-for-agents` skill and the `unslop` rules, for a reader whose only tools are
-`search_docs` and `read_doc`. A skill holds the ordered steps and the rules the docs cannot teach. For
-a fact the docs own, it names the `read_doc` href with its section, such as `/quick-start#install`,
-or `/components/<name>#usage` for every component page; `test:catalog` checks each one against the
-generated catalog. Keep skill files static, with no generated text, version or date, because a
-client revokes its user's approval of a skill when one byte changes. The skill names are fixed.
-Before changing a shipped skill, use the [skill evals](tooling/skill-evals/README.md) to compare each
-affected task with and without it.
+The MCP server serves each folder of `apps/mcp/skills/` as `skill://<folder>/SKILL.md`. It ships none,
+and `.gitkeep` keeps the empty folder in git. The experiment in #1189 found that the three skills
+it shipped added nothing the docs lacked. Add a skill only after the
+[skill evals](tooling/skill-evals/README.md) show that it passes the keep rule of #1189 against the
+docs alone. Write it under the `writing-for-agents` skill and the `unslop` rules, for a reader whose
+only tools are `search_docs` and `read_doc`. A skill holds the ordered steps and the rules the docs
+cannot teach. For a fact the docs own, it names the `read_doc` href with its section, such as
+`/quick-start#install`, or `/components/<name>#usage` for every component page; `test:catalog`
+checks each one against the generated catalog. Keep skill files static, with no generated text,
+version or date, because a client revokes its user's approval of a skill when one byte changes.
+Run the skill evals again before changing a shipped skill.
 
 ## Documentation
 

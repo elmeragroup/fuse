@@ -20,7 +20,7 @@ import { writeFixtures } from "./fixtures.ts";
 import type { FixtureFiles } from "./fixtures.ts";
 
 // Unit under test: the composed HTTP routes, through raw JSON-RPC on the web handler. Oracles: the
-// fixture skill folders and their bytes, the skill names fixed at launch for the shipped skills
+// fixture skill folders and their bytes, #1189's retirement of every skill for the shipped skills
 // folder, the MCP Skills extension (a manifest digest is the SHA-256 of the bytes `resources/read`
 // serves), the transport limits of the server plan (a POST over 64 KiB is rejected, and tool
 // calls past the burst get 429), and RFC 9110 §10.1.1 (a server that answers a request with a
@@ -212,23 +212,31 @@ describe("with skills", () => {
   });
 });
 
-describe("with the shipped skills", () => {
-  // Oracle: the skill names fixed at launch. A client keys its user's approval of a skill to its
-  // name, so a renamed, missing or extra folder changes what every client offers.
+describe("with the shipped skills folder", () => {
+  // Oracle: #1189, which retired every shipped skill and admits a new one only by the skill evals.
+  // A folder added to skills/ ships to every client as a skill, and the git placeholder must not.
   const fixtures = writeFixtures([]);
   const handler = serve({ ...fixtures, skillsDirectory: join(import.meta.dirname, "..", "skills") }, 2);
 
-  it("lists exactly fuse-build-ui, fuse-setup and fuse-theming", async () => {
-    const Listed = Schema.Struct({ uri: Schema.String, frontmatter: Schema.Struct({ name: Schema.String }) });
-    const { skills } = await resultOf(
-      await handler(rpc("skills/list")),
-      Schema.Struct({ skills: Schema.Array(Listed) })
+  it("ships no skill: no Skills extension, no skill resource, and no skill in the instructions", async () => {
+    const discovered = await resultOf(
+      await handler(rpc("server/discover")),
+      Schema.Struct({
+        instructions: Schema.String,
+        capabilities: Schema.Struct({
+          extensions: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+        }),
+      })
     );
-    expect(skills.map(({ uri, frontmatter }) => ({ name: frontmatter.name, uri }))).toEqual([
-      { name: "fuse-build-ui", uri: "skill://fuse-build-ui/SKILL.md" },
-      { name: "fuse-setup", uri: "skill://fuse-setup/SKILL.md" },
-      { name: "fuse-theming", uri: "skill://fuse-theming/SKILL.md" },
-    ]);
+    expect(Object.keys(discovered.capabilities.extensions ?? {})).not.toContain(
+      "io.modelcontextprotocol/skills"
+    );
+    expect(discovered.instructions).not.toContain("skill");
+    const { resources } = await resultOf(
+      await handler(rpc("resources/list")),
+      Schema.Struct({ resources: Schema.Array(Schema.Struct({ uri: Schema.String })) })
+    );
+    expect(resources).toEqual([]);
   });
 });
 
