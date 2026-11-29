@@ -293,13 +293,15 @@ brand by passing a new `theme` prop.
 
 {/* prettier-ignore */}
 ```tsx
-import { documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import { documentAttributes, LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
 
 const THEME = { identity: "branded", brand: "fkas", segment: "private" } as const;
 
 <html {...documentAttributes({ theme: THEME, density: "comfortable" })}>
   <body>
-    <ThemeProvider theme={THEME}>{children}</ThemeProvider>
+    <ThemeProvider theme={THEME}>
+      <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
+    </ThemeProvider>
   </body>
 </html>;
 ```
@@ -345,7 +347,9 @@ Use the [Quick start scaffold](/quick-start#page-scaffold) for the shared setup.
 theme to the document attributes and provider, and stamp density on the document root. Keep
 `storageKey`, `defaultColorScheme`, `enableSystem` and any `forcedColorScheme` identical on the
 bootstrap and provider. ThemeProvider supplies context and runtime updates; the host places the classic
-bootstrap before paintable content.
+bootstrap before paintable content. Every recipe below also renders `LocaleProvider` inside
+`ThemeProvider`, because a component that reads the locale throws without it. See
+[Localization](/handbook/localization#locale-source) for where the locale comes from.
 
 {/* prettier-ignore */}
 ```css
@@ -414,7 +418,7 @@ export default function Document() {
 
 // pages/_app.tsx
 import type { AppProps } from "next/app";
-import { ThemeProvider } from "@elmeragroup/fuse/theme";
+import { LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
 import { colorScheme, theme } from "../lib/theme";
 
 export default function App({ Component, pageProps }: AppProps) {
@@ -425,7 +429,9 @@ export default function App({ Component, pageProps }: AppProps) {
       defaultColorScheme={colorScheme.defaultColorScheme}
       enableSystem={colorScheme.enableSystem}
       injectColorSchemeScript={false}>
-      <Component {...pageProps} />
+      <LocaleProvider locale="nb-NO">
+        <Component {...pageProps} />
+      </LocaleProvider>
     </ThemeProvider>
   );
 }
@@ -440,7 +446,12 @@ ThemeProvider.
 {/* prettier-ignore */}
 ```tsx
 import { ScriptOnce } from "@tanstack/react-router";
-import { colorSchemeScriptSource, documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import {
+  colorSchemeScriptSource,
+  documentAttributes,
+  LocaleProvider,
+  ThemeProvider,
+} from "@elmeragroup/fuse/theme";
 import { colorScheme, density, theme } from "./theme";
 
 export function RootDocument({ children }: { children: React.ReactNode }) {
@@ -451,7 +462,7 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ThemeProvider theme={theme} {...colorScheme} injectColorSchemeScript={false}>
-          {children}
+          <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
@@ -468,7 +479,12 @@ document.
 {/* prettier-ignore */}
 ```tsx
 import { Links, Meta, Scripts, ScrollRestoration } from "react-router";
-import { ColorSchemeScript, documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import {
+  ColorSchemeScript,
+  documentAttributes,
+  LocaleProvider,
+  ThemeProvider,
+} from "@elmeragroup/fuse/theme";
 import { colorScheme, density, theme } from "./theme";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -490,7 +506,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           defaultColorScheme={colorScheme.defaultColorScheme}
           enableSystem={colorScheme.enableSystem}
           injectColorSchemeScript={false}>
-          {children}
+          <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
         </ThemeProvider>
         <ScrollRestoration />
         <Scripts />
@@ -591,16 +607,18 @@ link after the bootstrap. That order does not cause a flash, because a styleshee
 first paint wherever it sits and the bootstrap reads no style.
 
 The app entry, `src/main.tsx`, imports the stylesheets and wraps the app in one `ThemeProvider` that
-reads the same module. Leave the provider's `injectColorSchemeScript` at its default, `false`, because
-the plugin already wrote the bootstrap. A Tailwind v4 app leaves out the two Fuse stylesheet imports,
-because its `src/index.css` holds the imports the [Quick start](/quick-start#install) gives.
+reads the same module, with a `LocaleProvider` inside it. Leave `ThemeProvider`'s
+`injectColorSchemeScript` at its default, `false`, because the plugin already wrote the bootstrap. Set
+`lang` on the `<html>` tag in `index.html` to the locale `LocaleProvider` takes, `nb-NO` here, in place
+of the template's `en`. A Tailwind v4 app leaves out the two Fuse stylesheet imports, because its
+`src/index.css` holds the imports the [Quick start](/quick-start#install) gives.
 
 {/* prettier-ignore */}
 ```tsx
 // src/main.tsx
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ThemeProvider } from "@elmeragroup/fuse/theme";
+import { LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
 import "@elmeragroup/fuse/styles.css";
 import "@elmeragroup/fuse/themes.css";
 import "./index.css";
@@ -615,7 +633,9 @@ if (root === null) {
 createRoot(root).render(
   <StrictMode>
     <ThemeProvider theme={theme} {...colorScheme}>
-      <App />
+      <LocaleProvider locale="nb-NO">
+        <App />
+      </LocaleProvider>
     </ThemeProvider>
   </StrictMode>
 );

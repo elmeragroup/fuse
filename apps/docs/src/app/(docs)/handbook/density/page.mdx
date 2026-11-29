@@ -62,7 +62,12 @@ export const COLOR_SCHEME = {
 {/* prettier-ignore */}
 ```tsx
 // app/(dashboard)/layout.tsx: a branded customer dashboard, dense
-import { ColorSchemeScript, documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import {
+  ColorSchemeScript,
+  documentAttributes,
+  LocaleProvider,
+  ThemeProvider,
+} from "@elmeragroup/fuse/theme";
 import { COLOR_SCHEME, THEME } from "../../lib/theme";
 import "../globals.css";
 
@@ -74,7 +79,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </head>
       <body>
         <ThemeProvider theme={THEME} {...COLOR_SCHEME}>
-          {children}
+          <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
@@ -85,7 +90,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 {/* prettier-ignore */}
 ```tsx
 // app/(promo)/layout.tsx: the same brand's promo pages, comfortable
-import { ColorSchemeScript, documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import {
+  ColorSchemeScript,
+  documentAttributes,
+  LocaleProvider,
+  ThemeProvider,
+} from "@elmeragroup/fuse/theme";
 import { COLOR_SCHEME, THEME } from "../../lib/theme";
 import "../globals.css";
 
@@ -100,7 +110,7 @@ export default function PromoLayout({ children }: { children: React.ReactNode })
       </head>
       <body>
         <ThemeProvider theme={THEME} {...COLOR_SCHEME}>
-          {children}
+          <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
@@ -123,7 +133,7 @@ export default function PromoLayout({ children }: { children: React.ReactNode })
 {/* prettier-ignore */}
 ```tsx
 // app/global-not-found.tsx: renders its own <html>, outside both root layouts
-import { documentAttributes, ThemeProvider } from "@elmeragroup/fuse/theme";
+import { documentAttributes, LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
 import { THEME } from "../lib/theme";
 import "./globals.css";
 
@@ -132,7 +142,9 @@ export default function GlobalNotFound() {
     <html lang="nb-NO" {...documentAttributes({ theme: THEME, density: "comfortable" })}>
       <body>
         <ThemeProvider theme={THEME}>
-          <h1>Fant ikke siden</h1>
+          <LocaleProvider locale="nb-NO">
+            <h1>Fant ikke siden</h1>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
