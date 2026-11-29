@@ -129,7 +129,10 @@ export type DateFieldProps<T extends DateInputValue = Temporal.PlainDate> = {
   isReadOnly?: boolean;
   /**
    * Whether the field needs a value. It reports an empty field missing, and a half-typed one
-   * incomplete.
+   * incomplete. Its messages come from Fuse's dictionary in the `LocaleProvider` locale, such as
+   * "Please fill out this field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`.
+   * `errorMessage` without `isInvalid` replaces every message the field shows while it has an
+   * error: the incomplete and out-of-range ones, and one from `Form`'s `errors`.
    */
   isRequired?: boolean;
   /** Whether the field shows as invalid, with `errorMessage` under the box. */

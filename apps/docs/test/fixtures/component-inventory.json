@@ -806,6 +806,7 @@
       "field-responsive.tsx",
       "field-error.tsx",
       "field-validation.tsx",
+      "field-required-message.tsx",
       "field-disabled.tsx",
       "field-set.tsx",
       "field-legend-label.tsx",
@@ -855,7 +856,8 @@
       "form-demo.tsx",
       "form-server-errors.tsx",
       "form-validate-on-change.tsx",
-      "form-validate-on-blur.tsx"
+      "form-validate-on-blur.tsx",
+      "form-confirm-before-submit.tsx"
     ]
   },
   "frame": {

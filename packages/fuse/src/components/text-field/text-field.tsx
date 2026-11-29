@@ -42,7 +42,15 @@ export type TextFieldProps = {
   isDisabled?: boolean;
   /** Whether the field is marked invalid, with the invalid look. */
   isInvalid?: boolean;
-  /** Whether the input is required, so the browser's constraint check blocks an empty submit. */
+  /**
+   * Whether the input is required, so the browser's constraint check blocks an empty submit. The
+   * message is the browser's for a missing value, such as Chromium's "Please fill out this field.",
+   * in the browser's language rather than the `LocaleProvider` locale. `TextField` takes no
+   * `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
+   * reworded on it. To word it, build the field from parts, as `/components/field#required-message`
+   * does. The parts have none of the `card` and `inline` variants, the `icon`, or the `isPending`
+   * and `isSuccess` indicators.
+   */
   isRequired?: boolean;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */
   isPending?: boolean;

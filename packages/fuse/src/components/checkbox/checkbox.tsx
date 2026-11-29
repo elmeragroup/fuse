@@ -20,6 +20,24 @@ import { checkboxVariants } from "./checkbox-variants";
 
 const slots = checkboxVariants();
 
+type CheckboxPrimitiveProps = ComponentProps<typeof CheckboxPrimitive.Root>;
+
+/** Props for `Checkbox`, Base UI's checkbox props. */
+type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
+  /**
+   * Whether the user must check the box before the form submits. Inside a `Form` with its
+   * default settings, a required checkbox outside a `Field.Root` lets the submit through
+   * unchecked. Inside a `Field.Root` it blocks the submit, and it shows a message only with a
+   * `Field.Error` beside it. Label it as
+   * `/components/checkbox#usage` does. The message is the browser's for a missing value, such as
+   * Chromium's "Please check this box if you want to proceed.", in the browser's language rather
+   * than the `LocaleProvider` locale. To word it, give the `Field.Root` a `validate` as
+   * `/components/field#required-message` does, where `validate` gets `false` while the box is
+   * unchecked.
+   */
+  required?: CheckboxPrimitiveProps["required"];
+};
+
 /**
  * A 16px checkbox with no label, built on Base UI's checkbox, which owns the checked state. It
  * shows a `Minus` while indeterminate and a `Check` otherwise. Label it with `Field.Root` and
@@ -28,17 +46,14 @@ const slots = checkboxVariants();
  * including React's reset after a form action, keeps the shown state and the submitted value in
  * step. An uncontrolled checkbox does not return to `defaultChecked`.
  */
-export function Checkbox({
-  className,
-  inputRef,
-  ...props
-}: ComponentProps<typeof CheckboxPrimitive.Root>): ReactElement {
+export function Checkbox({ className, inputRef, required = false, ...props }: CheckboxProps): ReactElement {
   const syncedInputRef = useCheckedResetSync(inputRef);
   return (
     <CheckboxPrimitive.Root
       inputRef={syncedInputRef}
       data-slot="checkbox"
       className={mergeClassName(className, slots.root())}
+      required={required}
       {...definedProps(props)}
       data-skeleton-part={"checkbox" satisfies SkeletonPart}>
       <CheckboxPrimitive.Indicator

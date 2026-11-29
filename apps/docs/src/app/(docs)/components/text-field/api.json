@@ -125,7 +125,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit.",
+          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit. The message is the browser's for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `TextField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To word it, build the field from parts, as `/components/field#required-message` does. The parts have none of the `card` and `inline` variants, the `icon`, or the `isPending` and `isSuccess` indicators.",
           "required": false
         },
         {

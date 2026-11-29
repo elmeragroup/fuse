@@ -8,6 +8,7 @@ import { FieldHorizontal } from "./demos/field-horizontal";
 import { FieldResponsive } from "./demos/field-responsive";
 import { FieldErrorDemo } from "./demos/field-error";
 import { FieldValidationDemo } from "./demos/field-validation";
+import { FieldRequiredMessage } from "./demos/field-required-message";
 import { FieldDisabled } from "./demos/field-disabled";
 import { FieldSetDemo } from "./demos/field-set";
 import { FieldLegendLabel } from "./demos/field-legend-label";
@@ -45,7 +46,7 @@ import { Input } from "@elmeragroup/fuse/input";
 
 <Prose>
 
-Put one control in a `Field.Root`, with the `Field.Label`, `Field.Error` and `Field.Description` that belong to it. The root points the label at the control and adds the error and description to the control's `aria-describedby`. Fuse's controls, such as `Input` and `Checkbox`, take this wiring from the root around them. A `Textarea` takes it through `Field.Control`'s `render`. The field components, such as `TextField` and `NumberField`, render the root and its parts themselves, so build a field from parts only for a control that has no field component, such as an `InputGroup`. `Field.Set` groups fields under a `Field.Legend`, and `Field.Group` stacks them.
+Put one control in a `Field.Root`, with the `Field.Label`, `Field.Error` and `Field.Description` that belong to it. The root points the label at the control and adds the error and description to the control's `aria-describedby`. Fuse's controls, such as `Input` and `Checkbox`, take this wiring from the root around them. A `Textarea` takes it through `Field.Control`'s `render`. The field components, such as `TextField` and `NumberField`, render the root and its parts themselves, so build a field from parts for a control that has no field component, such as an `InputGroup`, or for what a field component does not take, such as a `validate` function. `Field.Set` groups fields under a `Field.Legend`, and `Field.Group` stacks them.
 
 </Prose>
 
@@ -65,6 +66,10 @@ Put one control in a `Field.Root`, with the `Field.Label`, `Field.Error` and `Fi
 
 <Demo slug="field" id="validation" title="Validation" level={3} file="field-validation.tsx">
   <FieldValidationDemo />
+</Demo>
+
+<Demo slug="field" id="required-message" title="Required message" level={3} file="field-required-message.tsx">
+  <FieldRequiredMessage />
 </Demo>
 
 <Demo slug="field" id="disabled" title="Disabled" level={3} file="field-disabled.tsx">
