@@ -7,6 +7,7 @@ import * as Icons from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 
 import {
+  APP_SHELL_BLOCK,
   BLOCK_FILES_SECTION_ID,
   BLOCK_FOLDER,
   readBlockFiles,
@@ -229,7 +230,7 @@ export function AppShellPreview(): ReactElement {
       title="App shell"
       src={APP_BASE}
       folder={BLOCK_FOLDER}
-      files={readBlockFiles()}
+      files={readBlockFiles(APP_SHELL_BLOCK)}
     />
   );
 }

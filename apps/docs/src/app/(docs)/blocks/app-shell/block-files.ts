@@ -1,11 +1,16 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import type { BlockFile } from "../../../../components/block-code";
-import { demoSourceHref, readDemoSource } from "../../../../lib/demo-source";
+import { demoSourceHref } from "../../../../lib/demo-source";
+import { normalizeDemoSource } from "../../../../lib/docs-model";
 import { docsRouteFile } from "../../../../lib/docs-route-files";
+import type { DocsRouteFile } from "../../../../lib/docs-route-files";
 
 /**
  * The app shell block's files, in its Code view's order: the shell, then the pages, then the data.
- * The docs tests check this list against the block's `demos/` directory, so a new file cannot be
- * left out of the Code view.
+ * {@link readBlockFiles} fails on a file in the block's `demos/` directory that this list does not
+ * name, so a new file cannot be left out of the Code view and the markdown twin.
  */
 export const BLOCK_FILES = [
   { file: "app-shell.tsx", folder: "Shell" },
@@ -35,22 +40,61 @@ export type BlockSourceFile = BlockFile & {
   readonly sourcePath: string;
 };
 
+/** One file a block lists, in its Code view's order. */
+export type BlockListing = Pick<BlockFile, "file" | "folder">;
+
+/** A block page's `demos/` directory and the files its Code view lists from it. */
+export type BlockDirectory = {
+  /** The block page's slug under `blocks/`, which names the route that serves each file's markup. */
+  readonly slug: string;
+  /** The block's `demos/` directory. */
+  readonly demos: DocsRouteFile;
+  /** Every `.ts` and `.tsx` file of the directory, in the Code view's order. */
+  readonly files: readonly BlockListing[];
+};
+
+/** The app shell block's directory and its files. */
+export const APP_SHELL_BLOCK: BlockDirectory = {
+  slug: "app-shell",
+  demos: docsRouteFile("blocks", "app-shell", "demos"),
+  files: BLOCK_FILES,
+};
+
 /**
- * Reads every file of the block from its `demos/` directory, in `BLOCK_FILES` order. The page's
- * Code view and its markdown twin both read the files here, so the twin prints the source the
- * Code view shows.
+ * Reads every file of a block from its `demos/` directory, in its listed order. The page's Code
+ * view and its markdown twin both read the files here, so the twin prints the source the Code view
+ * shows. It runs while the page prerenders and while the docs generate, so a throw fails both.
  *
+ * @param block - The block's directory and its listed files.
  * @returns Each file with its folder, its source and where it lives.
+ * @throws When the directory holds a `.ts` or `.tsx` file the list does not name, or the list names
+ * a file the directory does not hold.
  */
-export function readBlockFiles(): readonly BlockSourceFile[] {
-  return BLOCK_FILES.map(({ file, folder }) => {
-    const location = { section: "blocks", slug: "app-shell", file } as const;
+export function readBlockFiles(block: BlockDirectory): readonly BlockSourceFile[] {
+  const listed = new Set(block.files.map(({ file }) => file));
+  const unlisted = readdirSync(block.demos.absolute)
+    .filter((file) => /\.tsx?$/u.test(file) && !listed.has(file))
+    .toSorted();
+  if (unlisted.length > 0) {
+    throw new Error(
+      `${block.demos.repoPath} holds ${unlisted.join(", ")}, which the block's file list does not name. ` +
+        "List each file where the Code view shows it."
+    );
+  }
+  return block.files.map(({ file, folder }) => {
+    const sourcePath = `${block.demos.repoPath}/${file}`;
+    let raw: string;
+    try {
+      raw = readFileSync(path.join(block.demos.absolute, file), "utf8");
+    } catch (cause) {
+      throw new Error(`The block lists ${file}, but ${sourcePath} does not exist.`, { cause });
+    }
     return {
       file,
       folder,
-      sourceText: readDemoSource(location).source,
-      sourceHref: demoSourceHref(location),
-      sourcePath: docsRouteFile(location.section, location.slug, "demos", file).repoPath,
+      sourceText: normalizeDemoSource(raw),
+      sourceHref: demoSourceHref({ section: "blocks", slug: block.slug, file }),
+      sourcePath,
     };
   });
 }

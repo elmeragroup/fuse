@@ -24,8 +24,9 @@ const PHONE_FIRST_BELOW = 560;
 
 const blockPreview = tv({
   slots: {
-    // Out of the page's prose; the Tabs keep their own layout and gap.
-    root: "not-prose",
+    // Out of the page's prose; the Tabs keep their own layout and gap. A link to the preview's id
+    // stops below the sticky header, as a link to a heading does.
+    root: "not-prose scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)]",
     toolbar: "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
     controls: "flex items-center gap-2",
     // The window keeps one height in every viewport and both views, so nothing below it moves.

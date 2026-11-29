@@ -263,7 +263,8 @@ function readSections(reader: Reader): readonly CatalogSection[] {
 
 /**
  * A section element and the sections it prints, or `null` when the node is not one. The element
- * holds no children, and its sections open at the second level.
+ * holds no children and no attributes, because its printer reads neither, and its sections open at
+ * the second level.
  */
 function readSectionElement(
   reader: Reader,
@@ -274,6 +275,9 @@ function readSectionElement(
   if (print === undefined) return null;
   if (node.children.length > 0)
     reader.fail(node, `wraps content in <${node.name ?? ""}>, which prints its own`);
+  if (node.attributes.length > 0) {
+    reader.fail(node, `gives <${node.name ?? ""}> an attribute, which a section element takes none of`);
+  }
   const sections = print();
   if (sections[0]?.depth !== 2) {
     reader.fail(node, `renders <${node.name ?? ""} />, whose sections do not open at the second level`);

@@ -195,6 +195,11 @@ describe("prose page sections", () => {
       problem: "line 2 wraps content in <WidgetFiles>, which prints its own",
     },
     {
+      rule: "an attribute on a section element, which its printer ignores",
+      body: '<WidgetFiles title="Example" />',
+      problem: "line 2 gives <WidgetFiles> an attribute, which a section element takes none of",
+    },
+    {
       rule: "a section element whose first section is third-level, which the section before would take in",
       body: "<WidgetDetail />",
       problem: "line 2 renders <WidgetDetail />, whose sections do not open at the second level",

@@ -67,6 +67,12 @@ colours and screen-reader text from it.
 @source "../node_modules/@elmeragroup/fuse";
 ```
 
+The root layout keeps the quick start's document and theme setup: the `<html>` attributes with a
+`lang` that matches `APP_LOCALE` in `app-config.ts`, `ColorSchemeScript` and `ThemeProvider`.
+`AppShell` owns the locale provider, the skip link and the main landmark, so the root layout renders
+its children inside `ThemeProvider` and leaves out the scaffold's `LocaleProvider`, skip link,
+`<header>`, `<nav>`, `<main>` and `<footer>`.
+
 Copy the files in the Code view into a folder of your app, such as `app/(app)/_block`, and set
 `APP_BASE` in `app-config.ts` to where the app lives, or to `""` when it is the whole site. Then
 mount the shell in the layout that wraps the pages, and give each page a route:

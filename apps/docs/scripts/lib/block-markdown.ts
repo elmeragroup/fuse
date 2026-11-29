@@ -16,7 +16,7 @@ const FENCE_LANGUAGES: ReadonlyMap<string, string> = new Map([
   [".ts", "ts"],
 ]);
 
-/** A list as English writes it, such as `Shell, Pages and Data`. */
+/** Joins names with commas and 'and', such as `Shell, Pages and Data`. */
 function englishList(items: readonly string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 }
@@ -32,7 +32,7 @@ function fenceLanguage(file: string): string {
 /**
  * A block's files as sections: one second-level section that names them, then one third-level
  * section per file, in the Code view's order, each with its repo path and its whole source, as a
- * demo's section prints them. A file's section id is its name with each dot as a dash, such as `app-shell-tsx`.
+ * demo's section prints them. Search skips the file sections. A file's section id is its name with each dot as a dash, such as `app-shell-tsx`.
  *
  * @param block - The page that shows the block, the folder its Code view names, and its files.
  * @returns The sections, the files' parent first.
@@ -50,10 +50,12 @@ export function blockFileSections(block: {
       `The preview's Code view holds the block's ${String(block.files.length)} files, in the folders ${englishList(folders)}. Each section below holds one file's whole source, under the path the Code view shows. [Copy it into your app](${block.href}#copy-it) says where the files go.`,
     ]),
     // The source prints as the Code view shows it, so its lines skip `catalogSection`, which
-    // collapses blank lines.
+    // collapses blank lines. Example source documents no component, so search leaves it out and a
+    // query that names a part leads with the part's page.
     ...block.files.map((file) => ({
       id: file.file.replaceAll(".", "-"),
       depth: 3 as const,
+      searched: false as const,
       markdown: [
         `### ${block.folder}/${file.file}`,
         "",

@@ -6,7 +6,11 @@
 
 import type { CatalogSection } from "@elmeragroup/docs-catalog";
 
-import { BLOCK_FOLDER, readBlockFiles } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
+import {
+  APP_SHELL_BLOCK,
+  BLOCK_FOLDER,
+  readBlockFiles,
+} from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
 import {
@@ -75,6 +79,11 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
 export const PAGE_DATA_SECTIONS: ReadonlyMap<string, () => readonly CatalogSection[]> = new Map([
   [
     "AppShellPreview",
-    () => blockFileSections({ href: "/blocks/app-shell", folder: BLOCK_FOLDER, files: readBlockFiles() }),
+    () =>
+      blockFileSections({
+        href: "/blocks/app-shell",
+        folder: BLOCK_FOLDER,
+        files: readBlockFiles(APP_SHELL_BLOCK),
+      }),
   ],
 ]);

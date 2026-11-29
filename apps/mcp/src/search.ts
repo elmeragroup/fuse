@@ -7,6 +7,7 @@
  * sections on its heading and its prose, with BM25 weights. A query term in a section's code makes
  * the section a match without adding to its score. A hit is one document with its best section, so
  * a page appears once, and the agent's next `read_doc` call can ask for that section alone.
+ * A section the catalog marks `searched: false`, such as a block's source file, is not indexed.
  *
  * Pages and sections compare on an ordered list of ranks, {@link PAGE_RANKS} and
  * {@link SECTION_RANKS}. The first rank that tells two candidates apart decides, so a new rule is
@@ -289,7 +290,10 @@ export function buildIndex(documents: readonly CatalogDocument[]): SearchIndex {
     );
     const descriptionTerms = new Set(terms(document.description));
     countInto(documentFrequency, new Set([...titleTerms, ...keywordTerms, ...descriptionTerms]));
-    const sections = document.sections.map((section): IndexedSection => {
+    // A section the catalog marks as not searched stays out of every count, so its terms neither
+    // admit its page nor weigh on any other.
+    const searched = document.sections.filter((section) => section.searched !== false);
+    const sections = searched.map((section): IndexedSection => {
       const heading = headingOf(section.markdown);
       const headingTerms = new Set(terms(heading));
       const text = splitText(section.markdown);
