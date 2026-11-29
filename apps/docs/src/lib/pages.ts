@@ -21,10 +21,11 @@ export type StaticPage = {
   group: StaticNavGroup;
   /**
    * `wide` gives the page the whole width beside the side nav, without the on-this-page column,
-   * for a page built around wide tables or a block's live preview, which needs the room of a
-   * desktop window. The shell reads it from the active route.
+   * for a page built around wide tables. `block` lays the page out wide for a block's live preview, which takes the
+   * whole width, and keeps the prose around it to the prose measure. The shell reads both from the
+   * active route, and `DocsPage` reads `block`.
    */
-  layout?: "wide";
+  layout?: "wide" | "block";
 };
 
 /** The docs overview. Reachable from the wordmark, indexed by `llms.txt`, not in a nav group. */
@@ -32,6 +33,8 @@ export const HOME_PAGE = {
   href: "/docs",
   label: "Fuse",
   description: "Overview of the Fuse docs site: what the library is and how the docs are generated.",
+  /** The lede under the page's title, which its markdown twin prints too. */
+  lede: "The Elmera Group design system: one themed React component library covering seven brands, two customer segments and two identities — twenty-four legal themes — without forking a component. Docs pages are thin authored shells; demo frames, API tables and the tokens-consumed lists are generated from library source at docs build.",
 } as const;
 
 /** Every authored Overview, Handbook and Blocks page, in nav order. */
@@ -137,7 +140,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     description:
       "A complete back office on Fuse: a sidebar, a command menu, a dashboard of charts, a filtered data table, invoices and settings.",
     group: "blocks",
-    layout: "wide",
+    layout: "block",
   },
 ];
 
@@ -147,13 +150,13 @@ export function staticPagesIn(group: StaticNavGroup): readonly StaticPage[] {
 
 /**
  * Whether the page at a pathname lays out wide, so the shell drops the On this page column and
- * the prose measure for it: its manifest entry sets `layout: "wide"`.
+ * the prose measure for it: its manifest entry sets `layout`, to `wide` or `block`.
  *
  * @param pathname - The route on screen, such as `/handbook/palettes`.
  * @returns Whether the route is a wide manifest entry.
  */
 export function isWidePage(pathname: string): boolean {
-  return STATIC_PAGES.some((page) => page.href === pathname && page.layout === "wide");
+  return STATIC_PAGES.some((page) => page.href === pathname && page.layout !== undefined);
 }
 
 /** The static page at `href`; throws when the manifest has none, so a stale route fails the build. */

@@ -4,6 +4,9 @@
  * `src/lib/page-data.ts`, so a page's markdown endpoint lists what the page lists.
  */
 
+import type { CatalogSection } from "@elmeragroup/docs-catalog";
+
+import { BLOCK_FOLDER, readBlockFiles } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
 import {
@@ -15,6 +18,7 @@ import {
   RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
 } from "../../src/lib/page-data.ts";
+import { blockFileSections } from "./block-markdown.ts";
 import { markdownTable } from "./markdown.ts";
 
 /**
@@ -60,5 +64,17 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
       curatedIconNames()
         .map((name) => `- \`${name}\``)
         .join("\n"),
+  ],
+]);
+
+/**
+ * The sections that stand in for each section element, by element name. The app shell's preview
+ * prints the block's files, one section each, because together they are larger than a section
+ * may hold.
+ */
+export const PAGE_DATA_SECTIONS: ReadonlyMap<string, () => readonly CatalogSection[]> = new Map([
+  [
+    "AppShellPreview",
+    () => blockFileSections({ href: "/blocks/app-shell", folder: BLOCK_FOLDER, files: readBlockFiles() }),
   ],
 ]);

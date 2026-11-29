@@ -60,13 +60,15 @@ import type {
 } from "../src/lib/docs-model.ts";
 import { API_REGEN_COMMAND, normalizeDemoSource } from "../src/lib/docs-model.ts";
 import { docsRouteFile } from "../src/lib/docs-route-files.ts";
-import { componentHref, STATIC_PAGES } from "../src/lib/pages.ts";
+import { navGroups } from "../src/lib/nav-groups.ts";
+import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
 import { studioGeneratedFiles } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
 import { buildCatalog, catalogProblems, componentReexports } from "./lib/catalog.ts";
 import { resolveComponentPaths, SHARED_ENTRY_PAGES } from "./lib/components.ts";
 import type { ApiEntryPaths } from "./lib/components.ts";
 import { buildDensityCatalog, renderDensityCatalog } from "./lib/density-catalog.ts";
+import { homeSections } from "./lib/docs-home.ts";
 import {
   componentInspections,
   docsApiInventory,
@@ -85,7 +87,7 @@ import { renderLlmsTxt } from "./lib/llms.ts";
 import { markdownTwinFiles, pruneUnwrittenMarkdown } from "./lib/markdown-pruning.ts";
 import { componentPropAnchors, componentSections, joinSections } from "./lib/markdown.ts";
 import { renderOgCardColors } from "./lib/og-card-colors.ts";
-import { PAGE_DATA_MARKDOWN } from "./lib/page-data-markdown.ts";
+import { PAGE_DATA_MARKDOWN, PAGE_DATA_SECTIONS } from "./lib/page-data-markdown.ts";
 import { buildPaletteCatalog, renderPaletteCatalog } from "./lib/palette-catalog.ts";
 import { partIdentities } from "./lib/part-identity.ts";
 import {
@@ -499,6 +501,7 @@ function proseDocuments(problems: ProblemLog): ReadonlyMap<string, readonly Cata
       label: repoRelative(file),
       readDemo: readProseDemo,
       dataElements: PAGE_DATA_MARKDOWN,
+      sectionElements: PAGE_DATA_SECTIONS,
     });
     if (Result.isFailure(sections)) problems.add(sections.failure.message);
     else documents.set(page.href, sections.success);
@@ -672,6 +675,7 @@ async function main(): Promise<void> {
   // checked catalog, so it is checked and encoded before any of them is written.
   const entries = buildSearchIndex(components);
   const prose = proseDocuments(problems);
+  const home = homeSections(navGroups(components.map(toOutline)));
   const docsCatalog = buildCatalog({
     entries,
     sections: new Map([
@@ -679,13 +683,14 @@ async function main(): Promise<void> {
         (component) => [componentHref(component.slug), componentSections(component)] as const
       ),
       ...prose,
+      [HOME_PAGE.href, home],
     ]),
     reexports: new Map(
       components.map(
         (component) => [componentHref(component.slug), componentReexports(component, components)] as const
       )
     ),
-    index: renderLlmsTxt(components, new Set(prose.keys())),
+    index: renderLlmsTxt(components, new Set([...prose.keys(), HOME_PAGE.href])),
   });
   for (const problem of catalogProblems(
     docsCatalog,

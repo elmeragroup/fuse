@@ -68,6 +68,7 @@ describe("search on the generated catalog", () => {
     { query: "isPending", pages: ["/components/button", "/components/confirm-button"], within: 1 },
     { query: "breaking change", pages: ["/releases"], within: 3 },
     { query: "language switcher", pages: ["/handbook/localization"], within: 3 },
+    { query: "app shell with a sidebar and a header", pages: ["/blocks/app-shell"], within: 1 },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
     const rank = rankOf(query, pages);
     expect(rank).toBeGreaterThanOrEqual(0);

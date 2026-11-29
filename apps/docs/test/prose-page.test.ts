@@ -46,6 +46,8 @@ const SOURCE = [
   "",
   "Under the demo.",
   "",
+  "<WidgetFiles />",
+  "",
   '<h2 id="last">Last</h2>',
   "",
   "<WidgetTable />",
@@ -66,6 +68,16 @@ const input: ProsePageInput = {
     ["WidgetCount", () => "3"],
     ["WidgetTable", () => "| A |\n| --- |\n| 1 |"],
   ]),
+  sectionElements: new Map([
+    [
+      "WidgetFiles",
+      () => [
+        { id: "files", depth: 2, markdown: "## Files\n\nOne file." },
+        { id: "widget-ts", depth: 3, markdown: "### widget.ts" },
+      ],
+    ],
+    ["WidgetDetail", () => [{ id: "detail", depth: 3, markdown: "### Detail" }]],
+  ]),
 };
 
 describe("prose page sections", () => {
@@ -79,6 +91,8 @@ describe("prose page sections", () => {
       { id: "setup", depth: 2 },
       { id: "setup-detail", depth: 3 },
       { id: "widget-demo", depth: 2 },
+      { id: "files", depth: 2 },
+      { id: "widget-ts", depth: 3 },
       { id: "last", depth: 2 },
     ]);
     expect(sections.map(({ markdown }) => markdown)).toEqual([
@@ -105,6 +119,8 @@ describe("prose page sections", () => {
         "",
         "Under the demo.",
       ].join("\n"),
+      "## Files\n\nOne file.",
+      "### widget.ts",
       "## Last\n\n| A |\n| --- |\n| 1 |",
     ]);
   });
@@ -167,6 +183,21 @@ describe("prose page sections", () => {
       rule: "a reference-style link, whose definition another section may hold",
       body: "See [Theming][theming].\n\n[theming]: /handbook/theming",
       problem: "line 2 is a reference-style link; write the link inline",
+    },
+    {
+      rule: "prose after a section element, which would land in the element's last section",
+      body: "<WidgetFiles />\n\nStray prose.",
+      problem: "line 4 follows <WidgetFiles>, which only an anchored heading or a <Demo> may follow",
+    },
+    {
+      rule: "a section element that wraps content, which it would not print",
+      body: "<WidgetFiles>\n\nInside.\n\n</WidgetFiles>",
+      problem: "line 2 wraps content in <WidgetFiles>, which prints its own",
+    },
+    {
+      rule: "a section element whose first section is third-level, which the section before would take in",
+      body: "<WidgetDetail />",
+      problem: "line 2 renders <WidgetDetail />, whose sections do not open at the second level",
     },
     {
       rule: "a link definition, which a section read alone loses",

@@ -1,3 +1,7 @@
+import type { BlockFile } from "../../../../components/block-code";
+import { demoSourceHref, readDemoSource } from "../../../../lib/demo-source";
+import { docsRouteFile } from "../../../../lib/docs-route-files";
+
 /**
  * The app shell block's files, in its Code view's order: the shell, then the pages, then the data.
  * The docs tests check this list against the block's `demos/` directory, so a new file cannot be
@@ -19,9 +23,34 @@ export const BLOCK_FILES = [
   { file: "power-data.ts", folder: "Data" },
 ] as const;
 
+/** The folder the Code view names each file under, as `app-shell/app-sidebar.tsx`. */
+export const BLOCK_FOLDER = "app-shell";
+
+/** The id of the block's preview, where the markdown twin's section of the block's files opens. */
+export const BLOCK_FILES_SECTION_ID = "files";
+
+/** One file of the block as the Code view and the markdown twin read it. */
+export type BlockSourceFile = BlockFile & {
+  /** The file's path from the repo root. */
+  readonly sourcePath: string;
+};
+
 /**
- * The install command for the table engine the Metering points and Invoices pages build on. Fuse's
- * TanStack Table peer is optional, so the quick start's install leaves it out; the version range is
- * Fuse's own peer range, which a docs test holds this to.
+ * Reads every file of the block from its `demos/` directory, in `BLOCK_FILES` order. The page's
+ * Code view and its markdown twin both read the files here, so the twin prints the source the
+ * Code view shows.
+ *
+ * @returns Each file with its folder, its source and where it lives.
  */
-export const TABLE_INSTALL_COMMAND = "pnpm add @tanstack/react-table@^9.2";
+export function readBlockFiles(): readonly BlockSourceFile[] {
+  return BLOCK_FILES.map(({ file, folder }) => {
+    const location = { section: "blocks", slug: "app-shell", file } as const;
+    return {
+      file,
+      folder,
+      sourceText: readDemoSource(location).source,
+      sourceHref: demoSourceHref(location),
+      sourcePath: docsRouteFile(location.section, location.slug, "demos", file).repoPath,
+    };
+  });
+}

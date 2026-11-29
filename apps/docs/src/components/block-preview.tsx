@@ -63,6 +63,8 @@ type BlockPreviewProps = {
   folder: string;
   /** The block's files, in tree order. */
   files: readonly BlockFile[];
+  /** The id of the preview, which the markdown twin's files section takes. */
+  id?: string;
 };
 
 /**
@@ -75,7 +77,7 @@ type BlockPreviewProps = {
  * block's own layout for it. The iframe takes the docs header's preview theme; the colour scheme
  * it reads from the docs' storage itself.
  */
-export function BlockPreview({ title, src, folder, files }: BlockPreviewProps): ReactElement {
+export function BlockPreview({ title, src, folder, files, id }: BlockPreviewProps): ReactElement {
   const { theme } = usePreviewTheme();
   const [view, setView] = useState<"preview" | "code">("preview");
   const [viewport, setViewport] = useState<BlockViewport>("desktop");
@@ -134,7 +136,7 @@ export function BlockPreview({ title, src, folder, files }: BlockPreviewProps): 
   const framed = fit !== undefined && fit.width * fit.scale < (size?.width ?? 0);
 
   return (
-    <div className={styles.root()}>
+    <div data-slot="block-preview" id={id} className={styles.root()}>
       <Tabs.Root
         value={view}
         onValueChange={(value: string) => {
