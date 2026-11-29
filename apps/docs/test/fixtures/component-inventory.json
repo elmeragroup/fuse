@@ -806,6 +806,7 @@
       "field-responsive.tsx",
       "field-error.tsx",
       "field-validation.tsx",
+      "field-required-message.tsx",
       "field-disabled.tsx",
       "field-set.tsx",
       "field-legend-label.tsx",

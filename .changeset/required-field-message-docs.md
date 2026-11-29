@@ -4,9 +4,10 @@
 
 The JSDoc of `isRequired` on `TextField`, `SelectField`, `ComboboxField` and `DateField`, and of
 `required` on `Checkbox`, now says which message an empty required field shows, where it comes from
-and how to word it. `TextField`, `SelectField`, `ComboboxField` and `Checkbox` show the browser's
-constraint message in the browser's language. `DateField` shows its own message in the
-`LocaleProvider` locale. To word only the empty message, each names the field built from parts
-with a `validate` on `Field.Root` and the empty value that `validate` gets. `Checkbox` declares
-`required` itself and says that inside `Form` it needs a `Field.Root` to block the submit and a
-`Field.Error` to show the message.
+and in which language. `TextField`, `SelectField`, `ComboboxField` and `Checkbox` show the browser's
+message in the browser's language. The three composites take no `validate`, so the message cannot
+be reworded on them, and each names the Field page's Required message example, which builds the
+field from parts. A required `Checkbox` inside `Form` blocks the submit only inside a `Field.Root`,
+and shows a message only with a `Field.Error`. `DateField` shows its own message in the
+`LocaleProvider` locale, and its `errorMessage` replaces every message the field shows, the
+incomplete and out-of-range ones included. `Checkbox` declares `required` itself.

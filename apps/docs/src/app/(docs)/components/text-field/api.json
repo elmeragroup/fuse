@@ -116,7 +116,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit. An empty submit shows the browser's message for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it, build the field from parts in place of `TextField`: a `Field.Root` with the `name`, a `Field.Label`, an `Input` with `required`, and an empty `Field.Error` with no `match`. Pass the `Field.Root` a `validate` that returns the message for the empty value `\"\"` and `null` otherwise, such as `validate={(value) => (value === \"\" ? \"Enter an amount.\" : null)}`. The `Field.Error` without `match` still shows the browser's message for another constraint, such as `type=\"email\"`, which `match=\"valueMissing\"` would hide.",
+          "description": "Whether the input is required, so the browser's constraint check blocks an empty submit. The message is the browser's for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `TextField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To word it, build the field from parts, as `/components/field#required-message` does. The parts have none of the `card` and `inline` variants, the `icon`, or the `isPending` and `isSuccess` indicators.",
           "required": false
         },
         {

@@ -108,7 +108,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether a selection is required, so the field blocks an empty submit. An empty submit shows the browser's message for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `errorMessage` shows whenever it is given, so it cannot replace only that message. To word it, build the field from parts in place of `SelectField`: a `Field.Root` with the `name`, a `Field.Label`, the `Select` parts with `required` on `Select.Root`, and an empty `Field.Error` with no `match`. Pass the `Field.Root` a `validate` that returns the message while nothing is selected and `null` otherwise. The value is `null` while nothing is selected, so the check reads `validate={(value) => (value === null ? \"Choose a plan.\" : null)}`.",
+          "description": "Whether a selection is required, so the field blocks an empty submit. The message is the browser's for a missing value, such as Chromium's \"Please fill out this field.\", in the browser's language rather than the `LocaleProvider` locale. `SelectField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To word it, build the field from `Field` and `Select` parts, as `/components/field#required-message` does, where `validate` gets `null` while nothing is selected. The parts leave the layout of the label, trigger, error and description to the consumer.",
           "required": false
         },
         {
