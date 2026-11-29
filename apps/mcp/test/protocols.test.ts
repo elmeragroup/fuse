@@ -21,8 +21,12 @@ import { writeFixtures } from "./fixtures.ts";
 // a web handler whose clock is the test's. Oracles: the Streamable HTTP transport of MCP
 // 2025-06-18 and 2025-11-25 (`initialize` answers `Mcp-Session-Id`, each later request carries
 // it, a server answers 404 for a session it no longer holds, and a client then initializes
-// again; a DELETE ends a session with 204, and 404 for one the server does not hold), the session
-// limits of `config.ts` (idle time and cap) and the server plan's tool-call bucket.
+// again; a DELETE ends a session with 204, and 404 for one the server does not hold), and the
+// session limits of `config.ts`. Their invariant is a count Effect does not report: the sessions
+// whose calls still get 200 never number more than the maximum, and the dropped one is the least
+// recently used. JSON-RPC 2.0 (a request has an id), the handshake and tool-call buckets of
+// `config.ts` and `token-bucket.ts`, and the answers `main` gave at 172d5342b to requests the
+// protocol answer must not change.
 
 const IDLE = Duration.minutes(30);
 
@@ -54,12 +58,45 @@ const serve = Effect.fnUntraced(function* (setting: ProtocolSetting, burst: numb
     Effect.promise(() => handler(request, context));
 });
 
-/** The legacy setting with the test's idle time and `max` sessions. */
-function legacy(max: number): ProtocolSetting {
-  return { _tag: "Legacy", sessions: { idle: IDLE, max } };
+let nextId = 1;
+
+/**
+ * The legacy setting with the test's idle time, `max` sessions, and a handshake bucket of
+ * `handshakes` that never refills during a run.
+ */
+function legacy(max: number, handshakes: number = 1000): ProtocolSetting {
+  return {
+    _tag: "Legacy",
+    sessions: { idle: IDLE, max },
+    handshakes: { refillPerSecond: 1e-9, burst: handshakes },
+  };
 }
 
-let nextId = 1;
+/** A 2026-07-28 request, with its routing headers, the `Mcp-Name` of a tool call, and its client metadata. */
+function stateless(method: string, params: Schema.JsonObject = {}, name?: string): Request {
+  const meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+    "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+  };
+  const headers = new Headers({
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": "2026-07-28",
+    "mcp-method": method,
+  });
+  if (name !== undefined) headers.set("mcp-name", name);
+  return new Request("http://localhost/mcp", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: nextId++,
+      method,
+      params: Object.fromEntries([...Object.entries(params), ["_meta", meta]]),
+    }),
+  });
+}
 
 /** An older-protocol POST, with the session and version headers once a session is open. */
 function post(method: string, params: Schema.JsonObject, session?: Session): Request {
@@ -79,10 +116,22 @@ function post(method: string, params: Schema.JsonObject, session?: Session): Req
 
 /** A DELETE that ends `session`, cut off when `signal` aborts. */
 function end(session: Session, signal?: AbortSignal): Request {
-  return new Request("http://localhost/mcp", {
+  const request = new Request("http://localhost/mcp", {
     method: "DELETE",
     headers: { "mcp-session-id": session.id },
-    ...(signal === undefined ? {} : { signal }),
+  });
+  return signal === undefined ? request : new Request(request, { signal });
+}
+
+/** An `initialize` sent as a notification, with no id. */
+function initializeNotification(): Request {
+  const request = initialize("2025-06-18");
+  return new Request(request, {
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    }),
   });
 }
 
@@ -127,15 +176,6 @@ const resultOf = Effect.fnUntraced(function* <A, I>(response: Response, schema: 
   return (yield* Schema.decodeUnknownEffect(Schema.Struct({ result: schema }))(body)).result;
 });
 
-/** The JSON-RPC error message of a response. */
-const errorOf = Effect.fnUntraced(function* (response: Response) {
-  const body = yield* Effect.promise(() => response.json());
-  const decoded = yield* Schema.decodeUnknownEffect(
-    Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
-  )(body);
-  return decoded.error.message;
-});
-
 /** For each session, whether a call on it gets 200. Each call makes its session the most recently used. */
 const liveOf = Effect.fnUntraced(function* (
   send: (request: Request) => Effect.Effect<Response>,
@@ -144,6 +184,33 @@ const liveOf = Effect.fnUntraced(function* (
   const live: boolean[] = [];
   for (const session of sessions) live.push((yield* send(post("tools/list", {}, session))).status === 200);
   return live;
+});
+
+/** The JSON-RPC error code of a response. */
+const errorCodeOf = Effect.fnUntraced(function* (response: Response) {
+  const body = yield* Effect.promise(() => response.json());
+  const decoded = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({ error: Schema.Struct({ code: Schema.Finite }) })
+  )(body);
+  return decoded.error.code;
+});
+
+/** The id a request's body carries. */
+const idOf = Effect.fnUntraced(function* (request: Request) {
+  const body = yield* Effect.promise(() => request.clone().json());
+  return (yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.Finite }))(body)).id;
+});
+
+/** A refusal's status, id, error code and `data`, without its prose. */
+const refusalOf = Effect.fnUntraced(function* (response: Response) {
+  const body = yield* Effect.promise(() => response.json());
+  const decoded = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({
+      id: Schema.NullOr(Schema.Finite),
+      error: Schema.Struct({ code: Schema.Finite, data: Schema.Unknown }),
+    })
+  )(body);
+  return { status: response.status, id: decoded.id, code: decoded.error.code, data: decoded.error.data };
 });
 
 const Text = Schema.Struct({ content: Schema.Tuple([Schema.Struct({ text: Schema.String })]) });
@@ -248,6 +315,7 @@ describe("under the legacy setting", () => {
       const first = yield* open(send, "2025-06-18");
       // The client hangs up as the initialize handler returns, after Effect has registered the
       // session and before the response that names it is sent.
+      // @effect-diagnostics-next-line abortControllerInEffect:off -- the test stands in for the client, whose own controller ends the request; Effect.abortSignal would tie it to a fiber instead
       const hangUp = new AbortController();
       // The test never reads the response, as the client that hung up never receives it.
       yield* send(initialize("2025-06-18", hangUp.signal), abortAfterInitialize(hangUp));
@@ -269,6 +337,7 @@ describe("under the legacy setting", () => {
         [open(send, "2025-06-18"), open(send, "2025-11-25"), open(send, "2025-06-18")],
         { concurrency: "unbounded" }
       );
+      // @effect-diagnostics-next-line abortControllerInEffect:off -- the test stands in for the client, whose own controller ends the request; Effect.abortSignal would tie it to a fiber instead
       const cutOff = new AbortController();
       cutOff.abort();
       yield* Effect.exit(send(end(concurrent[0], cutOff.signal)));
@@ -279,6 +348,54 @@ describe("under the legacy setting", () => {
       ];
       assert.deepStrictEqual(yield* liveOf(send, concurrent), [false, false, false]);
       assert.deepStrictEqual(yield* liveOf(send, fresh), [true, true, true]);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("answers an initialize past its own bucket with 429, and tool calls still", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(10, 2));
+      const session = yield* open(send, "2025-06-18");
+      yield* open(send, "2025-11-25");
+      const refused = yield* send(initialize("2025-06-18"));
+      assert.strictEqual(refused.status, 429);
+      assert.isNotNull(refused.headers.get("retry-after"));
+      assert.isNull(refused.headers.get("mcp-session-id"));
+      const search = post("tools/call", { name: "search_docs", arguments: { query: "button" } }, session);
+      assert.strictEqual((yield* send(search)).status, 200);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("refuses an initialize sent as a notification with 400, and opens no session", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(1));
+      const session = yield* open(send, "2025-06-18");
+      const refused = yield* send(initializeNotification());
+      assert.strictEqual(refused.status, 400);
+      assert.strictEqual(yield* errorCodeOf(refused), -32_600);
+      // A session it opened would have dropped the only one the map holds.
+      assert.deepStrictEqual(yield* liveOf(send, [session]), [true]);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("serves a 2026-07-28 client with the map full, and opens no session for it", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(1));
+      const session = yield* open(send, "2025-11-25");
+      const listed = yield* send(stateless("tools/list"));
+      assert.isNull(listed.headers.get("mcp-session-id"));
+      const { tools } = yield* resultOf(
+        listed,
+        Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) })
+      );
+      assert.strictEqual(tools.length, 2);
+      const search = yield* resultOf(
+        yield* send(
+          stateless("tools/call", { name: "search_docs", arguments: { query: "button" } }, "search_docs")
+        ),
+        Text
+      );
+      assert.include(search.content[0].text, "/components/button#overview");
+      assert.deepStrictEqual(yield* liveOf(send, [session]), [true]);
     }).pipe(Effect.scoped)
   );
 
@@ -300,18 +417,87 @@ describe("under the legacy setting", () => {
 describe("under the current setting", () => {
   const legacyEndpoint = new URL("https://mcp-legacy.example/mcp");
 
+  /** A raw POST to `/mcp`. */
+  function raw(headers: Record<string, string>, body: string): Request {
+    return new Request("http://localhost/mcp", { method: "POST", headers, body });
+  }
+
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": "2026-07-28",
+    "mcp-method": "tools/list",
+  };
+
+  // The status, headers and body `main` answers each with, recorded from `main` at 172d5342b. The
+  // requests carry no protocol header, as a client that gets one of these wrong often does not.
+  it.effect("answers a wrong content type, an unacceptable Accept and malformed JSON as main does", () =>
+    Effect.gen(function* () {
+      const send = yield* serve({ _tag: "Current", legacyEndpoint });
+      const plain = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+      const list = yield* Effect.promise(() => post("tools/list", {}).text());
+      const handshake = yield* Effect.promise(() => initialize("2025-06-18").text());
+      const recorded = Effect.fnUntraced(function* (request: Request) {
+        const response = yield* send(request);
+        const text = yield* Effect.promise(() => response.text());
+        return { status: response.status, headers: [...response.headers], text };
+      });
+      for (const body of [list, handshake]) {
+        assert.deepStrictEqual(yield* recorded(raw({ ...plain, "content-type": "text/plain" }, body)), {
+          status: 415,
+          headers: [],
+          text: "",
+        });
+        assert.deepStrictEqual(yield* recorded(raw({ ...plain, accept: "text/html" }, body)), {
+          status: 406,
+          headers: [],
+          text: "",
+        });
+      }
+      assert.deepStrictEqual(yield* recorded(raw(plain, "{not json")), {
+        status: 200,
+        headers: [
+          ["content-length", "95"],
+          ["content-type", "application/json"],
+        ],
+        text: '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error","_tag":"ParseError"}}',
+      });
+    }).pipe(Effect.scoped)
+  );
+
   it.effect("tells a client on an older protocol which protocol it speaks and where to go", () =>
     Effect.gen(function* () {
       const send = yield* serve({ _tag: "Current", legacyEndpoint });
-      const unversioned = yield* send(initialize("2025-06-18"));
-      assert.strictEqual(unversioned.status, 400);
-      assert.strictEqual(
-        yield* errorOf(unversioned),
-        "This server speaks MCP protocol 2026-07-28 only, and the request is for protocol 2025-06-18. A client on protocol 2025-11-25 or 2025-06-18 connects to https://mcp-legacy.example/mcp instead."
-      );
-      const versioned = yield* send(post("tools/list", {}, { id: "unknown", version: "2025-11-25" }));
-      assert.strictEqual(versioned.status, 400);
-      assert.include(yield* errorOf(versioned), "the request is for protocol 2025-11-25.");
+      const unversioned = initialize("2025-06-18");
+      const versioned = post("tools/list", {}, { id: "unknown", version: "2025-11-25" });
+      const unversionedId = yield* idOf(unversioned);
+      const versionedId = yield* idOf(versioned);
+      assert.deepStrictEqual(yield* refusalOf(yield* send(unversioned)), {
+        status: 400,
+        id: unversionedId,
+        code: -32_022,
+        data: { supported: ["2026-07-28"], requested: "2025-06-18", legacyEndpoint: legacyEndpoint.href },
+      });
+      assert.deepStrictEqual(yield* refusalOf(yield* send(versioned)), {
+        status: 400,
+        id: versionedId,
+        code: -32_022,
+        data: { supported: ["2026-07-28"], requested: "2025-11-25", legacyEndpoint: legacyEndpoint.href },
+      });
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("names no legacy endpoint when none is set", () =>
+    Effect.gen(function* () {
+      const send = yield* serve({ _tag: "Current", legacyEndpoint: undefined });
+      const request = initialize("2025-06-18");
+      const id = yield* idOf(request);
+      assert.deepStrictEqual(yield* refusalOf(yield* send(request)), {
+        status: 400,
+        id,
+        code: -32_022,
+        data: { supported: ["2026-07-28"], requested: "2025-06-18" },
+      });
     }).pipe(Effect.scoped)
   );
 
@@ -324,13 +510,23 @@ describe("under the current setting", () => {
     }).pipe(Effect.scoped)
   );
 
-  it.effect("tells a client on an older protocol to upgrade when no legacy endpoint is set", () =>
-    Effect.gen(function* () {
-      const send = yield* serve({ _tag: "Current", legacyEndpoint: undefined });
-      assert.strictEqual(
-        yield* errorOf(yield* send(initialize("2025-06-18"))),
-        "This server speaks MCP protocol 2026-07-28 only, and the request is for protocol 2025-06-18. Use a client that speaks 2026-07-28."
-      );
-    }).pipe(Effect.scoped)
+  it.effect(
+    "answers a tool call whose Mcp-Method contradicts its body with 429 once the bucket is empty",
+    () =>
+      Effect.gen(function* () {
+        const send = yield* serve({ _tag: "Current", legacyEndpoint }, 0.5);
+        const call = stateless(
+          "tools/call",
+          { name: "search_docs", arguments: { query: "button" } },
+          "search_docs"
+        );
+        const body = yield* Effect.promise(() => call.text());
+        assert.strictEqual((yield* send(raw({ ...headers, "mcp-method": "tools/list" }, body))).status, 429);
+        const listBody = yield* Effect.promise(() => stateless("tools/list").text());
+        assert.strictEqual(
+          (yield* send(raw({ ...headers, "mcp-method": "tools/call" }, listBody))).status,
+          429
+        );
+      }).pipe(Effect.scoped)
   );
 });

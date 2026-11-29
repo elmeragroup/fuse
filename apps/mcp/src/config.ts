@@ -85,11 +85,11 @@ export class ServerConfig extends Context.Service<
 
 /**
  * How long an older-protocol session may sit idle before it ends, and how many may be open at
- * once. A session holds about 900 bytes of heap, Effect's record and the table's entry (10,000
- * `initialize` calls on Node 24 grew the heap by 8.6 MB), so the default cap of 10,000 holds
- * under 10 MB. One agent opens a session for each client it starts. The default idle time, an
- * hour, outlasts the pauses between one agent's tool calls, and a client whose session ended
- * starts another.
+ * once. Effect's session map, under the repository's patch of `effect`, drops a session past
+ * either limit. A session holds about 900 bytes of heap (10,000 `initialize` calls on Node 24
+ * grew the heap by 8.6 MB), so the default maximum of 10,000 holds under 10 MB. One agent opens a
+ * session for each client it starts. The default idle time, an hour, outlasts the pauses between
+ * one agent's tool calls, and a client whose session ended starts another.
  */
 export type SessionLimits = {
   /** The idle time after which a session ends and its client gets 404. */
@@ -104,42 +104,65 @@ export type SessionLimits = {
  * - `Current` serves 2026-07-28 alone, which holds no session, so any replica answers any request.
  *   A client on an older protocol gets an answer that names `legacyEndpoint` when it is set.
  * - `Legacy` also serves 2025-11-25 and 2025-06-18 for the clients that stop there. Those keep a
- *   session in the process, so the legacy app runs as one replica.
+ *   session in the process, so the legacy app runs as one replica. Each `initialize` takes a token
+ *   from the `handshakes` bucket.
  */
 export type ProtocolSetting =
   | { readonly _tag: "Current"; readonly legacyEndpoint: URL | undefined }
-  | { readonly _tag: "Legacy"; readonly sessions: SessionLimits };
+  | { readonly _tag: "Legacy"; readonly sessions: SessionLimits; readonly handshakes: TokenBucket.Limits };
+
+/**
+ * The legacy app's URL, which the current app names in a public answer: http or https, and with no
+ * user name or password, which the answer would show to anyone.
+ */
+const LegacyEndpoint = Schema.URL.check(
+  Schema.makeFilter(
+    (url) =>
+      (url.protocol === "https:" || url.protocol === "http:") && url.username === "" && url.password === "",
+    { expected: "an http or https URL with no user name or password" }
+  )
+);
 
 /** The protocol setting, as `Config` reads it from the environment. */
 const protocolSetting = Config.Literals(["current", "legacy"], "FUSE_PROTOCOLS").pipe(
   Config.withDefault("current"),
   Config.flatMap((protocols): Config.Config<ProtocolSetting> =>
     protocols === "current"
-      ? Config.URL("FUSE_LEGACY_ENDPOINT").pipe(
+      ? Config.schema(LegacyEndpoint, "FUSE_LEGACY_ENDPOINT").pipe(
           Config.option,
           Config.map((endpoint) => ({ _tag: "Current", legacyEndpoint: Option.getOrUndefined(endpoint) }))
         )
       : Config.all({
-          idle: Config.schema(PositiveFiniteDuration, "FUSE_SESSION_IDLE").pipe(
-            Config.withDefault(Duration.hours(1))
-          ),
-          max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(10_000)),
-        }).pipe(Config.map((sessions) => ({ _tag: "Legacy", sessions })))
+          sessions: Config.all({
+            idle: Config.schema(PositiveFiniteDuration, "FUSE_SESSION_IDLE").pipe(
+              Config.withDefault(Duration.hours(1))
+            ),
+            max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(10_000)),
+          }),
+          // At 2 a second, new sessions push the default 10,000 out no faster than in 80 minutes,
+          // longer than the idle hour, so a burst of handshakes ends no session sooner than its own
+          // idle time would. One client opens one session when it starts.
+          handshakes: Config.all({
+            refillPerSecond: Config.schema(PositiveFinite, "FUSE_HANDSHAKES_PER_SECOND").pipe(
+              Config.withDefault(2)
+            ),
+            burst: Config.schema(PositiveInt, "FUSE_HANDSHAKE_BURST").pipe(Config.withDefault(100)),
+          }),
+        }).pipe(Config.map(({ sessions, handshakes }) => ({ _tag: "Legacy", sessions, handshakes })))
   )
 );
 
 /**
- * The protocols the endpoint serves. It defaults to `Current` with no legacy endpoint, so a
- * server built without it serves 2026-07-28 alone.
+ * The protocols the endpoint serves. It has no default, so a server composed without the setting
+ * does not build.
  */
-export class Protocols extends Context.Reference<ProtocolSetting>("mcp/Protocols", {
-  defaultValue: () => ({ _tag: "Current", legacyEndpoint: undefined }),
-}) {
+export class Protocols extends Context.Service<Protocols, ProtocolSetting>()("mcp/Protocols") {
   /**
    * The setting from the environment. `FUSE_PROTOCOLS` is `current` (the default) or `legacy`.
    * Under `current`, `FUSE_LEGACY_ENDPOINT` is the legacy app's URL. Under `legacy`,
    * `FUSE_SESSION_IDLE` (a duration such as `30 minutes`, one hour by default) and
-   * `FUSE_MAX_SESSIONS` (10,000 by default) bound its sessions.
+   * `FUSE_MAX_SESSIONS` (10,000 by default) bound its sessions, and `FUSE_HANDSHAKES_PER_SECOND`
+   * (2 by default) and `FUSE_HANDSHAKE_BURST` (100 by default) its `initialize` calls.
    */
   static readonly layer = Layer.effect(Protocols, protocolSetting);
 }

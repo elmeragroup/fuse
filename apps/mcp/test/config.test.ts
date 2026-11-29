@@ -85,10 +85,16 @@ describe("Protocols", () => {
           FUSE_PROTOCOLS: "legacy",
           FUSE_SESSION_IDLE: "30 minutes",
           FUSE_MAX_SESSIONS: "50",
+          FUSE_HANDSHAKES_PER_SECOND: "4",
+          FUSE_HANDSHAKE_BURST: "20",
         });
         assert.deepStrictEqual(
           legacy,
-          Result.succeed({ _tag: "Legacy", sessions: { idle: Duration.minutes(30), max: 50 } })
+          Result.succeed({
+            _tag: "Legacy",
+            sessions: { idle: Duration.minutes(30), max: 50 },
+            handshakes: { refillPerSecond: 4, burst: 20 },
+          })
         );
         const current = yield* protocolsFrom({ FUSE_LEGACY_ENDPOINT: "https://mcp-legacy.example/mcp" });
         assert.deepStrictEqual(
@@ -110,6 +116,26 @@ describe("Protocols", () => {
         assert.strictEqual(result._tag, "Failure", max);
         if (result._tag === "Failure") assert.include(result.failure, "FUSE_MAX_SESSIONS", max);
       }
+    })
+  );
+
+  it.effect("fails startup on a legacy endpoint that is not http or https, or that holds credentials", () =>
+    Effect.gen(function* () {
+      for (const endpoint of [
+        "file:///etc/passwd",
+        "ftp://mcp-legacy.example/mcp",
+        "https://deploy:secret@mcp-legacy.example/mcp",
+        "https://deploy@mcp-legacy.example/mcp",
+      ]) {
+        const result = yield* protocolsFrom({ FUSE_LEGACY_ENDPOINT: endpoint });
+        assert.strictEqual(result._tag, "Failure", endpoint);
+        if (result._tag === "Failure") assert.include(result.failure, "FUSE_LEGACY_ENDPOINT", endpoint);
+      }
+      const plain = yield* protocolsFrom({ FUSE_LEGACY_ENDPOINT: "http://mcp-legacy.internal:8080/mcp" });
+      assert.deepStrictEqual(
+        plain,
+        Result.succeed({ _tag: "Current", legacyEndpoint: new URL("http://mcp-legacy.internal:8080/mcp") })
+      );
     })
   );
 
