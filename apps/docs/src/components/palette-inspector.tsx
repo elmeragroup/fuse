@@ -45,6 +45,8 @@ const paletteInspector = tv({
   slots: {
     root: "not-prose flex min-w-0 flex-col gap-3",
     switches: "flex-wrap",
+    // An identity's switch is a fragment target, so it clears the sticky header as a heading does.
+    identityTarget: "scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)]",
     // The region is the table's scroller, one tab stop a keyboard scrolls with the arrow keys. Fuse's
     // own table viewport stops clipping, so the sticky row names stick to this box.
     scroller: [
@@ -117,7 +119,10 @@ function Switches({ axes, onAxes }: SwitchesProps): ReactElement {
                 // Each identity's switch is the target of its roles in every theme, which the
                 // markdown twin prints and links to.
                 optionProps={Object.fromEntries(
-                  axis.values.map((identity) => [identity, { id: identityRolesId(identity) }])
+                  axis.values.map((identity) => [
+                    identity,
+                    { id: identityRolesId(identity), className: styles.identityTarget() },
+                  ])
                 )}
                 value={axes.identity}
                 onValueChange={(identity) => onAxes({ ...axes, identity })}
