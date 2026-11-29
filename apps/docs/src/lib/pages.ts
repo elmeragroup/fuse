@@ -89,7 +89,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     href: "/handbook/tokens",
     label: "Tokens",
     description:
-      "The token reference and the measured bundle size of every published entry against its ceiling.",
+      "Every color, length and font-weight token with what it is for, and each density role's metrics and parts.",
     group: "handbook",
   },
   {
