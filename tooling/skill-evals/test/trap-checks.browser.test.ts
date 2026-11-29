@@ -1,5 +1,7 @@
+import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { Scorer } from "../src/browser.ts";
 import type { CheckResult } from "../src/checks.ts";
 import type { Task } from "../src/task.ts";
 import { failing, scoreApps, scoringRuntime, taskById } from "./answer-apps.ts";
@@ -268,4 +270,25 @@ describe.each(TRAPS)("$task", (trap) => {
       );
     }
   );
+});
+
+describe("a scorer that breaks", () => {
+  // Unit under test: what `checkApp` reports when Chromium dies under it. Oracle: the app is the
+  // correct theming answer, which passes every check above, so a failed check would charge the
+  // scorer's failure to the app. It must fail as `ScorerUnavailable` instead.
+  const broken = scoringRuntime();
+  afterAll(() => broken.dispose());
+
+  it("fails as a scorer failure, not as failed checks", async () => {
+    await broken.runPromise(
+      Effect.gen(function* () {
+        const { browser } = yield* Scorer;
+        yield* Effect.promise(() => browser.close());
+      })
+    );
+    const task = await taskById("trap-theming-scope-overlay");
+    await expect(
+      scoreApps(broken, task, [{ key: "scorer-broken", answer: "correct", message: BRANDED_MESSAGE }])
+    ).rejects.toThrow(/Chromium broke/u);
+  });
 });

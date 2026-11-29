@@ -15,6 +15,7 @@ import path from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
 import { Scorer } from "./browser.ts";
+import { rescorePass } from "./rescore.ts";
 import { runEvals } from "./run-evals.ts";
 import { poolPasses, runPlan } from "./run-plan.ts";
 
@@ -77,6 +78,14 @@ const evalFlags = {
     Flag.optional,
     Flag.map(Option.getOrUndefined)
   ),
+  rescore: Flag.String("rescore").pipe(
+    Flag.withDescription(
+      "Score the apps a finished pass kept again with this checkout's checks, and write a new record and report in a rescore-<time> folder beside the old ones. Runs no agent and costs nothing. --verdict pools the rescore folders like passes."
+    ),
+    Flag.withMetavar("dir"),
+    Flag.optional,
+    Flag.map(Option.getOrUndefined)
+  ),
   verdict: Flag.String("verdict").pipe(
     Flag.withDescription(
       "Pool the passes in these folders, run from the plan, and print the verdict instead of running anything. Repeat it for each pass. A pass whose freeze differs from the first is refused."
@@ -89,7 +98,11 @@ const evalFlags = {
 const command = Command.make(
   "skill-evals",
   evalFlags,
-  Effect.fn("cli.skillEvals")(function* ({ plan, freeze, verdict, ...options }) {
+  Effect.fn("cli.skillEvals")(function* ({ plan, freeze, verdict, rescore, ...options }) {
+    if (rescore !== undefined) {
+      yield* rescorePass(rescore, repoRoot).pipe(Effect.provide(Scorer.layer));
+      return;
+    }
     if (verdict.length > 0) {
       yield* poolPasses(verdict);
       return;
