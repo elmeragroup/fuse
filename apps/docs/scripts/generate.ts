@@ -616,6 +616,24 @@ function reportDiagnostics(diagnostics: readonly ApiArtifactDiagnostic[]): void 
   }
 }
 
+/**
+ * Reads every component page. Reading one stops at its first shape problem by throwing, so that
+ * problem joins the ones already logged and the run fails with all of them, not with the throw alone.
+ */
+function inspectComponentsOrReport(problems: ProblemLog): ReturnType<typeof componentInspections> {
+  try {
+    return componentInspections();
+  } catch (error) {
+    const thrown =
+      error instanceof DocsGenerationError
+        ? error.problems
+        : [error instanceof Error ? error.message : String(error)];
+    for (const problem of thrown) problems.add(problem);
+    problems.throwIfFailed();
+    throw error;
+  }
+}
+
 async function main(): Promise<void> {
   // Every input check runs before anything is written, so a failing run leaves the
   // committed api.json files and the generated site exactly as it found them. Global
@@ -625,7 +643,7 @@ async function main(): Promise<void> {
   const problems = new ProblemLog();
   inspectGlobalDocs(problems);
   const colors = readColorTokenMapFromFile(path.join(fuseSrc, "styles/fuse.css"));
-  const inspections = componentInspections();
+  const inspections = inspectComponentsOrReport(problems);
   const inspected = inspections.map((inspection) => ({
     inspection,
     demos: inspectComponentDemos(inspection, problems),

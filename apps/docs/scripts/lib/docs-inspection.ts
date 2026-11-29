@@ -11,6 +11,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { parseSync } from "oxc-parser";
 
 import { normalizeDemoSource } from "../../src/lib/docs-model.ts";
 import type { DocsDemo } from "../../src/lib/docs-model.ts";
@@ -187,9 +188,37 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   for (const href of missingStudioRoutes()) {
     problems.add(`studio page ${href} has no route at ${repoRelative(studioRouteFile(href))}`);
   }
-  for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), fuseEntrySpecifiers())) {
+  const context = { fuseEntries: fuseEntrySpecifiers(), registered: mdxProviderComponents() };
+  for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), context)) {
     problems.add(problem);
   }
+}
+
+/** The file whose `useMDXComponents` registers the components every MDX file renders without an import. */
+const MDX_PROVIDER = path.join(docsRoot, "mdx-components.tsx");
+
+/**
+ * The names `useMDXComponents` registers, read from the object it returns: each property written
+ * by name, such as `Demo`. A spread, such as the heading overrides, adds only host element names,
+ * which no MDX file reaches through the registry check.
+ */
+function mdxProviderComponents(): ReadonlySet<string> {
+  const { program } = parseSync(MDX_PROVIDER, readFileSync(MDX_PROVIDER, "utf8"));
+  for (const statement of program.body) {
+    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (declaration?.type !== "FunctionDeclaration" || declaration.id?.name !== "useMDXComponents") continue;
+    for (const inner of declaration.body?.body ?? []) {
+      if (inner.type !== "ReturnStatement" || inner.argument?.type !== "ObjectExpression") continue;
+      return new Set(
+        inner.argument.properties.flatMap((property) =>
+          property.type === "Property" && !property.computed && property.key.type === "Identifier"
+            ? [property.key.name]
+            : []
+        )
+      );
+    }
+  }
+  throw new Error(`${repoRelative(MDX_PROVIDER)} has no useMDXComponents that returns an object literal`);
 }
 
 /** The part of the library's `package.json` that names its entries. */

@@ -4,15 +4,15 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { mdxFileProblems, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
+import type { MdxContext } from "../scripts/lib/mdx-page-checks.ts";
 import { parsePageLede } from "../scripts/lib/page-frontmatter.ts";
 
 const FILE = "app/(docs)/handbook/widgets/page.mdx";
 const LABEL = `apps/docs/src/${FILE}`;
-const FUSE_ENTRIES: ReadonlySet<string> = new Set([
-  "@elmeragroup/fuse",
-  "@elmeragroup/fuse/card",
-  "@elmeragroup/fuse/sidebar",
-]);
+const CONTEXT: MdxContext = {
+  fuseEntries: new Set(["@elmeragroup/fuse", "@elmeragroup/fuse/card", "@elmeragroup/fuse/sidebar"]),
+  registered: new Set(["Demo", "ComponentIntro"]),
+};
 
 /**
  * A prose page: line 1 imports `DocsPage`, `imports` follow from line 2, then the metadata export,
@@ -35,7 +35,7 @@ function prosePage(imports: readonly string[], body: readonly string[]): string 
 }
 
 function problems(source: string, file = FILE): readonly string[] {
-  return mdxFileProblems({ source, file }, FUSE_ENTRIES);
+  return mdxFileProblems({ source, file }, CONTEXT);
 }
 
 // Every expected diagnostic below is written by hand from the allowlist in the module's doc: what
@@ -53,15 +53,33 @@ describe("mdxFileProblems", () => {
       'import { Ærlig as Honest } from "./demos/aerlig";',
       'import { ApiTable } from "../../../../components/page-data";',
       'import { Card } from "@elmeragroup/fuse/card";',
-      'import { componentMetadata } from "../../../../lib/component-page";',
+      'import widget from "./demos/widget.tsx";',
+      'import { componentMetadata as metadataFor } from "../../../../lib/component-page.ts";',
       "",
-      'export const metadata = componentMetadata("widget");',
+      'export const metadata = metadataFor("widget");',
+      "",
+      "<ComponentIntro />",
       "",
       '<h2 id="usage">Usage</h2>',
       "",
       "## Plain heading",
       "",
-      "See [the install step](#install) and [the site](/quick-start).",
+      "See [the install step](#install), [the site](/quick-start) and ![a frame](/frame.png).",
+      "Text with *emphasis*, **strength**, ~~a strike~~ and `code`,  ",
+      "then a hard break.",
+      "",
+      "- One item",
+      "- Two items",
+      "",
+      "1. First",
+      "",
+      "> A quote.",
+      "",
+      "---",
+      "",
+      "| Prop | Default |",
+      "| ---- | ------- |",
+      "| size | `md`    |",
       "",
       '<Demo title="Frame" level={3} open wide={true}>',
       "  <WidgetDemo />",
@@ -72,6 +90,8 @@ describe("mdxFileProblems", () => {
       "<Honest />",
       "",
       "<Card.Root />",
+      "",
+      "<widget.Part />",
       "",
       '<h3 id="api">API</h3>',
       "",
@@ -136,7 +156,7 @@ describe("mdxFileProblems", () => {
         "export const { WidgetDemo } = Demos;",
         'import "./widgets.css";',
       ],
-      ["<WidgetDemo />", "", "<Demos.WidgetFrame />"]
+      ["<Demos.WidgetFrame />"]
     );
     expect(problems(source)).toEqual([
       `${LABEL}:2 [import-form] imports * as Demos; import each component by name`,
@@ -145,21 +165,68 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
-  it("fails a metadata export that calls a function the file does not import, or passes it more than one string", () => {
+  it("fails a metadata export that calls anything but pageMetadata or componentMetadata from its own module", () => {
+    const instead =
+      "the metadata export calls pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page";
     const unimported = ['export const metadata = eval("/handbook/widgets");', "", "<ComponentIntro />"].join(
       "\n"
     );
-    expect(problems(unimported)).toEqual([
-      `${LABEL}:1 [esm-statement] calls eval, which the file does not import; import pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page`,
-    ]);
+    expect(problems(unimported)).toEqual([`${LABEL}:1 [metadata] calls eval; ${instead}`]);
+    const otherFunction = [
+      'import { useTheme } from "../../../../components/theme";',
+      "",
+      'export const metadata = useTheme("button");',
+    ].join("\n");
+    expect(problems(otherFunction)).toEqual([`${LABEL}:3 [metadata] calls useTheme; ${instead}`]);
+    const otherModule = [
+      'import { pageMetadata } from "../../../../lib/component-page";',
+      "",
+      'export const metadata = pageMetadata("/handbook/widgets");',
+    ].join("\n");
+    expect(problems(otherModule)).toEqual([`${LABEL}:3 [metadata] calls pageMetadata; ${instead}`]);
+  });
+
+  it("fails a metadata call that passes anything but one string", () => {
     const twoArguments = [
       'import { pageMetadata } from "../../../../components/docs-page";',
       "",
       'export const metadata = pageMetadata("/handbook/widgets", "extra");',
     ].join("\n");
     expect(problems(twoArguments)).toEqual([
-      `${LABEL}:1 [unused-import] imports pageMetadata and never uses it as an element or its metadata call; delete the import`,
-      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx`,
+      `${LABEL}:3 [metadata] passes pageMetadata something other than one string; call it with one, as pageMetadata("/href") or componentMetadata("slug")`,
+    ]);
+  });
+
+  it("fails a component the file neither imports nor finds registered, and a name the compiler reads as HTML", () => {
+    const source = prosePage(
+      [],
+      ["<ReviewNotice />", "", "<notes.Entry />", "", "<Svg:Path />", "", "<Widget-foo />", "", "<Demo />"]
+    );
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [element] writes <ReviewNotice>, but the file does not import ReviewNotice and apps/docs/mdx-components.tsx does not register it; import it`,
+      `${LABEL}:9 [element] writes <notes.Entry>, but the file does not import notes and apps/docs/mdx-components.tsx does not register it; import it`,
+      `${LABEL}:11 [element] writes <Svg:Path>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+      `${LABEL}:13 [element] writes <Widget-foo>; a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx`,
+    ]);
+  });
+
+  it("fails a markdown node outside the allowlist: a reference link, its definition and a footnote", () => {
+    const source = prosePage(
+      [],
+      ["See [the start][start].", "", "[start]: /quick-start", "", "A note.[^1]", "", "[^1]: The note."]
+    );
+    const instead = "which a page may not hold; write prose, lists, tables, fences and inline links";
+    expect(problems(source)).toEqual([
+      `${LABEL}:7 [markdown] holds a markdown linkReference, ${instead}`,
+      `${LABEL}:9 [markdown] holds a markdown definition, ${instead}`,
+      `${LABEL}:11 [markdown] holds a markdown footnoteReference, ${instead}`,
+      `${LABEL}:13 [markdown] holds a markdown footnoteDefinition, ${instead}`,
+    ]);
+  });
+
+  it("reports a parse error at the line the parser names", () => {
+    expect(problems(prosePage([], ["{1 +}"]))).toEqual([
+      `${LABEL}:7 [mdx] is not valid MDX: Could not parse expression with acorn`,
     ]);
   });
 
@@ -237,7 +304,7 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
-  it("fails a className or a style on any element", () => {
+  it("fails a className or a style on any element, whatever its case", () => {
     const source = prosePage(
       [],
       [
@@ -246,6 +313,8 @@ describe("mdxFileProblems", () => {
         '<h2 id="usage" style={{ color: "red" }}>Usage</h2>',
         "",
         '<h3 id="api" class="text-danger">API</h3>',
+        "",
+        '<Demo STYLE="padding: 0" />',
       ]
     );
     const instead =
@@ -254,6 +323,7 @@ describe("mdxFileProblems", () => {
       `${LABEL}:7 [no-style] gives <Demo> a className; ${instead}`,
       `${LABEL}:9 [no-style] gives <h2> a style; ${instead}`,
       `${LABEL}:11 [no-style] gives <h3> a class; ${instead}`,
+      `${LABEL}:13 [no-style] gives <Demo> a STYLE; ${instead}`,
     ]);
   });
 
@@ -323,7 +393,7 @@ describe("mdxSourceProblems", () => {
     write("components/notes.mdx", sidebarImport);
     write("app/(docs)/components/sidebar/demos/rail.mdx", sidebarImport);
     write("generated/stale.mdx", "<p {...props} />\n");
-    expect(mdxSourceProblems(srcDir, FUSE_ENTRIES)).toEqual([
+    expect(mdxSourceProblems(srcDir, CONTEXT)).toEqual([
       "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
     ]);
   });
