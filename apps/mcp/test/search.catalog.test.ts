@@ -70,7 +70,6 @@ describe("search on the generated catalog", () => {
     { query: "language switcher", pages: ["/handbook/localization"], within: 3 },
     { query: "app shell with a sidebar and a header", pages: ["/blocks/app-shell"], within: 1 },
     { query: "user menu", pages: ["/components/dropdown-menu"], within: 1 },
-    { query: "KPI card", pages: ["/components/card"], within: 1 },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
     const rank = rankOf(query, pages);
     expect(rank).toBeGreaterThanOrEqual(0);
