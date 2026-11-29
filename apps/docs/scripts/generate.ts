@@ -17,7 +17,7 @@
  *   • every legal theme's palettes, roles and graded contrast pairs, for the palettes handbook page;
  *   • the locales, density metrics and component index the landing page states;
  *   • the three dark-scheme colors the Open Graph card paints;
- *   • the theme studio's modules (`src/studio/registration.ts`);
+ *   • the theme studio's modules (`src/studio/registration.ts`), and its pages' markdown twins;
  *   • `/components/<slug>.md` — the markdown endpoint each page links to;
  *   • `<href>.md`, the markdown endpoint of each authored page written as `page.mdx`, which
  *     `prose-page.ts` reads;
@@ -62,7 +62,7 @@ import { API_REGEN_COMMAND, normalizeDemoSource } from "../src/lib/docs-model.ts
 import { docsRouteFile } from "../src/lib/docs-route-files.ts";
 import { navGroups } from "../src/lib/nav-groups.ts";
 import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
-import { studioGeneratedFiles } from "../src/studio/registration.ts";
+import { studioGeneratedFiles, studioTwinSections } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
 import { APP_SHELL_ROUTE_SOURCES, readBlockRoutes } from "./lib/block-routes.ts";
 import { buildCatalog, catalogProblems, componentReexports } from "./lib/catalog.ts";
@@ -706,6 +706,7 @@ async function main(): Promise<void> {
   };
   const prose = proseDocuments(problems, pageData);
   const home = homeSections(navGroups(components.map(toOutline)));
+  const studio = await studioTwinSections();
   const docsCatalog = buildCatalog({
     entries,
     sections: new Map([
@@ -713,6 +714,7 @@ async function main(): Promise<void> {
         (component) => [componentHref(component.slug), componentSections(component)] as const
       ),
       ...prose,
+      ...studio,
       [HOME_PAGE.href, home],
     ]),
     reexports: new Map(
@@ -720,7 +722,7 @@ async function main(): Promise<void> {
         (component) => [componentHref(component.slug), componentReexports(component, components)] as const
       )
     ),
-    index: renderLlmsTxt(components, new Set([...prose.keys(), HOME_PAGE.href])),
+    index: renderLlmsTxt(components, new Set([...prose.keys(), ...studio.keys(), HOME_PAGE.href])),
   });
   for (const problem of catalogProblems(
     docsCatalog,

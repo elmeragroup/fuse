@@ -175,6 +175,18 @@ describe("search on the generated catalog", () => {
     }
   );
 
+  // The studio's color page leads this question by its title. It is an editor for a person in a
+  // browser, so the first hit an agent reads holds the answer, each theme's role colors, or links it.
+  it("answers a theme's role color with the palettes roles or a page that links them", () => {
+    const [first] = hrefs("what is Fjordkraft primary color in dark", 1);
+    const sections = catalog.documents.find((document) => document.href === pageOf(first ?? ""))?.sections;
+    const text = sections?.map((section) => section.markdown).join("\n") ?? "";
+    expect(
+      first?.startsWith("/handbook/palettes#roles") === true ||
+        text.includes("](/handbook/palettes#roles-branded)")
+    ).toBe(true);
+  });
+
   it("answers applying a brand theme with the section on setting the document theme", () => {
     expect(hrefs("how do I apply a brand theme", 1)).toEqual(["/handbook/theming#document-theme"]);
   });
