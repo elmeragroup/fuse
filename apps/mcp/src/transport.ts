@@ -13,8 +13,11 @@
  * - `legacyTransport` also serves 2025-11-25 and 2025-06-18, whose requests carry no such header,
  *   so a request counts as a tool call by its header or by the method in its body. Each
  *   `initialize` takes a token from a bucket of its own, because each one costs a session, and a
- *   burst of them would push every idle session out of Effect's bounded map. An `initialize` sent
- *   as a notification, with no id, gets 400 before Effect sees it.
+ *   burst of them would push every idle session out of Effect's bounded map. An `initialize` that
+ *   Effect would refuse for its content type or `Accept` takes no token. One sent as a
+ *   notification, with no id, gets 400, and one over {@link MAX_INITIALIZE_BYTES} gets 413, before
+ *   Effect sees it: Effect keeps what a client sends at `initialize` for as long as the session
+ *   lasts.
  */
 
 import * as McpProtocol from "effect/ai/McpProtocol";
@@ -36,6 +39,13 @@ import * as TokenBucket from "./token-bucket.ts";
 
 /** The largest request body the endpoint reads. The largest valid call, eight hrefs, is under 4 KiB. */
 export const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * The largest `initialize` body the legacy setting admits. Effect keeps the client's capabilities,
+ * client info and metadata from it for as long as the session lasts, so this bounds what one
+ * session costs. A real client's is a few hundred bytes: Codex sends 217.
+ */
+export const MAX_INITIALIZE_BYTES = 4 * 1024;
 
 /** The protocol that holds no session, which every setting serves. */
 const STATELESS_VERSION = McpProtocol.v2026_07_28.protocolVersion;
@@ -89,8 +99,16 @@ const MessageId = Schema.Struct({ id: Schema.Union([Schema.String, Schema.Finite
 /** The protocol an `initialize` offers. */
 const InitializeParams = Schema.Struct({ protocolVersion: Schema.String });
 
-/** A POST body the endpoint has read: the message it holds, if any, and its id, if it has one. */
-type Read = { readonly method: unknown; readonly params: unknown; readonly id: RequestId | undefined };
+/**
+ * A POST body the endpoint has read: the message it holds, if any, its id, if it has one, and its
+ * length in bytes.
+ */
+type Read = {
+  readonly method: unknown;
+  readonly params: unknown;
+  readonly id: RequestId | undefined;
+  readonly bytes: number;
+};
 
 /** The answer to a POST whose body is over {@link MAX_BODY_BYTES}. */
 const tooLarge = rejection(413, {
@@ -121,7 +139,8 @@ const readBody = Effect.gen(function* () {
       ? Option.getOrUndefined(Schema.decodeOption(Message)(new TextDecoder().decode(read.success)))
       : undefined;
   const id = Option.getOrUndefined(Schema.decodeUnknownOption(MessageId)(message))?.id;
-  const body: Read = { method: message?.method, params: message?.params, id };
+  const bytes = read._tag === "Success" ? read.success.byteLength : 0;
+  const body: Read = { method: message?.method, params: message?.params, id, bytes };
   return Option.some(body);
 });
 
@@ -270,6 +289,39 @@ export function currentTransport(legacyEndpoint: URL | undefined) {
 }
 
 /**
+ * The media types of a `Content-Type` or `Accept` header, lowercased, without a type whose `q`
+ * is not in (0, 1]. A copy of Effect's own reading (`mcpMediaTypes` in `effect/ai/McpServer`),
+ * which it does not export.
+ */
+function mediaTypes(header: string | undefined): readonly string[] {
+  if (header === undefined) return [];
+  return header.split(",").flatMap((part) => {
+    const [mediaType = "", ...parameters] = part.split(";");
+    const quality = parameters
+      .map((parameter) => parameter.trim().toLowerCase())
+      .find((parameter) => parameter.startsWith("q="));
+    if (quality !== undefined) {
+      const value = Number(quality.slice(2));
+      if (!Number.isFinite(value) || value <= 0 || value > 1) return [];
+    }
+    return [mediaType.trim().toLowerCase()];
+  });
+}
+
+/**
+ * Whether Effect admits a POST's content type and `Accept`, which it checks before it reads the
+ * body and answers with 415 or 406.
+ */
+function hasMcpMediaTypes(request: HttpServerRequest.HttpServerRequest): boolean {
+  const accepted = mediaTypes(request.headers.accept);
+  return (
+    mediaTypes(request.headers["content-type"])[0] === "application/json" &&
+    accepted.includes("application/json") &&
+    accepted.includes("text/event-stream")
+  );
+}
+
+/**
  * The transport limits under the legacy setting, which also serves 2025-11-25 and 2025-06-18.
  *
  * @param handshakes - The bucket each `initialize` takes a token from.
@@ -283,12 +335,20 @@ export function legacyTransport(handshakes: TokenBucket.Limits) {
       const handshakeBucket = yield* tokenBucket(handshakes, "new sessions");
       return (body, httpEffect) =>
         Effect.gen(function* () {
-          if (body.method !== "initialize") return yield* httpEffect;
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          if (body.method !== "initialize" || !hasMcpMediaTypes(request)) return yield* httpEffect;
           if (body.id === undefined) {
             return rejection(400, {
               code: McpSchema.INVALID_REQUEST_ERROR_CODE,
               message: "An initialize is a request, so it needs an id.",
             });
+          }
+          if (body.bytes > MAX_INITIALIZE_BYTES) {
+            return rejection(
+              413,
+              { code: -32_000, message: `An initialize body is over ${String(MAX_INITIALIZE_BYTES)} bytes.` },
+              { id: body.id }
+            );
           }
           const refused = yield* handshakeBucket.take;
           return refused ?? (yield* httpEffect);

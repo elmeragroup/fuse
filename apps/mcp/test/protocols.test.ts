@@ -391,6 +391,46 @@ describe("under the legacy setting", () => {
     }).pipe(Effect.scoped)
   );
 
+  it.effect("refuses an initialize over 4 KiB with 413, and charges it no handshake", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(10, 1));
+      const large = post("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+        _meta: { padding: "x".repeat(4 * 1024) },
+      });
+      const refused = yield* send(large);
+      assert.strictEqual(refused.status, 413);
+      assert.isNull(refused.headers.get("mcp-session-id"));
+      yield* open(send, "2025-06-18");
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect(
+    "charges no handshake for an initialize refused for its media types, and charges one Effect admits",
+    () =>
+      Effect.gen(function* () {
+        const send = yield* serve(legacy(10, 1));
+        const handshake = yield* Effect.promise(() => initialize("2025-06-18").text());
+        const sent = (headers: Record<string, string>) =>
+          send(new Request("http://localhost/mcp", { method: "POST", headers, body: handshake }));
+        const accept = "application/json, text/event-stream";
+        assert.strictEqual((yield* sent({ "content-type": "text/plain", accept })).status, 415);
+        assert.strictEqual(
+          (yield* sent({ "content-type": "application/json", accept: "text/html" })).status,
+          406
+        );
+        // Odd spellings that Effect admits take the one token, so the next handshake has none.
+        const odd = {
+          "content-type": "Application/JSON; charset=utf-8",
+          accept: "text/event-stream;q=0.5, APPLICATION/json",
+        };
+        assert.strictEqual((yield* sent(odd)).status, 200);
+        assert.strictEqual((yield* sent(odd)).status, 429);
+      }).pipe(Effect.scoped)
+  );
+
   it.effect("serves a 2026-07-28 client with the map full, and opens no session for it", () =>
     Effect.gen(function* () {
       const send = yield* serve(legacy(1));

@@ -12,8 +12,17 @@ import * as Schema from "effect/Schema";
 
 import type * as TokenBucket from "./token-bucket.ts";
 
-/** A positive, finite number of tokens per second. */
-const PositiveFinite = Schema.FiniteFromString.check(Schema.isGreaterThan(0));
+/**
+ * A positive number of tokens per second, at which the wait for one token, which `Retry-After`
+ * names in whole seconds, is a safe integer. A smaller rate would name `Infinity` or a number in
+ * exponent form.
+ */
+const TokenRate = Schema.FiniteFromString.check(
+  Schema.isGreaterThan(0),
+  Schema.makeFilter((rate) => Number.isSafeInteger(Math.ceil(1 / rate)), {
+    expected: "a rate of at least one token in 2^53 seconds",
+  })
+);
 
 /**
  * A positive whole number of tokens. A call takes a whole token, so a burst below one would refuse
@@ -43,7 +52,7 @@ const settings = Config.all({
   usageLog: Config.Boolean("FUSE_USAGE_LOG").pipe(Config.withDefault(false)),
   toolCalls: Config.all({
     // token-bucket.ts gives the reasons for these defaults.
-    refillPerSecond: Config.schema(PositiveFinite, "FUSE_TOOL_CALLS_PER_SECOND").pipe(Config.withDefault(50)),
+    refillPerSecond: Config.schema(TokenRate, "FUSE_TOOL_CALLS_PER_SECOND").pipe(Config.withDefault(50)),
     burst: Config.schema(PositiveInt, "FUSE_TOOL_CALL_BURST").pipe(Config.withDefault(200)),
   }),
 });
@@ -86,10 +95,15 @@ export class ServerConfig extends Context.Service<
 /**
  * How long an older-protocol session may sit idle before it ends, and how many may be open at
  * once. Effect's session map, under the repository's patch of `effect`, drops a session past
- * either limit. A session holds about 740 bytes of heap (10,000 `initialize` calls on Node 24
- * grew the heap by 7.4 MB after a collection), so the default maximum of 10,000 holds under 10 MB. One agent opens a
- * session for each client it starts. The default idle time, an hour, outlasts the pauses between
- * one agent's tool calls, and a client whose session ended starts another.
+ * either limit, and ends its requests in flight.
+ *
+ * A session keeps what its client sent at `initialize`, which `transport.ts` bounds at 4 KiB. On
+ * Node 26, after a collection, a Codex handshake of 217 bytes holds about 3.3 KB of heap, and the
+ * worst 4 KiB body measured, about 1,300 empty objects, holds about 87 KB. The default maximum of
+ * 1,000 holds at most about 87 MB beside the server's own heap of about 52 MB, and about
+ * 3.3 MB of real clients. One agent opens a session for each client it starts. The default idle
+ * time, an hour, outlasts the pauses between one agent's tool calls, and a client whose session
+ * ended starts another.
  */
 export type SessionLimits = {
   /** The idle time after which a session ends and its client gets 404. */
@@ -137,14 +151,15 @@ const protocolSetting = Config.Literals(["current", "legacy"], "FUSE_PROTOCOLS")
             idle: Config.schema(PositiveFiniteDuration, "FUSE_SESSION_IDLE").pipe(
               Config.withDefault(Duration.hours(1))
             ),
-            max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(10_000)),
+            max: Config.schema(PositiveInt, "FUSE_MAX_SESSIONS").pipe(Config.withDefault(1000)),
           }),
-          // At 2 a second, new sessions push the default 10,000 out no faster than in 80 minutes,
-          // longer than the idle hour, so a burst of handshakes ends no session sooner than its own
-          // idle time would. One client opens one session when it starts.
+          // A full burst of 100 and then one every 4 seconds open 100 + 0.25 × 3,600 = 1,000
+          // sessions in an hour, so handshakes as fast as the bucket admits push the default 1,000
+          // out no sooner than the idle hour would. One client opens one session when it starts,
+          // and the burst covers 100 that start at once.
           handshakes: Config.all({
-            refillPerSecond: Config.schema(PositiveFinite, "FUSE_HANDSHAKES_PER_SECOND").pipe(
-              Config.withDefault(2)
+            refillPerSecond: Config.schema(TokenRate, "FUSE_HANDSHAKES_PER_SECOND").pipe(
+              Config.withDefault(0.25)
             ),
             burst: Config.schema(PositiveInt, "FUSE_HANDSHAKE_BURST").pipe(Config.withDefault(100)),
           }),
@@ -161,8 +176,8 @@ export class Protocols extends Context.Service<Protocols, ProtocolSetting>()("mc
    * The setting from the environment. `FUSE_PROTOCOLS` is `current` (the default) or `legacy`.
    * Under `current`, `FUSE_LEGACY_ENDPOINT` is the legacy app's URL. Under `legacy`,
    * `FUSE_SESSION_IDLE` (a duration such as `30 minutes`, one hour by default) and
-   * `FUSE_MAX_SESSIONS` (10,000 by default) bound its sessions, and `FUSE_HANDSHAKES_PER_SECOND`
-   * (2 by default) and `FUSE_HANDSHAKE_BURST` (100 by default) its `initialize` calls.
+   * `FUSE_MAX_SESSIONS` (1,000 by default) bound its sessions, and `FUSE_HANDSHAKES_PER_SECOND`
+   * (0.25 by default) and `FUSE_HANDSHAKE_BURST` (100 by default) its `initialize` calls.
    */
   static readonly layer = Layer.effect(Protocols, protocolSetting);
 }

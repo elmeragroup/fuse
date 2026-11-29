@@ -10,13 +10,24 @@ import { Protocols, ServerConfig } from "../src/config.ts";
 // Unit under test: the settings layer, read from an environment. Oracle: the token bucket's
 // definition in token-bucket.ts. A call takes one whole token, so a burst that is not a positive
 // whole number would refuse every call or admit fewer than it says, and startup must name the
-// setting that is wrong. For the usage log, config.ts's list of the values that turn it on and off.
+// setting that is wrong. A 429 names the wait for the next token in whole seconds, so a refill
+// rate at which that wait is not a safe integer would name `Infinity`. For the usage log, config.ts's list of the values that turn it on and off.
 
 /** The settings read from `env`, or the message startup fails with. */
 const settingsFrom = (env: Record<string, string>) =>
   Effect.service(ServerConfig).pipe(
     Effect.provide(
       ServerConfig.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))))
+    ),
+    Effect.mapError((error) => error.message),
+    Effect.result
+  );
+
+/** The protocol setting read from `env`, or the message startup fails with. */
+const protocolsFrom = (env: Record<string, string>) =>
+  Effect.service(Protocols).pipe(
+    Effect.provide(
+      Protocols.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))))
     ),
     Effect.mapError((error) => error.message),
     Effect.result
@@ -30,6 +41,25 @@ describe("ServerConfig", () => {
         assert.strictEqual(result._tag, "Failure", burst);
         if (result._tag === "Failure") assert.include(result.failure, "FUSE_TOOL_CALL_BURST", burst);
       }
+    })
+  );
+
+  it.effect("fails startup on a refill rate too small for Retry-After to name its wait, naming it", () =>
+    Effect.gen(function* () {
+      for (const rate of ["5e-324", "1e-17"]) {
+        const result = yield* settingsFrom({ FUSE_TOOL_CALLS_PER_SECOND: rate });
+        assert.strictEqual(result._tag, "Failure", rate);
+        if (result._tag === "Failure") assert.include(result.failure, "FUSE_TOOL_CALLS_PER_SECOND", rate);
+        const handshakes = yield* protocolsFrom({
+          FUSE_PROTOCOLS: "legacy",
+          FUSE_HANDSHAKES_PER_SECOND: rate,
+        });
+        assert.strictEqual(handshakes._tag, "Failure", rate);
+        if (handshakes._tag === "Failure")
+          assert.include(handshakes.failure, "FUSE_HANDSHAKES_PER_SECOND", rate);
+      }
+      const slow = yield* settingsFrom({ FUSE_TOOL_CALLS_PER_SECOND: "1e-9" });
+      assert.strictEqual(slow._tag, "Success");
     })
   );
 
@@ -64,16 +94,6 @@ describe("ServerConfig", () => {
       })
   );
 });
-
-/** The protocol setting read from `env`, or the message startup fails with. */
-const protocolsFrom = (env: Record<string, string>) =>
-  Effect.service(Protocols).pipe(
-    Effect.provide(
-      Protocols.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))))
-    ),
-    Effect.mapError((error) => error.message),
-    Effect.result
-  );
 
 // Oracle: the variables `Protocols.layer` documents, which the deploy sets for each app.
 describe("Protocols", () => {
