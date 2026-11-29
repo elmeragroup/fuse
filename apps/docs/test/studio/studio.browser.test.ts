@@ -366,6 +366,22 @@ describe("theme studio", () => {
     await page.close();
   });
 
+  // A docs search hit on a studio page carries the twin's `#overview`, which holds no edits. Share
+  // text is a version, a dot and base64url; only a fragment of that shape that fails to decode warns.
+  it.each([
+    ["a section anchor", "#overview", []],
+    ["a damaged share link", "#1.%25%25%25", ["The link's edits could not be read"]],
+  ])("opens on %s with the expected warnings, dropping the fragment", async (_label, hash, warnings) => {
+    const { context, page } = await openStudio({ hash });
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    await page.waitForFunction(() => window.location.hash === "");
+    await settleFrames(page);
+
+    expect(await page.locator('[data-slot="toast-title"]').allTextContents()).toEqual(warnings);
+  });
+
   it("finishes a page link that is loading when an edit writes its share link, carrying the share link along", async () => {
     // The Shape page's RSC payloads, its prefetches among them, wait until the test releases them,
     // so the navigation is still loading when the edit's delayed hash write lands. A document
