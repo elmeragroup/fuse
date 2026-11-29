@@ -35,7 +35,8 @@
  *     the id of the section the href asked for, left out when it asked for none. `/llms.txt` is
  *     logged as that path, never with a section.
  *   - a page the catalog holds, with a section it does not: `path`, and `reason`
- *     `"unknown-section"`.
+ *     `"unknown-section"`, with `outcome` `"not-found"`, or `"no-markdown"` for a page with no
+ *     markdown on this server.
  *   - any other href: `reason` alone, `"unknown-path"` (no page has that path),
  *     `"unsupported-scheme"` (a scheme other than http and https, such as `blob:` or `data:`),
  *     `"other-origin"` or `"malformed"` (not a URL), with `outcome` `"not-found"`.
