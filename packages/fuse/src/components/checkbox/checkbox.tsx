@@ -25,9 +25,10 @@ type CheckboxPrimitiveProps = ComponentProps<typeof CheckboxPrimitive.Root>;
 /** Props for `Checkbox`, Base UI's checkbox props. */
 type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
   /**
-   * Whether the user must check the box before the form submits. Inside `Form`, a required
-   * checkbox outside a `Field.Root` lets the submit through unchecked. Inside a `Field.Root` it
-   * blocks the submit, and it shows a message only with a `Field.Error` beside it. Label it as
+   * Whether the user must check the box before the form submits. Inside a `Form` with its
+   * default settings, a required checkbox outside a `Field.Root` lets the submit through
+   * unchecked. Inside a `Field.Root` it blocks the submit, and it shows a message only with a
+   * `Field.Error` beside it. Label it as
    * `/components/checkbox#usage` does. The message is the browser's for a missing value, such as
    * Chromium's "Please check this box if you want to proceed.", in the browser's language rather
    * than the `LocaleProvider` locale. To word it, give the `Field.Root` a `validate` as

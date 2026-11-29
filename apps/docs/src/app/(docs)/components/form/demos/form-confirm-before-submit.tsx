@@ -26,34 +26,33 @@ async function sendTransfer(transfer: Transfer): Promise<SendResult> {
   }
 }
 
+// What the dialog says after a request that did not send the transfer.
+const FAILURE = {
+  refused: "The bank refused the transfer. Nothing was sent.",
+  unknown: "We could not confirm the transfer. Check your transfers before you send it again.",
+} as const;
+
 export function FormConfirmBeforeSubmit() {
   const [transfer, setTransfer] = useState<Transfer>({ account: "", amount: "" });
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [failure, setFailure] = useState("");
+  // What the last request answered, until the form is submitted again.
+  const [result, setResult] = useState<SendResult | null>(null);
   const [status, setStatus] = useState("");
   const descriptionId = useId();
+  const failure = result === null || result === "sent" ? "" : FAILURE[result];
 
   async function send() {
-    setFailure("");
+    setResult(null);
     setIsSending(true);
-    const result = await sendTransfer(transfer);
-    // Cleared before closing, because the dialog cannot close while it is set.
+    const answer = await sendTransfer(transfer);
+    // Cleared when the request settles, so a refusal can be sent again or cancelled.
     setIsSending(false);
-    switch (result) {
-      case "sent":
-        setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
-        setIsConfirming(false);
-        break;
-      case "refused":
-        // Nothing was recorded, so the dialog stays open and the user can send again or cancel.
-        setFailure("The bank refused the transfer. Nothing was sent.");
-        break;
-      case "unknown":
-        // The transfer may have gone through, so the dialog closes and offers no second Send.
-        setStatus("We could not confirm the transfer. Check your transfers before you send it again.");
-        setIsConfirming(false);
-        break;
+    setResult(answer);
+    // Only a sent transfer closes the dialog. A refusal and an unknown outcome stay in it, where
+    // the alert announces them.
+    if (answer === "sent") {
+      setIsConfirming(false);
     }
   }
 
@@ -67,7 +66,7 @@ export function FormConfirmBeforeSubmit() {
             return;
           }
           setTransfer({ account: String(values.account), amount: String(values.amount) });
-          setFailure("");
+          setResult(null);
           setStatus("");
           setIsConfirming(true);
         }}>
@@ -82,21 +81,39 @@ export function FormConfirmBeforeSubmit() {
           </p>
         </div>
       </Form>
-      <AlertDialog.Root open={isConfirming} onOpenChange={setIsConfirming}>
+      <AlertDialog.Root
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        onOpenChangeComplete={(open) => {
+          // The open dialog hides the form's status from assistive technology, so a status set
+          // then is not announced. It is set once the dialog has closed.
+          if (open) {
+            return;
+          }
+          if (result === "sent") {
+            setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
+          }
+          if (result === "unknown") {
+            setStatus(FAILURE.unknown);
+          }
+        }}>
         {/* `destructive` opens with focus on Cancel, because the transfer cannot be undone. The
-            description names only the transfer text, so the alert is not read again with it. */}
+            description names only the transfer text, so the alert is not read again with it.
+            After an unknown outcome the transfer may have gone through, so Send is disabled and
+            the one button left closes the dialog. */}
         <AlertDialog.Content
           variant="destructive"
           title={`Send ${transfer.amount} NOK?`}
           actionLabel="Send"
+          cancelLabel={result === "unknown" ? "Close" : "Cancel"}
+          isActionDisabled={result === "unknown"}
           isPerformingAction={isSending}
           aria-describedby={descriptionId}
           onAction={() => {
             void send();
           }}>
           <span id={descriptionId}>The money goes to account {transfer.account} and cannot be recalled.</span>
-          {/* The open dialog hides the form's status from assistive technology, so a refusal is
-              announced from inside the dialog. */}
+          {/* A refusal and an unknown outcome are announced from inside the dialog. */}
           <span role="alert" className="block text-error">
             {failure}
           </span>

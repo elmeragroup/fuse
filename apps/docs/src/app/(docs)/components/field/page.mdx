@@ -46,7 +46,7 @@ import { Input } from "@elmeragroup/fuse/input";
 
 <Prose>
 
-Put one control in a `Field.Root`, with the `Field.Label`, `Field.Error` and `Field.Description` that belong to it. The root points the label at the control and adds the error and description to the control's `aria-describedby`. Fuse's controls, such as `Input` and `Checkbox`, take this wiring from the root around them. A `Textarea` takes it through `Field.Control`'s `render`. The field components, such as `TextField` and `NumberField`, render the root and its parts themselves, so build a field from parts only for a control that has no field component, such as an `InputGroup`. `Field.Set` groups fields under a `Field.Legend`, and `Field.Group` stacks them.
+Put one control in a `Field.Root`, with the `Field.Label`, `Field.Error` and `Field.Description` that belong to it. The root points the label at the control and adds the error and description to the control's `aria-describedby`. Fuse's controls, such as `Input` and `Checkbox`, take this wiring from the root around them. A `Textarea` takes it through `Field.Control`'s `render`. The field components, such as `TextField` and `NumberField`, render the root and its parts themselves, so build a field from parts for a control that has no field component, such as an `InputGroup`, or for what a field component does not take, such as a `validate` function. `Field.Set` groups fields under a `Field.Legend`, and `Field.Group` stacks them.
 
 </Prose>
 
