@@ -1,7 +1,12 @@
+import * as Schema from "effect/Schema";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { Catalog } from "@elmeragroup/docs-catalog";
+
 import type { StudioDocument } from "../../src/studio/lib/edits";
-import { decodeShare, encodeShare } from "../../src/studio/lib/share-codec";
+import { decodeShare, encodeShare, isShareFragment } from "../../src/studio/lib/share-codec";
 import { MAX_SHARE_LENGTH, MAX_VALUE_LENGTH } from "../../src/studio/lib/size-policy";
 import { STUDIO_TOKEN_NAMES, TOKEN_TABLE, isLightOnly } from "../../src/studio/lib/tokens";
 
@@ -174,5 +179,38 @@ describe("decodeShare", () => {
     const padded = `1.${payload(`{"t":"branded-elma-private","l":{"primary":"#ff0000"},"x":"${"a".repeat(MAX_SHARE_LENGTH)}"}`)}`;
     expect(padded.length).toBeGreaterThan(MAX_SHARE_LENGTH);
     expect(decodeShare(padded)).toBeUndefined();
+  });
+});
+
+// Unit under test: how the studio tells its share text from a section anchor in the URL fragment.
+// Oracles: the encoder's own output, share text the decoder refuses, and every section id in the
+// generated catalog, which is every fragment a docs search hit can carry.
+describe("isShareFragment", () => {
+  it.each([
+    ["share text the encoder wrote", shareText(EDITED)],
+    ["a damaged payload", "1.%%%"],
+    ["a future version", `2.${payload('{"t":"branded-elma-private"}')}`],
+  ])("reads %s as share text, so the studio warns when it cannot restore it", (_label, text) => {
+    expect(isShareFragment(text)).toBe(true);
+  });
+
+  it.each([
+    ["a section anchor", "overview"],
+    ["a version and a dot with no payload", "1."],
+    ["a dotted word", "v1.abc"],
+  ])("reads %s as no share text, so the studio opens without a warning", (_label, text) => {
+    expect(isShareFragment(text)).toBe(false);
+  });
+
+  it("reads no section id of a studio page in the docs catalog as share text", () => {
+    const catalog = Schema.decodeSync(Schema.fromJsonString(Catalog))(
+      readFileSync(join(import.meta.dirname, "..", "..", "src", "generated", "catalog.json"), "utf8")
+    );
+    // Only a studio page reads its fragment as edits, so a dotted heading id elsewhere is fine.
+    const ids = catalog.documents
+      .filter((document) => document.href === "/studio" || document.href.startsWith("/studio/"))
+      .flatMap((document) => document.sections.map((section) => section.id));
+    expect(ids).toContain("overview");
+    expect(ids.filter(isShareFragment)).toEqual([]);
   });
 });

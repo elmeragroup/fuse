@@ -8,7 +8,7 @@ import { Toast } from "@elmeragroup/fuse/toast";
 
 import type { EditAction, StudioDocument } from "../lib/edits";
 import { NO_OVERRIDES } from "../lib/edits";
-import { decodeShare, encodeShare } from "../lib/share-codec";
+import { decodeShare, encodeShare, isShareFragment } from "../lib/share-codec";
 import type { ShareEncoding } from "../lib/share-codec";
 
 /** The studio's one autosave key, versioned with the share format it holds. */
@@ -102,10 +102,12 @@ function isPristine(document: StudioDocument, opening: StudioDocument): boolean 
 }
 
 /**
- * Restores the edit session once on mount and keeps it saved. The URL hash wins over the
- * autosave. Text in either that the share codec cannot read is ignored with a toast, never a
- * crash. Each settled change rewrites the hash with `history.replaceState`, so the share link is
- * always the address, and the autosave with the same text. A pristine session clears both. A
+ * Restores the edit session once on mount and keeps it saved. A share hash wins over the
+ * autosave. Share text in either that the share codec cannot read is ignored with a toast, never a
+ * crash. A hash that is not share text, such as the `#overview` a docs search hit carries, is a
+ * section anchor and is dropped without a toast. Each settled change rewrites the hash with
+ * `history.replaceState`, so the share link is always the address, and the autosave with the
+ * same text. A pristine session clears both. A
  * session the share codec refuses, such as one too large to share, writes neither: both keep the
  * last good text, and a toast says so once until the session fits again.
  *
@@ -136,7 +138,8 @@ export function useStudioPersistence(
   const pathname = usePathname();
 
   useEffect(() => {
-    const hash = window.location.hash.slice(1);
+    const fragment = window.location.hash.slice(1);
+    const hash = isShareFragment(fragment) ? fragment : "";
     let loaded: StudioDocument | undefined;
     if (hash !== "") {
       loaded = decodeShare(hash);
@@ -165,7 +168,7 @@ export function useStudioPersistence(
       dispatch({ type: "replace", document: loaded });
       restoring.current = true;
     }
-    // An opening hash stays on the address until the first write; one that could not be read goes.
+    // An opening share hash stays on the address until the first write; any other hash goes.
     shared.current = hash !== "" && loaded !== undefined ? hash : undefined;
     restored.current = true;
   }, [dispatch]);

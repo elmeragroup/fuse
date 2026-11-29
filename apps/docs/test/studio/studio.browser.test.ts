@@ -366,6 +366,39 @@ describe("theme studio", () => {
     await page.close();
   });
 
+  // A docs search hit on a studio page carries the twin's `#overview`, which holds no edits. Share
+  // text is a version, a dot and base64url; only a fragment of that shape that fails to decode warns.
+  it.each([
+    ["a section anchor", "#overview", []],
+    ["a version and a dot with no payload", "#1.", []],
+    ["a damaged share link", "#1.%25%25%25", ["The link's edits could not be read"]],
+  ])("opens on %s with the expected warnings, dropping the fragment", async (_label, hash, warnings) => {
+    const { context, page } = await openStudio({
+      hash,
+      // A warning shown and dismissed before the page settles would be gone when the test looks,
+      // so every toast title is recorded from before the navigation on.
+      prepare: async (opened) => {
+        await opened.addInitScript(() => {
+          const shown = new Set<string>();
+          new MutationObserver(() => {
+            for (const title of document.querySelectorAll('[data-slot="toast-title"]')) {
+              if (title.textContent) shown.add(title.textContent);
+            }
+            sessionStorage.setItem("shown-toast-titles", JSON.stringify([...shown]));
+          }).observe(document, { childList: true, subtree: true, characterData: true });
+        });
+      },
+    });
+    onTestFinished(async () => {
+      await closeContext(context);
+    });
+    await page.waitForFunction(() => window.location.hash === "");
+    await settleFrames(page);
+
+    const shown = await page.evaluate(() => sessionStorage.getItem("shown-toast-titles"));
+    expect(JSON.parse(shown ?? "[]")).toEqual(warnings);
+  });
+
   it("finishes a page link that is loading when an edit writes its share link, carrying the share link along", async () => {
     // The Shape page's RSC payloads, its prefetches among them, wait until the test releases them,
     // so the navigation is still loading when the edit's delayed hash write lands. A document

@@ -14,7 +14,7 @@
  *    - `src/app/og/docs/[[...path]]/route.tsx`: `STUDIO_PAGES` in the subtitle lookup and the
  *      static params.
  *    - `scripts/generate.ts`: `emitStudio`, its call in `main()` and its line in the header
- *      comment.
+ *      comment, and the `studio` twins in the catalog's sections and the `llms.txt` page set.
  *    - `scripts/lib/search.ts`: `studioEntry` and its spread in `buildSearchIndex`.
  *    - `scripts/lib/llms.ts`: the Studio section.
  *    - `scripts/lib/routes.ts`: `studioRouteFile` and `missingStudioRoutes`. Then delete their
@@ -30,6 +30,7 @@
  *    - `test/search-index.test.ts`: `STUDIO_PAGES` and the two theme studio queries.
  *    - `test/og-fit.test.ts`: the studio titles.
  *    - `test/site-inventory.test.ts`: the Studio section of `llms.txt`.
+ *    - `../mcp/test/search.catalog.test.ts`: the role color case, which reads the color twin; expect `/handbook/palettes` there instead.
  *    - `test/og-images.test.ts`: the `(studio)` route group.
  *    - `test/document-html.test.ts`: the light studio document.
  * 8. Search the open GitHub issues for `apps/docs/src/studio`, rewrite or remove each item that
@@ -37,6 +38,8 @@
  *    `apps/docs/src/studio/lib/artboard-style.ts`.
  * 9. Run `pnpm --filter docs generate`. It prunes the `studio-*` modules in `src/generated`.
  */
+
+import type { CatalogSection } from "@elmeragroup/docs-catalog";
 
 import type { StudioGeneratedFile, StudioGeneratorInput } from "./generate/files";
 import { requireStudioPage } from "./lib/pages";
@@ -63,4 +66,13 @@ export const STUDIO_NAV_CARD = { href: HOME.href, label: HOME.title, description
 export async function studioGeneratedFiles(input: StudioGeneratorInput): Promise<StudioGeneratedFile[]> {
   const generator = await import(/* turbopackIgnore: true */ "./generate/files");
   return generator.studioGeneratedFiles(input);
+}
+
+/**
+ * The docs generation pass's markdown twin of each studio page, keyed by href. It loads on call,
+ * as {@link studioGeneratedFiles} does, so the twins' prose stays out of the client chunks.
+ */
+export async function studioTwinSections(): Promise<ReadonlyMap<string, readonly CatalogSection[]>> {
+  const twins = await import(/* turbopackIgnore: true */ "./generate/twins");
+  return twins.studioTwinSections();
 }
