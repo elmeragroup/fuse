@@ -1,8 +1,7 @@
 {
   "extends": "@elmeragroup/typescript-config/base.json",
   "compilerOptions": {
-    // DOM types the functions Playwright runs in the page.
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "lib": ["ESNext"],
     // `node` runs the sources by stripping types, which cannot run enums or parameter properties.
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,

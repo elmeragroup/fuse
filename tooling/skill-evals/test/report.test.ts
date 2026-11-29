@@ -17,7 +17,7 @@ const TASK: Task = {
   document: { identity: "branded", brand: "fkas", segment: "private", density: "comfortable" },
   stylesheet: "tailwind",
   sourceChecks: [],
-  behaviorChecks: [],
+  scriptChecks: [],
   expectations: [],
 };
 
@@ -40,7 +40,6 @@ const PROVENANCE: RunProvenance = {
     environment: {
       claude: "(not run)",
       node: "v26.13.0",
-      chromium: "153.0.0.0",
       maxBudgetUsd: 0.5,
       timeoutMinutes: 20,
     },
@@ -117,5 +116,31 @@ describe("the pass's progress", () => {
       progress: ["- 4 of 4 cells finished. The pass is complete."],
       runs: ["| Runs | 2 counted (of 2) | 2 counted (of 2) |"],
     });
+  });
+});
+
+describe("an unscored cell", () => {
+  // Two with-skill cells finished their agent; the scorer failed on the second, so it has no checks.
+  const scored = {
+    ...cell("with-skill", 1),
+    checks: [{ id: "build", name: "Build passes", passed: true, detail: "exit 0" }],
+  };
+  const unscored = {
+    ...cell("with-skill", 2),
+    scoring: { _tag: "unscored" as const, reason: "the build could not start: pnpm is missing" },
+  };
+  const lines = renderReport(runRecord(PROVENANCE, {}, [scored, unscored], 0, PLAN.length), PLAN).split("\n");
+
+  it("leaves the cell out of each check's denominator and counts it as unscored", () => {
+    expect(lines.filter((line) => line.startsWith("| Build passes "))).toEqual([
+      "| Build passes | 1/1 | 0/0 |",
+    ]);
+    expect(lines.filter((line) => line.startsWith("| Runs "))).toEqual([
+      "| Runs | 1 counted, 1 unscored (of 2) | 0 counted (of 2) |",
+    ]);
+  });
+
+  it("gives the reason it is unscored", () => {
+    expect(lines).toContain("- with-skill #2 is unscored: the build could not start: pnpm is missing");
   });
 });

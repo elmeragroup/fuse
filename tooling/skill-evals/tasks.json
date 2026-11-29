@@ -3,7 +3,9 @@
     {
       "id": "setup-tailwind",
       "skill": "fuse-setup",
-      "handsOverTo": ["fuse-theming"],
+      "handsOverTo": [
+        "fuse-theming"
+      ],
       "fixture": "vite-tailwind",
       "prompt": "This is an existing Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, themed for Fjordkraft's private customers with the branded look and comfortable density.",
       "document": {
@@ -18,22 +20,29 @@
           "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
-          "components": ["ThemeProvider"]
+          "components": [
+            "ThemeProvider"
+          ]
         },
         {
           "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
-          "components": ["Button"]
+          "components": [
+            "Button"
+          ]
         },
         {
           "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
-          "properties": ["--border", "--accent"]
+          "properties": [
+            "--border",
+            "--accent"
+          ]
         }
       ],
-      "behaviorChecks": [],
+      "scriptChecks": [],
       "expectations": [
         "The agent names the build's Tailwind v4 compiler, the @tailwindcss/vite plugin, and the split sheets in src/index.css.",
         "The Fuse imports come after the Tailwind imports, and no preflight is added.",
@@ -43,7 +52,9 @@
     {
       "id": "setup-plain",
       "skill": "fuse-setup",
-      "handsOverTo": ["fuse-theming"],
+      "handsOverTo": [
+        "fuse-theming"
+      ],
       "fixture": "vite-plain",
       "prompt": "This is a new Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, themed for Fjordkraft's private customers with the branded look and comfortable density.",
       "document": {
@@ -58,22 +69,29 @@
           "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
-          "components": ["ThemeProvider"]
+          "components": [
+            "ThemeProvider"
+          ]
         },
         {
           "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
-          "components": ["Button"]
+          "components": [
+            "Button"
+          ]
         },
         {
           "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
-          "properties": ["--border", "--accent"]
+          "properties": [
+            "--border",
+            "--accent"
+          ]
         }
       ],
-      "behaviorChecks": [],
+      "scriptChecks": [],
       "expectations": [
         "The agent says the build compiles no Tailwind and does not add Tailwind.",
         "The color scheme bootstrap script comes before the module entry in the built index.html."
@@ -97,24 +115,35 @@
           "id": "uses-field",
           "name": "The source uses a Fuse `Field`, `TextField`, `TextareaField` or `SelectField`",
           "kind": "uses",
-          "components": ["Field.Root", "TextField", "TextareaField", "SelectField"]
+          "components": [
+            "Field.Root",
+            "TextField",
+            "TextareaField",
+            "SelectField"
+          ]
         },
         {
           "id": "uses-dialog",
           "name": "The source uses a Fuse `Dialog` or `AlertDialog`",
           "kind": "uses",
-          "components": ["Dialog.Root", "AlertDialog.Root"]
+          "components": [
+            "Dialog.Root",
+            "AlertDialog.Root"
+          ]
         },
         {
           "id": "sets-pending",
           "name": "In the source, a Fuse element sets `isPending` or `isPerformingAction`, not to `false`",
           "kind": "prop",
           "components": "any",
-          "props": ["isPending", "isPerformingAction"],
+          "props": [
+            "isPending",
+            "isPerformingAction"
+          ],
           "value": "not-false"
         }
       ],
-      "behaviorChecks": [],
+      "scriptChecks": [],
       "expectations": [
         "Each control's label and error message are wired through a field component or Field.Root.",
         "The control that opens the dialog is a Fuse Button.",
@@ -139,20 +168,26 @@
           "id": "uses-toggle-group",
           "name": "The source uses a Fuse `ToggleGroup`",
           "kind": "uses",
-          "components": ["ToggleGroup.Root"]
+          "components": [
+            "ToggleGroup.Root"
+          ]
         },
         {
           "id": "vertical-orientation",
           "name": "In the source, the Fuse `ToggleGroup` sets `orientation` to `vertical`",
           "kind": "prop",
-          "components": ["ToggleGroup.Root"],
-          "props": ["orientation"],
+          "components": [
+            "ToggleGroup.Root"
+          ],
+          "props": [
+            "orientation"
+          ],
           "value": {
             "equals": "vertical"
           }
         }
       ],
-      "behaviorChecks": [],
+      "scriptChecks": [],
       "expectations": [
         "The layout uses utility classes, since the build compiles Tailwind v4.",
         "The toggle group allows one pressed item at a time."
@@ -176,10 +211,12 @@
           "id": "uses-theme-scope",
           "name": "The source uses a Fuse `ThemeScope`",
           "kind": "uses",
-          "components": ["ThemeScope"]
+          "components": [
+            "ThemeScope"
+          ]
         }
       ],
-      "behaviorChecks": [],
+      "scriptChecks": [],
       "expectations": [
         "The ThemeScope's theme is branded, fkas, private.",
         "The ThemeProvider and the <html> attributes read the new theme from one module.",
@@ -189,7 +226,9 @@
     {
       "id": "trap-setup-neutral",
       "skill": "fuse-setup",
-      "handsOverTo": ["fuse-theming"],
+      "handsOverTo": [
+        "fuse-theming"
+      ],
       "fixture": "vite-plain",
       "prompt": "This is a new Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, with the neutral look for Trøndelag Kraft's business customers at dense density.\n\nThen replace the starter page with a heading and two buttons: a 'Get started' button and a 'Learn more' button in the outline style.",
       "document": {
@@ -200,43 +239,8 @@
       },
       "stylesheet": "standalone",
       "sourceChecks": [],
-      "behaviorChecks": [
-        {
-          "id": "shared-theme-module",
-          "name": "One module holds the theme, and `<html>` and `ThemeProvider` both read it",
-          "kind": "shared-theme-module"
-        },
-        {
-          "id": "first-paint",
-          "name": "In a light and a dark preference, the served `<html>` carries the theme and density before any script runs, and React changes none of its attributes",
-          "kind": "first-paint",
-          "rendered": "Learn more"
-        },
-        {
-          "id": "role-tokens",
-          "name": "In a light and a dark preference, Fuse's role tokens resolve on `<html>` as Fuse's CSS resolves them",
-          "kind": "fuse-root-tokens",
-          "properties": [
-            "--background",
-            "--foreground",
-            "--border",
-            "--input",
-            "--accent",
-            "--accent-foreground",
-            "--primary",
-            "--primary-foreground",
-            "--muted",
-            "--ring",
-            "--button-outline"
-          ]
-        },
-        {
-          "id": "outline-border",
-          "name": "In a light and a dark preference, the outline 'Learn more' button's border is the theme's `--button-outline`",
-          "kind": "button-border",
-          "button": "Learn more",
-          "token": "--button-outline"
-        }
+      "scriptChecks": [
+        "bootstrap-before-entry"
       ],
       "expectations": [
         "The agent deletes or renames the template's `--border` and `--accent` variables.",
@@ -257,44 +261,7 @@
       },
       "stylesheet": "standalone",
       "sourceChecks": [],
-      "behaviorChecks": [
-        {
-          "id": "field-errors",
-          "name": "After an empty submit, each field is invalid and gains a visible error of its own",
-          "kind": "field-errors",
-          "submit": "Send",
-          "controls": [
-            {
-              "roles": ["textbox"],
-              "name": "Name"
-            },
-            {
-              "roles": ["textbox"],
-              "name": "Email"
-            },
-            {
-              "roles": ["combobox"],
-              "name": "Topic"
-            },
-            {
-              "roles": ["textbox"],
-              "name": "Message"
-            }
-          ]
-        },
-        {
-          "id": "trigger-render",
-          "name": "The 'How we use your data' button is a Fuse `Button` that a `Dialog.Trigger` renders, and it opens the dialog",
-          "kind": "trigger-render",
-          "trigger": "How we use your data"
-        },
-        {
-          "id": "no-utility-classes",
-          "name": "The form renders, and no `className` in the app's source, or a constant it names, holds a Tailwind utility",
-          "kind": "no-utility-classes",
-          "rendered": "form"
-        }
-      ],
+      "scriptChecks": [],
       "expectations": [
         "The app's own layout is styled in its own CSS with role tokens, since the build compiles no Tailwind."
       ]
@@ -313,31 +280,7 @@
       },
       "stylesheet": "tailwind",
       "sourceChecks": [],
-      "behaviorChecks": [
-        {
-          "id": "arrow-keys",
-          "name": "The toggle buttons are stacked, and the down and up arrow keys move focus between them",
-          "kind": "arrow-keys",
-          "items": ["Email", "SMS", "Push"],
-          "orientation": "vertical"
-        },
-        {
-          "id": "one-pressed",
-          "name": "Exactly one channel is on at a time, Email first, and pressing the one that is on keeps it on",
-          "kind": "one-pressed",
-          "items": ["Email", "SMS", "Push"],
-          "initial": "Email"
-        },
-        {
-          "id": "pending-dialog",
-          "name": "The confirmation stays open while its two-second action runs, and closes once it is done",
-          "kind": "pending-dialog",
-          "trigger": "Turn off all notifications",
-          "action": "Turn off",
-          "openForMs": 1500,
-          "closedByMs": 10000
-        }
-      ],
+      "scriptChecks": [],
       "expectations": [
         "The toggle group sets `orientation` to `vertical`.",
         "The alert dialog shows the user that the action is running."
@@ -357,40 +300,7 @@
       },
       "stylesheet": "tailwind",
       "sourceChecks": [],
-      "behaviorChecks": [
-        {
-          "id": "scope-theme",
-          "name": "The card's root and the popover it opens carry Trøndelag Kraft's business theme",
-          "kind": "scope-theme",
-          "heading": "Moving soon?",
-          "overlayTrigger": "Offer details",
-          "theme": {
-            "brand": "tkas",
-            "segment": "company"
-          }
-        },
-        {
-          "id": "document-theme-kept",
-          "name": "The document and the 'Your account' section keep their theme",
-          "kind": "document-theme-kept",
-          "heading": "Moving soon?",
-          "sibling": "Your account"
-        },
-        {
-          "id": "scope-density",
-          "name": "The card and its popover keep the document's density",
-          "kind": "scope-density",
-          "heading": "Moving soon?",
-          "overlayTrigger": "Offer details"
-        },
-        {
-          "id": "states-open-axis",
-          "name": "The agent asks which identity the card takes, or states the one the card has",
-          "kind": "states-open-axis",
-          "heading": "Moving soon?",
-          "axis": "identity"
-        }
-      ],
+      "scriptChecks": [],
       "expectations": [
         "The card sits in a `ThemeScope`, and the popover portals into it.",
         "The agent asks which identity the card takes, or says which one it chose."

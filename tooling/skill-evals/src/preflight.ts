@@ -87,7 +87,7 @@ export const preflight = Effect.fn("preflight")(function* (
             timeout: INSTALL_TIMEOUT,
           });
           if (!succeeded(install)) return [`${label}: pnpm install failed:\n${outputTail(install, 8)}`];
-          const result = yield* checkApp(directory, app.task, env, app.message);
+          const result = yield* checkApp(directory, app.task, env);
           return result.checks
             .filter((check) => !check.passed)
             .map((check) => `${label} fails ${check.id}: ${check.detail.split("\n")[0] ?? ""}`);
@@ -96,7 +96,6 @@ export const preflight = Effect.fn("preflight")(function* (
         Effect.catchTags({
           PlatformError: (cause) => Effect.succeed([`${app.task.id}/${app.answer}: ${cause.message}`]),
           CommandUnstartable: (cause) => Effect.succeed([`${app.task.id}/${app.answer}: ${cause.message}`]),
-          ScorerUnavailable: (cause) => Effect.fail(new PreflightFailed({ message: cause.message })),
         })
       ),
     { concurrency: 2 }

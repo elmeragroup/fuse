@@ -161,7 +161,7 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
         digests.push({ name: `fixtures/${name}/pnpm-lock.yaml`, sha256: sha256(bytes) });
         fixtures.set(name, { directory, lockfile });
         for (const task of tasks.filter((entry) => entry.fixture === name)) {
-          const checked = yield* checkApp(app, task, env, undefined).pipe(Effect.mapError(failed));
+          const checked = yield* checkApp(app, task, env).pipe(Effect.mapError(failed));
           untouched[task.id] = checked.checks;
           fuseVersions[name] = checked.fuseVersion ?? "none";
         }

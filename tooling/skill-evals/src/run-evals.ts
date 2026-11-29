@@ -15,7 +15,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { tmpdir } from "node:os";
 
-import { Scorer } from "./browser.ts";
 import { cellState } from "./cell-state.ts";
 import { runCell } from "./cell.ts";
 import type { CellKey, CellResult, RunSettings } from "./cell.ts";
@@ -244,7 +243,6 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
-  const { chromiumVersion } = yield* Scorer;
   const freeze: Freeze = {
     serverCommit: checkoutCommit,
     fuseVersions: frozen.fuseVersions,
@@ -252,7 +250,6 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     environment: {
       claude: claudeVersion,
       node: process.version,
-      chromium: chromiumVersion,
       maxBudgetUsd: options.maxBudgetUsd,
       timeoutMinutes: options.timeoutMinutes,
     },

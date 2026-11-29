@@ -14,7 +14,6 @@ import * as Schema from "effect/Schema";
 import path from "node:path";
 
 import packageJson from "../package.json" with { type: "json" };
-import { Scorer } from "./browser.ts";
 import { rescorePass } from "./rescore.ts";
 import { runEvals } from "./run-evals.ts";
 import { poolPasses, preflightCommand, runPlan } from "./run-plan.ts";
@@ -113,11 +112,11 @@ const command = Command.make(
     ...options
   }) {
     if (preflightOnly) {
-      yield* preflightCommand(repoRoot).pipe(Effect.provide(Scorer.layer));
+      yield* preflightCommand(repoRoot);
       return;
     }
     if (rescore !== undefined) {
-      yield* rescorePass(rescore, repoRoot).pipe(Effect.provide(Scorer.layer));
+      yield* rescorePass(rescore, repoRoot);
       return;
     }
     if (verdict.length > 0) {
@@ -125,7 +124,7 @@ const command = Command.make(
       return;
     }
     if (plan) {
-      yield* runPlan({ ...options, freezeFile: freeze }, repoRoot).pipe(Effect.provide(Scorer.layer));
+      yield* runPlan({ ...options, freezeFile: freeze }, repoRoot);
       return;
     }
     yield* runEvals(
@@ -142,7 +141,7 @@ const command = Command.make(
         lockfilesFrom: undefined,
       },
       repoRoot
-    ).pipe(Effect.provide(Scorer.layer));
+    );
   })
 ).pipe(
   Command.withDescription(

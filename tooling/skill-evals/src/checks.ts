@@ -617,3 +617,77 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
     }
   }
 }
+
+const SCRIPT_ELEMENT = /<script\b(?<attributes>[^>]*)>(?<body>[\s\S]*?)<\/script\s*>/giu;
+const MODULE_TYPE = /\btype\s*=\s*["']?module\b/iu;
+const SOURCE = /\bsrc\s*=\s*["']?(?<src>[^"'\s>]+)/iu;
+const TYPE_ATTRIBUTE = /\btype\s*=\s*["']?(?<type>[^"'\s>]*)/iu;
+const BODY_START_TAG = /<body\b/iu;
+const ASYNC_OR_DEFER = /\b(?:async|defer)\b/iu;
+const CLASSIC_TYPES = new Set(["", "text/javascript", "application/javascript"]);
+
+/**
+ * Whether the color scheme bootstrap runs before the module entry: the built `index.html` has a
+ * classic script that holds the installed package's bootstrap function, inline or in the file its
+ * `src` names, either before its first module script or in `<head>` after a module script without
+ * `async`. The browser runs a module without `async` once the document is parsed, so a classic
+ * script in `<head>` still runs first. An external one runs in order only without `async` or
+ * `defer`.
+ *
+ * @param builtHtml - The built `index.html`, or `undefined` when the build wrote none.
+ * @param scriptFile - The text of the built file a script's `src` names, or `undefined` when there is none.
+ * @param bootstrapFunction - The function the installed package's `colorSchemeScriptSource` wraps,
+ *   as its source text, or `undefined` when the package is not installed.
+ * @returns The check's result.
+ */
+export function checkBootstrapBeforeEntry(
+  builtHtml: string | undefined,
+  scriptFile: (src: string) => string | undefined,
+  bootstrapFunction: string | undefined
+): CheckResult {
+  const id = "bootstrap-before-entry";
+  const name = "The color scheme bootstrap runs before the module entry";
+  if (builtHtml === undefined) return { id, name, passed: false, detail: "no built index.html" };
+  if (bootstrapFunction === undefined)
+    return { id, name, passed: false, detail: "Fuse is not installed, so there is no bootstrap to look for" };
+  const html = builtHtml.replace(HTML_COMMENT, " ");
+  const bodyStart = BODY_START_TAG.exec(html)?.index ?? html.length;
+  const elements = [...html.matchAll(SCRIPT_ELEMENT)].map((match) => ({
+    attributes: match.groups?.attributes ?? "",
+    body: match.groups?.body ?? "",
+    inHead: match.index < bodyStart,
+  }));
+  const entry = elements.findIndex((element) => MODULE_TYPE.test(element.attributes));
+  if (entry === -1) return { id, name, passed: false, detail: "the built page has no module script" };
+  const isBootstrap = (element: (typeof elements)[number]) => {
+    if (!CLASSIC_TYPES.has((TYPE_ATTRIBUTE.exec(element.attributes)?.groups?.type ?? "").toLowerCase()))
+      return false;
+    const src = SOURCE.exec(element.attributes)?.groups?.src;
+    if (src === undefined) return element.body.includes(bootstrapFunction);
+    return !ASYNC_OR_DEFER.test(element.attributes) && scriptFile(src)?.includes(bootstrapFunction) === true;
+  };
+  if (elements.slice(0, entry).some(isBootstrap)) return { id, name, passed: true, detail: "before the entry" };
+  const deferred = !/\basync\b/iu.test(elements[entry]?.attributes ?? "");
+  if (deferred && elements.slice(entry).some((element) => element.inHead && isBootstrap(element)))
+    return { id, name, passed: true, detail: "in <head>, after the deferred entry tag" };
+  return {
+    id,
+    name,
+    passed: false,
+    detail: elements.slice(entry).some(isBootstrap)
+      ? "the bootstrap comes after the module entry, outside <head>"
+      : "the built page has no classic script that holds the bootstrap",
+  };
+}
+
+/**
+ * The function inside the text `colorSchemeScriptSource` returns, which calls it with the options:
+ * `(<function>)(<arguments>)`. It is the same whatever the options, so it identifies the bootstrap.
+ *
+ * @param source - What `colorSchemeScriptSource()` returned.
+ * @returns The function's source text, or `undefined` when the text has another shape.
+ */
+export function bootstrapFunctionOf(source: string): string | undefined {
+  const end = source.lastIndexOf(")(");
+  return source.startsWith("(") && end > 1 ? source.slice(1, end) : undefined;
+}

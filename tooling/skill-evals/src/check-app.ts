@@ -10,8 +10,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { runPageChecks, Scorer } from "./browser.ts";
 import {
+  bootstrapFunctionOf,
+  checkBootstrapBeforeEntry,
   checkDocument,
   checkFuseImports,
   checkSource,
@@ -23,12 +24,9 @@ import {
 } from "./checks.ts";
 import type { CheckResult, Resolution, SourceDirective, SourceFile } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
-import { checkSharedTheme } from "./first-paint.ts";
 import { isInside } from "./isolation.ts";
 import type { Environment } from "./isolation.ts";
-import { isPageCheck } from "./page-checks.ts";
-import type { Task } from "./task.ts";
-import { ownUtilityClasses } from "./utility-classes.ts";
+import type { ScriptCheck, Task } from "./task.ts";
 
 const CHECK_TIMEOUT = Duration.minutes(5);
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".css", ".html"]);
@@ -119,16 +117,12 @@ const resolveImports = Effect.fn("checkApp.resolveImports")(function* (
  * @param appDirectory - The installed app.
  * @param task - The task whose checks to run.
  * @param env - The environment the commands start with.
- * @param finalMessage - The agent's last message, which a check of what the agent said reads, or
- *   `undefined` when no agent ran.
- * @returns The installed Fuse version and the checks, in report order, or `ScorerUnavailable` when
- *   the browser or Tailwind's design system failed, which says nothing of the app.
+ * @returns The installed Fuse version and the checks, in report order.
  */
 export const checkApp = Effect.fn("checkApp")(function* (
   appDirectory: string,
   task: Task,
-  env: Environment,
-  finalMessage: string | undefined
+  env: Environment
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -231,66 +225,67 @@ export const checkApp = Effect.fn("checkApp")(function* (
     ),
     checkFuseImports(sources, resolutions),
     ...task.sourceChecks.map((check) => checkSource(srcFiles, check)),
-    ...(build.passed
-      ? yield* behaviorChecks(appDirectory, task, { sources, html, finalMessage })
-      : task.behaviorChecks.map((check) =>
-          fromBuild({ id: check.id, name: check.name, passed: false, detail: "" })
-        )),
+    ...(yield* Effect.forEach(task.scriptChecks, (check) => scriptCheck(check, appDirectory, html, env), {
+      concurrency: 1,
+    })).map(fromBuild),
   ];
   return { fuseVersion: Option.getOrUndefined(version), checks };
 });
 
-/** What the behavior checks read that `checkApp` already has. */
-type BuiltApp = {
-  readonly sources: readonly SourceFile[];
-  /** The built `index.html`, or `undefined` when the build failed or wrote none. */
-  readonly html: string | undefined;
-  readonly finalMessage: string | undefined;
-};
-
-/** The task's behavior checks, in the task's order. */
-const behaviorChecks = Effect.fn("checkApp.behaviorChecks")(function* (
+/** One of the task's own script checks, over the built page. */
+const scriptCheck = Effect.fn("checkApp.scriptCheck")(function* (
+  check: ScriptCheck,
   appDirectory: string,
-  task: Task,
-  app: BuiltApp
+  html: string | undefined,
+  env: Environment
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const declared = task.behaviorChecks;
-  if (declared.length === 0) return [];
-  const html = app.html;
-  if (html === undefined) {
-    return declared.map((check): CheckResult => ({
-      id: check.id,
-      name: check.name,
-      passed: false,
-      detail: "the build wrote no index.html",
-    }));
+  switch (check) {
+    case "bootstrap-before-entry": {
+      const distDirectory = path.join(appDirectory, "dist");
+      const scripts = new Map<string, string>();
+      for (const src of html === undefined ? [] : scriptSources(html)) {
+        const text = yield* fs
+          .readFileString(path.join(distDirectory, ...src.replace(/^\.?\//u, "").split("/")))
+          .pipe(Effect.option);
+        if (Option.isSome(text)) scripts.set(src, text.value);
+      }
+      return checkBootstrapBeforeEntry(html, (src) => scripts.get(src), yield* bootstrapFunction(appDirectory, env));
+    }
   }
-  const packageDirectory = path.join(appDirectory, "node_modules/@elmeragroup/fuse");
-  const pageChecks = declared.filter(isPageCheck);
-  const css = yield* Effect.forEach(
-    ["styles.css", "themes.css"],
-    (file) => fs.readFileString(path.join(packageDirectory, file)).pipe(Effect.option),
-    { concurrency: 1 }
-  );
-  const { isUtility } = yield* Scorer;
-  const results = yield* runPageChecks(path.join(appDirectory, "dist"), pageChecks, {
-    document: task.document,
-    fuseCss: css.every(Option.isSome) ? css.map((text) => text.value).join("\n") : undefined,
-    ownUtilityClasses: pageChecks.some((check) => check.kind === "no-utility-classes")
-      ? ownUtilityClasses(app.sources, isUtility)
-      : [],
-    finalMessage: app.finalMessage,
+});
+
+/** The local `src` of every script element in the built page; a URL with a scheme is left out. */
+function scriptSources(html: string): readonly string[] {
+  return [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?(?<src>[^"'\s>]+)/giu)].flatMap((match) => {
+    const src = match.groups?.src;
+    return src === undefined || /^[a-z][a-z0-9+.-]*:|^\/\//iu.test(src) ? [] : [src];
   });
-  const byId = new Map(results.map((result) => [result.id, result]));
-  return declared.map((check): CheckResult => {
-    if (check.kind === "shared-theme-module")
-      return { ...checkSharedTheme(app.sources, task.document), id: check.id, name: check.name };
-    return (
-      byId.get(check.id) ?? { id: check.id, name: check.name, passed: false, detail: "the check did not run" }
-    );
-  });
+}
+
+/**
+ * The bootstrap function the installed package's `colorSchemeScriptSource` wraps, read by a child
+ * process whose code runs from the app's folder, or `undefined` when Fuse is not installed there.
+ */
+const bootstrapFunction = Effect.fn("checkApp.bootstrapFunction")(function* (
+  appDirectory: string,
+  env: Environment
+) {
+  const run = yield* runCommand({
+    executable: process.execPath,
+    args: [
+      "--input-type=module",
+      "-e",
+      'const { colorSchemeScriptSource } = await import("@elmeragroup/fuse/theme"); console.log(JSON.stringify(colorSchemeScriptSource()));',
+    ],
+    cwd: appDirectory,
+    env,
+    timeout: Duration.seconds(30),
+  }).pipe(Effect.option);
+  if (Option.isNone(run) || !succeeded(run.value)) return undefined;
+  const source = Schema.decodeOption(Schema.fromJsonString(Schema.String))(run.value.stdout.trim());
+  return Option.isSome(source) ? bootstrapFunctionOf(source.value) : undefined;
 });
 
 /** The folder a glob starts from: its segments before the first one with a pattern character. */

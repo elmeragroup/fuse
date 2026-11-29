@@ -38,8 +38,6 @@ catalog:
   "@tailwindcss/cli": 4.3.3
   "@tailwindcss/postcss": 4.3.3
   "@tailwindcss/typography": 0.5.20
-  # The skill-evals browser tests build the eval fixtures, whose Vite configs load these plugins.
-  "@tailwindcss/vite": 4.3.3
   "@tanstack/react-table": 9.2.4
   "@tanstack/react-virtual": 3.14.13
   "@types/css-tree": 3.2.0
@@ -53,7 +51,6 @@ catalog:
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
   "@vitest/browser-playwright": 5.0.0
-  "@vitejs/plugin-react": 6.3.0
   axe-core: 4.14.0
   # The chart screen-reader judges speak the DOM through it. 0.33.0 is past the minimum release
   # age, so it needs no exclude entry.

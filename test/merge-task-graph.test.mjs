@@ -401,7 +401,6 @@ it("the browser job schedules the browser, e2e and packed-consumer gates", () =>
     "@elmeragroup/fuse#test:browser",
     "@elmeragroup/fuse#test:packed-consumer",
     "@elmeragroup/pr-shots#test:e2e",
-    "@elmeragroup/skill-evals#test:browser",
     "docs#test:e2e",
     "static-theme#test:browser",
   ]);

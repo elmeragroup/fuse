@@ -31,7 +31,6 @@ export const Freeze = Schema.Struct({
     /** What `claude --version` printed, or `(not run)` for a `--skip-agent` pass. */
     claude: Schema.String,
     node: Schema.String,
-    chromium: Schema.String,
     maxBudgetUsd: Schema.Finite,
     timeoutMinutes: Schema.Finite,
   }),
@@ -111,7 +110,7 @@ export function freezeDifferences(recorded: Freeze, current: Freeze): readonly s
   if (recorded.pinnedFuse !== current.pinnedFuse) {
     differences.push(`the pass pins Fuse ${current.pinnedFuse}, recorded ${recorded.pinnedFuse}`);
   }
-  for (const field of ["claude", "node", "chromium", "maxBudgetUsd", "timeoutMinutes"] as const) {
+  for (const field of ["claude", "node", "maxBudgetUsd", "timeoutMinutes"] as const) {
     const before = recorded.environment[field];
     const now = current.environment[field];
     if (before !== now) differences.push(`${field} is ${String(now)}, recorded ${String(before)}`);
@@ -154,7 +153,7 @@ export function renderFreeze(freeze: Freeze): readonly string[] {
     "",
     `- The server's commit: \`${freeze.serverCommit}\``,
     `- Fuse pinned for every install: \`${freeze.pinnedFuse}\``,
-    `- \`claude\` ${freeze.environment.claude}, Node ${freeze.environment.node}, Chromium ${freeze.environment.chromium}, at most $${String(freeze.environment.maxBudgetUsd)} and ${String(freeze.environment.timeoutMinutes)} minutes a run`,
+    `- \`claude\` ${freeze.environment.claude}, Node ${freeze.environment.node}, at most $${String(freeze.environment.maxBudgetUsd)} and ${String(freeze.environment.timeoutMinutes)} minutes a run`,
     `- Fuse installed by each fixture before the agent runs: ${Object.entries(freeze.fuseVersions)
       .map(([fixture, version]) => `\`${fixture}\` ${version}`)
       .join(", ")}`,

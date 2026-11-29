@@ -145,17 +145,13 @@ export const rescorePass = Effect.fn("rescorePass")(
             timeout: INSTALL_TIMEOUT,
           });
           if (!succeeded(install)) return unscored(`pnpm install failed:\n${outputTail(install, 12)}`);
-          const finalMessage =
-            cell.agent?.run.ending._tag === "result" ? cell.agent.run.ending.finalMessage : undefined;
-          return yield* checkApp(app, task, pin.env, finalMessage).pipe(
-            Effect.map((result): RescoredCell => ({
-              ...cell,
-              scoring: { _tag: "scored" },
-              checks: result.checks,
-              fuseVersion: result.fuseVersion ?? cell.fuseVersion,
-            })),
-            Effect.catchTag("ScorerUnavailable", (cause) => Effect.succeed(unscored(cause.message)))
-          );
+          const result = yield* checkApp(app, task, pin.env);
+          return {
+            ...cell,
+            scoring: { _tag: "scored" },
+            checks: result.checks,
+            fuseVersion: result.fuseVersion ?? cell.fuseVersion,
+          } satisfies RescoredCell;
         })
       ).pipe(
         Effect.catchTags({

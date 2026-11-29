@@ -36,7 +36,7 @@ const task = (id: string, skill: SkillName): Task => ({
   document: { identity: "branded", brand: "fkas", segment: "private", density: "comfortable" },
   stylesheet: "standalone",
   sourceChecks: [],
-  behaviorChecks: [],
+  scriptChecks: [],
   expectations: [],
 });
 
@@ -115,8 +115,11 @@ function run(
   }));
 }
 
+/** A blind reading that passes every rule of every trap cell, so a cell passes on its script checks alone. */
+const READ_ALL_PASSING = () => "pass" as const;
+
 function outcomeOf(passes: readonly PassCells[], skill: SkillName): SkillOutcome {
-  const found = decideVerdict(PLAN, TASKS, passes).skills.find((entry) => entry.skill === skill);
+  const found = decideVerdict(PLAN, TASKS, passes, READ_ALL_PASSING).skills.find((entry) => entry.skill === skill);
   if (found === undefined) throw new Error(`no verdict for ${skill}`);
   return found.outcome;
 }
@@ -327,6 +330,91 @@ describe("the rule of #1189", () => {
     }));
     expect(verdictOf(free, "fuse-setup")).toBe("not run");
     expect(isSettled(decideVerdict(PLAN, TASKS, free))).toBe(false);
+  });
+});
+
+// The cases the second review's probe gave the rule, which the runner got wrong before this round:
+// the trim rule after an extension, a CLI that exited before its session, a contaminated cell whose
+// reruns ran out while its scorer failed, and an extension that covered another skill's traps.
+describe("the second review's cases", () => {
+  const extension = (perTask: Readonly<Record<string, Counts>>) =>
+    PLAN.models.map((model, index) => ({
+      model,
+      execution: { ...PAID, round: "extension" as const },
+      cells: Object.entries(perTask).flatMap(([id, counts]) => block(id, onModel(counts, index), 6)),
+    }));
+
+  it("trims build-ui after the extension when it wins one trap by 3 out of 10 runs and ties the other", () => {
+    // Base: +1 and +1, so +2 out of 20 extends. After it, trap-ui-a is +10 out of 20 and trap-ui-b
+    // even, so the pooled +10 out of 40 would keep, and the trim rule, scaled to 20 runs, trims.
+    const base = run({
+      "trap-ui-a": [
+        { "with-skill": 3, baseline: 2 },
+        { "with-skill": 2, baseline: 2 },
+      ],
+      "trap-ui-b": [
+        { "with-skill": 3, baseline: 2 },
+        { "with-skill": 2, baseline: 2 },
+      ],
+    });
+    const passes = [
+      ...base,
+      ...extension({
+        "trap-ui-a": [
+          { "with-skill": 5, baseline: 0 },
+          { "with-skill": 4, baseline: 0 },
+        ],
+        "trap-ui-b": [
+          { "with-skill": 2, baseline: 3 },
+          { "with-skill": 2, baseline: 2 },
+        ],
+      }),
+    ];
+    const outcome = outcomeOf(passes, "fuse-build-ui");
+    expect(outcome).toMatchObject({ _tag: "decided", verdict: "trim" });
+    expect(outcome.reason).toContain("trap-ui-a");
+  });
+
+  it("says not run when every agent exited before its session started, though each left a record", () => {
+    const launched = run({}).map((pass) => ({
+      ...pass,
+      cells: pass.cells.map((entry) => ({
+        ...entry,
+        outcome: { _tag: "not-started" as const },
+        scoring: { _tag: "unscored" as const },
+        checks: [],
+        agent: { run: { ending: { _tag: "no-result" as const } } },
+      })),
+    }));
+    expect(verdictOf(launched, "fuse-setup")).toBe("not run");
+  });
+
+  it("counts a contaminated cell whose last rerun is unscored as a failure, and decides", () => {
+    const passes = run({ "trap-setup": { "with-skill": 5, baseline: 0 } }).map((pass) => ({
+      ...pass,
+      cells: [
+        ...pass.cells,
+        ...[1, 2].map((attempt) => ({
+          ...cell("trap-setup", "with-skill", 1, [true]),
+          attempt,
+          outcome: { _tag: "set-apart" as const },
+          ...(attempt === 2 ? { scoring: { _tag: "unscored" as const }, checks: [] } : {}),
+        })),
+      ],
+    }));
+    expect(verdictOf(passes, "fuse-setup")).toBe("keep");
+  });
+
+  it("asks for theming's extension when the extension that ran covered only fuse-setup's trap", () => {
+    const passes = [
+      ...run({
+        "trap-setup": { "with-skill": 3, baseline: 2 },
+        "trap-theming": { "with-skill": 3, baseline: 2 },
+      }),
+      ...extension({ "trap-setup": { "with-skill": 4, baseline: 2 } }),
+    ];
+    expect(verdictOf(passes, "fuse-theming")).toBe("needs the extension");
+    expect(verdictOf(passes, "fuse-setup")).toBe("keep");
   });
 });
 

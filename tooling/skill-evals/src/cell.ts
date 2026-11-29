@@ -370,21 +370,10 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
               scoring: { _tag: "unscored", reason: "the cell did not start" } as const,
               checks: [],
             }
-          : yield* checkApp(
-              appDirectory,
-              task,
-              settings.environment,
-              agent?.run.ending._tag === "result" ? agent.run.ending.finalMessage : undefined
-            ).pipe(
-              Effect.map((result) => ({ ...result, scoring: { _tag: "scored" } as const })),
-              Effect.catchTag("ScorerUnavailable", (cause) =>
-                Effect.succeed({
-                  fuseVersion: undefined,
-                  scoring: { _tag: "unscored", reason: cause.message } as const,
-                  checks: [],
-                })
-              )
-            );
+          : {
+              ...(yield* checkApp(appDirectory, task, settings.environment)),
+              scoring: { _tag: "scored" } as const,
+            };
       yield* copyApp(appDirectory, path.join(recordDirectory, "app")).pipe(Effect.mapError(recordFailed));
       return {
         task: task.id,

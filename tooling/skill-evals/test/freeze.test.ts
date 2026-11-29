@@ -15,7 +15,6 @@ const RECORDED: Freeze = {
   environment: {
     claude: "3.1.0 (Claude Code)",
     node: "v26.13.0",
-    chromium: "153.0.8010.12",
     maxBudgetUsd: 0.5,
     timeoutMinutes: 20,
   },
@@ -66,11 +65,6 @@ describe("freezeDifferences", () => {
       "the budget changed",
       { ...RECORDED, environment: { ...RECORDED.environment, maxBudgetUsd: 2 } },
       "maxBudgetUsd is 2, recorded 0.5",
-    ],
-    [
-      "Chromium changed",
-      { ...RECORDED, environment: { ...RECORDED.environment, chromium: "154.0.1.0" } },
-      "chromium is 154.0.1.0, recorded 153.0.8010.12",
     ],
     [
       "an input went missing",
