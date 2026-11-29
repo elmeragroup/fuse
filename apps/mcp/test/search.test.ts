@@ -363,6 +363,85 @@ describe("search", () => {
     expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
   });
 
+  it.each([
+    // The query names the part, so its API section outranks the demo whose heading holds the rest.
+    { query: "Widget.Root state", href: "/widget#api-widget-root" },
+    // The heading `ActionBar.ButtonLabel` holds both words, but its prose holds neither, and
+    // `ActionBar.Button` explains how to give the label. Field's sections make "label" a common
+    // word, as it is in the docs.
+    { query: "Action Bar button label prop", href: "/action-bar#api-actionbar-button" },
+    { query: "ActionBar.ButtonLabel", href: "/action-bar#api-actionbar-buttonlabel" },
+  ])("lands $query on the part that documents it", ({ query, href }) => {
+    const pages = buildIndex([
+      titled(
+        "/widget",
+        "Widget",
+        ["overview", "# Widget\n\nShows a widget."],
+        ["root-state", "## Root state\n\nReads the state that `Widget.Root` holds."],
+        ["api-widget-root", "### Widget.Root\n\nHolds the open state of the widget."]
+      ),
+      titled(
+        "/action-bar",
+        "Action Bar",
+        ["overview", "# Action Bar\n\nHolds actions for a selection."],
+        [
+          "api-actionbar-button",
+          "### ActionBar.Button\n\n| Prop | Description |\n| --- | --- |\n| `children` | The button's label: an icon, then the button's words in an `ActionBar.ButtonLabel`. |",
+        ],
+        ["api-actionbar-buttonlabel", "### ActionBar.ButtonLabel\n\nHas no props of its own."]
+      ),
+      titled(
+        "/field",
+        "Field",
+        ["overview", "# Field\n\nGives a control its label."],
+        ["hidden-label", "## Hidden label\n\nKeeps the label for screen readers."],
+        ["api-field-label", "### Field.Label\n\nThe label text."]
+      ),
+    ]);
+    expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
+  });
+
+  it.each([
+    // Button Group's demo heading holds both words in the other order, so it does not state the
+    // query, and Separator, which the query names, keeps its lead.
+    { query: "separator horizontal", href: "/separator#api-separator" },
+    { query: "Horizontal separator", href: "/button-group#horizontal-separator" },
+  ])("lets only a demo heading that is the whole query outrank the page $query names", ({ query, href }) => {
+    const pages = buildIndex([
+      titled(
+        "/button-group",
+        "Button Group",
+        ["overview", "# Button Group\n\nGroups buttons."],
+        ["horizontal-separator", "## Horizontal separator\n\nDivides the buttons in a row."]
+      ),
+      titled(
+        "/separator",
+        "Separator",
+        ["overview", "# Separator\n\nDivides content."],
+        ["api-separator", "### Separator\n\nA rule between groups, horizontal or vertical."]
+      ),
+    ]);
+    expect(search(pages, query, 1).hits.map((hit) => hit.href)).toEqual([href]);
+  });
+
+  it("gives a page the query names by its title no lead when no section holds the other words", () => {
+    // The query names Show, but no section of Show holds "trail" or "ancestors", and Breadcrumb's
+    // description holds both.
+    const pages = buildIndex([
+      titled("/show", "Show", ["overview", "# Show\n\nRenders its children when a condition holds."]),
+      {
+        ...titled("/breadcrumb", "Breadcrumb", [
+          "overview",
+          "# Breadcrumb\n\nA trail of the page's ancestors.",
+        ]),
+        description: "A trail of the page's ancestors.",
+      },
+    ]);
+    expect(search(pages, "show trail ancestors", 1).hits.map((hit) => hit.href)).toEqual([
+      "/breadcrumb#overview",
+    ]);
+  });
+
   it("cuts an excerpt to 300 characters around the word that matched", () => {
     const long: CatalogDocument = {
       href: "/long",

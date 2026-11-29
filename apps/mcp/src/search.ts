@@ -453,6 +453,29 @@ function headsQuery(section: IndexedSection, wanted: readonly string[]): boolean
   return wanted.every((term) => section.headingTerms.has(term));
 }
 
+/**
+ * Whether a section's heading holds every one of the terms as {@link headsQuery} reads it, and,
+ * on an API part, its prose holds them too. A part's heading is a name, whose words can hold the
+ * terms without the part documenting them: `ActionBar.ButtonLabel` holds "button" and "label" and
+ * says it has no props of its own, while `ActionBar.Button` explains how to give the label.
+ */
+function headsSection(section: IndexedSection, rest: readonly string[]): boolean {
+  return (
+    headsQuery(section, rest) &&
+    (section.partName === undefined || rest.every((term) => section.prose.counts.has(term)))
+  );
+}
+
+/**
+ * Whether a section's heading is the whole query: the same terms in the query's order, as Frame's
+ * demo "Collapsible panels" is for `Collapsible panels`. Button Group's demo "Horizontal
+ * separator" holds the words of `separator horizontal` but states another topic.
+ */
+function statesQuery(section: IndexedSection, query: readonly string[]): boolean {
+  const heading = [...section.headingTerms];
+  return heading.length === query.length && heading.every((term, at) => term === query[at]);
+}
+
 /** Whether a section's heading or prose holds every query term that the page's title leaves. */
 function answers(section: IndexedSection, rest: readonly string[]): boolean {
   return rest.every((term) => section.headingTerms.has(term) || section.prose.counts.has(term));
@@ -487,7 +510,10 @@ type SectionCandidate = {
    * term the title leaves. Zero for a section that lacks one of those terms.
    */
   readonly answered: number;
-  /** Whether the heading holds every query term that the page's title leaves. */
+  /**
+   * Whether the heading holds every query term that the page's title leaves, and, on an API part,
+   * the prose holds them too.
+   */
   readonly headed: boolean;
   /** How many of the query's identifiers the heading or prose holds as written. */
   readonly spelled: number;
@@ -497,17 +523,21 @@ type SectionCandidate = {
 /**
  * How a page's sections compare, first rank first. Equal sections keep page order.
  *
- * 1. A section the query names as an API part.
+ * 1. A section the query names as an API part, so `Widget.Root state` lands on that part rather than
+ *    on a demo headed "Root state".
  * 2. More identifiers held by a section that also holds every other query term. The page's title
  *    counts as holding the identifier it spells, so in `ButtonGroup vertical` the "Vertical" demo
  *    competes with the API section whose prose spells `ButtonGroup`. A section that lacks one of
  *    the other terms gets nothing here, so in `DataTable hide column` the `DataTable.ColumnToggle`
  *    part, which holds "hide", outranks `DataTable.ResizeHandle`, whose prose spells `DataTable`
- *    but never says "hide". An identifier is exact where a term is only stemmed, so this rank comes before
- *    the heading. With the heading first, Button lands on its "Pending" demo, which does not spell
+ *    but never says "hide". An identifier is exact where a term is only stemmed, so this rank
+ *    comes before the heading. With the heading first, Button lands on its "Pending" demo, which does not spell
  *    `isPending`, and the query leads with `Command.Back`, which repeats Button's prop.
  * 3. A heading that holds every query term the title leaves, so `ButtonGroup vertical` then picks
- *    the "Vertical" demo and `Halo dots` Chart's demo of that name over the `Chart.Dots` table.
+ *    the "Vertical" demo and `Halo dots` Chart's demo of that name over the `Chart.Dots` table. An
+ *    API part's heading counts only when its prose holds those terms too, so in `Action Bar button
+ *    label prop` the part `ActionBar.ButtonLabel`, whose name holds both words and whose section
+ *    says it has no props of its own, does not outrank `ActionBar.Button`, which explains the label.
  * 4. More identifiers the heading or prose spells, without the title's credit, so in `DateRangePicker
  *    start day name` the section whose prose names the component outranks `DateRangePicker.StartInput`,
  *    which holds the words but not the name.
@@ -544,8 +574,8 @@ type PageCandidate = {
   /** Whether the page's title and description hold every query term, as Span's "Inline text." does. */
   readonly described: boolean;
   /**
-   * Whether the section is no API part and its heading alone holds every query term, as Frame's
-   * demo "Collapsible panels" does.
+   * Whether the section's heading is the whole query, the same terms in the same order, as Frame's
+   * demo "Collapsible panels" is.
    */
   readonly entitled: boolean;
   /**
@@ -572,17 +602,20 @@ type PageCandidate = {
  * 2. A page the query names by its title.
  * 3. More of the query's identifiers held as written by the section, or spelled by the title, so
  *    an export's own section outranks a page whose title shares its words. An identifier is exact
- *    where a term is only stemmed, so this rank comes before every rank that counts terms: with
- *    them first, `isPending` lands on Loader's lead section, whose description holds "pending".
+ *    where a term is only stemmed, so this rank comes before the ranks that count terms. With rank
+ *    4 above it, `isPending` lands on Loader's lead section, whose description holds "pending".
  * 4. A page whose title and description hold every query term, as Span's "Inline text." does,
  *    and Toggle group's "A set of buttons" does for `set button`.
  * 5. A page whose title the query's written words name whole, when the section holds every other
  *    term, so `button label` lands on Button's API section, which documents `aria-label`, rather
  *    than on another component's demo headed "Label". A page whose title and description state the
- *    whole query stays above it. {@link search} turns this rank off when a demo heading holds the
- *    whole query.
+ *    whole query stays above it. {@link search} turns this rank off when a section's heading is the
+ *    whole query in its order.
  * 6. A page whose title and section heading hold every query term, so `Frosted tooltip` lands on
- *    Chart's demo of that name rather than on Tooltip, whose title holds one word.
+ *    Chart's demo of that name rather than on Tooltip, whose title holds one word. It comes after
+ *    ranks 4 and 5, which ask more of the page than one heading: with it above rank 3, and so above
+ *    them, `inline text` lands on Text Field's demo "Inline" rather than on Span, whose description
+ *    is "Inline text.", and `button label` on Popover Info Button's demo "Label".
  * 7. More of the query's terms in the title and description, so one word in a demo heading cannot
  *    lift a page past one that is about the query, and then more of them in the title.
  * 8. The stronger match in titles, keywords, headings and prose.
@@ -639,7 +672,7 @@ function bestSection(
       section,
       namedPart,
       answered: answers(section, rest) ? credited : 0,
-      headed: headsQuery(section, rest),
+      headed: headsSection(section, rest),
       spelled,
       prose,
     };
@@ -704,7 +737,7 @@ function rankPage(index: SearchIndex, entry: IndexedDocument, query: Query): Pag
       found === undefined ? 0 : titleSpells ? literalsIn(entry, found.section, query, true) : found.spelled,
     namedPage: section !== undefined && namesWholeTitle(entry, query) && answers(section, rest),
     described: query.terms.every((term) => entry.titleTerms.has(term) || entry.descriptionTerms.has(term)),
-    entitled: section?.partName === undefined && section !== undefined && headsQuery(section, query.terms),
+    entitled: section !== undefined && statesQuery(section, query.terms),
     headed: section !== undefined && headsQuery(section, rest),
     coverage,
     titled: query.terms.length - rest.length,
@@ -936,8 +969,10 @@ export function search(index: SearchIndex, query: string, limit: number): Result
     if (candidate !== undefined) ranked.push(candidate);
     anyPageHoldsAll ||= named.every((term) => entry.allTerms.has(term));
   }
-  // A demo heading that holds the whole query states it better than a page the query names by one
-  // word, so `Collapsible panels` lands on Frame's demo of that name rather than on Collapsible.
+  // A heading that is the whole query, in its order, states it better than a page the query names
+  // by one word, so `Collapsible panels` lands on Frame's demo of that name rather than on
+  // Collapsible. Button Group's "Horizontal separator" holds the words of `separator horizontal`
+  // in another order, so Separator keeps its lead.
   const stated = ranked.some((candidate) => candidate.entitled);
   // Excerpts are built for the returned hits alone.
   const hits = (stated ? ranked.map((candidate) => ({ ...candidate, namedPage: false })) : ranked)

@@ -172,6 +172,29 @@ describe("docs catalog checks", () => {
       ],
     },
     {
+      rule: "one name, case aside, that two re-exports send to different sections",
+      catalog: {
+        ...valid,
+        documents: [
+          {
+            ...widget,
+            reexports: [{ name: "Theme.Widget", href: "/components/widget", section: "api-widget" }],
+          },
+          {
+            ...theming,
+            reexports: [
+              { name: "theme.widget", href: "/components/widget", section: "api-reference" },
+              { name: "Theme.Widget", href: "/components/widget", section: "api-widget" },
+            ],
+          },
+        ],
+      },
+      components: COMPONENTS,
+      problems: [
+        "/components/widget re-exports Theme.Widget as /components/widget#api-widget, and /handbook/theming re-exports theme.widget as /components/widget#api-reference",
+      ],
+    },
+    {
       rule: "a link to a prop anchor of no part of a document",
       catalog: withWidgetSection("See [the prop](/components/widget#api-gizmo-isPending)."),
       components: COMPONENTS,

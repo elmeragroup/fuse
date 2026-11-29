@@ -160,8 +160,9 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
  * with one href, a document that repeats a section id, a section over
  * {@link SECTION_CHARACTER_LIMIT} characters, and a link to the site that points at neither a
  * site file nor a document, at neither a section nor a rendered prop row of a document that
- * has sections, or at the `.md` endpoint of a document without sections, and a re-export whose
- * section is in no document. Links are read from the parsed markdown, so code holds
+ * has sections, or at the `.md` endpoint of a document without sections, a re-export whose
+ * section is in no document, and one name, case aside, that two re-exports send to different
+ * sections, because the search server reads names without case and would follow catalog order. Links are read from the parsed markdown, so code holds
  * none, and a relative or reference-style link counts.
  *
  * @param catalog - The catalog to check.
@@ -189,11 +190,24 @@ export function catalogProblems(
       problems.push(`the component route ${href} has no sections`);
     }
   }
+  const reexported = new Map<
+    string,
+    { readonly page: string; readonly name: string; readonly target: string }
+  >();
   for (const document of catalog.documents) {
     problems.push(...sectionProblems(document, { documents, siteFiles, propAnchors }));
     for (const { name, href, section } of document.reexports) {
+      const target = `${href}#${section}`;
       if (!(documents.get(href)?.sections.some(({ id }) => id === section) ?? false)) {
-        problems.push(`${document.href} re-exports ${name} as ${href}#${section}, which names no section`);
+        problems.push(`${document.href} re-exports ${name} as ${target}, which names no section`);
+      }
+      const earlier = reexported.get(name.toLowerCase());
+      if (earlier === undefined) {
+        reexported.set(name.toLowerCase(), { page: document.href, name, target });
+      } else if (earlier.target !== target) {
+        problems.push(
+          `${earlier.page} re-exports ${earlier.name} as ${earlier.target}, and ${document.href} re-exports ${name} as ${target}`
+        );
       }
     }
   }
