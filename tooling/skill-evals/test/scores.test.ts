@@ -273,6 +273,60 @@ describe("scoreReading", () => {
     expect(readingStops(leak)[0]).toContain("so the arm leaked");
   });
 
+  // A reviewer who has no tell guesses from what they scored: with-skill for each app they passed,
+  // baseline for the rest. When the skill helps, that guess is right far more often than a deal of
+  // the labels over all cells allows (here 9 of 10, p = 5/210), though nothing leaked. Dealt within
+  // the reviewer's own passes and fails, the guess is constant in each group, so p = 1.
+  it("does not take a guess made from the reviewer's own scores for a leak", () => {
+    const effect: ReadingKey = {
+      ...KEY,
+      entries: [
+        ...Array.from({ length: 5 }, (_, index) => cell(`w${String(index)}`, "with-skill")),
+        ...Array.from({ length: 5 }, (_, index) => cell(`b${String(index)}`, "baseline")),
+      ],
+    };
+    // Every with-skill cell passes, and one baseline cell of five.
+    const results = Object.fromEntries(
+      effect.entries.map((entry) => [
+        entry.id,
+        {
+          one: "pass" as const,
+          two: entry.id.startsWith("w") || entry.id === "b0" ? ("pass" as const) : ("fail" as const),
+        },
+      ])
+    );
+    const fromScores = Object.fromEntries(
+      effect.entries.map((entry) => [
+        entry.id,
+        results[entry.id]?.two === "pass" ? ("with-skill" as const) : ("baseline" as const),
+      ])
+    );
+    const result = scoreReading(effect, [file("a", results, fromScores), file("b", results, fromScores)]);
+    expect(result.guesses[0]).toMatchObject({ right: 9, cells: 10, p: 1 });
+    expect(readingStops(result)).toEqual([]);
+  });
+
+  // A reviewer who passes all twelve apps and still guesses every arm right, ten with-skill and two
+  // baseline, tells the arms apart by something other than the scores: one deal in C(12, 10) = 66.
+  it("still stops on a guess that tells the arms apart among apps the reviewer scored alike", () => {
+    const entries = [
+      ...Array.from({ length: 10 }, (_, index) => cell(`w${String(index)}`, "with-skill")),
+      cell("b0", "baseline"),
+      cell("b1", "baseline"),
+    ];
+    const alike: ReadingKey = { ...KEY, entries };
+    const results = Object.fromEntries(
+      entries.map((entry) => [entry.id, { one: "pass" as const, two: "pass" as const }])
+    );
+    const told = Object.fromEntries(
+      entries.map((entry) => [entry.id, entry.kind === "cell" ? entry.arm : ("baseline" as const)])
+    );
+    const result = scoreReading(alike, [file("a", results, told), file("b", results, told)]);
+    expect(result.guesses[0]).toMatchObject({ right: 12, cells: 12 });
+    expect(result.guesses[0]?.p).toBeCloseTo(1 / 66, 12);
+    expect(readingStops(result)[0]).toContain("so the arm leaked");
+  });
+
   // The review's case: 10 with-skill cells and 2 baseline, and a reviewer who guesses with-skill
   // for every app, which matches 10 of 12 under every deal of those labels. It was flagged at p = 0.019.
   it("gives a constant guess p = 1 against the packaged arms, whatever their split", () => {
