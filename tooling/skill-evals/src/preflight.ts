@@ -32,7 +32,12 @@ export class PreflightFailed extends Schema.TaggedError<PreflightFailed>()("Pref
 }) {}
 
 const INSTALL_TIMEOUT = Duration.minutes(5);
-const AGE_REFUSAL = "ERR_PNPM_NO_MATURE_MATCHING_VERSION";
+/** pnpm's codes for a version its minimum release age holds back: in a resolution, and in a lockfile. */
+const AGE_REFUSALS = ["ERR_PNPM_NO_MATURE_MATCHING_VERSION", "ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION"];
+const ageMessage = (version: string) =>
+  `This machine's pnpm minimum release age holds back @elmeragroup/fuse@${version}, so the run cannot install it. Wait until it is old enough, or rerun with --fuse-release-age allow-pinned to let this one version through.`;
+const refusedByAge = (run: { readonly stdout: string; readonly stderr: string }) =>
+  AGE_REFUSALS.some((code) => `${run.stdout}\n${run.stderr}`.includes(code));
 
 const installedVersion = Effect.fn("preflight.installedVersion")(function* (app: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -46,15 +51,22 @@ const installedVersion = Effect.fn("preflight.installedVersion")(function* (app:
 });
 
 /**
- * Checks that a fresh add of `@elmeragroup/fuse@canary` and a frozen install of its lockfile both
- * install the pinned version.
+ * Checks that a fresh add of `@elmeragroup/fuse@canary` installs the pinned version, as a setup
+ * agent runs it, and that a fixture that depends on Fuse installs it twice as a pass does: resolved
+ * once, then from that lockfile with `--frozen-lockfile`, which is where pnpm checks the lockfile
+ * against the minimum release age.
  *
  * @param version - The pinned version.
  * @param env - The environment with the pin.
+ * @param fixture - A fixture folder that depends on `@elmeragroup/fuse`.
  * @returns Nothing, or `PreflightFailed` saying what was installed instead, or that the machine's
  *   minimum release age refused the version.
  */
-export const checkPin = Effect.fn("preflight.checkPin")(function* (version: string, env: Environment) {
+export const checkPin = Effect.fn("preflight.checkPin")(function* (
+  version: string,
+  env: Environment,
+  fixture: string
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const failed = (message: string) => new PreflightFailed({ message });
@@ -70,30 +82,37 @@ export const checkPin = Effect.fn("preflight.checkPin")(function* (version: stri
     timeout: INSTALL_TIMEOUT,
   });
   if (!succeeded(add)) {
-    const output = `${add.stdout}\n${add.stderr}`;
     return yield* failed(
-      output.includes(AGE_REFUSAL)
-        ? `This machine's pnpm minimum release age holds back @elmeragroup/fuse@${version}, so the run cannot install it. Wait until it is old enough, or rerun with --fuse-release-age allow-pinned to let this one version through.`
+      refusedByAge(add)
+        ? ageMessage(version)
         : `pnpm add @elmeragroup/fuse@canary under the pin failed:\n${outputTail(add, 12)}`
     );
   }
   const added = yield* installedVersion(fresh);
   if (added !== version)
     return yield* failed(`pnpm add @elmeragroup/fuse@canary installed ${added}, and the run pins ${version}`);
+  const resolved = path.join(root, "resolved");
+  yield* fs.copy(fixture, resolved);
+  const resolve = yield* runCommand({ executable: "pnpm", args: ["install"], cwd: resolved, env, timeout: INSTALL_TIMEOUT });
+  if (!succeeded(resolve))
+    return yield* failed(refusedByAge(resolve) ? ageMessage(version) : `Installing a fixture under the pin failed:\n${outputTail(resolve, 12)}`);
   const frozen = path.join(root, "frozen");
-  yield* fs.makeDirectory(frozen);
-  for (const file of ["package.json", "pnpm-lock.yaml"]) yield* fs.copyFile(path.join(fresh, file), path.join(frozen, file));
+  yield* fs.copy(fixture, frozen);
+  yield* fs.copyFile(path.join(resolved, "pnpm-lock.yaml"), path.join(frozen, "pnpm-lock.yaml"));
   const install = yield* runCommand({
     executable: "pnpm",
-    args: ["install", "--frozen-lockfile", "--ignore-scripts"],
+    args: ["install", "--frozen-lockfile"],
     cwd: frozen,
     env,
     timeout: INSTALL_TIMEOUT,
   });
-  if (!succeeded(install)) return yield* failed(`A frozen install of the pinned lockfile failed:\n${outputTail(install, 12)}`);
+  if (!succeeded(install))
+    return yield* failed(
+      refusedByAge(install) ? ageMessage(version) : `A frozen install of a fixture's lockfile failed:\n${outputTail(install, 12)}`
+    );
   const reinstalled = yield* installedVersion(frozen);
   if (reinstalled !== version)
-    return yield* failed(`A frozen install of the pinned lockfile installed ${reinstalled}, and the run pins ${version}`);
+    return yield* failed(`A frozen install of a fixture's lockfile installed ${reinstalled}, and the run pins ${version}`);
 }, Effect.scoped);
 
 /** What the preflight found for one planted app. */
@@ -165,7 +184,7 @@ export const preflight = Effect.fn("preflight")(function* (
   const path = yield* Path.Path;
   const failed = (cause: { readonly message: string }) => new PreflightFailed({ message: cause.message });
   yield* Console.log(`Preflight: a fresh add and a frozen install of @elmeragroup/fuse@${version}`);
-  yield* checkPin(version, env).pipe(
+  yield* checkPin(version, env, path.join(packageRoot, "fixtures/vite-plain-fuse")).pipe(
     Effect.catchTags({
       PlatformError: (cause) => Effect.fail(failed(cause)),
       CommandUnstartable: (cause) => Effect.fail(failed(cause)),

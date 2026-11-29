@@ -29,9 +29,9 @@ export const RULE_TEXT: readonly string[] = [
 export const READINGS: readonly string[] = [
   "When keep and trim both hold, trim wins.",
   '"Out of 10" scales with the runs per arm: keep needs 3 more passes per 10 runs per arm, and after the extension 5 more per 20.',
-  "A run passes only when every one of its checks passes.",
+  "A run passes only when every one of its script checks passes and the blind reading passes every rubric rule by majority. A trap run the scripts pass and the reading has not scored is not finished.",
   "A run that did not start, did not finish, hit its budget or its timeout, or is still contaminated after its last rerun counts as a failure.",
-  "A cell whose last attempt waits for a rerun, or whose scorer failed, is not finished, and a skill with an unfinished cell gets no verdict.",
+  "A cell whose last attempt waits for a rerun, or whose checks could not run, is not finished, and a skill with an unfinished cell gets no verdict.",
   "Turn cost is the mean turns of the skill arm minus the baseline's on the skill's own control task, over its counted runs, compared as whole numbers.",
 ];
 

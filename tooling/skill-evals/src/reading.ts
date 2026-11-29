@@ -166,6 +166,8 @@ const PriorKey = Schema.decodeEffect(Schema.fromJsonString(ReadingKey));
  * @param readBefore - Keys of earlier readings, whose cells this one leaves out, so an extension's
  *   reading holds only the new cells.
  * @param plantedDirectory - The planted apps' folder, `fixtures/planted` in the package.
+ * @param contents - `cells-and-planted` for a reading of a run, or `planted-only` for the dry
+ *   reading that proves the rubrics and the reviewers on the planted apps before any money is spent.
  * @param repoRoot - The checkout.
  * @returns The reading's folder and the key's path, outside it.
  */
@@ -174,6 +176,7 @@ export const packageReading = Effect.fn("packageReading")(function* (
   outDirectory: string,
   readBefore: readonly string[],
   plantedDirectory: string,
+  contents: "cells-and-planted" | "planted-only",
   repoRoot: string
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -205,7 +208,7 @@ export const packageReading = Effect.fn("packageReading")(function* (
 
   // A cell goes in when it is finished, its agent finished cleanly and every script check passed:
   // only the reading can still decide it. Any other cell fails without a reading.
-  const cells = pool.passes.flatMap((pass) =>
+  const cells = (contents === "planted-only" ? [] : pool.passes).flatMap((pass) =>
     [...cellStates(pass.record.cells, pool.plan.reruns).values()].flatMap((state) => {
       if (state._tag !== "finished" || !state.passed) return [];
       const cell = state.last;
@@ -384,6 +387,13 @@ export const importScores = Effect.fn("importScores")(function* (
     yield* Console.log(text);
     yield* write(text);
     return yield* new ReadingOpen({ message: `The reading does not count yet:\n- ${stops.join("\n- ")}` });
+  }
+
+  if (keys.every((key) => key.entries.every((entry) => entry.kind === "planted"))) {
+    const text = ["# Fuse skill evals: the dry reading", "", ...sections, "The reviewers scored every planted app as its label says. A dry reading holds no cells, so it gives no verdict.", ""].join("\n");
+    yield* Console.log(text);
+    yield* write(text);
+    return text;
   }
 
   // The reading counts: each cell it holds passes when every rule passed by majority.

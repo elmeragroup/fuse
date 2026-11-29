@@ -161,7 +161,7 @@ function filesUnder(directory: string): readonly string[] {
 
 describe("packageReading", async () => {
   const result = await Effect.runPromise(
-    packageReading(passes, out, [], planted, path.join(ROOT, "checkout")).pipe(Effect.provide(NodeServices.layer))
+    packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(Effect.provide(NodeServices.layer))
   );
   const key = Schema.decodeUnknownSync(ReadingKey)(JSON.parse(readFileSync(result.keyFile, "utf8")));
   const apps = readdirSync(path.join(out, "apps")).sort();
@@ -225,7 +225,7 @@ describe("packageReading", async () => {
 
   it("refuses a second reading into the same folder", async () => {
     const again = await Effect.runPromise(
-      packageReading(passes, out, [], planted, path.join(ROOT, "checkout")).pipe(Effect.result, Effect.provide(NodeServices.layer))
+      packageReading(passes, out, [], planted, "cells-and-planted", path.join(ROOT, "checkout")).pipe(Effect.result, Effect.provide(NodeServices.layer))
     );
     expect(again._tag === "Failure" ? again.failure.message : "").toContain("already exists");
   });

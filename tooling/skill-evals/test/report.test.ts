@@ -120,7 +120,7 @@ describe("the pass's progress", () => {
 });
 
 describe("an unscored cell", () => {
-  // Two with-skill cells finished their agent; the scorer failed on the second, so it has no checks.
+  // Two with-skill cells finished their agent; the checks could not run on the second.
   const scored = {
     ...cell("with-skill", 1),
     checks: [{ id: "build", name: "Build passes", passed: true, detail: "exit 0" }],

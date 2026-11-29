@@ -139,7 +139,7 @@ export type CellResult = {
   /** What the agent did, or `undefined` when the run skipped it or the cell stopped first. */
   readonly agent: AgentRecord | undefined;
   /**
-   * Whether the checks ran. A scorer failure, such as Chromium breaking, leaves the cell unscored:
+   * Whether the checks ran. Checks that could not run leave the cell unscored:
    * it says nothing of the app, and `--rescore` scores the kept app later.
    */
   readonly scoring: { readonly _tag: "scored" } | { readonly _tag: "unscored"; readonly reason: string };

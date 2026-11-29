@@ -126,6 +126,12 @@ const evalFlags = {
     Flag.withMetavar("key"),
     Flag.atLeast(0)
   ),
+  plantedOnly: Flag.Boolean("planted-only").pipe(
+    Flag.withDescription(
+      "With --package: put in the planted apps and no cell, for the dry reading that proves the rubrics and the reviewers before the paid run."
+    ),
+    Flag.withDefault(false)
+  ),
   scores: Flag.String("scores").pipe(
     Flag.withDescription(
       "Import a reviewer's locked score file. Repeat it: per reading, the first two are the full readings and any later one is a tie-break. Reports the planted apps, the arm guesses, the agreement and the rules a third reviewer must settle, then the verdict once the reading counts. Exits nonzero while it does not, or while a skill has no verdict."
@@ -150,6 +156,7 @@ const command = Command.make(
     extend,
     package: packaged,
     readBefore,
+    plantedOnly,
     scores,
     key,
     preflight: preflightOnly,
@@ -166,6 +173,7 @@ const command = Command.make(
         options.out,
         readBefore,
         path.join(repoRoot, "tooling/skill-evals/fixtures/planted"),
+        plantedOnly ? "planted-only" : "cells-and-planted",
         repoRoot
       ).pipe(Effect.asVoid);
     }

@@ -59,7 +59,7 @@ export type RunRecord = RunProvenance & {
   readonly plannedCells: number;
   /** How many planned cells are finished so far, as `cellState` defines it; a cell's reruns count once. */
   readonly finishedCells: number;
-  /** How many cells wait: for a rerun of a contaminated attempt, or for a rescore after a scorer failure. */
+  /** How many cells wait: for a rerun of a contaminated attempt, or for a rescore after its checks could not run. */
   readonly waitingCells: number;
   readonly cells: readonly CellResult[];
 };

@@ -34,6 +34,9 @@ import { loadRubrics } from "./rubric.ts";
 import { ARMS, loadTasks } from "./task.ts";
 import type { Arm, Task } from "./task.ts";
 
+/** pnpm's codes for a version its minimum release age holds back: in a resolution, and in a lockfile. */
+const AGE_REFUSALS = ["ERR_PNPM_NO_MATURE_MATCHING_VERSION", "ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION"];
+
 const OUTCOME_VERBS = { "not-started": "did not start", unfinished: "did not finish" } as const;
 
 /** What the command line asks for. */
@@ -446,6 +449,16 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
           ? `${OUTCOME_VERBS[cell.outcome._tag]}: ${cell.outcome.reason.split("\n")[0] ?? ""}`
           : `${cell.outcome._tag}, ${String(passed)}/${String(cell.checks.length)} checks${cost}`;
       yield* Console.log(`${cell.outcome._tag === "counted" ? "✓" : "✗"} ${label}: ${state}`);
+      // pnpm checks a frozen lockfile against the machine's minimum release age when a cell
+      // installs, before the cell's agent starts, and refuses every cell alike. The pass stops at
+      // the first refusal, so no agent of the pass is paid for against packages it cannot install.
+      const notStarted = cell.outcome._tag === "not-started" ? cell.outcome.reason : "";
+      if (AGE_REFUSALS.some((code) => notStarted.includes(code))) {
+        yield* write;
+        return yield* unstartable(
+          `This machine's pnpm minimum release age refuses @elmeragroup/fuse@${pinnedFuse} in the cells' lockfile, so the pass stops before any agent starts. Wait until the version is old enough, or rerun with --fuse-release-age allow-pinned to let this one version through.`
+        );
+      }
       return cell;
     });
   }

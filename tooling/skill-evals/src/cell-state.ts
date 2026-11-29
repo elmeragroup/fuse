@@ -1,7 +1,7 @@
 /**
  * When a cell is finished, the one definition the runner's reruns, the report's counts and the
  * verdict share. A cell is one task, arm and repeat; each run of it is an attempt. A contaminated
- * attempt is rerun until the plan's reruns are used up, and a cell whose scorer failed waits for a
+ * attempt is rerun until the plan's reruns are used up, and a cell whose script checks could not run waits for a
  * rescore. Only a finished cell counts, as a pass or a failure.
  */
 
@@ -15,7 +15,7 @@ export type AttemptRecord = {
   /** 0 for the first run, 1 on for each rerun. */
   readonly attempt: number;
   readonly outcome: { readonly _tag: "not-started" | "unfinished" | "set-apart" | "counted" };
-  /** Whether the checks ran. A scorer failure leaves the attempt unscored. */
+  /** Whether the checks ran. Checks that could not run, as when a rescore cannot install the app, leave the attempt unscored. */
   readonly scoring: { readonly _tag: "scored" | "unscored" };
   readonly checks: ReadonlyArray<{ readonly passed: boolean }>;
 };
@@ -29,7 +29,7 @@ export type CellState<Attempt extends AttemptRecord> =
       readonly last: Attempt;
     }
   | {
-      /** The last attempt's scorer failed, so the cell waits for a rescore. */
+      /** The last attempt's checks could not run, so the cell waits for a rescore. */
       readonly _tag: "unscored";
       readonly last: Attempt;
     }

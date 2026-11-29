@@ -335,7 +335,7 @@ describe("the rule of #1189", () => {
 
 // The cases the second review's probe gave the rule, which the runner got wrong before this round:
 // the trim rule after an extension, a CLI that exited before its session, a contaminated cell whose
-// reruns ran out while its scorer failed, and an extension that covered another skill's traps.
+// reruns ran out while its checks could not run, and an extension that covered another skill's traps.
 describe("the second review's cases", () => {
   const extension = (perTask: Readonly<Record<string, Counts>>) =>
     PLAN.models.map((model, index) => ({

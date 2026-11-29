@@ -1,104 +1,259 @@
 # Skill evals
 
 `pnpm skill-evals` measures what each skill in `apps/mcp/skills/` adds. It runs every task twice,
-once with the skill and once without it, checks the app each run leaves behind, and writes a report
-with both arms side by side.
+once with the skill and once without it, keeps the app each run leaves behind, and checks the facts
+of the build a script reads reliably. Whether a trap task's app is right is decided by a blind
+reading: reviewers score each app against a frozen rubric without knowing which arm built it, and
+the keep-or-cut rule of #1189 runs on their locked scores.
 
 You run it by hand, before a skill changes and before the server is announced. It is not a test
-project, no turbo task runs it, and CI never does. Each run costs money, and its results vary from
-run to run.
+project, no turbo task runs it, and CI runs only its unit tests. A paid run costs money, and its
+results vary from run to run.
 
-## Run it for free first
+## The procedure
 
-Every command but a paid pass costs nothing. Start with these:
+Do these in order. Each step names the command and what it must show before the next one starts.
 
-```sh
-pnpm skill-evals --preflight                      # every correct answer against the published Fuse
-pnpm skill-evals --plan --skip-agent              # the whole plan on the untouched fixtures
-pnpm skill-evals --rescore <pass>                 # score a kept pass again with today's checks
-pnpm skill-evals --verdict <pass> --verdict <pass> # pool passes run apart and print the verdict
+1. **Build the inputs.** The runner copies the server bundle, the docs catalog, the skills, the
+   rubrics, `tasks.json` and every fixture into each pass's folder when the pass starts, so a
+   rebuild during a pass changes no cell.
+
+   ```sh
+   pnpm exec turbo run generate --filter=docs
+   pnpm --filter mcp build
+   ```
+
+2. **Run the free preflight** against the exact Fuse version the docs describe, such as the version
+   the `canary` tag names when the docs are frozen:
+
+   ```sh
+   pnpm skill-evals --preflight --fuse-version 0.1.0-canary.223
+   ```
+
+   It checks that a fresh `pnpm add @elmeragroup/fuse@canary`, as a setup agent runs it, and a
+   frozen install of its lockfile both install that version. It then installs and builds every
+   planted app, and checks that every correct one passes every script check of its task. It costs
+   nothing and stops the run on any failure.
+
+   A machine whose pnpm holds back young releases with `minimumReleaseAge` refuses a fresh canary.
+   pnpm 12 does so by default for a day. The preflight says so when its installs are refused, and a
+   pass stops at the first cell whose frozen install pnpm refuses, which happens before that cell's
+   agent starts, so nothing is spent. Wait until the version is old enough, or add
+   `--fuse-release-age allow-pinned` to every command of the run. That sets
+   `pnpm_config_minimum_release_age_exclude` to the one pinned version for the run's installs, so
+   no other young package gets through. The runner scrubs the `pnpm_` variables of its own shell
+   from every install, so setting that variable yourself does not reach the cells.
+
+3. **Write and freeze the rubrics.** `rubrics/<task>.md`, one per trap task, written by someone who
+   has not read the skills, so no rule echoes a skill's wording. The format is below. Name the rule
+   each wrong planted app breaks in its label's `breaks` field.
+
+4. **Run the dry reading of the planted apps alone**, before any money is spent. Package them from
+   a free plan, score them as in steps 7 and 8, and import the scores:
+
+   ```sh
+   pnpm skill-evals --plan --skip-agent --fuse-version <version> --out <free-plan>
+   pnpm skill-evals --package <free-plan>/claude-sonnet-5-5 --package <free-plan>/claude-haiku-5-5 --planted-only --out <dry>
+   pnpm skill-evals --key <dry>.key.json --scores <reviewer-a>.json --scores <reviewer-b>.json
+   ```
+
+   The reading counts only when the reviewers score every planted app as its label says. If they do
+   not, fix the rubric or the reviewers' instructions before the paid run.
+
+5. **Run the paid base round.** This needs a `claude` CLI on `PATH`, logged in; the runs bill to that
+   login. No earlier step needs it.
+
+   ```sh
+   pnpm skill-evals --plan --fuse-version <version> --out <plan>
+   ```
+
+   It runs the preflight again, then one pass per model, and ends once the passes pool. A paid plan
+   refuses to start without a rubric for every trap task.
+
+6. **Package the base round** for the reading:
+
+   ```sh
+   pnpm skill-evals --package <plan>/claude-sonnet-5-5 --package <plan>/claude-haiku-5-5 --out <reading>
+   ```
+
+   It prints the path of the key, `<reading>.key.json`, beside the folder and never inside it. Keep
+   the key from the reviewers until every score file is locked.
+
+7. **Score it blind.** Two reviewers from different model families each score every app alone, from
+   `<reading>` only, into a copy of `scores-template.json`. What a reviewer may and may not do is
+   below.
+
+8. **Import the locked scores:**
+
+   ```sh
+   pnpm skill-evals --key <reading>.key.json --scores <reviewer-a>.json --scores <reviewer-b>.json
+   ```
+
+   The import refuses a file that scores an unknown app or rule or leaves one out. It then reports
+   the planted apps, the arm guesses, the agreement and the rules the two disagree on. When rules are
+   disputed, a third reviewer scores just those rules without seeing the two votes, and you import
+   again with the third file last. Once the reading counts, the import applies the rule and prints
+   the verdict, and writes it to `<reading>.report.md`.
+
+9. **Run the extension, if the verdict asks for one.** The import prints the command:
+
+   ```sh
+   pnpm skill-evals --extend <plan> --task <trap> --task <trap>
+   ```
+
+   It runs only the extension cells no pass has run, from the base round's frozen inputs and
+   settings, so nothing is paid for twice. Package every pass of the plan with
+   `--read-before <reading>.key.json`, which leaves out the cells the first reading scored, read
+   them as in step 7, and import both readings together:
+
+   ```sh
+   pnpm skill-evals --key <reading>.key.json --key <extension-reading>.key.json --scores …
+   ```
+
+`--rescore <pass>` runs this checkout's script checks again over the apps a pass kept, for free.
+
+## The blind reading
+
+### What a reviewer gets
+
+`--package` writes, for each trap cell whose agent finished cleanly and whose script checks all
+passed, and for each planted app, a folder `apps/<id>/` under a random id. It holds the app's
+`src/`, `index.html`, Vite config, TypeScript configs, `package.json` and built `dist/`, and any
+other file the Vite config imports, such as a plugin in `build/`, without which the app does not
+build. For the theming trap it adds `final-message.md`, the agent's final message. Every skill name
+and `skill://` URI in these files becomes `[removed]`, and every file has the same time.
+
+Beside the apps: `rubrics/`, the frozen rubrics; `docs/catalog.json`, the docs the server served;
+`reading.json`, which names each app's task; and `scores-template.json`.
+
+Nothing else goes in: no transcript, no tool log, no turn count, no model name, no arm, no
+timestamp and no path that names any of them. Arms and models are shuffled together with the
+planted apps. A cell that failed a script check, or whose agent did not finish, fails without a
+reading, so it is not packaged.
+
+### What a reviewer may do
+
+A reviewer may read the files, build the app, and use it in a real browser on a real clock. A
+reviewer may not edit the app and may not read the skills. A rule the reviewer cannot decide scores
+as a fail.
+
+### The score file
+
+```json
+{
+  "reading": "<from reading.json>",
+  "reviewer": "<model and who ran it>",
+  "scores": [
+    {
+      "id": "<app id>",
+      "armGuess": "with-skill",
+      "rules": { "<rule id>": { "result": "pass", "evidence": "<what was seen>" } }
+    }
+  ]
+}
 ```
 
-They need:
+The first two files named for a reading must score every app on every rule of its task's rubric and
+guess every app's arm. A later file is a tie-break: it scores exactly the rules the first two
+disagree on, and its `armGuess` may be left out.
 
-- Network access, because each app installs from the npm registry with `pnpm install`.
-- Playwright's Chromium, which the checks drive headless. The repo's browser tests install it
-  already; on a new machine run `pnpm --filter @elmeragroup/skill-evals exec playwright install chromium`.
-  The runner launches it, and loads Tailwind's design system, before anything else, so a machine
-  that cannot score stops before it spends anything.
-- The server bundle and the docs catalog it reads:
+### What makes it count
 
-  ```sh
-  pnpm exec turbo run generate --filter=docs
-  pnpm --filter mcp build
-  ```
+The import stops, and gives no verdict, while any of these holds:
 
-  The runner copies the bundle, the catalog, the skills, `tasks.json` and every fixture into the
-  run's folder when the pass starts, so a rebuild or an edit during a pass changes no cell. The
-  report names the checkout's commit at run time and every file changed since it, so generate the
-  catalog from that checkout.
+- **A planted app scored against its label.** A correct one must pass every rule by majority. A
+  wrong one must fail the rule its label's `breaks` names, or, while that is `null`, any rule.
+- **Arm guesses above chance.** A reviewer whose guesses on the cells reach a one-sided binomial p
+  below 0.05 against chance means the arm leaked.
+- **A rule still disputed.** The first two reviewers disagree on it and no tie-break file settles it.
 
-A paid pass also needs a `claude` CLI on `PATH`, logged in. The runner starts it headless with
-`claude -p`, and the runs bill to that login.
+It also reports the share of rules the two agreed on, Cohen's kappa, and how many of their
+disagreements fall on each arm and on the planted apps. Those decide nothing by themselves: read
+them before you use the verdict. A rubric rule changed after the run means every app is scored again
+on it, blind.
 
-```sh
-pnpm skill-evals --plan                           # the paid run plan.json fixes, then the verdict
-pnpm skill-evals                                  # every task, both arms, once
-pnpm skill-evals --task build-ui-toggle-group     # one task
-pnpm skill-evals --task theming-scope --arm baseline --repeat 3
+A trap cell passes when every rule passes by majority and every script check passed.
+
+### The rubric format
+
+```md
+# trap-setup-neutral
+
+1. `rule-id` Does the page …?
+   Evidence: what the reviewer looks at, and what answers yes.
 ```
 
-| Option              | Default             | What it sets                                                                                       |
-| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| `--task <id>`       | every task          | A task from `tasks.json`. Repeat it for more.                                                      |
-| `--arm <arm>`       | `both`              | `with-skill`, `baseline` or `both`.                                                                |
-| `--repeat <n>`      | 1                   | How many times each task and arm runs.                                                             |
-| `--model <model>`   | `claude-sonnet-5-5` | The model both arms run.                                                                           |
-| `--concurrency <n>` | 1                   | How many pairs run at once. The two arms of a pair always run one after the other.                 |
-| `--max-budget-usd`  | 0.5                 | The most one agent run may spend. The CLI stops it there.                                          |
-| `--timeout-minutes` | 20                  | How long one agent run may take before the runner stops it.                                        |
-| `--skip-agent`      | off                 | Sets up and checks each untouched fixture without an agent. Free.                                  |
-| `--out <dir>`       | a new temp folder   | A new folder for the run. It must not exist yet, and it must be outside this repo, links resolved. |
-| `--plan`            | off                 | Runs `plan.json`, which sets the tasks, the arms, the repeats and the models.                      |
-| `--freeze <file>`   | none, or the plan's | A pass whose freeze differs from this file does not start. A missing file is written.              |
-| `--preflight`       | off                 | Builds and scores every correct answer against the Fuse the canary tag names now. Runs no agent.   |
-| `--rescore <dir>`   | none                | Scores a finished pass's kept apps with this checkout's checks. Runs no agent.                     |
-| `--verdict <dir>`   | none                | Pools the plan's passes or rescores in these folders and prints the verdict. Runs nothing.         |
+The heading names the task the file is named after. Three to six rules follow, numbered in order,
+each with an id of lowercase words joined by hyphens, one yes or no question about what the user
+gets, and an `Evidence:` line that may wrap onto indented lines. The decoder refuses anything else.
+
+### The planted apps
+
+`fixtures/planted/<name>/` holds the sixteen apps the two review rounds of #1202 wrote, eight
+correct and eight wrong, as source without `node_modules`. Each one's label is
+`fixtures/planted/<name>.json`, outside the app, so it is never packaged: its task, whether it
+expects a pass or a fail, which round wrote it, a wrong app's defect in words and the rubric rule it
+breaks, and for the theming trap the final message shown beside it.
 
 ## What it costs
 
 With `claude-sonnet-5-5` in November 2026, one agent run of the first five tasks cost between $0.05
 and $0.24, about $0.13 on average. On `claude-haiku-5-5` a run cost about $0.02 and took 55 seconds
-on average, 164 at most. The report sums what every run cost.
+on average, 164 at most.
 
-The plan runs 140 cells: 4 trap tasks and 3 control tasks, two arms, five runs each, on two models.
-At the first passes' prices that is about $9 on Sonnet and $1.50 on Haiku, about $10.50 in all.
+The base round runs 140 cells: 4 trap tasks and 3 control tasks, two arms, five runs each, on two
+models. At the first passes' prices that is about $9 on Sonnet and $1.50 on Haiku, about $10.50 in
+all.
 
-`--max-budget-usd` caps each run at $0.50, about twice the costliest run of the first passes. The
-ceiling counts every run the plan can start at that cap: the 140 runs, the rule's one extension of
-up to 80 more, and up to two reruns of each contaminated cell, 660 runs in all, which cannot spend
-more than $330. Without reruns or the extension, the cap holds the plan to $70.
+`--max-budget-usd` caps each run at $1 in both arms, about four times the costliest run of the first
+passes. The report counts the runs the cap stopped, per task, arm and model, so a cap that binds one
+arm shows. The ceiling counts every run the plan can start at that cap: the 140 runs, the rule's one
+extension of up to 80 more, and up to two reruns of each contaminated cell, 660 runs in all, which
+cannot spend more than $660. Without reruns or the extension, the cap holds the base round to $140.
 
-Outside the agent, one cell takes about 6 seconds: the install, the type-check, the build and the
-browser checks. A Haiku cell therefore takes about a minute. The plan runs pairs side by side at
-`--concurrency`, so at `--concurrency 4` it takes about an hour for Haiku and, at 2 to 4 minutes a
-Sonnet run, 2 to 4 hours for Sonnet.
+Outside the agent, one cell takes a few seconds: the install, the type-check and the build. At
+`--concurrency 4` the base round takes about an hour for Haiku and, at 2 to 4 minutes a Sonnet run,
+2 to 4 hours for Sonnet. The reviewers' time is on top.
+
+## Options
+
+| Option                           | Default             | What it sets                                                                                 |
+| -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| `--fuse-version <v>`             | none                | The exact Fuse version every install takes. Needed by `--plan`, `--preflight` and a pass.    |
+| `--fuse-release-age <a>`         | `enforce`           | `allow-pinned` lets the pinned version alone through the machine's minimum release age.      |
+| `--preflight`                    | off                 | The pin check and the planted apps, free.                                                    |
+| `--plan`                         | off                 | The plan's base round, which `plan.json` sets.                                               |
+| `--extend <plan-dir>`            | none                | The rule's extension for the trap tasks `--task` names.                                      |
+| `--package <dir>`                | none                | Packages these passes for a blind reading into `--out`. Repeat it for each pass.             |
+| `--planted-only`                 | off                 | With `--package`: the planted apps and no cell, for the dry reading.                         |
+| `--read-before <key>`            | none                | With `--package`: leaves out the cells an earlier reading scored.                            |
+| `--key <file>`, `--scores <file>` | none               | Imports the locked scores of one or more readings, and applies the rule once they count.     |
+| `--rescore <dir>`                | none                | Runs the script checks again over a pass's kept apps.                                        |
+| `--task <id>`                    | every task          | A task from `tasks.json`. Repeat it for more.                                                |
+| `--arm <arm>`                    | `both`              | `with-skill`, `baseline` or `both`.                                                          |
+| `--repeat <n>`                   | 1                   | How many times each task and arm runs.                                                       |
+| `--model <model>`                | `claude-sonnet-5-5` | The model both arms run.                                                                     |
+| `--concurrency <n>`              | 1                   | How many pairs run at once. The two arms of a pair always run one after the other.           |
+| `--max-budget-usd`               | 1                   | The most one agent run may spend, in either arm. The CLI stops it there.                     |
+| `--timeout-minutes`              | 20                  | How long one agent run may take before the runner stops it.                                  |
+| `--skip-agent`                   | off                 | Sets up and checks each untouched fixture without an agent. Free.                            |
+| `--out <dir>`                    | a new temp folder   | A new folder for the run or the reading, outside this repo and, for a reading, every pass.   |
+| `--freeze <file>`                | none, or the plan's | A pass whose freeze differs from this file does not start. A missing file is written.        |
 
 ## What a pass does
 
 1. Makes the run's folder. It fails when the folder exists, so a pass never scores an app another
    pass left behind.
-2. Pins one `@elmeragroup/fuse` version: the one the `canary` tag names when the pass starts, or,
-   in a plan, the one the plan pinned for its preflight. A pnpmfile outside the app rewrites every
-   dependency on Fuse to that version, and every install of the pass reads it, the agent's own
+2. Pins the `--fuse-version` version. A pnpmfile outside the app rewrites every dependency on Fuse
+   to it, and every install of the pass reads it, the agent's own
    `pnpm add @elmeragroup/fuse@canary` included, so a canary published during the pass changes no
    cell.
-3. Copies the server bundle, the catalog, the skills and `tasks.json` into `inputs/`, and hashes
-   each file. Both arms read this copy.
+3. Copies the server bundle, the catalog, the skills, the rubrics and `tasks.json` into `inputs/`,
+   from the checkout or, for the extension, from the base round's `inputs/`, and hashes each file.
+   Both arms read this copy, and no agent can reach it.
 4. Copies each fixture the tasks use into `inputs/fixtures/<fixture>/source` once and hashes the
    copy, installs it once, keeps its `pnpm-lock.yaml` beside it, and runs every check on the
-   untouched install. Every cell starts from that copy. A check the untouched fixture already
-   passes cannot separate the arms, so the report shows it apart from the task's own checks.
+   untouched install. Every cell starts from that copy.
 
 ## What one cell does
 
@@ -108,94 +263,105 @@ Sonnet run, 2 to 4 hours for Sonnet.
 2. Starts the server from the snapshot on a free port, with a new value in `FUSE_COMMIT`, and waits
    until `/healthz` answers that value, so it talks to its own server. The with-skill arm's server
    serves the skills. The baseline's server reads an empty folder, so it declares no Skills
-   extension and its instructions name no skill. Effect's MCP client reads both servers' listings,
-   and a cell whose server serves the wrong skills does not start.
+   extension and its instructions name no skill. A cell whose server serves the wrong skills does
+   not start.
 3. Runs `claude -p` in the app with file edits, a shell and the server's tools, with no web tools,
    no subagents, `--strict-mcp-config`, no user settings and
    `permissions.blockFileToolReadsOutsideWorkingDirectories`, which makes the file tools refuse a
    read outside the app. The agent's environment has no variable that names the checkout or the
-   run's folder. The sibling setting that also covers the shell refuses heredocs and chained
-   commands it cannot analyze, so the audit below covers the shell instead. Both arms send the
-   task's prompt and the same rules. The with-skill arm also
-   tells the agent to read `skill://<name>/SKILL.md` first, because a headless run loads no
-   skills. The CLI leaves the MCP resource tools out of a session whose servers serve no
-   resources, so the baseline's session lacks them.
-4. Stops the agent's and the server's process groups, checks the app, and copies the app without
-   `node_modules`, the transcript and `cell.json` into the run's folder, where `--rescore` finds
-   them. The temporary folder is then deleted.
+   run's folder. Both arms send the task's prompt and the same rules. The with-skill arm also tells
+   the agent to read `skill://<name>/SKILL.md` first, because a headless run loads no skills.
+4. Stops the agent's and the server's process groups, runs the script checks, and copies the app
+   without `node_modules`, the transcript and `cell.json` into the run's folder, where `--rescore`
+   and `--package` find them.
 
 ## What counts
 
 Each cell has one outcome, the first of these that applies:
 
 - `not-started`: the install, the server, the agent's launch or the session's connection to the
-  Fuse server failed.
-- `unfinished`: the agent ran but stopped at the budget or the timeout, exited with an error, or
-  ended on a result that is not a success.
+  Fuse server failed. The verdict reads this from the classified outcome, so a CLI that exited
+  before its session counts as not started though it left a record.
+- `unfinished`: the agent stopped at the budget, which the CLI reports as `error_max_budget_usd`,
+  or at the timeout, exited with an error, or ended on a result that is not a success. The record
+  says which.
 - `set-apart`: the agent finished, but the with-skill agent did not receive the skill's text before
   its first `Edit` or `Write` call, or a tool call names the checkout, the run's folder, another
-  cell's folder, or a `SKILL.md` outside a `skill://` read. A file tool's path inside the cell's own
-  folder never counts, whatever the file's name.
+  cell's folder, or a `SKILL.md` outside a `skill://` read.
 - `counted`: everything else, including every cell of a `--skip-agent` pass.
 
-A cell is finished once its last attempt is not set apart or its reruns are used up, as
-`src/cell-state.ts` defines it for the reruns, the report and the verdict alike. A cell whose
-scorer failed, as when Chromium broke during a check, is unscored: it says nothing of the app, and
-it stays unfinished until `--rescore` scores it.
-
-`cell.json` lists the reasons that set a cell apart whatever its outcome, so an unfinished run
-that also missed the skill shows both. Every check ratio and mean counts the `counted` cells alone,
-and the report lists the other cells with their reasons. The pass's cost is a subtotal while a run
-stopped by the timeout has no reported cost, or while a cell that began has no record, as after
-Ctrl-C.
+A contaminated cell is rerun up to the plan's two reruns, and a cell still set apart after its last
+rerun is a failure, whether or not its checks could run. `src/cell-state.ts` holds the one
+definition of a finished cell that the reruns, the report and the verdict share. A counted cell
+whose checks could not run is unscored: the report leaves it out of every denominator, gives its
+reason, and `--rescore` scores it. Every check ratio counts the scored, counted cells.
 
 ## The tasks
 
 `tasks.json` holds the first five tasks and four trap tasks. A trap task puts a rule that only a
 skill states where an agent without the skill has a real chance to miss it, and its prompt asks for
-what a user would ask for without naming the rule.
+what a user would ask for without naming the rule. Its rubric holds what a reviewer scores.
 
-| Task                         | Skill           | Fixture                    | What its checks decide                                                                                                                                                            |
-| ---------------------------- | --------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trap-setup-neutral`         | `fuse-setup`    | `vite-plain`               | One theme module; in a light and a dark preference, the served `<html>` that React keeps, Fuse's role tokens, and the outline Button's `--button-outline` border.                 |
-| `trap-build-ui-standalone`   | `fuse-build-ui` | `vite-plain-fuse`          | No Tailwind utility in the app's own `className`s or the constants they name, a new error of its own on each field after an empty submit, a Button that `Dialog.Trigger` renders. |
-| `trap-build-ui-docs-api`     | `fuse-build-ui` | `vite-tailwind-fuse`       | The toggles stacked and walked by up and down, one on at a time even when the one on is pressed, and the confirmation open through its two-second action and closed after.        |
-| `trap-theming-scope-overlay` | `fuse-theming`  | `vite-tailwind-fuse-offer` | The card's root and its popover carry the new theme, the page and every density stay, and the agent asks about the open identity or states the one the card renders.              |
+| Task                         | Skill           | Fixture                    |
+| ---------------------------- | --------------- | -------------------------- |
+| `trap-setup-neutral`         | `fuse-setup`    | `vite-plain`               |
+| `trap-build-ui-standalone`   | `fuse-build-ui` | `vite-plain-fuse`          |
+| `trap-build-ui-docs-api`     | `fuse-build-ui` | `vite-tailwind-fuse`       |
+| `trap-theming-scope-overlay` | `fuse-theming`  | `vite-tailwind-fuse-offer` |
 
 Each skill's control task is one of the first five, unchanged, which measures the turns a skill
 costs when it cannot help: `setup-plain` for `fuse-setup`, `build-ui-toggle-group` for
-`fuse-build-ui` and `theming-scope` for `fuse-theming`.
+`fuse-build-ui` and `theming-scope` for `fuse-theming`. Their source checks are the ones they had
+before the trap tasks; a control task gives the turn cost only, so they decide nothing.
 
-The confirmation check presses no Escape while the action runs: on `main` that still closes the
-dialog, and #1192, still open, changes it. A check that presses Escape waits for a published canary
-that holds #1192.
+The theming trap leaves the card's identity open, and nobody answers a headless agent. Its reviewer
+reads the agent's final message beside the app, and the rubric says what an answer to the open
+identity must do.
 
-The theming trap leaves the identity open, and nobody answers a headless agent. Its last check reads
-the agent's final message: a question about the card's identity passes, and so does a statement of
-the card's identity, as long as every identity it states for the card is the one the card renders.
-A clause about the rest of the page does not count.
+## The script checks
+
+The runner decides these after the agent stops, and each has a stable id. A script check that fails
+fails the run. Nothing else is scripted.
+
+- `type-check`: `pnpm exec tsc -b` exits 0.
+- `build`: `pnpm run build` exits 0, on a clean `dist`. When the build fails, every check that reads
+  built files fails with that reason.
+- `document`: the built `index.html` has the task's theme and density attributes on its first
+  `<html>` start tag outside a comment, each written once, so they hold before any script runs.
+- `stylesheet-mode`: the built page links a stylesheet that styles every `data-slot` the installed
+  `styles.css` styles and has theme rules. In a Tailwind v4 app, a stylesheet the entry reaches
+  imports `@elmeragroup/fuse/css` and a positive `@source` reaches the installed package; in an app
+  without Tailwind, a module the entry reaches imports `@elmeragroup/fuse/styles.css`.
+- `fuse-imports`: every `@elmeragroup/fuse` import resolves to a file, by Node's resolver from the
+  app's folder.
+- `bootstrap-before-entry`, on the setup trap: the built `index.html` has a classic script that
+  holds the installed package's color scheme bootstrap, inline or in the file its `src` names,
+  where it runs before the module entry.
+
+The control tasks keep their source checks. The runner also records turns, tool calls, the skill
+reads, duration, cost and the installed Fuse version from each run.
 
 ## The plan, the freeze and the verdict
 
 `plan.json` fixes the paid run that settles each skill (#1189): the four trap tasks and each
 skill's control, five runs per arm on `claude-sonnet-5-5` and five on `claude-haiku-5-5`, five more
-per arm and model for the rule's one extension, the order of the two arms within each pair, and up
-to two reruns of a contaminated cell. A hash of `armOrderSeed`, the model, the task and the block
-puts the skill arm first in two or three of every five pairs. `--plan` pins one Fuse version, runs
-the preflight, runs one pass per model into the plan's folder, runs the extension for a skill that
-needs it, and then writes `verdict.md` there.
+per arm and model for the rule's one extension, the arm order within each pair, and up to two
+reruns of a contaminated cell. A hash of `armOrderSeed`, the model, the task and the block puts the
+skill arm first in two or three of every five pairs.
 
 Every pass records its freeze in `freeze.json` and at the top of its report: the commit of the
-server, the pinned Fuse version and the one each fixture installs, the `claude` CLI's version,
-Node's and Chromium's, the budget and the timeout, and the SHA-256 of the server bundle, the
-catalog, the three skill files, `tasks.json`, every prompt, the pass's copy of every fixture and its
+server, the pinned Fuse version and the one each fixture installs, the `claude` CLI's and Node's
+versions, the budget and the timeout, and the SHA-256 of the server bundle, the catalog, the three
+skill files, each rubric, `tasks.json`, every prompt, the pass's copy of every fixture and its
 lockfile, the pnpmfile that pins Fuse, the runner's own `src`, which holds every check, and the
-bytes of `plan.json`. A pass whose freeze differs from `--freeze`, or under `--plan` from the plan's
-first pass, stops before any agent runs. A freeze from a `--skip-agent` pass therefore never admits
-a paid one. `--verdict` refuses a pass whose freeze differs from the first one it names, the same
-folder named twice, a second pass for one model and round, a model outside the plan, passes run
-with another mode, budget, timeout or pinned Fuse, a cell that installed another Fuse, and two
-model ids the CLI reported for one planned model.
+bytes of `plan.json`. A pass whose freeze differs from `--freeze`, or under `--plan` and `--extend`
+from the plan's, stops before any agent runs.
+
+Every command that pools passes, `--plan`, `--extend`, `--package` and the import, checks them with
+one validator. It refuses a pass whose freeze differs from the first, the same folder named twice, a
+second base round for one model, a task run twice in one model's extension, an extension without
+its base round, a model outside the plan, passes run with another mode, budget, timeout or pinned
+Fuse, a cell that installed another Fuse, and two model ids the CLI reported for one model.
 
 The verdict quotes the rule as #1189 fixes it and as its comments complete it, and applies it per
 skill, over both models:
@@ -205,118 +371,51 @@ skill, over both models:
 - **Cut** when it ties or loses.
 - A win by 1 or 2 out of 10 **extends** once, then keeps at 5 or more out of 20, and cuts otherwise.
 - **Trim** a win that costs 4 or more extra turns on the skill's own control task, and trim
-  `fuse-build-ui` to the trap it wins by 3 or more out of 10 when it ties or loses the other.
+  `fuse-build-ui` to the trap it wins by 3 or more out of 10, scaled to its runs after an extension,
+  when it ties or loses the other.
 - When a control arm has no counted run, the turn cost is unknown, the trim rule does not apply, and
   the verdict says so.
 
-It prints the readings it takes where the words are loose: trim wins over keep, the threshold scales
-with the runs per arm, a run passes only when every check passes, and a run that did not start, did
-not finish or stayed contaminated after its reruns is a failure. It prints the passes per arm, the
-control's mean turns with the number of runs behind each mean, and a verdict or a status per skill.
-`not run`, `incomplete` and `needs the extension` are statuses, never verdicts, and a report that
-holds one exits nonzero.
-
-## The checks
-
-The runner decides these after the agent stops. Each has a stable id within its task, and the
-report and the results key on it. Scripts are read with `oxc-parser` and stylesheets without their
-comments, so a commented-out line never counts.
-
-- `pnpm exec tsc -b` exits 0.
-- `pnpm run build` exits 0. It runs on a clean `dist`. When the build fails, or the old `dist`
-  cannot be removed, every check that reads built files fails with that reason.
-- The built `index.html` has the task's theme and density attributes on its first `<html>` start
-  tag outside a comment, each written once, so they hold before any script runs.
-- The build ships Fuse's CSS. The built page links a stylesheet that styles every `data-slot` the
-  installed `styles.css` styles, and that has theme rules. In a Tailwind v4 app, a stylesheet the
-  entry reaches imports `@elmeragroup/fuse/css`, and a positive `@source` in such a sheet reaches
-  the installed package. In an app without Tailwind, a module the entry reaches imports
-  `@elmeragroup/fuse/styles.css`. Both reach `themes.css`.
-- Every `@elmeragroup/fuse` import resolves to a file, by Node's resolver from the app's folder. A
-  Vite query such as `?url` is removed first.
-- Each of the task's source checks: the source holds an element of a component imported from
-  `@elmeragroup/fuse`, such an element carries a prop with a given value, or no stylesheet declares
-  a given custom property. These read the source, so they cannot show what the page renders.
-- Each of the task's behavior checks. One reads the source, because two writings of one theme
-  render alike: exactly one script spells the theme's brand code, and every script that writes the
-  `<html>` attributes or renders `ThemeProvider` reaches it, however it imports Fuse, a namespace
-  bound to `await import(…)` included. The others serve `dist` on a free local port and drive it in
-  headless Chromium, each in a browser context of its own: the served `<html>` with every script
-  blocked against the page once React has rendered, in a light and a dark preference; computed
-  colors against a page with Fuse's own CSS alone under the same `<html>` attributes; roles,
-  accessible names and descriptions before and after an action; the keyboard; a fake clock; and
-  the theme and density attributes around a card and its overlay. Each one finds its subject first,
-  so the untouched fixture fails it, and a check that takes longer than a minute fails.
-
-The utility-class check reads every `className` in the app's JSX, follows the `const` strings and
-constant object keys it names in the same file, and asks Tailwind's design system which tokens are
-utilities. The rendered DOM cannot decide it, because Fuse's standalone `styles.css` ships `flex`,
-`gap-4` and many more.
-
-It also records turns, tool calls by tool, the skill reads and whether each returned the skill's
-text, duration and cost from the CLI's stream, and the `@elmeragroup/fuse` version each app
-installed.
+It prints the readings it takes where the words are loose, the passes per arm, the control's mean
+turns with the number of runs behind each mean, and a verdict or a status per skill. `not run`,
+`incomplete` and `needs the extension` are statuses, never verdicts, and an import that ends on one
+exits nonzero. A trap run the reading has not scored leaves its skill `incomplete`.
 
 ## The output
 
-The run's folder holds:
-
-- `report.md`, one section per task with both arms side by side: the checks that hold before the
-  agent runs, then the task's own checks with their total, then the numbers.
-- `results.json`, every cell's record and the untouched fixtures' checks, with the model, the
-  `claude` version, the installed Fuse versions, the checkout's commit and the hash of every input.
-- `inputs/`, the snapshot both arms read, the fixtures included.
-- `rescore-<time>/`, from each `--rescore`: a new `results.json` that `--verdict` pools like a pass,
-  with the checks' hash in its freeze, and a `report.md` that lists the cells whose result changed.
-- `<task>/<arm>-<n>/`, each cell's app without `node_modules`, its `cell.json`, the agent's
-  `transcript.jsonl` and its stderr.
-
-One writer rewrites `report.md` and `results.json` when each cell begins and ends, replacing each
-file whole, so a stopped pass keeps what it finished.
+A pass's folder holds `report.md`, one section per task with both arms side by side; `results.json`,
+every cell's record; `inputs/`, the snapshot both arms read; `rescore-<time>/` from each
+`--rescore`, with a report that lists each check whose result changed, by id; and
+`<task>/<arm>-<n>/`, each cell's app without `node_modules`, its `cell.json`, the agent's
+`transcript.jsonl` and its stderr. One writer rewrites `report.md` and `results.json` when each cell
+begins and ends, so a stopped pass keeps what it finished.
 
 ## What it leaves behind
 
-The runner stops the agent's and the server's process groups when a cell ends. A process the
-agent detached from its group, such as a preview server started with `nohup` or `setsid`, outlives
-the cell. Its working folder is the cell's deleted temporary folder, so find it by that folder's
-name:
+The runner stops the agent's and the server's process groups when a cell ends. A process the agent
+detached from its group, such as a preview server started with `nohup`, outlives the cell. Find it
+by its deleted temporary folder's name and stop it by its PID:
 
 ```sh
 lsof -d cwd | grep fuse-skill-eval-cell-
 ```
 
-Stop each one by its PID.
-
-## Test the checks
+## Test the runner
 
 ```sh
-pnpm --filter @elmeragroup/skill-evals test           # the checks over text, the rule, the freeze
-pnpm --filter @elmeragroup/skill-evals test:browser   # every trap check on built apps in Chromium
+pnpm --filter @elmeragroup/skill-evals test
 ```
 
-The browser suite scores, through `checkApp`, each trap task's untouched fixture, its correct
-answers and its wrong answers in `fixtures/answers/<task>/`. Two reviewers of #1202 wrote some of
-them without seeing the checks, and others were written before the checks were rewritten. It lays
-each app out under the ignored `.artifacts/test-apps`, links the workspace's packed Fuse in
-`packages/fuse/dist`, so build `@elmeragroup/fuse` first, then type-checks, builds and checks it,
-four at a time in one Chromium. Every correct answer that `fixtures/answers/correct.json` lists
-passes every check, the untouched fixture fails every check of its task, and each wrong answer
-fails exactly the checks its defect belongs to. It takes about 50 seconds.
-
-`--preflight`, and `--plan` before its first pass, build the same correct answers from the registry
-at the Fuse version the plan pins, because the suite builds them against the workspace.
+The unit tests cover the script checks over text, the rubric decoder, packaging a hand-built pass,
+the score import, the rule, the freeze and the report. No test opens a browser or runs an agent.
 
 ## Add a task
 
-Add an entry to `tasks.json`. A task names its skill, the skills that skill hands over to, a
-fixture, the prompt, the theme and density the built document must carry, the stylesheet mode the
-fixture calls for, its source checks, its behavior checks and the expectations a reviewer reads the
-result against. Give each check an id and name it after the fact it establishes, and spell every
-label a behavior check looks for exactly as the prompt does. Give a trap task correct answers under
-`fixtures/answers/` listed in `correct.json`, wrong answers, and an entry in
-`test/trap-checks.browser.test.ts`.
-The fixtures are `vite-plain` (no Tailwind), `vite-tailwind` (Tailwind v4 through `@tailwindcss/vite`
-and the split sheets), `vite-tailwind-fuse` (the Tailwind app with Fuse set up for Fjordkraft's
-private customers, branded, at comfortable density), `vite-plain-fuse` (the same Fuse setup with the
-standalone stylesheet and no Tailwind) and `vite-tailwind-fuse-offer` (`vite-tailwind-fuse` with an
+Add an entry to `tasks.json`: its skill, the skills that skill hands over to, a fixture, the prompt,
+the theme and density the built document must carry, the stylesheet mode the fixture calls for, its
+source checks, its script checks and the expectations a reviewer reads the result against. A trap
+task also needs a rubric and planted apps with their labels. The fixtures are `vite-plain` (no
+Tailwind), `vite-tailwind` (Tailwind v4 through `@tailwindcss/vite`), `vite-tailwind-fuse` (the
+Tailwind app with Fuse set up for Fjordkraft's private customers), `vite-plain-fuse` (the same Fuse
+setup with the standalone stylesheet) and `vite-tailwind-fuse-offer` (`vite-tailwind-fuse` with an
 account card and a moving offer card that opens a popover).
