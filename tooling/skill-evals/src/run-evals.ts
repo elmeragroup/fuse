@@ -15,17 +15,28 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { tmpdir } from "node:os";
 
+import { cellState } from "./cell-state.ts";
 import { runCell } from "./cell.ts";
 import type { CellKey, CellResult, RunSettings } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
 import { runCommand, succeeded } from "./command.ts";
+import { decodeFreeze, freezeDifferences, hashTree, promptDigests, sha256Text } from "./freeze.ts";
+import type { Freeze } from "./freeze.ts";
+import { pinFuse } from "./fuse-pin.ts";
 import { isInside, scrubEnvironment } from "./isolation.ts";
 import { encodeJsonText } from "./json-text.ts";
 import { freezeFixtures, snapshotInputs } from "./pass.ts";
+import { armOrder } from "./plan.ts";
+import type { RunPlan } from "./plan.ts";
+import { checkCellInstalls } from "./preflight.ts";
 import { renderReport, runRecord } from "./report.ts";
 import type { RunProvenance } from "./report.ts";
+import { loadRubrics } from "./rubric.ts";
 import { ARMS, loadTasks } from "./task.ts";
 import type { Arm, Task } from "./task.ts";
+
+/** pnpm's codes for a version its minimum release age holds back: in a resolution, and in a lockfile. */
+const AGE_REFUSALS = ["ERR_PNPM_NO_MATURE_MATCHING_VERSION", "ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION"];
 
 const OUTCOME_VERBS = { "not-started": "did not start", unfinished: "did not finish" } as const;
 
@@ -36,6 +47,29 @@ export type EvalOptions = {
   readonly arms: "both" | Arm;
   /** How many times to run each cell, from 1. */
   readonly repeat: number;
+  /** The number of the first repeat: 1, or the first repeat of the rule's extension. */
+  readonly firstRepeat: number;
+  /** The plan's first round, or the rule's extension. A pass the command line chose is a first round. */
+  readonly round: "base" | "extension";
+  /**
+   * The tasks whose prompts, fixtures and installed Fuse the freeze records, a superset of the ones
+   * the pass runs, or `undefined` for the tasks it runs. A plan's passes all freeze every planned
+   * task, so an extension that runs fewer still pools with the first round.
+   */
+  readonly freezeTasks: readonly string[] | undefined;
+  /** The exact `@elmeragroup/fuse` version every install of the pass resolves, the agent's included. */
+  readonly fuseVersion: string;
+  /**
+   * Whether the installs may take the pinned Fuse version though the machine's minimum release age
+   * holds it back. Only that one version is let through.
+   */
+  readonly fuseReleaseAge: "enforce" | "allow-pinned";
+  /**
+   * An earlier pass's folder whose frozen inputs this pass runs from: its server bundle, catalog,
+   * skills, rubrics, task file and fixtures, and its server commit. `undefined` takes them from the
+   * checkout. The rule's extension runs from its base round's inputs.
+   */
+  readonly inputsFrom: string | undefined;
   readonly model: string;
   /** How many cells run at once, from 1. */
   readonly concurrency: number;
@@ -47,6 +81,22 @@ export type EvalOptions = {
   readonly out: string | undefined;
   /** Whether to run the agent, or only set up and check the untouched fixtures. */
   readonly agent: "run" | "skip";
+  /** The seed that orders the two arms within each pair, or `undefined` for with-skill first. */
+  readonly armOrderSeed: string | undefined;
+  /** How many times a contaminated cell is rerun, from 0. */
+  readonly reruns: number;
+  /**
+   * A freeze file: a pass whose freeze differs from it refuses to start, and a pass writes it when
+   * it does not exist yet. `undefined` records the freeze only in the pass's own folder.
+   */
+  readonly freezeFile: string | undefined;
+  /** The plan this pass runs part of, recorded for the verdict, or `undefined`. */
+  readonly plan: RunPlan | undefined;
+  /**
+   * An earlier pass's folder whose fixture lockfiles this pass installs from, so a release in
+   * between cannot change what the fixtures install, or `undefined` to resolve them anew.
+   */
+  readonly lockfilesFrom: string | undefined;
 };
 
 /** The run cannot start: an option is out of range, a task is unknown or an input is missing. */
@@ -98,14 +148,31 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   }
   if (!(options.maxBudgetUsd > 0)) return yield* unstartable("--max-budget-usd must be above 0.");
   if (!(options.timeoutMinutes > 0)) return yield* unstartable("--timeout-minutes must be above 0.");
+  if (!Number.isInteger(options.reruns) || options.reruns < 0)
+    return yield* unstartable("The reruns must be a whole number from 0.");
 
   const packageRoot = path.join(repoRoot, "tooling/skill-evals");
-  const checkout = {
-    serverBundle: path.join(repoRoot, "apps/mcp/dist/main.mjs"),
-    catalogFile: path.join(repoRoot, "apps/docs/src/generated/catalog.json"),
-    skillsDirectory: path.join(repoRoot, "apps/mcp/skills"),
-    taskFile: path.join(packageRoot, "tasks.json"),
-  };
+  const frozenInputs = options.inputsFrom === undefined ? undefined : path.join(options.inputsFrom, "inputs");
+  const checkout =
+    frozenInputs === undefined
+      ? {
+          serverBundle: path.join(repoRoot, "apps/mcp/dist/main.mjs"),
+          catalogFile: path.join(repoRoot, "apps/docs/src/generated/catalog.json"),
+          skillsDirectory: path.join(repoRoot, "apps/mcp/skills"),
+          rubricsDirectory: path.join(packageRoot, "rubrics"),
+          taskFile: path.join(packageRoot, "tasks.json"),
+        }
+      : {
+          serverBundle: path.join(frozenInputs, "server/main.mjs"),
+          catalogFile: path.join(frozenInputs, "catalog.json"),
+          skillsDirectory: path.join(frozenInputs, "skills"),
+          rubricsDirectory: path.join(frozenInputs, "rubrics"),
+          taskFile: path.join(frozenInputs, "tasks.json"),
+        };
+  const fixtureSource = (name: string) =>
+    frozenInputs === undefined
+      ? path.join(packageRoot, "fixtures", name)
+      : path.join(frozenInputs, "fixtures", name, "source");
   for (const [file, how] of [
     [checkout.serverBundle, "pnpm --filter mcp build"],
     [checkout.catalogFile, "pnpm exec turbo run generate --filter=docs"],
@@ -139,6 +206,17 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       )
     );
   const checkoutCommit = yield* command("git", ["rev-parse", "--short", "HEAD"]);
+  // The server bundle and the catalog were built from the checkout, or from the commit the pass
+  // whose inputs this one takes recorded.
+  const serverCommit =
+    options.inputsFrom === undefined
+      ? checkoutCommit
+      : (yield* fs.readFileString(path.join(options.inputsFrom, "freeze.json")).pipe(
+          Effect.flatMap(decodeFreeze),
+          Effect.mapError((cause) =>
+            unstartable(`${options.inputsFrom ?? ""} has no readable freeze: ${cause.message}`)
+          )
+        )).serverCommit;
   const changed = yield* command("git", ["diff", "HEAD", "--name-only"]);
   const claudeVersion = options.agent === "run" ? yield* command("claude", ["--version"]) : "(not run)";
   const startedAt = DateTime.formatIso(yield* DateTime.now);
@@ -170,25 +248,88 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   const outDirectory = outReal;
 
   const forbiddenFolders = [...new Set([repoRoot, repoReal, requested, outDirectory])];
-  const environment = scrubEnvironment(process.env, forbiddenFolders);
+  const scrubbed = scrubEnvironment(process.env, forbiddenFolders);
+  const pinnedFuse = options.fuseVersion;
+  const pin = yield* pinFuse(pinnedFuse, scrubbed, options.fuseReleaseAge).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
+  const environment = pin.env;
+  yield* Console.log(`Pinning @elmeragroup/fuse ${pinnedFuse} for every install of the pass`);
   const snapshot = yield* snapshotInputs(checkout, outDirectory).pipe(
     Effect.mapError((cause) => unstartable(cause.message))
   );
   const allTasks = yield* loadTasks(snapshot.taskFile);
   const tasks: readonly Task[] =
     options.tasks.length === 0 ? allTasks : allTasks.filter((task) => options.tasks.includes(task.id));
+  const frozenTasks: readonly Task[] =
+    options.freezeTasks === undefined
+      ? tasks
+      : allTasks.filter((task) => options.freezeTasks?.includes(task.id) === true || tasks.includes(task));
   const catalogText = yield* fs
     .readFileString(snapshot.inputs.catalogFile)
     .pipe(Effect.mapError((cause) => unstartable(cause.message)));
   yield* Console.log(
     `Resolving ${String(new Set(tasks.map((task) => task.fixture)).size)} fixture(s) in ${outDirectory}`
   );
+  // A paid pass of the plan needs every trap task's rubric, since only the blind reading can pass
+  // its cells. A free pass may run before the rubrics are written.
+  if (options.plan !== undefined && options.agent === "run") {
+    const traps = options.plan.tasks;
+    yield* loadRubrics(
+      snapshot.inputs.rubricsDirectory,
+      tasks.flatMap((task) => (traps.includes(task.id) ? [task.id] : []))
+    ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
+  }
   const frozen = yield* freezeFixtures(
-    tasks,
-    path.join(packageRoot, "fixtures"),
+    frozenTasks,
+    fixtureSource,
     outDirectory,
-    environment
+    environment,
+    lockfilesOf(options.lockfilesFrom, frozenTasks)
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
+
+  // Every fixture installs as its cells will, and takes the agent's own add of Fuse, before any
+  // cell starts, so a minimum release age that refuses the pin stops the pass before it spends.
+  yield* Console.log("Installing each frozen fixture as a cell does, and adding Fuse as an agent does");
+  yield* checkCellInstalls(frozen.fixtures, environment, pinnedFuse).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
+
+  const arms = options.arms === "both" ? ARMS : [options.arms];
+  const freeze: Freeze = {
+    serverCommit,
+    fuseVersions: frozen.fuseVersions,
+    pinnedFuse,
+    environment: {
+      claude: claudeVersion,
+      node: process.version,
+      maxBudgetUsd: options.maxBudgetUsd,
+      timeoutMinutes: options.timeoutMinutes,
+    },
+    hashes: [
+      ...snapshot.digests,
+      ...frozen.digests,
+      ...promptDigests(frozenTasks, arms),
+      { name: "pin-fuse.cjs", sha256: sha256Text(pin.text) },
+      { name: "checks (tooling/skill-evals/src)", sha256: yield* hashTree(path.join(packageRoot, "src")) },
+      ...(options.plan === undefined
+        ? []
+        : [
+            {
+              // The file's bytes, so a reformatted plan is another plan.
+              name: "plan.json",
+              sha256: sha256Text(
+                yield* fs
+                  .readFileString(path.join(packageRoot, "plan.json"))
+                  .pipe(Effect.mapError((cause) => unstartable(cause.message)))
+              ),
+            },
+          ]),
+    ].toSorted((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0)),
+  };
+  yield* recordFreeze(freeze, options.freezeFile, outDirectory).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
 
   const provenance: RunProvenance = {
     model: options.model,
@@ -198,6 +339,16 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     claudeVersion,
     inputs: [...snapshot.digests, ...frozen.digests],
     startedAt,
+    freeze,
+    plan: options.plan,
+    execution: {
+      mode: options.agent === "run" ? "paid" : "free",
+      round: options.round,
+      maxBudgetUsd: options.maxBudgetUsd,
+      timeoutMinutes: options.timeoutMinutes,
+      fuse: pinnedFuse,
+    },
+    reruns: options.reruns,
   };
   const untouched: Readonly<Record<string, readonly CheckResult[]>> = frozen.untouched;
   const settings: RunSettings = {
@@ -215,12 +366,17 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     ],
   };
 
-  const arms = options.arms === "both" ? ARMS : [options.arms];
-  const keys: CellKey[] = tasks.flatMap((task) =>
-    arms.flatMap((arm) =>
-      Array.from({ length: options.repeat }, (_, index) => ({ task, arm, repeat: index + 1 }))
-    )
+  // Each repeat of a task is a pair of cells, one per arm; the seed orders the two within it.
+  const pairs: ReadonlyArray<readonly CellKey[]> = tasks.flatMap((task) =>
+    Array.from({ length: options.repeat }, (_, index) => options.firstRepeat + index).map((repeat) => {
+      const order =
+        options.armOrderSeed === undefined || arms.length < 2
+          ? arms
+          : armOrder(options.armOrderSeed, { model: options.model, task: task.id, repeat });
+      return order.map((arm) => ({ task, arm, repeat, attempt: 0 }));
+    })
   );
+  const keys: readonly CellKey[] = pairs.flat();
   yield* Console.log(`Running ${String(keys.length)} cell(s)`);
 
   // One writer: each write takes the newest snapshot under the lock and replaces each file by
@@ -257,34 +413,65 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     Effect.catch((cause) => Console.error(`${cause.message}. The next write retries.`))
   );
 
+  // `--concurrency` runs pairs side by side, never the two arms of one pair: the second arm of a
+  // pair starts when the first has finished, reruns included, so the seed's order holds.
   yield* Effect.forEach(
-    keys,
-    (key) =>
-      Effect.gen(function* () {
-        const label = `${key.task.id} ${key.arm} #${String(key.repeat)}`;
-        yield* Console.log(`▶ ${label}`);
-        yield* Ref.update(pending, (count) => count + 1);
-        yield* checkpoint;
-        const result = yield* runCell(settings, key).pipe(Effect.result);
-        if (result._tag === "Failure") {
-          yield* Console.error(`✗ ${label}: ${result.failure.message}`);
-          yield* Ref.update(unrecorded, (labels) => [...labels, label]);
-          return;
-        }
-        const cell = result.success;
-        yield* Ref.update(finished, (cells) => [...cells, cell]);
-        yield* Ref.update(pending, (count) => count - 1);
-        yield* checkpoint;
-        const passed = cell.checks.filter((check) => check.passed).length;
-        const cost = cell.agent?.cost._tag === "known" ? ` $${cell.agent.cost.usd.toFixed(2)}` : "";
-        const state =
-          cell.outcome._tag === "not-started" || cell.outcome._tag === "unfinished"
-            ? `${OUTCOME_VERBS[cell.outcome._tag]}: ${cell.outcome.reason.split("\n")[0] ?? ""}`
-            : `${cell.outcome._tag}, ${String(passed)}/${String(cell.checks.length)} checks${cost}`;
-        yield* Console.log(`${cell.outcome._tag === "counted" ? "✓" : "✗"} ${label}: ${state}`);
-      }),
+    pairs,
+    (pair) =>
+      Effect.forEach(
+        pair,
+        (key) =>
+          Effect.gen(function* () {
+            const attempts: CellResult[] = [];
+            for (;;) {
+              const cell = yield* runAndLog({ ...key, attempt: attempts.length });
+              if (cell === undefined) return;
+              attempts.push(cell);
+              // The one definition of a finished cell decides whether a rerun is due.
+              if (cellState(attempts, options.reruns)._tag !== "rerun-due") return;
+            }
+          }),
+        { concurrency: 1, discard: true }
+      ),
     { concurrency: options.concurrency, discard: true }
   );
+
+  function runAndLog(key: CellKey) {
+    return Effect.gen(function* () {
+      const label = `${key.task.id} ${key.arm} #${String(key.repeat)}${key.attempt === 0 ? "" : ` rerun ${String(key.attempt)}`}`;
+      yield* Console.log(`▶ ${label}`);
+      yield* Ref.update(pending, (count) => count + 1);
+      yield* checkpoint;
+      const result = yield* runCell(settings, key).pipe(Effect.result);
+      if (result._tag === "Failure") {
+        yield* Console.error(`✗ ${label}: ${result.failure.message}`);
+        yield* Ref.update(unrecorded, (labels) => [...labels, label]);
+        return undefined;
+      }
+      const cell = result.success;
+      yield* Ref.update(finished, (cells) => [...cells, cell]);
+      yield* Ref.update(pending, (count) => count - 1);
+      yield* checkpoint;
+      const passed = cell.checks.filter((check) => check.passed).length;
+      const cost = cell.agent?.cost._tag === "known" ? ` $${cell.agent.cost.usd.toFixed(2)}` : "";
+      const state =
+        cell.outcome._tag === "not-started" || cell.outcome._tag === "unfinished"
+          ? `${OUTCOME_VERBS[cell.outcome._tag]}: ${cell.outcome.reason.split("\n")[0] ?? ""}`
+          : `${cell.outcome._tag}, ${String(passed)}/${String(cell.checks.length)} checks${cost}`;
+      yield* Console.log(`${cell.outcome._tag === "counted" ? "✓" : "✗"} ${label}: ${state}`);
+      // pnpm checks a frozen lockfile against the machine's minimum release age when a cell
+      // installs, before the cell's agent starts, and refuses every cell alike. The pass stops at
+      // the first refusal, so no agent of the pass is paid for against packages it cannot install.
+      const notStarted = cell.outcome._tag === "not-started" ? cell.outcome.reason : "";
+      if (AGE_REFUSALS.some((code) => notStarted.includes(code))) {
+        yield* write;
+        return yield* unstartable(
+          `This machine's pnpm minimum release age refuses @elmeragroup/fuse@${pinnedFuse} in the cells' lockfile, so the pass stops before any agent starts. Wait until the version is old enough, or rerun with --fuse-release-age allow-pinned to let this one version through.`
+        );
+      }
+      return cell;
+    });
+  }
   yield* write;
   yield* Console.log(
     `\nReport: ${path.join(outDirectory, "report.md")}\nRecord: ${path.join(outDirectory, "results.json")}`
@@ -295,5 +482,52 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       message: `The records of ${lost.join(", ")} could not be written.`,
     });
   }
-  return outDirectory;
+  return { outDirectory, cells: yield* Ref.get(finished), tasks, freeze, execution: provenance.execution };
+}, Effect.scoped);
+
+/** Each fixture's lockfile in an earlier pass's folder, or none without one. */
+function lockfilesOf(pass: string | undefined, tasks: readonly Task[]): ReadonlyMap<Task["fixture"], string> {
+  return new Map(
+    pass === undefined
+      ? []
+      : tasks.map((task) => [task.fixture, `${pass}/inputs/fixtures/${task.fixture}/pnpm-lock.yaml`] as const)
+  );
+}
+
+/** The freeze file disagrees with the pass, or it could not be read or written. */
+class FreezeMismatch extends Schema.TaggedError<FreezeMismatch>()("FreezeMismatch", {
+  message: Schema.String,
+}) {}
+
+/**
+ * Writes the pass's freeze into its folder, and checks it against the freeze file: a missing file
+ * gets this freeze, and a file that differs stops the pass before any agent runs.
+ */
+const recordFreeze = Effect.fn("runEvals.recordFreeze")(function* (
+  freeze: Freeze,
+  freezeFile: string | undefined,
+  outDirectory: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (cause: { readonly message: string }) => new FreezeMismatch({ message: cause.message });
+  const text = `${yield* encodeJsonText(freeze).pipe(Effect.mapError(failed))}\n`;
+  yield* fs.writeFileString(path.join(outDirectory, "freeze.json"), text).pipe(Effect.mapError(failed));
+  if (freezeFile === undefined) return;
+  if (!(yield* fs.exists(freezeFile).pipe(Effect.orElseSucceed(() => false)))) {
+    yield* fs.writeFileString(freezeFile, text).pipe(Effect.mapError(failed));
+    return;
+  }
+  const recorded = yield* fs.readFileString(freezeFile).pipe(
+    Effect.flatMap(decodeFreeze),
+    Effect.mapError((cause) =>
+      failed({ message: `The freeze ${freezeFile} cannot be read: ${cause.message}` })
+    )
+  );
+  const differences = freezeDifferences(recorded, freeze);
+  if (differences.length > 0) {
+    return yield* failed({
+      message: `This pass would not pool with the freeze ${freezeFile}, so it does not start:\n- ${differences.join("\n- ")}`,
+    });
+  }
 });

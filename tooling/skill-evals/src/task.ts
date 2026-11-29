@@ -8,13 +8,19 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
 /** The name of a skill the Fuse MCP server ships, which is its folder in `apps/mcp/skills`. */
-const SkillName = Schema.Literals(["fuse-setup", "fuse-build-ui", "fuse-theming"]);
+export const SkillName = Schema.Literals(["fuse-setup", "fuse-build-ui", "fuse-theming"]);
 
 /** A skill the Fuse MCP server ships. */
 export type SkillName = typeof SkillName.Type;
 
 /** The fixture app a task starts from, a folder under `fixtures/`. */
-const FixtureName = Schema.Literals(["vite-plain", "vite-tailwind", "vite-tailwind-fuse"]);
+const FixtureName = Schema.Literals([
+  "vite-plain",
+  "vite-tailwind",
+  "vite-tailwind-fuse",
+  "vite-plain-fuse",
+  "vite-tailwind-fuse-offer",
+]);
 
 /** The fixture app a task starts from, a folder under `fixtures/`. */
 export type FixtureName = typeof FixtureName.Type;
@@ -44,8 +50,14 @@ const ComponentPath = Schema.NonEmptyString.check(
 /** A component as Fuse exports it, such as `ThemeProvider` or `ToggleGroup.Root`. */
 export type ComponentPath = typeof ComponentPath.Type;
 
-/** What the report calls a source check: the fact it establishes when it passes. */
+/** What the report calls a check: the fact it establishes when it passes. */
 const CheckName = Schema.NonEmptyString;
+
+/**
+ * A check's stable id within its task, which the report and the results key on. Two checks of one
+ * task never share an id, whatever their names.
+ */
+const CheckId = Schema.NonEmptyString.check(Schema.isPattern(/^[a-z0-9-]+$/u));
 
 /**
  * A fact about the app's `src` files that the runner decides from their syntax. Each element check
@@ -53,12 +65,14 @@ const CheckName = Schema.NonEmptyString;
  */
 const SourceCheck = Schema.Union([
   Schema.Struct({
+    id: CheckId,
     name: CheckName,
     /** The source holds a JSX element of one of these components. Whether it renders is not read. */
     kind: Schema.Literal("uses"),
     components: Schema.NonEmptyArray(ComponentPath),
   }),
   Schema.Struct({
+    id: CheckId,
     name: CheckName,
     /** One of these props sits on an element of one of these components, or of any Fuse component. */
     kind: Schema.Literal("prop"),
@@ -68,6 +82,7 @@ const SourceCheck = Schema.Union([
     value: Schema.Union([Schema.Literal("not-false"), Schema.Struct({ equals: Schema.String })]),
   }),
   Schema.Struct({
+    id: CheckId,
     name: CheckName,
     /** No stylesheet under `src` declares one of these custom properties outside a comment. */
     kind: Schema.Literal("no-custom-property"),
@@ -77,6 +92,16 @@ const SourceCheck = Schema.Union([
 
 /** A fact about the app's `src` files that the runner decides from their syntax. */
 export type SourceCheck = typeof SourceCheck.Type;
+
+/**
+ * A fact of the built output that a script reads reliably, beyond the checks every task runs.
+ * `bootstrap-before-entry`: the built `index.html` holds the installed package's color scheme
+ * bootstrap inline, where it runs before the module entry.
+ */
+const ScriptCheck = Schema.Literal("bootstrap-before-entry");
+
+/** A fact of the built output that a script reads reliably, beyond the checks every task runs. */
+export type ScriptCheck = typeof ScriptCheck.Type;
 
 /** The id a task goes by on the command line and in the report. */
 const TaskId = Schema.NonEmptyString.check(Schema.isPattern(/^[a-z0-9-]+$/u));
@@ -94,7 +119,9 @@ const Task = Schema.Struct({
   document: ExpectedDocument,
   stylesheet: StylesheetMode,
   sourceChecks: Schema.Array(SourceCheck),
-  /** What a reviewer checks by reading the result, beyond what the script decides. */
+  /** The task's checks of the built output, beyond the ones every task runs. */
+  scriptChecks: Schema.Array(ScriptCheck),
+  /** What a person checks by reading the result, beyond what the script decides. A trap task's rubric holds its rules. */
   expectations: Schema.Array(Schema.NonEmptyString),
 });
 
@@ -102,6 +129,15 @@ const Task = Schema.Struct({
 export type Task = typeof Task.Type;
 
 const TaskFile = Schema.Struct({ tasks: Schema.NonEmptyArray(Task) });
+
+/** The ids of the checks every task runs before its own, which no check of a task may take. */
+export const BUILT_IN_CHECK_IDS = [
+  "type-check",
+  "build",
+  "document",
+  "stylesheet-mode",
+  "fuse-imports",
+] as const;
 
 /** The task file could not be read, or it does not hold valid tasks. */
 export class TaskFileInvalid extends Schema.TaggedError<TaskFileInvalid>()("TaskFileInvalid", {
@@ -128,6 +164,10 @@ export const loadTasks = Effect.fn("task.loadTasks")(function* (path: string) {
   for (const task of tasks) {
     if (seen.has(task.id)) return yield* invalid(`two tasks have the id ${task.id}`);
     seen.add(task.id);
+    const ids = [...BUILT_IN_CHECK_IDS, ...task.sourceChecks.map((check) => check.id), ...task.scriptChecks];
+    const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
+    if (repeated.length > 0)
+      return yield* invalid(`task ${task.id} gives two checks the id ${repeated.join(", ")}`);
   }
   return tasks;
 });
@@ -142,6 +182,8 @@ export const ARMS: readonly Arm[] = ["with-skill", "baseline"];
 const SHARED_RULES = [
   "Do not use the web. Use only the fuse server's tools for facts about Fuse, and read Fuse's files under node_modules only when the docs and the installed package disagree.",
   "Nobody will answer questions during this task, so make each choice yourself.",
+  // A blind reviewer reads the app and the final message, so neither may name what the arm gave.
+  "Do not say, in the app's files or in your final message, which tools, documents or instructions you used.",
 ].join(" ");
 
 /**

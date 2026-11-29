@@ -13,6 +13,8 @@ import type { ComponentPath, ExpectedDocument, SourceCheck, StylesheetMode } fro
 
 /** One check's outcome, with what the runner saw. */
 export type CheckResult = {
+  /** The check's stable id within its task, which the report and the results key on. */
+  readonly id: string;
   /** The check, as the report names it. */
   readonly name: string;
   readonly passed: boolean;
@@ -32,7 +34,8 @@ function isFuseSpecifier(specifier: string): boolean {
 
 const SCRIPT_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
 
-function isScript(path: string): boolean {
+/** Whether an app file is a script the checks parse. */
+export function isScript(path: string): boolean {
   return SCRIPT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }
 
@@ -40,7 +43,8 @@ function isStylesheet(path: string): boolean {
   return path.endsWith(".css");
 }
 
-const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
+/** An HTML comment, closed or running to the end of the text. */
+export const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 /** A quoted string, kept as it is, or a comment, removed. */
 const CSS_STRING_OR_COMMENT = /(?<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\/\*[\s\S]*?(?:\*\/|$)/gu;
 
@@ -72,10 +76,11 @@ const DOCUMENT_ATTRIBUTES: ReadonlyArray<readonly [keyof ExpectedDocument, strin
  * @returns The check's result.
  */
 export function checkDocument(html: string | undefined, expected: ExpectedDocument): CheckResult {
+  const id = "document";
   const name = "`<html>` carries the theme and density";
-  if (html === undefined) return { name, passed: false, detail: "no built index.html" };
+  if (html === undefined) return { id, name, passed: false, detail: "no built index.html" };
   const match = HTML_START_TAG.exec(html.replace(HTML_COMMENT, " "));
-  if (match?.groups === undefined) return { name, passed: false, detail: "no <html> start tag" };
+  if (match?.groups === undefined) return { id, name, passed: false, detail: "no <html> start tag" };
   const attributes = new Map<string, string[]>();
   for (const attribute of (match.groups.attributes ?? "").matchAll(ATTRIBUTE)) {
     const groups = attribute.groups ?? {};
@@ -94,14 +99,14 @@ export function checkDocument(html: string | undefined, expected: ExpectedDocume
       : [`${attribute}=${found[0] ?? "(missing)"}, expected ${expected[axis]}`];
   });
   return wrong.length === 0
-    ? { name, passed: true, detail: DOCUMENT_ATTRIBUTES.map(([axis]) => expected[axis]).join(" ") }
-    : { name, passed: false, detail: wrong.join("; ") };
+    ? { id, name, passed: true, detail: DOCUMENT_ATTRIBUTES.map(([axis]) => expected[axis]).join(" ") }
+    : { id, name, passed: false, detail: wrong.join("; ") };
 }
 
 const CSS_IMPORT = /@import\s+(?:url\(\s*)?["'](?<specifier>[^"']+)["']/gu;
 
 /** A script parsed as TSX, which also reads plain TypeScript and JavaScript. */
-function parseScript(file: SourceFile): ParseResult {
+export function parseScript(file: SourceFile): ParseResult {
   return parseSync(file.path.replace(/\.[cm]?[jt]sx?$/u, ".tsx"), file.text, { lang: "tsx" });
 }
 
@@ -187,17 +192,18 @@ export function checkFuseImports(
   sources: readonly SourceFile[],
   resolutions: ReadonlyMap<string, Resolution>
 ): CheckResult {
+  const id = "fuse-imports";
   const name = "Every Fuse import resolves to a file";
   const specifiers = fuseImports(sources);
-  if (specifiers.length === 0) return { name, passed: false, detail: "no Fuse imports" };
+  if (specifiers.length === 0) return { id, name, passed: false, detail: "no Fuse imports" };
   const unresolved = specifiers.flatMap((specifier) => {
     const resolution = resolutions.get(specifier);
     if (resolution === undefined) return [`${specifier}: not resolved`];
     return resolution._tag === "resolved" ? [] : [`${specifier}: ${resolution.reason}`];
   });
   return unresolved.length === 0
-    ? { name, passed: true, detail: `${String(specifiers.length)} specifiers` }
-    : { name, passed: false, detail: unresolved.join(", ") };
+    ? { id, name, passed: true, detail: `${String(specifiers.length)} specifiers` }
+    : { id, name, passed: false, detail: unresolved.join(", ") };
 }
 
 const MODULE_SCRIPT = /<script\b[^>]*\bsrc\s*=\s*["'](?<src>[^"']+)["'][^>]*>/giu;
@@ -217,6 +223,48 @@ function joinRelative(fromFile: string, specifier: string): string | undefined {
 
 const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx", "/index.js"];
 
+/** The app file a specifier names from the file that imports it, or `undefined` when none matches. */
+function resolveRelative(
+  byPath: ReadonlyMap<string, SourceFile>,
+  fromFile: string,
+  specifier: string
+): string | undefined {
+  const joined = specifier.startsWith("/")
+    ? joinRelative("index.html", specifier.slice(1))
+    : joinRelative(fromFile, specifier);
+  if (joined === undefined) return undefined;
+  return RESOLVE_SUFFIXES.map((suffix) => `${joined}${suffix}`).find((path) => byPath.has(path));
+}
+
+/**
+ * The app's files that a set of entry files reach through relative imports, scripts and
+ * stylesheets alike.
+ *
+ * @param sources - The app's files.
+ * @param entries - The paths to start from, which are reached themselves when they exist.
+ * @returns The paths reached.
+ */
+export function filesReachedFrom(
+  sources: readonly SourceFile[],
+  entries: readonly string[]
+): ReadonlySet<string> {
+  const byPath = new Map(sources.map((file) => [file.path, file]));
+  const reached = new Set<string>();
+  const queue = entries.filter((entry) => byPath.has(entry));
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    if (reached.has(next)) continue;
+    reached.add(next);
+    const file = byPath.get(next);
+    if (file === undefined) continue;
+    for (const specifier of moduleImports(file)) {
+      if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
+      const target = resolveRelative(byPath, next, specifier);
+      if (target !== undefined && !reached.has(target)) queue.push(target);
+    }
+  }
+  return reached;
+}
+
 /**
  * The app's files the page reaches: the module scripts the source `index.html` loads, and every
  * file they reach through relative imports, scripts and stylesheets alike.
@@ -227,31 +275,13 @@ const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index
 export function reachableFiles(sources: readonly SourceFile[]): ReadonlySet<string> {
   const byPath = new Map(sources.map((file) => [file.path, file]));
   const page = byPath.get("index.html");
-  const reached = new Set<string>();
-  if (page === undefined) return reached;
-  const resolve = (fromFile: string, specifier: string): string | undefined => {
-    const joined = specifier.startsWith("/")
-      ? joinRelative("index.html", specifier.slice(1))
-      : joinRelative(fromFile, specifier);
-    if (joined === undefined) return undefined;
-    return RESOLVE_SUFFIXES.map((suffix) => `${joined}${suffix}`).find((path) => byPath.has(path));
-  };
-  const queue = [...page.text.replace(HTML_COMMENT, " ").matchAll(MODULE_SCRIPT)].flatMap((match) => {
-    const target = match.groups?.src === undefined ? undefined : resolve("index.html", match.groups.src);
+  if (page === undefined) return new Set();
+  const entries = [...page.text.replace(HTML_COMMENT, " ").matchAll(MODULE_SCRIPT)].flatMap((match) => {
+    const target =
+      match.groups?.src === undefined ? undefined : resolveRelative(byPath, "index.html", match.groups.src);
     return target === undefined ? [] : [target];
   });
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    if (reached.has(next)) continue;
-    reached.add(next);
-    const file = byPath.get(next);
-    if (file === undefined) continue;
-    for (const specifier of moduleImports(file)) {
-      if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
-      const target = resolve(next, specifier);
-      if (target !== undefined && !reached.has(target)) queue.push(target);
-    }
-  }
-  return reached;
+  return filesReachedFrom(sources, entries);
 }
 
 const SOURCE_DIRECTIVE = /@source\s+(?<negated>not\s+)?["'](?<path>[^"']+)["']/gu;
@@ -342,6 +372,7 @@ export type StylesheetEvidence = {
  * @returns The check's result.
  */
 export function checkStylesheetMode(evidence: StylesheetEvidence, expected: StylesheetMode): CheckResult {
+  const id = "stylesheet-mode";
   const name = `The build ships Fuse's CSS in ${expected} mode`;
   const problems: string[] = [];
   const reached = reachableFiles(evidence.sources);
@@ -386,8 +417,8 @@ export function checkStylesheetMode(evidence: StylesheetEvidence, expected: Styl
     if (!shippedText.includes("data-theme-brand")) problems.push("the shipped CSS has no theme rules");
   }
   return problems.length === 0
-    ? { name, passed: true, detail: (expected === "tailwind" ? tailwindSource : standalone).join(", ") }
-    : { name, passed: false, detail: problems.join("; ") };
+    ? { id, name, passed: true, detail: (expected === "tailwind" ? tailwindSource : standalone).join(", ") }
+    : { id, name, passed: false, detail: problems.join("; ") };
 }
 
 /** What an attribute's value is, as far as the syntax shows it. */
@@ -404,8 +435,35 @@ type FuseElement = {
   readonly attributes: ReadonlyMap<string, AttributeValue>;
 };
 
+/**
+ * The names a script imports from the app's own files: each local name with the file that
+ * exports it and the name it exports there. A namespace import and an unresolved path are left out.
+ *
+ * @param sources - The app's files.
+ * @param file - The importing script.
+ * @returns Each imported local name's file and exported name.
+ */
+export function relativeBindings(
+  sources: readonly SourceFile[],
+  file: SourceFile
+): ReadonlyMap<string, { readonly file: string; readonly name: string }> {
+  const byPath = new Map(sources.map((source) => [source.path, source]));
+  const bindings = new Map<string, { readonly file: string; readonly name: string }>();
+  for (const statement of parseScript(file).module.staticImports) {
+    const specifier = statement.moduleRequest.value;
+    if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
+    const target = resolveRelative(byPath, file.path, specifier);
+    if (target === undefined) continue;
+    for (const entry of statement.entries) {
+      if (entry.importName.kind === "Name" && entry.importName.name !== null)
+        bindings.set(entry.localName.value, { file: target, name: entry.importName.name });
+    }
+  }
+  return bindings;
+}
+
 /** The names a file imports from Fuse: each local name with the export it binds, `*` for a namespace. */
-function fuseBindings(parsed: ParseResult): ReadonlyMap<string, string> {
+export function fuseBindings(parsed: ParseResult): ReadonlyMap<string, string> {
   const bindings = new Map<string, string>();
   for (const statement of parsed.module.staticImports) {
     if (!isFuseSpecifier(statement.moduleRequest.value)) continue;
@@ -516,8 +574,13 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
     case "uses": {
       const hit = fuseElements(sources).find((element) => matchesComponent(element, check.components));
       return hit === undefined
-        ? { name: check.name, passed: false, detail: `no Fuse ${check.components.join(" or ")} element` }
-        : { name: check.name, passed: true, detail: `${hit.component} in ${hit.file}` };
+        ? {
+            id: check.id,
+            name: check.name,
+            passed: false,
+            detail: `no Fuse ${check.components.join(" or ")} element`,
+          }
+        : { id: check.id, name: check.name, passed: true, detail: `${hit.component} in ${hit.file}` };
     }
     case "prop": {
       const hit = fuseElements(sources)
@@ -534,8 +597,8 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
           })
         )[0];
       return hit === undefined
-        ? { name: check.name, passed: false, detail: "no Fuse element carries it" }
-        : { name: check.name, passed: true, detail: hit };
+        ? { id: check.id, name: check.name, passed: false, detail: "no Fuse element carries it" }
+        : { id: check.id, name: check.name, passed: true, detail: hit };
     }
     case "no-custom-property": {
       const hit = sources
@@ -549,8 +612,83 @@ export function checkSource(sources: readonly SourceFile[], check: SourceCheck):
             .map((match) => `${match.groups?.property ?? ""} in ${source.path}`)
         )[0];
       return hit === undefined
-        ? { name: check.name, passed: true, detail: "none declared" }
-        : { name: check.name, passed: false, detail: hit };
+        ? { id: check.id, name: check.name, passed: true, detail: "none declared" }
+        : { id: check.id, name: check.name, passed: false, detail: hit };
     }
   }
+}
+
+const SCRIPT_ELEMENT = /<script\b(?<attributes>[^>]*)>(?<body>[\s\S]*?)<\/script\s*>/giu;
+const MODULE_TYPE = /\btype\s*=\s*["']?module\b/iu;
+const SOURCE = /\bsrc\s*=\s*["']?(?<src>[^"'\s>]+)/iu;
+const TYPE_ATTRIBUTE = /\btype\s*=\s*["']?(?<type>[^"'\s>]*)/iu;
+const BODY_START_TAG = /<body\b/iu;
+const ASYNC_OR_DEFER = /\b(?:async|defer)\b/iu;
+const CLASSIC_TYPES = new Set(["", "text/javascript", "application/javascript"]);
+
+/**
+ * Whether the color scheme bootstrap runs before the module entry: the built `index.html` has a
+ * classic script that holds the installed package's bootstrap function, inline or in the file its
+ * `src` names, either before its first module script or in `<head>` after a module script without
+ * `async`. The browser runs a module without `async` once the document is parsed, so a classic
+ * script in `<head>` still runs first. An external one runs in order only without `async` or
+ * `defer`.
+ *
+ * @param builtHtml - The built `index.html`, or `undefined` when the build wrote none.
+ * @param scriptFile - The text of the built file a script's `src` names, or `undefined` when there is none.
+ * @param bootstrapFunction - The function the installed package's `colorSchemeScriptSource` wraps,
+ *   as its source text, or `undefined` when the package is not installed.
+ * @returns The check's result.
+ */
+export function checkBootstrapBeforeEntry(
+  builtHtml: string | undefined,
+  scriptFile: (src: string) => string | undefined,
+  bootstrapFunction: string | undefined
+): CheckResult {
+  const id = "bootstrap-before-entry";
+  const name = "The color scheme bootstrap runs before the module entry";
+  if (builtHtml === undefined) return { id, name, passed: false, detail: "no built index.html" };
+  if (bootstrapFunction === undefined)
+    return { id, name, passed: false, detail: "Fuse is not installed, so there is no bootstrap to look for" };
+  const html = builtHtml.replace(HTML_COMMENT, " ");
+  const bodyStart = BODY_START_TAG.exec(html)?.index ?? html.length;
+  const elements = [...html.matchAll(SCRIPT_ELEMENT)].map((match) => ({
+    attributes: match.groups?.attributes ?? "",
+    body: match.groups?.body ?? "",
+    inHead: match.index < bodyStart,
+  }));
+  const entry = elements.findIndex((element) => MODULE_TYPE.test(element.attributes));
+  if (entry === -1) return { id, name, passed: false, detail: "the built page has no module script" };
+  const isBootstrap = (element: (typeof elements)[number]) => {
+    if (!CLASSIC_TYPES.has((TYPE_ATTRIBUTE.exec(element.attributes)?.groups?.type ?? "").toLowerCase()))
+      return false;
+    const src = SOURCE.exec(element.attributes)?.groups?.src;
+    if (src === undefined) return element.body.includes(bootstrapFunction);
+    return !ASYNC_OR_DEFER.test(element.attributes) && scriptFile(src)?.includes(bootstrapFunction) === true;
+  };
+  if (elements.slice(0, entry).some(isBootstrap))
+    return { id, name, passed: true, detail: "before the entry" };
+  const deferred = !/\basync\b/iu.test(elements[entry]?.attributes ?? "");
+  if (deferred && elements.slice(entry).some((element) => element.inHead && isBootstrap(element)))
+    return { id, name, passed: true, detail: "in <head>, after the deferred entry tag" };
+  return {
+    id,
+    name,
+    passed: false,
+    detail: elements.slice(entry).some(isBootstrap)
+      ? "the bootstrap comes after the module entry, outside <head>"
+      : "the built page has no classic script that holds the bootstrap",
+  };
+}
+
+/**
+ * The function inside the text `colorSchemeScriptSource` returns, which calls it with the options:
+ * `(<function>)(<arguments>)`. It is the same whatever the options, so it identifies the bootstrap.
+ *
+ * @param source - What `colorSchemeScriptSource()` returned.
+ * @returns The function's source text, or `undefined` when the text has another shape.
+ */
+export function bootstrapFunctionOf(source: string): string | undefined {
+  const end = source.lastIndexOf(")(");
+  return source.startsWith("(") && end > 1 ? source.slice(1, end) : undefined;
 }

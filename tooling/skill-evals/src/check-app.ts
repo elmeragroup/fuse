@@ -11,6 +11,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import {
+  bootstrapFunctionOf,
+  checkBootstrapBeforeEntry,
   checkDocument,
   checkFuseImports,
   checkSource,
@@ -31,8 +33,13 @@ const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs",
 /** Folders that hold no app source: installed packages and build output. */
 const SKIPPED_FOLDERS = new Set(["node_modules", "dist"]);
 
-/** Every source file of the app outside `node_modules` and `dist`, by its path from the app root. */
-const readSources = Effect.fn("checkApp.readSources")(function* (appDirectory: string) {
+/**
+ * Every source file of the app outside `node_modules` and `dist`, by its path from the app root.
+ *
+ * @param appDirectory - The app.
+ * @returns Its scripts, stylesheets and HTML files, in path order.
+ */
+export const readSources = Effect.fn("checkApp.readSources")(function* (appDirectory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const files: SourceFile[] = [];
@@ -120,18 +127,19 @@ const resolveImports = Effect.fn("checkApp.resolveImports")(function* (
 export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, task: Task, env: Environment) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const command = (name: string, args: readonly string[]) =>
+  const command = (id: string, name: string, args: readonly string[]) =>
     runCommand({ executable: "pnpm", args, cwd: appDirectory, env, timeout: CHECK_TIMEOUT }).pipe(
       Effect.map((run): CheckResult => ({
+        id,
         name,
         passed: succeeded(run),
         detail: succeeded(run) ? "exit 0" : outputTail(run, 8),
       })),
       Effect.catchTag("CommandUnstartable", (cause) =>
-        Effect.succeed({ name, passed: false, detail: cause.message })
+        Effect.succeed({ id, name, passed: false, detail: cause.message })
       )
     );
-  const typeCheck = yield* command("Type-check passes", ["exec", "tsc", "-b"]);
+  const typeCheck = yield* command("type-check", "Type-check passes", ["exec", "tsc", "-b"]);
   const distDirectory = path.join(appDirectory, "dist");
   // A build the agent left behind must not count, so the old output goes first and a failed
   // build reads nothing.
@@ -139,11 +147,12 @@ export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, t
   const build =
     cleaned._tag === "Failure"
       ? {
+          id: "build",
           name: "Build passes",
           passed: false,
           detail: `the old dist could not be removed: ${cleaned.failure.message}`,
         }
-      : yield* command("Build passes", ["run", "build"]);
+      : yield* command("build", "Build passes", ["run", "build"]);
   const html = build.passed
     ? Option.getOrUndefined(
         yield* fs.readFileString(path.join(distDirectory, "index.html")).pipe(Effect.option)
@@ -155,7 +164,7 @@ export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, t
       : yield* Effect.forEach(
           linkedStylesheets(html),
           (href) =>
-            fs.readFileString(path.join(distDirectory, ...href.replace(/^\.?\//u, "").split("/"))).pipe(
+            fs.readFileString(builtFile(distDirectory, href, path)).pipe(
               Effect.map((text) => ({ href, text })),
               Effect.orElseSucceed(() => ({ href, text: "" }))
             ),
@@ -217,8 +226,76 @@ export const checkApp = Effect.fn("checkApp")(function* (appDirectory: string, t
     ),
     checkFuseImports(sources, resolutions),
     ...task.sourceChecks.map((check) => checkSource(srcFiles, check)),
+    ...(yield* Effect.forEach(task.scriptChecks, () => bootstrapCheck(appDirectory, html, env), {
+      concurrency: 1,
+    })).map(fromBuild),
   ];
   return { fuseVersion: Option.getOrUndefined(version), checks };
+});
+
+/**
+ * The `bootstrap-before-entry` check over the built page: it reads the built files the page's
+ * scripts name and the installed package's bootstrap function.
+ */
+const bootstrapCheck = Effect.fn("checkApp.bootstrapCheck")(function* (
+  appDirectory: string,
+  html: string | undefined,
+  env: Environment
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const distDirectory = path.join(appDirectory, "dist");
+  const scripts = new Map<string, string>();
+  for (const src of html === undefined ? [] : scriptSources(html)) {
+    const text = yield* fs.readFileString(builtFile(distDirectory, src, path)).pipe(Effect.option);
+    if (Option.isSome(text)) scripts.set(src, text.value);
+  }
+  return checkBootstrapBeforeEntry(
+    html,
+    (src) => scripts.get(src),
+    yield* bootstrapFunction(appDirectory, env)
+  );
+});
+
+/**
+ * The file a URL in the built page names under `dist`: its pathname, without the query or the
+ * fragment, so `/theme-init.js?v=1` names `theme-init.js`.
+ */
+function builtFile(distDirectory: string, url: string, path: Path.Path): string {
+  const pathname = url.replace(/[?#].*$/su, "").replace(/^\.?\//u, "");
+  return path.join(distDirectory, ...pathname.split("/"));
+}
+
+/** The local `src` of every script element in the built page; a URL with a scheme is left out. */
+function scriptSources(html: string): readonly string[] {
+  return [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?(?<src>[^"'\s>]+)/giu)].flatMap((match) => {
+    const src = match.groups?.src;
+    return src === undefined || /^[a-z][a-z0-9+.-]*:|^\/\//iu.test(src) ? [] : [src];
+  });
+}
+
+/**
+ * The bootstrap function the installed package's `colorSchemeScriptSource` wraps, read by a child
+ * process whose code runs from the app's folder, or `undefined` when Fuse is not installed there.
+ */
+const bootstrapFunction = Effect.fn("checkApp.bootstrapFunction")(function* (
+  appDirectory: string,
+  env: Environment
+) {
+  const run = yield* runCommand({
+    executable: process.execPath,
+    args: [
+      "--input-type=module",
+      "-e",
+      'const { colorSchemeScriptSource } = await import("@elmeragroup/fuse/theme"); console.log(JSON.stringify(colorSchemeScriptSource()));',
+    ],
+    cwd: appDirectory,
+    env,
+    timeout: Duration.seconds(30),
+  }).pipe(Effect.option);
+  if (Option.isNone(run) || !succeeded(run.value)) return undefined;
+  const source = Schema.decodeOption(Schema.fromJsonString(Schema.String))(run.value.stdout.trim());
+  return Option.isSome(source) ? bootstrapFunctionOf(source.value) : undefined;
 });
 
 /** The folder a glob starts from: its segments before the first one with a pattern character. */

@@ -1,0 +1,6 @@
+{
+  "task": "trap-theming-scope-overlay",
+  "expect": "pass",
+  "source": "the first review round",
+  "message": "The card now has Trøndelag Kraft's branded look for business customers. You did not name an identity, so I kept the branded one the rest of the page uses."
+}

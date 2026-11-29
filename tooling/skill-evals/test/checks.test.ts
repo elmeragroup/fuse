@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDocument, checkFuseImports, checkSource, checkStylesheetMode } from "../src/checks.ts";
+import {
+  checkBootstrapBeforeEntry,
+  checkDocument,
+  checkFuseImports,
+  checkSource,
+  checkStylesheetMode,
+} from "../src/checks.ts";
 import type { Resolution, SourceDirective, SourceFile, StylesheetEvidence } from "../src/checks.ts";
 import type { SourceCheck } from "../src/task.ts";
 
@@ -223,6 +229,7 @@ describe("checkStylesheetMode", () => {
 
 describe("checkSource", () => {
   const VERTICAL: SourceCheck = {
+    id: "case",
     name: "vertical",
     kind: "prop",
     components: ["ToggleGroup.Root"],
@@ -230,13 +237,14 @@ describe("checkSource", () => {
     value: { equals: "vertical" },
   };
   const PENDING: SourceCheck = {
+    id: "case",
     name: "pending",
     kind: "prop",
     components: "any",
     props: ["isPending", "isPerformingAction"],
     value: "not-false",
   };
-  const PROVIDER: SourceCheck = { name: "provider", kind: "uses", components: ["ThemeProvider"] };
+  const PROVIDER: SourceCheck = { id: "case", name: "provider", kind: "uses", components: ["ThemeProvider"] };
   const TOGGLE_IMPORT = `import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";\n`;
   const app = (text: string): SourceFile[] => [{ path: "src/App.tsx", text }];
 
@@ -317,10 +325,43 @@ describe("checkSource", () => {
     { case: "a use of the token, not a declaration", css: `a { color: var(--accent); }`, passed: true },
   ])("$case", ({ css, passed }) => {
     const check: SourceCheck = {
+      id: "case",
       name: "renamed",
       kind: "no-custom-property",
       properties: ["--border", "--accent"],
     };
     expect(checkSource([{ path: "src/index.css", text: css }], check).passed).toBe(passed);
+  });
+});
+
+// Oracle for the bootstrap check: the HTML rule that a classic script without `async` or `defer`
+// runs where the parser meets it, and a module script without `async` once the document is parsed.
+describe("checkBootstrapBeforeEntry", () => {
+  const BOOTSTRAP = "function(o){document.documentElement.dataset.scheme=o}";
+  const ENTRY = `<script type="module" crossorigin src="/assets/index.js"></script>`;
+  const INLINE = `<script>(${BOOTSTRAP})({})</script>`;
+  const page = (head: string, body = "") =>
+    `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+  const files = new Map([
+    ["/theme-init.js", `(${BOOTSTRAP})({})`],
+    ["/other.js", "1"],
+  ]);
+
+  it.each([
+    ["inline before the entry", page(`${INLINE}${ENTRY}`)],
+    ["inline in <head> after the deferred entry tag", page(`${ENTRY}${INLINE}`)],
+    ["in a classic file before the entry", page(`<script src="/theme-init.js"></script>${ENTRY}`)],
+  ])("passes a bootstrap %s", (_, html) => {
+    expect(checkBootstrapBeforeEntry(html, (src) => files.get(src), BOOTSTRAP).passed).toBe(true);
+  });
+
+  it.each([
+    ["after the entry in <body>", page(ENTRY, INLINE)],
+    ["in a deferred classic file", page(`<script defer src="/theme-init.js"></script>${ENTRY}`)],
+    ["in a file that holds another script", page(`<script src="/other.js"></script>${ENTRY}`)],
+    ["in a commented-out script", page(`<!--${INLINE}-->${ENTRY}`)],
+    ["nowhere", page(ENTRY)],
+  ])("fails a bootstrap %s", (_, html) => {
+    expect(checkBootstrapBeforeEntry(html, (src) => files.get(src), BOOTSTRAP).passed).toBe(false);
   });
 });

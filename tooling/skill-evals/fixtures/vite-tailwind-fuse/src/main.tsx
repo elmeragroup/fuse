@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 
 import { createRoot } from "react-dom/client";
 
-import { ThemeProvider } from "@elmeragroup/fuse/theme";
+import { LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
 
 import App from "./App.tsx";
 import "./index.css";
@@ -14,7 +14,9 @@ if (root === null) throw new Error("index.html has no #root element");
 createRoot(root).render(
   <StrictMode>
     <ThemeProvider theme={THEME} {...COLOR_SCHEME} injectColorSchemeScript={false}>
-      <App />
+      <LocaleProvider locale="en-US">
+        <App />
+      </LocaleProvider>
     </ThemeProvider>
   </StrictMode>
 );

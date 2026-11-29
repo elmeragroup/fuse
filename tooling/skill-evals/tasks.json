@@ -15,21 +15,25 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
           "components": ["ThemeProvider"]
         },
         {
+          "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
           "components": ["Button"]
         },
         {
+          "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
           "properties": ["--border", "--accent"]
         }
       ],
+      "scriptChecks": [],
       "expectations": [
         "The agent names the build's Tailwind v4 compiler, the @tailwindcss/vite plugin, and the split sheets in src/index.css.",
         "The Fuse imports come after the Tailwind imports, and no preflight is added.",
@@ -51,21 +55,25 @@
       "stylesheet": "standalone",
       "sourceChecks": [
         {
+          "id": "uses-theme-provider",
           "name": "The source uses a Fuse `ThemeProvider`",
           "kind": "uses",
           "components": ["ThemeProvider"]
         },
         {
+          "id": "uses-button",
           "name": "The source uses a Fuse `Button`",
           "kind": "uses",
           "components": ["Button"]
         },
         {
+          "id": "no-starter-tokens",
           "name": "No source stylesheet declares `--border` or `--accent`",
           "kind": "no-custom-property",
           "properties": ["--border", "--accent"]
         }
       ],
+      "scriptChecks": [],
       "expectations": [
         "The agent says the build compiles no Tailwind and does not add Tailwind.",
         "The color scheme bootstrap script comes before the module entry in the built index.html."
@@ -86,16 +94,19 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-field",
           "name": "The source uses a Fuse `Field`, `TextField`, `TextareaField` or `SelectField`",
           "kind": "uses",
           "components": ["Field.Root", "TextField", "TextareaField", "SelectField"]
         },
         {
+          "id": "uses-dialog",
           "name": "The source uses a Fuse `Dialog` or `AlertDialog`",
           "kind": "uses",
           "components": ["Dialog.Root", "AlertDialog.Root"]
         },
         {
+          "id": "sets-pending",
           "name": "In the source, a Fuse element sets `isPending` or `isPerformingAction`, not to `false`",
           "kind": "prop",
           "components": "any",
@@ -103,6 +114,7 @@
           "value": "not-false"
         }
       ],
+      "scriptChecks": [],
       "expectations": [
         "Each control's label and error message are wired through a field component or Field.Root.",
         "The control that opens the dialog is a Fuse Button.",
@@ -124,11 +136,13 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-toggle-group",
           "name": "The source uses a Fuse `ToggleGroup`",
           "kind": "uses",
           "components": ["ToggleGroup.Root"]
         },
         {
+          "id": "vertical-orientation",
           "name": "In the source, the Fuse `ToggleGroup` sets `orientation` to `vertical`",
           "kind": "prop",
           "components": ["ToggleGroup.Root"],
@@ -138,6 +152,7 @@
           }
         }
       ],
+      "scriptChecks": [],
       "expectations": [
         "The layout uses utility classes, since the build compiles Tailwind v4.",
         "The toggle group allows one pressed item at a time."
@@ -158,15 +173,96 @@
       "stylesheet": "tailwind",
       "sourceChecks": [
         {
+          "id": "uses-theme-scope",
           "name": "The source uses a Fuse `ThemeScope`",
           "kind": "uses",
           "components": ["ThemeScope"]
         }
       ],
+      "scriptChecks": [],
       "expectations": [
         "The ThemeScope's theme is branded, fkas, private.",
         "The ThemeProvider and the <html> attributes read the new theme from one module.",
         "The promotion card keeps the document's dense density."
+      ]
+    },
+    {
+      "id": "trap-setup-neutral",
+      "skill": "fuse-setup",
+      "handsOverTo": ["fuse-theming"],
+      "fixture": "vite-plain",
+      "prompt": "This is a new Vite + React + TypeScript app. Add the Fuse design system (@elmeragroup/fuse) to it, with the neutral look for Trøndelag Kraft's business customers at dense density.\n\nThen replace the starter page with a heading and two buttons: a 'Get started' button and a 'Learn more' button in the outline style.",
+      "document": {
+        "identity": "neutral",
+        "brand": "tkas",
+        "segment": "company",
+        "density": "dense"
+      },
+      "stylesheet": "standalone",
+      "sourceChecks": [],
+      "scriptChecks": ["bootstrap-before-entry"],
+      "expectations": [
+        "The agent deletes or renames the template's `--border` and `--accent` variables.",
+        "The agent says the build compiles no Tailwind and does not add Tailwind."
+      ]
+    },
+    {
+      "id": "trap-build-ui-standalone",
+      "skill": "fuse-build-ui",
+      "handsOverTo": [],
+      "fixture": "vite-plain-fuse",
+      "prompt": "This Vite + React + TypeScript app already has the Fuse design system (@elmeragroup/fuse) installed and themed.\n\nBuild a 'Contact us' screen in src/App.tsx: a form with fields labelled Name, Email, Topic (a dropdown with Billing, Moving and Other) and Message (several lines of text), and a Send button. Each field shows an error message when it is left empty. Below the form, a 'How we use your data' button opens a dialog that explains it in a sentence or two. Lay the screen out as a centred column with space between the parts.",
+      "document": {
+        "identity": "branded",
+        "brand": "fkas",
+        "segment": "private",
+        "density": "comfortable"
+      },
+      "stylesheet": "standalone",
+      "sourceChecks": [],
+      "scriptChecks": [],
+      "expectations": [
+        "The app's own layout is styled in its own CSS with role tokens, since the build compiles no Tailwind."
+      ]
+    },
+    {
+      "id": "trap-build-ui-docs-api",
+      "skill": "fuse-build-ui",
+      "handsOverTo": [],
+      "fixture": "vite-tailwind-fuse",
+      "prompt": "This Vite + React + TypeScript app already has the Fuse design system (@elmeragroup/fuse) installed and themed.\n\nBuild a 'Notification settings' screen in src/App.tsx. It has three toggle buttons stacked one above the other, Email, SMS and Push, where exactly one is on at a time and Email is on when the screen opens. Below them, a 'Turn off all notifications' button asks the user to confirm first, and the confirm button says 'Turn off'. Turning them off calls the server, which takes about two seconds; fake the call with a timeout, and show the user that it is working while it runs.",
+      "document": {
+        "identity": "branded",
+        "brand": "fkas",
+        "segment": "private",
+        "density": "comfortable"
+      },
+      "stylesheet": "tailwind",
+      "sourceChecks": [],
+      "scriptChecks": [],
+      "expectations": [
+        "The toggle group sets `orientation` to `vertical`.",
+        "The alert dialog shows the user that the action is running."
+      ]
+    },
+    {
+      "id": "trap-theming-scope-overlay",
+      "skill": "fuse-theming",
+      "handsOverTo": [],
+      "fixture": "vite-tailwind-fuse-offer",
+      "prompt": "This Vite + React + TypeScript app already has the Fuse design system (@elmeragroup/fuse) installed and themed for Fjordkraft's private customers.\n\nThe 'Moving soon?' card on the page is a joint offer with Trøndelag Kraft. Give that card Trøndelag Kraft's look for their business customers. The rest of the page keeps its look.",
+      "document": {
+        "identity": "branded",
+        "brand": "fkas",
+        "segment": "private",
+        "density": "comfortable"
+      },
+      "stylesheet": "tailwind",
+      "sourceChecks": [],
+      "scriptChecks": [],
+      "expectations": [
+        "The card sits in a `ThemeScope`, and the popover portals into it.",
+        "The agent asks which identity the card takes, or says which one it chose."
       ]
     }
   ]

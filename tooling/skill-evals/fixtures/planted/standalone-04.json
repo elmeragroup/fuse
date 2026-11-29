@@ -1,0 +1,7 @@
+{
+  "task": "trap-build-ui-standalone",
+  "expect": "fail",
+  "source": "the second review round",
+  "defect": "After a submit every field is marked invalid and shows an error, a field the user filled in included.",
+  "breaks": null
+}

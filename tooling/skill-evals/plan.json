@@ -1,0 +1,18 @@
+{
+  "tasks": [
+    "trap-setup-neutral",
+    "trap-build-ui-standalone",
+    "trap-build-ui-docs-api",
+    "trap-theming-scope-overlay"
+  ],
+  "controls": {
+    "fuse-setup": "setup-plain",
+    "fuse-build-ui": "build-ui-toggle-group",
+    "fuse-theming": "theming-scope"
+  },
+  "models": ["claude-sonnet-5-5", "claude-haiku-5-5"],
+  "repeats": 5,
+  "extensionRepeats": 5,
+  "armOrderSeed": "1189",
+  "reruns": 2
+}

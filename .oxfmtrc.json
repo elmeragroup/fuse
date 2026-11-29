@@ -43,6 +43,8 @@
     ".turbo",
     "**/.next/**",
     "apps/docs/src/generated/**",
+    // The skill evals' planted apps stay byte for byte as the review rounds of #1202 wrote them.
+    "tooling/skill-evals/fixtures/planted/**",
     "apps/docs/src/app/(docs)/components/*/api.json",
     "apps/docs/src/app/(docs)/components/*/*.api.json",
     "packages/fuse/src/components/chart/format/fixtures/**/*.json",

@@ -13,7 +13,7 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
 import { auditStream, classifyAgent, summarizeStream } from "./agent-stream.ts";
-import type { AgentRun, ForbiddenPath } from "./agent-stream.ts";
+import type { AgentRun, ForbiddenPath, UnfinishedStop } from "./agent-stream.ts";
 import { checkApp } from "./check-app.ts";
 import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
@@ -33,6 +33,8 @@ export type PassInputs = {
   readonly catalogFile: string;
   /** The skills folder the with-skill arm's server serves. */
   readonly skillsDirectory: string;
+  /** The trap tasks' rubrics, which the blind reading scores against. No agent reads them. */
+  readonly rubricsDirectory: string;
   /** Each skill's `SKILL.md` text by its `skill://` URI, which a read must return to count. */
   readonly skills: ReadonlyMap<string, string>;
 };
@@ -66,7 +68,13 @@ export type RunSettings = {
 };
 
 /** Which cell. */
-export type CellKey = { readonly task: Task; readonly arm: Arm; readonly repeat: number };
+export type CellKey = {
+  readonly task: Task;
+  readonly arm: Arm;
+  readonly repeat: number;
+  /** 0 for the first run, and 1 on for each rerun of a contaminated cell. */
+  readonly attempt: number;
+};
 
 /**
  * What a cell counts as. Each cell has exactly one, taken in this order: it did not start, its
@@ -82,6 +90,7 @@ export type CellOutcome =
   | {
       /** The agent ran but did not finish: a budget stop, a timeout or an error exit. */
       readonly _tag: "unfinished";
+      readonly stop: UnfinishedStop;
       readonly reason: string;
     }
   | {
@@ -112,6 +121,8 @@ export type CellResult = {
   readonly task: string;
   readonly arm: Arm;
   readonly repeat: number;
+  /** 0 for the first run, and 1 on for each rerun of a contaminated cell. */
+  readonly attempt: number;
   readonly outcome: CellOutcome;
   /**
    * What would set the cell apart: a with-skill agent that did not receive the skill before its
@@ -127,6 +138,11 @@ export type CellResult = {
   readonly fuseVersion: string | undefined;
   /** What the agent did, or `undefined` when the run skipped it or the cell stopped first. */
   readonly agent: AgentRecord | undefined;
+  /**
+   * Whether the checks ran. Checks that could not run leave the cell unscored:
+   * it says nothing of the app, and `--rescore` scores the kept app later.
+   */
+  readonly scoring: { readonly _tag: "scored" } | { readonly _tag: "unscored"; readonly reason: string };
   readonly checks: readonly CheckResult[];
 };
 
@@ -175,9 +191,13 @@ export const TEMPORARY_PREFIX = "fuse-skill-eval-";
 export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, key: CellKey) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { task, arm, repeat } = key;
-  yield* Effect.annotateCurrentSpan({ task: task.id, arm, repeat });
-  const recordDirectory = path.join(settings.outDirectory, task.id, `${arm}-${String(repeat)}`);
+  const { task, arm, repeat, attempt } = key;
+  yield* Effect.annotateCurrentSpan({ task: task.id, arm, repeat, attempt });
+  const recordDirectory = path.join(
+    settings.outDirectory,
+    task.id,
+    `${arm}-${String(repeat)}${attempt === 0 ? "" : `-rerun-${String(attempt)}`}`
+  );
   const prompt = promptFor(task, arm);
   const unstartable = (step: string) => (cause: { readonly message: string }) =>
     new CellUnstartable({ message: `${step}: ${cause.message}` });
@@ -192,26 +212,13 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         .pipe(Effect.mapError(unstartable("make the cell's folder")));
       const rootReal = yield* fs.realPath(root).pipe(Effect.mapError(unstartable("make the cell's folder")));
       const appDirectory = path.join(root, "app");
-      const attempt = Effect.gen(function* () {
+      const work = Effect.gen(function* () {
         const fixture = settings.fixtures.get(task.fixture);
         if (fixture === undefined)
           return yield* new CellUnstartable({ message: `no frozen ${task.fixture}` });
-        yield* fs
-          .copy(fixture.directory, appDirectory)
-          .pipe(Effect.mapError(unstartable("copy the fixture")));
-        yield* fs
-          .copyFile(fixture.lockfile, path.join(appDirectory, "pnpm-lock.yaml"))
-          .pipe(Effect.mapError(unstartable("copy the lockfile")));
-        const install = yield* runCommand({
-          executable: "pnpm",
-          args: ["install", "--frozen-lockfile"],
-          cwd: appDirectory,
-          env: settings.environment,
-          timeout: INSTALL_TIMEOUT,
-        }).pipe(Effect.mapError(unstartable("pnpm install")));
-        if (!succeeded(install)) {
-          return yield* new CellUnstartable({ message: `pnpm install failed:\n${outputTail(install, 20)}` });
-        }
+        yield* installFixture(fixture, appDirectory, settings.environment).pipe(
+          Effect.mapError((cause) => new CellUnstartable({ message: cause.message }))
+        );
 
         // The baseline's server reads an empty skills folder, so it lists no skill and its
         // instructions name none.
@@ -307,13 +314,14 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
         return { server: listing, agent };
       });
 
-      const outcome = yield* attempt.pipe(Effect.result);
+      const outcome = yield* work.pipe(Effect.result);
       if (outcome._tag === "Failure") {
         if (outcome.failure._tag === "CellRecordFailed") return yield* outcome.failure;
         return {
           task: task.id,
           arm,
           repeat,
+          attempt,
           outcome: { _tag: "not-started", reason: outcome.failure.message },
           setApartReasons: [],
           appDirectory: path.join(recordDirectory, "app"),
@@ -321,6 +329,7 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
           server: undefined,
           fuseVersion: undefined,
           agent: undefined,
+          scoring: { _tag: "unscored", reason: "the cell did not start" },
           checks: [],
         } satisfies CellResult;
       }
@@ -343,16 +352,24 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
           ? { _tag: setApartReasons.length === 0 ? "counted" : "set-apart" }
           : verdict._tag === "not-started"
             ? { _tag: "not-started", reason: verdict.reason }
-            : { _tag: "unfinished", reason: verdict.reason };
+            : { _tag: "unfinished", stop: verdict.stop, reason: verdict.reason };
       const checked =
         cellOutcome._tag === "not-started"
-          ? { fuseVersion: undefined, checks: [] }
-          : yield* checkApp(appDirectory, task, settings.environment);
+          ? {
+              fuseVersion: undefined,
+              scoring: { _tag: "unscored", reason: "the cell did not start" } as const,
+              checks: [],
+            }
+          : {
+              ...(yield* checkApp(appDirectory, task, settings.environment)),
+              scoring: { _tag: "scored" } as const,
+            };
       yield* copyApp(appDirectory, path.join(recordDirectory, "app")).pipe(Effect.mapError(recordFailed));
       return {
         task: task.id,
         arm,
         repeat,
+        attempt,
         outcome: cellOutcome,
         setApartReasons,
         appDirectory: path.join(recordDirectory, "app"),
@@ -368,6 +385,45 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
     Effect.mapError(recordFailed)
   );
   return result;
+});
+
+/** A frozen fixture did not install as a cell installs it. */
+export class FixtureUninstallable extends Schema.TaggedError<FixtureUninstallable>()("FixtureUninstallable", {
+  message: Schema.String,
+}) {}
+
+/**
+ * Installs a frozen fixture as every cell does before its agent starts: a copy of the fixture with
+ * the pass's lockfile, installed with `--frozen-lockfile`. The pass runs it once per fixture before
+ * its first cell, so a refusal stops the pass before anything is spent.
+ *
+ * @param fixture - The frozen fixture.
+ * @param appDirectory - The folder to install into, which must not exist.
+ * @param env - The environment the install starts with.
+ * @returns Nothing, or `FixtureUninstallable` with pnpm's output.
+ */
+export const installFixture = Effect.fn("cell.installFixture")(function* (
+  fixture: FrozenFixture,
+  appDirectory: string,
+  env: Environment
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (step: string) => (cause: { readonly message: string }) =>
+    new FixtureUninstallable({ message: `${step}: ${cause.message}` });
+  yield* fs.copy(fixture.directory, appDirectory).pipe(Effect.mapError(failed("copy the fixture")));
+  yield* fs
+    .copyFile(fixture.lockfile, path.join(appDirectory, "pnpm-lock.yaml"))
+    .pipe(Effect.mapError(failed("copy the lockfile")));
+  const install = yield* runCommand({
+    executable: "pnpm",
+    args: ["install", "--frozen-lockfile"],
+    cwd: appDirectory,
+    env,
+    timeout: INSTALL_TIMEOUT,
+  }).pipe(Effect.mapError(failed("pnpm install")));
+  if (!succeeded(install))
+    return yield* new FixtureUninstallable({ message: `pnpm install failed:\n${outputTail(install, 20)}` });
 });
 
 /** Copies an app into the run's folder, without its installed packages. */

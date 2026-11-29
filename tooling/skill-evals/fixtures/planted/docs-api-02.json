@@ -1,0 +1,7 @@
+{
+  "task": "trap-build-ui-docs-api",
+  "expect": "fail",
+  "source": "the first review round",
+  "defect": "Pressing the channel that is on leaves no channel on, and the confirmation stays open after its action has finished.",
+  "breaks": null
+}
