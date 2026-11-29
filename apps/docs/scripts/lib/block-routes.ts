@@ -130,6 +130,14 @@ function stringField(config: ParsedFile, page: ObjectExpression, key: "route" | 
       "a page spreads another object, so its route and label cannot be read"
     );
   }
+  // A computed key can name `route` or `label` too, and a later one overrides an earlier literal.
+  const computed = page.properties.find((property) => property.type === "Property" && property.computed);
+  if (computed !== undefined) {
+    throw new BlockRouteProblem(
+      config.at(computed.start),
+      "a page has a computed key, so its route and label cannot be read"
+    );
+  }
   const named = page.properties.filter(
     (property) =>
       property.type === "Property" &&
@@ -178,21 +186,54 @@ function renderedComponent(
       blockImports.set(specifier.local.name, { component: imported, module: path.basename(resolved) });
     }
   }
+  const reexported = routeFile.program.body.find(
+    (statement) =>
+      statement.type === "ExportNamedDeclaration" &&
+      statement.specifiers.some(
+        (specifier) =>
+          (specifier.exported.type === "Identifier" ? specifier.exported.name : specifier.exported.value) ===
+          "default"
+      )
+  );
+  if (reexported !== undefined) {
+    throw new BlockRouteProblem(
+      routeFile.at(reexported.start),
+      "exports another binding as its default, where a function that renders the page is expected"
+    );
+  }
   const exported = routeFile.program.body.find((statement) => statement.type === "ExportDefaultDeclaration");
   if (exported === undefined) {
     throw new BlockRouteProblem(repoPath, "has no default export, so it renders no page");
   }
+  // Every name the file imports. A component the default export renders under a local name, such
+  // as an alias declared inside it, could be a second block page the reader would not see.
+  const imported = new Set(
+    routeFile.program.body.flatMap((statement) =>
+      statement.type === "ImportDeclaration"
+        ? statement.specifiers.map((specifier) => specifier.local.name)
+        : []
+    )
+  );
   const rendered = new Set<string>();
+  const local: Array<{ readonly name: string; readonly start: number }> = [];
   new Visitor({
     JSXOpeningElement(element) {
       if (element.start < exported.start || element.end > exported.end) return;
-      if (element.name.type === "JSXIdentifier" && blockImports.has(element.name.name)) {
-        rendered.add(element.name.name);
-      }
+      if (element.name.type !== "JSXIdentifier") return;
+      const { name } = element.name;
+      if (blockImports.has(name)) rendered.add(name);
+      else if (/^[A-Z]/u.test(name) && !imported.has(name)) local.push({ name, start: element.start });
     },
   }).visit(routeFile.program);
-  const [local] = rendered;
-  const binding = local === undefined ? undefined : blockImports.get(local);
+  const [unread] = local;
+  if (unread !== undefined) {
+    throw new BlockRouteProblem(
+      routeFile.at(unread.start),
+      `the default export renders <${unread.name}>, which the file does not import, so the page it stands for cannot be read`
+    );
+  }
+  const [only] = rendered;
+  const binding = only === undefined ? undefined : blockImports.get(only);
   if (binding === undefined || rendered.size !== 1) {
     throw new BlockRouteProblem(
       routeFile.at(exported.start),
@@ -231,10 +272,23 @@ export function readBlockRoutes(
     if (pages.length === 0) {
       throw new BlockRouteProblem(configPath, `${PAGE_LIST} lists no pages`);
     }
+    const seen = new Set<string>();
     return Result.succeed(
       pages.map((page) => {
         const route = stringField(config, page, "route");
         const label = stringField(config, page, "label");
+        // The page file's path is built from the route, so a route is the home page's empty
+        // string or a path that starts with a slash and has no empty segment, and no two pages share one.
+        if (route !== "" && !/^(?:\/[^/\s]+)+$/u.test(route)) {
+          throw new BlockRouteProblem(
+            config.at(page.start),
+            `names the route "${route}", where "" for the home page or a path such as "/settings" is expected`
+          );
+        }
+        if (seen.has(route)) {
+          throw new BlockRouteProblem(config.at(page.start), `names the route "${route}" a second time`);
+        }
+        seen.add(route);
         const absolute = path.join(sources.preview.absolute, route, "page.tsx");
         const repoPath = `${sources.preview.repoPath}${route}/page.tsx`;
         if (!existsSync(absolute)) {

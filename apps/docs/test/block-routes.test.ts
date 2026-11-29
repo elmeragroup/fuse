@@ -133,6 +133,74 @@ import { SettingsPage as Screen } from "../../demos/settings-page";`,
     expect(readBlockRoutes(sources)).toEqual(Result.succeed([SETTINGS_ROW]));
   });
 
+  it("fails on a computed key, which could set a page's route after its literal", () => {
+    const sources = blockWith(
+      `const FIELDS = { route: "route" } as const;
+const PAGE_DEFINITIONS = [
+  { route: "/settings", label: "Settings", [FIELDS.route]: "/account" },
+];
+`,
+      PREVIEW_FILES
+    );
+
+    expect(failureOf(readBlockRoutes(sources))).toBe(
+      "blocks/example/demos/app-config.ts:3: a page has a computed key, so its route and label cannot be read"
+    );
+  });
+
+  it("fails on a route with no leading slash, and on a route named twice", () => {
+    const unslashed = blockWith(
+      `const PAGE_DEFINITIONS = [{ route: "settings", label: "Settings" }];\n`,
+      PREVIEW_FILES
+    );
+    expect(failureOf(readBlockRoutes(unslashed))).toBe(
+      'blocks/example/demos/app-config.ts:1: names the route "settings", where "" for the home page or a path such as "/settings" is expected'
+    );
+
+    const twice = blockWith(
+      `const PAGE_DEFINITIONS = [
+  { route: "/settings", label: "Settings" },
+  { route: "/settings", label: "Account" },
+];
+`,
+      PREVIEW_FILES
+    );
+    expect(failureOf(readBlockRoutes(twice))).toBe(
+      'blocks/example/demos/app-config.ts:3: names the route "/settings" a second time'
+    );
+  });
+
+  it("fails on a second page rendered under a local name, and on a default that is a re-export", () => {
+    const aliased = blockWith(`const PAGE_DEFINITIONS = [{ route: "/settings", label: "Settings" }];\n`, {
+      settings: `import { OverviewPage } from "../../demos/overview-page";
+import { SettingsPage } from "../../demos/settings-page";
+
+export default function Page() {
+  const Screen = OverviewPage;
+  return (
+    <>
+      <Screen />
+      <SettingsPage />
+    </>
+  );
+}
+`,
+    });
+    expect(failureOf(readBlockRoutes(aliased))).toBe(
+      "blocks/example/preview/settings/page.tsx:8: the default export renders <Screen>, which the file does not import, so the page it stands for cannot be read"
+    );
+
+    const reexported = blockWith(`const PAGE_DEFINITIONS = [{ route: "/settings", label: "Settings" }];\n`, {
+      settings: `import { SettingsPage } from "../../demos/settings-page";
+
+export { SettingsPage as default };
+`,
+    });
+    expect(failureOf(readBlockRoutes(reexported))).toBe(
+      "blocks/example/preview/settings/page.tsx:3: exports another binding as its default, where a function that renders the page is expected"
+    );
+  });
+
   it("fails with its location on a page whose shape it does not know", () => {
     const sources = blockWith(
       `const SHARED = { group: "Portfolio" };
