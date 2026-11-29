@@ -73,8 +73,8 @@ An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchor
 `{/* prettier-ignore */}` line, write every link inline rather than as a reference, and print
 library data and every table only through a data element. A data element, and any other styled
 or computed content a page renders, lives in `src/components/page-data.tsx`, or in a module of its
-own in `src/components` when it is a client component, so a page loads only the client code it
-renders. `scripts/lib/prose-page.ts` splits the page into its markdown twin
+own in `src/components` when it is or renders a client component, so a page loads only the client
+code it renders. `scripts/lib/prose-page.ts` splits the page into its markdown twin
 and fails on whatever it cannot print.
 An MDX file imports each component it renders, by name or as a default, from its own folder,
 `src/components` or a package entry of `@elmeragroup/fuse`, unless `mdx-components.tsx` registers
