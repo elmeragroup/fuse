@@ -48,10 +48,10 @@ bundled file beside `catalog.json` and `skills/`, so it reads nothing else at ru
 
 ## Shipped skills
 
-The MCP server serves each folder of `apps/mcp/skills/` as `skill://<folder>/SKILL.md`. It ships none,
-and `.gitkeep` keeps the empty folder in git. Add a skill only after the
-[skill evals](tooling/skill-evals/README.md) show that it passes the keep rule of #1189 against the
-docs alone. Write it under the `writing-for-agents` skill and the `unslop` rules, for a reader whose
+The MCP server serves `apps/mcp/skills/<name>/SKILL.md` as `skill://<name>/SKILL.md`. It ships none,
+and `.gitkeep` keeps the empty folder in git. To add a skill, write the candidate at that path, run
+the [skill evals](tooling/skill-evals/README.md) on it against the docs alone, and ship it only when
+it passes the keep rule of #1189. Write it under the `writing-for-agents` skill and the `unslop` rules, for a reader whose
 only tools are `search_docs` and `read_doc`. A skill holds the ordered steps and the rules the docs
 cannot teach. For a fact the docs own, it names the `read_doc` href with its section, such as
 `/quick-start#install`, or `/components/<name>#usage` for every component page; `test:catalog`

@@ -273,7 +273,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     );
     if (missing.length > 0) {
       return yield* unstartable(
-        `The with-skill arm needs ${missing.map((skill) => `skills/${skill}/SKILL.md`).join(", ")}, which the server's skills folder lacks.`
+        `The with-skill arm needs ${missing.map((skill) => `apps/mcp/skills/${skill}/SKILL.md`).join(", ")}, which this checkout lacks. Restore each file, or run only tasks whose skills are present.`
       );
     }
   }

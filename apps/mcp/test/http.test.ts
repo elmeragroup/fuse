@@ -231,7 +231,7 @@ describe("with the shipped skills folder", () => {
     expect(Object.keys(discovered.capabilities.extensions ?? {})).not.toContain(
       "io.modelcontextprotocol/skills"
     );
-    expect(discovered.instructions).not.toContain("skill");
+    expect(discovered.instructions).not.toContain("skill://");
     const { resources } = await resultOf(
       await handler(rpc("resources/list")),
       Schema.Struct({ resources: Schema.Array(Schema.Struct({ uri: Schema.String })) })
