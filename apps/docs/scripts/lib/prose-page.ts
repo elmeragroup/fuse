@@ -276,7 +276,10 @@ function readSectionElement(
   if (node.children.length > 0)
     reader.fail(node, `wraps content in <${node.name ?? ""}>, which prints its own`);
   if (node.attributes.length > 0) {
-    reader.fail(node, `gives <${node.name ?? ""}> an attribute, which a section element takes none of`);
+    reader.fail(
+      node,
+      `gives <${node.name ?? ""}> an attribute; remove it, since a section element takes none`
+    );
   }
   const sections = print();
   if (sections[0]?.depth !== 2) {

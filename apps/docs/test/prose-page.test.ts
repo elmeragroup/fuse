@@ -197,7 +197,7 @@ describe("prose page sections", () => {
     {
       rule: "an attribute on a section element, which its printer ignores",
       body: '<WidgetFiles title="Example" />',
-      problem: "line 2 gives <WidgetFiles> an attribute, which a section element takes none of",
+      problem: "line 2 gives <WidgetFiles> an attribute; remove it, since a section element takes none",
     },
     {
       rule: "a section element whose first section is third-level, which the section before would take in",

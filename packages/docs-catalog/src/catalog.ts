@@ -22,9 +22,8 @@ const Section = Schema.Struct({
   /** This heading and the text up to the next section. A depth-2 section's children follow it. */
   markdown: Schema.String,
   /**
-   * `false` for a section that `read_doc` returns and `search_docs` does not rank, such as one
-   * file of a block's source. Example source documents no component, so a query that names a
-   * component or a need leads with the component's page. Absent on every other section.
+   * `false` for a section that `read_doc` returns and `search_docs` skips, such as one file of a
+   * block's source. Absent on every other section.
    */
   searched: Schema.optionalKey(Schema.Literal(false)),
 });
