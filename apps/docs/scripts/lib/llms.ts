@@ -34,7 +34,7 @@ export function renderLlmsTxt(
   components: readonly DocsComponent[],
   markdownPages: ReadonlySet<string>
 ): string {
-  const authoredRow = (page: StaticPage): string =>
+  const authoredRow = (page: Pick<StaticPage, "href" | "label" | "description">): string =>
     markdownPages.has(page.href) ? `${pageRow(page)} Markdown: ${page.href}.md` : pageRow(page);
   const lines: string[] = [
     "# Fuse",
@@ -44,7 +44,7 @@ export function renderLlmsTxt(
     "> its generated API reference and the verbatim source of every demo. Each other page whose row",
     "> names a Markdown link has a twin too.",
     "",
-    ...section("Overview", [pageRow(HOME_PAGE), ...staticPagesIn("overview").map(authoredRow)]),
+    ...section("Overview", [authoredRow(HOME_PAGE), ...staticPagesIn("overview").map(authoredRow)]),
     ...section("Handbook", staticPagesIn("handbook").map(authoredRow)),
     ...section(
       "Studio",

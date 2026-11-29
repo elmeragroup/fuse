@@ -182,9 +182,21 @@ export function componentPropAnchors(component: DocsComponent): ReadonlySet<stri
 }
 
 /**
+ * A source file as a fenced block in `language`. The fence is one backtick longer than the longest
+ * backtick run in the source, and at least three, so no line of the source can close it.
+ *
+ * @param source - The file's text.
+ * @param language - The fence's language, such as `tsx`.
+ * @returns The block's lines.
+ */
+export function fencedSource(source: string, language: string): string[] {
+  const longest = Math.max(0, ...(source.match(/`+/gu) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return [`${fence}${language}`, source, fence];
+}
+
+/**
  * One demo as a markdown section at the page's heading level: its title, file and whole source.
- * The source's fence is one backtick longer than the longest backtick run in it, and at least
- * three, so no line of the source can close it.
  *
  * @param demo - The demo's title, repo-relative file and source.
  * @param depth - The level of the demo's heading on the page.
@@ -194,16 +206,12 @@ export function renderDemo(
   demo: Pick<DocsComponent["demos"][number], "title" | "sourcePath" | "source">,
   depth: number
 ): string[] {
-  const longest = Math.max(0, ...(demo.source.match(/`+/gu) ?? []).map((run) => run.length));
-  const fence = "`".repeat(Math.max(3, longest + 1));
   return [
     `${"#".repeat(depth)} ${demo.title}`,
     "",
     `Source: \`${demo.sourcePath}\``,
     "",
-    `${fence}tsx`,
-    demo.source,
-    fence,
+    ...fencedSource(demo.source, "tsx"),
   ];
 }
 

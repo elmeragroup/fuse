@@ -1,0 +1,103 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { AppShellPreview } from "../../../../components/page-data";
+
+export const metadata = pageMetadata("/blocks/app-shell");
+
+<DocsPage href="/blocks/app-shell">
+
+The back office of a Nordic power retailer, built from Fuse parts and nothing else. It has four
+pages, each at its own address: an overview of the portfolio, the metering points, the month's
+invoices and the settings. Every number in it is power data, seeded so it reads the same on every
+visit, on Oslo's clock. Try the sidebar, press ⌘K or Ctrl+K inside the preview, filter the table
+and open an invoice.
+
+<AppShellPreview />
+
+<h2 id="what-it-shows">What it shows</h2>
+
+- **The shell.** A Sidebar that groups the pages and collapses to icons on desktop and turns into a
+  Sheet on a phone, a header with a breadcrumb, a command menu that goes to every page and runs the
+  app's actions, and a user menu. A skip link leads past both to the page.
+- **Overview.** Four key figures with Sparklines, the month's consumption against last year,
+  today's spot price by the quarter-hour against its 30-day average, a year of consumption against
+  solar production, and the latest activity. Each chart plays its entrance the first time it comes
+  into view and carries its data as a table.
+- **Metering points.** A DataTable of 480 points with a search, a DataTableFilter bar, sorting,
+  pages, a Sparkline per row and a bulk action on the selected rows.
+- **Invoices.** February's invoices by status, with a Sheet for each one's lines and VAT.
+- **Settings.** A native form whose controls Fuse's Field wires to their labels, descriptions and
+  errors. Save parses the whole draft: a field that does not parse shows why, and a draft that
+  parses saves in one step, with a toast.
+
+<h2 id="parts">The parts it uses</h2>
+
+[Sidebar](/components/sidebar), [Breadcrumb](/components/breadcrumb),
+[Command](/components/command), [DropdownMenu](/components/dropdown-menu),
+[Avatar](/components/avatar), [Card](/components/card), [Frame](/components/frame),
+[BarChart](/components/bar-chart), [LineChart](/components/line-chart), [Chart](/components/chart),
+[Sparkline](/components/sparkline), [TimelineList](/components/timeline-list),
+[DataTable](/components/data-table), [DataTableFilter](/components/data-table-filter),
+[Badge](/components/badge), [Sheet](/components/sheet),
+[DescriptionList](/components/description-list), [Table](/components/table),
+[ToggleGroup](/components/toggle-group), [Field](/components/field),
+[TextField](/components/text-field), [SelectField](/components/select-field),
+[RadioGroup](/components/radio-group), [Switch](/components/switch), [Toast](/components/toast).
+
+<h2 id="copy-it">Copy it into your app</h2>
+
+The block imports React, Next's `Link` and router hooks, TanStack Table and Fuse's public entries,
+and nothing else. Start from the [quick start](/quick-start), which installs Fuse. TanStack Table
+is an optional peer of Fuse, so install it beside Fuse for the Metering points and Invoices tables:
+
+{/* prettier-ignore */}
+```sh
+pnpm add @tanstack/react-table@^9.2
+```
+
+Import the charts' stylesheet beside the quick start's styles: the charts draw their layout,
+colours and screen-reader text from it.
+
+{/* prettier-ignore */}
+```css
+/* app/globals.css: the quick start's Fuse setup, and the charts' own stylesheet */
+@import "tailwindcss";
+@import "@elmeragroup/fuse/css";
+@import "@elmeragroup/fuse/themes.css";
+@import "@elmeragroup/fuse/chart.css";
+@source "../node_modules/@elmeragroup/fuse";
+```
+
+The root layout keeps the quick start's document and theme setup: the `<html>` attributes with a
+`lang` that matches `APP_LOCALE` in `app-config.ts`, `ColorSchemeScript` and `ThemeProvider`.
+`AppShell` owns the locale provider, the skip link and the main landmark, so the root layout renders
+its children inside `ThemeProvider` and leaves out the scaffold's `LocaleProvider`, skip link,
+`<header>`, `<nav>`, `<main>` and `<footer>`.
+
+Copy the files in the Code view into a folder of your app, such as `app/(app)/_block`, and set
+`APP_BASE` in `app-config.ts` to where the app lives, or to `""` when it is the whole site. Then
+mount the shell in the layout that wraps the pages, and give each page a route:
+
+{/* prettier-ignore */}
+```tsx
+// app/(app)/layout.tsx
+import { AppShell } from "./_block/app-shell";
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return <AppShell>{children}</AppShell>;
+}
+```
+
+{/* prettier-ignore */}
+```tsx
+// app/(app)/metering-points/page.tsx
+import { MeteringPointsPage } from "../_block/metering-points-page";
+
+export default function Page() {
+  return <MeteringPointsPage />;
+}
+```
+
+Replace `power-data.ts` with your API. The pages read nothing else, and its types say what each one
+needs.
+
+</DocsPage>

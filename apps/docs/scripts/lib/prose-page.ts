@@ -12,7 +12,9 @@
  * reader takes the same id from the same element. Each section copies its stretch of the page's
  * text as written, indentation and blank lines included, and edits only the MDX in it. A heading
  * element becomes a markdown heading, a `<Demo>` becomes its heading and its demo's source, and a
- * library-data element becomes the markdown `page-data-markdown.ts` prints for it. An MDX comment
+ * library-data element becomes the markdown `page-data-markdown.ts` prints for it. A section element,
+ * such as a block's files, prints sections of its own in its place, and only an anchored heading or
+ * a `<Demo>` may follow it, so no prose lands in its last section. An MDX comment
  * goes, or becomes a markdown comment where the blocks around it would otherwise join. Any other
  * element or `{expression}` fails the page, so the endpoint never drops what the page renders. So
  * does a reference-style link, because a section read alone would lose a definition that another
@@ -96,6 +98,11 @@ export type ProsePageInput = {
   readonly readDemo: (location: ProseDemoLocation) => ProseDemo | null;
   /** The markdown of each library-data element the page may render, by element name. */
   readonly dataElements: ReadonlyMap<string, () => string>;
+  /**
+   * The sections each section element prints in its place, by element name. The first of them is
+   * a second-level section, so the sections before the element do not take them in.
+   */
+  readonly sectionElements: ReadonlyMap<string, () => readonly CatalogSection[]>;
 };
 
 /** The parser options `@next/mdx` compiles a page with: MDX, and GitHub's extensions from `remark-gfm`. */
@@ -154,6 +161,11 @@ type OpenSection = {
   end: number;
   readonly parts: Part[];
 };
+
+/** A section of the page: one read from the page's text, or one a section element printed. */
+type PageSection =
+  | { readonly _tag: "Read"; readonly section: OpenSection }
+  | { readonly _tag: "Printed"; readonly section: CatalogSection };
 
 /** How the markdown prints an MDX comment: gone, or as a markdown comment that keeps two blocks apart. */
 type CommentPrint = "remove" | "separate";
@@ -216,25 +228,64 @@ function readSections(reader: Reader): readonly CatalogSection[] {
     end: 0,
     parts: [],
   };
-  const sections = [current];
+  const sections: PageSection[] = [{ _tag: "Read", section: current }];
+  // The section element whose sections the page last printed, until a heading or demo follows it.
+  let printedBy: MdxJsxFlowElement | null = null;
   for (const node of pageElement(reader).children) {
+    const printed = readSectionElement(reader, node);
+    if (printed !== null) {
+      sections.push(...printed.sections.map((section) => ({ _tag: "Printed", section }) as const));
+      printedBy = printed.element;
+      continue;
+    }
     const opened = isElement(node, "Demo") ? readDemoSection(reader, node) : readHeading(reader, node);
     if (opened !== null) {
       if (opened.depth === 3 && sections.length === 1) fail(node, "opens an <h3> before any <h2>");
-      sections.push(opened);
+      sections.push({ _tag: "Read", section: opened });
       current = opened;
+      printedBy = null;
       continue;
+    }
+    if (printedBy !== null) {
+      fail(node, `follows <${printedBy.name ?? ""}>, which only an anchored heading or a <Demo> may follow`);
     }
     current.anchor ??= node;
     current.start ??= lineStart(input.source, offset(node, "start"));
     current.end = offset(node, "end");
     current.parts.push(isComment(node) ? { _tag: "Comment", node } : readBlock(reader, node));
   }
-  return sections.map((section) => ({
-    id: section.id,
-    depth: section.depth,
-    markdown: printSection(reader, section),
-  }));
+  return sections.map((entry) =>
+    entry._tag === "Printed"
+      ? entry.section
+      : { id: entry.section.id, depth: entry.section.depth, markdown: printSection(reader, entry.section) }
+  );
+}
+
+/**
+ * A section element and the sections it prints, or `null` when the node is not one. The element
+ * holds no children and no attributes, because its printer reads neither, and its sections open at
+ * the second level.
+ */
+function readSectionElement(
+  reader: Reader,
+  node: RootContent
+): { readonly element: MdxJsxFlowElement; readonly sections: readonly CatalogSection[] } | null {
+  if (node.type !== "mdxJsxFlowElement") return null;
+  const print = reader.input.sectionElements.get(node.name ?? "");
+  if (print === undefined) return null;
+  if (node.children.length > 0)
+    reader.fail(node, `wraps content in <${node.name ?? ""}>, which prints its own`);
+  if (node.attributes.length > 0) {
+    reader.fail(
+      node,
+      `gives <${node.name ?? ""}> an attribute; remove it, since a section element takes none`
+    );
+  }
+  const sections = print();
+  if (sections[0]?.depth !== 2) {
+    reader.fail(node, `renders <${node.name ?? ""} />, whose sections do not open at the second level`);
+  }
+  return { element: node, sections };
 }
 
 /**

@@ -24,8 +24,9 @@ const PHONE_FIRST_BELOW = 560;
 
 const blockPreview = tv({
   slots: {
-    // Out of the page's prose; the Tabs keep their own layout and gap.
-    root: "not-prose",
+    // Out of the page's prose; the Tabs keep their own layout and gap. A link to the preview's id
+    // stops below the sticky header, as a link to a heading does.
+    root: "not-prose scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)]",
     toolbar: "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
     controls: "flex items-center gap-2",
     // The window keeps one height in every viewport and both views, so nothing below it moves.
@@ -63,6 +64,8 @@ type BlockPreviewProps = {
   folder: string;
   /** The block's files, in tree order. */
   files: readonly BlockFile[];
+  /** The id of the preview, which the markdown twin's files section takes. */
+  id?: string;
 };
 
 /**
@@ -75,7 +78,7 @@ type BlockPreviewProps = {
  * block's own layout for it. The iframe takes the docs header's preview theme; the colour scheme
  * it reads from the docs' storage itself.
  */
-export function BlockPreview({ title, src, folder, files }: BlockPreviewProps): ReactElement {
+export function BlockPreview({ title, src, folder, files, id }: BlockPreviewProps): ReactElement {
   const { theme } = usePreviewTheme();
   const [view, setView] = useState<"preview" | "code">("preview");
   const [viewport, setViewport] = useState<BlockViewport>("desktop");
@@ -134,7 +137,7 @@ export function BlockPreview({ title, src, folder, files }: BlockPreviewProps): 
   const framed = fit !== undefined && fit.width * fit.scale < (size?.width ?? 0);
 
   return (
-    <div className={styles.root()}>
+    <div data-slot="block-preview" id={id} className={styles.root()}>
       <Tabs.Root
         value={view}
         onValueChange={(value: string) => {

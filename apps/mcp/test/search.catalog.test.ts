@@ -10,7 +10,7 @@ import { buildIndex, search } from "../src/search.ts";
 // Unit under test: the search ranking, on the catalog that `docs#generate` writes. Oracle:
 // hand-written expectations for queries that agents send, the build-ui skill's own examples among
 // them. A query that names a page and asks for its API lands on its API reference, a description
-// of a need finds the component for it before pages whose demo source holds the words, and an
+// of a need finds the component for it before pages whose demo or block source holds the words, and an
 // excerpt shows the identifier the query names. A need that two pages serve equally well accepts
 // either, so the pin fails only when neither ranks.
 
@@ -68,6 +68,8 @@ describe("search on the generated catalog", () => {
     { query: "isPending", pages: ["/components/button", "/components/confirm-button"], within: 1 },
     { query: "breaking change", pages: ["/releases"], within: 3 },
     { query: "language switcher", pages: ["/handbook/localization"], within: 3 },
+    { query: "app shell with a sidebar and a header", pages: ["/blocks/app-shell"], within: 1 },
+    { query: "user menu", pages: ["/components/dropdown-menu"], within: 1 },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
     const rank = rankOf(query, pages);
     expect(rank).toBeGreaterThanOrEqual(0);
