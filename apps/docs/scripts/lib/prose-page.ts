@@ -272,7 +272,9 @@ function readSections(reader: Reader): readonly CatalogSection[] {
     }
     const opened = isElement(node, "Demo") ? readDemoSection(reader, node) : readHeading(reader, node);
     if (opened !== null) {
-      if (opened.depth === 3 && sections.length === 1) fail(node, "opens an <h3> before any <h2>");
+      if (opened.depth === 3 && sections.length === 1 && current.following.length === 0) {
+        fail(node, "opens an <h3> before any <h2>");
+      }
       sections.push(opened);
       current = opened;
       openedBy = null;
