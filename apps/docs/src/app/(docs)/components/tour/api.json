@@ -139,7 +139,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Defines a string value that labels the current element. The beacon's accessible name. Defaults to the locale dictionary's \"Show tip\".",
+          "description": "The beacon's accessible name. Defaults to the locale dictionary's \"Show tip\".",
           "required": false
         },
         {

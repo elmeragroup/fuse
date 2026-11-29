@@ -175,7 +175,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Defines a string value that labels the current element. The trigger's accessible name. Unset, it is the locale dictionary's `sidebar.toggle`.",
+          "description": "The trigger's accessible name. Unset, it is the locale dictionary's `sidebar.toggle`.",
           "required": false
         },
         {

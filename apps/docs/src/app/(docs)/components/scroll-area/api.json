@@ -18,7 +18,7 @@
           "type": "string | ((state: ScrollAreaRootState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state. Extra classes, merged after the area's own. Give the area a height, such as `h-72`, or a max height, such as `max-h-72`. Under a max height, short content keeps the area at its content height, and longer content scrolls once it reaches the cap.",
+          "description": "Extra classes, merged after the area's own. Give the area a height, such as `h-72`, or a max height, such as `max-h-72`. Under a max height, short content keeps the area at its content height, and longer content scrolls once it reaches the cap.",
           "required": false
         },
         {
@@ -108,7 +108,7 @@
           "type": "string | ((state: ScrollAreaViewportState) => string | undefined) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "CSS class applied to the element, or a function that returns a class based on the component's state. Extra classes, merged after the viewport's own. Size the viewport to the root. Under a root with a definite height, use `size-full`. Under a root capped by `max-height`, `size-full` leaves the viewport at its content's height, so the root clips the content and Tab skips the viewport. Make that root a flex column and give the viewport `min-h-0 flex-1`, as `ScrollArea.Root` does.",
+          "description": "Extra classes, merged after the viewport's own. Size the viewport to the root. Under a root with a definite height, use `size-full`. Under a root capped by `max-height`, `size-full` leaves the viewport at its content's height, so the root clips the content and Tab skips the viewport. Make that root a flex column and give the viewport `min-h-0 flex-1`, as `ScrollArea.Root` does.",
           "required": false
         },
         {

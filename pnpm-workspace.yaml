@@ -11,7 +11,7 @@ catalog:
   # supports oxlint 1.91 to 1.94 and exactly the catalog's tsrs; 0.73 drops that tsrs.
   "@effect/tsgo": 0.70.0
   "@effect/vitest": 4.1.4
-  "@elmeragroup/internal": 0.2.0-canary.23
+  "@elmeragroup/internal": 0.2.0-canary.24
   "@arethetypeswrong/core": 0.18.5
   # The axe pass of the docs route smoke test. 4.14.0 is past the minimum
   # release age, so it needs no exclude entry.
@@ -144,7 +144,7 @@ minimumReleaseAge: 4320
 
 minimumReleaseAgeExclude:
   # Canary line of the in-house tooling package; each bump names the exact version.
-  - "@elmeragroup/internal@0.2.0-canary.23"
+  - "@elmeragroup/internal@0.2.0-canary.24"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in

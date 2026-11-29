@@ -1285,7 +1285,7 @@
           "type": "string",
           "shortType": null,
           "defaultValue": null,
-          "description": "The id of the component. The id `Command.PageTrigger` pushes and the Root's stack holds. The page renders only while its id is on top.",
+          "description": "The id `Command.PageTrigger` pushes and the Root's stack holds. The page renders only while its id is on top.",
           "required": true
         },
         {
