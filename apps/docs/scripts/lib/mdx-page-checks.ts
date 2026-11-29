@@ -46,11 +46,11 @@ const SCRIPT_EXTENSION = /\.(?:[cm]?[jt]sx?)$/u;
 
 /**
  * Where a page's data elements and any other styled or computed content live, as the diagnostics
- * name it: `page-data.tsx` for a server element, and a module of its own for one that renders a
- * client component, so a page loads only the client code it renders.
+ * name it: `page-data.tsx` for a server element, and a module of its own for one that is a client
+ * component or renders one, so a page loads only the client code it renders.
  */
 const DATA_ELEMENT_HOME =
-  "src/components/page-data.tsx, or a module of its own in src/components for one that renders a client component";
+  "src/components/page-data.tsx, or a module of its own in src/components for one that is a client component or renders one";
 
 /** The host elements a page may write: the anchored headings, which carry nothing but an `id`. */
 const HOST_ELEMENTS: ReadonlySet<string> = new Set(["h2", "h3"]);

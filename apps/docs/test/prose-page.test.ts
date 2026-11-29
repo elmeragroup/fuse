@@ -201,6 +201,11 @@ describe("prose page sections", () => {
       problem: "line 4 follows <WidgetFiles>, which only an anchored heading or a <Demo> may follow",
     },
     {
+      rule: "a section element inside a demo, which would print none of its sections",
+      body: '<Demo section="handbook" slug="widgets" id="d" title="D" file="widget-demo.tsx">\n\n<WidgetFiles />\n\n</Demo>',
+      problem: "line 4 renders <WidgetFiles /> inside a <Demo>, which prints none of its sections",
+    },
+    {
       rule: "a section element that wraps content, which it would not print",
       body: "<WidgetFiles>\n\nInside.\n\n</WidgetFiles>",
       problem: "line 2 wraps content in <WidgetFiles>, which prints its own",
@@ -229,6 +234,27 @@ describe("prose page sections", () => {
     expect(Result.isFailure(result) ? result.failure.message : "no problem").toContain(
       `widgets/page.mdx: ${problem}`
     );
+  });
+});
+
+describe("a section element that opens sections", () => {
+  it("lets a third-level heading follow it at the top of a page, after the sections it opened", () => {
+    // Unit under test: proseSections. Oracle: the page below, whose element opens Files with one
+    // third-level section, so the heading after it is the next third-level section under Files.
+    const sections = Result.getOrThrow(
+      proseSections({
+        ...input,
+        source:
+          '<DocsPage href="/handbook/widgets">\n\n<WidgetFiles />\n\n<h3 id="after">After</h3>\n\nText.\n\n</DocsPage>\n',
+      })
+    );
+
+    expect(sections.map(({ id, depth }) => ({ id, depth }))).toEqual([
+      { id: "overview", depth: 2 },
+      { id: "files", depth: 2 },
+      { id: "widget-ts", depth: 3 },
+      { id: "after", depth: 3 },
+    ]);
   });
 });
 

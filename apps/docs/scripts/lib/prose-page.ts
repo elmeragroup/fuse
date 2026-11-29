@@ -441,6 +441,11 @@ function readDemoSection(reader: Reader, element: MdxJsxFlowElement): OpenSectio
   const declaration = readDemoDeclaration(attributes);
   if (Result.isFailure(declaration)) return fail(element, declaration.failure);
   const { slug, id, title, file } = declaration.success;
+  for (const child of element.children) {
+    if (child.type === "mdxJsxFlowElement" && input.sectionElements.has(child.name ?? "")) {
+      fail(child, `renders <${child.name ?? ""} /> inside a <Demo>, which prints none of its sections`);
+    }
+  }
   const section = attributes.get("section") ?? "";
   const routeSection = DOCS_ROUTE_SECTIONS.find((name) => name === section);
   if (routeSection === undefined || `/${section}/${slug}` !== input.page.href) {

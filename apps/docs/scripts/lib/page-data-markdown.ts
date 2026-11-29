@@ -1,7 +1,8 @@
 /**
  * The markdown of each library-data element a prose page renders, from `src/components/page-data.tsx`
- * or a client component's own module, keyed by the element's name. The page and this module read the same rows from
- * `src/lib/page-data.ts`, so a page's markdown endpoint lists what the page lists.
+ * or a client component's own module, keyed by the element's name. The page and this module read the
+ * same rows, from `src/lib/page-data.ts` or from the catalogs generation builds, so a page's markdown
+ * endpoint lists what the page lists.
  */
 
 import type { CatalogSection } from "@elmeragroup/docs-catalog";
