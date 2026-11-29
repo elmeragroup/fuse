@@ -101,7 +101,21 @@ describe("search on the generated catalog", () => {
     { query: "Chart.Area", href: "/components/chart#api-chart-area" },
     // The catalog names Chart's part section for this Area Chart part, which the generator resolves.
     { query: "AreaChart.Marker", href: "/components/chart#api-chart-marker" },
+    // Written in lower case, the name shares no term with its target, so only the catalog's mapping finds it.
+    { query: "areachart.tooltiptotal", href: "/components/chart#api-chart-tooltiptotal" },
   ])("lands the part $query on its API section", ({ query, href }) => {
+    expect(hrefs(query, 1)).toEqual([href]);
+  });
+
+  // A part's name can hold the words of a question. The part answers it when its own text takes up
+  // one of them: Chart.SlotLabel documents the label, and the useToastManager hook the manager.
+  // ActionBar.ButtonLabel has no props of its own, so the question about the label goes to
+  // ActionBar.Button, which says how to give one.
+  it.each([
+    { query: "Chart slot label props", href: "/components/chart#api-chart-slotlabel" },
+    { query: "use toast manager API", href: "/components/toast#api-toast-usetoastmanager" },
+    { query: "Action Bar button label prop", href: "/components/action-bar#api-actionbar-button" },
+  ])("lands the question $query on the part that answers it", ({ query, href }) => {
     expect(hrefs(query, 1)).toEqual([href]);
   });
 

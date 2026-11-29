@@ -455,14 +455,16 @@ function headsQuery(section: IndexedSection, wanted: readonly string[]): boolean
 
 /**
  * Whether a section's heading holds every one of the terms as {@link headsQuery} reads it, and,
- * on an API part, its prose holds them too. A part's heading is a name, whose words can hold the
- * terms without the part documenting them: `ActionBar.ButtonLabel` holds "button" and "label" and
- * says it has no props of its own, while `ActionBar.Button` explains how to give the label.
+ * on an API part, its prose holds at least one of them. A part's heading is a name, whose words
+ * can hold the terms without the part documenting them: `ActionBar.ButtonLabel` holds "button" and
+ * "label" and says it has no props of its own, while `ActionBar.Button` explains how to give the
+ * label. One term in the prose is enough: `Chart.SlotLabel` documents the label and need not
+ * repeat "slot".
  */
 function headsSection(section: IndexedSection, rest: readonly string[]): boolean {
   return (
     headsQuery(section, rest) &&
-    (section.partName === undefined || rest.every((term) => section.prose.counts.has(term)))
+    (section.partName === undefined || rest.some((term) => section.prose.counts.has(term)))
   );
 }
 
