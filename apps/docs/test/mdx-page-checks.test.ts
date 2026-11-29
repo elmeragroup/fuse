@@ -215,7 +215,7 @@ describe("mdxFileProblems", () => {
       [],
       ["See [the start][start].", "", "[start]: /quick-start", "", "A note.[^1]", "", "[^1]: The note."]
     );
-    const instead = "which a page may not hold; write prose, lists, tables, fences and inline links";
+    const instead = "which a page may not hold; write prose, lists, fences and inline links";
     expect(problems(source)).toEqual([
       `${LABEL}:7 [markdown] holds a markdown linkReference, ${instead}`,
       `${LABEL}:9 [markdown] holds a markdown definition, ${instead}`,

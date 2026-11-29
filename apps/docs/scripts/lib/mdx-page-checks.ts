@@ -270,7 +270,7 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
       if (!MARKDOWN_NODES.has(node.type)) {
         fail(
           "markdown",
-          `holds a markdown ${node.type}, which a page may not hold; write prose, lists, tables, fences and inline links`
+          `holds a markdown ${node.type}, which a page may not hold; write prose, lists, fences and inline links`
         );
       }
       break;
