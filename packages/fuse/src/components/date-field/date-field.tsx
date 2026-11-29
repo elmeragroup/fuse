@@ -134,7 +134,8 @@ export type DateFieldProps<T extends DateInputValue = Temporal.PlainDate> = {
    * `errorMessage` without `isInvalid` shows in place of every one of them once the field's own
    * validation fails, the incomplete and out-of-range messages included. To word only the empty
    * message, build the field from parts in place of `DateField`: a `Field.Root` with the `name`, a
-   * `Field.Label`, a `DateInput.Root` with `required`, and an empty `Field.Error` with no `match`.
+   * `Field.Label`, a `DateInput.Root` with `required` and `shouldForceLeadingZeros`, which
+   * `DateField` sets, and an empty `Field.Error` with no `match`.
    * Pass the `Field.Root` a `validate` that returns the message for the empty value `""` and `null`
    * otherwise, such as `validate={(value) => (value === "" ? "Enter the reading date." : null)}`.
    */
