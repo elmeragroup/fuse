@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { Catalog } from "@elmeragroup/docs-catalog";
 
+import { buildLibrary, readDocs } from "../src/read-doc.ts";
 import { buildIndex, search } from "../src/search.ts";
 
 // Unit under test: the search ranking, on the catalog that `docs#generate` writes. Oracle:
@@ -17,6 +18,7 @@ import { buildIndex, search } from "../src/search.ts";
 const catalogFile = join(import.meta.dirname, "..", "..", "docs", "src", "generated", "catalog.json");
 const catalog = Schema.decodeSync(Schema.fromJsonString(Catalog))(readFileSync(catalogFile, "utf8"));
 const index = buildIndex(catalog.documents);
+const library = buildLibrary(catalog.documents, catalog.index, new URL("https://fuse.invalid"));
 
 const hrefs = (query: string, limit = 8) => search(index, query, limit).hits.map((hit) => hit.href);
 
@@ -176,15 +178,18 @@ describe("search on the generated catalog", () => {
   );
 
   // The studio's color page leads this question by its title. It is an editor for a person in a
-  // browser, so the first hit an agent reads holds the answer, each theme's role colors, or links it.
-  it("answers a theme's role color with the palettes roles or a page that links them", () => {
+  // browser, so the text `read_doc` returns for the first hit must hold each theme's role colors or
+  // link them. The question leaves the identity open, and the two identities' values differ, so
+  // it needs both the neutral and the branded roles.
+  it("answers a theme's role color with text that holds or links the neutral and branded roles", () => {
     const [first] = hrefs("what is Fjordkraft primary color in dark", 1);
-    const sections = catalog.documents.find((document) => document.href === pageOf(first ?? ""))?.sections;
-    const text = sections?.map((section) => section.markdown).join("\n") ?? "";
-    expect(
-      first?.startsWith("/handbook/palettes#roles") === true ||
-        text.includes("](/handbook/palettes#roles-branded)")
-    ).toBe(true);
+    const text = readDocs(library, [first ?? ""])[0]?.text ?? "";
+    for (const [id, heading] of [
+      ["roles-neutral", "### Roles in every Neutral theme"],
+      ["roles-branded", "### Roles in every Branded theme"],
+    ] as const) {
+      expect(text.includes(`](/handbook/palettes#${id})`) || text.includes(heading), id).toBe(true);
+    }
   });
 
   it("answers applying a brand theme with the section on setting the document theme", () => {

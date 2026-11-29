@@ -55,7 +55,7 @@ const TWINS = new Map<string, StudioTwin>(
         {
           label: "Parts by role",
           href: "/handbook/tokens#density-parts",
-          holds: "which parts read each metric",
+          holds: "which parts belong to each density role",
         },
       ],
     },
@@ -70,7 +70,12 @@ const TWINS = new Map<string, StudioTwin>(
         {
           label: "Lengths and font weights",
           href: "/handbook/tokens#other-roles",
-          holds: "the radius of each theme",
+          holds: "the name and purpose of each radius role",
+        },
+        {
+          label: "Brand palettes in Theming",
+          href: "/handbook/theming#brand-palettes",
+          holds: "the corner set each identity picks, and how to override the radius",
         },
       ],
     },
@@ -90,7 +95,8 @@ const TWINS = new Map<string, StudioTwin>(
         {
           label: "Contrast",
           href: "/handbook/palettes#contrast",
-          holds: "the WCAG ratio of every graded pair",
+          holds:
+            "each pair's WCAG ratio per brand in the neutral identity, private segment and light scheme, and the pairs below AA in every other theme and scheme",
         },
         {
           label: "Color scheme",
@@ -126,7 +132,8 @@ const TWINS = new Map<string, StudioTwin>(
       ],
     },
     "/studio/screens": {
-      sendFor: "look at whole screens in a theme they pick",
+      sendFor:
+        "see one token edit on the base brand's branded and neutral screens side by side, such as a branded checkout beside a neutral settings dialog",
       sources: [
         { label: "Theme matrix", href: "/handbook/theme-matrix", holds: "the same parts in all 24 themes" },
         {
