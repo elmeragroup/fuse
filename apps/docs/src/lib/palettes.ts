@@ -164,6 +164,17 @@ export function formatRatio(ratio: number): string {
 /** The color schemes the scheme switch picks between, in its order. */
 export const PALETTE_SCHEMES = ["light", "dark"] as const satisfies readonly ResolvedColorScheme[];
 
+/**
+ * The fragment of an identity's roles in every theme: a section of the palettes page's markdown,
+ * and on the rendered page the identity's switch above the tables.
+ *
+ * @param identity - The identity whose roles the fragment names.
+ * @returns The fragment id, without the `#`.
+ */
+export function identityRolesId(identity: ThemeIdentity): string {
+  return `roles-${identity}`;
+}
+
 /** The theme coordinates the switches pick. Each column is one brand. */
 export type PaletteAxes = {
   readonly identity: ThemeIdentity;

@@ -522,7 +522,7 @@ describe("library-data tables", () => {
     };
     const legend = (identity: string) =>
       `A theme is named by its brand code and segment: \`fkas-private\` is the theme \`${identity}-fkas-private\`. The brand codes are \`fkas\` Fjordkraft and \`fkse\` Telinet. A cell lists each color and the themes that paint it. A color more than half the themes share comes last, as every other theme's.`;
-    const opening = "Neutral identity, Private segment and Light scheme";
+    const snapshot = "Neutral identity, Private segment and Light scheme";
 
     expect(
       paletteInspectorPrint(catalog, { identity: "neutral", segment: "private", scheme: "light" })
@@ -560,7 +560,7 @@ describe("library-data tables", () => {
             markdown: [
               "For a role's color in another theme, read [Roles in every Neutral theme](/handbook/palettes#roles-neutral) or [Roles in every Branded theme](/handbook/palettes#roles-branded), which give every theme in both color schemes.",
               "",
-              `Roles in the ${opening}, the theme the page opens on, with the token each role points at:`,
+              `A snapshot of the roles in the ${snapshot}, with the token each role points at:`,
               "",
               "| Role | Fjordkraft | Telinet |",
               "| --- | --- | --- |",
@@ -621,13 +621,13 @@ describe("library-data tables", () => {
           "contrast",
           {
             markdown: [
-              `Contrast, text-grade pairs, ${opening}. Fuse's contrast gate holds each at 4.5:1 in every theme and scheme.`,
+              `Contrast, text-grade pairs, ${snapshot}. Fuse's contrast gate holds each at 4.5:1 in every theme and scheme.`,
               "",
               "| Pair | Fjordkraft | Telinet |",
               "| --- | --- | --- |",
               "| `foreground` on `background` | 3.99:1 Below AA | 7.00:1 AAA |",
               "",
-              `1 cell below AA in the ${opening}.`,
+              `1 cell below AA in the ${snapshot}.`,
               "",
               "The pairs below AA in every theme, by color scheme, identity and brand:",
               "",

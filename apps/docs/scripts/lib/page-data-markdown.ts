@@ -40,6 +40,7 @@ import {
   CONTRAST_GRADE_LABELS,
   formatRatio,
   PAIR_GROUPS,
+  identityRolesId,
   PALETTE_SCHEMES,
   pairRows,
   pinnedCellLabel,
@@ -361,7 +362,7 @@ export function identityRolesSection(
       )
     );
   }
-  return { id: `roles-${identity}`, depth: 3, markdown: lines.join("\n") };
+  return { id: identityRolesId(identity), depth: 3, markdown: lines.join("\n") };
 }
 
 /**
@@ -393,21 +394,23 @@ export function belowAaListMarkdown(catalog: PaletteCatalog): string {
 /**
  * The palette inspector as text, each table under the heading it belongs to. The brand palettes
  * follow the brand and segment alone, so they print once per segment under Brand palettes. Under
- * Roles, the table the page opens on prints with where each role points, and a section per
- * identity gives each role's color in every theme. Under Contrast, the pair tables the page opens
- * on print, then the pairs below AA in every theme.
+ * Roles, a snapshot of one theme's roles prints with where each role points, and a section per
+ * identity gives each role's color in every theme. Under Contrast, the same theme's pair tables
+ * print, then the pairs below AA in every theme. The inspector itself opens on the header picker's
+ * identity and segment and the page's scheme, so the snapshot names its theme.
  *
  * @param catalog - The palette catalog the inspector reads.
- * @param opening - The identity, segment and scheme the inspector opens on.
+ * @param snapshot - The identity, segment and scheme of the snapshot.
  * @returns The sentence in the inspector's place and the tables under each heading.
  */
-export function paletteInspectorPrint(catalog: PaletteCatalog, opening: PaletteAxes): SectionPrint {
-  const theme = axesLabel(opening);
+export function paletteInspectorPrint(catalog: PaletteCatalog, snapshot: PaletteAxes): SectionPrint {
+  const theme = axesLabel(snapshot);
   const identityLinks = IDENTITIES.map(
-    (identity) => `[Roles in every ${IDENTITY_LABELS[identity]} theme](/handbook/palettes#roles-${identity})`
+    (identity) =>
+      `[Roles in every ${IDENTITY_LABELS[identity]} theme](/handbook/palettes#${identityRolesId(identity)})`
   );
   const ramps = SEGMENTS.flatMap((segment) => {
-    const columns = brandColumns(catalog, { ...opening, segment });
+    const columns = brandColumns(catalog, { ...snapshot, segment });
     return [
       "",
       `Brand palettes, ${SEGMENT_LABELS[segment]} segment:`,
@@ -418,11 +421,11 @@ export function paletteInspectorPrint(catalog: PaletteCatalog, opening: PaletteA
       ),
     ];
   });
-  const columns = brandColumns(catalog, opening);
+  const columns = brandColumns(catalog, snapshot);
   const roles = [
     `For a role's color in another theme, read ${listOf(identityLinks, "or")}, which give every theme in both color schemes.`,
     "",
-    `Roles in the ${theme}, the theme the page opens on, with the token each role points at:`,
+    `A snapshot of the roles in the ${theme}, with the token each role points at:`,
     "",
     markdownTable(
       brandHeader("Role", columns),

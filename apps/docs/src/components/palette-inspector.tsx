@@ -19,6 +19,7 @@ import {
   brandColumns,
   CONTRAST_GRADE_LABELS,
   formatRatio,
+  identityRolesId,
   PAIR_GROUPS,
   PALETTE_SCHEMES,
   pairRows,
@@ -113,6 +114,11 @@ function Switches({ axes, onAxes }: SwitchesProps): ReactElement {
                 size="sm"
                 options={axis.values}
                 labels={IDENTITY_LABELS}
+                // Each identity's switch is the target of its roles in every theme, which the
+                // markdown twin prints and links to.
+                optionProps={Object.fromEntries(
+                  axis.values.map((identity) => [identity, { id: identityRolesId(identity) }])
+                )}
                 value={axes.identity}
                 onValueChange={(identity) => onAxes({ ...axes, identity })}
               />
