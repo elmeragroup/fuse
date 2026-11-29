@@ -13,6 +13,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Runtime from "effect/Runtime";
 
@@ -27,14 +28,21 @@ const program = Layer.launch(ServerLive).pipe(
 );
 
 /**
- * The default teardown, which exits only once stdout has written what is queued. Stdout to a pipe,
- * as in a container, writes asynchronously, and an exit before then cuts the fatal entry at the
- * pipe's buffer, 64 KiB, which leaves a line that does not parse. A write's callback runs after
- * every write queued before it.
+ * The default teardown, which after an error exits only once stdout has written what is queued.
+ * Stdout to a pipe, as in a container, writes asynchronously, and an exit before then cuts the fatal
+ * entry at the pipe's buffer, 64 KiB, which leaves a line that does not parse. A write's callback
+ * runs after every write queued before it.
+ *
+ * A signal exits at once, as the default does: waiting there would hold the process for as long as
+ * nothing reads its stdout.
  */
 const teardown: Runtime.Teardown = (exit, onExit) =>
   Runtime.defaultTeardown(exit, (code) => {
-    process.stdout.write("", () => onExit(code));
+    if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      process.stdout.write("", () => onExit(code));
+    } else {
+      onExit(code);
+    }
   });
 
 // runMain would report the error itself, outside the JSON logger, as text over many lines.

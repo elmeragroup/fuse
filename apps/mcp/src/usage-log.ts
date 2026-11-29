@@ -56,14 +56,15 @@
  * so it is cut short.
  *
  * Every HTTP request that reaches Effect's HTTP server also writes one entry, whether the usage log
- * is on or off. A request that Node's HTTP parser rejects gets 400 from Node and writes none. The
- * entry's `message` is `"Sent HTTP response"`, or empty when the router failed the request, as for
- * a 404. Its `annotations` hold `http.method`, `http.url`, the request path without the query
- * string or the fragment, and `http.status`. `spans` holds `http.span`, the milliseconds the
- * request took. A request the router failed also has `cause`, which repeats the method and the
- * path, such as `HttpServerError: RouteNotFound (GET /miss)`. The path of a 404 is text the caller
- * chose. A 413 for a body over the size limit and a 429 from the rate limit log their status and no
- * `cause`. A server that cannot
+ * is on or off. A request that Node's HTTP parser rejects is answered by Node, with 400 or 431, and
+ * writes none. The entry's `message` is `"Sent HTTP response"`, or empty when the router failed the
+ * request, as for a 404. Its `annotations` hold `http.method`, `http.url`, the request target
+ * without the query string or the fragment, and `http.status`. `spans` holds `http.span`, the
+ * milliseconds the request took. A request the router failed also has `cause`, which repeats the
+ * method and the target, such as `HttpServerError: RouteNotFound (GET /miss)`. The target of a 404
+ * is text the caller chose: a path, or the scheme and host too when the caller sent an absolute
+ * target. A 413 for a body over the size limit and a 429 from the rate limit log their status and
+ * no `cause`. A server that cannot
  * start, or stops on an error, writes one JSON entry at level `ERROR` whose `message` says so and
  * whose `cause` holds the error, as `main.ts` documents.
  */
