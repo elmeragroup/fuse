@@ -61,6 +61,7 @@ describe("search on the generated catalog", () => {
     { query: "table with sorting", pages: ["/components/data-table"], within: 2 },
     { query: "text field label", pages: ["/components/text-field"], within: 2 },
     { query: "toast", pages: ["/components/toast"], within: 1 },
+    { query: "show a message briefly after a save", pages: ["/components/toast"], within: 3 },
     { query: "date picker", pages: ["/components/date-picker"], within: 1 },
     { query: "dialog", pages: ["/components/dialog"], within: 1 },
     { query: "theme", pages: ["/handbook/theming"], within: 1 },
