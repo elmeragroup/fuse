@@ -195,8 +195,12 @@ disagree on, and its `armGuess` may be left out.
    two-sided exact binomial test of the with-skill count against the with-skill share of their rule
    scores gives p of 0.05 or more.
 3. **Arm guesses.** For each reviewer, the chance of as many right guesses, over every way of
-   dealing the packaged arm labels again within each task and model, is 0.05 or more. A reviewer who
-   gives one guess for every app can never fail this, whatever the arm sizes.
+   dealing the packaged arm labels again within each task and model and within the apps that
+   reviewer passed and the apps they failed, is 0.05 or more. A reviewer who gives one guess for
+   every app can never fail this, and neither can one who guesses from their own scores: when a
+   skill helps, passing apps really are more often its arm's, and that is no leak. The cost: where
+   the arms separate cleanly by score, this gate sees nothing and the packaging scan is the only
+   guard against a leak.
 4. **Planted apps.** The majority passes every correct planted app and fails every wrong one on the
    rule its label's `breaks` names. Failing a wrong app for another reason does not count.
 5. **Reviewers.** Each score file comes from a different reviewer.

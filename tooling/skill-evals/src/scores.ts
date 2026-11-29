@@ -98,7 +98,8 @@ export const ARM_CLUSTER_P = 0.05;
 
 /**
  * Gate 3: a one-sided p below this for a reviewer's right arm guesses, against every way of dealing
- * the packaged arm labels again within each task and model, voids the reading.
+ * the packaged arm labels again within each task and model and within that reviewer's passes and
+ * fails, voids the reading.
  */
 export const ARM_LEAK_P = 0.05;
 
@@ -297,18 +298,25 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
     return [{ id: entry.id, name: entry.name, expect: entry.expect, breaks: entry.breaks, scored, correct }];
   });
   const cells = key.entries.flatMap((entry) => (entry.kind === "cell" ? [entry] : []));
-  const strataOf = (guesses: ReadonlyMap<string, Arm>): readonly GuessStratum[] => {
+  // Gate 3's strata: one task on one model, split by whether this reviewer passed the cell on every
+  // rule. A reviewer with no tell guesses from their own scores, and when a skill helps, that guess
+  // is right more often than a deal over all cells allows. Within one of their own outcomes such a
+  // guess is constant, so only a guess that tells the arms apart among apps scored alike counts.
+  const strataOf = (file: {
+    readonly guesses: ReadonlyMap<string, Arm>;
+    readonly pairs: ReadonlyMap<string, "pass" | "fail">;
+  }): readonly GuessStratum[] => {
     const strata = new Map<string, { cells: number; withSkill: number; guessedWithSkill: number }>();
     for (const entry of cells) {
-      const stratum = strata.get(`${entry.task}\n${entry.model}`) ?? {
-        cells: 0,
-        withSkill: 0,
-        guessedWithSkill: 0,
-      };
+      const passed = (key.rules[entry.task] ?? []).every(
+        (rule) => file.pairs.get(pairKey(entry.id, rule)) === "pass"
+      );
+      const name = `${entry.task}\n${entry.model}\n${passed ? "pass" : "fail"}`;
+      const stratum = strata.get(name) ?? { cells: 0, withSkill: 0, guessedWithSkill: 0 };
       stratum.cells += 1;
       if (entry.arm === "with-skill") stratum.withSkill += 1;
-      if (guesses.get(entry.id) === "with-skill") stratum.guessedWithSkill += 1;
-      strata.set(`${entry.task}\n${entry.model}`, stratum);
+      if (file.guesses.get(entry.id) === "with-skill") stratum.guessedWithSkill += 1;
+      strata.set(name, stratum);
     }
     return [...strata.values()];
   };
@@ -320,7 +328,7 @@ export function scoreReading(key: ReadingKey, files: readonly Scored[]): Reading
         reviewer: file.reviewer,
         right,
         cells: cells.length,
-        p: armGuessTail(strataOf(file.guesses), right),
+        p: armGuessTail(strataOf(file), right),
       },
     ];
   });
@@ -382,7 +390,7 @@ export function readingStops(result: ReadingResult): readonly string[] {
     ...result.guesses.flatMap((guess) =>
       guess.p < ARM_LEAK_P
         ? [
-            `gate 3, arm guesses: ${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against the packaged arms dealt again within each task and model, so the arm leaked`,
+            `gate 3, arm guesses: ${guess.reviewer} guessed the arm of ${String(guess.right)} of ${String(guess.cells)} cells, p = ${guess.p.toFixed(3)} against the packaged arms dealt again within each task and model and within the reviewer's passes and fails, so the arm leaked`,
           ]
         : []
     ),
@@ -426,7 +434,7 @@ export function renderReading(result: ReadingResult): readonly string[] {
     "",
     "### Arm guesses",
     "",
-    `Chance is every way of dealing the packaged arm labels again within each task and model. A reviewer whose right guesses have a one-sided p below ${String(ARM_LEAK_P)} voids the reading.`,
+    `Chance is every way of dealing the packaged arm labels again within each task and model, and within the apps that reviewer passed and the apps they failed. A reviewer whose right guesses have a one-sided p below ${String(ARM_LEAK_P)} voids the reading.`,
     "",
     "| Reviewer | Right | Of | p against chance |",
     "|---|---|---|---|",
