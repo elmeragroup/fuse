@@ -9,8 +9,8 @@ import { buildLibrary, readDocs } from "../src/read-doc.ts";
 import { buildIndex, search } from "../src/search.ts";
 
 // Unit under test: the search ranking, on the catalog that `docs#generate` writes. Oracle:
-// hand-written expectations for queries that agents send, the build-ui skill's own examples among
-// them. A query that names a page and asks for its API lands on its API reference, a description
+// hand-written expectations for queries that agents send, the retired build-ui skill's examples
+// among them. A query that names a page and asks for its API lands on its API reference, a description
 // of a need finds the component for it before pages whose demo or block source holds the words, and an
 // excerpt shows the identifier the query names. A need that two pages serve equally well accepts
 // either, so the pin fails only when neither ranks.

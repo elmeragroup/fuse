@@ -12,6 +12,20 @@ results vary from run to run.
 
 ## The procedure
 
+`plan.json`, the tasks, the rubrics and the planted apps are the record of the experiment in #1189.
+It measured `fuse-setup`, `fuse-build-ui` and `fuse-theming`, and the PR that followed its verdict
+deleted them from `apps/mcp/skills/`. Their text is in git history at `4da142ec2`, the commit the
+base round's freeze records, such as `git show 4da142ec2:apps/mcp/skills/fuse-setup/SKILL.md`.
+
+A pass that runs the `with-skill` arm stops before its first cell when `apps/mcp/skills/` lacks a
+skill its tasks name, so `--plan` on the checkout as it is now refuses and spends nothing, with or without
+`--skip-agent`. A new plan
+needs the skill it measures in `apps/mcp/skills/<name>/SKILL.md`, its tasks in `tasks.json` with
+that name as their `skill`, a rubric and planted apps for each trap task, and a `plan.json` that
+lists the trap tasks and names the skill's control task. The runner does not take a new skill's
+name yet: it accepts only the three retired names and asks for a control task for each of them
+(#1239).
+
 Do these in order. Each step names the command and what it must show before the next one starts.
 
 1. **Build the inputs.** The runner copies the server bundle, the docs catalog, the skills, the
@@ -397,8 +411,8 @@ skill arm first in two or three of every five pairs.
 
 Every pass records its freeze in `freeze.json` and at the top of its report: the commit of the
 server, the pinned Fuse version and the one each fixture installs, the `claude` CLI's and Node's
-versions, the budget and the timeout, and the SHA-256 of the server bundle, the catalog, the three
-skill files, each rubric, `tasks.json`, every prompt, the pass's copy of every fixture and its
+versions, the budget and the timeout, and the SHA-256 of the server bundle, the catalog, each
+skill file, each rubric, `tasks.json`, every prompt, the pass's copy of every fixture and its
 lockfile, the pnpmfile that pins Fuse, the runner's own `src`, which holds every check, and the
 bytes of `plan.json`. A pass whose freeze differs from `--freeze`, or under `--plan` and `--extend`
 from the plan's, stops before any agent runs.

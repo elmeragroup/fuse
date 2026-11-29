@@ -2,7 +2,7 @@
   "name": "mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "The Fuse MCP server: the Fuse docs as tools and the Fuse usage skills, over Streamable HTTP.",
+  "description": "The Fuse MCP server: the Fuse docs as tools, and any skills in skills/, over Streamable HTTP.",
   "license": "MIT",
   "type": "module",
   "scripts": {

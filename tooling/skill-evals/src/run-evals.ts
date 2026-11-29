@@ -265,6 +265,18 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     options.freezeTasks === undefined
       ? tasks
       : allTasks.filter((task) => options.freezeTasks?.includes(task.id) === true || tasks.includes(task));
+  // A with-skill cell whose server lacks a skill its task names cannot start, while its baseline
+  // pair still runs a paid agent, so a pass without the skills stops before any cell.
+  if (options.arms !== "baseline") {
+    const missing = [...new Set(tasks.flatMap((task) => [task.skill, ...task.handsOverTo]))].filter(
+      (skill) => !snapshot.inputs.skills.has(`skill://${skill}/SKILL.md`)
+    );
+    if (missing.length > 0) {
+      return yield* unstartable(
+        `The with-skill arm needs ${missing.map((skill) => `apps/mcp/skills/${skill}/SKILL.md`).join(", ")}, which this checkout lacks. Restore each file, or run only tasks whose skills are present.`
+      );
+    }
+  }
   const catalogText = yield* fs
     .readFileString(snapshot.inputs.catalogFile)
     .pipe(Effect.mapError((cause) => unstartable(cause.message)));
