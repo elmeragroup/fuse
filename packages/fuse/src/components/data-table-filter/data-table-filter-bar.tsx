@@ -106,6 +106,11 @@ export type DataTableFilterBarProps = ToolbarRootProps & {
    * width, Clear hides its label and shows only its icon, and its name stays "Clear filters".
    */
   children?: ToolbarRootProps["children"];
+  /**
+   * Whether to disable `DataTableFilter.Trigger`, each chip's toolbar buttons and
+   * `DataTableFilter.Clear` in the bar. Delete and Backspace leave a disabled chip in place.
+   */
+  disabled?: ToolbarRootProps["disabled"];
 };
 
 /**

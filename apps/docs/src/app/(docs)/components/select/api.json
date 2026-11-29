@@ -9,7 +9,7 @@
       "forwardedFrom": [
         "@base-ui/react"
       ],
-      "forwardedCount": 1,
+      "forwardedCount": 0,
       "props": [
         {
           "name": "actionsRef",
@@ -31,6 +31,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "Provides a hint to the browser for autofill.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The Select's parts: a `Select.Trigger` with its `Select.Value`, and a `Select.Content`.",
           "required": false
         },
         {
@@ -274,8 +283,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 284,
+      "forwardedCount": 283,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The trigger's content, such as a `Select.Value`, which the caret follows.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -421,7 +439,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 273,
+      "forwardedCount": 272,
       "props": [
         {
           "name": "align",
@@ -453,6 +471,15 @@
           "shortType": "Union",
           "defaultValue": "0",
           "description": "The popup's shift along the side it opens on, in pixels.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The list's contents, such as `Select.Item`, `Select.Group` and `Select.Separator`. Fuse places them between the list's scroll arrows.",
           "required": false
         },
         {
@@ -562,8 +589,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 274,
+      "forwardedCount": 273,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The option's label, which the check mark follows while the option is selected.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {

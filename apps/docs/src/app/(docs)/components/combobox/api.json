@@ -9,7 +9,7 @@
       "forwardedFrom": [
         "@base-ui/react"
       ],
-      "forwardedCount": 1,
+      "forwardedCount": 0,
       "props": [
         {
           "name": "actionsRef",
@@ -42,6 +42,15 @@
           "shortType": null,
           "defaultValue": "false",
           "description": "Whether the first matching item is highlighted automatically while filtering.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The combobox's parts, such as a `Combobox.Input` and a `Combobox.Content`.",
           "required": false
         },
         {
@@ -820,8 +829,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 274,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "((item: any, index: number) => ReactNode) | ReactNode",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "The options, such as `Combobox.Item` rows, or a function that renders an item or a group. The function receives the item or group and its index.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -865,8 +883,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 273,
+      "forwardedCount": 272,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The option's content, which the check mark follows while the option is selected.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -1062,11 +1089,19 @@
       "name": "Combobox.Collection",
       "rsc": "client",
       "sourcePath": "packages/fuse/src/components/combobox/combobox.tsx",
-      "forwardedFrom": [
-        "@base-ui/react"
-      ],
-      "forwardedCount": 1,
-      "props": []
+      "forwardedFrom": [],
+      "forwardedCount": 0,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "(item: any, index: number) => ReactNode",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "The function that renders each option or group. It receives the option or group and its index. The collection uses `items` from the nearest `Combobox.Group` that supplies them, or the filtered results from `Combobox.Root`.",
+          "required": true
+        }
+      ]
     },
     {
       "name": "Combobox.Empty",

@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@base-ui/react"
       ],
-      "forwardedCount": 1,
+      "forwardedCount": 0,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Content that holds `Tooltip.Root` parts. Each tooltip uses the nearest provider's delay by default.",
+          "required": false
+        },
         {
           "name": "closeDelay",
           "origin": {

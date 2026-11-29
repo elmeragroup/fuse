@@ -53,6 +53,12 @@ export type ActionBarRootProps = Omit<
    * `ActionBar.Button`. The bar is one Tab stop, and the arrow keys move between its items.
    */
   children?: ComponentProps<typeof ToolbarPrimitive.Root>["children"];
+  /**
+   * Whether every `ActionBar.Clear` and `ActionBar.Button` in the bar is disabled. The arrow keys
+   * still reach disabled buttons by default. Set `focusableWhenDisabled={false}` on a button to
+   * skip it.
+   */
+  disabled?: ComponentProps<typeof ToolbarPrimitive.Root>["disabled"];
 };
 
 /** Props for `ActionBar.Count`. */

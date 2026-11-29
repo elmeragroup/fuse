@@ -9,7 +9,7 @@
       "forwardedFrom": [
         "@base-ui/react"
       ],
-      "forwardedCount": 1,
+      "forwardedCount": 0,
       "props": [
         {
           "name": "actionsRef",
@@ -31,6 +31,15 @@
           "shortType": "Union",
           "defaultValue": "false",
           "description": "Whether the first matching item is highlighted automatically. - `true`: highlight after the user types and keep the highlight while the query changes. - `'always'`: always highlight the first item.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The field's parts, such as an `Autocomplete.Input` and an `Autocomplete.Content`.",
           "required": false
         },
         {
@@ -763,8 +772,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 275,
+      "forwardedCount": 274,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "((item: any, index: number) => ReactNode) | ReactNode",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "The suggestions, such as `Autocomplete.Item` rows, or a function that renders an item or a group. The function receives the item or group and its index.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -808,8 +826,17 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 273,
+      "forwardedCount": 272,
       "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The suggestion's content, such as its text.",
+          "required": false
+        },
         {
           "name": "className",
           "origin": {
@@ -1001,11 +1028,19 @@
       "name": "Autocomplete.Collection",
       "rsc": "client",
       "sourcePath": "packages/fuse/src/components/autocomplete/autocomplete.tsx",
-      "forwardedFrom": [
-        "@base-ui/react"
-      ],
-      "forwardedCount": 1,
-      "props": []
+      "forwardedFrom": [],
+      "forwardedCount": 0,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "(item: any, index: number) => ReactNode",
+          "shortType": "function",
+          "defaultValue": null,
+          "description": "The function that renders each suggestion or group. It receives the suggestion or group and its index. The collection uses `items` from the nearest `Autocomplete.Group` that supplies them, or the filtered results from `Autocomplete.Root`.",
+          "required": true
+        }
+      ]
     },
     {
       "name": "Autocomplete.Empty",

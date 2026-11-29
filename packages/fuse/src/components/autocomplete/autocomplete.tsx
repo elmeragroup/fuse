@@ -63,6 +63,8 @@ export function AutocompleteRoot<
     AutocompleteRootProps<ItemValue>,
     "items" | "filteredItems" | "value" | "onValueChange" | "name" | "id" | "filter"
   > & {
+    /** The field's parts, such as an `Autocomplete.Input` and an `Autocomplete.Content`. */
+    children?: AutocompleteRootProps<ItemValue>["children"];
     /**
      * The items to suggest: a flat array, or an array of groups that each carry their own
      * `items`. With groups, `itemToStringValue` receives one item of a group. Nullish entries are
@@ -302,14 +304,22 @@ export function AutocompleteContent({
   );
 }
 
+type AutocompleteListPrimitiveProps = ComponentProps<typeof AutocompletePrimitive.List>;
+
+/** Props for `Autocomplete.List`. */
+type AutocompleteListProps = AutocompleteListPrimitiveProps & {
+  /**
+   * The suggestions, such as `Autocomplete.Item` rows, or a function that renders an item or a
+   * group. The function receives the item or group and its index.
+   */
+  children?: AutocompleteListPrimitiveProps["children"];
+};
+
 /**
  * The scrolling list of suggestions. Like `Combobox.List`, it pads its rows inside the popup's
  * corner and publishes `--inner-corner`.
  */
-export function AutocompleteList({
-  className,
-  ...props
-}: ComponentProps<typeof AutocompletePrimitive.List>): ReactElement {
+export function AutocompleteList({ className, ...props }: AutocompleteListProps): ReactElement {
   return (
     <AutocompletePrimitive.List
       data-slot="autocomplete-list"
@@ -328,6 +338,8 @@ type AutocompleteItemProps = Omit<AutocompleteItemPrimitiveProps, "onClick"> & {
    * item, such as to fill another field from it, since `onValueChange` receives only the text.
    */
   onClick?: AutocompleteItemPrimitiveProps["onClick"];
+  /** The suggestion's content, such as its text. */
+  children?: AutocompleteItemPrimitiveProps["children"];
 };
 
 /** One suggestion. Picking it fills the input with its string value. */
@@ -374,10 +386,20 @@ export function AutocompleteLabel({
   );
 }
 
+type AutocompleteCollectionPrimitiveProps = ComponentProps<typeof AutocompletePrimitive.Collection>;
+
+/** Props for `Autocomplete.Collection`. */
+type AutocompleteCollectionProps = AutocompleteCollectionPrimitiveProps & {
+  /**
+   * The function that renders each suggestion or group. It receives the suggestion or group and
+   * its index. The collection uses `items` from the nearest `Autocomplete.Group` that supplies them,
+   * or the filtered results from `Autocomplete.Root`.
+   */
+  children: AutocompleteCollectionPrimitiveProps["children"];
+};
+
 /** Renders the filtered items of the enclosing Root or Group through its child function. */
-export function AutocompleteCollection(
-  props: ComponentProps<typeof AutocompletePrimitive.Collection>
-): ReactElement {
+export function AutocompleteCollection(props: AutocompleteCollectionProps): ReactElement {
   return <AutocompletePrimitive.Collection {...props} />;
 }
 
