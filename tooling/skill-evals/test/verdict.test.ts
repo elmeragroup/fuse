@@ -282,6 +282,22 @@ describe("the rule of #1189", () => {
     expect(verdictOf(run({}).slice(0, 1), "fuse-setup")).toBe("incomplete");
   });
 
+  it("says not run when no agent started in a paid pass", () => {
+    const failed = run({}).map((pass) => ({
+      ...pass,
+      cells: pass.cells.map((entry) => {
+        const { agent: _agent, ...rest } = entry;
+        return {
+          ...rest,
+          outcome: { _tag: "not-started" as const },
+          scoring: { _tag: "unscored" as const },
+          checks: [],
+        };
+      }),
+    }));
+    expect(verdictOf(failed, "fuse-setup")).toBe("not run");
+  });
+
   it("says not run, and settles nothing, when no agent ran", () => {
     const free = run({}).map((pass) => ({
       ...pass,

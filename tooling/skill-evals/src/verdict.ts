@@ -326,7 +326,11 @@ export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: rea
   const skillOf = new Map(tasks.map((task) => [task.id, task.skill]));
   const states = cellsByModel(plan, passes);
   const skills = [...new Set(plan.tasks.flatMap((id) => skillOf.get(id) ?? []))];
-  const ran = passes.some((pass) => pass.execution.mode === "paid");
+  // A run that never started counts as a failure, but passes in which no agent started at all
+  // measured nothing, as a `--skip-agent` pass does not.
+  const ran = passes.some(
+    (pass) => pass.execution.mode === "paid" && pass.cells.some((cell) => cell.agent !== undefined)
+  );
   const extended = passes.some((pass) => pass.execution.round === "extension");
   return {
     models: plan.models,
@@ -350,7 +354,7 @@ export function decideVerdict(plan: RunPlan, tasks: readonly Task[], passes: rea
 
       // A `--skip-agent` plan checks the untouched fixtures, where both arms fail alike; that tie is
       // no measurement of the skill.
-      if (!ran) return result(open("not run", "no agent ran in these passes"));
+      if (!ran) return result(open("not run", "no agent ran, or none started, in these passes"));
       if (!complete(base)) return result(open("incomplete", unfinished(base)));
 
       // Two trap tasks: a win by 3 or more out of 10 on one and a tie or a loss on the other trims.

@@ -72,13 +72,13 @@ const evalFlags = {
   ),
   plan: Flag.Boolean("plan").pipe(
     Flag.withDescription(
-      "Run plan.json: every planned task, both arms, each model in turn, with the arm order shuffled within each pair and a contaminated cell rerun, then write the keep, cut or trim verdict. --task, --arm, --repeat and --model do not apply."
+      "Run plan.json: pin one Fuse version, run the preflight, then every trap and control task, both arms, each model in turn, with the arm order balanced within each block of five pairs and a contaminated cell rerun, run the rule's one extension where a skill needs it, and write the verdict. Exits nonzero while a skill has no verdict. --task, --arm, --repeat and --model do not apply."
     ),
     Flag.withDefault(false)
   ),
   freeze: Flag.String("freeze").pipe(
     Flag.withDescription(
-      "A freeze file. A pass whose prompts, fixtures, skills, checks, catalog, server commit or installed Fuse differ from it refuses to start; a missing file is written. Default with --plan: the plan folder's own freeze.json."
+      "A freeze file. A pass whose prompts, fixtures, skills, checks, catalog, plan, server commit, pinned Fuse, claude, Node or Chromium version, budget or timeout differ from it refuses to start; a missing file is written. Default with --plan: the plan folder's own freeze.json."
     ),
     Flag.withMetavar("file"),
     Flag.optional,
@@ -94,7 +94,7 @@ const evalFlags = {
   ),
   verdict: Flag.String("verdict").pipe(
     Flag.withDescription(
-      "Pool the passes in these folders, run from the plan, and print the verdict instead of running anything. Repeat it for each pass. A pass whose freeze differs from the first is refused."
+      "Pool the passes or rescores in these folders, run from the plan, and print the verdict instead of running anything. Repeat it for each pass. A pass whose freeze differs from the first, a second pass for one model and round, or passes run another way are refused. Exits nonzero while a skill has no verdict."
     ),
     Flag.withMetavar("dir"),
     Flag.atLeast(0)

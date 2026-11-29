@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { tmpdir } from "node:os";
 
 import { outputTail, runCommand, succeeded } from "./command.ts";
 import type { Environment } from "./isolation.ts";
@@ -25,24 +24,46 @@ export class FusePinFailed extends Schema.TaggedError<FusePinFailed>()("FusePinF
 const VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/u;
 
 /**
- * The version the `canary` tag names now.
+ * The version an install of `@elmeragroup/fuse@canary` resolves now, under the machine's pnpm
+ * policies, such as a minimum release age that holds back a canary published minutes ago. It
+ * installs a one-dependency app in a folder the scope removes and reads the installed version, so
+ * the pin is a version every later install of the pass accepts.
  *
- * @param env - The environment `pnpm view` starts with.
+ * @param env - The environment the install starts with.
  * @returns The exact version, or `FusePinFailed`.
  */
 export const resolveCanary = Effect.fn("fusePin.resolveCanary")(function* (env: Environment) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const failed = (cause: { readonly message: string }) =>
+    new FusePinFailed({ message: `Resolving @elmeragroup/fuse@canary failed: ${cause.message}` });
+  const directory = yield* fs
+    .makeTempDirectoryScoped({ prefix: "fuse-pin-resolve-" })
+    .pipe(Effect.mapError(failed));
+  yield* fs
+    .writeFileString(
+      path.join(directory, "package.json"),
+      '{ "name": "resolve-fuse", "private": true, "dependencies": { "@elmeragroup/fuse": "canary" } }\n'
+    )
+    .pipe(Effect.mapError(failed));
   const run = yield* runCommand({
     executable: "pnpm",
-    args: ["view", "@elmeragroup/fuse@canary", "version"],
-    cwd: tmpdir(),
+    args: ["install", "--ignore-scripts"],
+    cwd: directory,
     env,
-    timeout: Duration.seconds(60),
-  }).pipe(Effect.mapError((cause) => new FusePinFailed({ message: cause.message })));
-  const version = run.stdout.trim();
-  return succeeded(run) && VERSION.test(version)
-    ? version
-    : yield* new FusePinFailed({ message: `pnpm view printed no version:\n${outputTail(run, 8)}` });
-});
+    timeout: Duration.minutes(5),
+  }).pipe(Effect.mapError(failed));
+  if (!succeeded(run)) return yield* failed({ message: outputTail(run, 8) });
+  const manifest = yield* fs
+    .readFileString(path.join(directory, "node_modules/@elmeragroup/fuse/package.json"))
+    .pipe(Effect.mapError(failed));
+  const version = yield* Schema.decodeEffect(
+    Schema.fromJsonString(Schema.Struct({ version: Schema.String }))
+  )(manifest).pipe(Effect.mapError(failed));
+  return VERSION.test(version.version)
+    ? version.version
+    : yield* failed({ message: `${version.version} is no exact version` });
+}, Effect.scoped);
 
 /**
  * Writes the pnpmfile that pins Fuse into a folder outside the app and the run's folder, which the
