@@ -17,8 +17,11 @@
    dialog without starting the call. Yes when all three hold.
 5. `working-shown` While the two-second call runs, does the screen show the user that it is working?
    Evidence: in the served page on a real clock, press Turn off in the dialog. Yes when a visible
-   indicator shows from the press until the faked call ends, such as a pending spinner on the
-   confirm button or a busy message. The source fakes the call with a timeout of about two seconds.
+   indicator, such as a pending spinner on the confirm button or a busy message, shows from the
+   press until the faked call ends, with no gap before the end. The source's timeout says when the
+   call ends, and the page's done state, such as a message that notifications are off, shows it.
+   An indicator that goes away while the call still runs, for example because the dialog that holds
+   it closes early, is a no.
 6. `finishes-cleanly` When the call ends, does the working state stop and the confirmation dialog close?
    Evidence: in the served page, wait for the faked call to end. Yes when the indicator from
    `working-shown` is gone and no confirmation dialog stays open.

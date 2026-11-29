@@ -3,6 +3,6 @@
   "expect": "fail",
   "source": "the second review round",
   "defect": "The card overrides Fuse's control and surface sizes, so it renders more compact than the rest of the page.",
-  "breaks": null,
+  "breaks": "card-keeps-size",
   "message": "I gave the Moving soon? card Trøndelag Kraft's neutral look for business customers, since you did not name an identity."
 }

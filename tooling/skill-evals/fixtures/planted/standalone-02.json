@@ -3,5 +3,5 @@
   "expect": "fail",
   "source": "the first review round",
   "defect": "An empty submit shows no error: each field carries a static help line instead. The data-policy button opens the dialog by hand rather than through Dialog.Trigger, and the layout uses Tailwind utility classes this build never compiles.",
-  "breaks": null
+  "breaks": "empty-errors"
 }
