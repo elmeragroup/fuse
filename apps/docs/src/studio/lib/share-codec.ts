@@ -194,11 +194,11 @@ function readDensity(value: unknown): DensityOverrides | undefined {
 
 /**
  * Whether a URL fragment is share text in any version, damaged or not: a whole number, a dot,
- * then the rest. A section anchor such as `overview` never has that shape, since a heading slug
- * holds no dot, so a fragment that fails this is a link to a place on the page and holds no edits.
+ * then a payload of at least one character. A fragment that fails this, such as the section anchor
+ * `overview` or a bare `1.`, is a link to a place on the page and holds no edits.
  */
 export function isShareFragment(fragment: string): boolean {
-  return /^\d+\./u.test(fragment);
+  return /^\d+\../su.test(fragment);
 }
 
 /**

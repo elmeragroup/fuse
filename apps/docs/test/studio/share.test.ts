@@ -194,11 +194,22 @@ describe("isShareFragment", () => {
     expect(isShareFragment(text)).toBe(true);
   });
 
-  it("reads no section id in the docs catalog as share text", () => {
+  it.each([
+    ["a section anchor", "overview"],
+    ["a version and a dot with no payload", "1."],
+    ["a dotted word", "v1.abc"],
+  ])("reads %s as no share text, so the studio opens without a warning", (_label, text) => {
+    expect(isShareFragment(text)).toBe(false);
+  });
+
+  it("reads no section id of a studio page in the docs catalog as share text", () => {
     const catalog = Schema.decodeSync(Schema.fromJsonString(Catalog))(
       readFileSync(join(import.meta.dirname, "..", "..", "src", "generated", "catalog.json"), "utf8")
     );
-    const ids = catalog.documents.flatMap((document) => document.sections.map((section) => section.id));
+    // Only a studio page reads its fragment as edits, so a dotted heading id elsewhere is fine.
+    const ids = catalog.documents
+      .filter((document) => document.href === "/studio" || document.href.startsWith("/studio/"))
+      .flatMap((document) => document.sections.map((section) => section.id));
     expect(ids).toContain("overview");
     expect(ids.filter(isShareFragment)).toEqual([]);
   });
