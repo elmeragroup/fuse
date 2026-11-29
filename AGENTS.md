@@ -73,11 +73,11 @@ An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchor
 `{/* prettier-ignore */}` line, write every link inline rather than as a reference, and print
 library data and every table only through an element in `src/components/page-data.tsx`. `scripts/lib/prose-page.ts` splits the page into its markdown twin
 and fails on whatever it cannot print.
-An MDX file imports by name from its own folder, `src/components`, `src/lib/component-page` or a
+An MDX file imports named or default bindings from its own folder, `src/components`, `src/lib/component-page` or a
 package entry of `@elmeragroup/fuse`, renders each import as an element, and imports the library
 Sidebar only under the Sidebar page. Its one other statement is
 `export const metadata = pageMetadata("/href")` or `componentMetadata("slug")`. It writes no
-`className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
+`class`, `className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
 expression only as a number or boolean such as `level={3}`, and braces only around a comment. Put
 styled or computed content in a component in `src/components/page-data.tsx`.
 `pnpm --filter docs generate` checks each `.mdx` under `src` against these rules.

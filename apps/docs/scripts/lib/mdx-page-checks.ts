@@ -37,7 +37,7 @@ const FUSE_SOURCE = /(?:^|\/)packages\/fuse\/src(?:\/|$)/u;
 const HOST_ELEMENTS: ReadonlySet<string> = new Set(["h2", "h3"]);
 
 /** The attributes that style an element. */
-const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["className", "style"]);
+const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["class", "className", "style"]);
 
 /** The one export a page writes. */
 const METADATA_EXPORT = "metadata";
@@ -52,7 +52,8 @@ type FileFacts = {
   /** The names the file uses as a JSX tag or as its metadata call. */
   readonly used: Set<string>;
   readonly problems: Problem[];
-  metadataExports: number;
+  /** The function each metadata export calls, with the line of its export. */
+  readonly metadataCalls: Array<{ readonly callee: string; readonly line: number }>;
 };
 
 /** One problem: where it is, which rule it breaks, what is wrong and what to do instead. */
@@ -95,7 +96,7 @@ export function mdxFileProblems(page: MdxFile, fuseEntries: ReadonlySet<string>)
   const label = `${DOCS_SRC}/${page.file}`;
   const parsed = parseFile(page.source);
   if (parsed._tag === "Unparsable") return [`${label}:${String(parsed.line)} [mdx] ${parsed.reason}`];
-  const facts: FileFacts = { imports: new Map(), used: new Set(), problems: [], metadataExports: 0 };
+  const facts: FileFacts = { imports: new Map(), used: new Set(), problems: [], metadataCalls: [] };
   walk(parsed.root, page, fuseEntries, facts);
   for (const [binding, line] of facts.imports) {
     if (!facts.used.has(binding)) {
@@ -103,6 +104,15 @@ export function mdxFileProblems(page: MdxFile, fuseEntries: ReadonlySet<string>)
         line,
         rule: "unused-import",
         text: `imports ${binding} and never uses it as an element or its metadata call; delete the import`,
+      });
+    }
+  }
+  for (const { callee, line } of facts.metadataCalls) {
+    if (!facts.imports.has(callee)) {
+      facts.problems.push({
+        line,
+        rule: "esm-statement",
+        text: `calls ${callee}, which the file does not import; import pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page`,
       });
     }
   }
@@ -227,6 +237,14 @@ function readElement(
     }
     const { value } = attribute;
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an MDX attribute's value is absent, a string or an expression node
+    if (HOST_ELEMENTS.has(name) && (attribute.name !== "id" || typeof value !== "string")) {
+      fail(
+        "element",
+        `gives <${name}> ${attribute.name}; an anchored heading carries one string id and nothing else`
+      );
+      continue;
+    }
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an MDX attribute's value is absent, a string or an expression node
     if (value === null || value === undefined || typeof value === "string") continue;
     if (!isLiteralValue(value.data?.estree)) {
       fail(
@@ -248,7 +266,7 @@ function isLiteralValue(program: Program | null | undefined): boolean {
 
 /**
  * Reads one ESM block: static imports with named or default bindings from an allowed module, and
- * the one `export const metadata = call("literal")`. Every other statement fails.
+ * the one `export const metadata = fn("literal")` that calls an imported function. Every other statement fails.
  */
 function readEsm(
   program: Program | null | undefined,
@@ -302,14 +320,14 @@ function readEsm(
       );
       continue;
     }
-    facts.metadataExports += 1;
-    if (facts.metadataExports > 1)
+    if (facts.metadataCalls.length > 0)
       fail("esm-statement", "exports metadata a second time; keep one metadata export");
+    facts.metadataCalls.push({ callee, line });
     facts.used.add(callee);
   }
 }
 
-/** The function an `export const metadata = fn("literal", …)` calls, or `null` for any other statement. */
+/** The function an `export const metadata = fn("literal")` calls, or `null` for any other statement. */
 function metadataCallee(statement: Program["body"][number]): string | null {
   if (statement.type !== "ExportNamedDeclaration" || statement.declaration?.type !== "VariableDeclaration")
     return null;
@@ -319,11 +337,10 @@ function metadataCallee(statement: Program["body"][number]): string | null {
   const { id, init } = declarator;
   if (id.type !== "Identifier" || id.name !== METADATA_EXPORT) return null;
   if (init?.type !== "CallExpression" || init.callee.type !== "Identifier") return null;
-  const literals = init.arguments.every(
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a literal's value is a string, number, boolean, null, RegExp or bigint
-    (argument) => argument.type === "Literal" && typeof argument.value === "string"
-  );
-  return literals ? init.callee.name : null;
+  const [argument, ...others] = init.arguments;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a literal's value is a string, number, boolean, null, RegExp or bigint
+  const literal = argument?.type === "Literal" && typeof argument.value === "string" && others.length === 0;
+  return literal ? init.callee.name : null;
 }
 
 /**

@@ -109,6 +109,7 @@ describe("mdxFileProblems", () => {
       'export const loaded = import("./demos/widget-demo");',
       'export const metadata = pageMetadata("/handbook/widgets");',
       'export const title = "Widgets";',
+      'export const Red = () => <span style={{ color: "red" }} />;',
       "",
       '<DocsPage href="/handbook/widgets" />',
       "",
@@ -121,6 +122,7 @@ describe("mdxFileProblems", () => {
       `${LABEL}:2 [esm-statement] ${instead}`,
       `${LABEL}:3 [esm-statement] ${instead}`,
       `${LABEL}:5 [esm-statement] ${instead}`,
+      `${LABEL}:6 [esm-statement] ${instead}`,
     ]);
     expect(problems(prosePage(['export const metadata = pageMetadata("/again");'], []))).toEqual([
       `${LABEL}:4 [esm-statement] exports metadata a second time; keep one metadata export`,
@@ -129,12 +131,35 @@ describe("mdxFileProblems", () => {
 
   it("fails a namespace import, read by destructuring or not, and an import for its side effect", () => {
     const source = prosePage(
-      ['import * as Demos from "./demos/widget-demo";', 'import "./widgets.css";'],
-      ["<Demos.WidgetDemo />"]
+      [
+        'import * as Demos from "./demos/widget-demo";',
+        "export const { WidgetDemo } = Demos;",
+        'import "./widgets.css";',
+      ],
+      ["<WidgetDemo />", "", "<Demos.WidgetFrame />"]
     );
     expect(problems(source)).toEqual([
       `${LABEL}:2 [import-form] imports * as Demos; import each component by name`,
-      `${LABEL}:3 [import-form] imports ./widgets.css for its side effect; a page imports only components it renders`,
+      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx`,
+      `${LABEL}:4 [import-form] imports ./widgets.css for its side effect; a page imports only components it renders`,
+    ]);
+  });
+
+  it("fails a metadata export that calls a function the file does not import, or passes it more than one string", () => {
+    const unimported = ['export const metadata = eval("/handbook/widgets");', "", "<ComponentIntro />"].join(
+      "\n"
+    );
+    expect(problems(unimported)).toEqual([
+      `${LABEL}:1 [esm-statement] calls eval, which the file does not import; import pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page`,
+    ]);
+    const twoArguments = [
+      'import { pageMetadata } from "../../../../components/docs-page";',
+      "",
+      'export const metadata = pageMetadata("/handbook/widgets", "extra");',
+    ].join("\n");
+    expect(problems(twoArguments)).toEqual([
+      `${LABEL}:1 [unused-import] imports pageMetadata and never uses it as an element or its metadata call; delete the import`,
+      `${LABEL}:3 [esm-statement] writes a statement a page may not hold; a page imports components and exports only its metadata, as export const metadata = pageMetadata("/href"), so move code into a component in src/components/page-data.tsx`,
     ]);
   });
 
@@ -215,13 +240,20 @@ describe("mdxFileProblems", () => {
   it("fails a className or a style on any element", () => {
     const source = prosePage(
       [],
-      ['<Demo className="bg-red-500" />', "", '<h2 id="usage" style={{ color: "red" }}>Usage</h2>']
+      [
+        '<Demo className="bg-red-500" />',
+        "",
+        '<h2 id="usage" style={{ color: "red" }}>Usage</h2>',
+        "",
+        '<h3 id="api" class="text-danger">API</h3>',
+      ]
     );
     const instead =
       "a page carries no styling, so move the styled element into a component in src/components/page-data.tsx";
     expect(problems(source)).toEqual([
       `${LABEL}:7 [no-style] gives <Demo> a className; ${instead}`,
       `${LABEL}:9 [no-style] gives <h2> a style; ${instead}`,
+      `${LABEL}:11 [no-style] gives <h3> a class; ${instead}`,
     ]);
   });
 
@@ -236,10 +268,18 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
-  it("fails an HTML element other than an anchored heading, and a fragment", () => {
+  it("fails an HTML element other than an anchored heading, a heading attribute other than its id, and a fragment", () => {
     const source = prosePage(
       [],
-      ["<p>Prose.</p>", "", '<a href="/quick-start">Start</a>', "", "<>Prose.</>"]
+      [
+        "<p>Prose.</p>",
+        "",
+        '<a href="/quick-start">Start</a>',
+        "",
+        "<>Prose.</>",
+        "",
+        '<h2 id="usage" title="Usage">Usage</h2>',
+      ]
     );
     const instead =
       "a page writes markdown for prose and <h2 id> or <h3 id> for headings, so move other HTML into a component in src/components/page-data.tsx";
@@ -247,6 +287,7 @@ describe("mdxFileProblems", () => {
       `${LABEL}:7 [element] writes <p>; ${instead}`,
       `${LABEL}:9 [element] writes <a>; ${instead}`,
       `${LABEL}:11 [element] writes a fragment <>; write its children without it`,
+      `${LABEL}:13 [element] gives <h2> title; an anchored heading carries one string id and nothing else`,
     ]);
   });
 
