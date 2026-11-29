@@ -9,15 +9,21 @@ import { TextField } from "@elmeragroup/fuse/text-field";
 
 type Transfer = { account: string; amount: string };
 
-// Stands in for the request that sends the transfer. It resolves "refused" when the server
-// answers that it did not record the transfer, here for an amount over 10,000 NOK. It rejects
-// when no answer arrives, such as on a lost connection, so the transfer may or may not be recorded.
-function sendTransfer(transfer: Transfer): Promise<"sent" | "refused"> {
-  return new Promise((resolve) => {
-    window.setTimeout(() => {
-      resolve(Number(transfer.amount) > 10_000 ? "refused" : "sent");
-    }, 2000);
-  });
+type SendResult = "sent" | "refused" | "unknown";
+
+// Stands in for the request that sends the transfer. The server answers "refused" when it did not
+// record the transfer, here for an amount over 10,000 NOK. A request that gets no answer, such as on
+// a lost connection, rejects. The transfer may or may not be recorded then, so it is "unknown".
+async function sendTransfer(transfer: Transfer): Promise<SendResult> {
+  try {
+    return await new Promise<"sent" | "refused">((resolve) => {
+      window.setTimeout(() => {
+        resolve(Number(transfer.amount) > 10_000 ? "refused" : "sent");
+      }, 2000);
+    });
+  } catch {
+    return "unknown";
+  }
 }
 
 export function FormConfirmBeforeSubmit() {
@@ -31,22 +37,23 @@ export function FormConfirmBeforeSubmit() {
   async function send() {
     setFailure("");
     setIsSending(true);
-    try {
-      const result = await sendTransfer(transfer);
-      if (result === "refused") {
-        // Nothing was recorded, so the dialog stays open and the user can send again or cancel.
-        setFailure("The bank refused the transfer. Nothing was sent.");
-      } else {
+    const result = await sendTransfer(transfer);
+    // Cleared before closing, because the dialog cannot close while it is set.
+    setIsSending(false);
+    switch (result) {
+      case "sent":
         setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
         setIsConfirming(false);
-      }
-    } catch {
-      // The transfer may have gone through, so the dialog closes and offers no second Send.
-      setStatus("We could not confirm the transfer. Check your transfers before you send it again.");
-      setIsConfirming(false);
-    } finally {
-      // Clear it on a failure too, or the dialog cannot close.
-      setIsSending(false);
+        break;
+      case "refused":
+        // Nothing was recorded, so the dialog stays open and the user can send again or cancel.
+        setFailure("The bank refused the transfer. Nothing was sent.");
+        break;
+      case "unknown":
+        // The transfer may have gone through, so the dialog closes and offers no second Send.
+        setStatus("We could not confirm the transfer. Check your transfers before you send it again.");
+        setIsConfirming(false);
+        break;
     }
   }
 

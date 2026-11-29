@@ -62,8 +62,8 @@ export type ComboboxFieldProps<
    * `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
    * reworded on it. To word it, build the field from `Field` and `Combobox` parts, as
    * `/components/field#required-message` does, where `validate` gets `null` while nothing is
-   * selected. The parts leave the layout of the label, input, error and description to the
-   * consumer.
+   * selected. Built from parts, the field gives up `ComboboxField`'s label row and its order, with
+   * the error under the input ahead of the description.
    */
   isRequired?: boolean;
   /** Whether the field, the input and its buttons are disabled. */
