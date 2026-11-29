@@ -4,8 +4,9 @@ import type { ApiPart } from "./docs-model";
  * The note after a part's prop table, on the props its type accepts without a row. The markdown
  * twin and the site's API reference both print it.
  *
- * The artifact holds only how many props have no row, so the note states that count and nothing
- * else: not where a prop lands, not which package declares it, and not whether the part reads it.
+ * For the props without rows, the artifact holds only their count. So the note states that count and
+ * nothing else: not where a prop lands, not which package declares it, and not whether the part
+ * reads it.
  */
 
 /** What the note reads of a part's artifact. */

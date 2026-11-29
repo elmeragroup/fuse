@@ -6,8 +6,9 @@ import { textareaVariants } from "./textarea-class";
 /** Props for {@link Textarea}. */
 export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows" | "autoComplete"> & {
   /**
-   * The `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows` does not
-   * set its height.
+   * The `<textarea>`'s `rows` attribute. By default Fuse sizes the textarea to its content with
+   * `field-sizing: content`, so `rows` does not set its height in a browser that supports
+   * `field-sizing`.
    */
   rows?: ComponentProps<"textarea">["rows"];
   /** The `<textarea>`'s autofill hint, such as `"street-address"`. */

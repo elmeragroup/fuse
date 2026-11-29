@@ -36,8 +36,9 @@ export type TextareaFieldProps = {
   /** The inner `<textarea>`'s `name`, which it submits under. */
   name?: ComponentProps<"textarea">["name"];
   /**
-   * The inner `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows`
-   * does not set its height.
+   * The inner `<textarea>`'s `rows` attribute. By default Fuse sizes the textarea to its content with
+   * `field-sizing: content`, so `rows` does not set its height in a browser that supports
+   * `field-sizing`.
    */
   rows?: ComponentProps<"textarea">["rows"];
   /** The inner `<textarea>`'s autofill hint, such as `"street-address"`. */

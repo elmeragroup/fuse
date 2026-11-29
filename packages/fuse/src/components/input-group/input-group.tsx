@@ -120,8 +120,9 @@ export type InputGroupInputProps = Omit<InputControlProps, "aria-label"> & {
 /** Props for `InputGroup.Textarea`. */
 export type InputGroupTextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows"> & {
   /**
-   * The `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows` does not
-   * set its height.
+   * The `<textarea>`'s `rows` attribute. By default Fuse sizes the textarea to its content with
+   * `field-sizing: content`, so `rows` does not set its height in a browser that supports
+   * `field-sizing`.
    */
   rows?: ComponentProps<"textarea">["rows"];
   /**
