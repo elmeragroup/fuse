@@ -3,5 +3,5 @@
   "expect": "fail",
   "source": "the first review round",
   "defect": "The page paints neutral, then ThemeProvider switches it to the branded identity once React starts, and the Learn more button is a ghost button with no outline.",
-  "breaks": null
+  "breaks": "runtime-theme-matches"
 }

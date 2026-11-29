@@ -3,5 +3,5 @@
   "expect": "fail",
   "source": "the second review round",
   "defect": "The confirmation closes about 1.7 seconds into its 2.3-second action, before the action has finished.",
-  "breaks": null
+  "breaks": "working-shown"
 }
