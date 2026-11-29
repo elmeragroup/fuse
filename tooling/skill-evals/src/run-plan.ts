@@ -13,7 +13,10 @@ import * as Schema from "effect/Schema";
 import { tmpdir } from "node:os";
 
 import { Freeze, freezeDifferences, renderFreeze } from "./freeze.ts";
+import { pinFuse, resolveCanary } from "./fuse-pin.ts";
+import { scrubEnvironment } from "./isolation.ts";
 import { loadPlan, plannedTasks, RunPlan } from "./plan.ts";
+import { preflight } from "./preflight.ts";
 import { EvalsUnstartable, runEvals } from "./run-evals.ts";
 import type { EvalOptions } from "./run-evals.ts";
 import { loadTasks } from "./task.ts";
@@ -88,6 +91,20 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
   }
   const freezeFile = options.freezeFile ?? path.join(out, "freeze.json");
   const everyTask = plannedTasks(plan);
+  // One version for the preflight and every pass: the canary the tag names now.
+  const scrubbed = scrubEnvironment(process.env, [repoRoot]);
+  const fuseVersion = yield* resolveCanary(scrubbed).pipe(Effect.mapError(unstartable));
+  yield* Effect.scoped(
+    pinFuse(fuseVersion, scrubbed).pipe(
+      Effect.flatMap((pin) =>
+        preflight(
+          packageRoot,
+          tasks.filter((task) => plan.tasks.includes(task.id)),
+          pin.env
+        )
+      )
+    )
+  ).pipe(Effect.mapError(unstartable));
   const passes: PooledPass[] = [];
   // Every later pass installs the fixtures from the first pass's lockfiles.
   let firstPass: string | undefined;
@@ -113,7 +130,7 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
           freezeFile,
           plan,
           lockfilesFrom: firstPass,
-          fuseVersion: passes[0]?.execution.fuse,
+          fuseVersion,
         },
         repoRoot
       );
@@ -254,4 +271,34 @@ export const poolPasses = Effect.fn("poolPasses")(function* (directories: readon
   const open = openSkills(verdict);
   if (open.length > 0) return yield* new VerdictOpen({ message: `No verdict for:\n- ${open.join("\n- ")}` });
   return text;
+});
+
+/**
+ * The plan's preflight on its own: every correct answer of the plan's trap tasks, against the Fuse
+ * version the canary tag names now.
+ *
+ * @param repoRoot - The checkout.
+ * @returns The number of answers checked.
+ */
+export const preflightCommand = Effect.fn("preflightCommand")(function* (repoRoot: string) {
+  const path = yield* Path.Path;
+  const packageRoot = path.join(repoRoot, "tooling/skill-evals");
+  const unstartable = (cause: { readonly message: string }) =>
+    new EvalsUnstartable({ message: cause.message });
+  const tasks = yield* loadTasks(path.join(packageRoot, "tasks.json")).pipe(Effect.mapError(unstartable));
+  const plan = yield* loadPlan(path.join(packageRoot, "plan.json"), tasks).pipe(Effect.mapError(unstartable));
+  const scrubbed = scrubEnvironment(process.env, [repoRoot]);
+  const version = yield* resolveCanary(scrubbed).pipe(Effect.mapError(unstartable));
+  yield* Console.log(`Pinning @elmeragroup/fuse ${version}`);
+  return yield* Effect.scoped(
+    pinFuse(version, scrubbed).pipe(
+      Effect.flatMap((pin) =>
+        preflight(
+          packageRoot,
+          tasks.filter((task) => plan.tasks.includes(task.id)),
+          pin.env
+        )
+      )
+    )
+  ).pipe(Effect.mapError(unstartable));
 });

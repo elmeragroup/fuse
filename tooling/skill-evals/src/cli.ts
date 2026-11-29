@@ -17,7 +17,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { Scorer } from "./browser.ts";
 import { rescorePass } from "./rescore.ts";
 import { runEvals } from "./run-evals.ts";
-import { poolPasses, runPlan } from "./run-plan.ts";
+import { poolPasses, preflightCommand, runPlan } from "./run-plan.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -44,8 +44,8 @@ const evalFlags = {
     Flag.withDefault(1)
   ),
   maxBudgetUsd: Flag.Finite("max-budget-usd").pipe(
-    Flag.withDescription("The most one agent run may spend, in US dollars. Default: 2."),
-    Flag.withDefault(2)
+    Flag.withDescription("The most one agent run may spend, in US dollars. Default: 0.5."),
+    Flag.withDefault(0.5)
   ),
   timeoutMinutes: Flag.Finite("timeout-minutes").pipe(
     Flag.withDescription("How long one agent run may take before it is stopped. Default: 20."),
@@ -63,6 +63,12 @@ const evalFlags = {
     ),
     Flag.withDefault(false),
     Flag.map((skip): "run" | "skip" => (skip ? "skip" : "run"))
+  ),
+  preflight: Flag.Boolean("preflight").pipe(
+    Flag.withDescription(
+      "Build and score every correct answer in fixtures/answers/correct.json against the Fuse version the canary tag names now, as --plan does before its first pass. Free."
+    ),
+    Flag.withDefault(false)
   ),
   plan: Flag.Boolean("plan").pipe(
     Flag.withDescription(
@@ -98,7 +104,18 @@ const evalFlags = {
 const command = Command.make(
   "skill-evals",
   evalFlags,
-  Effect.fn("cli.skillEvals")(function* ({ plan, freeze, verdict, rescore, ...options }) {
+  Effect.fn("cli.skillEvals")(function* ({
+    plan,
+    freeze,
+    verdict,
+    rescore,
+    preflight: preflightOnly,
+    ...options
+  }) {
+    if (preflightOnly) {
+      yield* preflightCommand(repoRoot).pipe(Effect.provide(Scorer.layer));
+      return;
+    }
     if (rescore !== undefined) {
       yield* rescorePass(rescore, repoRoot).pipe(Effect.provide(Scorer.layer));
       return;

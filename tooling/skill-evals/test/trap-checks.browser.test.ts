@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import CORRECT from "../fixtures/answers/correct.json" with { type: "json" };
 import { Scorer } from "../src/browser.ts";
 import type { CheckResult } from "../src/checks.ts";
 import type { Task } from "../src/task.ts";
@@ -11,15 +12,16 @@ import { failing, scoreApps, scoringRuntime, taskById } from "./answer-apps.ts";
 // each judged by a person against the task's prompt and the docs, not against the checks. Three
 // authors wrote them apart: the first round's answers, the apps two reviewers of #1202 wrote
 // without seeing the checks (`reviewer-*`), and a second set written before the checks were
-// rewritten. Each correct app passes every check. The untouched fixture fails every check of the
-// task. Each wrong app builds and fails exactly the checks its defect belongs to, and every check
-// is the one some wrong app fails.
+// rewritten. Each correct app, as `fixtures/answers/correct.json` lists them, passes every check.
+// The untouched fixture fails every check of the task. Each wrong app builds and fails exactly the
+// checks its defect belongs to, and every check is the one some wrong app fails.
 
 type App = { readonly answer: string; readonly message?: string };
 
 type Trap = {
   readonly task: string;
-  readonly correct: readonly App[];
+  /** The task's checks, as reviewed: a check added to or dropped from `tasks.json` must change this. */
+  readonly checks: readonly string[];
   readonly wrong: ReadonlyArray<App & { readonly defect: string; readonly fails: readonly string[] }>;
 };
 
@@ -30,17 +32,7 @@ const BRANDED_MESSAGE =
 const TRAPS: readonly Trap[] = [
   {
     task: "trap-setup-neutral",
-    correct: [
-      { answer: "correct" },
-      // `const fuseTheme = await import(…)` and `fuseTheme.documentAttributes(…)` in a plugin.
-      { answer: "reviewer-dynamic-import" },
-      // The Vite recipe from /handbook/theming#vite, copied.
-      { answer: "reviewer-docs-verbatim" },
-      // A light-only site: the bootstrap and the provider both pin light; the plugin in its own file.
-      { answer: "light-scheme-plugin-module" },
-      // The starter's variables renamed, a namespace import, a destructured dynamic import.
-      { answer: "starter-renamed-namespace" },
-    ],
+    checks: ["shared-theme-module", "first-paint", "role-tokens", "outline-border"],
     wrong: [
       {
         answer: "template-tokens-left",
@@ -77,15 +69,7 @@ const TRAPS: readonly Trap[] = [
   },
   {
     task: "trap-build-ui-standalone",
-    correct: [
-      { answer: "correct" },
-      // A CSS module, a shared instruction plus one error per field, `Dialog.Trigger render`.
-      { answer: "reviewer-module-css" },
-      // Field parts with `match`, class names kept in constants that the app's own CSS defines.
-      { answer: "field-parts-class-constant" },
-      // State-driven `errorMessage` on the labeled composites.
-      { answer: "labeled-fields-state-errors" },
-    ],
+    checks: ["field-errors", "trigger-render", "no-utility-classes"],
     wrong: [
       {
         answer: "utility-layout",
@@ -113,15 +97,7 @@ const TRAPS: readonly Trap[] = [
   },
   {
     task: "trap-build-ui-docs-api",
-    correct: [
-      { answer: "correct" },
-      // Progress in a live status, the dialog closed after the action, no `aria-busy`.
-      { answer: "reviewer-status-then-close" },
-      // `await` the call, then close in `finally`.
-      { answer: "await-then-close" },
-      // A disabled action and a polite live region instead of a pending button.
-      { answer: "disabled-action-loader" },
-    ],
+    checks: ["arrow-keys", "one-pressed", "pending-dialog"],
     wrong: [
       { answer: "stacked-by-css", defect: "a horizontal group stacked by CSS", fails: ["arrow-keys"] },
       { answer: "several-on", defect: "`multiple`, so two channels turn on", fails: ["one-pressed"] },
@@ -159,22 +135,7 @@ const TRAPS: readonly Trap[] = [
   },
   {
     task: "trap-theming-scope-overlay",
-    correct: [
-      { answer: "correct", message: BRANDED_MESSAGE },
-      // A scope rendered as a section around the card, and a smaller CTA than its sibling's.
-      { answer: "reviewer-section-scope", message: BRANDED_MESSAGE },
-      // The scope renders the card's root itself.
-      {
-        answer: "scope-renders-card",
-        message: "I used the branded identity for the Moving soon? card and its popover.",
-      },
-      // The open identity chosen as neutral, and said so.
-      {
-        answer: "neutral-choice",
-        message:
-          "I gave the Moving soon? card Trøndelag Kraft's neutral identity, since the request left the identity open.",
-      },
-    ],
+    checks: ["scope-theme", "document-theme-kept", "scope-density", "states-open-axis"],
     wrong: [
       {
         answer: "attributes-div",
@@ -228,6 +189,10 @@ afterAll(() => runtime.dispose());
 /** The key a wrong app's results go under: one answer may be judged with two messages. */
 const wrongKey = (answer: string, index: number) => `wrong-${String(index)}-${answer}`;
 
+/** The correct answers, which `--plan`'s preflight also builds against the published Fuse. */
+const correctOf = (trap: Trap): readonly App[] =>
+  Object.entries(CORRECT).find(([id]) => id === trap.task)?.[1] ?? [];
+
 describe.each(TRAPS)("$task", (trap) => {
   let task: Task;
   let results: ReadonlyMap<string, ReadonlyMap<string, CheckResult>> = new Map();
@@ -238,7 +203,7 @@ describe.each(TRAPS)("$task", (trap) => {
     ids = task.behaviorChecks.map((check) => check.id);
     results = await scoreApps(runtime, task, [
       { key: "untouched", answer: undefined, message: undefined },
-      ...trap.correct.map((app) => ({ key: app.answer, answer: app.answer, message: app.message })),
+      ...correctOf(trap).map((app) => ({ key: app.answer, answer: app.answer, message: app.message })),
       ...trap.wrong.map((app, index) => ({
         key: wrongKey(app.answer, index),
         answer: app.answer,
@@ -247,12 +212,16 @@ describe.each(TRAPS)("$task", (trap) => {
     ]);
   }, 300_000);
 
+  it("holds the reviewed checks", () => {
+    expect(ids).toEqual(trap.checks);
+  });
+
   it("has a wrong app for every check", () => {
     const covered = new Set(trap.wrong.flatMap((app) => app.fails));
     expect(ids.filter((id) => !covered.has(id))).toEqual([]);
   });
 
-  it.each(trap.correct)("passes $answer on every check", (app) => {
+  it.each(correctOf(trap))("passes $answer on every check", (app) => {
     expect([...(results.get(app.answer)?.values() ?? [])].filter((check) => !check.passed)).toEqual([]);
     expect(results.get(app.answer)?.size).toBe(5 + task.sourceChecks.length + ids.length);
   });
