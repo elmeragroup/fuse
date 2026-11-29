@@ -158,6 +158,7 @@ export function mdxProviderComponents(source: string, label: string): ReadonlySe
           }
           const { key } = property;
           if (key.type === "Identifier" && !property.computed) return [key.name];
+          // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a key literal holds a string, a number or a bigint
           if (key.type === "Literal" && typeof key.value === "string") return [key.value];
           throw new Error(
             `${label} computes the key ${source.slice(key.start, key.end)} in the object useMDXComponents returns; write the key as a name or a string, so the MDX check can read it`
