@@ -73,6 +73,18 @@ describe("search on the generated catalog", () => {
     { query: "language switcher", pages: ["/handbook/localization"], within: 3 },
     { query: "app shell with a sidebar and a header", pages: ["/blocks/app-shell"], within: 1 },
     { query: "user menu", pages: ["/components/dropdown-menu"], within: 1 },
+    // A person asks to try a theme edit in the browser, and only a studio page lets them.
+    {
+      query: "compare default and compact spacing on the same controls",
+      pages: ["/studio/density"],
+      within: 3,
+    },
+    {
+      query: "drag corner radius controls and watch the preview change",
+      pages: ["/studio/shape"],
+      within: 3,
+    },
+    { query: "play with the typography scale in the browser", pages: ["/studio/type"], within: 3 },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
     const rank = rankOf(query, pages);
     expect(rank).toBeGreaterThanOrEqual(0);

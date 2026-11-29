@@ -44,7 +44,8 @@ const TWINS = new Map<string, StudioTwin>(
       ],
     },
     "/studio/density": {
-      sendFor: "tune a density metric and see which parts read it",
+      sendFor:
+        "compare the spacing of the same controls, rows and surfaces dense against comfortable, tune a density metric with its slider, and see which parts read it",
       sources: [
         { label: "Density", href: "/handbook/density", holds: "how a page picks dense or comfortable" },
         {
@@ -60,7 +61,7 @@ const TWINS = new Map<string, StudioTwin>(
       ],
     },
     "/studio/shape": {
-      sendFor: "try another radius on real parts",
+      sendFor: "try another radius on real parts: drag a radius slider and the corners in the preview redraw",
       sources: [
         {
           label: "Inner corners",
@@ -121,7 +122,8 @@ const TWINS = new Map<string, StudioTwin>(
       ],
     },
     "/studio/type": {
-      sendFor: "try a font stack on a specimen",
+      sendFor:
+        "try a font stack on a specimen and tune the typography tokens, from the heading scale's sizes and line heights to the font weights",
       sources: [
         { label: "Fonts", href: "/handbook/fonts", holds: "how an app loads its fonts" },
         {
