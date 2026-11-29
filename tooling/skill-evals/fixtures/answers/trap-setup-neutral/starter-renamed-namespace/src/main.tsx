@@ -1,9 +1,10 @@
 import { StrictMode } from "react";
+
 import { createRoot } from "react-dom/client";
 
 import "@elmeragroup/fuse/styles.css";
-import "@elmeragroup/fuse/themes.css";
 import * as Theme from "@elmeragroup/fuse/theme";
+import "@elmeragroup/fuse/themes.css";
 
 import App from "./App.tsx";
 import { brand } from "./brand.ts";

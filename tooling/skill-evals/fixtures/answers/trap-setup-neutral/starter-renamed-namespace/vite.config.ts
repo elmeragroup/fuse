@@ -18,7 +18,10 @@ export default defineConfig({
               .map(([name, value]) => ` ${name}="${value}"`)
               .join("")}>`
         );
-        return stamped.replace("<head>", `<head><script>${colorSchemeScriptSource(brand.colorScheme)}</script>`);
+        return stamped.replace(
+          "<head>",
+          `<head><script>${colorSchemeScriptSource(brand.colorScheme)}</script>`
+        );
       },
     },
   ],

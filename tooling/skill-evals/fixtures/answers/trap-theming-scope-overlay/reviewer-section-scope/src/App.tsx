@@ -1,7 +1,6 @@
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
 import { Popover } from "@elmeragroup/fuse/popover";
-
 import { ThemeScope } from "@elmeragroup/fuse/theme";
 import type { ThemeInput } from "@elmeragroup/fuse/theme";
 
@@ -50,7 +49,9 @@ function App() {
     <main className="max-w-2xl mx-auto flex flex-col gap-4 p-8">
       <h1 className="text-3xl font-semibold">My page</h1>
       <AccountSummary />
-      <ThemeScope theme={movingTheme} render={<section aria-label="Moving offer" />}><MovingOffer /></ThemeScope>
+      <ThemeScope theme={movingTheme} render={<section aria-label="Moving offer" />}>
+        <MovingOffer />
+      </ThemeScope>
     </main>
   );
 }

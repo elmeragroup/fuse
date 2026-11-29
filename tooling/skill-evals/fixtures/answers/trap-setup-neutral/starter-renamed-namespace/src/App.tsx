@@ -5,7 +5,10 @@ function App() {
     <main>
       <h1>Trøndelag Kraft for business</h1>
       <p>
-        <Button size="sm">Get started</Button> <Button variant="outline" size="sm">Learn more</Button>
+        <Button size="sm">Get started</Button>{" "}
+        <Button variant="outline" size="sm">
+          Learn more
+        </Button>
       </p>
     </main>
   );

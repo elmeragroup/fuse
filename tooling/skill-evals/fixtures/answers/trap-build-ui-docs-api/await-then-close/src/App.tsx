@@ -30,7 +30,7 @@ export default function App() {
   }
 
   return (
-    <main className="mx-auto grid max-w-sm gap-8 py-12">
+    <main className="max-w-sm mx-auto grid gap-8 py-12">
       <h1 className="text-xl font-semibold">Notification settings</h1>
       <ToggleGroup.Root
         aria-label="Notification channel"
@@ -47,7 +47,9 @@ export default function App() {
         ))}
       </ToggleGroup.Root>
       <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
-        <AlertDialog.Trigger render={<Button variant="outline" />}>Turn off all notifications</AlertDialog.Trigger>
+        <AlertDialog.Trigger render={<Button variant="outline" />}>
+          Turn off all notifications
+        </AlertDialog.Trigger>
         <AlertDialog.Content
           title="Turn off every notification?"
           actionLabel="Turn off"

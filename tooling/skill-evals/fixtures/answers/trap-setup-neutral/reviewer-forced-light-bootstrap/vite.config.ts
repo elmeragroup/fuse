@@ -1,7 +1,9 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
+
 import { colorSchemeScriptSource, documentAttributes } from "@elmeragroup/fuse/theme";
+
 import { colorScheme, density, theme } from "./src/theme.ts";
 
 // One attribute of a start tag: its name, then an optional value, which may be quoted and hold ">".
@@ -24,7 +26,13 @@ function fuseFirstPaint(): Plugin {
         const stamped = attributes.map(([name, value]) => ` ${name}="${value}"`).join("");
         return {
           html: html.replace(tag[0], () => `<html${own}${stamped}>`),
-          tags: [{ tag: "script", children: colorSchemeScriptSource({...colorScheme, forcedColorScheme: "light"}), injectTo: "head" }],
+          tags: [
+            {
+              tag: "script",
+              children: colorSchemeScriptSource({ ...colorScheme, forcedColorScheme: "light" }),
+              injectTo: "head",
+            },
+          ],
         };
       },
     },

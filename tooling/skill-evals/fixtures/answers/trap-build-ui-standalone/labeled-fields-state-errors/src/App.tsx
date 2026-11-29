@@ -34,7 +34,12 @@ export default function App() {
     <div className="screen">
       <h1>Contact us</h1>
       <form className="screen-form" noValidate onSubmit={onSubmit}>
-        <TextField label="Name" name="name" isInvalid={errors.name !== undefined} errorMessage={errors.name} />
+        <TextField
+          label="Name"
+          name="name"
+          isInvalid={errors.name !== undefined}
+          errorMessage={errors.name}
+        />
         <TextField
           label="Email"
           name="email"

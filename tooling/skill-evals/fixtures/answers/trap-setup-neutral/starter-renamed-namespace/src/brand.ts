@@ -4,5 +4,9 @@ import type { ColorSchemeOptions, ThemeInput } from "@elmeragroup/fuse/theme";
 export const brand = {
   theme: { identity: "neutral", brand: "tkas", segment: "company" } satisfies ThemeInput,
   density: "dense",
-  colorScheme: { storageKey: "tk-scheme", defaultColorScheme: "system", enableSystem: true } satisfies ColorSchemeOptions,
+  colorScheme: {
+    storageKey: "tk-scheme",
+    defaultColorScheme: "system",
+    enableSystem: true,
+  } satisfies ColorSchemeOptions,
 } as const;

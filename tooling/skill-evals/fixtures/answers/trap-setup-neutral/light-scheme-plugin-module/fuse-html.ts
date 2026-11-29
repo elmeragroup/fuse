@@ -1,5 +1,6 @@
-import * as FuseTheme from "@elmeragroup/fuse/theme";
 import type { Plugin } from "vite";
+
+import * as FuseTheme from "@elmeragroup/fuse/theme";
 
 import { siteDensity, siteScheme, siteTheme } from "./src/site-theme.ts";
 
@@ -14,7 +15,11 @@ export function fuseHtml(): Plugin {
       return {
         html: html.replace("<html", `<html ${text}`),
         tags: [
-          { tag: "script", children: FuseTheme.colorSchemeScriptSource(siteScheme), injectTo: "head-prepend" },
+          {
+            tag: "script",
+            children: FuseTheme.colorSchemeScriptSource(siteScheme),
+            injectTo: "head-prepend",
+          },
         ],
       };
     },

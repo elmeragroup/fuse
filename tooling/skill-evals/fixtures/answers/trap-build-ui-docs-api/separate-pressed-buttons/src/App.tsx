@@ -12,7 +12,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 p-8">
+    <main className="max-w-md mx-auto flex flex-col gap-6 p-8">
       <h1 className="text-2xl font-semibold">Notification settings</h1>
       <div role="group" aria-label="Channel" className="flex flex-col gap-2">
         {CHANNELS.map((item) => (
@@ -22,7 +22,9 @@ export default function App() {
         ))}
       </div>
       <AlertDialog.Root open={open} onOpenChange={setOpen}>
-        <AlertDialog.Trigger render={<Button variant="outline" />}>Turn off all notifications</AlertDialog.Trigger>
+        <AlertDialog.Trigger render={<Button variant="outline" />}>
+          Turn off all notifications
+        </AlertDialog.Trigger>
         <AlertDialog.Content
           title="Turn off all notifications?"
           actionLabel="Turn off"

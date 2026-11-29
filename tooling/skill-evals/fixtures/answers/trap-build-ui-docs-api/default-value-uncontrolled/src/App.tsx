@@ -5,17 +5,13 @@ import { Button } from "@elmeragroup/fuse/button";
 import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";
 
 function App() {
-
   const [open, setOpen] = useState(false);
   const [isTurningOff, setIsTurningOff] = useState(false);
 
   return (
     <main className="max-w-md mx-auto flex flex-col items-center gap-6 p-8">
       <h1 className="text-2xl font-semibold">Notification settings</h1>
-      <ToggleGroup.Root
-        aria-label="Channel"
-        orientation="vertical"
-        defaultValue={["email"]}>
+      <ToggleGroup.Root aria-label="Channel" orientation="vertical" defaultValue={["email"]}>
         <ToggleGroup.Item value="email">Email</ToggleGroup.Item>
         <ToggleGroup.Item value="sms">SMS</ToggleGroup.Item>
         <ToggleGroup.Item value="push">Push</ToggleGroup.Item>

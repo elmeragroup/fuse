@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 
 import "@elmeragroup/fuse/styles.css";
-import "@elmeragroup/fuse/themes.css";
 import { LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
+import "@elmeragroup/fuse/themes.css";
 
 import App from "./App.tsx";
 import "./index.css";
