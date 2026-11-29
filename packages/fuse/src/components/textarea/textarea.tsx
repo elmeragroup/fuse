@@ -5,7 +5,10 @@ import { textareaVariants } from "./textarea-class";
 
 /** Props for {@link Textarea}. */
 export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows" | "autoComplete"> & {
-  /** The `<textarea>`'s visible number of text lines. */
+  /**
+   * The `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows` does not
+   * set its height.
+   */
   rows?: ComponentProps<"textarea">["rows"];
   /** The `<textarea>`'s autofill hint, such as `"street-address"`. */
   autoComplete?: ComponentProps<"textarea">["autoComplete"];

@@ -68,7 +68,7 @@ export type SearchFieldProps = {
   placeholder?: string;
   /** The inner `<input>`'s autofill hint, such as `"off"`. */
   autoComplete?: ComponentProps<"input">["autoComplete"];
-  /** The most characters the inner `<input>` takes. */
+  /** The most characters a user can enter in the inner `<input>`. */
   maxLength?: ComponentProps<"input">["maxLength"];
   /**
    * The clear button's name. Defaults to the `searchField.clear` row of the locale dictionary,

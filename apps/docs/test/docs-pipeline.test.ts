@@ -648,7 +648,7 @@ describe("markdown endpoint rendering", () => {
     expect(markdown).not.toContain("| RSC |");
     expect(markdown).toContain("| `label` | `string` | — | yes | Visible text. |");
     expect(markdown).toContain(
-      "| `label` | `string` | — | yes | Visible text. |\n\n`Widget` also accepts 3 props"
+      "| `label` | `string` | — | yes | Visible text. |\n\n`Widget`'s TypeScript type includes 3 props without API rows."
     );
     expect(markdown).toContain("- `--primary` (colour)");
     // A recipe axis is labelled instead of leaving an empty description cell.

@@ -338,7 +338,7 @@
           "type": "number | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The `<textarea>`'s visible number of text lines.",
+          "description": "The `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows` does not set its height.",
           "required": false
         }
       ]

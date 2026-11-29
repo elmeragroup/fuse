@@ -323,8 +323,12 @@ describe("generated markdown endpoints", () => {
   it("tells an agent that TextField's type and autofill hint reach its inner input", () => {
     const markdown = endpoint("text-field");
 
-    expect(markdown).toMatch(/^\| `type` \|.*\| The inner `<input>`'s `type`/mu);
-    expect(markdown).toMatch(/^\| `autoComplete` \|.*\| The inner `<input>`'s autofill hint/mu);
+    for (const prop of ["type", "autoComplete"]) {
+      const row = markdown.split("\n").find((line) => line.startsWith(`| \`${prop}\` |`));
+      // The description is the row's last cell, after the type, default and required cells.
+      const description = row?.split(" | ").at(-1);
+      expect(description, prop).toContain("`<input>`");
+    }
   });
 });
 

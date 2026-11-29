@@ -35,7 +35,10 @@ export type TextareaFieldProps = {
   onChange?: (value: string) => void;
   /** The inner `<textarea>`'s `name`, which it submits under. */
   name?: ComponentProps<"textarea">["name"];
-  /** The inner `<textarea>`'s visible number of text lines. */
+  /**
+   * The inner `<textarea>`'s `rows` attribute. Fuse sizes the textarea to its content, so `rows`
+   * does not set its height.
+   */
   rows?: ComponentProps<"textarea">["rows"];
   /** The inner `<textarea>`'s autofill hint, such as `"street-address"`. */
   autoComplete?: ComponentProps<"textarea">["autoComplete"];

@@ -116,7 +116,7 @@
           "type": "number | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The most characters the inner `<input>` takes.",
+          "description": "The most characters a user can enter in the inner `<input>`.",
           "required": false
         },
         {
