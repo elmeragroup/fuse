@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { AlertDialog } from "@elmeragroup/fuse/alert-dialog";
 import { Button } from "@elmeragroup/fuse/button";
@@ -9,10 +9,14 @@ import { TextField } from "@elmeragroup/fuse/text-field";
 
 type Transfer = { account: string; amount: string };
 
-// Stands in for the request that sends the transfer.
-function sendTransfer(): Promise<void> {
+// Stands in for the request that sends the transfer. It resolves "refused" when the server
+// answers that it did not record the transfer, here for an amount over 10,000 NOK. It rejects
+// when no answer arrives, such as on a lost connection, so the transfer may or may not be recorded.
+function sendTransfer(transfer: Transfer): Promise<"sent" | "refused"> {
   return new Promise((resolve) => {
-    window.setTimeout(resolve, 2000);
+    window.setTimeout(() => {
+      resolve(Number(transfer.amount) > 10_000 ? "refused" : "sent");
+    }, 2000);
   });
 }
 
@@ -22,17 +26,24 @@ export function FormConfirmBeforeSubmit() {
   const [isSending, setIsSending] = useState(false);
   const [failure, setFailure] = useState("");
   const [status, setStatus] = useState("");
+  const descriptionId = useId();
 
   async function send() {
     setFailure("");
     setIsSending(true);
     try {
-      await sendTransfer();
-      setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
-      setIsConfirming(false);
+      const result = await sendTransfer(transfer);
+      if (result === "refused") {
+        // Nothing was recorded, so the dialog stays open and the user can send again or cancel.
+        setFailure("The bank refused the transfer. Nothing was sent.");
+      } else {
+        setStatus(`Sent ${transfer.amount} NOK to ${transfer.account}.`);
+        setIsConfirming(false);
+      }
     } catch {
-      // The dialog stays open, so the user can send again or cancel.
-      setFailure("The transfer failed. Nothing was sent.");
+      // The transfer may have gone through, so the dialog closes and offers no second Send.
+      setStatus("We could not confirm the transfer. Check your transfers before you send it again.");
+      setIsConfirming(false);
     } finally {
       // Clear it on a failure too, or the dialog cannot close.
       setIsSending(false);
@@ -65,17 +76,19 @@ export function FormConfirmBeforeSubmit() {
         </div>
       </Form>
       <AlertDialog.Root open={isConfirming} onOpenChange={setIsConfirming}>
-        {/* `destructive` opens with focus on Cancel, because the transfer cannot be undone. */}
+        {/* `destructive` opens with focus on Cancel, because the transfer cannot be undone. The
+            description names only the transfer text, so the alert is not read again with it. */}
         <AlertDialog.Content
           variant="destructive"
           title={`Send ${transfer.amount} NOK?`}
           actionLabel="Send"
           isPerformingAction={isSending}
+          aria-describedby={descriptionId}
           onAction={() => {
             void send();
           }}>
-          The money goes to account {transfer.account} and cannot be recalled.
-          {/* The open dialog hides the form's status from assistive technology, so a failure is
+          <span id={descriptionId}>The money goes to account {transfer.account} and cannot be recalled.</span>
+          {/* The open dialog hides the form's status from assistive technology, so a refusal is
               announced from inside the dialog. */}
           <span role="alert" className="block text-error">
             {failure}
