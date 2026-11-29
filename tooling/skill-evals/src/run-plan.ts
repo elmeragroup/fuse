@@ -277,6 +277,8 @@ export const preflightCommand = Effect.fn("preflightCommand")(function* (
  * Runs the rule's one extension for these trap tasks: on each model, the tasks no extension pass of
  * the plan has run yet, from the base round's frozen inputs and settings, so nothing of the base
  * round is run or paid for again. A task the extension already ran on a model is skipped there.
+ * A task whose extension stopped part way is refused, with each cell it left unrun, before any
+ * pass starts: the passes pool only when each task runs once in the extension.
  *
  * @param planDirectory - The plan's folder, which holds its base passes and any extension passes.
  * @param taskIds - The trap tasks the verdict asks to extend.

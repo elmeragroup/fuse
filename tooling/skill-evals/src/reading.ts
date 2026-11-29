@@ -114,7 +114,7 @@ function isPackaged(file: string, path: Path.Path): boolean {
  * @param home - The home folder.
  * @returns The texts, without repeats.
  */
-export function readingMarkers(
+function readingMarkers(
   models: readonly string[],
   folders: readonly string[],
   home: string
@@ -138,8 +138,8 @@ export function readingMarkers(
 
 const SKILL_WORD = /\bskills?\b/iu;
 
-/** One line of a packaged file that names a marker. */
-type MarkerHit = { readonly file: string; readonly line: number; readonly marker: string };
+/** One line of a packaged file, or a path in the package, that names a marker. */
+type MarkerHit = { readonly file: string; readonly line: number | "path"; readonly marker: string };
 
 /**
  * Every line of every text file under a reading's `apps/` folder that names a marker.
@@ -152,12 +152,20 @@ const scanApps = Effect.fn("reading.scanApps")(function* (out: string, markers: 
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const lowered = markers.map((marker) => ({ marker, lower: marker.toLowerCase() }));
+  const named = (text: string) => {
+    const lower = text.toLowerCase();
+    return [
+      ...lowered.flatMap((marker) => (lower.includes(marker.lower) ? [marker.marker] : [])),
+      ...(SKILL_WORD.test(text) ? ["the word skill"] : []),
+    ];
+  };
   const hits: MarkerHit[] = [];
   const walk = (relative: readonly string[]): Effect.Effect<void, PlatformError.PlatformError> =>
     Effect.gen(function* () {
       const entries = yield* fs.readDirectoryEntries(path.join(out, ...relative));
       for (const entry of [...entries].sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const segments = [...relative, entry.name];
+        for (const marker of named(entry.name)) hits.push({ file: segments.join("/"), line: "path", marker });
         if (entry.type === "Directory") {
           yield* walk(segments);
           continue;
@@ -165,12 +173,7 @@ const scanApps = Effect.fn("reading.scanApps")(function* (out: string, markers: 
         if (entry.type !== "File" || BINARY.has(path.extname(entry.name))) continue;
         const lines = (yield* fs.readFileString(path.join(out, ...segments))).split("\n");
         lines.forEach((text, index) => {
-          const lower = text.toLowerCase();
-          const named = [
-            ...lowered.flatMap((marker) => (lower.includes(marker.lower) ? [marker.marker] : [])),
-            ...(SKILL_WORD.test(text) ? ["the word skill"] : []),
-          ];
-          for (const marker of named) hits.push({ file: segments.join("/"), line: index + 1, marker });
+          for (const marker of named(text)) hits.push({ file: segments.join("/"), line: index + 1, marker });
         });
       }
     });
@@ -180,7 +183,11 @@ const scanApps = Effect.fn("reading.scanApps")(function* (out: string, markers: 
 
 /** The scan's hits as the refusal prints them. */
 const hitLines = (hits: readonly MarkerHit[]) =>
-  hits.map((hit) => `${hit.file}:${String(hit.line)} names ${hit.marker}`);
+  hits.map((hit) =>
+    hit.line === "path"
+      ? `${hit.file} names ${hit.marker} in its path`
+      : `${hit.file}:${String(hit.line)} names ${hit.marker}`
+  );
 
 /** A new id: ten hex characters from the system's random source. */
 const randomId = () => randomBytes(5).toString("hex");
@@ -540,7 +547,7 @@ const markedMessage = (out: string, hits: readonly MarkerHit[]) =>
 
 /**
  * Scans a written package again for the markers its key lists, after a person has removed a
- * statement by hand.
+ * statement by hand, and sets every file back to the fixed time once nothing names a marker.
  *
  * @param outDirectory - The reading's folder, whose key lies beside it.
  * @returns Nothing when no app names a marker, or `EvalsUnstartable` naming each file and line.
@@ -560,7 +567,11 @@ export const scanReading = Effect.fn("scanReading")(function* (outDirectory: str
     Effect.mapError((cause) => new EvalsUnstartable({ message: cause.message }))
   );
   if (hits.length > 0) return yield* new EvalsUnstartable({ message: markedMessage(out, hits) });
-  yield* Console.log(`The scan found no marker of the arm, the model or the run in ${out}.`);
+  // A hand edit gives the edited files a new time, which would point at the apps that named a marker.
+  yield* fixTimes(out).pipe(Effect.mapError((cause) => new EvalsUnstartable({ message: cause.message })));
+  yield* Console.log(
+    `The scan found no marker of the arm, the model or the run in ${out}, and every file has the fixed time again.`
+  );
 });
 
 /** The import found the reading does not count, or the rule gives no verdict yet. */

@@ -430,7 +430,17 @@ describe("the packaging scan", () => {
       writeFileSync(path.join(app, "src/main.ts"), CLEAN.main);
       writeFileSync(path.join(app, "final-message.md"), "The card is done.\n");
     }
+    // A file whose name names a model leaks it too.
+    const first = path.join(out, "apps", key.entries[0]?.id ?? "", "src/haiku-notes.ts");
+    writeFileSync(first, "export {};\n");
+    expect(failure(await run(scanReading(out)))).toContain("src/haiku-notes.ts names haiku in its path");
+    rmSync(first);
     expect((await run(scanReading(out)))._tag).toBe("Success");
+    // The hand edits gave the edited files a new time, which would point at the apps that leaked.
+    const times = new Set(
+      readdirSync(out, { recursive: true }).map((file) => statSync(path.join(out, String(file))).mtimeMs)
+    );
+    expect([...times]).toEqual([Date.parse("2000-01-01T00:00:00.000Z")]);
   });
 });
 

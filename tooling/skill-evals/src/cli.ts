@@ -92,7 +92,7 @@ const evalFlags = {
   ),
   extend: Flag.String("extend").pipe(
     Flag.withDescription(
-      "Run the rule's one extension in this plan folder for the trap tasks --task names: only the cells no extension pass has run, from the base round's frozen inputs and settings."
+      "Run the rule's one extension in this plan folder for the trap tasks --task names: only the tasks no extension pass has run on each model, from the base round's frozen inputs and settings. Exits nonzero and lists the cells of a task whose extension stopped part way."
     ),
     Flag.withMetavar("plan-dir"),
     Flag.optional,

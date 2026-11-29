@@ -303,7 +303,7 @@ describe("armGuessTail", () => {
           const strata = [
             { cells: total, withSkill },
             { cells: Math.ceil(total / 2), withSkill: Math.floor(withSkill / 2) },
-            { cells: 3, withSkill: withSkill % 4 > 3 ? 3 : withSkill % 4 },
+            { cells: 3, withSkill: withSkill % 4 },
           ].map((stratum) => ({
             ...stratum,
             guessedWithSkill: guessed === "with-skill" ? stratum.cells : 0,
