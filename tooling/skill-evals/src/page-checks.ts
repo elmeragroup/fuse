@@ -186,10 +186,11 @@ function documentAttributes(page: Page) {
 }
 
 /** A page with Fuse's own CSS alone under the app document's attributes, the oracle for colors. */
-async function oraclePage(context: BrowserContext, page: Page, fuseCss: string): Promise<Page> {
-  const attributes = await page.evaluate(() =>
-    [...document.documentElement.attributes].map((attribute) => [attribute.name, attribute.value] as const)
-  );
+async function oraclePage(
+  context: BrowserContext,
+  attributes: ReadonlyArray<readonly [string, string]>,
+  fuseCss: string
+): Promise<Page> {
   const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   const rendered = attributes.map(([name, value]) => ` ${name}="${escape(value)}"`).join("");
   const oracle = await context.newPage();
@@ -197,6 +198,31 @@ async function oraclePage(context: BrowserContext, page: Page, fuseCss: string):
     `<!doctype html><html${rendered}><head><style>${fuseCss.replaceAll("</style", "<\\/style")}</style></head><body></body></html>`
   );
   return oracle;
+}
+
+const htmlAttributes = (page: Page) =>
+  page.evaluate(() =>
+    [...document.documentElement.attributes].map((attribute) => [attribute.name, attribute.value] as const)
+  );
+
+/**
+ * Reads a value once the page holds still: every running animation and transition has finished,
+ * and `<html>` carries the same attributes before and after the read. An app that changes the
+ * document after it renders, such as a provider that switches the color scheme on mount, is read
+ * after the change, with the attributes the oracle must copy.
+ */
+async function steady<A>(page: Page, read: () => Promise<A>) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const before = await htmlAttributes(page);
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+    );
+    const value = await read();
+    const after = await htmlAttributes(page);
+    if (JSON.stringify(before) === JSON.stringify(after)) return { attributes: after, value };
+    await frames(page);
+  }
+  return fail("<html> kept changing its attributes");
 }
 
 /** The colors custom properties resolve to on `<html>`, read through a probe's `color`. */
@@ -256,8 +282,7 @@ const runs = {
         app.page.getByRole("button", { name: check.rendered, exact: true }),
         `button named "${check.rendered}"`
       );
-      await frames(app.page);
-      const after = await documentAttributes(app.page);
+      const { value: after } = await steady(app.page, () => documentAttributes(app.page));
       const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])]
         .sort()
         .flatMap((name) =>
@@ -278,8 +303,10 @@ const runs = {
     for (const colorScheme of COLOR_SCHEMES) {
       const { page, context: browserContext } = await rendered(session, colorScheme);
       await single(page.locator("[data-slot]").first(), "Fuse part on the page");
-      const actual = await resolvedRootColors(page, check.properties);
-      const oracle = await oraclePage(browserContext, page, fuseCss);
+      const { attributes, value: actual } = await steady(page, () =>
+        resolvedRootColors(page, check.properties)
+      );
+      const oracle = await oraclePage(browserContext, attributes, fuseCss);
       const expected = await resolvedRootColors(oracle, check.properties);
       for (const [index, [name, color]] of actual.entries()) {
         const want = expected[index]?.[1];
@@ -298,18 +325,20 @@ const runs = {
     for (const colorScheme of COLOR_SCHEMES) {
       const { page, context: browserContext } = await rendered(session, colorScheme);
       const target = await button(page, check.button);
-      const facts = await target.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return {
-          isButton: element.classList.contains("group/button"),
-          color: style.borderTopColor,
-          width: Number.parseFloat(style.borderTopWidth),
-          style: style.borderTopStyle,
-        };
-      });
+      const { attributes, value: facts } = await steady(page, () =>
+        target.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            isButton: element.classList.contains("group/button"),
+            color: style.borderTopColor,
+            width: Number.parseFloat(style.borderTopWidth),
+            style: style.borderTopStyle,
+          };
+        })
+      );
       if (!facts.isButton) fail(`"${check.button}" is not a Fuse Button`);
       if (facts.width <= 0 || facts.style === "none") fail(`"${check.button}" has no border`);
-      const oracle = await oraclePage(browserContext, page, fuseCss);
+      const oracle = await oraclePage(browserContext, attributes, fuseCss);
       const [[, expected] = ["", ""]] = await resolvedRootColors(oracle, [check.token]);
       if (!sameColor(facts.color, expected))
         fail(
