@@ -3,15 +3,18 @@
  * change for one cannot break the other. Both bound the request body and draw every tool call
  * from the replica's token bucket.
  *
- * - `currentTransport` serves 2026-07-28 alone. Effect answers every request first, so a wrong
- *   content type, an unacceptable `Accept`, malformed JSON and a request with an `Origin` header
- *   get Effect's own 415, 406, parse error and 403. Only when Effect refuses a request that names
- *   an older protocol with 400 does the client get an answer that says which protocol this server
- *   speaks and where the legacy app is.
- * - `legacyTransport` also serves 2025-11-25 and 2025-06-18. Each `initialize` takes a token from a
- *   bucket of its own, because each one costs a session, and a burst of them would push every
- *   idle session out of Effect's bounded map. An `initialize` sent as a notification, with no id,
- *   gets 400 before Effect sees it.
+ * - `currentTransport` serves 2026-07-28 alone, and answers as `main` did except for a request in
+ *   a protocol the legacy app serves. Effect answers every request first, so a wrong content type,
+ *   an unacceptable `Accept`, malformed JSON and a request with an `Origin` header get Effect's
+ *   own 415, 406, parse error and 403. Only when Effect refuses with 400 a request whose version
+ *   header, or whose `initialize`, names 2025-11-25 or 2025-06-18 does the client get an answer
+ *   that says which protocol this server speaks and where the legacy app is. A request counts as
+ *   a tool call by its `Mcp-Method` header, which 2026-07-28 requires.
+ * - `legacyTransport` also serves 2025-11-25 and 2025-06-18, whose requests carry no such header,
+ *   so a request counts as a tool call by its header or by the method in its body. Each
+ *   `initialize` takes a token from a bucket of its own, because each one costs a session, and a
+ *   burst of them would push every idle session out of Effect's bounded map. An `initialize` sent
+ *   as a notification, with no id, gets 400 before Effect sees it.
  */
 
 import * as McpProtocol from "effect/ai/McpProtocol";
@@ -36,6 +39,12 @@ export const MAX_BODY_BYTES = 64 * 1024;
 
 /** The protocol that holds no session, which every setting serves. */
 const STATELESS_VERSION = McpProtocol.v2026_07_28.protocolVersion;
+
+/** The protocols the legacy setting serves beside {@link STATELESS_VERSION}. */
+const SESSION_VERSIONS: readonly string[] = [
+  McpProtocol.v2025_11_25.protocolVersion,
+  McpProtocol.v2025_06_18.protocolVersion,
+];
 
 /** A JSON-RPC request id. */
 type RequestId = string | number;
@@ -148,15 +157,13 @@ const tokenBucket = Effect.fnUntraced(function* (limits: TokenBucket.Limits, wha
  * tool call's token, then hands the request to `admit`, which runs `httpEffect`, Effect's own
  * handling, or answers in its place.
  *
- * A request counts as a tool call when its body's method or its `Mcp-Method` header is
- * `tools/call`, so a request whose header contradicts its body still gets 429 once the bucket is
- * empty, before Effect rejects the contradiction.
- *
- * @param admit - The setting's own step, given the read body and Effect's handling.
+ * @param options - `isToolCall` tells a tool call apart, from the request's headers and its read
+ *   body, and `admit` is the setting's own step, given the read body and Effect's handling.
  * @returns The middleware.
  */
-function transport<R>(
-  admit: Effect.Effect<
+function transport<R>(options: {
+  readonly isToolCall: (request: HttpServerRequest.HttpServerRequest, body: Read) => boolean;
+  readonly admit: Effect.Effect<
     (
       body: Read,
       httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
@@ -167,13 +174,13 @@ function transport<R>(
     >,
     never,
     R
-  >
-) {
+  >;
+}) {
   return HttpRouter.middleware(
     Effect.gen(function* () {
       const { toolCalls } = yield* ServerConfig;
       const toolCallBucket = yield* tokenBucket(toolCalls, "tool calls");
-      const next = yield* admit;
+      const next = yield* options.admit;
       return (httpEffect) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
@@ -181,7 +188,7 @@ function transport<R>(
           if (request.method !== "POST" || request.headers.origin !== undefined) return yield* httpEffect;
           const read = yield* readBody;
           if (Option.isNone(read)) return tooLarge;
-          if (read.value.method === "tools/call" || request.headers["mcp-method"] === "tools/call") {
+          if (options.isToolCall(request, read.value)) {
             const refused = yield* toolCallBucket.take;
             if (refused !== undefined) return refused;
           }
@@ -192,58 +199,47 @@ function transport<R>(
 }
 
 /**
- * The protocol a request names, when it names one older than 2026-07-28: its
- * `MCP-Protocol-Version` header, or, without one, the protocol its `initialize` offers. A
- * 2026-07-28 request carries the header and sends no `initialize`.
+ * The protocol a request names, when it is one the legacy app serves: its `MCP-Protocol-Version`
+ * header, or, without one, the protocol its `initialize` offers.
  *
- * @returns `None` for a request that names no older protocol, and `Some(undefined)` for an
- *   `initialize` that names no version.
+ * @returns `None` for a request that names no such protocol.
  */
-function olderProtocolOf(
-  request: HttpServerRequest.HttpServerRequest,
-  body: Read
-): Option.Option<string | undefined> {
+function sessionProtocolOf(request: HttpServerRequest.HttpServerRequest, body: Read): Option.Option<string> {
   const header = request.headers["mcp-protocol-version"];
-  if (header !== undefined) return header === STATELESS_VERSION ? Option.none() : Option.some(header);
-  if (body.method !== "initialize") return Option.none();
-  return Option.some(
-    Option.getOrUndefined(Schema.decodeUnknownOption(InitializeParams)(body.params))?.protocolVersion
-  );
+  const offered =
+    header !== undefined || body.method !== "initialize"
+      ? header
+      : Option.getOrUndefined(Schema.decodeUnknownOption(InitializeParams)(body.params))?.protocolVersion;
+  return offered !== undefined && SESSION_VERSIONS.includes(offered) ? Option.some(offered) : Option.none();
 }
 
 /**
  * The `data` of the answer to an older protocol: the fields of Effect's unsupported-version error,
  * and the legacy endpoint when it is set.
  */
-type UnsupportedProtocolData = { supported: string[]; requested?: string; legacyEndpoint?: string };
+type UnsupportedProtocolData = { supported: string[]; requested: string; legacyEndpoint?: string };
 
 /**
  * The answer to a request in an older protocol, in place of Effect's `MCP-Protocol-Version header
  * is required` or `Unsupported protocol version`, which do not say what the client lacks.
  *
- * @param requested - The version the request names, when it names one.
+ * @param requested - The version the request names.
  * @param legacyEndpoint - The legacy app's URL, when it is set.
  * @param id - The request's id, when it has one.
  * @returns The response, status 400 with JSON-RPC error -32022.
  */
-function olderProtocolRefusal(
-  requested: string | undefined,
-  legacyEndpoint: URL | undefined,
-  id: RequestId | null
-) {
-  const asked = requested === undefined ? "an older protocol" : `protocol ${requested}`;
+function olderProtocolRefusal(requested: string, legacyEndpoint: URL | undefined, id: RequestId | null) {
   const next =
     legacyEndpoint === undefined
       ? `Use a client that speaks ${STATELESS_VERSION}.`
       : `A client on protocol 2025-11-25 or 2025-06-18 connects to ${legacyEndpoint.href} instead.`;
-  const data: UnsupportedProtocolData = { supported: [STATELESS_VERSION] };
-  if (requested !== undefined) data.requested = requested;
+  const data: UnsupportedProtocolData = { supported: [STATELESS_VERSION], requested };
   if (legacyEndpoint !== undefined) data.legacyEndpoint = legacyEndpoint.href;
   return rejection(
     400,
     {
       code: McpSchema.UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
-      message: `This server speaks MCP protocol ${STATELESS_VERSION} only, and the request is for ${asked}. ${next}`,
+      message: `This server speaks MCP protocol ${STATELESS_VERSION} only, and the request is for protocol ${requested}. ${next}`,
       data,
     },
     { id }
@@ -257,19 +253,20 @@ function olderProtocolRefusal(
  * @returns The middleware.
  */
 export function currentTransport(legacyEndpoint: URL | undefined) {
-  return transport(
-    Effect.succeed((body, httpEffect) =>
+  return transport({
+    isToolCall: (request) => request.headers["mcp-method"] === "tools/call",
+    admit: Effect.succeed((body, httpEffect) =>
       Effect.gen(function* () {
         const response = yield* httpEffect;
         if (response.status !== 400) return response;
         const request = yield* HttpServerRequest.HttpServerRequest;
-        return Option.match(olderProtocolOf(request, body), {
+        return Option.match(sessionProtocolOf(request, body), {
           onNone: () => response,
           onSome: (requested) => olderProtocolRefusal(requested, legacyEndpoint, body.id ?? null),
         });
       })
-    )
-  );
+    ),
+  });
 }
 
 /**
@@ -279,8 +276,10 @@ export function currentTransport(legacyEndpoint: URL | undefined) {
  * @returns The middleware.
  */
 export function legacyTransport(handshakes: TokenBucket.Limits) {
-  return transport(
-    Effect.gen(function* () {
+  return transport({
+    isToolCall: (request, body) =>
+      body.method === "tools/call" || request.headers["mcp-method"] === "tools/call",
+    admit: Effect.gen(function* () {
       const handshakeBucket = yield* tokenBucket(handshakes, "new sessions");
       return (body, httpEffect) =>
         Effect.gen(function* () {
@@ -294,6 +293,6 @@ export function legacyTransport(handshakes: TokenBucket.Limits) {
           const refused = yield* handshakeBucket.take;
           return refused ?? (yield* httpEffect);
         });
-    })
-  );
+    }),
+  });
 }

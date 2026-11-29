@@ -524,23 +524,69 @@ describe("under the current setting", () => {
     }).pipe(Effect.scoped)
   );
 
-  it.effect(
-    "answers a tool call whose Mcp-Method contradicts its body with 429 once the bucket is empty",
-    () =>
-      Effect.gen(function* () {
-        const send = yield* serve({ _tag: "Current", legacyEndpoint }, 0.5);
-        const call = stateless(
-          "tools/call",
-          { name: "search_docs", arguments: { query: "button" } },
-          "search_docs"
-        );
-        const body = yield* Effect.promise(() => call.text());
-        assert.strictEqual((yield* send(raw({ ...headers, "mcp-method": "tools/list" }, body))).status, 429);
-        const listBody = yield* Effect.promise(() => stateless("tools/list").text());
-        assert.strictEqual(
-          (yield* send(raw({ ...headers, "mcp-method": "tools/call" }, listBody))).status,
-          429
-        );
-      }).pipe(Effect.scoped)
+  it.effect("answers requests in no protocol the legacy app serves as main does", () =>
+    Effect.gen(function* () {
+      const send = yield* serve({ _tag: "Current", legacyEndpoint }, 1);
+      const plain = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+      const clientInfo = { name: "review-local", version: "1" };
+      const recorded = Effect.fnUntraced(function* (request: Request) {
+        const response = yield* send(request);
+        return { status: response.status, text: yield* Effect.promise(() => response.text()) };
+      });
+      const json = (value: Schema.Json) => JSON.stringify(value);
+      const metadataMissing = (id: number) => ({
+        status: 400,
+        text: `{"jsonrpc":"2.0","id":${String(id)},"error":{"code":-32602,"message":"Required request metadata is missing"}}`,
+      });
+      const headerRequired = (id: number) => ({
+        status: 400,
+        text: `{"jsonrpc":"2.0","id":${String(id)},"error":{"code":-32020,"message":"MCP-Protocol-Version header is required"}}`,
+      });
+      const list = (id: number) => json({ jsonrpc: "2.0", id, method: "tools/list", params: {} });
+      // A version header that is newer, and one that is no version at all.
+      assert.deepStrictEqual(
+        yield* recorded(raw({ ...plain, "mcp-protocol-version": "2027-01-01" }, list(3))),
+        metadataMissing(3)
+      );
+      assert.deepStrictEqual(
+        yield* recorded(raw({ ...plain, "mcp-protocol-version": "typo" }, list(4))),
+        metadataMissing(4)
+      );
+      // An initialize that offers no version, and one that offers 2026-07-28 in its body.
+      assert.deepStrictEqual(
+        yield* recorded(raw(plain, json({ jsonrpc: "2.0", id: 5, method: "initialize", params: {} }))),
+        headerRequired(5)
+      );
+      const offersCurrent = { protocolVersion: "2026-07-28", capabilities: {}, clientInfo };
+      assert.deepStrictEqual(
+        yield* recorded(
+          raw(plain, json({ jsonrpc: "2.0", id: 6, method: "initialize", params: offersCurrent }))
+        ),
+        headerRequired(6)
+      );
+      // With the bucket empty, a tool call by its header gets 429, and one by its body alone gets
+      // Effect's answer to the contradiction: 2026-07-28 counts a tool call by its header.
+      const call = (id: number) =>
+        json({
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: {
+            name: "search_docs",
+            arguments: { query: "button" },
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        });
+      const callHeaders = { ...headers, "mcp-method": "tools/call", "mcp-name": "search_docs" };
+      assert.strictEqual((yield* send(raw(callHeaders, call(1)))).status, 200);
+      assert.strictEqual((yield* send(raw(callHeaders, list(2)))).status, 429);
+      assert.deepStrictEqual(yield* recorded(raw({ ...callHeaders, "mcp-method": "tools/list" }, call(7))), {
+        status: 400,
+        text: '{"jsonrpc":"2.0","id":7,"error":{"code":-32020,"message":"Mcp-Method header does not match request method"}}',
+      });
+    }).pipe(Effect.scoped)
   );
 });
