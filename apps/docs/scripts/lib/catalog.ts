@@ -7,9 +7,11 @@
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import type { Catalog, CatalogDocument, CatalogSection } from "@elmeragroup/docs-catalog";
+import type { Catalog, CatalogDocument, CatalogReexport, CatalogSection } from "@elmeragroup/docs-catalog";
 
-import type { SearchEntry } from "../../src/lib/docs-model.ts";
+import { apiPartAnchor } from "../../src/lib/anchors.ts";
+import type { DocsComponent, SearchEntry } from "../../src/lib/docs-model.ts";
+import { componentHref } from "../../src/lib/pages.ts";
 
 /**
  * The most characters one section may hold. A reader of the catalog can then always return one
@@ -23,6 +25,8 @@ type CatalogInput = {
   readonly entries: readonly SearchEntry[];
   /** The sections of each page that has markdown, keyed by the page's href. */
   readonly sections: ReadonlyMap<string, readonly CatalogSection[]>;
+  /** The re-exported parts of each page that has them, keyed by the page's href. */
+  readonly reexports: ReadonlyMap<string, readonly CatalogReexport[]>;
   /** The `llms.txt` text. */
   readonly index: string;
 };
@@ -34,7 +38,7 @@ type CatalogInput = {
  * @param input - The search entries, the sections of each page that has them, and the index.
  * @returns The catalog. {@link catalogProblems} says whether it may be written.
  */
-export function buildCatalog({ entries, sections, index }: CatalogInput): Catalog {
+export function buildCatalog({ entries, sections, reexports, index }: CatalogInput): Catalog {
   return {
     documents: entries.map(({ href, title, group, description, keywords }) => ({
       href,
@@ -43,9 +47,37 @@ export function buildCatalog({ entries, sections, index }: CatalogInput): Catalo
       description,
       keywords,
       sections: sections.get(href) ?? [],
+      reexports: reexports.get(href) ?? [],
     })),
     index,
   };
+}
+
+/**
+ * The parts an alias page lists under its own name, each with the section of the owner page that
+ * documents it, so `AreaChart.Marker` names Chart's `Chart.Marker` section. The generation pass
+ * has resolved both pages' parts to their declarations, so an alias part is the owner's part with
+ * the same member. When that part repeats an earlier page's, the earlier page documents it. A
+ * part the owner does not have is left out, and the others still resolve.
+ *
+ * @param component - The page, whose re-exports are empty unless it is an alias page.
+ * @param components - Every component page, which holds the owner.
+ * @returns The page's re-exports in the order of its part names.
+ */
+export function componentReexports(
+  component: DocsComponent,
+  components: readonly DocsComponent[]
+): readonly CatalogReexport[] {
+  const { alias } = component;
+  if (alias === undefined) return [];
+  const owner = components.find((candidate) => candidate.slug === alias.slug);
+  return (component.aliasParts ?? []).flatMap((name) => {
+    const member = name.slice(name.indexOf(".") + 1);
+    const part = owner?.parts.find((candidate) => candidate.name === `${alias.owner}.${member}`);
+    if (part === undefined) return [];
+    const { slug, name: documented } = part.sameAs ?? { slug: alias.slug, name: part.name };
+    return [{ name, href: componentHref(slug), section: apiPartAnchor(documented) }];
+  });
 }
 
 /** The origin a document's href is resolved against. Only links that resolve to it are checked. */
@@ -128,7 +160,9 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
  * with one href, a document that repeats a section id, a section over
  * {@link SECTION_CHARACTER_LIMIT} characters, and a link to the site that points at neither a
  * site file nor a document, at neither a section nor a rendered prop row of a document that
- * has sections, or at the `.md` endpoint of a document without sections. Links are read from the parsed markdown, so code holds
+ * has sections, or at the `.md` endpoint of a document without sections, a re-export whose
+ * section is in no document, and one name, case aside, that two re-exports send to different
+ * sections, because the search server reads names without case and would follow catalog order. Links are read from the parsed markdown, so code holds
  * none, and a relative or reference-style link counts.
  *
  * @param catalog - The catalog to check.
@@ -156,8 +190,26 @@ export function catalogProblems(
       problems.push(`the component route ${href} has no sections`);
     }
   }
+  const reexported = new Map<
+    string,
+    { readonly page: string; readonly name: string; readonly target: string }
+  >();
   for (const document of catalog.documents) {
     problems.push(...sectionProblems(document, { documents, siteFiles, propAnchors }));
+    for (const { name, href, section } of document.reexports) {
+      const target = `${href}#${section}`;
+      if (!(documents.get(href)?.sections.some(({ id }) => id === section) ?? false)) {
+        problems.push(`${document.href} re-exports ${name} as ${target}, which names no section`);
+      }
+      const earlier = reexported.get(name.toLowerCase());
+      if (earlier === undefined) {
+        reexported.set(name.toLowerCase(), { page: document.href, name, target });
+      } else if (earlier.target !== target) {
+        problems.push(
+          `${earlier.page} re-exports ${earlier.name} as ${earlier.target}, and ${document.href} re-exports ${name} as ${target}`
+        );
+      }
+    }
   }
   return problems;
 }

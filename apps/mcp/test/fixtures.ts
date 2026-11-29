@@ -97,6 +97,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "Triggers an action.",
       keywords: ["button", "@elmeragroup/fuse/button", "Pending", "Disabled"],
+      reexports: [],
       sections: [
         { id: "overview", depth: 2, markdown: "# Button\n\nTriggers an action." },
         {
@@ -127,6 +128,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "Picks one option from a list in a popup.",
       keywords: ["select", "@elmeragroup/fuse/select", "Select.Root"],
+      reexports: [],
       sections: [
         { id: "overview", depth: 2, markdown: "# Select\n\nPicks one option from a list in a popup." },
         { id: "api-reference", depth: 2, markdown: "## API reference" },
@@ -144,6 +146,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "A page too large for one call.",
       keywords: ["big"],
+      reexports: [],
       sections: [
         { id: "overview", depth: 2, markdown: "# Big\n\nA page too large for one call." },
         ...bigExamples,
@@ -155,6 +158,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "A page with many examples.",
       keywords: ["many"],
+      reexports: [],
       sections: [
         { id: "overview", depth: 2, markdown: "# Many\n\nA page with many examples." },
         { id: "examples", depth: 2, markdown: "## Examples" },
@@ -167,6 +171,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "Sections sized to fill a call.",
       keywords: ["filler"],
+      reexports: [],
       sections: [
         sizedSection("first", 2, "First", FILLER_FIRST_LENGTH),
         sizedSection("gap", 2, "Gap", FILLER_GAP_LENGTH),
@@ -180,6 +185,7 @@ export const catalog: Catalog = {
       group: "Components",
       description: "Headings with nothing under them.",
       keywords: ["tiny"],
+      reexports: [],
       sections: tinySections,
     },
     {
@@ -188,6 +194,7 @@ export const catalog: Catalog = {
       group: "Overview",
       description: "Install the library and mount the providers.",
       keywords: ["/quick-start"],
+      reexports: [],
       sections: [],
     },
   ],

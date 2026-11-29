@@ -63,7 +63,7 @@ import { docsRouteFile } from "../src/lib/docs-route-files.ts";
 import { componentHref, STATIC_PAGES } from "../src/lib/pages.ts";
 import { studioGeneratedFiles } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
-import { buildCatalog, catalogProblems } from "./lib/catalog.ts";
+import { buildCatalog, catalogProblems, componentReexports } from "./lib/catalog.ts";
 import { resolveComponentPaths, SHARED_ENTRY_PAGES } from "./lib/components.ts";
 import type { ApiEntryPaths } from "./lib/components.ts";
 import { buildDensityCatalog, renderDensityCatalog } from "./lib/density-catalog.ts";
@@ -659,6 +659,11 @@ async function main(): Promise<void> {
       ),
       ...prose,
     ]),
+    reexports: new Map(
+      components.map(
+        (component) => [componentHref(component.slug), componentReexports(component, components)] as const
+      )
+    ),
     index: renderLlmsTxt(components, new Set(prose.keys())),
   });
   for (const problem of catalogProblems(
