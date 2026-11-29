@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mdxFileProblems, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
+import { mdxFileProblems, mdxProviderComponents, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
 import type { MdxContext } from "../scripts/lib/mdx-page-checks.ts";
 import { parsePageLede } from "../scripts/lib/page-frontmatter.ts";
 
@@ -399,5 +399,60 @@ describe("mdxSourceProblems", () => {
     expect(mdxSourceProblems(srcDir, CONTEXT)).toEqual([
       "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
     ]);
+  });
+});
+
+describe("an MDX file directly under src", () => {
+  it("imports a sibling, and not a module above src", () => {
+    const source =
+      'import { Note } from "./note";\nimport { Plan } from "../plan";\n\n<Note />\n\n<Plan />\n';
+    expect(mdxFileProblems({ source, file: "notes.mdx" }, CONTEXT)).toEqual([
+      "apps/docs/src/notes.mdx:2 [import-source] imports ../plan; a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse",
+    ]);
+  });
+});
+
+describe("mdxProviderComponents", () => {
+  const PROVIDER = "apps/docs/mdx-components.tsx";
+
+  function provider(members: readonly string[]): string {
+    return [
+      'import { DemoFrame, MDX_HEADINGS, MdxLink } from "./src/components/mdx-elements";',
+      "const EXTRA = { Aside: DemoFrame };",
+      "export function useMDXComponents() {",
+      `  return { ${members.join(", ")} };`,
+      "}",
+      "",
+    ].join("\n");
+  }
+
+  it("reads a key written as a name, as a string or as a string in brackets, past the heading overrides", () => {
+    const source = provider([
+      "...MDX_HEADINGS",
+      "a: MdxLink",
+      "DemoFrame",
+      '"Demo": DemoFrame',
+      '["DefaultDemo"]: DemoFrame',
+    ]);
+    expect([...mdxProviderComponents(source, PROVIDER)]).toEqual(["a", "DemoFrame", "Demo", "DefaultDemo"]);
+  });
+
+  it("stops on a spread that could hold components, naming the provider", () => {
+    expect(() => mdxProviderComponents(provider(["...EXTRA", "a: MdxLink"]), PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx spreads EXTRA into the object useMDXComponents returns; write each component as its own property, so the MDX check can read its name"
+    );
+  });
+
+  it("stops on a key computed from anything but a string", () => {
+    expect(() => mdxProviderComponents(provider(["[DemoFrame.name]: DemoFrame"]), PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx computes the key DemoFrame.name in the object useMDXComponents returns; write the key as a name or a string, so the MDX check can read it"
+    );
+  });
+
+  it("stops when useMDXComponents returns anything but an object literal", () => {
+    const source = "const components = {};\nexport function useMDXComponents() {\n  return components;\n}\n";
+    expect(() => mdxProviderComponents(source, PROVIDER)).toThrow(
+      "apps/docs/mdx-components.tsx has no useMDXComponents that returns an object literal"
+    );
   });
 });

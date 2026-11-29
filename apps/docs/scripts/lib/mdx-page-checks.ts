@@ -15,6 +15,7 @@ import type { Nodes, Root } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { parseSync } from "oxc-parser";
 
 import { splitFrontmatter } from "./page-frontmatter.ts";
 import { MDX_GRAMMAR } from "./prose-page.ts";
@@ -124,6 +125,49 @@ type MdxFile = {
   /** The file's path relative to `apps/docs/src`, with `/` separators, such as `app/(docs)/quick-start/page.mdx`. */
   readonly file: string;
 };
+
+/** The spreads the provider's object may hold: each adds only host element overrides, such as `h2`. */
+const HOST_ELEMENT_SPREADS: ReadonlySet<string> = new Set(["MDX_HEADINGS"]);
+
+/**
+ * The names `useMDXComponents` registers, read from the object literal it returns: each key written
+ * as a name or as a string, such as `Demo`, `"Demo"` or `["Demo"]`. It throws on a member it cannot
+ * read, because a component it missed would be reported as unregistered on every page that renders it.
+ *
+ * @param source - The text of `apps/docs/mdx-components.tsx`.
+ * @param label - That file's repository path, which names it in an error and tells the parser its syntax.
+ * @returns The registered names, host element overrides such as `a` among them.
+ * @throws When no `useMDXComponents` returns an object literal, a key is computed from anything but
+ *   a string, or a spread is not one of the host element overrides.
+ */
+export function mdxProviderComponents(source: string, label: string): ReadonlySet<string> {
+  const { program } = parseSync(label, source);
+  for (const statement of program.body) {
+    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (declaration?.type !== "FunctionDeclaration" || declaration.id?.name !== "useMDXComponents") continue;
+    for (const inner of declaration.body?.body ?? []) {
+      if (inner.type !== "ReturnStatement" || inner.argument?.type !== "ObjectExpression") continue;
+      return new Set(
+        inner.argument.properties.flatMap((property) => {
+          if (property.type === "SpreadElement") {
+            const { argument } = property;
+            if (argument.type === "Identifier" && HOST_ELEMENT_SPREADS.has(argument.name)) return [];
+            throw new Error(
+              `${label} spreads ${source.slice(argument.start, argument.end)} into the object useMDXComponents returns; write each component as its own property, so the MDX check can read its name`
+            );
+          }
+          const { key } = property;
+          if (key.type === "Identifier" && !property.computed) return [key.name];
+          if (key.type === "Literal" && typeof key.value === "string") return [key.value];
+          throw new Error(
+            `${label} computes the key ${source.slice(key.start, key.end)} in the object useMDXComponents returns; write the key as a name or a string, so the MDX check can read it`
+          );
+        })
+      );
+    }
+  }
+  throw new Error(`${label} has no useMDXComponents that returns an object literal`);
+}
 
 /**
  * Checks every MDX file under a docs source tree, skipping the generated tree.
@@ -478,7 +522,7 @@ function importSourceProblem(
   }
   if (
     specifier.startsWith(".") &&
-    (module.startsWith(`${path.posix.dirname(file)}/`) ||
+    (isUnder(path.posix.dirname(file), module) ||
       module.startsWith(DOCS_COMPONENTS) ||
       module === COMPONENT_PAGE_MODULE)
   ) {
@@ -488,4 +532,10 @@ function importSourceProblem(
     rule: "import-source",
     text: `imports ${specifier}; a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse`,
   };
+}
+
+/** Whether a module sits in a folder or below it, both relative to `apps/docs/src`, where `.` is `src` itself. */
+function isUnder(folder: string, module: string): boolean {
+  const relative = path.posix.relative(folder, module);
+  return relative !== "" && relative !== ".." && !relative.startsWith("../");
 }
