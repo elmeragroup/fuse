@@ -11,7 +11,8 @@ import { isLightOnly, isTokenName } from "./tokens";
 
 /**
  * The share format's version. A link or autosave in another version reads as no state, so a
- * format change bumps it rather than misreading old data.
+ * format change bumps it rather than misreading old data. It stays a whole number, which
+ * {@link isShareFragment} reads as the mark of share text in any version.
  */
 const SHARE_VERSION = "1";
 
@@ -189,6 +190,15 @@ function readDensity(value: unknown): DensityOverrides | undefined {
     density[name] = metrics;
   }
   return density;
+}
+
+/**
+ * Whether a URL fragment is share text in any version, damaged or not: a whole number, a dot,
+ * then the rest. A section anchor such as `overview` never has that shape, since a heading slug
+ * holds no dot, so a fragment that fails this is a link to a place on the page and holds no edits.
+ */
+export function isShareFragment(fragment: string): boolean {
+  return /^\d+\./u.test(fragment);
 }
 
 /**

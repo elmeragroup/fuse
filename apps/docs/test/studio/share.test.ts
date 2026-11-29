@@ -1,7 +1,12 @@
+import * as Schema from "effect/Schema";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { Catalog } from "@elmeragroup/docs-catalog";
+
 import type { StudioDocument } from "../../src/studio/lib/edits";
-import { decodeShare, encodeShare } from "../../src/studio/lib/share-codec";
+import { decodeShare, encodeShare, isShareFragment } from "../../src/studio/lib/share-codec";
 import { MAX_SHARE_LENGTH, MAX_VALUE_LENGTH } from "../../src/studio/lib/size-policy";
 import { STUDIO_TOKEN_NAMES, TOKEN_TABLE, isLightOnly } from "../../src/studio/lib/tokens";
 
@@ -174,5 +179,27 @@ describe("decodeShare", () => {
     const padded = `1.${payload(`{"t":"branded-elma-private","l":{"primary":"#ff0000"},"x":"${"a".repeat(MAX_SHARE_LENGTH)}"}`)}`;
     expect(padded.length).toBeGreaterThan(MAX_SHARE_LENGTH);
     expect(decodeShare(padded)).toBeUndefined();
+  });
+});
+
+// Unit under test: how the studio tells its share text from a section anchor in the URL fragment.
+// Oracles: the encoder's own output, share text the decoder refuses, and every section id in the
+// generated catalog, which is every fragment a docs search hit can carry.
+describe("isShareFragment", () => {
+  it.each([
+    ["share text the encoder wrote", shareText(EDITED)],
+    ["a damaged payload", "1.%%%"],
+    ["a future version", `2.${payload('{"t":"branded-elma-private"}')}`],
+  ])("reads %s as share text, so the studio warns when it cannot restore it", (_label, text) => {
+    expect(isShareFragment(text)).toBe(true);
+  });
+
+  it("reads no section id in the docs catalog as share text", () => {
+    const catalog = Schema.decodeSync(Schema.fromJsonString(Catalog))(
+      readFileSync(join(import.meta.dirname, "..", "..", "src", "generated", "catalog.json"), "utf8")
+    );
+    const ids = catalog.documents.flatMap((document) => document.sections.map((section) => section.id));
+    expect(ids).toContain("overview");
+    expect(ids.filter(isShareFragment)).toEqual([]);
   });
 });
