@@ -17,7 +17,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The tooltips that share the group's delay, anywhere inside it.",
+          "description": "Content that holds `Tooltip.Root` parts. Each tooltip uses the nearest provider's delay by default.",
           "required": false
         },
         {

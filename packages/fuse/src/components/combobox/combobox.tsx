@@ -338,8 +338,8 @@ type ComboboxListPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.List>;
 /** Props for `Combobox.List`. */
 type ComboboxListProps = ComboboxListPrimitiveProps & {
   /**
-   * The options, such as `Combobox.Item` rows, or a function that renders one row for each
-   * filtered item and receives the item and its index.
+   * The options, such as `Combobox.Item` rows, or a function that renders an item or a group. The
+   * function receives the item or group and its index.
    */
   children?: ComboboxListPrimitiveProps["children"];
 };
@@ -411,8 +411,9 @@ type ComboboxCollectionPrimitiveProps = ComponentProps<typeof ComboboxPrimitive.
 /** Props for `Combobox.Collection`. */
 type ComboboxCollectionProps = ComboboxCollectionPrimitiveProps & {
   /**
-   * The function that renders one filtered item, such as a `Combobox.Item`. It receives the item
-   * and its index, and runs once per item of the nearest `items`.
+   * The function that renders each option or group. It receives the option or group and its index.
+   * The collection uses `items` from the nearest `Combobox.Group` that supplies them, or the
+   * filtered results from `Combobox.Root`.
    */
   children: ComboboxCollectionPrimitiveProps["children"];
 };

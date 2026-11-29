@@ -100,8 +100,9 @@ export type DropdownMenuContentProps = ComponentProps<typeof MenuPrimitive.Popup
   /** The menu's items, groups and separators. */
   children?: ComponentProps<typeof MenuPrimitive.Popup>["children"];
   /**
-   * The popup's id, which the `DropdownMenu.Trigger`'s `aria-controls` names. Base UI generates one
-   * when it is unset.
+   * The popup's id. While the menu is open, `DropdownMenu.Trigger` uses it in `aria-controls`,
+   * unless the popup holds a Base UI `Menu.List` with an id of its own. Base UI generates one when
+   * it is unset.
    */
   id?: ComponentProps<typeof MenuPrimitive.Popup>["id"];
 } & Omit<OverlayPositionerProps<ComponentProps<typeof MenuPrimitive.Positioner>>, "align"> &
@@ -379,11 +380,11 @@ export type DropdownMenuSubTriggerProps = ComponentProps<typeof MenuPrimitive.Su
    */
   inset?: boolean;
   /**
-   * The trigger's id. Without an `aria-label` or `aria-labelledby` of its own, the
-   * `DropdownMenu.SubContent` takes its name from it. Base UI generates one when it is unset.
+   * The trigger's id. By default, the submenu uses it in `aria-labelledby` to take its name from
+   * the trigger. Base UI generates one when it is unset.
    */
   id?: ComponentProps<typeof MenuPrimitive.SubmenuTrigger>["id"];
-  /** Called when the user clicks the trigger. */
+  /** Called when the user clicks the trigger or activates it with Enter or Space. */
   onClick?: ComponentProps<typeof MenuPrimitive.SubmenuTrigger>["onClick"];
 };
 
@@ -421,8 +422,8 @@ export type DropdownMenuSubContentProps = ComponentProps<typeof MenuPrimitive.Po
   /** The submenu's items, groups and separators. */
   children?: ComponentProps<typeof MenuPrimitive.Popup>["children"];
   /**
-   * The submenu popup's id, which the `DropdownMenu.SubTrigger`'s `aria-controls` names. Base UI
-   * generates one when it is unset.
+   * The submenu popup's id. While the submenu is open, `DropdownMenu.SubTrigger` uses it in
+   * `aria-controls`. Base UI generates one when it is unset.
    */
   id?: ComponentProps<typeof MenuPrimitive.Popup>["id"];
 } & OverlayContainerProps;

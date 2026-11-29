@@ -309,8 +309,8 @@ type AutocompleteListPrimitiveProps = ComponentProps<typeof AutocompletePrimitiv
 /** Props for `Autocomplete.List`. */
 type AutocompleteListProps = AutocompleteListPrimitiveProps & {
   /**
-   * The suggestions, such as `Autocomplete.Item` rows, or a function that renders one row for each
-   * filtered item and receives the item and its index.
+   * The suggestions, such as `Autocomplete.Item` rows, or a function that renders an item or a
+   * group. The function receives the item or group and its index.
    */
   children?: AutocompleteListPrimitiveProps["children"];
 };
@@ -391,8 +391,9 @@ type AutocompleteCollectionPrimitiveProps = ComponentProps<typeof AutocompletePr
 /** Props for `Autocomplete.Collection`. */
 type AutocompleteCollectionProps = AutocompleteCollectionPrimitiveProps & {
   /**
-   * The function that renders one filtered item, such as an `Autocomplete.Item`. It receives the
-   * item and its index, and runs once per item of the enclosing Root or Group.
+   * The function that renders each suggestion or group. It receives the suggestion or group and
+   * its index. The collection uses `items` from the nearest `Autocomplete.Group` that supplies them,
+   * or the filtered results from `Autocomplete.Root`.
    */
   children: AutocompleteCollectionPrimitiveProps["children"];
 };

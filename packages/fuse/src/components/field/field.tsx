@@ -254,7 +254,7 @@ type FieldControlPrimitiveProps = ComponentProps<typeof FieldPrimitive.Control>;
 
 /** Props for `Field.Control`. */
 type FieldControlProps = FieldControlPrimitiveProps & {
-  /** The input's text at first, for an input that holds its own value. */
+  /** The input's initial value when `value` is unset. */
   defaultValue?: FieldControlPrimitiveProps["defaultValue"];
 };
 

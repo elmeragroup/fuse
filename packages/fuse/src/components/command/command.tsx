@@ -768,8 +768,9 @@ type CommandCollectionPrimitiveProps = ComponentProps<typeof AutocompletePrimiti
 /** Props for `Command.Collection`. */
 type CommandCollectionProps = CommandCollectionPrimitiveProps & {
   /**
-   * The function that renders one filtered item, such as a `Command.Item`. It receives the item
-   * and its index, and runs once per item of the enclosing Root, Page or Group.
+   * The function that renders each command or group. It receives the command or group and its
+   * index. The collection uses `items` from the nearest `Command.Group` that supplies them, or the
+   * filtered results from the enclosing `Command.Page` or `Command.Root`.
    */
   children: CommandCollectionPrimitiveProps["children"];
 };

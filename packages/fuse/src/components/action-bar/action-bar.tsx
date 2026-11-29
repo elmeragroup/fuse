@@ -54,8 +54,9 @@ export type ActionBarRootProps = Omit<
    */
   children?: ComponentProps<typeof ToolbarPrimitive.Root>["children"];
   /**
-   * Whether every `ActionBar.Clear` and `ActionBar.Button` in the bar is disabled. They stay in the
-   * arrow-key order.
+   * Whether every `ActionBar.Clear` and `ActionBar.Button` in the bar is disabled. The arrow keys
+   * still reach disabled buttons by default. Set `focusableWhenDisabled={false}` on a button to
+   * skip it.
    */
   disabled?: ComponentProps<typeof ToolbarPrimitive.Root>["disabled"];
 };

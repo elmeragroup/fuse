@@ -30,7 +30,10 @@ export type TooltipProviderProps = Omit<ComponentProps<typeof TooltipPrimitive.P
    * first closed less than `timeout` ago, which defaults to 400ms.
    */
   delay?: number;
-  /** The tooltips that share the group's delay, anywhere inside it. */
+  /**
+   * Content that holds `Tooltip.Root` parts. Each tooltip uses the nearest provider's delay by
+   * default.
+   */
   children?: ComponentProps<typeof TooltipPrimitive.Provider>["children"];
 };
 

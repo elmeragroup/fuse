@@ -780,7 +780,7 @@
           "type": "((item: any, index: number) => ReactNode) | ReactNode",
           "shortType": "function",
           "defaultValue": null,
-          "description": "The suggestions, such as `Autocomplete.Item` rows, or a function that renders one row for each filtered item and receives the item and its index.",
+          "description": "The suggestions, such as `Autocomplete.Item` rows, or a function that renders an item or a group. The function receives the item or group and its index.",
           "required": false
         },
         {
@@ -1037,7 +1037,7 @@
           "type": "(item: any, index: number) => ReactNode",
           "shortType": "function",
           "defaultValue": null,
-          "description": "The function that renders one filtered item, such as an `Autocomplete.Item`. It receives the item and its index, and runs once per item of the enclosing Root or Group.",
+          "description": "The function that renders each suggestion or group. It receives the suggestion or group and its index. The collection uses `items` from the nearest `Autocomplete.Group` that supplies them, or the filtered results from `Autocomplete.Root`.",
           "required": true
         }
       ]

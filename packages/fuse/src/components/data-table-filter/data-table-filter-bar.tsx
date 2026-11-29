@@ -107,8 +107,8 @@ export type DataTableFilterBarProps = ToolbarRootProps & {
    */
   children?: ToolbarRootProps["children"];
   /**
-   * Whether every control in the bar is disabled: the Trigger, each chip's segments and Remove, and
-   * Clear. While it is set, Delete and Backspace remove no chip.
+   * Whether to disable `DataTableFilter.Trigger`, each chip's toolbar buttons and
+   * `DataTableFilter.Clear` in the bar. Delete and Backspace leave a disabled chip in place.
    */
   disabled?: ToolbarRootProps["disabled"];
 };

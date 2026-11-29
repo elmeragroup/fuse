@@ -240,7 +240,7 @@
           "type": "string | number | readonly string[] | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The input's text at first, for an input that holds its own value.",
+          "description": "The input's initial value when `value` is unset.",
           "required": false
         },
         {

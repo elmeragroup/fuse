@@ -108,8 +108,8 @@ export type SelectContentProps = Omit<
      */
     alignItemWithTrigger?: ComponentProps<typeof SelectPrimitive.Positioner>["alignItemWithTrigger"];
     /**
-     * The options, such as `Select.Item`, `Select.Group` and `Select.Separator`. They render in the
-     * list, between its scroll arrows.
+     * The list's contents, such as `Select.Item`, `Select.Group` and `Select.Separator`. Fuse places
+     * them between the list's scroll arrows.
      */
     children?: ComponentProps<typeof SelectPrimitive.Popup>["children"];
   } & OverlayContainerProps;

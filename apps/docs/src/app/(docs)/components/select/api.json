@@ -479,7 +479,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The options, such as `Select.Item`, `Select.Group` and `Select.Separator`. They render in the list, between its scroll arrows.",
+          "description": "The list's contents, such as `Select.Item`, `Select.Group` and `Select.Separator`. Fuse places them between the list's scroll arrows.",
           "required": false
         },
         {
