@@ -13,7 +13,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { ServerConfig } from "../src/config.ts";
+import { Protocols, ServerConfig } from "../src/config.ts";
 import { JsonLogger } from "../src/json-logger.ts";
 import { RoutesLive } from "../src/server.ts";
 import { writeFixtures } from "./fixtures.ts";
@@ -27,9 +27,9 @@ import type { FixtureFiles } from "./fixtures.ts";
 // final status need not send 100 Continue, and the client then sends no body), and the usage line's
 // fields as usage-log.ts's module header lists them.
 
-/** Settings for a server over the fixture files, with its own token bucket. */
+/** Settings for a server over the fixture files, with its own token bucket, under the current setting. */
 function configFor(files: FixtureFiles, burst: number, usageLog = false) {
-  return Layer.succeed(
+  const settings = Layer.succeed(
     ServerConfig,
     ServerConfig.of({
       port: 0,
@@ -42,6 +42,7 @@ function configFor(files: FixtureFiles, burst: number, usageLog = false) {
       toolCalls: { refillPerSecond: 1e-9, burst },
     })
   );
+  return Layer.merge(settings, Layer.succeed(Protocols, { _tag: "Current", legacyEndpoint: undefined }));
 }
 
 /**

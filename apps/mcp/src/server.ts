@@ -1,105 +1,53 @@
 /**
- * The composed server, which serves the MCP endpoint at `/mcp` with its transport limits, and
- * `GET /healthz`.
+ * The composed server, which serves the MCP endpoint at `/mcp` with the transport limits in
+ * `transport.ts`, and `GET /healthz`. The protocol setting (`config.ts`) picks what the endpoint
+ * speaks when the server starts.
  *
- * The endpoint speaks protocol 2026-07-28 alone, which holds no session, so any replica answers
- * any request. Subscriptions are off, because the tools and skills never change while the process
- * runs. `allowedOrigins` stays unset, so a request with an `Origin` header, which a browser page
- * sends, gets 403.
+ * - `current`, the default, speaks 2026-07-28 alone. It holds no session, so any replica answers
+ *   any request. A client on an older protocol gets an answer that names the legacy app.
+ * - `legacy` also speaks 2025-11-25 and 2025-06-18, for the clients that stop there. Those keep a
+ *   session in the process, so the legacy app runs as one replica. Effect's own session map holds
+ *   them and bounds itself through the `sessions` option of `McpServer.layerHttp`, which the
+ *   repository's patch of `effect` adds (`pnpm-workspace.yaml` says why, and how to redo it on an
+ *   `effect` bump). A session idle past the limit is dropped, and so is the least recently used
+ *   one when a new session meets the maximum. Either ends the session as a DELETE does: Effect
+ *   interrupts its requests in flight, its client's next request gets 404, and the client then
+ *   initializes again. The patch goes once the stateful HTTP runtime takes an idle limit and a
+ *   maximum upstream.
+ *
+ * Under `legacy` the endpoint still speaks 2026-07-28, and such a request opens no session. Codex
+ * drops a server that answers it with an error and tells its user nothing, so refusing 2026-07-28
+ * there would break every Codex user on the legacy URL the day Codex changes its default. The
+ * older protocols read the skills as ordinary resources, so the legacy app serves them too, and
+ * the instructions name their `skill://` URIs for clients that do not load skills.
+ *
+ * The server turns off 2026-07-28's `subscriptions/listen`, because the tools and skills never
+ * change while the process runs. Effect still advertises the older protocols' `listChanged` flags,
+ * and no list ever changes. `allowedOrigins` stays unset, so a request with an `Origin` header,
+ * which a browser page sends, gets 403.
  */
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as McpProtocol from "effect/ai/McpProtocol";
 import * as McpServer from "effect/ai/McpServer";
-import * as ByteSize from "effect/ByteSize";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
 import { createServer } from "node:http";
 
 import { Catalog } from "./catalog.ts";
-import { ServerConfig } from "./config.ts";
+import { Protocols, ServerConfig } from "./config.ts";
 import { instructions } from "./instructions.ts";
 import { loadSkills, skillsLayer } from "./skills.ts";
-import * as TokenBucket from "./token-bucket.ts";
 import { ToolsLive } from "./tools.ts";
+import { currentTransport, legacyTransport } from "./transport.ts";
 
-/** The largest request body the endpoint reads. The largest valid call, eight hrefs, is under 4 KiB. */
-export const MAX_BODY_BYTES = 64 * 1024;
-
-/** A JSON-RPC error with no request id, for an HTTP status the endpoint answers before MCP reads the body. */
-function rejection(status: number, message: string, headers: Record<string, string> = {}) {
-  return HttpServerResponse.jsonUnsafe(
-    { jsonrpc: "2.0", id: null, error: { code: -32_000, message } },
-    { status, headers }
-  );
-}
-
-/** Whether a request's `Content-Length` declares a body over {@link MAX_BODY_BYTES}. */
-function declaresOversizeBody(contentLength: string | undefined): boolean {
-  return contentLength !== undefined && Number(contentLength) > MAX_BODY_BYTES;
-}
-
-/**
- * Admits a POST to `/mcp` only when its body is at most {@link MAX_BODY_BYTES} and, for a tool
- * call, when the replica's token bucket holds a token.
- *
- * A `Content-Length` over the limit gets 413 before the body is read. The Node adapter answers
- * `Expect: 100-continue` only when a handler opens the body, so such a client never sends it.
- * Otherwise the middleware reads the body under the limit, and the endpoint reuses what it read.
- * The read stops at the limit, so a chunked body that streams past it also gets 413.
- *
- * The middleware tells a tool call apart by its `Mcp-Method` header. Protocol 2026-07-28 rejects a request
- * whose header differs from the method in its body, so a client cannot skip the bucket by
- * mislabelling a call.
- */
-const TransportLimits = HttpRouter.middleware(
-  Effect.gen(function* () {
-    const { toolCalls } = yield* ServerConfig;
-    const bucket = yield* Ref.make(TokenBucket.full(toolCalls, yield* Clock.currentTimeMillis));
-    const tooLarge = rejection(413, `The request body is over ${String(MAX_BODY_BYTES)} bytes.`);
-    return (httpEffect) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        if (request.method !== "POST") return yield* httpEffect;
-        if (declaresOversizeBody(request.headers["content-length"])) return tooLarge;
-        const read = yield* Effect.result(
-          request.arrayBuffer.pipe(
-            Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(MAX_BODY_BYTES))
-          )
-        );
-        if (read._tag === "Failure" && read.failure.reason._tag === "RequestParseError") {
-          if (read.failure.reason.reason === "BodyTooLarge") return tooLarge;
-        }
-        if (request.headers["mcp-method"] === "tools/call") {
-          const now = yield* Clock.currentTimeMillis;
-          const outcome = yield* Ref.modify(bucket, (current) => {
-            const next = TokenBucket.take(current, toolCalls, now);
-            return [next, next.bucket];
-          });
-          if (!outcome.admitted) {
-            const seconds = TokenBucket.secondsUntilToken(outcome.bucket, toolCalls);
-            return rejection(
-              429,
-              `Too many tool calls on this server. Retry in ${String(seconds)} seconds.`,
-              {
-                "retry-after": String(seconds),
-              }
-            );
-          }
-        }
-        return yield* httpEffect;
-      });
-  })
-);
+/** The path of the MCP endpoint. */
+const MCP_PATH: HttpRouter.PathInput = "/mcp";
 
 /** `GET /healthz` answers the commit the server was built from, once the catalog has decoded and the skills have registered. */
 const HealthLive = Layer.unwrap(
@@ -109,12 +57,16 @@ const HealthLive = Layer.unwrap(
   })
 );
 
-/** The MCP endpoint, with the tools over the catalog and the skills from the skills directory. */
+/**
+ * The MCP endpoint, with the tools over the catalog and the skills from the skills directory, and
+ * the transport limits of its protocol setting.
+ */
 const McpLive = Layer.unwrap(
   Effect.gen(function* () {
     const { commit, docsOrigin } = yield* ServerConfig;
+    const protocols = yield* Protocols;
     const skills = yield* loadSkills;
-    return McpServer.layerHttp({
+    const common = {
       name: "fuse",
       version: commit,
       instructions: instructions(
@@ -122,11 +74,24 @@ const McpLive = Layer.unwrap(
         docsOrigin
       ),
       websiteUrl: docsOrigin.origin,
-      path: "/mcp",
-      protocols: [McpProtocol.v2026_07_28],
+      path: MCP_PATH,
       allowSubscriptions: false,
       registrations: Layer.mergeAll(ToolsLive, skillsLayer(skills)),
-    }).pipe(Layer.provide(TransportLimits.layer));
+    };
+    if (protocols._tag === "Current") {
+      return McpServer.layerHttp({ ...common, protocols: [McpProtocol.v2026_07_28] }).pipe(
+        Layer.provide(currentTransport(protocols.legacyEndpoint).layer)
+      );
+    }
+    return McpServer.layerHttp({
+      ...common,
+      // 2025-11-25 comes before 2025-06-18, because Effect answers an `initialize` that offers
+      // neither with the first protocol that keeps a session.
+      protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
+      allowSessionTermination: true,
+      // The option the repository's patch of `effect` adds. Type-checking fails without the patch.
+      sessions: { idleTimeToLive: protocols.sessions.idle, capacity: protocols.sessions.max },
+    }).pipe(Layer.provide(legacyTransport(protocols.handshakes).layer));
   })
 );
 
@@ -156,4 +121,4 @@ export const ServerLive = Layer.unwrap(
       Layer.provide(NodeHttpServer.layer(createServer, { port }))
     );
   })
-).pipe(Layer.provide([ServerConfig.layer, NodeServices.layer]));
+).pipe(Layer.provide([ServerConfig.layer, Protocols.layer, NodeServices.layer]));
