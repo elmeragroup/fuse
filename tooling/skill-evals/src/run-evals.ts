@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { tmpdir } from "node:os";
 
+import { Scorer } from "./browser.ts";
 import { cellState } from "./cell-state.ts";
 import { runCell } from "./cell.ts";
 import type { CellKey, CellResult, RunSettings } from "./cell.ts";
@@ -22,6 +23,7 @@ import type { CheckResult } from "./checks.ts";
 import { runCommand, succeeded } from "./command.ts";
 import { decodeFreeze, freezeDifferences, hashTree, promptDigests, sha256Text } from "./freeze.ts";
 import type { Freeze } from "./freeze.ts";
+import { pinFuse, resolveCanary } from "./fuse-pin.ts";
 import { isInside, scrubEnvironment } from "./isolation.ts";
 import { encodeJsonText } from "./json-text.ts";
 import { freezeFixtures, snapshotInputs } from "./pass.ts";
@@ -51,6 +53,11 @@ export type EvalOptions = {
    * task, so an extension that runs fewer still pools with the first round.
    */
   readonly freezeTasks: readonly string[] | undefined;
+  /**
+   * The exact `@elmeragroup/fuse` version every install of the pass resolves, or `undefined` to pin
+   * what the `canary` tag names when the pass starts. A plan's later passes take the first's.
+   */
+  readonly fuseVersion: string | undefined;
   readonly model: string;
   /** How many cells run at once, from 1. */
   readonly concurrency: number;
@@ -203,7 +210,15 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   const outDirectory = outReal;
 
   const forbiddenFolders = [...new Set([repoRoot, repoReal, requested, outDirectory])];
-  const environment = scrubEnvironment(process.env, forbiddenFolders);
+  const scrubbed = scrubEnvironment(process.env, forbiddenFolders);
+  const pinnedFuse =
+    options.fuseVersion ??
+    (yield* resolveCanary(scrubbed).pipe(Effect.mapError((cause) => unstartable(cause.message))));
+  const pin = yield* pinFuse(pinnedFuse, scrubbed).pipe(
+    Effect.mapError((cause) => unstartable(cause.message))
+  );
+  const environment = pin.env;
+  yield* Console.log(`Pinning @elmeragroup/fuse ${pinnedFuse} for every install of the pass`);
   const snapshot = yield* snapshotInputs(checkout, outDirectory).pipe(
     Effect.mapError((cause) => unstartable(cause.message))
   );
@@ -229,31 +244,34 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
+  const { chromiumVersion } = yield* Scorer;
   const freeze: Freeze = {
     serverCommit: checkoutCommit,
     fuseVersions: frozen.fuseVersions,
+    pinnedFuse,
+    environment: {
+      claude: claudeVersion,
+      node: process.version,
+      chromium: chromiumVersion,
+      maxBudgetUsd: options.maxBudgetUsd,
+      timeoutMinutes: options.timeoutMinutes,
+    },
     hashes: [
       ...snapshot.digests,
       ...frozen.digests,
       ...promptDigests(frozenTasks, arms),
-      ...(yield* Effect.forEach(
-        [...new Set(frozenTasks.map((task) => task.fixture))].sort(),
-        (fixture) =>
-          hashTree(path.join(packageRoot, "fixtures", fixture)).pipe(
-            Effect.map((sha256) => ({ name: `fixtures/${fixture}`, sha256 }))
-          ),
-        { concurrency: 1 }
-      )),
+      { name: "pin-fuse.cjs", sha256: sha256Text(pin.text) },
       { name: "checks (tooling/skill-evals/src)", sha256: yield* hashTree(path.join(packageRoot, "src")) },
       ...(options.plan === undefined
         ? []
         : [
             {
+              // The file's bytes, so a reformatted plan is another plan.
               name: "plan.json",
               sha256: sha256Text(
-                yield* encodeJsonText(options.plan).pipe(
-                  Effect.mapError((cause) => unstartable(cause.message))
-                )
+                yield* fs
+                  .readFileString(path.join(packageRoot, "plan.json"))
+                  .pipe(Effect.mapError((cause) => unstartable(cause.message)))
               ),
             },
           ]),
@@ -278,6 +296,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       round: options.round,
       maxBudgetUsd: options.maxBudgetUsd,
       timeoutMinutes: options.timeoutMinutes,
+      fuse: pinnedFuse,
     },
     reruns: options.reruns,
   };
@@ -404,7 +423,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     });
   }
   return { outDirectory, cells: yield* Ref.get(finished), tasks, freeze, execution: provenance.execution };
-});
+}, Effect.scoped);
 
 /** Each fixture's lockfile in an earlier pass's folder, or none without one. */
 function lockfilesOf(pass: string | undefined, tasks: readonly Task[]): ReadonlyMap<Task["fixture"], string> {

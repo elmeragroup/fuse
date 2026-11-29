@@ -16,6 +16,7 @@ import { TEMPORARY_PREFIX } from "./cell.ts";
 import { checkApp } from "./check-app.ts";
 import type { CheckResult } from "./checks.ts";
 import { outputTail, runCommand, succeeded } from "./command.ts";
+import { hashTree } from "./freeze.ts";
 import type { Environment } from "./isolation.ts";
 import type { InputDigest } from "./report.ts";
 import type { FixtureName, Task } from "./task.ts";
@@ -96,8 +97,9 @@ export const snapshotInputs = Effect.fn("pass.snapshotInputs")(function* (
 const INSTALL_TIMEOUT = Duration.minutes(5);
 
 /**
- * Resolves each fixture the tasks use once, keeps its lockfile in the run's folder for every cell
- * to install from, and checks each task against its untouched install.
+ * Copies each fixture the tasks use into the run's folder once, resolves it once, keeps its
+ * lockfile there for every cell to install from, and checks each task against its untouched
+ * install.
  *
  * @param tasks - The pass's tasks.
  * @param fixturesDirectory - `tooling/skill-evals/fixtures`.
@@ -130,7 +132,14 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
           .makeTempDirectoryScoped({ prefix: `${TEMPORARY_PREFIX}fixture-` })
           .pipe(Effect.mapError(failed));
         const app = path.join(root, "app");
-        const directory = path.join(fixturesDirectory, name);
+        // The pass copies the fixture once and hashes the copy, and every cell starts from it, so
+        // an edit to the checkout during the pass reaches no cell.
+        const directory = path.join(runDirectory, "inputs/fixtures", name, "source");
+        yield* fs.copy(path.join(fixturesDirectory, name), directory).pipe(Effect.mapError(failed));
+        digests.push({
+          name: `fixtures/${name}`,
+          sha256: yield* hashTree(directory).pipe(Effect.mapError(failed)),
+        });
         yield* fs.copy(directory, app).pipe(Effect.mapError(failed));
         const earlier = lockfiles.get(name);
         if (earlier !== undefined) {
@@ -152,7 +161,7 @@ export const freezeFixtures = Effect.fn("pass.freezeFixtures")(function* (
         digests.push({ name: `fixtures/${name}/pnpm-lock.yaml`, sha256: sha256(bytes) });
         fixtures.set(name, { directory, lockfile });
         for (const task of tasks.filter((entry) => entry.fixture === name)) {
-          const checked = yield* checkApp(app, task, env, undefined);
+          const checked = yield* checkApp(app, task, env, undefined).pipe(Effect.mapError(failed));
           untouched[task.id] = checked.checks;
           fuseVersions[name] = checked.fuseVersion ?? "none";
         }

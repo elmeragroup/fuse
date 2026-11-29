@@ -104,6 +104,7 @@ const command = Command.make(
         firstRepeat: 1,
         round: "base",
         freezeTasks: undefined,
+        fuseVersion: undefined,
         armOrderSeed: undefined,
         reruns: 0,
         freezeFile: freeze,

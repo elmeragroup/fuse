@@ -42,6 +42,8 @@ export type VerdictCell = AttemptRecord & {
   readonly agent?:
     | {
         readonly run: {
+          /** The model the CLI reported for the session. */
+          readonly model?: string | undefined;
           readonly ending:
             | { readonly _tag: "result"; readonly turns: number }
             | { readonly _tag: "no-result" };
@@ -58,6 +60,8 @@ export type Execution = {
   readonly round: "base" | "extension";
   readonly maxBudgetUsd: number;
   readonly timeoutMinutes: number;
+  /** The one `@elmeragroup/fuse` version every install of the pass resolved. */
+  readonly fuse: string;
 };
 
 /** One pass's cells, the model it ran and how. */
@@ -146,13 +150,38 @@ export function poolingProblems(plan: RunPlan, passes: readonly PassCells[]): re
   }
   const [first, ...others] = passes;
   for (const other of others) {
-    for (const field of ["mode", "maxBudgetUsd", "timeoutMinutes"] as const) {
+    for (const field of ["mode", "maxBudgetUsd", "timeoutMinutes", "fuse"] as const) {
       if (first !== undefined && other.execution[field] !== first.execution[field]) {
         problems.push(
           `${other.model} ${other.execution.round} ran with ${field} ${String(other.execution[field])}, ${first.model} ${first.execution.round} with ${String(first.execution[field])}`
         );
       }
     }
+  }
+  for (const pass of passes) {
+    const others = [
+      ...new Set(
+        pass.cells.flatMap((cell) =>
+          cell.fuseVersion === undefined || cell.fuseVersion === pass.execution.fuse ? [] : [cell.fuseVersion]
+        )
+      ),
+    ];
+    if (others.length > 0)
+      problems.push(
+        `${pass.model} ${pass.execution.round} pinned Fuse ${pass.execution.fuse}, and cells installed ${others.join(", ")}`
+      );
+  }
+  for (const model of plan.models) {
+    const reported = [
+      ...new Set(
+        passes
+          .filter((pass) => pass.model === model)
+          .flatMap((pass) =>
+            pass.cells.flatMap((cell) => (cell.agent?.run.model === undefined ? [] : [cell.agent.run.model]))
+          )
+      ),
+    ];
+    if (reported.length > 1) problems.push(`the CLI reported ${reported.join(" and ")} for ${model}`);
   }
   return problems;
 }

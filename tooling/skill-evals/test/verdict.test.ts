@@ -52,7 +52,13 @@ const TASKS: readonly Task[] = [
 
 type Arms = Readonly<Record<Arm, number>>;
 
-const PAID: Execution = { mode: "paid", round: "base", maxBudgetUsd: 0.5, timeoutMinutes: 20 };
+const PAID: Execution = {
+  mode: "paid",
+  round: "base",
+  maxBudgetUsd: 0.5,
+  timeoutMinutes: 20,
+  fuse: "0.1.0-canary.40",
+};
 
 /** A counted run of one cell, with the given checks and turns. */
 function cell(taskId: string, arm: Arm, repeat: number, checks: readonly boolean[], turns = 10): VerdictCell {
@@ -298,6 +304,33 @@ describe("poolingProblems", () => {
     [
       "an extension without its first round",
       [sonnet, { ...haiku, execution: { ...PAID, round: "extension" } }],
+    ],
+    ["another pinned Fuse", [sonnet, { ...haiku, execution: { ...PAID, fuse: "0.1.0-canary.41" } }]],
+    [
+      "a cell that installed another Fuse than its pass pinned",
+      [
+        sonnet,
+        {
+          ...haiku,
+          cells: [
+            ...haiku.cells,
+            { ...cell("trap-setup", "baseline", 1, [true]), fuseVersion: "0.1.0-canary.41" },
+          ],
+        },
+      ],
+    ],
+    [
+      "two model ids the CLI reported for one planned model",
+      [
+        sonnet,
+        {
+          ...haiku,
+          cells: (["claude-haiku-5-5", "claude-haiku-5-6"] as const).map((model) => ({
+            ...cell("trap-setup", "baseline", 1, [true]),
+            agent: { run: { model, ending: { _tag: "result" as const, turns: 10 } } },
+          })),
+        },
+      ],
     ],
   ] as const)("refuses %s", (_, passes) => {
     expect(poolingProblems(PLAN, passes)).not.toEqual([]);

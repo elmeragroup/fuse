@@ -1,8 +1,9 @@
 /**
- * The freeze #1189 asks for before a paid run: the hashes of the prompts, the fixtures, the skill
- * files, the checks, the catalog and the server bundle, with the server's commit and the Fuse
- * version each fixture installs. Passes pool only when their freezes are equal, so a run measured
- * against other bytes cannot be counted with them.
+ * The freeze #1189 asks for before a paid run: the hashes of the prompts, the fixtures as the pass
+ * copied them, the skill files, the checks, the catalog, the server bundle and the bytes of
+ * `plan.json`, with the server's commit, the Fuse version the pass pins and each fixture installs,
+ * and the programs and limits the cells run with. Passes pool only when their freezes are equal, so
+ * a run measured against other bytes or another setup cannot be counted with them.
  */
 
 import * as Effect from "effect/Effect";
@@ -23,6 +24,17 @@ export const Freeze = Schema.Struct({
   serverCommit: Schema.String,
   /** The `@elmeragroup/fuse` version each fixture installs before the agent runs, or `none`. */
   fuseVersions: Schema.Record(Schema.String, Schema.String),
+  /** The one `@elmeragroup/fuse` version every install of the pass resolves, the agent's included. */
+  pinnedFuse: Schema.String,
+  /** The programs and limits every cell runs with. */
+  environment: Schema.Struct({
+    /** What `claude --version` printed, or `(not run)` for a `--skip-agent` pass. */
+    claude: Schema.String,
+    node: Schema.String,
+    chromium: Schema.String,
+    maxBudgetUsd: Schema.Finite,
+    timeoutMinutes: Schema.Finite,
+  }),
   /** Every hashed input, by name. */
   hashes: Schema.Array(InputDigestSchema),
 });
@@ -96,6 +108,14 @@ export function freezeDifferences(recorded: Freeze, current: Freeze): readonly s
   if (recorded.serverCommit !== current.serverCommit) {
     differences.push(`the server's commit is ${current.serverCommit}, recorded ${recorded.serverCommit}`);
   }
+  if (recorded.pinnedFuse !== current.pinnedFuse) {
+    differences.push(`the pass pins Fuse ${current.pinnedFuse}, recorded ${recorded.pinnedFuse}`);
+  }
+  for (const field of ["claude", "node", "chromium", "maxBudgetUsd", "timeoutMinutes"] as const) {
+    const before = recorded.environment[field];
+    const now = current.environment[field];
+    if (before !== now) differences.push(`${field} is ${String(now)}, recorded ${String(before)}`);
+  }
   for (const fixture of new Set([
     ...Object.keys(recorded.fuseVersions),
     ...Object.keys(current.fuseVersions),
@@ -133,6 +153,8 @@ export function renderFreeze(freeze: Freeze): readonly string[] {
     "A pass pools with another only when every line here is equal.",
     "",
     `- The server's commit: \`${freeze.serverCommit}\``,
+    `- Fuse pinned for every install: \`${freeze.pinnedFuse}\``,
+    `- \`claude\` ${freeze.environment.claude}, Node ${freeze.environment.node}, Chromium ${freeze.environment.chromium}, at most $${String(freeze.environment.maxBudgetUsd)} and ${String(freeze.environment.timeoutMinutes)} minutes a run`,
     `- Fuse installed by each fixture before the agent runs: ${Object.entries(freeze.fuseVersions)
       .map(([fixture, version]) => `\`${fixture}\` ${version}`)
       .join(", ")}`,

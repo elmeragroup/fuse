@@ -113,6 +113,7 @@ export const runPlan = Effect.fn("runPlan")(function* (options: PlanOptions, rep
           freezeFile,
           plan,
           lockfilesFrom: firstPass,
+          fuseVersion: passes[0]?.execution.fuse,
         },
         repoRoot
       );
@@ -154,6 +155,7 @@ const CellRecord = Schema.Struct({
   agent: Schema.optional(
     Schema.Struct({
       run: Schema.Struct({
+        model: Schema.optional(Schema.String),
         ending: Schema.Union([
           Schema.TaggedStruct("result", { turns: Schema.Int }),
           Schema.TaggedStruct("no-result", {}),
@@ -169,6 +171,7 @@ const PassRecord = Schema.Struct({
   freeze: Freeze,
   plan: Schema.optional(RunPlan),
   execution: Schema.Struct({
+    fuse: Schema.String,
     mode: Schema.Literals(["paid", "free"]),
     round: Schema.Literals(["base", "extension"]),
     maxBudgetUsd: Schema.Finite,

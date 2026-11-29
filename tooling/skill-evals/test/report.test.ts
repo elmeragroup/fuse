@@ -33,9 +33,21 @@ const PROVENANCE: RunProvenance = {
   claudeVersion: "(not run)",
   inputs: [],
   startedAt: "2026-11-28T10:00:00.000Z",
-  freeze: { serverCommit: "0ff3ce522", fuseVersions: {}, hashes: [] },
+  freeze: {
+    serverCommit: "0ff3ce522",
+    fuseVersions: {},
+    pinnedFuse: "0.1.0-canary.40",
+    environment: {
+      claude: "(not run)",
+      node: "v26.13.0",
+      chromium: "153.0.0.0",
+      maxBudgetUsd: 0.5,
+      timeoutMinutes: 20,
+    },
+    hashes: [],
+  },
   plan: undefined,
-  execution: { mode: "free", round: "base", maxBudgetUsd: 0.5, timeoutMinutes: 20 },
+  execution: { mode: "free", round: "base", maxBudgetUsd: 0.5, timeoutMinutes: 20, fuse: "0.1.0-canary.40" },
   reruns: 2,
 };
 

@@ -11,6 +11,14 @@ import { armOrder } from "../src/plan.ts";
 const RECORDED: Freeze = {
   serverCommit: "5b8228dad",
   fuseVersions: { "vite-plain": "none", "vite-tailwind-fuse": "0.1.0-canary.40" },
+  pinnedFuse: "0.1.0-canary.40",
+  environment: {
+    claude: "3.1.0 (Claude Code)",
+    node: "v26.13.0",
+    chromium: "153.0.8010.12",
+    maxBudgetUsd: 0.5,
+    timeoutMinutes: 20,
+  },
   hashes: [
     { name: "catalog.json", sha256: "aa" },
     { name: "skills/fuse-setup/SKILL.md", sha256: "bb" },
@@ -43,6 +51,26 @@ describe("freezeDifferences", () => {
       "a new canary installed",
       { ...RECORDED, fuseVersions: { ...RECORDED.fuseVersions, "vite-tailwind-fuse": "0.1.0-canary.41" } },
       "vite-tailwind-fuse installs Fuse 0.1.0-canary.41, recorded 0.1.0-canary.40",
+    ],
+    [
+      "the pin moved",
+      { ...RECORDED, pinnedFuse: "0.1.0-canary.41" },
+      "the pass pins Fuse 0.1.0-canary.41, recorded 0.1.0-canary.40",
+    ],
+    [
+      "the CLI changed",
+      { ...RECORDED, environment: { ...RECORDED.environment, claude: "3.2.0 (Claude Code)" } },
+      "claude is 3.2.0 (Claude Code), recorded 3.1.0 (Claude Code)",
+    ],
+    [
+      "the budget changed",
+      { ...RECORDED, environment: { ...RECORDED.environment, maxBudgetUsd: 2 } },
+      "maxBudgetUsd is 2, recorded 0.5",
+    ],
+    [
+      "Chromium changed",
+      { ...RECORDED, environment: { ...RECORDED.environment, chromium: "154.0.1.0" } },
+      "chromium is 154.0.1.0, recorded 153.0.8010.12",
     ],
     [
       "an input went missing",
