@@ -309,6 +309,20 @@ describe("under the legacy setting", () => {
     }).pipe(Effect.scoped)
   );
 
+  it.effect("measures idle time on a clock the wall clock cannot set back", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(legacy(10));
+      const older = yield* open(send, "2025-06-18");
+      yield* TestClock.adjust(Duration.minutes(15));
+      // The wall clock goes back by more than the time that has passed, as a clock sync can do.
+      yield* TestClock.setTime(-Duration.toMillis(IDLE));
+      const newer = yield* open(send, "2025-11-25");
+      yield* TestClock.adjust(Duration.minutes(15));
+      // The older session has been idle for the whole limit, and the newer for half of it.
+      assert.deepStrictEqual(yield* liveOf(send, [older, newer]), [false, true]);
+    }).pipe(Effect.scoped)
+  );
+
   it.effect("counts a session whose client hung up before its initialize was answered, and drops it", () =>
     Effect.gen(function* () {
       const send = yield* serve(legacy(3));

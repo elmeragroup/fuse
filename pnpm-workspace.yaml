@@ -151,9 +151,15 @@ patchedDependencies:
   # Effect's own map, which has no expiry and no limit, so an open endpoint is memory anyone can
   # fill. The patch adds a `sessions` option to `McpServer.layerHttp` that bounds that map: a
   # session idle past `idleTimeToLive` is dropped when the map is next touched, and a new session
-  # at `capacity` drops the least recently used. Without the option nothing changes, and only
-  # apps/mcp passes it. It patches the compiled files and declarations that are installed, not the
-  # sources. It goes away when the stateful HTTP runtime takes an idle limit and a maximum
+  # at `capacity`, which must be at least 1, drops the least recently used. Idle time is read from
+  # Effect's monotonic clock. A dropped session ends as a DELETE ends one: Effect interrupts its
+  # requests in flight. Without the option the map is unbounded as before, and only apps/mcp
+  # passes it. One change reaches every `McpServer.layerHttp` user, and apps/mcp is the only one
+  # in the workspace (tooling/skill-evals uses the client): a DELETE now removes the session and
+  # interrupts its requests in one uninterruptible step, so a client that hangs up mid-DELETE no
+  # longer leaves them running. It patches the compiled files and declarations that are installed,
+  # not the sources. It goes away when the stateful HTTP runtime takes an idle limit and a maximum
   # upstream. Redo it on every `effect` bump: `pnpm patch effect@<version>`, then
-  # `pnpm patch-commit`. apps/mcp/test/protocols.test.ts goes red without it.
+  # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
+  # says so.
   effect@4.1.4: patches/effect@4.1.4.patch

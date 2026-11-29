@@ -10,9 +10,10 @@
  *   them and bounds itself through the `sessions` option of `McpServer.layerHttp`, which the
  *   repository's patch of `effect` adds (`pnpm-workspace.yaml` says why, and how to redo it on an
  *   `effect` bump). A session idle past the limit is dropped, and so is the least recently used
- *   one when a new session meets the maximum. Its client's next request gets 404, and the client
- *   then initializes again. The patch goes once the stateful HTTP runtime takes an idle limit and
- *   a maximum upstream. A DELETE ends a session.
+ *   one when a new session meets the maximum. Either ends the session as a DELETE does: Effect
+ *   interrupts its requests in flight, its client's next request gets 404, and the client then
+ *   initializes again. The patch goes once the stateful HTTP runtime takes an idle limit and a
+ *   maximum upstream.
  *
  * Under `legacy` the endpoint still speaks 2026-07-28, and such a request opens no session. Codex
  * drops a server that answers it with an error and tells its user nothing, so refusing 2026-07-28

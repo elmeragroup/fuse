@@ -1,12 +1,12 @@
 diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
-index 0d27695a965ebb5bb573fc7636e66ea9eb877177..00056930b4ce97f62b96bb5e7c3a2e2f6481e069 100644
+index 0d27695a965ebb5bb573fc7636e66ea9eb877177..4e74d484488d80713a755dd58bb8f34e273a9513 100644
 --- a/dist/ai/McpServer.d.ts
 +++ b/dist/ai/McpServer.d.ts
 @@ -819,6 +819,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
      readonly allowSessionTermination?: boolean | undefined;
      readonly allowSubscriptions?: boolean | undefined;
      readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
-+    /** Bounds the sessions of the protocols before 2026-07-28: a session idle past `idleTimeToLive` ends, and a new session past `capacity` ends the least recently used. Unbounded when omitted. */
++    /** Bounds the sessions of the protocols before 2026-07-28: a session idle past `idleTimeToLive` ends, and a new session past `capacity`, at least 1, ends the least recently used. An ended session's requests are interrupted, as a DELETE does. Unbounded when omitted. */
 +    readonly sessions?: {
 +        readonly idleTimeToLive: Duration.Input;
 +        readonly capacity: number;
@@ -28,7 +28,7 @@ index d675c7feba0f00b8d573427d154608e3dc0ccfe5..accf77981ecf6bc2aaf9e307af937c37
  };
  /**
 diff --git a/dist/ai/internal/mcpRuntime.js b/dist/ai/internal/mcpRuntime.js
-index 88238ffacc4206a0e2958d067d0c4f337469cbdf..fa053059d0df1c31169f6d842376688a7176ba16 100644
+index 88238ffacc4206a0e2958d067d0c4f337469cbdf..84fd09d10f65ba04389ed533eb9f4d5a920ad2cd 100644
 --- a/dist/ai/internal/mcpRuntime.js
 +++ b/dist/ai/internal/mcpRuntime.js
 @@ -1,4 +1,6 @@
@@ -38,7 +38,7 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..fa053059d0df1c31169f6d842376688a
  import * as Context from "../../Context.js";
  import * as SecureRandom from "../../crypto/SecureRandom.js";
  import * as Effect from "../../Effect.js";
-@@ -73,9 +75,14 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
+@@ -73,9 +75,24 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
  /**
   * @internal
   */
@@ -46,16 +46,52 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..fa053059d0df1c31169f6d842376688a
 +export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, sessions) {
    const statefulProtocol = protocols.find(protocol => protocol.runtime._tag === "Stateful");
 -  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make();
++  if (sessions !== undefined && !(sessions.capacity >= 1)) {
++    return yield* new Cause.IllegalArgumentError("MCP sessions.capacity must be at least 1");
++  }
++  const sessionTerminationListeners = new Set();
++  const endSession = binding => Effect.forEach(sessionTerminationListeners, listener => listener(binding), {
++    discard: true
++  });
++  const services = yield* Effect.context();
 +  const limits = sessions === undefined ? undefined : {
-+    idleMillis: Duration.toMillis(sessions.idleTimeToLive),
++    idleNanos: Duration.toMillis(sessions.idleTimeToLive) * 1_000_000,
 +    capacity: sessions.capacity,
-+    clock: yield* Clock.Clock
++    clock: yield* Clock.Clock,
++    // A dropped session ends as a DELETE ends it.
++    onDrop: binding => Effect.runForkWith(services)(Effect.uninterruptible(endSession(binding)))
 +  };
 +  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make(limits);
    const protocolVersions = protocols.map(protocol => protocol.protocolVersion);
    let statelessDescriptor;
    let statelessProtocol;
-@@ -486,5 +493,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+@@ -90,7 +107,6 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+     statelessProtocol = protocol;
+   }
+   const registry = yield* McpProtocolRegistry.make(protocols);
+-  const sessionTerminationListeners = new Set();
+   const unsupportedProtocolVersion = requested => ({
+     code: PublicMcpSchema.UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
+     message: `Unsupported protocol version '${requested}'`,
+@@ -359,11 +375,12 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+         }));
+       }
+       const binding = selection.binding;
+-      stateful.terminateSession(sessionId);
+-      return Effect.as(Effect.forEach(sessionTerminationListeners, listener => listener(binding), {
+-        discard: true
+-      }), HttpServerResponse.empty({
+-        status: 204
++      // Uninterruptible, so a client that hangs up cannot leave the session's requests running.
++      return Effect.uninterruptible(Effect.suspend(() => {
++        stateful.terminateSession(sessionId);
++        return Effect.as(endSession(binding), HttpServerResponse.empty({
++          status: 204
++        }));
+       }));
+     }),
+     onSessionTerminated: listener => Effect.acquireRelease(Effect.sync(() => {
+@@ -486,5 +503,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
  /**
   * @internal
   */
@@ -64,10 +100,10 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..fa053059d0df1c31169f6d842376688a
  //# sourceMappingURL=mcpRuntime.js.map
 \ No newline at end of file
 diff --git a/dist/ai/internal/mcpStatefulRuntime.js b/dist/ai/internal/mcpStatefulRuntime.js
-index 8dc76b8517b220a92f6f719e7acf40d9c8d3fdca..77baa920cd45f8cb2ec8add93c09295b40f98a59 100644
+index 8dc76b8517b220a92f6f719e7acf40d9c8d3fdca..93bbb3db837e7f55262d9c7563f5c9caa34fad41 100644
 --- a/dist/ai/internal/mcpStatefulRuntime.js
 +++ b/dist/ai/internal/mcpStatefulRuntime.js
-@@ -20,8 +20,15 @@ const makeSession = registration => ({
+@@ -20,8 +20,19 @@ const makeSession = registration => ({
  /**
   * @internal
   */
@@ -75,35 +111,42 @@ index 8dc76b8517b220a92f6f719e7acf40d9c8d3fdca..77baa920cd45f8cb2ec8add93c09295b
 +export const make = limits => {
 +  // Insertion order is use order: a lookup moves its session to the end.
    const bySessionId = new Map();
++  const drop = (sessionId, session) => {
++    bySessionId.delete(sessionId);
++    limits.onDrop(session);
++  };
 +  const dropIdle = now => {
 +    for (const [sessionId, session] of bySessionId) {
-+      if (now - session.usedAt < limits.idleMillis) break;
-+      bySessionId.delete(sessionId);
++      if (Number(now - session.usedAt) < limits.idleNanos) break;
++      drop(sessionId, session);
 +    }
 +  };
    const byClientId = new Map();
    const initializedClientIds = new Set();
    const resolveSession = (clientId, headers) => {
-@@ -35,6 +42,11 @@ export const make = () => {
+@@ -35,6 +46,14 @@ export const make = () => {
    return {
      registerHttp: (sessionId, registration) => {
        const session = makeSession(registration);
 +      if (limits !== undefined) {
-+        session.usedAt = limits.clock.currentTimeMillisUnsafe();
++        session.usedAt = limits.clock.monotonicTimeNanosUnsafe();
 +        dropIdle(session.usedAt);
-+        while (bySessionId.size >= limits.capacity) bySessionId.delete(bySessionId.keys().next().value);
++        for (const [sessionId, oldest] of bySessionId) {
++          if (bySessionId.size < limits.capacity) break;
++          drop(sessionId, oldest);
++        }
 +      }
        bySessionId.set(sessionId, session);
        return session;
      },
-@@ -44,7 +56,18 @@ export const make = () => {
+@@ -44,7 +63,18 @@ export const make = () => {
        return session;
      },
      resolve: resolveSession,
 -    resolveSessionId: sessionId => bySessionId.get(sessionId),
 +    resolveSessionId: sessionId => {
 +      if (limits === undefined) return bySessionId.get(sessionId);
-+      const now = limits.clock.currentTimeMillisUnsafe();
++      const now = limits.clock.monotonicTimeNanosUnsafe();
 +      dropIdle(now);
 +      const session = bySessionId.get(sessionId);
 +      if (session !== undefined) {
