@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { tmpdir } from "node:os";
 
+import { cellState } from "./cell-state.ts";
 import { runCell } from "./cell.ts";
 import type { CellKey, CellResult, RunSettings } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
@@ -40,6 +41,16 @@ export type EvalOptions = {
   readonly arms: "both" | Arm;
   /** How many times to run each cell, from 1. */
   readonly repeat: number;
+  /** The number of the first repeat: 1, or the first repeat of the rule's extension. */
+  readonly firstRepeat: number;
+  /** The plan's first round, or the rule's extension. A pass the command line chose is a first round. */
+  readonly round: "base" | "extension";
+  /**
+   * The tasks whose prompts, fixtures and installed Fuse the freeze records, a superset of the ones
+   * the pass runs, or `undefined` for the tasks it runs. A plan's passes all freeze every planned
+   * task, so an extension that runs fewer still pools with the first round.
+   */
+  readonly freezeTasks: readonly string[] | undefined;
   readonly model: string;
   /** How many cells run at once, from 1. */
   readonly concurrency: number;
@@ -199,6 +210,10 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   const allTasks = yield* loadTasks(snapshot.taskFile);
   const tasks: readonly Task[] =
     options.tasks.length === 0 ? allTasks : allTasks.filter((task) => options.tasks.includes(task.id));
+  const frozenTasks: readonly Task[] =
+    options.freezeTasks === undefined
+      ? tasks
+      : allTasks.filter((task) => options.freezeTasks?.includes(task.id) === true || tasks.includes(task));
   const catalogText = yield* fs
     .readFileString(snapshot.inputs.catalogFile)
     .pipe(Effect.mapError((cause) => unstartable(cause.message)));
@@ -206,11 +221,11 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     `Resolving ${String(new Set(tasks.map((task) => task.fixture)).size)} fixture(s) in ${outDirectory}`
   );
   const frozen = yield* freezeFixtures(
-    tasks,
+    frozenTasks,
     path.join(packageRoot, "fixtures"),
     outDirectory,
     environment,
-    lockfilesOf(options.lockfilesFrom, tasks)
+    lockfilesOf(options.lockfilesFrom, frozenTasks)
   ).pipe(Effect.mapError((cause) => unstartable(cause.message)));
 
   const arms = options.arms === "both" ? ARMS : [options.arms];
@@ -220,9 +235,9 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     hashes: [
       ...snapshot.digests,
       ...frozen.digests,
-      ...promptDigests(tasks, arms),
+      ...promptDigests(frozenTasks, arms),
       ...(yield* Effect.forEach(
-        [...new Set(tasks.map((task) => task.fixture))].sort(),
+        [...new Set(frozenTasks.map((task) => task.fixture))].sort(),
         (fixture) =>
           hashTree(path.join(packageRoot, "fixtures", fixture)).pipe(
             Effect.map((sha256) => ({ name: `fixtures/${fixture}`, sha256 }))
@@ -258,6 +273,13 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     startedAt,
     freeze,
     plan: options.plan,
+    execution: {
+      mode: options.agent === "run" ? "paid" : "free",
+      round: options.round,
+      maxBudgetUsd: options.maxBudgetUsd,
+      timeoutMinutes: options.timeoutMinutes,
+    },
+    reruns: options.reruns,
   };
   const untouched: Readonly<Record<string, readonly CheckResult[]>> = frozen.untouched;
   const settings: RunSettings = {
@@ -276,8 +298,8 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
   };
 
   // Each repeat of a task is a pair of cells, one per arm; the seed orders the two within it.
-  const keys: CellKey[] = tasks.flatMap((task) =>
-    Array.from({ length: options.repeat }, (_, index) => index + 1).flatMap((repeat) => {
+  const pairs: ReadonlyArray<readonly CellKey[]> = tasks.flatMap((task) =>
+    Array.from({ length: options.repeat }, (_, index) => options.firstRepeat + index).map((repeat) => {
       const order =
         options.armOrderSeed === undefined || arms.length < 2
           ? arms
@@ -285,6 +307,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       return order.map((arm) => ({ task, arm, repeat, attempt: 0 }));
     })
   );
+  const keys: readonly CellKey[] = pairs.flat();
   yield* Console.log(`Running ${String(keys.length)} cell(s)`);
 
   // One writer: each write takes the newest snapshot under the lock and replaces each file by
@@ -321,16 +344,26 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
     Effect.catch((cause) => Console.error(`${cause.message}. The next write retries.`))
   );
 
+  // `--concurrency` runs pairs side by side, never the two arms of one pair: the second arm of a
+  // pair starts when the first has finished, reruns included, so the seed's order holds.
   yield* Effect.forEach(
-    keys,
-    (key) =>
-      Effect.gen(function* () {
-        for (let attempt = 0; attempt <= options.reruns; attempt += 1) {
-          const cell = yield* runAndLog({ ...key, attempt });
-          // A contaminated cell is rerun; any other outcome is the cell's result.
-          if (cell?.outcome._tag !== "set-apart") return;
-        }
-      }),
+    pairs,
+    (pair) =>
+      Effect.forEach(
+        pair,
+        (key) =>
+          Effect.gen(function* () {
+            const attempts: CellResult[] = [];
+            for (;;) {
+              const cell = yield* runAndLog({ ...key, attempt: attempts.length });
+              if (cell === undefined) return;
+              attempts.push(cell);
+              // The one definition of a finished cell decides whether a rerun is due.
+              if (cellState(attempts, options.reruns)._tag !== "rerun-due") return;
+            }
+          }),
+        { concurrency: 1, discard: true }
+      ),
     { concurrency: options.concurrency, discard: true }
   );
 
@@ -370,7 +403,7 @@ export const runEvals = Effect.fn("runEvals")(function* (options: EvalOptions, r
       message: `The records of ${lost.join(", ")} could not be written.`,
     });
   }
-  return { outDirectory, cells: yield* Ref.get(finished), tasks, freeze };
+  return { outDirectory, cells: yield* Ref.get(finished), tasks, freeze, execution: provenance.execution };
 });
 
 /** Each fixture's lockfile in an earlier pass's folder, or none without one. */

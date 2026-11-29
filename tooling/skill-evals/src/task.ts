@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
 /** The name of a skill the Fuse MCP server ships, which is its folder in `apps/mcp/skills`. */
-const SkillName = Schema.Literals(["fuse-setup", "fuse-build-ui", "fuse-theming"]);
+export const SkillName = Schema.Literals(["fuse-setup", "fuse-build-ui", "fuse-theming"]);
 
 /** A skill the Fuse MCP server ships. */
 export type SkillName = typeof SkillName.Type;

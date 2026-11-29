@@ -135,6 +135,11 @@ export type CellResult = {
   readonly fuseVersion: string | undefined;
   /** What the agent did, or `undefined` when the run skipped it or the cell stopped first. */
   readonly agent: AgentRecord | undefined;
+  /**
+   * Whether the checks ran. A scorer failure, such as Chromium breaking, leaves the cell unscored:
+   * it says nothing of the app, and `--rescore` scores the kept app later.
+   */
+  readonly scoring: { readonly _tag: "scored" } | { readonly _tag: "unscored"; readonly reason: string };
   readonly checks: readonly CheckResult[];
 };
 
@@ -334,6 +339,7 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
           server: undefined,
           fuseVersion: undefined,
           agent: undefined,
+          scoring: { _tag: "unscored", reason: "the cell did not start" },
           checks: [],
         } satisfies CellResult;
       }
@@ -359,12 +365,25 @@ export const runCell = Effect.fn("cell.run")(function* (settings: RunSettings, k
             : { _tag: "unfinished", reason: verdict.reason };
       const checked =
         cellOutcome._tag === "not-started"
-          ? { fuseVersion: undefined, checks: [] }
+          ? {
+              fuseVersion: undefined,
+              scoring: { _tag: "unscored", reason: "the cell did not start" } as const,
+              checks: [],
+            }
           : yield* checkApp(
               appDirectory,
               task,
               settings.environment,
               agent?.run.ending._tag === "result" ? agent.run.ending.finalMessage : undefined
+            ).pipe(
+              Effect.map((result) => ({ ...result, scoring: { _tag: "scored" } as const })),
+              Effect.catchTag("ScorerUnavailable", (cause) =>
+                Effect.succeed({
+                  fuseVersion: undefined,
+                  scoring: { _tag: "unscored", reason: cause.message } as const,
+                  checks: [],
+                })
+              )
             );
       yield* copyApp(appDirectory, path.join(recordDirectory, "app")).pipe(Effect.mapError(recordFailed));
       return {

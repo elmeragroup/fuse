@@ -4,6 +4,7 @@
  * other cells are listed with their outcome.
  */
 
+import { cellStates } from "./cell-state.ts";
 import type { CellKey, CellResult } from "./cell.ts";
 import type { CheckResult } from "./checks.ts";
 import { renderFreeze } from "./freeze.ts";
@@ -11,7 +12,7 @@ import type { Freeze } from "./freeze.ts";
 import type { RunPlan } from "./plan.ts";
 import { ARMS } from "./task.ts";
 import type { Arm, Task } from "./task.ts";
-import { finalAttempts } from "./verdict.ts";
+import type { Execution } from "./verdict.ts";
 
 /** A hash of one input, so two reports can be compared. */
 export type InputDigest = { readonly name: string; readonly sha256: string };
@@ -37,6 +38,10 @@ export type RunProvenance = {
   readonly freeze: Freeze;
   /** The plan the pass runs part of, or `undefined` for a pass the command line chose. */
   readonly plan: RunPlan | undefined;
+  /** How the pass ran, which every pass the verdict pools must share but for the round. */
+  readonly execution: Execution;
+  /** How many reruns a contaminated cell gets. */
+  readonly reruns: number;
 };
 
 /** The whole run, as the JSON file holds it. */
@@ -50,10 +55,12 @@ export type RunRecord = RunProvenance & {
   readonly cost: { readonly _tag: "total" | "subtotal"; readonly usd: number };
   /** The checks on each task's untouched fixture, before any agent ran. */
   readonly untouched: Readonly<Record<string, readonly CheckResult[]>>;
-  /** How many cells the pass runs. The pass is complete when every one has a record. */
+  /** How many cells the pass runs. The pass is complete when every one is finished. */
   readonly plannedCells: number;
-  /** How many planned cells have a record so far; a cell's reruns count once. */
-  readonly recordedCells: number;
+  /** How many planned cells are finished so far, as `cellState` defines it; a cell's reruns count once. */
+  readonly finishedCells: number;
+  /** How many cells wait: for a rerun of a contaminated attempt, or for a rescore after a scorer failure. */
+  readonly waitingCells: number;
   readonly cells: readonly CellResult[];
 };
 
@@ -76,6 +83,7 @@ export function runRecord(
   planned: number
 ): RunRecord {
   const costs = cells.flatMap((cell) => (cell.agent === undefined ? [] : [cell.agent.cost]));
+  const states = [...cellStates(cells, provenance.reruns).values()];
   return {
     ...provenance,
     fuseVersions: [
@@ -87,7 +95,8 @@ export function runRecord(
     },
     untouched,
     plannedCells: planned,
-    recordedCells: finalAttempts(cells).length,
+    finishedCells: states.filter((state) => state._tag === "finished").length,
+    waitingCells: states.filter((state) => state._tag === "rerun-due" || state._tag === "unscored").length,
     cells,
   };
 }
@@ -270,7 +279,9 @@ function taskSection(
  */
 export function renderReport(record: RunRecord, plan: readonly CellKey[]): string {
   const tasks = [...new Set(plan.map((key) => key.task))];
-  const final = finalAttempts(record.cells);
+  const final = [...cellStates(record.cells, record.reruns).values()].flatMap((state) =>
+    state._tag === "missing" ? [] : [state.last]
+  );
   const reruns = record.cells.filter((cell) => cell.attempt > 0);
   return [
     "# Fuse skill evals",
@@ -279,7 +290,8 @@ export function renderReport(record: RunRecord, plan: readonly CellKey[]): strin
     `- \`@elmeragroup/fuse\` installed: ${record.fuseVersions.map((version) => `\`${version}\``).join(", ") || "none"}`,
     `- The checkout's commit at run time: \`${record.checkoutCommit}\`${record.uncommitted.length === 0 ? "" : `, with uncommitted changes to ${record.uncommitted.map((file) => `\`${file}\``).join(", ")}`}`,
     `- Install command in the catalog: ${record.installCommand === undefined ? "not found" : `\`${record.installCommand}\``}`,
-    `- ${String(record.recordedCells)} of ${String(record.plannedCells)} cells recorded. The pass is ${record.recordedCells === record.plannedCells ? "complete" : "not finished"}.`,
+    `- ${String(record.finishedCells)} of ${String(record.plannedCells)} cells finished${record.waitingCells === 0 ? "" : `, ${String(record.waitingCells)} waiting for a rerun or a rescore`}. The pass is ${record.finishedCells === record.plannedCells ? "complete" : "not finished"}.`,
+    `- Ran ${record.execution.mode === "paid" ? "the agent" : "no agent (--skip-agent)"}, the ${record.execution.round} round, at most $${String(record.execution.maxBudgetUsd)} and ${String(record.execution.timeoutMinutes)} minutes a run.`,
     `- Started ${record.startedAt}. Agent cost${record.cost._tag === "subtotal" ? ", a subtotal without the runs whose cost is unknown or not yet recorded" : ""}: $${record.cost.usd.toFixed(2)}`,
     "",
     ...(record.plan === undefined

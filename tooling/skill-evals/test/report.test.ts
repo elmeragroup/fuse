@@ -35,6 +35,8 @@ const PROVENANCE: RunProvenance = {
   startedAt: "2026-11-28T10:00:00.000Z",
   freeze: { serverCommit: "0ff3ce522", fuseVersions: {}, hashes: [] },
   plan: undefined,
+  execution: { mode: "free", round: "base", maxBudgetUsd: 0.5, timeoutMinutes: 20 },
+  reruns: 2,
 };
 
 function cell(arm: Arm, repeat: number): CellResult {
@@ -50,6 +52,7 @@ function cell(arm: Arm, repeat: number): CellResult {
     server: undefined,
     fuseVersion: undefined,
     agent: undefined,
+    scoring: { _tag: "scored" },
     checks: [],
   };
 }
@@ -58,8 +61,8 @@ function report(cells: readonly CellResult[]) {
   const record = runRecord(PROVENANCE, {}, cells, 0, PLAN.length);
   const lines = renderReport(record, PLAN).split("\n");
   return {
-    counts: { planned: record.plannedCells, recorded: record.recordedCells },
-    progress: lines.filter((line) => line.includes("cells recorded")),
+    counts: { planned: record.plannedCells, finished: record.finishedCells },
+    progress: lines.filter((line) => line.includes("cells finished")),
     runs: lines.filter((line) => line.startsWith("| Runs ")),
   };
 }
@@ -67,18 +70,28 @@ function report(cells: readonly CellResult[]) {
 describe("the pass's progress", () => {
   it("says a stopped pass is not finished and counts each arm against its plan", () => {
     expect(report([cell("baseline", 1)])).toEqual({
-      counts: { planned: 4, recorded: 1 },
-      progress: ["- 1 of 4 cells recorded. The pass is not finished."],
+      counts: { planned: 4, finished: 1 },
+      progress: ["- 1 of 4 cells finished. The pass is not finished."],
       runs: ["| Runs | 0 counted (of 2) | 1 counted (of 2) |"],
     });
   });
 
   it("says the pass is complete once every planned cell has a record", () => {
     expect(report(PLAN.map((key) => cell(key.arm, key.repeat)))).toEqual({
-      counts: { planned: 4, recorded: 4 },
-      progress: ["- 4 of 4 cells recorded. The pass is complete."],
+      counts: { planned: 4, finished: 4 },
+      progress: ["- 4 of 4 cells finished. The pass is complete."],
       runs: ["| Runs | 2 counted (of 2) | 2 counted (of 2) |"],
     });
+  });
+
+  it("waits for the rerun a contaminated cell is due", () => {
+    const contaminated = { ...cell("with-skill", 1), outcome: { _tag: "set-apart" as const } };
+    const others = PLAN.filter((key) => !(key.arm === "with-skill" && key.repeat === 1)).map((key) =>
+      cell(key.arm, key.repeat)
+    );
+    expect(report([contaminated, ...others]).progress).toEqual([
+      "- 3 of 4 cells finished, 1 waiting for a rerun or a rescore. The pass is not finished.",
+    ]);
   });
 
   it("counts a contaminated cell and its rerun as one cell, read from the rerun", () => {
@@ -88,8 +101,8 @@ describe("the pass's progress", () => {
       cell(key.arm, key.repeat)
     );
     expect(report([contaminated, rerun, ...others])).toEqual({
-      counts: { planned: 4, recorded: 4 },
-      progress: ["- 4 of 4 cells recorded. The pass is complete."],
+      counts: { planned: 4, finished: 4 },
+      progress: ["- 4 of 4 cells finished. The pass is complete."],
       runs: ["| Runs | 2 counted (of 2) | 2 counted (of 2) |"],
     });
   });

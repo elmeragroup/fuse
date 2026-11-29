@@ -57,22 +57,28 @@ describe("freezeDifferences", () => {
 });
 
 describe("armOrder", () => {
-  const pairs = Array.from({ length: 40 }, (_, index) => ({
-    model: "claude-haiku-5-5",
-    task: "trap-setup-neutral",
-    repeat: index + 1,
-  }));
+  // Oracle: the plan's requirement on the order. Every pair runs both arms, and within each block
+  // of five pairs of a model and a task, two or three run the skill arm first.
+  const MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"];
+  const TASKS = [
+    "trap-setup-neutral",
+    "trap-build-ui-standalone",
+    "trap-build-ui-docs-api",
+    "trap-theming-scope-overlay",
+    "setup-plain",
+  ];
 
-  it("runs both arms in every pair, in the order the seed fixes", () => {
-    for (const pair of pairs) {
-      const order = armOrder("1189", pair);
-      expect([...order].sort()).toEqual(["baseline", "with-skill"]);
-      expect(armOrder("1189", pair)).toEqual(order);
+  it.each(MODELS.flatMap((model) => TASKS.map((task) => ({ model, task }))))(
+    "splits each block of five $model $task pairs 2 to 3",
+    ({ model, task }) => {
+      for (const block of [0, 1]) {
+        const orders = [1, 2, 3, 4, 5].map((offset) =>
+          armOrder("1189", { model, task, repeat: block * 5 + offset })
+        );
+        for (const order of orders) expect([...order].sort()).toEqual(["baseline", "with-skill"]);
+        const skillFirst = orders.filter((order) => order[0] === "with-skill").length;
+        expect([2, 3]).toContain(skillFirst);
+      }
     }
-  });
-
-  it("puts each arm first in some pairs", () => {
-    const firsts = new Set(pairs.map((pair) => armOrder("1189", pair)[0]));
-    expect(firsts).toEqual(new Set(["with-skill", "baseline"]));
-  });
+  );
 });

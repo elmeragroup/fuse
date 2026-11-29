@@ -2,19 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import type { RunPlan } from "../src/plan.ts";
 import type { Arm, SkillName, Task } from "../src/task.ts";
-import { decideVerdict } from "../src/verdict.ts";
-import type { PassCells, VerdictCell } from "../src/verdict.ts";
+import { decideVerdict, isSettled, poolingProblems } from "../src/verdict.ts";
+import type { Execution, PassCells, SkillOutcome, VerdictCell } from "../src/verdict.ts";
 
-// Unit under test: the verdict the rule of #1189 gives each skill. Oracle: the rule's own words,
-// applied by hand to pass counts the test writes. Out of 10 runs per arm: 3 or more more passes
-// keeps, a tie or a loss cuts, a win with 4 or more extra turns on the control task trims, and
-// every case the words leave open is undecided.
+// Unit under test: the verdict the rule of #1189, with the four cases its comments filled, gives
+// each skill. Oracle: the rule's own words, applied by hand to pass counts the test writes. Per
+// skill and pooled over both models: 3 or more more passes out of 10 runs per arm keeps, a tie or a
+// loss cuts, a win by 1 or 2 out of 10 extends once and then keeps at 5 or more out of 20, two
+// trap tasks pool, a win by 3 out of 10 on one trap with a tie or a loss on the other trims to the
+// winner, 4 or more extra turns on the skill's own control trims a win, and a control arm with no
+// counted run leaves the turn cost unknown.
 
 const PLAN: RunPlan = {
-  tasks: ["trap-setup", "trap-ui-a", "trap-ui-b", "trap-theming", "control"],
-  control: "control",
+  tasks: ["trap-setup", "trap-ui-a", "trap-ui-b", "trap-theming"],
+  controls: {
+    "fuse-setup": "control-setup",
+    "fuse-build-ui": "control-ui",
+    "fuse-theming": "control-theming",
+  },
   models: ["sonnet", "haiku"],
   repeats: 5,
+  extensionRepeats: 5,
   armOrderSeed: "1189",
   reruns: 2,
 };
@@ -37,217 +45,265 @@ const TASKS: readonly Task[] = [
   task("trap-ui-a", "fuse-build-ui"),
   task("trap-ui-b", "fuse-build-ui"),
   task("trap-theming", "fuse-theming"),
-  task("control", "fuse-build-ui"),
+  task("control-setup", "fuse-setup"),
+  task("control-ui", "fuse-build-ui"),
+  task("control-theming", "fuse-theming"),
 ];
 
 type Arms = Readonly<Record<Arm, number>>;
 
-const EVEN: Arms = { "with-skill": 2, baseline: 2 };
+const PAID: Execution = { mode: "paid", round: "base", maxBudgetUsd: 0.5, timeoutMinutes: 20 };
 
-/** Five runs per arm on one model, the first `passed` of them passing every check. */
-function cells(
-  taskId: string,
-  passed: Arms,
-  turns: Arms = { "with-skill": 10, baseline: 10 }
-): VerdictCell[] {
+/** A counted run of one cell, with the given checks and turns. */
+function cell(taskId: string, arm: Arm, repeat: number, checks: readonly boolean[], turns = 10): VerdictCell {
+  return {
+    task: taskId,
+    arm,
+    repeat,
+    attempt: 0,
+    outcome: { _tag: "counted" },
+    scoring: { _tag: "scored" },
+    checks: checks.map((passed) => ({ passed })),
+    agent: { run: { ending: { _tag: "result", turns } } },
+  };
+}
+
+/** Runs `first` to `first + 4` of each arm on one model, the first `passed[arm]` of them passing. */
+function block(taskId: string, passed: Arms, first = 1, turns?: Readonly<Record<Arm, readonly number[]>>) {
   return (["with-skill", "baseline"] as const).flatMap((arm) =>
-    [1, 2, 3, 4, 5].map((repeat) => ({
-      task: taskId,
-      arm,
-      repeat,
-      attempt: 0,
-      outcome: { _tag: "counted" as const },
-      checks: [{ passed: repeat <= passed[arm] }],
-      agent: { run: { ending: { _tag: "result" as const, turns: turns[arm] } } },
-    }))
+    [0, 1, 2, 3, 4].map((offset) =>
+      cell(taskId, arm, first + offset, [offset < passed[arm]], turns?.[arm][offset] ?? 10)
+    )
   );
 }
 
-/** Both models' passes. Each task's counts apply to both models, or differ per model as a pair. */
+const EVEN: Arms = { "with-skill": 2, baseline: 2 };
+
+/** Each trap's passes per arm: the same on both models, or one count per model. */
+type Counts = Arms | readonly [Arms, Arms];
+
+const onModel = (counts: Counts | undefined, index: number): Arms =>
+  counts === undefined ? EVEN : "with-skill" in counts ? counts : (counts[index] ?? EVEN);
+
+/** Both models' first rounds: each trap's per-model counts, and every control at 10 turns an arm. */
 function run(
-  perTask: Readonly<Record<string, Arms | { readonly perModel: readonly [Arms, Arms] }>>,
-  controlTurns?: Arms
-): readonly PassCells[] {
+  perTask: Readonly<Record<string, Counts>>,
+  controlTurns: Readonly<Record<string, Readonly<Record<Arm, readonly number[]>>>> = {}
+): PassCells[] {
   return PLAN.models.map((model, index) => ({
     model,
+    execution: PAID,
     cells: [
-      ...Object.entries(perTask).flatMap(([id, counts]) =>
-        cells(id, "perModel" in counts ? (counts.perModel[index] ?? EVEN) : counts)
-      ),
-      ...cells("control", { "with-skill": 5, baseline: 5 }, controlTurns),
+      ...PLAN.tasks.flatMap((id) => block(id, onModel(perTask[id], index))),
+      ...Object.values(PLAN.controls).flatMap((id) => {
+        const turns = controlTurns[id];
+        const half = (arm: Arm) => turns?.[arm].slice(index * 5, index * 5 + 5) ?? [10, 10, 10, 10, 10];
+        return block(
+          id,
+          EVEN,
+          1,
+          turns === undefined ? undefined : { "with-skill": half("with-skill"), baseline: half("baseline") }
+        );
+      }),
     ],
   }));
 }
 
-const outcome = (passes: readonly PassCells[], skill: SkillName) =>
-  decideVerdict(PLAN, TASKS, passes).skills.find((entry) => entry.skill === skill)?.outcome;
+function outcomeOf(passes: readonly PassCells[], skill: SkillName): SkillOutcome {
+  const found = decideVerdict(PLAN, TASKS, passes).skills.find((entry) => entry.skill === skill);
+  if (found === undefined) throw new Error(`no verdict for ${skill}`);
+  return found.outcome;
+}
 
-describe("decideVerdict", () => {
-  it("cuts a skill that ties on its trap task", () => {
-    expect(
-      outcome(
-        run({ "trap-setup": EVEN, "trap-ui-a": EVEN, "trap-ui-b": EVEN, "trap-theming": EVEN }),
-        "fuse-setup"
-      )
-    ).toBe("cut");
+const verdictOf = (passes: readonly PassCells[], skill: SkillName) => {
+  const outcome = outcomeOf(passes, skill);
+  return outcome._tag === "decided" ? outcome.verdict : outcome.status;
+};
+
+describe("the rule of #1189", () => {
+  it("cuts a tie and a loss", () => {
+    expect(verdictOf(run({ "trap-setup": { "with-skill": 3, baseline: 3 } }), "fuse-setup")).toBe("cut");
+    expect(verdictOf(run({ "trap-setup": { "with-skill": 1, baseline: 3 } }), "fuse-setup")).toBe("cut");
   });
 
-  it("cuts a skill that loses", () => {
-    expect(
-      outcome(
-        run({
-          "trap-setup": EVEN,
-          "trap-ui-a": EVEN,
-          "trap-ui-b": EVEN,
-          "trap-theming": { "with-skill": 1, baseline: 3 },
-        }),
-        "fuse-theming"
-      )
-    ).toBe("cut");
+  it("keeps a win by 3 out of 10 that costs fewer than 4 extra turns on the skill's own control", () => {
+    // +2 on one model and +1 on the other: +3 out of 10. Its control, control-setup, is even.
+    const passes = run({
+      "trap-setup": [
+        { "with-skill": 4, baseline: 2 },
+        { "with-skill": 3, baseline: 2 },
+      ],
+    });
+    expect(verdictOf(passes, "fuse-setup")).toBe("keep");
   });
 
-  // 3 against 2 on each model: 6 against 4 pooled, a win by 2 out of 10.
-  const byTwo: Arms = { "with-skill": 3, baseline: 2 };
-  // 4 against 2 on one model and 3 against 2 on the other: 7 against 4 pooled, a win by 3.
-  const byThree = { perModel: [{ "with-skill": 4, baseline: 2 }, byTwo] } as const;
+  it("trims a win whose control costs exactly 4 extra turns, which floating point reads as 3.9999", () => {
+    // Ten turn counts per arm summing to 164 and 124: means 16.4 and 12.4, 4 apart.
+    const skill = [17, 17, 17, 17, 16, 16, 16, 16, 16, 16];
+    const base = [13, 13, 13, 13, 12, 12, 12, 12, 12, 12];
+    expect(skill.reduce((sum, value) => sum + value, 0)).toBe(164);
+    expect(base.reduce((sum, value) => sum + value, 0)).toBe(124);
+    const passes = run(
+      { "trap-setup": { "with-skill": 5, baseline: 3 } },
+      { "control-setup": { "with-skill": skill, baseline: base } }
+    );
+    expect(verdictOf(passes, "fuse-setup")).toBe("trim");
+  });
 
-  it("keeps the control's skill when it wins by 3 and costs fewer than 4 extra turns", () => {
+  it("measures each skill's turn cost on its own control only", () => {
+    // control-ui costs 5 extra turns; fuse-setup's own control costs none, so it keeps.
+    const passes = run(
+      { "trap-setup": { "with-skill": 5, baseline: 3 } },
+      {
+        "control-ui": {
+          "with-skill": Array.from({ length: 10 }, () => 15),
+          baseline: Array.from({ length: 10 }, () => 10),
+        },
+      }
+    );
+    expect(verdictOf(passes, "fuse-setup")).toBe("keep");
+  });
+
+  it("keeps a win whose control arm has no counted run, and says the turn cost is unknown", () => {
+    const passes = run({ "trap-setup": { "with-skill": 5, baseline: 3 } }).map((pass) => ({
+      ...pass,
+      cells: pass.cells.map((entry) =>
+        entry.task === "control-setup" && entry.arm === "with-skill"
+          ? {
+              ...entry,
+              outcome: { _tag: "unfinished" as const },
+              agent: { run: { ending: { _tag: "no-result" as const } } },
+            }
+          : entry
+      ),
+    }));
+    const outcome = outcomeOf(passes, "fuse-setup");
+    expect(outcome).toMatchObject({ _tag: "decided", verdict: "keep" });
+    expect(outcome.reason).toContain("turn cost is unknown");
+  });
+
+  it("asks for the extension on a win by 1 or 2 out of 10, and gives no verdict until it ran", () => {
+    // +1 per model: 2 out of 10.
+    const passes = run({ "trap-theming": { "with-skill": 3, baseline: 2 } });
+    expect(outcomeOf(passes, "fuse-theming")).toMatchObject({ _tag: "open", status: "needs the extension" });
+    expect(isSettled(decideVerdict(PLAN, TASKS, passes))).toBe(false);
+  });
+
+  it.each([
+    // After the first round's +2, an extension of +3 makes 5 out of 20, which keeps; +2 makes 4, which cuts.
+    [{ "with-skill": 5, baseline: 2 }, "keep"],
+    [{ "with-skill": 4, baseline: 2 }, "cut"],
+  ] as const)("decides the extension on all 20 runs per arm: %j on one model", (extension, verdict) => {
+    const passes = [
+      ...run({ "trap-theming": { "with-skill": 3, baseline: 2 } }),
+      ...PLAN.models.map((model, index) => ({
+        model,
+        execution: { ...PAID, round: "extension" as const },
+        cells: block("trap-theming", index === 0 ? extension : { "with-skill": 2, baseline: 2 }, 6),
+      })),
+    ];
+    expect(verdictOf(passes, "fuse-theming")).toBe(verdict);
+  });
+
+  it("pools the two build-ui traps: +6 out of 20 keeps, +5 extends", () => {
     expect(
-      outcome(
-        run(
-          { "trap-setup": EVEN, "trap-ui-a": byThree, "trap-ui-b": byThree, "trap-theming": EVEN },
-          { "with-skill": 13.5, baseline: 10 }
-        ),
+      verdictOf(
+        run({ "trap-ui-a": { "with-skill": 4, baseline: 2 }, "trap-ui-b": { "with-skill": 3, baseline: 2 } }),
         "fuse-build-ui"
       )
     ).toBe("keep");
-  });
-
-  it("trims the control's skill when it wins by 3 and costs 4 extra turns", () => {
-    expect(
-      outcome(
-        run(
-          { "trap-setup": EVEN, "trap-ui-a": byThree, "trap-ui-b": byThree, "trap-theming": EVEN },
-          { "with-skill": 14, baseline: 10 }
-        ),
-        "fuse-build-ui"
-      )
-    ).toBe("trim");
-  });
-
-  it("trims the control's skill when it wins by 2 and costs 4 extra turns", () => {
-    expect(
-      outcome(
-        run(
-          { "trap-setup": EVEN, "trap-ui-a": byTwo, "trap-ui-b": byTwo, "trap-theming": EVEN },
-          { "with-skill": 14, baseline: 10 }
-        ),
-        "fuse-build-ui"
-      )
-    ).toBe("trim");
-  });
-
-  it("leaves a win by 2 with fewer than 4 extra turns undecided", () => {
-    expect(
-      outcome(
-        run({ "trap-setup": EVEN, "trap-ui-a": byTwo, "trap-ui-b": byTwo, "trap-theming": EVEN }),
-        "fuse-build-ui"
-      )
-    ).toBe("undecided");
-  });
-
-  it("leaves a skill whose trap tasks disagree undecided", () => {
-    expect(
-      outcome(
-        run({ "trap-setup": EVEN, "trap-ui-a": byThree, "trap-ui-b": EVEN, "trap-theming": EVEN }),
-        "fuse-build-ui"
-      )
-    ).toBe("undecided");
-  });
-
-  it("leaves a winning skill the control task does not measure undecided", () => {
-    expect(
-      outcome(
-        run({ "trap-setup": byThree, "trap-ui-a": EVEN, "trap-ui-b": EVEN, "trap-theming": EVEN }),
-        "fuse-setup"
-      )
-    ).toBe("undecided");
-  });
-
-  it("counts a run that did not finish as a failure", () => {
+    // +4 on a and +1 on b: b does not tie, so the traps pool, +5 out of 20.
     const passes = run({
-      "trap-setup": EVEN,
-      "trap-ui-a": EVEN,
-      "trap-ui-b": EVEN,
-      "trap-theming": { "with-skill": 5, baseline: 2 },
-    }).map((pass) => ({
+      "trap-ui-a": { "with-skill": 4, baseline: 2 },
+      "trap-ui-b": [
+        { "with-skill": 3, baseline: 2 },
+        { "with-skill": 2, baseline: 2 },
+      ],
+    });
+    expect(verdictOf(passes, "fuse-build-ui")).toBe("needs the extension");
+  });
+
+  it("trims build-ui to the trap it wins by 3 out of 10 when it ties the other", () => {
+    const outcome = outcomeOf(
+      run({ "trap-ui-a": { "with-skill": 4, baseline: 2 }, "trap-ui-b": { "with-skill": 2, baseline: 2 } }),
+      "fuse-build-ui"
+    );
+    expect(outcome).toMatchObject({ _tag: "decided", verdict: "trim" });
+    expect(outcome.reason).toContain("trim it to the rules trap-ui-a tests");
+  });
+
+  it("fails a run when any one of its checks fails", () => {
+    // Every skill run passes its first check and fails its second, so the skill arm passes none.
+    const passes = run({ "trap-setup": { "with-skill": 5, baseline: 0 } }).map((pass) => ({
       ...pass,
-      cells: pass.cells.map((cell) =>
-        cell.task === "trap-theming" && cell.arm === "with-skill"
-          ? { ...cell, outcome: { _tag: "unfinished" as const } }
-          : cell
+      cells: pass.cells.map((entry) =>
+        entry.task === "trap-setup" && entry.arm === "with-skill"
+          ? cell("trap-setup", "with-skill", entry.repeat, [true, false])
+          : entry
       ),
     }));
-    const theming = decideVerdict(PLAN, TASKS, passes).skills.find((entry) => entry.skill === "fuse-theming");
-    expect(theming?.traps[0]?.arms["with-skill"].passed).toBe(0);
-    expect(theming?.outcome).toBe("cut");
+    expect(verdictOf(passes, "fuse-setup")).toBe("cut");
   });
 
-  it("reads a contaminated cell's rerun in its place", () => {
-    const passes = run({
-      "trap-setup": EVEN,
-      "trap-ui-a": EVEN,
-      "trap-ui-b": EVEN,
-      "trap-theming": EVEN,
-    }).map((pass) => ({
-      ...pass,
-      cells: [
-        ...pass.cells.map((cell) =>
-          cell.task === "trap-theming" && cell.arm === "with-skill" && cell.repeat === 5
-            ? { ...cell, outcome: { _tag: "set-apart" as const } }
-            : cell
-        ),
-        {
-          task: "trap-theming",
-          arm: "with-skill" as const,
-          repeat: 5,
-          attempt: 1,
-          outcome: { _tag: "counted" as const },
-          checks: [{ passed: true }],
-        },
-      ],
-    }));
-    const theming = decideVerdict(PLAN, TASKS, passes).skills.find((entry) => entry.skill === "fuse-theming");
-    expect(theming?.traps[0]?.arms["with-skill"]).toEqual({ passed: 6, planned: 10, recorded: 10 });
+  it("gives no verdict while a contaminated cell's rerun is due, and counts it as a failure once the reruns are used up", () => {
+    const contaminate = (attempts: readonly number[]) =>
+      run({ "trap-setup": { "with-skill": 5, baseline: 0 } }).map((pass) => ({
+        ...pass,
+        cells: [
+          ...pass.cells,
+          ...attempts.map((attempt) => ({
+            ...cell("trap-setup", "with-skill", 1, [true]),
+            attempt,
+            outcome: { _tag: "set-apart" as const },
+          })),
+        ],
+      }));
+    expect(verdictOf(contaminate([1]), "fuse-setup")).toBe("incomplete");
+    // Attempt 2 is the last rerun the plan allows; its runs then pass 4 per model, +8 out of 10.
+    expect(verdictOf(contaminate([1, 2]), "fuse-setup")).toBe("keep");
   });
 
-  it("is incomplete while a planned run has no record", () => {
-    const passes = run({
-      "trap-setup": EVEN,
-      "trap-ui-a": EVEN,
-      "trap-ui-b": EVEN,
-      "trap-theming": EVEN,
-    }).map((pass) => ({
+  it("gives no verdict while a cell is unscored, or while a planned model has no pass", () => {
+    const unscored = run({}).map((pass) => ({
       ...pass,
-      cells: pass.cells.filter((cell) => !(cell.task === "trap-setup" && cell.repeat === 5)),
+      cells: pass.cells.map((entry) =>
+        entry.task === "trap-setup" && entry.repeat === 1
+          ? { ...entry, scoring: { _tag: "unscored" as const } }
+          : entry
+      ),
     }));
-    expect(outcome(passes, "fuse-setup")).toBe("incomplete");
+    expect(verdictOf(unscored, "fuse-setup")).toBe("incomplete");
+    expect(verdictOf(run({}).slice(0, 1), "fuse-setup")).toBe("incomplete");
   });
 
-  it("gives no verdict when no agent ran, where both arms fail the untouched fixtures alike", () => {
-    const passes = run({
-      "trap-setup": EVEN,
-      "trap-ui-a": EVEN,
-      "trap-ui-b": EVEN,
-      "trap-theming": EVEN,
-    }).map((pass) => ({
+  it("says not run, and settles nothing, when no agent ran", () => {
+    const free = run({}).map((pass) => ({
       ...pass,
-      cells: pass.cells.map(({ agent: _agent, ...cell }) => ({ ...cell, checks: [{ passed: false }] })),
+      execution: { ...pass.execution, mode: "free" as const },
     }));
-    expect(decideVerdict(PLAN, TASKS, passes).skills.map((skill) => skill.outcome)).toEqual([
-      "not run",
-      "not run",
-      "not run",
-    ]);
+    expect(verdictOf(free, "fuse-setup")).toBe("not run");
+    expect(isSettled(decideVerdict(PLAN, TASKS, free))).toBe(false);
+  });
+});
+
+describe("poolingProblems", () => {
+  const [sonnet, haiku] = run({});
+  if (sonnet === undefined || haiku === undefined) throw new Error("run() gives one pass per model");
+
+  it.each([
+    ["the same model's first round twice", [sonnet, sonnet]],
+    ["a model outside the plan", [sonnet, { ...haiku, model: "opus" }]],
+    ["a paid pass with a free one", [sonnet, { ...haiku, execution: { ...PAID, mode: "free" } }]],
+    ["another budget", [sonnet, { ...haiku, execution: { ...PAID, maxBudgetUsd: 2 } }]],
+    [
+      "an extension without its first round",
+      [sonnet, { ...haiku, execution: { ...PAID, round: "extension" } }],
+    ],
+  ] as const)("refuses %s", (_, passes) => {
+    expect(poolingProblems(PLAN, passes)).not.toEqual([]);
+  });
+
+  it("pools one first round per planned model", () => {
+    expect(poolingProblems(PLAN, [sonnet, haiku])).toEqual([]);
   });
 });

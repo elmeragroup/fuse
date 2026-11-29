@@ -101,6 +101,9 @@ const command = Command.make(
     yield* runEvals(
       {
         ...options,
+        firstRepeat: 1,
+        round: "base",
+        freezeTasks: undefined,
         armOrderSeed: undefined,
         reruns: 0,
         freezeFile: freeze,
