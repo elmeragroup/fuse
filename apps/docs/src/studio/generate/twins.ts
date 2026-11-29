@@ -98,6 +98,16 @@ const TWINS = new Map<string, StudioTwin>(
           holds: "how a page follows light or dark",
         },
         {
+          label: "First paint in your framework",
+          href: "/handbook/theming#first-paint",
+          holds: "the scheme at first paint, and a forced scheme",
+        },
+        {
+          label: "How it resolves",
+          href: "/handbook/theming#how-it-resolves",
+          holds: "which roles keep their light value in dark",
+        },
+        {
           label: "Colour tokens",
           href: "/handbook/tokens#colour-tokens",
           holds: "what each color token is for",
@@ -126,8 +136,8 @@ const TWINS = new Map<string, StudioTwin>(
         },
         { label: "Brand palettes", href: "/handbook/palettes#brand-palettes", holds: "each brand's ramps" },
         {
-          label: "Inner corners",
-          href: "/handbook/theming#inner-corners",
+          label: "Brand palettes in Theming",
+          href: "/handbook/theming#brand-palettes",
           holds: "the corner set each identity picks",
         },
       ],
