@@ -1,0 +1,51 @@
+{
+  "name": "@elmeragroup/infra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deploys cloud resources as Effect programs that read the live state on every run, plan the difference and converge it.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./core/resource": {
+      "types": "./src/core/resource.ts",
+      "import": "./src/core/resource.ts"
+    },
+    "./core/converge": {
+      "types": "./src/core/converge.ts",
+      "import": "./src/core/converge.ts"
+    },
+    "./core/report": {
+      "types": "./src/core/report.ts",
+      "import": "./src/core/report.ts"
+    },
+    "./azure/credentials": {
+      "types": "./src/azure/credentials.ts",
+      "import": "./src/azure/credentials.ts"
+    },
+    "./azure/arm-client": {
+      "types": "./src/azure/arm-client.ts",
+      "import": "./src/azure/arm-client.ts"
+    },
+    "./azure/container-app": {
+      "types": "./src/azure/container-app.ts",
+      "import": "./src/azure/container-app.ts"
+    },
+    "./azure/managed-environment": {
+      "types": "./src/azure/managed-environment.ts",
+      "import": "./src/azure/managed-environment.ts"
+    }
+  },
+  "scripts": {
+    "type-check": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@elmeragroup/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:"
+  }
+}

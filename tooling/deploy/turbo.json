@@ -1,0 +1,10 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The suites run the deploy against an in-memory stand-in for Azure Resource Manager, so they
+    // do not wait for the Fuse build that the root `test` task depends on.
+    "test": {
+      "dependsOn": []
+    }
+  }
+}

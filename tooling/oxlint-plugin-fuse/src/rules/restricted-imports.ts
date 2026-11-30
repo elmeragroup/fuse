@@ -22,6 +22,20 @@ export type RestrictedImportsOptions = {
   readonly tests?: "skip" | "check";
 };
 
+/**
+ * The pattern of every module outside `directory`, for a package that imports nothing beyond its own
+ * folder. The rule matches a relative specifier as the absolute path it resolves to, so the pattern
+ * matches an absolute path that does not start with `directory` and a separator; a bare specifier,
+ * which names a package, never matches.
+ *
+ * @param directory - The package's absolute directory, with `/` separators.
+ * @returns The pattern, for a `RestrictedModule`.
+ */
+export function outsideDirectory(directory: string): string {
+  const escaped = directory.replace(/\/+$/u, "").replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return `^(?!${escaped}/)/`;
+}
+
 /** The export an `import("…")` type's qualifier starts with: `Effect` in `import("effect").Effect.Effect`. */
 function qualifierHead(qualifier: ESTree.TSImportTypeQualifier): string {
   return qualifier.type === "TSQualifiedName" ? qualifierHead(qualifier.left) : qualifier.name;

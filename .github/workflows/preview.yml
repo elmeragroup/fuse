@@ -46,9 +46,11 @@ jobs:
             echo "A maintainer can push the branch to elmeragroup/fuse to get one."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The label is read live, not from the event payload: `gh pr create --label` applies labels
+  # The labels are read live, not from the event payload: `gh pr create --label` applies labels
   # after the PR exists, so the `opened` payload lacks them. A failed lookup fails the job, which
-  # skips the deploy visibly instead of guessing.
+  # skips the deploy visibly instead of guessing. `no-preview` skips the deploy; `mcp-test` also
+  # deploys the PR's MCP server image to the test MCP app (the `mcp-test` job). The workflow has no
+  # `labeled` trigger, so a label added later takes effect on the PR's next push or a re-run.
   preview-opt-out:
     if: >-
       github.event.action != 'closed' &&
@@ -60,14 +62,20 @@ jobs:
       pull-requests: read
     outputs:
       skip: ${{ steps.labels.outputs.skip }}
+      mcp-test: ${{ steps.labels.outputs.mcp-test }}
     steps:
       - name: Read the PR's labels
         id: labels
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          skip="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | any(. == "no-preview")')"
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          labels="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name]')"
+          skip="$(jq 'any(. == "no-preview")' <<< "$labels")"
+          mcp_test="$(jq 'any(. == "mcp-test")' <<< "$labels")"
+          {
+            echo "skip=$skip"
+            echo "mcp-test=$mcp_test"
+          } >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: preview-opt-out
@@ -82,6 +90,14 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
+    # The MCP image reference, set only when this run pushed it: the label asked for the push and the
+    # image step succeeded. Job outputs are evaluated on the runner at the end of the job, and the
+    # `steps` context is available to them
+    # (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idoutputs,
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability),
+    # so the output is set even when a later step of this job, the docs rollout or the comment, fails.
+    outputs:
+      mcp-image: ${{ needs.preview-opt-out.outputs.mcp-test == 'true' && steps.image.outcome == 'success' && steps.image.outputs.mcp-image || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,7 +121,8 @@ jobs:
           origin="$(bash .github/scripts/docs-container-app.sh origin-preview)"
           echo "origin=$origin" >> "$GITHUB_OUTPUT"
 
-      # `github.sha` is the PR's merge commit, so the preview shows what would land on main.
+      # `github.sha` is the PR's merge commit, so the preview shows what would land on main. The MCP
+      # server image is pushed only for a PR labelled `mcp-test`, whose `mcp-test` job runs it.
       - name: Push image
         id: image
         uses: ./.github/actions/push-docs-image
@@ -113,6 +130,7 @@ jobs:
           registry: ${{ vars.AZURE_ACR_NAME_PREVIEW }}
           sha: ${{ github.sha }}
           origin: ${{ steps.origin.outputs.origin }}
+          push-mcp: ${{ needs.preview-opt-out.outputs.mcp-test == 'true' }}
 
       - name: Deploy revision
         id: deploy
@@ -152,6 +170,83 @@ jobs:
                 await github.rest.issues.createComment({ ...issue, body });
               }
             }
+
+  # A PR labelled `mcp-test` also deploys the MCP server image the deploy job pushed to the test MCP
+  # app, through the Effect deploy in tooling/deploy (#1172): it prints the plan, converges the app,
+  # waits until Azure reports the new revision healthy, and prints the app as read back. A PR with
+  # `no-preview` as well deploys nothing, because the deploy job that pushes the image is skipped.
+  #
+  # It waits for the docs deploy job to finish, and runs when that job pushed the image, even if a
+  # later docs step, the rollout or the comment, failed: `!cancelled()` replaces the default
+  # `success()` check on the jobs it needs
+  # (https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#status-check-functions),
+  # and the deploy job's `mcp-image` output is empty unless the push succeeded.
+  #
+  # Every labelled PR shares the one app, so runs queue on one group and never cancel each other
+  # mid-write. The deploy assumes one writer per app, which this group provides. A newer push to the
+  # same PR still cancels this run through the workflow's group; the next run converges from
+  # whatever state that left. The app stays when the PR closes.
+  mcp-test:
+    needs: [preview-opt-out, deploy]
+    if: >-
+      !cancelled() &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.AZURE_CLIENT_ID_PREVIEW != '' &&
+      needs.preview-opt-out.outputs.mcp-test == 'true' &&
+      needs.deploy.outputs.mcp-image != ''
+    runs-on: ubuntu-latest
+    # The deploy bounds its own waits: 5 minutes for a write to land, 10 for its operation and 10 for
+    # the app to serve, each ARM read within them.
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: mcp-test-app
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      # The deploy tool and the library it runs on, and nothing else of the workspace.
+      - name: Install
+        run: pnpm install --frozen-lockfile --no-runtime --ignore-scripts --ignore-pnpmfile --prod --filter "@elmeragroup/deploy..."
+
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PREVIEW }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID_PREVIEW }}
+
+      # The ARM token lives in this step alone: fetched after the install, masked, and handed to the
+      # deploy's environment. A bare assignment keeps a failed fetch fatal.
+      - name: Deploy the MCP server to the test app
+        env:
+          IMAGE: ${{ needs.deploy.outputs.mcp-image }}
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_PREVIEW }}
+          ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT_PREVIEW }}
+          REGISTRY: ${{ vars.AZURE_ACR_NAME_PREVIEW }}
+          MANAGED_IDENTITY_ID: ${{ vars.AZURE_MANAGED_IDENTITY_ID_PREVIEW }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID_PREVIEW }}
+        run: |
+          token="$(az account get-access-token --resource https://management.azure.com/ --query accessToken --output tsv)"
+          echo "::add-mask::$token"
+          # --arm-messages shows ARM's own failure text, cut short, with the bearer token scrubbed
+          # from it. It can still print values ARM quotes from the request; the test app's settings
+          # are public constants in this repository, and the first live runs need ARM's reasons.
+          AZURE_BEARER_TOKEN="$token" node tooling/deploy/src/mcp-server.ts deploy --stage test --arm-messages
 
   teardown:
     if: >-

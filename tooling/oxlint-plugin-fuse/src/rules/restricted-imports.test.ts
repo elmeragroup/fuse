@@ -1,5 +1,5 @@
 import { ruleTester } from "../rule-tester.ts";
-import { restrictedImports } from "./restricted-imports.ts";
+import { outsideDirectory, restrictedImports } from "./restricted-imports.ts";
 
 const options = [
   {
@@ -220,6 +220,60 @@ ruleTester.run("restricted-imports", restrictedImports, {
       code: 'import polyfill = require("temporal-polyfill");',
       options,
       filename: "module.ts",
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
+/** A package that may import nothing outside its own folder, as tooling/infra is configured. */
+const boundary = [
+  {
+    modules: [
+      { pattern: outsideDirectory("/repo/tooling/infra"), message: "the package stays inside its folder." },
+    ],
+    tests: "check" as const,
+  },
+];
+const INSIDE = "/repo/tooling/infra/src/core/converge.ts";
+
+ruleTester.run("restricted-imports: a package folder's boundary", restrictedImports, {
+  valid: [
+    { code: 'import { plan } from "./resource.ts";', options: boundary, filename: INSIDE },
+    { code: 'import { ArmClient } from "../azure/arm-client.ts";', options: boundary, filename: INSIDE },
+    { code: 'import * as Effect from "effect/Effect";', options: boundary, filename: INSIDE },
+    {
+      code: 'import { fake } from "../../test/fake.ts";',
+      options: boundary,
+      filename: "/repo/tooling/infra/src/core/a.test.ts",
+    },
+  ],
+  invalid: [
+    // A sibling package.
+    {
+      code: 'import { run } from "../../../deploy/src/command.ts";',
+      options: boundary,
+      filename: INSIDE,
+      errors: [{ messageId: "restricted" }],
+    },
+    // A folder whose name only starts with the package's.
+    {
+      code: 'import { x } from "../../../infra-old/src/x.ts";',
+      options: boundary,
+      filename: INSIDE,
+      errors: [{ messageId: "restricted" }],
+    },
+    // A test file is checked too.
+    {
+      code: 'import { run } from "../../../deploy/src/command.ts";',
+      options: boundary,
+      filename: "/repo/tooling/infra/src/core/converge.test.ts",
+      errors: [{ messageId: "restricted" }],
+    },
+    // A folder elsewhere whose path also holds `tooling/infra`.
+    {
+      code: 'import { x } from "../../../../elsewhere/tooling/infra/src/x.ts";',
+      options: boundary,
+      filename: INSIDE,
       errors: [{ messageId: "restricted" }],
     },
   ],

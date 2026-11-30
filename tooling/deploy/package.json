@@ -1,0 +1,25 @@
+{
+  "name": "@elmeragroup/deploy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fuse's deploy stacks, run from CI: the MCP server's Container App, planned and converged through @elmeragroup/infra.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --project unit",
+    "type-check": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@elmeragroup/infra": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@elmeragroup/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

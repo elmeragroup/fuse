@@ -866,6 +866,56 @@ importers:
         specifier: 'catalog:'
         version: 5.0.0(@types/node@26.6.6)(@vitest/browser-playwright@5.0.0)(@vitest/ui@5.0.0)(vite@8.3.0(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
 
+  tooling/deploy:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.4(effect@4.1.4(patch_hash=463789752cc6b59e97f712ea52a6fc919317c16709c71d9591cf7d0b73b1260f))(redis@6.2.1)
+      '@elmeragroup/infra':
+        specifier: workspace:*
+        version: link:../infra
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.4(patch_hash=463789752cc6b59e97f712ea52a6fc919317c16709c71d9591cf7d0b73b1260f)
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.4(effect@4.1.4(patch_hash=463789752cc6b59e97f712ea52a6fc919317c16709c71d9591cf7d0b73b1260f))(vitest@5.0.0)
+      '@elmeragroup/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsrs:
+        specifier: 'catalog:'
+        version: 0.25.0-ts7.1.0-beta
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.0(@types/node@26.6.6)(@vitest/browser-playwright@5.0.0)(@vitest/ui@5.0.0)(vite@8.3.0(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+
+  tooling/infra:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.4(patch_hash=463789752cc6b59e97f712ea52a6fc919317c16709c71d9591cf7d0b73b1260f)
+    devDependencies:
+      '@elmeragroup/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsrs:
+        specifier: 'catalog:'
+        version: 0.25.0-ts7.1.0-beta
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+
   tooling/oxlint-plugin-fuse:
     dependencies:
       '@oxlint/plugins':
