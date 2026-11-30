@@ -43,6 +43,9 @@ Review changes to independent RSC expectations in `apps/docs/test/fixtures/`.
 Write every Node script, in `scripts/` and `tooling/`, as idiomatic Effect under the
 `coding-standards` skill. A CI job that runs one installs only that script's runtime
 dependencies, as `publish-release.yml`'s `notify` job does for `tooling/release-announcement`.
+Keep `tooling/infra` portable to its own repository, naming nothing of Fuse. Lint fails a file in
+it that imports an `@elmeragroup/*` specifier or a relative path outside its folder. Fuse's stacks
+and their names live in `tooling/deploy`.
 Write the MCP server in `apps/mcp` as idiomatic Effect under the same skill. It ships as one
 bundled file beside `catalog.json` and `skills/`, so it reads nothing else at runtime.
 

@@ -1,5 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "oxlint";
 
+import { outsideDirectory } from "./tooling/oxlint-plugin-fuse/src/rules/restricted-imports.ts";
 import type {
   RestrictedImportsOptions,
   RestrictedModule,
@@ -167,6 +169,22 @@ const PHOSPHOR_SSR_ONLY: ReadonlyArray<RestrictedModule> = [
   {
     pattern: "^lucide-react(?:/|$)",
     message: "the curated icons are Phosphor's, through the generated per-icon adapters.",
+  },
+];
+
+/**
+ * tooling/infra can move to its own repository at any time. Lint fails a file in it, tests included,
+ * that imports an `@elmeragroup/*` specifier or a relative path that resolves outside its folder.
+ */
+const INFRA_BOUNDARY: ReadonlyArray<RestrictedModule> = [
+  {
+    pattern: "^@elmeragroup/",
+    message: "tooling/infra imports no workspace package, so it can move to its own repository.",
+  },
+  {
+    pattern: outsideDirectory(fileURLToPath(new URL("tooling/infra", import.meta.url)).replaceAll("\\", "/")),
+    message:
+      "a relative import in tooling/infra stays inside the package, so it can move to its own repository.",
   },
 ];
 
@@ -802,6 +820,12 @@ export default defineConfig({
       files: ["packages/fuse/scripts/build.ts"],
       rules: {
         "fuse/restricted-imports": restrictModules([SOURCE_EXPORT_WRITER]),
+      },
+    },
+    {
+      files: ["tooling/infra/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+      rules: {
+        "fuse/restricted-imports": restrictModules(INFRA_BOUNDARY, "check"),
       },
     },
     {
