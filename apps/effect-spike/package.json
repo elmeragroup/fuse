@@ -1,0 +1,41 @@
+{
+  "name": "effect-spike",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A spike that draws Fuse's Switch, Accordion and Dialog recipes on @effect/ui-kit parts, with React Fuse as the oracle in tests.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build --configLoader native",
+    "dev": "vite --configLoader native",
+    "looks": "vitest run --project looks",
+    "test:browser": "vitest run --project browser",
+    "type-check": "tsrs --noEmit && tsrs --noEmit -p test"
+  },
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263",
+    "@elmeragroup/fuse": "workspace:*",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@elmeragroup/color": "workspace:*",
+    "@elmeragroup/typescript-config": "workspace:*",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "@types/pngjs": "catalog:",
+    "axe-core": "catalog:",
+    "pixelmatch": "catalog:",
+    "pngjs": "catalog:",
+    "playwright": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
