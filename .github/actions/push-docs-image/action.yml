@@ -1,9 +1,9 @@
 name: Push docs image
 description: >-
   Build the docs image and the MCP server image for linux/amd64 in one bake call, and push the
-  docs image to the Azure Container Registry, tagged by commit SHA. The MCP image is built and not
-  pushed, so a change that breaks it fails here. The caller must already be logged in with
-  azure/login.
+  docs image to the Azure Container Registry, tagged by commit SHA. The MCP image is always built,
+  so a change that breaks it fails here, and pushed only when `push-mcp` is true. The caller must
+  already be logged in with azure/login.
 
 inputs:
   registry:
@@ -11,19 +11,30 @@ inputs:
     required: true
   sha:
     description: >-
-      Commit SHA the images are built from. It becomes the docs image tag, and both images answer
-      it at GET /healthz.
+      Commit SHA the images are built from. It becomes the tag of each pushed image, and both
+      images answer it at GET /healthz.
     required: true
   origin:
     description: >-
       Public origin the image will serve, such as https://app.example.io. The docs build bakes
       it in as DOCS_ORIGIN for absolute og:image URLs, so an image serves one origin only.
     required: true
+  push-mcp:
+    description: >-
+      Whether to push the MCP server image as well, tagged by commit SHA. Set it only where a
+      deploy step runs the image, because a push the registry refuses fails the docs push with it.
+    required: false
+    default: "false"
 
 outputs:
   image:
-    description: Fully qualified image reference that was pushed.
+    description: Fully qualified reference of the docs image that was pushed.
     value: ${{ steps.ref.outputs.image }}
+  mcp-image:
+    description: >-
+      Fully qualified reference of the MCP server image. It exists in the registry only when
+      `push-mcp` is true.
+    value: ${{ steps.ref.outputs.mcp-image }}
 
 runs:
   using: composite
@@ -36,7 +47,9 @@ runs:
         SHA: ${{ inputs.sha }}
       # Tags are immutable commit SHAs. `latest` is never pushed, so a revision always
       # names exactly the code it runs.
-      run: echo "image=${REGISTRY}.azurecr.io/fuse-docs:${SHA}" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "image=${REGISTRY}.azurecr.io/fuse-docs:${SHA}" >> "$GITHUB_OUTPUT"
+        echo "mcp-image=${REGISTRY}.azurecr.io/fuse-mcp:${SHA}" >> "$GITHUB_OUTPUT"
 
     - name: Log in to the registry
       shell: bash
@@ -48,8 +61,8 @@ runs:
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
     # docker-bake.hcl builds both targets on one `source` stage, so both images hold one catalog.
-    # The MCP image has no app to run it yet, so it goes to no registry (#1172).
-    - name: Build both images and push the docs image
+    # Without `push-mcp` the MCP image goes to no registry, and the build alone checks it.
+    - name: Build both images and push
       uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
       env:
         DOCS_ORIGIN: ${{ inputs.origin }}
@@ -62,5 +75,6 @@ runs:
           docs.output=type=registry
           docs.cache-from=type=gha,scope=fuse-docs
           docs.cache-to=type=gha,mode=max,scope=fuse-docs
-          mcp.output=type=cacheonly
+          mcp.tags=${{ steps.ref.outputs.mcp-image }}
+          mcp.output=${{ inputs.push-mcp == 'true' && 'type=registry' || 'type=cacheonly' }}
           mcp.cache-from=type=gha,scope=fuse-docs

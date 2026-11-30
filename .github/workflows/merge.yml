@@ -525,6 +525,8 @@ jobs:
           # app's URL on the Container Apps environment's default domain: that environment is
           # internal and resolves to a private IP, so link-preview scrapers cannot fetch from it.
           origin: https://fuse.elmeragroup.no
+          # The MCP image is pushed when the variable names the app that runs it.
+          push-mcp: ${{ vars.PROD_MCP_CONTAINER_APP != '' }}
 
       # The production app runs in single revision mode: the new revision takes all traffic
       # once healthy and Container Apps retires the previous one.
@@ -538,4 +540,30 @@ jobs:
           MANAGED_IDENTITY_ID: ${{ vars.AZURE_MANAGED_IDENTITY_ID_PROD }}
           # Revision names are unique, so a re-run of the same commit needs a fresh suffix.
           SUFFIX: ${{ format('r-{0}-{1}', github.run_id, github.run_attempt) }}
+        run: bash .github/scripts/docs-container-app.sh prod
+
+      # The MCP server app (#1172), from the image the bake call built beside the docs image, so
+      # both hold the catalog of this commit. The step stays skipped until the repository variable
+      # names the app. The first run creates the app, and nothing routes to it until infra adds
+      # the public hostname.
+      #
+      # It runs after the docs step. Until it finishes, the two apps are one commit apart (#1172).
+      - name: Deploy MCP server revision
+        if: vars.PROD_MCP_CONTAINER_APP != ''
+        env:
+          APP: ${{ vars.PROD_MCP_CONTAINER_APP }}
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP_PROD }}
+          IMAGE: ${{ steps.image.outputs.mcp-image }}
+          ENVIRONMENT: ${{ vars.AZURE_CONTAINER_APPS_ENVIRONMENT_PROD }}
+          REGISTRY: ${{ vars.AZURE_ACR_NAME_PROD }}
+          MANAGED_IDENTITY_ID: ${{ vars.AZURE_MANAGED_IDENTITY_ID_PROD }}
+          SUFFIX: ${{ format('r-{0}-{1}', github.run_id, github.run_attempt) }}
+          # The image listens on 8080 (Dockerfile).
+          TARGET_PORT: "8080"
+          # `legacy` serves 2026-07-28 and the two older protocols, so one app answers every
+          # client. The older protocols keep a session in the process, so the app runs as exactly
+          # one replica (apps/mcp/src/server.ts).
+          MAX_REPLICAS: "1"
+          ENV_VARS: FUSE_PROTOCOLS=legacy
+          REQUIRE_HEALTHY: "true"
         run: bash .github/scripts/docs-container-app.sh prod

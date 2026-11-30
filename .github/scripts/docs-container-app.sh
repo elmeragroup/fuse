@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # Called after azure/login in the target subscription. Infra owns environments and RBAC;
-# this script owns the docs apps and revisions, including their first deployment.
+# this script owns the docs apps, the MCP server app and their revisions, including their first
+# deployment. The MCP server app deploys through the prod mode with its own port, replica
+# ceiling and settings (merge.yml).
 mode="${1:?Usage: docs-container-app.sh prod|preview|teardown|origin-preview}"
 : "${APP:?Set APP}"
 : "${RESOURCE_GROUP:?Set RESOURCE_GROUP}"
@@ -108,6 +110,20 @@ fi
 : "${REGISTRY:?Set REGISTRY}"
 : "${MANAGED_IDENTITY_ID:?Set MANAGED_IDENTITY_ID}"
 : "${SUFFIX:?Set SUFFIX}"
+# The docs apps listen on 3000 and scale to three replicas. The port reaches the app only when
+# this script creates it.
+target_port="${TARGET_PORT:-3000}"
+max_replicas="${MAX_REPLICAS:-3}"
+# ENV_VARS holds the app's settings as `NAME=value` words separated by spaces. A create sets
+# them, and an update replaces the app's settings with them, so a changed value and a removed
+# name both reach an app that already exists. An empty ENV_VARS leaves the settings alone.
+create_env_args=()
+update_env_args=()
+if [[ -n "${ENV_VARS:-}" ]]; then
+  read -r -a env_vars <<< "$ENV_VARS"
+  create_env_args=(--env-vars "${env_vars[@]}")
+  update_env_args=(--replace-env-vars "${env_vars[@]}")
+fi
 revision_mode=single
 min_replicas=1
 create_suffix="$SUFFIX"
@@ -117,6 +133,13 @@ if [[ "$mode" == preview ]]; then
   min_replicas=0
   create_suffix=bootstrap
 fi
+# A caller that sets MAX_REPLICAS gets its replica range on every update as well, so an app
+# that someone created or rescaled by hand returns to it. The docs apps set none, and their
+# updates leave the scale alone.
+update_scale_args=()
+if [[ -n "${MAX_REPLICAS:-}" ]]; then
+  update_scale_args=(--min-replicas "$min_replicas" --max-replicas "$max_replicas")
+fi
 
 created=false
 if [[ -z "$existing" ]]; then
@@ -125,10 +148,11 @@ if [[ -z "$existing" ]]; then
     --environment "$ENVIRONMENT" --image "$IMAGE" \
     --user-assigned "$MANAGED_IDENTITY_ID" \
     --registry-server "${REGISTRY}.azurecr.io" --registry-identity "$MANAGED_IDENTITY_ID" \
-    --ingress external --target-port 3000 \
+    --ingress external --target-port "$target_port" \
     --revisions-mode "$revision_mode" --revision-suffix "$create_suffix" \
-    --min-replicas "$min_replicas" --max-replicas 3 \
+    --min-replicas "$min_replicas" --max-replicas "$max_replicas" \
     --scale-rule-name http --scale-rule-type http --scale-rule-http-concurrency 50 \
+    ${create_env_args[@]+"${create_env_args[@]}"} \
     --output none --only-show-errors; then
     created=true
   else
@@ -179,7 +203,33 @@ fi
 # Production's create already deployed this suffix. Updating it again would reuse a name.
 if [[ "$mode" == preview || "$created" == false ]]; then
   change_app containerapp update --name "$APP" --resource-group "$RESOURCE_GROUP" \
-    --image "$IMAGE" --revision-suffix "$SUFFIX" --output none --only-show-errors
+    --image "$IMAGE" --revision-suffix "$SUFFIX" \
+    ${update_env_args[@]+"${update_env_args[@]}"} \
+    ${update_scale_args[@]+"${update_scale_args[@]}"} \
+    --output none --only-show-errors
+fi
+
+# With REQUIRE_HEALTHY=true the job fails unless Container Apps reports the new revision healthy
+# within 30 polls, ten seconds apart. Nothing outside the environment can ask the app itself,
+# because the production environment is internal. A poll that fails counts as not healthy yet,
+# so one refused request does not fail a deploy that worked.
+if [[ "$mode" == prod && "${REQUIRE_HEALTHY:-false}" == true ]]; then
+  revision="${APP}--${SUFFIX}"
+  health=""
+  for attempt in {1..30}; do
+    health=$(az containerapp revision show \
+      --name "$APP" --resource-group "$RESOURCE_GROUP" --revision "$revision" \
+      --query properties.healthState --output tsv --only-show-errors) || health=""
+    if [[ "$health" == Healthy ]]; then
+      echo "Revision $revision is healthy."
+      break
+    fi
+    if [[ "$attempt" -eq 30 ]]; then
+      echo "Revision $revision did not report healthy in 30 polls: ${health:-no state}." >&2
+      exit 1
+    fi
+    sleep 10
+  done
 fi
 
 if [[ "$mode" == preview ]]; then
