@@ -11,8 +11,8 @@ inputs:
     required: true
   sha:
     description: >-
-      Commit SHA the images are built from. It becomes the docs image tag, and both images answer
-      it at GET /healthz.
+      Commit SHA the images are built from. It becomes the tag of each pushed image, and both
+      images answer it at GET /healthz.
     required: true
   origin:
     description: >-
@@ -21,8 +21,8 @@ inputs:
     required: true
   push-mcp:
     description: >-
-      Whether to push the MCP server image as well, tagged by commit SHA. Set it only where an
-      app runs the image, because a push the registry refuses fails the docs push with it.
+      Whether to push the MCP server image as well, tagged by commit SHA. Set it only where a
+      deploy step runs the image, because a push the registry refuses fails the docs push with it.
     required: false
     default: "false"
 
@@ -62,7 +62,7 @@ runs:
 
     # docker-bake.hcl builds both targets on one `source` stage, so both images hold one catalog.
     # Without `push-mcp` the MCP image goes to no registry, and the build alone checks it.
-    - name: Build both images and push the docs image
+    - name: Build both images and push
       uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
       env:
         DOCS_ORIGIN: ${{ inputs.origin }}

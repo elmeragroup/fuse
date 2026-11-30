@@ -525,7 +525,7 @@ jobs:
           # app's URL on the Container Apps environment's default domain: that environment is
           # internal and resolves to a private IP, so link-preview scrapers cannot fetch from it.
           origin: https://fuse.elmeragroup.no
-          # The MCP image is pushed once an app runs it, which the variable below says.
+          # The MCP image is pushed when the variable names the app that runs it.
           push-mcp: ${{ vars.PROD_MCP_CONTAINER_APP != '' }}
 
       # The production app runs in single revision mode: the new revision takes all traffic
@@ -547,8 +547,7 @@ jobs:
       # names the app. The first run creates the app, and nothing routes to it until infra adds
       # the public hostname.
       #
-      # It runs after the docs revision, so a link the server answers with never names a page the
-      # site lacks. The two apps are one commit apart between the two steps (#1172).
+      # It runs after the docs step. Until it finishes, the two apps are one commit apart (#1172).
       - name: Deploy MCP server revision
         if: vars.PROD_MCP_CONTAINER_APP != ''
         env:

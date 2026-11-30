@@ -110,17 +110,19 @@ fi
 : "${REGISTRY:?Set REGISTRY}"
 : "${MANAGED_IDENTITY_ID:?Set MANAGED_IDENTITY_ID}"
 : "${SUFFIX:?Set SUFFIX}"
-# The docs apps listen on 3000 and scale to three replicas.
+# The docs apps listen on 3000 and scale to three replicas. The port reaches the app only when
+# this script creates it.
 target_port="${TARGET_PORT:-3000}"
 max_replicas="${MAX_REPLICAS:-3}"
 # ENV_VARS holds the app's settings as `NAME=value` words separated by spaces. A create sets
-# them and an update sets them again, so a changed value reaches an app that already exists.
+# them, and an update replaces the app's settings with them, so a changed value and a removed
+# name both reach an app that already exists. An empty ENV_VARS leaves the settings alone.
 create_env_args=()
 update_env_args=()
 if [[ -n "${ENV_VARS:-}" ]]; then
   read -r -a env_vars <<< "$ENV_VARS"
   create_env_args=(--env-vars "${env_vars[@]}")
-  update_env_args=(--set-env-vars "${env_vars[@]}")
+  update_env_args=(--replace-env-vars "${env_vars[@]}")
 fi
 revision_mode=single
 min_replicas=1
@@ -130,6 +132,13 @@ if [[ "$mode" == preview ]]; then
   revision_mode=multiple
   min_replicas=0
   create_suffix=bootstrap
+fi
+# A caller that sets MAX_REPLICAS gets its replica range on every update as well, so an app
+# that someone created or rescaled by hand returns to it. The docs apps set none, and their
+# updates leave the scale alone.
+update_scale_args=()
+if [[ -n "${MAX_REPLICAS:-}" ]]; then
+  update_scale_args=(--min-replicas "$min_replicas" --max-replicas "$max_replicas")
 fi
 
 created=false
@@ -196,25 +205,27 @@ if [[ "$mode" == preview || "$created" == false ]]; then
   change_app containerapp update --name "$APP" --resource-group "$RESOURCE_GROUP" \
     --image "$IMAGE" --revision-suffix "$SUFFIX" \
     ${update_env_args[@]+"${update_env_args[@]}"} \
+    ${update_scale_args[@]+"${update_scale_args[@]}"} \
     --output none --only-show-errors
 fi
 
-# With REQUIRE_HEALTHY=true the job fails unless the new revision reports healthy within five
-# minutes, so a green run means its replica passed its probes. Nothing outside the environment
-# can ask the app itself, because the production environment is internal.
+# With REQUIRE_HEALTHY=true the job fails unless Container Apps reports the new revision healthy
+# within 30 polls, ten seconds apart. Nothing outside the environment can ask the app itself,
+# because the production environment is internal. A poll that fails counts as not healthy yet,
+# so one refused request does not fail a deploy that worked.
 if [[ "$mode" == prod && "${REQUIRE_HEALTHY:-false}" == true ]]; then
   revision="${APP}--${SUFFIX}"
   health=""
   for attempt in {1..30}; do
     health=$(az containerapp revision show \
       --name "$APP" --resource-group "$RESOURCE_GROUP" --revision "$revision" \
-      --query properties.healthState --output tsv --only-show-errors)
+      --query properties.healthState --output tsv --only-show-errors) || health=""
     if [[ "$health" == Healthy ]]; then
       echo "Revision $revision is healthy."
       break
     fi
     if [[ "$attempt" -eq 30 ]]; then
-      echo "Revision $revision did not report healthy in five minutes: ${health:-no state}." >&2
+      echo "Revision $revision did not report healthy in 30 polls: ${health:-no state}." >&2
       exit 1
     fi
     sleep 10
