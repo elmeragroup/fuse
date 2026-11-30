@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, runnerImport } from "vite";
 import type { Plugin } from "vite";
 
-import type * as DocumentTheme from "./src/document-theme";
+import type * as DocumentTheme from "./src/document-theme.ts";
 
 const DOCUMENT_THEME = fileURLToPath(new URL("src/document-theme.ts", import.meta.url));
 
