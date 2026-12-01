@@ -2,7 +2,7 @@
   "format": "fuse-kit-capture",
   "version": 3,
   "set": "tabs-list",
-  "environment": {"chromium":"153.0.8010.12","theme":"neutral fkas private light dense","locale":"en-US"},
+  "environment": {"chromium":"159.0.8154.6","theme":"neutral fkas private light dense","locale":"en-US"},
   "page": [
     {
       "tag": "html",
@@ -120,8 +120,8 @@
     {"property":"text-transform","value":"none","important":false,"longhands":["text-transform"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"text-indent","value":"0px","important":false,"longhands":["text-indent"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"text-shadow","value":"none","important":false,"longhands":["text-shadow"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
-    {"property":"text-align","value":"center","important":false,"longhands":["text-align"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"cursor","value":"default","important":false,"longhands":["cursor"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
+    {"property":"text-align","value":"center","important":false,"longhands":["text-align"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"padding","value":"0","important":false,"longhands":["padding-top","padding-bottom"],"source":"fuse","layer":"base","selector":":where([data-slot])","className":"fuse.css base layer","owner":0},
     {"property":"font","value":"inherit","important":false,"longhands":["font-style","font-variant-ligatures","font-variant-caps","font-variant-numeric","font-variant-east-asian","font-variant-alternates","font-variant-position","font-variant-emoji","font-stretch","font-family","font-optical-sizing","font-size-adjust","font-kerning","font-language-override"],"source":"preflight","layer":"base","selector":"button","className":"tailwind preflight","owner":0},
     {"property":"font-feature-settings","value":"inherit","important":false,"longhands":["font-feature-settings"],"source":"preflight","layer":"base","selector":"button","className":"tailwind preflight","owner":0},

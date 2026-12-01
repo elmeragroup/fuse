@@ -208,8 +208,8 @@ catalogs:
       specifier: 8.0.0
       version: 8.0.0
     playwright:
-      specifier: 1.63.0
-      version: 1.63.0
+      specifier: 1.65.1
+      version: 1.65.1
     plop:
       specifier: 4.0.5
       version: 4.0.5
@@ -398,7 +398,7 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.63.0)
+        version: 4.14.1(playwright-core@1.65.1)
       '@elmeragroup/color':
         specifier: workspace:*
         version: link:../../packages/color
@@ -467,7 +467,7 @@ importers:
         version: 4.0.7
       playwright:
         specifier: 'catalog:'
-        version: 1.63.0
+        version: 1.65.1
       remark-frontmatter:
         specifier: 'catalog:'
         version: 5.0.0(supports-color@8.1.1)
@@ -553,7 +553,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       playwright:
         specifier: 'catalog:'
-        version: 1.63.0
+        version: 1.65.1
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0-beta.tsrs5
@@ -696,7 +696,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       '@vitest/browser-playwright':
         specifier: 'catalog:'
-        version: 5.1.2(playwright@1.63.0)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(playwright@1.65.1)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
       axe-core:
         specifier: 'catalog:'
         version: 4.14.1
@@ -717,7 +717,7 @@ importers:
         version: 0.160.0
       playwright:
         specifier: 'catalog:'
-        version: 1.63.0
+        version: 1.65.1
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -806,7 +806,7 @@ importers:
         version: 8.0.0
       playwright:
         specifier: 'catalog:'
-        version: 1.63.0
+        version: 1.65.1
       pngjs:
         specifier: 'catalog:'
         version: 7.0.0
@@ -957,7 +957,7 @@ importers:
         version: 8.0.0
       playwright:
         specifier: 'catalog:'
-        version: 1.63.0
+        version: 1.65.1
       pngjs:
         specifier: 'catalog:'
         version: 7.0.0
@@ -4667,13 +4667,13 @@ packages:
     resolution: {integrity: sha512-cIqOLfh5k52us715qf3B3+kTOxZv+WDv77HN7xokLScYQGYQHi4m/ynoDIPpvF2LvCyUJGyvzY64i0QCXtzu1g==}
     hasBin: true
 
-  playwright-core@1.63.0:
-    resolution: {integrity: sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg==}
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.63.0:
-    resolution: {integrity: sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg==}
+  playwright@1.65.1:
+    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -5425,10 +5425,10 @@ snapshots:
       typescript: 5.6.1-rc
       validate-npm-package-name: 5.0.1
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.63.0)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.65.1)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.63.0
+      playwright-core: 1.65.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -7014,11 +7014,11 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@vitest/browser-playwright@5.1.2(playwright@1.63.0)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)':
+  '@vitest/browser-playwright@5.1.2(playwright@1.65.1)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@vitest/browser': 5.1.2(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
-      playwright: 1.63.0
+      playwright: 1.65.1
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
     transitivePeerDependencies:
@@ -8704,11 +8704,11 @@ snapshots:
     dependencies:
       pngjs: 7.0.0
 
-  playwright-core@1.63.0: {}
+  playwright-core@1.65.1: {}
 
-  playwright@1.63.0:
+  playwright@1.65.1:
     dependencies:
-      playwright-core: 1.63.0
+      playwright-core: 1.65.1
 
   plop@4.0.5(@types/node@26.6.11):
     dependencies:
@@ -9362,7 +9362,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.11
-      '@vitest/browser-playwright': 5.1.2(playwright@1.63.0)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/browser-playwright': 5.1.2(playwright@1.65.1)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw

@@ -43,8 +43,8 @@ describe("the label width bound", () => {
 
   it("holds the docs' ring value as Chromium draws it in Inter on macOS and on Linux", () => {
     // Oracle: the rendered widths of "1,500 kWh" in Inter at 12 px with tabular figures, measured
-    // in Chromium 1.63's builds: 63.078 px on macOS and 64 px on Linux, which snaps each advance to
-    // a whole pixel. Roboto's own table gives 55.65 px.
+    // in Playwright's Chromium: 63.078 px on macOS and 64 px on Linux, where Chromium rounds each
+    // glyph advance to a whole pixel. Roboto's own table gives 55.65 px.
     expect(labelBound("1,500\u00a0kWh")).toBeGreaterThanOrEqual(64);
   });
 });

@@ -107,9 +107,7 @@ catalog:
   # pr-shots' pixel diff and fuse-figma's compare. 8 compares colors in OKLab, so its counts differ
   # from 7's at the same threshold.
   pixelmatch: 8.0.0
-  # The Chromium build is part of every fuse-figma capture, which `test:capture:sets` compares byte for
-  # byte. A bump needs the captures regenerated in CI's Linux image (#1246).
-  playwright: 1.63.0
+  playwright: 1.65.1
   plop: 4.0.5
   pngjs: 7.0.0
   publint: 0.3.25
