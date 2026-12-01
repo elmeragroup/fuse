@@ -6,6 +6,7 @@ declare module "vitest/browser" {
     pointerDown: () => Promise<void>;
     pointerUp: () => Promise<void>;
     pointerWheel: (deltaY: number) => Promise<void>;
+    movePointerTo: (x: number, y: number) => Promise<void>;
   }
 }
 

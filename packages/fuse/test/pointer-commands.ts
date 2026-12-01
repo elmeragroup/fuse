@@ -16,6 +16,17 @@ export const pointerCommands = {
   pointerWheel: (async (context, deltaY: number) => {
     await context.page.mouse.wheel(0, deltaY);
   }) satisfies BrowserCommand<[deltaY: number]>,
+  /**
+   * Moves the pointer to a point of the test's frame, in its CSS pixels from the top left corner.
+   * Unlike `userEvent.hover`, it scrolls nothing into view and lets no fake timer run while it moves.
+   */
+  movePointerTo: (async (context, x: number, y: number) => {
+    const frame = await context.frame();
+    const box = await (await frame.frameElement()).boundingBox();
+    if (box === null) throw new Error("the test's frame has no box to move the pointer in");
+    const scale = box.width / (await frame.evaluate(() => window.innerWidth));
+    await context.page.mouse.move(box.x + x * scale, box.y + y * scale);
+  }) satisfies BrowserCommand<[x: number, y: number]>,
   /** Moves the pointer off the page, above and left of its corner, so it hovers nothing. */
   parkPointer: (async (context) => {
     await context.page.mouse.move(-1, -1);

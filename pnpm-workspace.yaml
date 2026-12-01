@@ -5,53 +5,56 @@ packages:
 
 catalog:
   "@arethetypeswrong/cli": 0.18.5
-  "@changesets/cli": 3.0.2
-  "@effect/platform-node": 4.1.4
-  # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.70.0
-  # supports oxlint 1.91 to 1.94 and exactly the catalog's tsrs; 0.73 drops that tsrs.
-  "@effect/tsgo": 0.70.0
-  "@effect/vitest": 4.1.4
-  "@elmeragroup/internal": 0.2.0-canary.24
+  "@changesets/cli": 3.1.0
+  "@effect/platform-node": 4.1.7
+  # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.74.1
+  # supports oxlint 1.93 to 1.95 and tsrs 7.1.0-beta.tsrs2, tsrs4 and tsrs5, so oxlint stays
+  # below 1.96.
+  "@effect/tsgo": 0.74.1
+  "@effect/vitest": 4.1.7
+  "@elmeragroup/internal": 0.2.0-canary.25
   "@arethetypeswrong/core": 0.18.5
-  # The axe pass of the docs route smoke test. 4.14.0 is past the minimum
+  # The axe pass of the docs route smoke test. 4.14.1 is past the minimum
   # release age, so it needs no exclude entry.
-  "@axe-core/playwright": 4.14.0
+  "@axe-core/playwright": 4.14.1
   "@base-ui/react": 1.9.0
-  "@figma/plugin-typings": 1.141.0
+  "@figma/plugin-typings": 1.143.0
   "@fontsource/inter": 5.3.0
   "@fontsource/roboto": 5.3.0
   "@fontsource/roboto-mono": 5.3.0
   "@internationalized/string": 3.2.10
-  "@paper-design/shaders-react": 0.0.81
+  "@paper-design/shaders-react": 0.0.82
   "@phosphor-icons/react": 2.1.10
   # The chart entry's API report. 7.59.4 is past the minimum release age, so it needs no exclude
   # entry. It pins TypeScript 5.9.3, which the packed chart type check also runs as the older
-  # consumer compiler.
+  # consumer compiler. 7.60 moves that to TypeScript 6.0.3 (#1249).
   "@microsoft/api-extractor": 7.59.4
   # The browser-floor gate's per-feature first versions. Past the minimum release age.
-  "@mdn/browser-compat-data": 8.1.7
+  "@mdn/browser-compat-data": 8.1.11
   "@mdx-js/loader": 3.1.1
-  "@next/mdx": 16.4.5
+  "@next/mdx": 16.4.6
+  # 0.2 reports new no-restyle findings in docs demos (#1249).
   "@shadcn/lint": 0.1.1
   # satori, which next/og bundles, pins this exact build; the OG card measures text with it.
   "@shuding/opentype.js": 1.4.0-beta.0
+  # Tailwind 4.3.5 changes the built CSS that the browser-floor approvals key on (#1247).
   "@tailwindcss/cli": 4.3.3
   "@tailwindcss/postcss": 4.3.3
   "@tailwindcss/typography": 0.5.20
-  "@tanstack/react-table": 9.2.4
-  "@tanstack/react-virtual": 3.14.13
+  "@tanstack/react-table": 9.3.1
+  "@tanstack/react-virtual": 3.14.28
   "@types/css-tree": 3.2.0
-  "@types/node": 26.6.6
+  "@types/node": 26.6.11
   "@types/d3-array": 3.2.2
   "@types/d3-shape": 3.2.0
   "@types/semver": 7.8.0
   "@types/mdast": 4.0.4
   "@types/picomatch": 4.0.3
   "@types/pngjs": 6.0.5
-  "@types/react": 19.3.0
+  "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
-  "@vitest/browser-playwright": 5.0.0
-  axe-core: 4.14.0
+  "@vitest/browser-playwright": 5.1.2
+  axe-core: 4.14.1
   # The chart screen-reader judges speak the DOM through it. 0.33.0 is past the minimum release
   # age, so it needs no exclude entry.
   "@guidepup/virtual-screen-reader": 0.33.0
@@ -59,21 +62,25 @@ catalog:
   # The browser-floor gate reads the built sheets with it, which keeps every value as written.
   # Both are past the minimum release age.
   css-tree: 3.2.1
+  # The copy @types/react resolves. tooling/typescript augments it with `--*` custom properties,
+  # and a second copy leaves React's style types without them (#1249).
   csstype: 3.2.3
-  # The chart layouts. Exact pins, because the frozen d3 test vectors in the charts ground truth
-  # come from these releases. Both are past the minimum release age.
-  d3-array: 3.2.4
-  d3-shape: 3.2.0
+  # The chart layouts. Exact pins, because the charts ground truth replays frozen d3 test vectors:
+  # d3-array 3.2.4's and d3-shape 3.2.0's (layout/fixtures/README.md). These releases pass them
+  # unchanged. Both are past the minimum release age.
+  d3-array: 3.2.5
+  d3-shape: 3.2.1
   # The exact effect @elmeragroup/internal depends on. scripts/release.ts passes Effect values typed
   # against the release engine's errors, so the two must resolve to one copy.
-  effect: 4.1.4
-  eslint-plugin-turbo: 2.10.12
-  fast-check: 4.10.2
+  effect: 4.1.7
+  eslint-plugin-turbo: 2.11.13
+  fast-check: 4.11.0
   # The docs generate-cache test reads turbo.json, which is JSONC, at the release the lockfile already holds.
   jsonc-parser: 3.3.1
-  "libphonenumber-js": 1.13.13
+  # 1.13.17 formats Norwegian mobiles as 912 34 567, which the phone tests do not expect (#1244).
+  "libphonenumber-js": 1.13.16
   # The standalone stylesheet test reprints fallbacks with the Lightning CSS that
-  # @tailwindcss/node 4.3.3 runs its --optimize pass through.
+  # @tailwindcss/node 4.3.3 runs its --optimize pass through (#1247).
   lightningcss: 1.32.0
   # The release announcement's Markdown reader, at the versions the docs app's remark already
   # resolves, all past the minimum release age. Of GitHub's extensions it takes strikethrough
@@ -90,52 +97,54 @@ catalog:
   micromark-extension-gfm: 3.0.0
   micromark-extension-gfm-strikethrough: 2.1.0
   micromark-extension-mdxjs: 3.0.0
-  next: 16.4.5
+  next: 16.4.6
   # Types and rule helpers for the repo-local oxlint plugin. Pinned to the oxlint release.
-  "@oxlint/plugins": 1.93.0
-  oxc-parser: 0.148.0
-  oxc-transform: 0.148.0
-  oxfmt: 0.74.0
-  oxlint: 1.93.0
+  "@oxlint/plugins": 1.95.0
+  oxc-parser: 0.160.0
+  oxc-transform: 0.160.0
+  oxfmt: 0.80.0
+  oxlint: 1.95.0
   picomatch: 4.0.7
-  # 8.0.0 is inside the minimum release age; 7.2.0 has the same API for pr-shots.
-  pixelmatch: 7.2.0
+  # pr-shots' pixel diff and fuse-figma's compare. 8 compares colors in OKLab, so its counts differ
+  # from 7's at the same threshold.
+  pixelmatch: 8.0.0
+  # The Chromium build is part of every fuse-figma capture, which `test:capture:sets` compares byte for
+  # byte. A bump needs the captures regenerated in CI's Linux image (#1246).
   playwright: 1.63.0
   plop: 4.0.5
   pngjs: 7.0.0
-  publint: 0.3.24
+  publint: 0.3.25
+  # The plugin bundle test's stand-in for Figma's engine. 0.32 accepts syntax 0.31 refused (#1249).
   quickjs-emscripten: 0.31.0
-  rolldown: 1.2.15
+  rolldown: 1.3.4
+  # 2.7 classifies tokens differently from what the Code tests pin (#1245).
   "sugar-high": 2.4.1
-  react: 19.3.0
-  react-dom: 19.3.0
+  react: 19.3.1
+  react-dom: 19.3.1
   remark-frontmatter: 5.0.0
   remark-gfm: 4.0.1
   # The repo-policy check that the root engines.node range admits the pinned Node.
-  semver: 7.8.5
+  semver: 7.8.6
+  # 3.7.1 lets a consumer's `text-*` keep Fuse's `leading-*` (#1251).
   tailwind-merge: 3.7.0
+  # 4 is a major release of a published dependency (#1248).
   tailwind-variants: 3.3.1
   tailwindcss: 4.3.3
   # @elmeragroup/fuse/temporal-polyfill installs it. 1.0.8 (2026-11-04) is the newest release past
   # the minimum release age, as are its pinned temporal-spec 1.0.1 and temporal-utils 1.0.4.
   temporal-polyfill: 1.0.8
-  tsdown: 0.23.2
+  tsdown: 0.23.7
   # tsrs runs every type-check, the Fuse type tests, Fuse's declaration emit and the type-aware
   # lint rules (through its tsrs-lint launcher). typescript 7.1 provides the JS API.
-  tsrs: 0.25.0-ts7.1.0-beta
-  turbo: 2.10.12
+  tsrs: 7.1.0-beta.tsrs5
+  turbo: 2.11.13
   tw-animate-css: 1.4.0
   typescript: 7.1.0-beta
-  vite: 8.3.0
-  vitest: 5.0.0
+  vite: 8.4.0
+  vitest: 5.1.2
   yaml: 2.9.1
 
 autoInstallPeers: true
-
-overrides:
-  # @effect/platform-node declares a caret range here, which resolves to a release whose
-  # effect peer is newer than the catalog's effect. Keep the whole Effect family on one version.
-  "@effect/platform-node-shared": 4.1.4
 
 allowBuilds:
   "@parcel/watcher": true
@@ -144,7 +153,7 @@ minimumReleaseAge: 4320
 
 minimumReleaseAgeExclude:
   # Canary line of the in-house tooling package; each bump names the exact version.
-  - "@elmeragroup/internal@0.2.0-canary.24"
+  - "@elmeragroup/internal@0.2.0-canary.25"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in
@@ -162,4 +171,4 @@ patchedDependencies:
   # upstream. Redo it on every `effect` bump: `pnpm patch effect@<version>`, then
   # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
   # says so.
-  effect@4.1.4: patches/effect@4.1.4.patch
+  effect@4.1.7: patches/effect@4.1.7.patch

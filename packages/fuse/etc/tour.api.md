@@ -355,6 +355,4 @@ export function useTourStep<S extends string>(tour: TourDefinition<S>, step: NoI
 // @beta
 export function useTourStepDone<S extends string>(tour: TourDefinition<S>, step: NoInfer<S>): boolean;
 
-// (No @packageDocumentation comment for this package)
-
 ```

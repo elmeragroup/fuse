@@ -88,9 +88,11 @@ export const layer = Layer.effect(
             ),
             Stream.decodeText(),
             Stream.mkString,
-            Effect.flatMap((stdout) =>
-              Effect.map(handle.exitCode, (exitCode): ChildRun => ({ _tag: "Answered", stdout, exitCode }))
-            ),
+            Effect.zipWith(handle.exitCode, (stdout, exitCode): ChildRun => ({
+              _tag: "Answered",
+              stdout,
+              exitCode,
+            })),
             Effect.catchTag("Oversized", (oversized) => Effect.succeed<ChildRun>(oversized))
           );
         })

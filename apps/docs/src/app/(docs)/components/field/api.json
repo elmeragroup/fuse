@@ -357,7 +357,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 305,
+      "forwardedCount": 306,
       "props": [
         {
           "name": "className",

@@ -13,6 +13,7 @@ import { axFocused, axNodes, axProperty } from "../../../test/ax-tree";
 import { animatedWhile, keyOpen, popup, popupFade, popupOpen } from "../../../test/chart/marks";
 import { BILL, BILL_CONFIG, SPOKE_CONFIG, SPOKES } from "../../../test/chart/polar-fixtures";
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
+import { pointHeld } from "../../../test/clock-neutral-input";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import "./chart.css";
@@ -249,11 +250,7 @@ describe("a key step on a clock", () => {
     expect(
       await animatedWhile(
         () => popupFade(popup()),
-        () =>
-          userEvent.hover(host.querySelector('[role="listbox"]') ?? document.body, {
-            position: { x: dial.width / 2 + dial.width / 3, y: dial.height / 2 },
-            force: true,
-          }),
+        () => pointHeld(dial.left + dial.width / 2 + dial.width / 3, dial.top + dial.height / 2),
         popupOpen
       )
     ).toEqual(["fade"]);

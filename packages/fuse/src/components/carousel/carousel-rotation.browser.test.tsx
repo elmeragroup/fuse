@@ -16,6 +16,7 @@ import "../../../dist/styles.css";
 import { nextFrames, pendingTimeout, pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { carouselSlides, serverRendered } from "../../../test/carousel-fixtures";
 import { carouselIndicators, carouselViewport, currentIndicator } from "../../../test/carousel-queries";
+import { clickHeld, hoverHeld } from "../../../test/clock-neutral-input";
 import { withLocale } from "../../../test/locale-matrix";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { Carousel } from "./index";
@@ -27,7 +28,8 @@ const WIDTH = 240;
 const DELAY = 200;
 
 // The page's timeouts are fake, so rotation turns a page only when a test moves the clock. A slow
-// runner can neither skip a page nor turn one early.
+// runner can neither skip a page nor turn one early. Pointer input goes through the clock-neutral
+// helpers, since a `userEvent` hover or click advances a fake clock for as long as it runs.
 beforeEach(() => {
   useFakeTimeouts();
 });
@@ -73,7 +75,7 @@ describe("Carousel autoplay", () => {
 
   it("rotates every delay, rewinds from the last page, and silences the live region meanwhile", async () => {
     renderThemed(<AutoplayFixture />);
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     const viewport = carouselViewport(roleNamed("region", "Offers"));
     expect(roleNamed("button", "Stop automatic slide show").hasAttribute("aria-pressed")).toBe(false);
     expect(viewport.getAttribute("aria-live")).toBe("off");
@@ -85,11 +87,11 @@ describe("Carousel autoplay", () => {
   it("pauses while hovered and resumes when the pointer leaves", async () => {
     renderThemed(<AutoplayFixture />);
     const viewport = carouselViewport(roleNamed("region", "Offers"));
-    await userEvent.hover(viewport);
+    await hoverHeld(viewport);
     await expect.poll(() => viewport.getAttribute("aria-live")).toBe("polite");
     await staysOnFirstPage();
     expect(roleNamed("button", "Stop automatic slide show")).toBeInstanceOf(HTMLButtonElement);
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     await expect.poll(() => viewport.getAttribute("aria-live")).toBe("off");
     await turn(1);
   });
@@ -97,7 +99,7 @@ describe("Carousel autoplay", () => {
   it("stops for good when keyboard focus lands on the rotation control or anywhere else in it", async () => {
     renderThemed(<AutoplayFixture />);
     const viewport = carouselViewport(roleNamed("region", "Offers"));
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     roleNamed("button", "Outside").focus();
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(roleNamed("button", "Start automatic slide show"));
@@ -116,7 +118,7 @@ describe("Carousel autoplay", () => {
     // The test page cannot be hidden, so the document reports hidden through its own property.
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     await expect.poll(() => viewport.getAttribute("aria-live")).toBe("polite");
     await staysOnFirstPage();
     visibility.mockRestore();
@@ -130,7 +132,7 @@ describe("Carousel autoplay", () => {
     renderThemed(<AutoplayFixture />);
     const viewport = carouselViewport(roleNamed("region", "Offers"));
     roleNamed("button", "Next slide").click();
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     await pollFrames(currentIndicator, 1);
     expect(roleNamed("button", "Start automatic slide show")).toBeInstanceOf(HTMLButtonElement);
     expect(viewport.getAttribute("aria-live")).toBe("polite");
@@ -138,8 +140,8 @@ describe("Carousel autoplay", () => {
     await nextFrames(2);
     expect(currentIndicator()).toBe(1);
 
-    await userEvent.click(roleNamed("button", "Start automatic slide show"));
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await clickHeld(roleNamed("button", "Start automatic slide show"));
+    await hoverHeld(roleNamed("button", "Outside"));
     await turn(2);
   });
 
@@ -164,7 +166,7 @@ describe("Carousel autoplay", () => {
     }
     renderThemed(<Configurable />);
     roleNamed("button", "Stop automatic slide show").click();
-    await userEvent.click(roleNamed("button", "Slower"));
+    await clickHeld(roleNamed("button", "Slower"));
     await nextFrames(2);
     expect(roleNamed("button", "Start automatic slide show")).toBeInstanceOf(HTMLButtonElement);
     await staysOnFirstPage();
@@ -173,7 +175,7 @@ describe("Carousel autoplay", () => {
   it("keeps rotating after the user presses Play, through focus on the control, hover and Tab", async () => {
     renderThemed(<AutoplayFixture />);
     const viewport = carouselViewport(roleNamed("region", "Offers"));
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     roleNamed("button", "Outside").focus();
     await userEvent.keyboard("{Tab}");
     await expect
@@ -186,7 +188,8 @@ describe("Carousel autoplay", () => {
     await turn(1);
 
     // Neither the pointer over the slides nor keyboard focus moving inside pauses it now.
-    await userEvent.hover(viewport);
+    await hoverHeld(viewport);
+    expect(viewport.matches(":hover")).toBe(true);
     await turn(2);
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(roleNamed("button", "Previous slide"));
@@ -232,7 +235,7 @@ describe("Carousel autoplay that mounts late", () => {
     const show = renderLate();
     const viewport = carouselViewport(roleNamed("region", "Offers"));
     await expect.poll(() => carouselIndicators().length).toBe(4);
-    await userEvent.hover(viewport);
+    await hoverHeld(viewport);
     show();
     // It rotates, as nothing stopped it, but the pointer over it pauses it.
     await expect
@@ -241,14 +244,14 @@ describe("Carousel autoplay that mounts late", () => {
     expect(viewport.getAttribute("aria-live")).toBe("polite");
     await staysOnFirstPage();
     // The pointer leaving resumes it, because the hover paused it and stopped nothing.
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     await turn(1);
   });
 
   it("starts stopped when keyboard focus is already inside the carousel", async () => {
     const show = renderLate();
     await expect.poll(() => carouselIndicators().length).toBe(4);
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     roleNamed("button", "Outside").focus();
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(roleNamed("button", "Previous slide"));
@@ -306,7 +309,7 @@ describe("Carousel autoplay that mounts with focus already moving in", () => {
   it("starts stopped when an autofocused field takes keyboard focus as the carousel mounts", async () => {
     // oxlint-disable-next-line jsx-a11y/no-autofocus -- focus must land as the carousel mounts, and keyboard focus then keeps rotation stopped
     renderThemed(<Opener focusable={<input aria-label="Code" autoFocus />} />);
-    await userEvent.hover(roleNamed("button", "Open"));
+    await hoverHeld(roleNamed("button", "Open"));
     roleNamed("button", "Open").focus();
     await userEvent.keyboard("{Enter}");
     const field = roleNamed("textbox", "Code");
@@ -332,7 +335,7 @@ describe("Carousel autoplay that mounts with focus already moving in", () => {
         }
       />
     );
-    await userEvent.click(roleNamed("button", "Open"));
+    await clickHeld(roleNamed("button", "Open"));
     const details = roleNamed("button", "Details");
     expect(document.activeElement).toBe(details);
     // As a precondition, focus that follows a mouse press is not keyboard focus.
@@ -375,7 +378,7 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
     note.focus();
     expect(note.matches(":focus-visible")).toBe(true);
     // Rotation is stopped, not paused, so the first page stays with the pointer off the carousel.
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     expect(page.getByRole("button", { name: "Start automatic slide show" }).query()).not.toBeNull();
     await staysOnFirstPage();
   });
@@ -412,7 +415,7 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
       />
     );
     await expect.poll(() => carouselIndicators().length).toBe(4);
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     const note = roleNamed("textbox", "Note");
     expect(roleNamed("region", "Offers").contains(note)).toBe(false);
     note.focus();
@@ -465,7 +468,7 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
         />
       );
       await expect.poll(() => carouselIndicators().length).toBe(4);
-      await userEvent.hover(roleNamed("button", "Outside"));
+      await hoverHeld(roleNamed("button", "Outside"));
       const note = roleNamed("textbox", "Note");
       note.focus();
       expect(note.matches(":focus-visible")).toBe(true);
@@ -538,7 +541,7 @@ describe("Carousel rotation across engines", () => {
    * rotation control offers Start and page `on` stays through several delays.
    */
   async function expectStoppedWithPointerOutside(on = 0): Promise<void> {
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     expect(rotationControl("Start")).not.toBeNull();
     await pastSeveralDelays();
     expect(currentIndicator()).toBe(on);
@@ -547,7 +550,7 @@ describe("Carousel rotation across engines", () => {
   it("starts paused when the pointer was over the carousel before hydration", async () => {
     const server = serverRendered(<Hero />);
     const region = roleNamed("region", "Offers");
-    await userEvent.hover(carouselViewport(region));
+    await hoverHeld(carouselViewport(region));
     // As a precondition, the engine knows the pointer is over the server's HTML.
     expect(region.matches(":hover")).toBe(true);
     server.hydrate();
@@ -558,7 +561,7 @@ describe("Carousel rotation across engines", () => {
     expect(currentIndicator()).toBe(0);
     expect(server.recoverableErrors).toEqual([]);
     // The pointer leaving resumes it.
-    await userEvent.hover(roleNamed("button", "Outside"));
+    await hoverHeld(roleNamed("button", "Outside"));
     // Resuming arms the next turn in an effect, which can run after a frame.
     await pendingTimeout();
     vi.advanceTimersByTime(DELAY);

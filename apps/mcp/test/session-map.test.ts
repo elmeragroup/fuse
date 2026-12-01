@@ -17,7 +17,7 @@ import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
-// Unit under test: the `sessions` option that `patches/effect@4.1.4.patch` adds to
+// Unit under test: the `sessions` option that `patches/effect@4.1.7.patch` adds to
 // `McpServer.layerHttp`, through raw JSON-RPC on a web handler whose clock is the test's, with a
 // tool that waits until the test releases it. Oracles: the Streamable HTTP transport of MCP
 // 2025-06-18 (a server answers 404 for a session it no longer holds, and a DELETE ends a session
@@ -131,7 +131,7 @@ class YieldOnceScheduler extends Scheduler.MixedScheduler {
 
 describe("the session map of the patched effect", () => {
   it.effect(
-    "is bounded: the installed effect does not bound its session map unless patches/effect@4.1.4.patch is applied",
+    "is bounded: the installed effect does not bound its session map unless patches/effect@4.1.7.patch is applied",
     () =>
       Effect.gen(function* () {
         const send = yield* serve(1, yield* makeSlow);
@@ -140,7 +140,7 @@ describe("the session map of the patched effect", () => {
         assert.strictEqual(
           (yield* send(post("tools/list", {}, first))).status,
           404,
-          "The installed effect does not bound its session map: a session past `sessions.capacity` still answers. Apply patches/effect@4.1.4.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
+          "The installed effect does not bound its session map: a session past `sessions.capacity` still answers. Apply patches/effect@4.1.7.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
         );
       }).pipe(Effect.scoped)
   );

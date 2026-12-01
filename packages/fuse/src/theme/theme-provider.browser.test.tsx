@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render } from "../../test/browser-render";
-import { CaughtError } from "../../test/caught-error";
+import { CaughtError, caughtError } from "../../test/caught-error";
 import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
 import {
   fkasPrivate,
@@ -27,23 +27,22 @@ afterEach(() => {
 });
 
 function ThemeProbe() {
-  try {
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- the probe catches useTheme's synchronous missing-provider error
-    const theme = useTheme();
-    return (
-      <span>
-        {theme.identity}-{theme.brand}-{theme.segment}-{theme.slug}
-      </span>
-    );
-  } catch (error) {
-    return <span>{error instanceof Error ? error.message : "error"}</span>;
-  }
+  const theme = useTheme();
+  return (
+    <span>
+      {theme.identity}-{theme.brand}-{theme.segment}-{theme.slug}
+    </span>
+  );
 }
 
 describe("ThemeProvider / ThemeScope", () => {
   it("useTheme throws outside ThemeProvider or ThemeScope", () => {
-    const { host } = render(<ThemeProbe />);
-    expect(host.textContent).toBe("useTheme must be used within ThemeProvider or ThemeScope");
+    render(
+      <CaughtError>
+        <ThemeProbe />
+      </CaughtError>
+    );
+    expect(caughtError().message).toBe("useTheme must be used within ThemeProvider or ThemeScope");
   });
 
   it.each([

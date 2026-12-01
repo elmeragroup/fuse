@@ -25,8 +25,9 @@ import { writeFixtures } from "./fixtures.ts";
 // session limits of `config.ts`. Their invariant is a count Effect does not report: the sessions
 // whose calls still get 200 never number more than the maximum, and the dropped one is the least
 // recently used. JSON-RPC 2.0 (a request has an id), the handshake and tool-call buckets of
-// `config.ts` and `token-bucket.ts`, and the answers `main` gave at 172d5342b to requests the
-// protocol answer must not change.
+// `config.ts` and `token-bucket.ts`, the answers `main` gave at 172d5342b to requests the
+// protocol answer must not change, and JSON-RPC 2.0's invalid-request error (-32600), which
+// Effect's MCP transport answers a wrong content type and an unacceptable Accept with from 4.1.7.
 
 const IDLE = Duration.minutes(30);
 
@@ -503,40 +504,76 @@ describe("under the current setting", () => {
     "mcp-method": "tools/list",
   };
 
-  // The status, headers and body `main` answers each with, recorded from `main` at 172d5342b. The
-  // requests carry no protocol header, as a client that gets one of these wrong often does not.
-  it.effect("answers a wrong content type, an unacceptable Accept and malformed JSON as main does", () =>
-    Effect.gen(function* () {
-      const send = yield* serve({ _tag: "Current", legacyEndpoint });
-      const plain = { "content-type": "application/json", accept: "application/json, text/event-stream" };
-      const list = yield* Effect.promise(() => post("tools/list", {}).text());
-      const handshake = yield* Effect.promise(() => initialize("2025-06-18").text());
-      const recorded = Effect.fnUntraced(function* (request: Request) {
-        const response = yield* send(request);
-        const text = yield* Effect.promise(() => response.text());
-        return { status: response.status, headers: [...response.headers], text };
-      });
-      for (const body of [list, handshake]) {
-        assert.deepStrictEqual(yield* recorded(raw({ ...plain, "content-type": "text/plain" }, body)), {
-          status: 415,
-          headers: [],
-          text: "",
+  // Each gets a JSON-RPC error with a null id, as JSON-RPC 2.0 answers a request it could not read.
+  // Malformed JSON gets the parse error code -32700, as `main` answered at 172d5342b. A wrong
+  // content type gets status 415 and an unacceptable Accept gets 406. Both carry the invalid-request
+  // code -32600 and a message that says what to send. Effect 4.1.7 added those bodies, and 4.1.4
+  // sent none. The requests carry no protocol header, as a client that gets one of these wrong
+  // often does not.
+  it.effect(
+    "answers a wrong content type, an unacceptable Accept and malformed JSON with a JSON-RPC error",
+    () =>
+      Effect.gen(function* () {
+        const send = yield* serve({ _tag: "Current", legacyEndpoint });
+        const plain = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+        const list = yield* Effect.promise(() => post("tools/list", {}).text());
+        const handshake = yield* Effect.promise(() => initialize("2025-06-18").text());
+        const rejectionOf = Effect.fnUntraced(function* (request: Request) {
+          const response = yield* send(request);
+          const body = yield* Effect.promise(() => response.json());
+          const { jsonrpc, id, error } = yield* Schema.decodeUnknownEffect(
+            Schema.Struct({
+              jsonrpc: Schema.String,
+              id: Schema.Null,
+              error: Schema.Struct({ code: Schema.Finite, message: Schema.String }),
+              // An error response carries no result (JSON-RPC 2.0 §5).
+              result: Schema.optionalKey(Schema.Never),
+            })
+          )(body);
+          return {
+            status: response.status,
+            mediaType: response.headers.get("content-type"),
+            jsonrpc,
+            id,
+            code: error.code,
+            message: error.message,
+          };
         });
-        assert.deepStrictEqual(yield* recorded(raw({ ...plain, accept: "text/html" }, body)), {
-          status: 406,
-          headers: [],
-          text: "",
+        // The media types a transport rejection's message tells the client to send.
+        const named = <R extends { readonly message: string }>({ message, ...rest }: R) => ({
+          ...rest,
+          names: ["application/json", "text/event-stream"].filter((type) => message.includes(type)),
         });
-      }
-      assert.deepStrictEqual(yield* recorded(raw(plain, "{not json")), {
-        status: 200,
-        headers: [
-          ["content-length", "95"],
-          ["content-type", "application/json"],
-        ],
-        text: '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error","_tag":"ParseError"}}',
-      });
-    }).pipe(Effect.scoped)
+        for (const body of [list, handshake]) {
+          assert.deepStrictEqual(
+            named(yield* rejectionOf(raw({ ...plain, "content-type": "text/plain" }, body))),
+            {
+              status: 415,
+              mediaType: "application/json",
+              jsonrpc: "2.0",
+              id: null,
+              code: -32_600,
+              names: ["application/json"],
+            }
+          );
+          assert.deepStrictEqual(named(yield* rejectionOf(raw({ ...plain, accept: "text/html" }, body))), {
+            status: 406,
+            mediaType: "application/json",
+            jsonrpc: "2.0",
+            id: null,
+            code: -32_600,
+            names: ["application/json", "text/event-stream"],
+          });
+        }
+        assert.deepStrictEqual(yield* rejectionOf(raw(plain, "{not json")), {
+          status: 200,
+          mediaType: "application/json",
+          jsonrpc: "2.0",
+          id: null,
+          code: -32_700,
+          message: "Parse error",
+        });
+      }).pipe(Effect.scoped)
   );
 
   it.effect("tells a client on an older protocol which protocol it speaks and where to go", () =>

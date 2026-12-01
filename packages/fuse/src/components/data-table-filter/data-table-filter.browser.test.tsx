@@ -10,6 +10,7 @@ import { page, userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 import { nextFrames, recordFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { CaughtError, caughtError } from "../../../test/caught-error";
+import { clickHeld, fillHeld } from "../../../test/clock-neutral-input";
 import {
   active,
   AMOUNT_OVER_500,
@@ -46,7 +47,13 @@ import { withForcedColors } from "../../../test/media-emulation";
 import { whilePointerPressed } from "../../../test/pointer-press";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { differsFromCanvas } from "../../../test/screenshot-pixels";
-import { renderThemed, roleNamed, stampDensity, textNamed } from "../../../test/themed-browser-render";
+import {
+  inputNamed,
+  renderThemed,
+  roleNamed,
+  stampDensity,
+  textNamed,
+} from "../../../test/themed-browser-render";
 import type { Finger, Touchscreen } from "../../../test/touch-input";
 import { withTouchscreen } from "../../../test/touch-input";
 import "../../temporal-polyfill";
@@ -226,13 +233,14 @@ describe("DataTableFilter value popover", () => {
     const { strip, segment: amountValue } = await renderAmountPeeking();
     const customerChip = page.getByRole("group", { name: "Customer filter" }).element();
     const amountChip = page.getByRole("group", { name: "Amount filter" }).element();
-    await userEvent.click(roleNamed("button", "“nord”"));
+    await clickHeld(roleNamed("button", "“nord”"));
     await finishMotion();
     const positionerLeft = () => positioner()?.getBoundingClientRect().left;
     const openedLeft = positionerLeft() ?? Number.NaN;
     // A draft the move settles widens Customer's chip, which pushes Amount's further out. The typing
     // pause has not run out, so the summary still shows the applied value.
-    await userEvent.fill(roleNamed("textbox", "Customer"), "nordlys og fjellvind");
+    // The clock-neutral fill leaves the fake clock put: `userEvent.fill` would run it past the pause.
+    await fillHeld(inputNamed("Customer"), "nordlys og fjellvind");
     expect(page.getByRole("button", { name: "“nord”", exact: true }).query()).not.toBeNull();
 
     // Unit under test: the popover's drawn left edge on each frame of the move. Oracle: the strip's

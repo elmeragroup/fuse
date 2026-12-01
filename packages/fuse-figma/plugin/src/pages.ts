@@ -70,7 +70,10 @@ export const planPages = Effect.fnUntraced(function* (kit: KitSpec) {
   const run = yield* currentRun;
   const kitPages = run.figma.root.children.filter((page) => keyOf(page) !== "");
   // Under "documentAccess": "dynamic-page", a page's children need loading before a read.
-  yield* Effect.promise(() => Promise.all(kitPages.map((page) => page.loadAsync())));
+  yield* Effect.forEach(kitPages, (page) => Effect.promise(() => page.loadAsync()), {
+    concurrency: "unbounded",
+    discard: true,
+  });
   const pageKeys = indexSiblings(kitPages);
   const homeOf = new Map<BaseNode, PageNode>(
     kitPages.flatMap((page) => page.children.map((child) => [child, page] as const))

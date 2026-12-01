@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
-import { nextFrames, useFakeTimeouts } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
+import { hoverHeld } from "../../../test/clock-neutral-input";
 import { withLocale } from "../../../test/locale-matrix";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { Tooltip } from "./index";
@@ -54,7 +55,9 @@ describe("Tooltip", () => {
   });
 
   it("holds a hover open back for the provider delay", async () => {
-    // Fake timeouts: the delay runs out only when the test moves the clock.
+    // Fake timeouts: the delay runs out only when the test moves the clock. The hover and the final
+    // poll leave the clock put: `userEvent.hover` and `expect.element` advance fake timers while they
+    // run, while `hoverHeld` and `pollFrames` wait in frames.
     useFakeTimeouts();
     renderThemed(
       <Tooltip.Provider delay={600}>
@@ -64,12 +67,12 @@ describe("Tooltip", () => {
         </Tooltip.Root>
       </Tooltip.Provider>
     );
-    await userEvent.hover(roleNamed("button", "Hint"));
+    await hoverHeld(roleNamed("button", "Hint"));
     vi.advanceTimersByTime(599);
     await nextFrames(2);
     expect(page.getByRole("tooltip").query()).toBeNull();
     vi.advanceTimersByTime(1);
-    await expect.element(page.getByRole("tooltip", { name: "Add to library" })).toBeInTheDocument();
+    await pollFrames(() => page.getByRole("tooltip", { name: "Add to library" }).query() !== null, true);
   });
 
   it("hands the open delay to a grouped neighbor but not to a Root with its own delay", async () => {

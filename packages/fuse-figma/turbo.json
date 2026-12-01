@@ -82,6 +82,7 @@
         "!plugin/**",
         "!**/*.test.ts",
         "$TURBO_ROOT$/packages/color/src/**",
+        "!$TURBO_ROOT$/packages/color/src/**/*.test.*",
         "$TURBO_ROOT$/apps/docs/src/app/*/components/*/page.mdx",
         "$TURBO_ROOT$/apps/docs/scripts/lib/page-frontmatter.ts"
       ]
