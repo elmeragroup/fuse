@@ -8,4 +8,4 @@ install drop them silently.
 
 Published dependency ranges now follow the versions Fuse is tested with: `tailwind-merge` is
 `^3.7.0`, `tailwind-variants` `^3.3.1` and `libphonenumber-js` `^1.13.13`. Base UI and Phosphor
-stay exact pins, and `sugar-high` stays at `^2.4.0`.
+stay exact pins.
