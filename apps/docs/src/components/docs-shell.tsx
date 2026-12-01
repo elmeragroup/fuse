@@ -1,9 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { LocaleProvider } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../lib/tv";
 import { DocsColumns } from "./docs-columns";
 import { DocsPalette } from "./docs-palette";
 import { Header } from "./header";

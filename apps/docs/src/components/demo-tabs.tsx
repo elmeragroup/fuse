@@ -3,14 +3,13 @@
 import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Frame } from "@elmeragroup/fuse/frame";
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 
 import { LiveCodeStore } from "../lib/live-code/store";
+import { tv } from "../lib/tv";
 import { DocsCodePre } from "./docs-code-pre";
 import { LiveCodeContext } from "./live-code/lens";
 import { LiveCodeFrame } from "./live-code/live-code-frame";

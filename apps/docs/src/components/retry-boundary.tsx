@@ -3,9 +3,9 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
+
+import { tv } from "../lib/tv";
 
 type RetryBoundaryProps = {
   /** What failed, as the start of a sentence: "The Dashboard", "This demo". */

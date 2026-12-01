@@ -3,12 +3,11 @@
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Text } from "@elmeragroup/fuse/text";
 
 import { STUDIO_SLOT_TOKENS } from "../../generated/studio-slot-tokens";
+import { tv } from "../../lib/tv";
 import type { ArtboardSpec } from "../lib/documents";
 import { SCHEME_LABELS } from "../lib/labels";
 import { formatPx } from "../lib/measure";

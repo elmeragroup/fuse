@@ -14,7 +14,6 @@ import {
 import type { ReactElement, ReactNode } from "react";
 
 import { usePathname, useRouter } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { Button } from "@elmeragroup/fuse/button";
 import { Command } from "@elmeragroup/fuse/command";
@@ -26,6 +25,7 @@ import { copyWithToast } from "../../lib/copy-with-toast";
 import type { CopyToasts } from "../../lib/copy-with-toast";
 import { useModifierKey } from "../../lib/modifier-key";
 import { matchesEveryToken } from "../../lib/search";
+import { tv } from "../../lib/tv";
 import {
   COMPONENT_ROWS,
   COMPONENTS_PAGE,

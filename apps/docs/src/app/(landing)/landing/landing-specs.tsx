@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../lib/tv";
 import { FACTS } from "./landing-facts";
 
 const landingSpecs = tv({

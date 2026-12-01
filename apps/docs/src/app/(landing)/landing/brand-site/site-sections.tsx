@@ -1,11 +1,10 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Card } from "@elmeragroup/fuse/card";
 import { ArrowRight, Star, TrendUp } from "@elmeragroup/fuse/icons";
 import type { BrandCode, SupportedLocale } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../../lib/tv";
 import { BrandWordmark } from "../brand-wordmark";
 import { Band } from "./site-band";
 import type { Site, SiteHelpCard, SiteSection } from "./site-model";

@@ -3,8 +3,6 @@
 import { useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Checkbox } from "@elmeragroup/fuse/checkbox";
 import { DatePickerField } from "@elmeragroup/fuse/date-picker";
@@ -20,6 +18,7 @@ import { TextField } from "@elmeragroup/fuse/text-field";
 import { TextareaField } from "@elmeragroup/fuse/textarea-field";
 import { LocaleProvider } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../../lib/tv";
 import { useSideOverlay, useSideShown } from "../window-side";
 import { useDashboard } from "./dashboard-context";
 import { CAMPAIGNS, osloDate, PRODUCTS, productPrice, STARTUP_TYPES } from "./dashboard-orders";

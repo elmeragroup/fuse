@@ -3,12 +3,11 @@
 import { createContext, use, useCallback, useMemo } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { densityAttributes, ThemeScope, themeSlug } from "@elmeragroup/fuse/theme";
 import type { Density, ThemeInput } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../lib/tv";
 import { artboardStyle } from "../lib/artboard-style";
 import type { CustomProperties } from "../lib/artboard-style";
 import { metricStyle } from "../lib/density-metrics";

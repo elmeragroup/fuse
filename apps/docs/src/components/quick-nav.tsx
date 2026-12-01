@@ -3,12 +3,12 @@
 import type { ReactElement } from "react";
 
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 
 import { tocForPath } from "../lib/nav";
 import { isWidePage } from "../lib/pages";
+import { tv } from "../lib/tv";
 
 const quickNav = tv({
   slots: {

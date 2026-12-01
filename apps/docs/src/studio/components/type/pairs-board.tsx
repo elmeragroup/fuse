@@ -1,7 +1,5 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Checkbox } from "@elmeragroup/fuse/checkbox";
 import { Field } from "@elmeragroup/fuse/field";
@@ -9,6 +7,7 @@ import { Heading } from "@elmeragroup/fuse/heading";
 import { Select } from "@elmeragroup/fuse/select";
 import { TextField } from "@elmeragroup/fuse/text-field";
 
+import { tv } from "../../../lib/tv";
 import { TypeRow } from "./type-row";
 
 const typePairsBoard = tv({

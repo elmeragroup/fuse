@@ -3,8 +3,6 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import * as CssColor from "@elmeragroup/color/css-color";
 import * as Hex from "@elmeragroup/color/hex";
 import type { Srgb } from "@elmeragroup/color/srgb";
@@ -18,6 +16,7 @@ import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
 import { SingleToggle } from "../../components/single-toggle";
 import { STUDIO_PRIMITIVES } from "../../generated/studio-seeds";
+import { tv } from "../../lib/tv";
 import { FONT_STACKS, FONT_STACK_LABELS, isFontStack } from "../lib/font-stacks";
 import { RADIUS_STEPS, aliasTarget, canonicalColorCss, formatLength } from "../lib/token-values";
 import type { ParsedValue } from "../lib/token-values";

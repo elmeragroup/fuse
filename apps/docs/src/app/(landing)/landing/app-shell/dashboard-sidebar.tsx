@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Avatar } from "@elmeragroup/fuse/avatar";
 import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import { CaretUpDown, MagnifyingGlass, Plus } from "@elmeragroup/fuse/icons";
@@ -12,6 +10,7 @@ import { Kbd } from "@elmeragroup/fuse/kbd";
 import { Sidebar } from "@elmeragroup/fuse/sidebar";
 import { BRANDS } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../../lib/tv";
 import { BrandMark } from "../brand-mark";
 import { PICKER_BRANDS } from "../landing-facts";
 import { useLandingTheme } from "../landing-theme";

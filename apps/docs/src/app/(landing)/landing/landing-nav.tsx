@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { ElmeraGroupLogo } from "@elmeragroup/fuse/icons";
 import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
@@ -11,6 +9,7 @@ import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
 import { SitePaletteTrigger } from "../../../components/site-palette/site-palette";
 import { HOME_PAGE, staticPagesIn } from "../../../lib/pages";
 import type { StaticPage } from "../../../lib/pages";
+import { tv } from "../../../lib/tv";
 import { STUDIO_NAV_CARD } from "../../../studio/registration";
 import { ComponentShowcase, MenuCardText } from "./component-showcase";
 import { QUICK_START } from "./landing-facts";

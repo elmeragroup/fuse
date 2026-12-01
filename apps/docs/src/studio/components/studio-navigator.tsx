@@ -4,11 +4,11 @@ import type { ReactElement } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { buttonVariants } from "@elmeragroup/fuse/button";
 import { Toggle } from "@elmeragroup/fuse/toggle";
 
+import { tv } from "../../lib/tv";
 import { STUDIO_PAGES } from "../lib/pages";
 import { StudioPanelSection } from "./studio-panel-section";
 import { useStudio } from "./studio-state";

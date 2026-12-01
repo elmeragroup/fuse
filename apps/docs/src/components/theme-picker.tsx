@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import type { DropdownMenuRadioGroupProps } from "@elmeragroup/fuse/dropdown-menu";
@@ -20,6 +18,7 @@ import {
 import type { ThemeInput, ThemeSegment } from "@elmeragroup/fuse/theme";
 
 import { COLOR_SCHEME_LABELS, DEFAULT_THEME, SEGMENT_LABELS, IDENTITY_LABELS } from "../lib/theme";
+import { tv } from "../lib/tv";
 
 const themePicker = tv({
   slots: {

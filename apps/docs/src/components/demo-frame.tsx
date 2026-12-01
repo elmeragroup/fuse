@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { requireComponent } from "../lib/component-page";
 import { demoSourceHref, readDemoSource } from "../lib/demo-source";
 import type { DemoLocation } from "../lib/demo-source";
 import type { DocsRouteSection } from "../lib/docs-route-files";
 import { hasLiveCode } from "../lib/live-code/live-code-demo";
+import { tv } from "../lib/tv";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
 import { DemoStage } from "./demo-stage";
 import { DemoTabs } from "./demo-tabs";

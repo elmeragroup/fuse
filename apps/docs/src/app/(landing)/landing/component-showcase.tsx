@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
 import { Field } from "@elmeragroup/fuse/field";
@@ -12,6 +10,7 @@ import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
 import { Switch } from "@elmeragroup/fuse/switch";
 
 import { HOME_PAGE } from "../../../lib/pages";
+import { tv } from "../../../lib/tv";
 import { FACTS, landingComponent } from "./landing-facts";
 import { BudgetMeter } from "./product-parts";
 

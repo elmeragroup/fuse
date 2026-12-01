@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import type { BrandCode } from "@elmeragroup/fuse/theme";
+
+import { tv } from "../../../lib/tv";
 
 /**
  * A brand's mark in one ink, as a mask filled by `bg-current`, so it takes the surrounding text

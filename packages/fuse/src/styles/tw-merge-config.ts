@@ -1,10 +1,10 @@
 /**
- * The tailwind-merge extension every Fuse merge uses, `cn` and the configured `tv` alike.
+ * The tailwind-merge extension behind `twMerge` in `tw-merge.ts`, the instance `cn` and `tv` share.
  * `rounded-inner` and `mark-fill-*` are Fuse utilities from fuse.css. Registering `inner` as a
  * radius value puts it in the `rounded-*` conflict group, so a consumer's `rounded-*` class
  * replaces it. Adding `mark-fill-*` to the background-color group does the same for a
- * consumer's `bg-*` class. The extension imports nothing, so `tv` reads it without loading
- * `cn`'s merge.
+ * consumer's `bg-*` class. It stays apart from the instance so a test can build an engine from
+ * the extension alone.
  */
 export const twMergeConfig = {
   extend: {

@@ -5,7 +5,6 @@ import type { ReactElement, ReactNode } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { Button } from "@elmeragroup/fuse/button";
 import {
@@ -26,6 +25,7 @@ import { SingleToggle } from "../../components/single-toggle";
 import { SitePaletteDialog, SitePaletteTrigger } from "../../components/site-palette/site-palette";
 import { HOME_PAGE } from "../../lib/pages";
 import { COLOR_SCHEME_LABELS } from "../../lib/theme";
+import { tv } from "../../lib/tv";
 import { STUDIO_PAGES } from "../lib/pages";
 import { ChromeScope } from "./chrome-scope";
 import { StudioActions } from "./studio-actions";

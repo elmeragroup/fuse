@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../lib/tv";
 import { DocsInlineCode } from "./docs-inline-code";
 
 const link = tv({ base: "border-b border-border no-underline hover:border-current" });

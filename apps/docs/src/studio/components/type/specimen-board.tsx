@@ -1,12 +1,11 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { CheckboxItem, CheckboxItemGroup } from "@elmeragroup/fuse/checkbox";
 import { Field } from "@elmeragroup/fuse/field";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { TypeRow } from "./type-row";
 
 const specimenBoard = tv({

@@ -3,8 +3,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Kbd, KbdGroup } from "@elmeragroup/fuse/kbd";
 import { Popover } from "@elmeragroup/fuse/popover";
@@ -15,6 +13,7 @@ import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
 import { useModifierKey } from "../../../../lib/modifier-key";
+import { tv } from "../../../../lib/tv";
 import { isTypingTarget } from "../../../../lib/typing-target";
 import { BrandMark } from "../brand-mark";
 import { SchemeGlyph, SchemeIcon } from "./scheme-icon";

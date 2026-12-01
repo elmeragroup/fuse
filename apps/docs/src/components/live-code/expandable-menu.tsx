@@ -4,9 +4,10 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Menu } from "@base-ui/react/menu";
-import { cn, tv } from "tailwind-variants";
 
 import { CaretDown, CaretRight, Check, SlidersHorizontal } from "@elmeragroup/fuse/icons";
+
+import { cn, tv } from "../../lib/tv";
 
 /*
  * ExpandableMenu: a Base UI Menu whose trigger becomes the menu, after Bloom by Josh Puckett
@@ -73,8 +74,8 @@ function mergeClassName<State>(
   base: string
 ): string | ((state: State) => string) {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Base UI's public className contract explicitly accepts strings or state callbacks.
-  if (typeof className === "function") return (state) => cn(base, className(state)) ?? base;
-  return cn(base, className) ?? base;
+  if (typeof className === "function") return (state) => cn(base, className(state));
+  return cn(base, className);
 }
 
 /** How far both positioners keep their popups from the viewport's edges, in px. */

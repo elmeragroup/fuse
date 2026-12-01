@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../../lib/tv";
 import { statusTone } from "./dashboard-orders";
 import type { OrderStatus } from "./dashboard-orders";
 

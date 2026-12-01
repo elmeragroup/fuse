@@ -3,8 +3,6 @@
 import { memo } from "react";
 import type { ReactElement, SVGProps } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Minus, Plus } from "@elmeragroup/fuse/icons";
 import { Toggle } from "@elmeragroup/fuse/toggle";
@@ -12,6 +10,7 @@ import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
+import { tv } from "../../lib/tv";
 import { ChromeScope } from "./chrome-scope";
 import { CornerXrayToggle } from "./corner-xray";
 import { useStudioEdits } from "./studio-edits";

@@ -1,9 +1,8 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Check } from "@elmeragroup/fuse/icons";
 
+import { tv } from "../../../../lib/tv";
 import type { SiteChecklist as SiteChecklistConfig } from "./site-model";
 
 const siteChecklist = tv({

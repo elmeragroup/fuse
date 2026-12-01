@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactElement, SVGProps } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { NO_DEFAULT } from "../lib/api-row";
+import { tv } from "../lib/tv";
 
 const apiRows = tv({
   slots: {

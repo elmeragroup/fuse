@@ -10,8 +10,7 @@ import type {
   ReactNode,
 } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../lib/tv";
 import { isTypingTarget } from "../../lib/typing-target";
 import { IDLE, stepGesture } from "../lib/gesture";
 import type { Gesture, GestureInput } from "../lib/gesture";

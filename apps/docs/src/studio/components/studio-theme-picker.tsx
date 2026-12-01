@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import { CaretDown } from "@elmeragroup/fuse/icons";
@@ -11,6 +9,7 @@ import { BRAND_CODES, BRANDS, THEME_SEGMENTS, THEME_IDENTITIES } from "@elmeragr
 import type { ThemeSegment } from "@elmeragroup/fuse/theme";
 
 import { SEGMENT_LABELS, IDENTITY_LABELS } from "../../lib/theme";
+import { tv } from "../../lib/tv";
 import { themeLabel, themeWith } from "../lib/theme-axes";
 import type { ThemeAxes } from "../lib/theme-axes";
 import { useStudio } from "./studio-state";

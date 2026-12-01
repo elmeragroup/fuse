@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -15,6 +13,7 @@ import { TextField } from "@elmeragroup/fuse/text-field";
 import type { Density } from "@elmeragroup/fuse/theme";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 
+import { tv } from "../../../lib/tv";
 import { STUDIO_METRICS } from "../../lib/density-metrics";
 import type { ArtboardSpec } from "../../lib/documents";
 import { STUDIO_SECTIONS, TOKEN_TABLE, matchesTokenQuery } from "../../lib/tokens";

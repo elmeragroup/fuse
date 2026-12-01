@@ -3,8 +3,6 @@
 import { useMemo, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { AlertDialog } from "@elmeragroup/fuse/alert-dialog";
 import { Button } from "@elmeragroup/fuse/button";
 import { Code } from "@elmeragroup/fuse/code";
@@ -15,6 +13,7 @@ import { Copy, DotsThree } from "@elmeragroup/fuse/icons";
 import { useSiteCommands } from "../../components/site-palette/site-palette";
 import type { SiteCommand } from "../../components/site-palette/site-palette-model";
 import { copyWithToast } from "../../lib/copy-with-toast";
+import { tv } from "../../lib/tv";
 import type { StudioDocument } from "../lib/edits";
 import { exportCss } from "../lib/export-css";
 import { encodeShare } from "../lib/share-codec";

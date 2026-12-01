@@ -1,11 +1,10 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { ChartBar, Gear, House, Lightning, Receipt } from "@elmeragroup/fuse/icons";
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { SidebarBrandSource } from "./sidebar-brand-source";
 
 const sidebarBoard = tv({

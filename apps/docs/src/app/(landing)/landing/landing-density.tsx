@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
 import { NumberField } from "@elmeragroup/fuse/number-field";
@@ -13,6 +11,7 @@ import { DENSITIES, densityAttributes } from "@elmeragroup/fuse/theme";
 import type { Density } from "@elmeragroup/fuse/theme";
 
 import { SingleToggle } from "../../../components/single-toggle";
+import { tv } from "../../../lib/tv";
 import { mediumControlPx } from "./landing-facts";
 import { LANDING_DENSITY } from "./landing-theme-defaults";
 import { stack } from "./product-parts";

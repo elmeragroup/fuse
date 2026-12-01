@@ -3,10 +3,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { formatTypePair } from "../../lib/type-metrics";
 import { useArtboardScope } from "../studio-artboard";
 

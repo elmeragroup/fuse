@@ -3,11 +3,10 @@
 import { useId, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 
+import { tv } from "../lib/tv";
 import { DocsCodePre } from "./docs-code-pre";
 import { CopySourceButton, useHighlightedSource } from "./source-code";
 

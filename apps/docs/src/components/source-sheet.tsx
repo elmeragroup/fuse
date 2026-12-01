@@ -2,14 +2,13 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Frame } from "@elmeragroup/fuse/frame";
 import { ArrowsOut } from "@elmeragroup/fuse/icons";
 import { Sheet } from "@elmeragroup/fuse/sheet";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 
+import { tv } from "../lib/tv";
 import { DocsCodePre } from "./docs-code-pre";
 import type { DocsCodeContent } from "./docs-code-pre";
 import { CopySourceButton } from "./source-code";

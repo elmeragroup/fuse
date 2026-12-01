@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../../lib/tv";
 
 const studioPanelSection = tv({
   slots: {

@@ -1,10 +1,9 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Toast } from "@elmeragroup/fuse/toast";
 
 import { HOME_PAGE, requireStaticPage } from "../../../lib/pages";
+import { tv } from "../../../lib/tv";
 import { BrandPicker } from "./brand-picker";
 import { LandingDensity } from "./landing-density";
 import { LandingHero } from "./landing-hero";

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 const docsProse = tv({
   base: "prose prose-sm prose-docs prose-headings:scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)] max-w-none",

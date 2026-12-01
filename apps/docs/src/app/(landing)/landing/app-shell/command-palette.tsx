@@ -3,13 +3,12 @@
 import { useMemo, useState } from "react";
 import type { ComponentType, ReactElement, RefObject } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Command } from "@elmeragroup/fuse/command";
 import { Plus, SidebarSimple, SlidersHorizontal } from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 import { Kbd } from "@elmeragroup/fuse/kbd";
 
+import { tv } from "../../../../lib/tv";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES } from "./dashboard-orders";
 import type { OrderStatus } from "./dashboard-orders";

@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { OVERVIEW_SECTION_ID } from "../lib/anchors";
+import { tv } from "../lib/tv";
 
 const docsPageTitle = tv({
   base: "text-3xl font-semibold tracking-tight m-0 mb-[0.6rem] scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)] font-heading",

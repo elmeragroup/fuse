@@ -1,10 +1,11 @@
-import { createTV } from "tailwind-variants";
+import { createTV } from "tailwind-variants/lite";
 
-import { twMergeConfig } from "./tw-merge-config";
+import { twMerge } from "./tw-merge";
 
 /**
- * Fuse's `tv`: tailwind-variants configured with the same tailwind-merge extension as `cn`, so a
- * recipe merges a consumer's `rounded-*` class over `rounded-inner` as `cn` does. Every recipe
- * in the package imports it instead of tailwind-variants' default `tv`.
+ * Creates Fuse recipes with the tailwind-merge instance `cn` uses, so a recipe merges a consumer's
+ * `rounded-*` class over `rounded-inner` as `cn` does. Every recipe in the package imports it in
+ * place of tailwind-variants' default `tv`. It comes from the lite tailwind-variants, which bundles
+ * no merge engine of its own.
  */
-export const tv = createTV({ twMergeConfig });
+export const tv = createTV({ twMerge });

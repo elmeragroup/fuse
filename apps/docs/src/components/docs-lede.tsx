@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 const docsLede = tv({
   base: "text-base leading-relaxed m-0 max-w-[56ch] text-foreground",

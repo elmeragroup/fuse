@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
@@ -16,6 +14,8 @@ import { Select } from "@elmeragroup/fuse/select";
 import { Switch } from "@elmeragroup/fuse/switch";
 import { Table } from "@elmeragroup/fuse/table";
 import { TextField } from "@elmeragroup/fuse/text-field";
+
+import { tv } from "../../../lib/tv";
 
 const twinBoard = tv({
   slots: {

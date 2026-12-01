@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 const docsInlineCode = tv({
   // The em padding scales with the chip's own text; `oxlint.config.ts` allows these two

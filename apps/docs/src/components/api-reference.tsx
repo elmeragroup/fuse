@@ -1,8 +1,6 @@
 import { Fragment } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { API_EXTRA_ENTRIES, API_FUNCTIONS, API_SAME_AS } from "../generated/api-reference-extras";
 import { API_SECTION_ID, apiPartAnchor } from "../lib/anchors";
 import { readComponentApi } from "../lib/api-source";
@@ -12,6 +10,7 @@ import { CLIENT_PART_NOTE } from "../lib/docs-model";
 import type { ApiFunction, ApiPart } from "../lib/docs-model";
 import { forwardedPropsNote } from "../lib/forwarded-props";
 import { componentHref } from "../lib/pages";
+import { tv } from "../lib/tv";
 import { ApiPropRows } from "./api-prop-rows";
 import { DocsCodeBlock } from "./docs-code-block";
 import { DocsSectionHeading } from "./docs-section-heading";

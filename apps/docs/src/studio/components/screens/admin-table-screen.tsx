@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { FormEvent, MouseEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
 import { Checkbox } from "@elmeragroup/fuse/checkbox";
@@ -21,6 +19,8 @@ import { Select } from "@elmeragroup/fuse/select";
 import { Table } from "@elmeragroup/fuse/table";
 import { Text } from "@elmeragroup/fuse/text";
 import { TextField } from "@elmeragroup/fuse/text-field";
+
+import { tv } from "../../../lib/tv";
 
 const adminTableScreen = tv({
   slots: {

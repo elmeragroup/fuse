@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 
 import { createPortal } from "react-dom";
-import { tv } from "tailwind-variants";
 
 import { DENSITY_ROLES } from "@elmeragroup/fuse/theme-catalog";
 import type { DensityRole } from "@elmeragroup/fuse/theme-catalog";
 import { Toggle } from "@elmeragroup/fuse/toggle";
 
+import { tv } from "../../../lib/tv";
 import type { InspectedPart, PartRole } from "../../lib/density-parts";
 import { DENSITY_TWINS } from "../../lib/documents";
 import { boxSides, childGaps, formatPx, paddingBands, partRoleOf } from "../../lib/measure";

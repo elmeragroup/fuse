@@ -3,7 +3,6 @@
 import type { ReactElement } from "react";
 
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { Select } from "@elmeragroup/fuse/select";
 import { Span } from "@elmeragroup/fuse/span";
@@ -11,6 +10,7 @@ import { Text } from "@elmeragroup/fuse/text";
 import { BRANDS, themeSlug } from "@elmeragroup/fuse/theme";
 
 import { docsDensityFor, IDENTITY_LABELS, SEGMENT_LABELS } from "../../lib/theme";
+import { tv } from "../../lib/tv";
 import { hasDensityPanel, leadSectionsFor } from "../lib/documents";
 import type { ArtboardSpec } from "../lib/documents";
 import { DENSITY_LABELS } from "../lib/labels";

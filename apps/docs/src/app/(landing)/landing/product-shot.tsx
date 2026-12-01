@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Avatar } from "@elmeragroup/fuse/avatar";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -17,6 +15,7 @@ import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Toast } from "@elmeragroup/fuse/toast";
 
 import { SingleToggle } from "../../../components/single-toggle";
+import { tv } from "../../../lib/tv";
 import { BudgetMeter, Labelled, stack } from "./product-parts";
 import { AgreementsTab, InvoicesTab, MetersTab } from "./product-tabs";
 

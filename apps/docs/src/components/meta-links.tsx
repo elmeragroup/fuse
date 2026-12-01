@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 type MetaLinksProps = {
   /** The per-component markdown endpoint. */

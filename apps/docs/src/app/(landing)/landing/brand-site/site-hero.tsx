@@ -1,9 +1,8 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { ArrowRight } from "@elmeragroup/fuse/icons";
 
+import { tv } from "../../../../lib/tv";
 import { SiteChecklist } from "./site-checklist";
 import type { SiteHero as SiteHeroConfig } from "./site-model";
 import { SiteActionRow, SitePhoto } from "./site-parts";

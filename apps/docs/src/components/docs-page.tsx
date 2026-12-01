@@ -1,10 +1,10 @@
 import type { ReactElement, ReactNode } from "react";
 
 import type { Metadata } from "next";
-import { tv } from "tailwind-variants";
 
 import { ogDocsPath, ogMetadata } from "../lib/og-metadata";
 import { requireStaticPage } from "../lib/pages";
+import { tv } from "../lib/tv";
 import { DocsLede } from "./docs-lede";
 import { DocsPageTitle } from "./docs-page-title";
 import { DocsProse } from "./docs-prose";

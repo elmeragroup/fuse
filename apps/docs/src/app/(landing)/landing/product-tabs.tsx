@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { MouseEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Badge } from "@elmeragroup/fuse/badge";
@@ -23,6 +21,7 @@ import { Table } from "@elmeragroup/fuse/table";
 import { TimelineList } from "@elmeragroup/fuse/timeline-list";
 import { Toast } from "@elmeragroup/fuse/toast";
 
+import { tv } from "../../../lib/tv";
 import { Labelled, stack } from "./product-parts";
 
 const productTabs = tv({
