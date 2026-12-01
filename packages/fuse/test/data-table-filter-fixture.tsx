@@ -32,6 +32,7 @@ import { createDataTableFilterFn } from "../src/components/data-table-filter/fil
 import { definedProps } from "../src/internal/defined-props";
 import type { SupportedLocale } from "../src/intl/locale-context";
 import { nextFrames } from "./animation-frames";
+import { pointHeld } from "./clock-neutral-input";
 import { withLocale } from "./locale-matrix";
 import { whilePointerPressed } from "./pointer-press";
 import { renderThemed, roleNamed } from "./themed-browser-render";
@@ -586,7 +587,8 @@ export function shownStart(element: Element): Finger {
 
 /**
  * Presses where `element` shows at the strip's end, past which it hides. `userEvent.click` would
- * scroll the element into view before it pressed.
+ * scroll the element into view before it pressed. The pointer moves with the clock-neutral helper,
+ * so a test's fake clock stays where the test put it.
  *
  * @param element - The element to press.
  * @param read - Runs while the button is down, by default for one frame.
@@ -595,7 +597,8 @@ export async function pressShownStart(
   element: Element,
   read: () => Promise<number | void> = () => nextFrames(1)
 ): Promise<void> {
-  await userEvent.hover(document.documentElement, { position: shownStart(element), force: true });
+  const at = shownStart(element);
+  await pointHeld(at.x, at.y);
   await whilePointerPressed(read);
 }
 

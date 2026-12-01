@@ -422,7 +422,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 301,
+      "forwardedCount": 302,
       "props": [
         {
           "name": "children",
@@ -1337,7 +1337,7 @@
         "@base-ui/react",
         "@types/react"
       ],
-      "forwardedCount": 304,
+      "forwardedCount": 305,
       "props": [
         {
           "name": "className",

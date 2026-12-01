@@ -56,8 +56,10 @@ function stubs(record: Record, label: string, { beforeCapture, reserve, pr }: St
           if (beforeCapture !== undefined) {
             yield* beforeCapture(request);
           }
-          yield* Effect.promise(() =>
-            Promise.all(request.shots.map((shot) => writeFile(path.join(request.outDir, shot.file), label)))
+          yield* Effect.forEach(
+            request.shots,
+            (shot) => Effect.promise(() => writeFile(path.join(request.outDir, shot.file), label)),
+            { concurrency: "unbounded", discard: true }
           );
         }),
       })
@@ -157,17 +159,19 @@ const MATRIX = [
 ];
 
 /** The files in a run's output directory, with their contents. */
-function outputOf(root: string, name: string) {
-  return Effect.promise(async () => {
-    const dir = path.join(root, ".scratch/shots", name);
-    const files = (await readdir(dir)).filter((file) => !file.startsWith(".")).sort();
-    return Object.fromEntries(
-      await Promise.all(
-        files.map(async (file) => [file, await readFile(path.join(dir, file), "utf8")] as const)
-      )
-    );
-  });
-}
+const outputOf = Effect.fnUntraced(function* (root: string, name: string) {
+  const dir = path.join(root, ".scratch/shots", name);
+  const files = (yield* Effect.promise(() => readdir(dir))).filter((file) => !file.startsWith(".")).sort();
+  const contents = yield* Effect.forEach(
+    files,
+    (file) =>
+      Effect.promise(() => readFile(path.join(dir, file), "utf8")).pipe(
+        Effect.map((text) => [file, text] as const)
+      ),
+    { concurrency: "unbounded" }
+  );
+  return Object.fromEntries(contents);
+});
 
 describe("runShots", () => {
   it.live("refuses an upload of more than 50 images before taking any shot", () =>

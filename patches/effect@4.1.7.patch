@@ -1,8 +1,8 @@
 diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
-index 0d27695a965ebb5bb573fc7636e66ea9eb877177..4e74d484488d80713a755dd58bb8f34e273a9513 100644
+index fb022fd6c7aabfdf9f91c620ec83bd3c50f89b83..13a4ec8844975f7030f518a45e77c2a7f8257240 100644
 --- a/dist/ai/McpServer.d.ts
 +++ b/dist/ai/McpServer.d.ts
-@@ -819,6 +819,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+@@ -821,6 +821,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
      readonly allowSessionTermination?: boolean | undefined;
      readonly allowSubscriptions?: boolean | undefined;
      readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
@@ -15,10 +15,10 @@ index 0d27695a965ebb5bb573fc7636e66ea9eb877177..4e74d484488d80713a755dd58bb8f34e
  /**
   * Registers a request-scoped Streamable HTTP MCP endpoint at `options.path`.
 diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
-index d675c7feba0f00b8d573427d154608e3dc0ccfe5..accf77981ecf6bc2aaf9e307af937c37a07b473e 100644
+index dc696727cebc3b2b5dbe5ae4078f1a83252b63a4..cff35ecd0b1b297a2ff08b2205f0c5a33175b3f8 100644
 --- a/dist/ai/McpServer.js
 +++ b/dist/ai/McpServer.js
-@@ -1812,7 +1812,7 @@ const mcpStdioSerialization = protocols => {
+@@ -1846,7 +1846,7 @@ const mcpStdioSerialization = protocols => {
   * @since 4.0.0
   */
  export const layerHttp = options => {
@@ -28,7 +28,7 @@ index d675c7feba0f00b8d573427d154608e3dc0ccfe5..accf77981ecf6bc2aaf9e307af937c37
  };
  /**
 diff --git a/dist/ai/internal/mcpRuntime.js b/dist/ai/internal/mcpRuntime.js
-index 88238ffacc4206a0e2958d067d0c4f337469cbdf..84fd09d10f65ba04389ed533eb9f4d5a920ad2cd 100644
+index 78514a4c9eccd9c776f4124e3a3deb652029efce..98b117833ea7e9afaebf636bd803a86989b982ba 100644
 --- a/dist/ai/internal/mcpRuntime.js
 +++ b/dist/ai/internal/mcpRuntime.js
 @@ -1,4 +1,6 @@
@@ -38,7 +38,7 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..84fd09d10f65ba04389ed533eb9f4d5a
  import * as Context from "../../Context.js";
  import * as SecureRandom from "../../crypto/SecureRandom.js";
  import * as Effect from "../../Effect.js";
-@@ -73,9 +75,24 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
+@@ -83,9 +85,24 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
  /**
   * @internal
   */
@@ -65,16 +65,16 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..84fd09d10f65ba04389ed533eb9f4d5a
    const protocolVersions = protocols.map(protocol => protocol.protocolVersion);
    let statelessDescriptor;
    let statelessProtocol;
-@@ -90,7 +107,6 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+@@ -100,7 +117,6 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
      statelessProtocol = protocol;
    }
    const registry = yield* McpProtocolRegistry.make(protocols);
 -  const sessionTerminationListeners = new Set();
    const unsupportedProtocolVersion = requested => ({
      code: PublicMcpSchema.UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
-     message: `Unsupported protocol version '${requested}'`,
-@@ -359,11 +375,12 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
-         }));
+     message: `Unsupported protocol version '${requested}'; supported versions: ${protocolVersions.join(", ")}`,
+@@ -371,11 +387,12 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+         return Effect.succeed(jsonRpcError(selection.status, selection.error));
        }
        const binding = selection.binding;
 -      stateful.terminateSession(sessionId);
@@ -91,7 +91,7 @@ index 88238ffacc4206a0e2958d067d0c4f337469cbdf..84fd09d10f65ba04389ed533eb9f4d5a
        }));
      }),
      onSessionTerminated: listener => Effect.acquireRelease(Effect.sync(() => {
-@@ -486,5 +503,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
+@@ -498,5 +515,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols) {
  /**
   * @internal
   */

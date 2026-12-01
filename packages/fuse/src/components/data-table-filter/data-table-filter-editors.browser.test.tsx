@@ -9,10 +9,11 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { ColumnFiltersState } from "@tanstack/react-table";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { useFakeTimeouts } from "../../../test/animation-frames";
+import { clickHeld, fillHeld } from "../../../test/clock-neutral-input";
 import {
   captureActions,
   columnFilters,
@@ -24,7 +25,7 @@ import {
   renderCounted,
 } from "../../../test/data-table-filter-fixture";
 import type { CountedRender } from "../../../test/data-table-filter-fixture";
-import { roleNamed } from "../../../test/themed-browser-render";
+import { inputNamed, roleNamed } from "../../../test/themed-browser-render";
 import { DataTableFilter } from "./index";
 
 afterEach(async () => {
@@ -36,7 +37,9 @@ const STATUS_PAID = [{ id: "status", value: { kind: "option", operator: "is", va
 
 describe("DataTableFilter draft ownership", () => {
   // The typing pause cannot fire unless a test advances the clock, so every write below comes from
-  // the exit or the press under test. Animations run on frames, which stay real.
+  // the exit or the press under test. Animations run on frames, which stay real. Pointer input and
+  // typing go through the clock-neutral helpers, since a `userEvent` click or fill advances a fake
+  // clock for as long as it runs and could run the pause out.
   beforeEach(() => {
     useFakeTimeouts();
   });
@@ -71,7 +74,7 @@ describe("DataTableFilter draft ownership", () => {
     if (value === undefined) {
       throw new Error(`expected ${chip}'s Value`);
     }
-    await userEvent.click(value);
+    await clickHeld(value);
     await expect.poll(() => popoverOpen(dialog)).toBe(true);
     await finishMotion();
   }
@@ -92,10 +95,10 @@ describe("DataTableFilter draft ownership", () => {
   /** Opens Customer's popover in a fixture with the given bar and types unapplied text. */
   async function draftWithBar(bar: ReactElement): Promise<CountedRender> {
     const counted = renderDrafts([...CUSTOMER_NORD, ...STATUS_PAID], bar);
-    await userEvent.click(roleNamed("button", "“nord”"));
+    await clickHeld(roleNamed("button", "“nord”"));
     await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
     await finishMotion();
-    await userEvent.fill(roleNamed("textbox", "Customer"), "aurora");
+    await fillHeld(inputNamed("Customer"), "aurora");
     return counted;
   }
 
@@ -174,7 +177,9 @@ describe("DataTableFilter draft ownership", () => {
     it(`applies the typed text and keeps every filter on a press on ${name}`, async () => {
       const { writes } = await draftThenDisable(parts, press);
       expect(popoverOpen("Customer")).toBe(true);
-      await userEvent.click(roleNamed("button", press), { force: true });
+      // The typing pause has not run out, so nothing is applied before the press.
+      expect(writes()).toBe(0);
+      await clickHeld(roleNamed("button", press));
       await finishMotion();
       await expect.poll(() => popoverOpen("Customer")).toBe(false);
       await outlast();

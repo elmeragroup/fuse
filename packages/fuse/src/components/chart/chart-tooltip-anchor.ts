@@ -162,6 +162,7 @@ export function useCartesianTooltipAnchor(input: AnchorInput): TooltipAnchor {
     let latest: AnchorMeasure | null = null;
     return {
       getBoundingClientRect: () => {
+        // oxlint-disable-next-line react/immutability -- `latest` belongs to this anchor, which Base UI measures after render, and keeps its last measure for `placed` (#1250)
         latest = measure();
         return latest.box;
       },
@@ -179,6 +180,7 @@ export function useCartesianTooltipAnchor(input: AnchorInput): TooltipAnchor {
       // The roof reads the marks again when the popup opens and after every commit.
       roofs.forget();
       if (reason === "closed") {
+        // oxlint-disable-next-line react/immutability -- `memory` is one record per tooltip that only the anchor's measures read, so closing clears it in place; nothing renders from it (#1250)
         memory.slot = null;
         memory.from = null;
         memory.last = null;

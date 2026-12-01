@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
@@ -186,21 +186,24 @@ function viewOf<T>(props: SkeletonRevealProps<T>, last: RevealState<T>["last"]):
   };
 }
 
+/** The reveal's panes for this render, and how its effects let leaving panes go. */
+type RevealPanes = {
+  /** The pane on screen, with the node it renders. */
+  readonly current: RevealState<unknown>["current"] & { readonly node: ReactNode };
+  /** The panes on their way out, oldest first, each with the node it last rendered. */
+  readonly exiting: readonly LeavingPane[];
+  /** Drops every leaving pane at once. */
+  readonly clearExiting: () => void;
+  /** Drops the leaving pane with this id once its exit has finished. */
+  readonly removeExiting: (id: number) => void;
+};
+
 /**
- * A loading skeleton drawn from the real content, which reveals the content over it. The skeleton
- * is a layer of bones measured from the content rendered unseen. Form controls in content on its
- * way out are not submitted or validated either, though they show the form's errors, and Fuse
- * overlays there open no popup, focus trap or scroll lock. Without JavaScript the skeleton also
- * covers media until its bones are measured.
- *
- * @template T - The data the children render, in the data form.
- * @param props - `loading` and plain children, or `data`, `sample` and a render function, with the
- *   reveal mode, label, `onReveal` and the root `div`'s props.
- * @returns The reveal root, with `data-slot="skeleton-reveal"`.
+ * The pane state and the snapshot of what the current pane last committed. A swap moves the
+ * current pane into the exiting list with that snapshot, during render, so the leaving pane keeps
+ * the node it last showed. The last data shown stays inside, for a reload's skeleton.
  */
-export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
-  const served = useServerRendered();
-  const reducedMotion = useReducedMotion();
+function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
   const [state, setState] = useState<RevealState<T>>(() => ({
     current: { id: 0, kind: viewOf(props, null).kind, overSkeleton: false },
     exiting: [],
@@ -213,6 +216,7 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
     refetch: view.refetch,
   });
 
+  /* oxlint-disable react/refs -- a pane swap reads `committed.current` during render, as the comment below explains, and React Compiler takes `next`, built from it, for a ref value (#1250). */
   let next = state;
   if (view.kind !== state.current.kind) {
     // The leaving pane keeps what it last committed, not what these props would render: the
@@ -235,6 +239,43 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
   }
   if (next !== state) setState(next);
 
+  useLayoutEffect(() => {
+    committed.current = { node: view.node, refetch: view.refetch };
+  });
+
+  const clearExiting = useCallback(() => {
+    setState((latest) => ({ ...latest, exiting: [] }));
+  }, []);
+  const removeExiting = useCallback((id: number) => {
+    setState((latest) => ({ ...latest, exiting: latest.exiting.filter((pane) => pane.id !== id) }));
+  }, []);
+
+  return {
+    current: { ...next.current, node: view.node },
+    exiting: next.exiting,
+    clearExiting,
+    removeExiting,
+  };
+  /* oxlint-enable react/refs */
+}
+
+/**
+ * A loading skeleton drawn from the real content, which reveals the content over it. The skeleton
+ * is a layer of bones measured from the content rendered unseen. Form controls in content on its
+ * way out are not submitted or validated either, though they show the form's errors, and Fuse
+ * overlays there open no popup, focus trap or scroll lock. Without JavaScript the skeleton also
+ * covers media until its bones are measured.
+ *
+ * @template T - The data the children render, in the data form.
+ * @param props - `loading` and plain children, or `data`, `sample` and a render function, with the
+ *   reveal mode, label, `onReveal` and the root `div`'s props.
+ * @returns The reveal root, with `data-slot="skeleton-reveal"`.
+ */
+export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
+  const served = useServerRendered();
+  const reducedMotion = useReducedMotion();
+  const { current, exiting, clearExiting, removeExiting } = useRevealPanes(props);
+
   const { reveal = "smart", label, onReveal, className, render, ref, ...rest } = props;
   const { loading: _loading, data: _data, sample: _sample, children: _children, ...rootProps } = rest;
 
@@ -245,7 +286,7 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
   const skeletonSince = useRef(0);
   const lastInput = useRef(Number.NEGATIVE_INFINITY);
   const onRevealRef = useRef(onReveal);
-  const previousId = useRef(next.current.id);
+  const previousId = useRef(current.id);
   /** The content pane `onReveal` last reported, so each reveal reports once and only once. */
   const reportedId = useRef<number | null>(null);
   /** The content pane whose reveal has come in and reports once no leaving pane is left. */
@@ -271,12 +312,11 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
   const swapOwner = useRef<RevealMotion | null>(null);
   /** Set while the owner's effects were just torn down, until the next microtask. */
   const maybeRemount = useRef(false);
-  const currentId = next.current.id;
-  const currentKind = next.current.kind;
+  const currentId = current.id;
+  const currentKind = current.kind;
 
   useLayoutEffect(() => {
     onRevealRef.current = onReveal;
-    committed.current = { node: view.node, refetch: view.refetch };
   });
 
   // The motion owner lives while the root's effects do: unmounting stops every animation it
@@ -351,21 +391,22 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
       previousId.current = currentId;
       // Panes that changed before any owner saw them, as in an Activity that rendered hidden and
       // took its data before it first showed: nobody saw that swap either.
-      const swappedUnseen = leavingId !== currentId || next.exiting.length > 0;
+      const swappedUnseen = leavingId !== currentId || exiting.length > 0;
       if (firstArrival && !swappedUnseen) {
         // The reveal's first pane: a skeleton the server rendered is already on screen; one the
         // client mounts is held back under `smart`. Only a first owner gets here, so a reveal that
         // shows again after Suspense or a hidden Activity never holds its skeleton again.
         if (currentKind !== "skeleton") return;
+        // oxlint-disable-next-line react/purity -- this layout effect reads the clock after the commit, not during render
         skeletonSince.current = servedAtMount.current ? Number.NEGATIVE_INFINITY : performance.now();
         const skeleton = panes.current.get(currentId);
         if (skeleton !== undefined && !servedAtMount.current) owner.holdFirstSkeleton(skeleton, reveal);
         return;
       }
-      if (next.exiting.length > 0) setState((latest) => ({ ...latest, exiting: [] }));
+      if (exiting.length > 0) clearExiting();
       // Content on screen that replaced a skeleton, however many panes came and went unseen, has
       // come in; it reports once, unless its own reveal already did, after the cleanup commits.
-      dueReport.current = next.current.overSkeleton && reportedId.current !== currentId ? currentId : null;
+      dueReport.current = current.overSkeleton && reportedId.current !== currentId ? currentId : null;
       return;
     }
     const leavingId = previousId.current;
@@ -373,10 +414,11 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
     const root = rootRef.current;
     const incoming = panes.current.get(currentId);
     const leaving = panes.current.get(leavingId);
-    const leavingPane = next.exiting.find((pane) => pane.id === leavingId);
+    const leavingPane = exiting.find((pane) => pane.id === leavingId);
     if (leavingId === currentId || owner === null || root === null) return;
     if (incoming === undefined || leaving === undefined || leavingPane === undefined) return;
 
+    // oxlint-disable-next-line react/purity -- this layout effect reads the clock after the commit, not during render
     const now = performance.now();
     const shownMs = now - skeletonSince.current;
     if (currentKind === "skeleton") skeletonSince.current = now;
@@ -396,7 +438,7 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
     // also name the incoming content's control. The leaving pane renders its frozen node and never
     // returns, so React never writes the attribute back.
     for (const copy of leaving.querySelectorAll("label[for]")) copy.removeAttribute("for");
-    const revealing = next.current.overSkeleton;
+    const revealing = current.overSkeleton;
     void progress.entered.then((outcome) => {
       // Only a reveal that ran to its end and is still the pane on screen has come in. One cut
       // short by unmounting, Suspense or a hidden Activity reports when its effects come back.
@@ -408,7 +450,7 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
     });
     void progress.exited.then(() => {
       if (owner.disposed) return;
-      setState((latest) => ({ ...latest, exiting: latest.exiting.filter((pane) => pane.id !== leavingId) }));
+      removeExiting(leavingId);
     });
     // Keyed on the pane id alone: a swap runs once per new pane.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the swap reads this render's panes once
@@ -425,13 +467,13 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
   // After every commit: a reveal that has come in reports once this commit has left no pane on
   // its way out, so `onReveal` sees the final layout.
   useLayoutEffect(() => {
-    leavingCount.current = next.exiting.length;
+    leavingCount.current = exiting.length;
     reportWhenSettled();
   });
 
   // A swap is under way while a pane is on its way out, from the commit that inserts the incoming
   // pane before the leaving one.
-  const swapping = next.exiting.length > 0;
+  const swapping = exiting.length > 0;
   const renderPane = (
     pane: { readonly id: number; readonly kind: PaneKind; readonly node: ReactNode },
     leavingNow: boolean
@@ -473,10 +515,7 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
                   The current pane comes first, so ids in it resolve to its own elements, not to
                   copies in a pane on its way out; the newest leaving pane follows it, so no pane
                   that stays in the DOM is ever moved. Leaving panes stack by z-index. */}
-              {[
-                renderPane({ id: currentId, kind: currentKind, node: view.node }, false),
-                ...next.exiting.toReversed().map((pane) => renderPane(pane, true)),
-              ]}
+              {[renderPane(current, false), ...exiting.toReversed().map((pane) => renderPane(pane, true))]}
             </>
           ),
         },

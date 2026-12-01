@@ -78,8 +78,12 @@ describe("diffPngs", () => {
   });
 
   it("passes the threshold through, so a faint change counts only at a strict threshold", () => {
-    // One pixel moves from gray 200 to gray 210. Its YIQ distance is about 50, below the
-    // default threshold's 352 (35215 × 0.1²) and above threshold 0's 0.
+    // One pixel moves from gray 200 to gray 210. pixelmatch 8 measures the OKLab HyAB distance,
+    // |ΔLr| + √(Δa² + Δb²), on a scale where black to white is 1, with Ottosson's toe-corrected
+    // lightness Lr = (x + √(x² + 4·k2·k3·L)) / 2, x = k3·L − k1, k1 = 0.206, k2 = 0.03,
+    // k3 = (1 + k1) / (1 + k2). A gray has a = b = 0 and L = ∛(linear sRGB): L goes from
+    // ∛0.5776 = 0.8328 to ∛0.6445 = 0.8638, so Lr goes from 0.8054 to 0.8414, a distance of
+    // about 0.0360. That is below the default threshold of 0.1 and above threshold 0.
     const before = png(4, 4, WHITE, [[1, 1, [200, 200, 200]]]);
     const after = png(4, 4, WHITE, [[1, 1, [210, 210, 210]]]);
     const strict = diff(before, after, 0);

@@ -5,19 +5,17 @@ import { CaughtError, caughtError } from "../../test/caught-error";
 import { LocaleProvider, useLocale } from "./locale-context";
 
 function LocaleProbe() {
-  try {
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- the probe tests the provider's synchronous throw
-    const { locale } = useLocale();
-    return <span>{locale}</span>;
-  } catch (error) {
-    return <span>{error instanceof Error ? error.message : "error"}</span>;
-  }
+  return <span>{useLocale().locale}</span>;
 }
 
 describe("LocaleProvider", () => {
   it("returns the provided locale and throws outside the provider", () => {
-    const { host, rerender } = render(<LocaleProbe />);
-    expect(host.textContent).toBe("useLocale must be used within LocaleProvider");
+    const { host, rerender } = render(
+      <CaughtError>
+        <LocaleProbe />
+      </CaughtError>
+    );
+    expect(caughtError().message).toBe("useLocale must be used within LocaleProvider");
 
     rerender(
       <LocaleProvider locale="nb-NO">

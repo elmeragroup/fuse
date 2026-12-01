@@ -2189,6 +2189,4 @@ export type ValueFormat = (Intl.NumberFormatOptions & {
 // @beta
 export type XFormat = TimePreset | Omit<Intl.DateTimeFormatOptions, "timeZone" | "timeZoneName">;
 
-// (No @packageDocumentation comment for this package)
-
 ```

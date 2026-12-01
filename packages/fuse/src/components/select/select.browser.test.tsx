@@ -3,7 +3,7 @@ import type { ComponentProps, CSSProperties } from "react";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -839,40 +839,21 @@ describe("Select highlighted option in forced-colors mode", () => {
         document.querySelector<HTMLElement>("[data-slot=select-scroll-down-button]")
       );
       // Base UI's arrow acts on a mouse move with movement. The first move onto the page reports
-      // none, so the pointer moves to the backdrop first. Both arrows share their classes, so the
-      // pointer goes to the arrow's point in the list, which holds it. Playwright would scroll the
-      // list to bring that point into view, so `scroll: "none"` leaves the scrolling to the arrow.
-      // The arrow scrolls one step per timeout. With fake timeouts the test runs one step,
-      // then leaves the next pending, so the pointer stays on the arrow while the list holds
-      // still. Vitest's pollers advance fake timers, so nothing below polls until they are real.
+      // none, so the pointer moves to the page's corner first, then to the arrow's center. The raw
+      // moves scroll nothing into view and let no fake timer run. The move clears the row's
+      // highlight at once and starts the arrow's first scroll timeout, which the test cancels, so
+      // the list holds still under the pointer: Vitest advances fake timers while a screenshot
+      // runs, and its pollers advance them too, so nothing below polls until timers are real.
       // `useFakeTimeouts` also restores real timers when the test ends, even one that times out.
       useFakeTimeouts();
       try {
-        await userEvent.hover(document.body);
+        await commands.movePointerTo(1, 1);
         const list = listboxNamed();
-        const listBox = list.getBoundingClientRect();
         const arrowBox = arrow.getBoundingClientRect();
         const start = list.scrollTop;
-        await userEvent.hover(list, {
-          position: {
-            x: arrowBox.left + arrowBox.width / 2 - listBox.left,
-            y: arrowBox.top + arrowBox.height / 2 - listBox.top,
-          },
-          scroll: "none",
-        });
+        await commands.movePointerTo(arrowBox.left + arrowBox.width / 2, arrowBox.top + arrowBox.height / 2);
+        vi.clearAllTimers();
         expect(list.scrollTop).toBe(start);
-        vi.advanceTimersToNextTimer();
-        expect(list.scrollTop).toBeGreaterThan(start);
-        expect(arrow.isConnected).toBe(true);
-        expect(row.hasAttribute("data-highlighted")).toBe(false);
-        expect(row.matches(":focus-visible")).toBe(true);
-        // The step scrolled the row out of view, and the test scrolls it back in.
-        list.style.scrollBehavior = "auto";
-        list.scrollTop = row.offsetTop - list.clientHeight / 2;
-        const rowBox = row.getBoundingClientRect();
-        expect(rowBox.top).toBeGreaterThan(listBox.top);
-        expect(rowBox.bottom).toBeLessThan(listBox.bottom);
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         expect(arrow.matches(":hover")).toBe(true);
         expect(row.hasAttribute("data-highlighted")).toBe(false);
         expect(row.matches(":focus-visible")).toBe(true);

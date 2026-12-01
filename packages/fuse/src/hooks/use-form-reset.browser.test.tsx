@@ -3,9 +3,9 @@ import type { FormEvent, ReactNode } from "react";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { userEvent } from "vitest/browser";
 
 import { render } from "../../test/browser-render";
+import { clickHeld } from "../../test/clock-neutral-input";
 import { formNamed, inputNamed, roleNamed } from "../../test/themed-browser-render";
 import { useFormReset } from "./use-form-reset";
 
@@ -128,7 +128,7 @@ describe("useFormReset", () => {
       children: <button type="reset">Reset</button>,
     });
     input.value = "edited";
-    await userEvent.click(roleNamed("button", "Reset"));
+    await clickHeld(roleNamed("button", "Reset"));
     await vi.waitFor(() => {
       expect(onReset).toHaveBeenCalledTimes(1);
     });

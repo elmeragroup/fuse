@@ -14,6 +14,7 @@ import {
   settledOn,
 } from "../../../test/carousel-queries";
 import { CaughtError, caughtError } from "../../../test/caught-error";
+import { clickHeld } from "../../../test/clock-neutral-input";
 import { whileKeyHeld } from "../../../test/key-hold";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
@@ -426,7 +427,7 @@ describe("Carousel reconciliation", () => {
 
     // The parent supplies both the two slides and page 0 in one render: nothing changed the page
     // but the parent, so the carousel reports nothing back.
-    await userEvent.click(roleNamed("button", "Shrink"));
+    await clickHeld(roleNamed("button", "Shrink"));
     await settledOn(viewport, 0);
     vi.runOnlyPendingTimers();
     await nextFrames(2);
@@ -636,14 +637,14 @@ describe("paging", () => {
       await pollFrames(logical(from === "rtl"), 2 * LENGTH);
       await pollFrames(currentIndicator, 2);
 
-      await userEvent.click(roleNamed("button", "Switch direction"));
+      await clickHeld(roleNamed("button", "Switch direction"));
       // Page 3 stays selected and in view, at its place in the new direction.
       await pollFrames(logical(to === "rtl"), 2 * LENGTH, 180);
       expect(currentIndicator()).toBe(2);
       expect(carouselIndicators()).toHaveLength(4);
       await pollFrames(inert, [true, true, false, true]);
 
-      await userEvent.click(roleNamed("button", "Previous slide"));
+      await clickHeld(roleNamed("button", "Previous slide"));
       await pollFrames(logical(to === "rtl"), LENGTH, 180);
       expect(currentIndicator()).toBe(1);
       await pollFrames(inert, [true, false, true, true]);
