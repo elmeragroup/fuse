@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 /**
  * The section title of a component page. `everywhere` is the generated sections' (demo, API,

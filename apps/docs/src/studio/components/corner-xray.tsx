@@ -13,7 +13,6 @@ import {
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -22,6 +21,7 @@ import { Toggle } from "@elmeragroup/fuse/toggle";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
+import { tv } from "../../lib/tv";
 import {
   arcMidpoint,
   arcPath,

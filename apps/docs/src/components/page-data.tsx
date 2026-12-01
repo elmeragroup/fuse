@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
 import * as Icons from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
@@ -21,6 +20,7 @@ import {
   RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
 } from "../lib/page-data";
+import { tv } from "../lib/tv";
 import { DocsPlainCodeBlock } from "./docs-code-block";
 import { DocsTable } from "./docs-table";
 

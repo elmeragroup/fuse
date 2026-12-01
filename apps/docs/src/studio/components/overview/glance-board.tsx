@@ -3,13 +3,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Text } from "@elmeragroup/fuse/text";
 import { DENSITIES, densityAttributes } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../lib/tv";
 import { metricStyle } from "../../lib/density-metrics";
 import { metricOverridesFor } from "../../lib/edits";
 import { DENSITY_LABELS } from "../../lib/labels";

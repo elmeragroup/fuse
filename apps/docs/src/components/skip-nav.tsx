@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../lib/tv";
 
 export const MAIN_CONTENT_ID = "main-content";
 

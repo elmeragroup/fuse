@@ -1,12 +1,11 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Chart } from "@elmeragroup/fuse/chart";
 import type { ChartConfig } from "@elmeragroup/fuse/chart";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { ROLE_TILES } from "../../lib/color-roles";
 import { PairTile } from "./pair-tile";
 

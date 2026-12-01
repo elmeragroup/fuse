@@ -3,9 +3,9 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { isWidePage } from "../lib/pages";
+import { tv } from "../lib/tv";
 
 const docsColumns = tv({
   base: "group/columns mx-auto grid grid-cols-1 min-[45rem]:grid-cols-[240px_minmax(0,1fr)]",

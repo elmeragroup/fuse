@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 
+import { tv } from "../../../../lib/tv";
 import type { SiteActions, SiteImage, SiteLink } from "./site-model";
 
 type ButtonVariant = NonNullable<ComponentProps<typeof Button>["variant"]>;

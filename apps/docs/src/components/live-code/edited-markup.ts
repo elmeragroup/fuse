@@ -9,9 +9,8 @@
  * one, tinted so the reader sees what changed.
  */
 
-import { tv } from "tailwind-variants";
-
 import type { SourceEdit } from "../../lib/live-code/edits";
+import { tv } from "../../lib/tv";
 
 /**
  * The colours of the tokens an edit writes, through the theme's `sh` colours, and the tint on the

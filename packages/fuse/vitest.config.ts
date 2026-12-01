@@ -80,7 +80,7 @@ function browserProject(
         "axe-core",
         "clsx",
         "tailwind-merge",
-        "tailwind-variants",
+        "tailwind-variants/lite",
         // The layer browser tests compile fuse.css in the page.
         "tailwindcss",
       ],

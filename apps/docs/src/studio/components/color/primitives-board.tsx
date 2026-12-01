@@ -2,13 +2,12 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Text } from "@elmeragroup/fuse/text";
 
 import { STUDIO_PRIMITIVES } from "../../../generated/studio-seeds";
+import { tv } from "../../../lib/tv";
 import { studioToasts } from "../studio-persistence";
 
 const primitivesBoard = tv({

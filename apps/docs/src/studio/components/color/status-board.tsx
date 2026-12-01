@@ -1,12 +1,11 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { TextField } from "@elmeragroup/fuse/text-field";
 
+import { tv } from "../../../lib/tv";
 import { ROLE_TILES } from "../../lib/color-roles";
 import { PairTile } from "./pair-tile";
 

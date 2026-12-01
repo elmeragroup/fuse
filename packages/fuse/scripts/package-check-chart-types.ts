@@ -6,14 +6,15 @@
  * import resolves through the tarball's `exports` types condition, so a broken export map fails
  * here, and an unused `@ts-expect-error` fails like any other error.
  */
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
+import { compileTypeCases } from "./packed-type-cases";
+import type { TypeCase } from "./packed-type-cases";
 import { packageRootFromScript } from "./paths";
 import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { runCommandAsync } from "./run-command";
 import { fail, findTarball } from "./tarball";
 
 /**
@@ -39,7 +40,7 @@ const OLDER_TYPESCRIPT = olderTypescript();
 const packageRoot = packageRootFromScript(import.meta.url);
 
 /** The type-test files to copy, as source path and consumer file name. */
-function caseFiles(): Array<readonly [string, string]> {
+function caseFiles(): TypeCase[] {
   const sources = [
     ["src/components/chart", ""],
     ["test/packed-consumer/chart-types", "packed-"],
@@ -49,29 +50,6 @@ function caseFiles(): Array<readonly [string, string]> {
       .filter((name) => name.endsWith(".test-d.tsx"))
       .map((name) => [join(packageRoot, directory, name), `${prefix}${name}`] as const)
   );
-}
-
-function tsconfig(exact: boolean): string {
-  return `${JSON.stringify(
-    {
-      compilerOptions: {
-        target: "es2022",
-        lib: ["dom", "dom.iterable", "esnext"],
-        module: "esnext",
-        moduleResolution: "bundler",
-        jsx: "react-jsx",
-        strict: true,
-        noUncheckedIndexedAccess: true,
-        exactOptionalPropertyTypes: exact,
-        noEmit: true,
-        skipLibCheck: true,
-        types: [],
-      },
-      include: ["cases/**/*.tsx"],
-    },
-    null,
-    2
-  )}\n`;
 }
 
 const catalog = readWorkspaceCatalog();
@@ -95,29 +73,15 @@ try {
       },
       cutoff: releaseAgeCutoff(new Date()),
     },
-    async (consumer) => {
-      mkdirSync(join(consumer, "cases"));
-      for (const [source, name] of files) {
-        copyFileSync(source, join(consumer, "cases", name));
-      }
-      writeFileSync(join(consumer, "tsconfig.json"), tsconfig(false));
-      writeFileSync(join(consumer, "tsconfig.exact.json"), tsconfig(true));
-      const results: string[] = [];
-      for (const [compiler, version] of [
-        ["typescript", catalogVersion(catalog, "typescript")],
-        ["typescript-older", OLDER_TYPESCRIPT],
-      ] as const) {
-        for (const project of ["tsconfig.json", "tsconfig.exact.json"]) {
-          await runCommandAsync(
-            process.execPath,
-            [join(consumer, "node_modules", compiler, "bin/tsc"), "--noEmit", "-p", project],
-            { cwd: consumer, timeoutMs: 180_000 }
-          );
-          results.push(`TypeScript ${version} ${project}`);
-        }
-      }
-      return results;
-    }
+    (consumer) =>
+      compileTypeCases(consumer, {
+        cases: files,
+        compilers: [
+          { folder: "typescript", label: `TypeScript ${catalogVersion(catalog, "typescript")}` },
+          { folder: "typescript-older", label: `TypeScript ${OLDER_TYPESCRIPT}` },
+        ],
+        libCheck: "skip",
+      })
   );
   console.log(`Packed chart types pass ${String(files.length)} files under ${runs.join(", ")}`);
 } catch (error) {

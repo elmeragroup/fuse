@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Sidebar, useSidebar } from "@elmeragroup/fuse/sidebar";
 import { densityAttributes, ThemeScope } from "@elmeragroup/fuse/theme";
 import { Toast } from "@elmeragroup/fuse/toast";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
+import { tv } from "../../../../lib/tv";
 import { isTypingTarget } from "../../../../lib/typing-target";
 import { useLandingTheme } from "../landing-theme";
 import { useSideOverlay } from "../window-side";

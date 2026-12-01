@@ -1,10 +1,9 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Text } from "@elmeragroup/fuse/text";
 
 import { DocsCodeBlock } from "../../../components/docs-code-block";
+import { tv } from "../../../lib/tv";
 import { sectionTokens } from "../../lib/tokens";
 
 const syntaxBoard = tv({

@@ -5,8 +5,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
 import { Dialog } from "@elmeragroup/fuse/dialog";
@@ -15,6 +13,7 @@ import { COLOR_SCHEMES, LEGAL_THEMES, ThemeScope, themeSlug, useColorScheme } fr
 import type { ThemeInput } from "@elmeragroup/fuse/theme";
 
 import { COLOR_SCHEME_LABELS } from "../lib/theme";
+import { tv } from "../lib/tv";
 
 const themeMatrix = tv({
   slots: {

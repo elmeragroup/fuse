@@ -2,13 +2,13 @@ import type { ReactElement } from "react";
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
 import { DocsLede } from "../../../components/docs-lede";
 import { DocsPageTitle } from "../../../components/docs-page-title";
 import { NAV_GROUPS } from "../../../lib/nav";
 import { ogDocsPath, ogMetadata } from "../../../lib/og-metadata";
 import { HOME_PAGE } from "../../../lib/pages";
+import { tv } from "../../../lib/tv";
 
 export const metadata: Metadata = {
   title: "Overview",

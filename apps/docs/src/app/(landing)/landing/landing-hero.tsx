@@ -1,9 +1,8 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 
+import { tv } from "../../../lib/tv";
 import { BrandWordmark } from "./brand-wordmark";
 import { HeroWindow } from "./hero-window";
 import { BROWSE_COMPONENTS, LANDING_SUMMARY, PICKER_BRANDS, QUICK_START } from "./landing-facts";

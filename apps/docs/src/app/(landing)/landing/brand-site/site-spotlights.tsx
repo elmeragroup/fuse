@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../../lib/tv";
 import { SiteChecklist } from "./site-checklist";
 import type { SiteSection, SiteSpotlightFrame } from "./site-model";
 import { SiteButton, SitePhoto } from "./site-parts";

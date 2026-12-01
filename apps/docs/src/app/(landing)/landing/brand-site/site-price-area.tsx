@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { BarChart, formatChartValue, Sparkline } from "@elmeragroup/fuse/chart";
 import type { ChartConfig } from "@elmeragroup/fuse/chart";
 import { Field } from "@elmeragroup/fuse/field";
@@ -12,6 +10,7 @@ import { ShieldCheck } from "@elmeragroup/fuse/icons";
 import { Select } from "@elmeragroup/fuse/select";
 import type { SupportedLocale } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../../lib/tv";
 import { useSideOverlay } from "../window-side";
 import type { SitePriceArea as SitePriceAreaConfig, SiteSection } from "./site-model";
 

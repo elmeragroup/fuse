@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../../lib/tv";
 import type { Site, SiteLink } from "./site-model";
 
 const siteFooter = tv({

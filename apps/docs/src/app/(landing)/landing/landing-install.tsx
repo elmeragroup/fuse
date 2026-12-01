@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Toast } from "@elmeragroup/fuse/toast";
 
 import { INSTALL_COMMAND } from "../../../lib/docs-model";
+import { tv } from "../../../lib/tv";
 import { BrandHeatmap } from "./brand-heatmap";
 import { BROWSE_COMPONENTS, QUICK_START } from "./landing-facts";
 

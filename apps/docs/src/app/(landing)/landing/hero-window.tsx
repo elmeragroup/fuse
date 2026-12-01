@@ -4,7 +4,6 @@ import { Suspense, useEffect, useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import dynamic from "next/dynamic";
-import { tv } from "tailwind-variants";
 
 import { Lock } from "@elmeragroup/fuse/icons";
 import { THEME_IDENTITIES, ThemeScope } from "@elmeragroup/fuse/theme";
@@ -13,6 +12,7 @@ import type { BrandCode, ThemeIdentity } from "@elmeragroup/fuse/theme";
 import { RetryBoundary } from "../../../components/retry-boundary";
 import { SingleToggle } from "../../../components/single-toggle";
 import { IDENTITY_LABELS } from "../../../lib/theme";
+import { tv } from "../../../lib/tv";
 import { BrandSite } from "./brand-site/brand-site";
 import { SITES } from "./brand-site/sites";
 import { useLandingTheme } from "./landing-theme";

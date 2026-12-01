@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../../lib/tv";
 import type { Site, SiteActions, SiteSection, SiteTone } from "./site-model";
 import { SiteActionRow } from "./site-parts";
 

@@ -3,13 +3,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { BrandLogo, ElmeraGroupLogo, List, MagnifyingGlass, User } from "@elmeragroup/fuse/icons";
 import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
 import { Sheet } from "@elmeragroup/fuse/sheet";
 
+import { tv } from "../../../../lib/tv";
 import { BrandWordmark } from "../brand-wordmark";
 import { useSideOverlay } from "../window-side";
 import type { Site, SiteHeader as SiteHeaderConfig } from "./site-model";

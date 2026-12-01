@@ -3,13 +3,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import * as CssColor from "@elmeragroup/color/css-color";
 import * as Wcag from "@elmeragroup/color/wcag";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
 
+import { tv } from "../../../lib/tv";
 import { markVariant, pairMark } from "../../lib/color-roles";
 import type { PairMark, RolePair, RoleTile } from "../../lib/color-roles";
 import { canonicalColorCss } from "../../lib/token-values";

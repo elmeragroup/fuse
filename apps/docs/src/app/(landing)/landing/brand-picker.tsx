@@ -2,8 +2,7 @@
 
 import type { FocusEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../../lib/tv";
 import { BrandMark } from "./brand-mark";
 import { BrandWordmark } from "./brand-wordmark";
 import { PICKER_BRANDS } from "./landing-facts";

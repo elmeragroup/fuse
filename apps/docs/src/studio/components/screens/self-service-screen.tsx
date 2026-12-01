@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
@@ -14,6 +12,8 @@ import { RadioItem, RadioItemGroup } from "@elmeragroup/fuse/radio-group";
 import { Table } from "@elmeragroup/fuse/table";
 import { Text } from "@elmeragroup/fuse/text";
 import { Toast } from "@elmeragroup/fuse/toast";
+
+import { tv } from "../../../lib/tv";
 
 const selfServiceScreen = tv({
   slots: {

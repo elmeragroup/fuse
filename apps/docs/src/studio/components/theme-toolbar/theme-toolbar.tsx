@@ -12,14 +12,13 @@ import {
 } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Popover } from "@elmeragroup/fuse/popover";
 import type { PopoverContentProps } from "@elmeragroup/fuse/popover";
 import { Select } from "@elmeragroup/fuse/select";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
 
 import { STUDIO_SLOT_TOKENS } from "../../../generated/studio-slot-tokens";
+import { tv } from "../../../lib/tv";
 import { isTypingTarget } from "../../../lib/typing-target";
 import type { ArtboardSpec } from "../../lib/documents";
 import { DENSITY_LABELS } from "../../lib/labels";

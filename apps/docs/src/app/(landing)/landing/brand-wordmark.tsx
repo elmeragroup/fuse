@@ -1,7 +1,5 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import {
   ElmeraGroupLogo,
   FjordkraftForetagLogo,
@@ -14,6 +12,8 @@ import {
 import type { LogoProps } from "@elmeragroup/fuse/icons";
 import { BRANDS } from "@elmeragroup/fuse/theme";
 import type { BrandCode } from "@elmeragroup/fuse/theme";
+
+import { tv } from "../../../lib/tv";
 
 /** Each brand's full Fuse logo. */
 const FUSE_WORDMARKS = {

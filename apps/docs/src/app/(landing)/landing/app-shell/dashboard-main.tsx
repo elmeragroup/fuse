@@ -4,7 +4,6 @@ import { Suspense, useEffect } from "react";
 import type { ReactElement } from "react";
 
 import dynamic from "next/dynamic";
-import { tv } from "tailwind-variants";
 
 import { Breadcrumb } from "@elmeragroup/fuse/breadcrumb";
 import { Button } from "@elmeragroup/fuse/button";
@@ -17,6 +16,7 @@ import { BRANDS } from "@elmeragroup/fuse/theme";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
 import { SingleToggle } from "../../../../components/single-toggle";
+import { tv } from "../../../../lib/tv";
 import { useLandingTheme } from "../landing-theme";
 import { useSideOverlay } from "../window-side";
 import { BulkToolbar } from "./bulk-toolbar";

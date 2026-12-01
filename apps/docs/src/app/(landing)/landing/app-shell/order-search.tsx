@@ -15,7 +15,6 @@ import {
   tableFeatures,
 } from "@tanstack/react-table";
 import type { PaginationState, RowSelectionState, SortingState, Updater } from "@tanstack/react-table";
-import { tv } from "tailwind-variants";
 
 import { Avatar } from "@elmeragroup/fuse/avatar";
 import { Badge } from "@elmeragroup/fuse/badge";
@@ -36,6 +35,7 @@ import { InputGroup } from "@elmeragroup/fuse/input-group";
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Select } from "@elmeragroup/fuse/select";
 
+import { tv } from "../../../../lib/tv";
 import { useSideOverlay } from "../window-side";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES, relativeDate, SELLERS, STATUS_ORDER } from "./dashboard-orders";

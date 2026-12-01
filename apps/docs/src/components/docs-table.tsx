@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactElement, ThHTMLAttributes, TdHTMLAttributes } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../lib/tv";
 import { SCROLLER_FOCUS_RING } from "./scroller-focus-ring";
 
 const docsTable = tv({

@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -21,6 +19,8 @@ import { Switch } from "@elmeragroup/fuse/switch";
 import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Text } from "@elmeragroup/fuse/text";
 import { TextField } from "@elmeragroup/fuse/text-field";
+
+import { tv } from "../../../lib/tv";
 
 const componentsBoard = tv({
   slots: {

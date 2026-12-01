@@ -2,8 +2,6 @@
 
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
@@ -14,6 +12,8 @@ import { InputGroup } from "@elmeragroup/fuse/input-group";
 import { Item } from "@elmeragroup/fuse/item";
 import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Text } from "@elmeragroup/fuse/text";
+
+import { tv } from "../../../lib/tv";
 
 const shellsBoard = tv({
   slots: {

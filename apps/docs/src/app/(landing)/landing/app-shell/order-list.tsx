@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { cn, tv } from "tailwind-variants";
-
 import { Avatar } from "@elmeragroup/fuse/avatar";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -12,6 +10,7 @@ import { Empty } from "@elmeragroup/fuse/empty";
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Skeleton } from "@elmeragroup/fuse/skeleton";
 
+import { cn, tv } from "../../../../lib/tv";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES, relativeDate, SELLERS } from "./dashboard-orders";
 import type { Order } from "./dashboard-orders";

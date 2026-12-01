@@ -1,11 +1,12 @@
 import { clsx } from "clsx";
 import type { ClassValue } from "clsx";
-import { extendTailwindMerge } from "tailwind-merge";
 
-import { twMergeConfig } from "./tw-merge-config";
+import { twMerge } from "./tw-merge";
 
-const twMerge = extendTailwindMerge(twMergeConfig);
-
+/**
+ * Joins class values with clsx and merges them with Fuse's tailwind-merge instance, so a later class
+ * replaces an earlier one in the same conflict group.
+ */
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }

@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Moon, Sun } from "@elmeragroup/fuse/icons";
 import { Table } from "@elmeragroup/fuse/table";
@@ -37,6 +35,7 @@ import type {
   RoleValue,
 } from "../lib/palettes";
 import { COLOR_SCHEME_LABELS, IDENTITY_LABELS, SEGMENT_LABELS } from "../lib/theme";
+import { tv } from "../lib/tv";
 import { usePreviewTheme } from "./preview-theme";
 import { SCROLLER_FOCUS_RING } from "./scroller-focus-ring";
 import { SingleToggle } from "./single-toggle";

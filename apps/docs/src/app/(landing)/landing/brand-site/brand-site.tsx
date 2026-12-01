@@ -2,11 +2,10 @@
 
 import type { MouseEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { LocaleProvider } from "@elmeragroup/fuse/theme";
 import type { BrandCode } from "@elmeragroup/fuse/theme";
 
+import { tv } from "../../../../lib/tv";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { SiteHero } from "./site-hero";

@@ -32,6 +32,14 @@ type RestrictedPath = {
   readonly name: string;
   readonly message: string;
   readonly importNames?: string[];
+  readonly allowImportNames?: string[];
+  readonly allowTypeImports?: boolean;
+};
+
+/** One `no-restricted-imports` pattern entry, a gitignore-style group of specifiers. */
+type RestrictedPattern = {
+  readonly group: string[];
+  readonly message: string;
   readonly allowTypeImports?: boolean;
 };
 
@@ -71,26 +79,67 @@ const BASE_UI_AUTOCOMPLETE: RestrictedPath = {
     "Import Autocomplete from the @base-ui/react package root. It shares the combobox internals, so the subpath type-checks but crashes at runtime with a null React context.",
 };
 
-const TAILWIND_VARIANTS_TV: RestrictedPath = {
-  name: "tailwind-variants",
-  importNames: ["tv", "createTV"],
-  allowTypeImports: true,
-  message:
-    "Import tv from styles/tv. It shares cn's tailwind-merge extension, so a consumer's rounded-* class replaces rounded-inner in a recipe; the upstream tv keeps both.",
+/** One `no-restricted-imports` option: its path entries and its pattern entries. */
+type ImportRestrictions = {
+  readonly paths: ReadonlyArray<RestrictedPath>;
+  readonly patterns: ReadonlyArray<RestrictedPattern>;
 };
 
-/** `styles/tv.ts` wraps `createTV`, so only the upstream `tv` stays restricted there. */
-const TAILWIND_VARIANTS_TV_ONLY: RestrictedPath = { ...TAILWIND_VARIANTS_TV, importNames: ["tv"] };
+/**
+ * tailwind-variants under one message, as path entries for its root and `/lite` and one pattern for
+ * every other subpath, `/dist/*` included. Types stay importable, since they emit no code. Each
+ * value either bundles tailwind-variants' own merge engine, a second copy beside tailwind-merge
+ * that merges differently, or joins classes without merging. `/lite` is a path entry so the module
+ * that builds a `tv` can import its factories.
+ */
+function tailwindVariants(message: string): ImportRestrictions {
+  return {
+    paths: ["tailwind-variants", "tailwind-variants/lite"].map((name) => ({
+      name,
+      allowTypeImports: true,
+      message,
+    })),
+    patterns: [
+      {
+        group: ["tailwind-variants/**", "!tailwind-variants/lite"],
+        allowTypeImports: true,
+        message,
+      },
+    ],
+  };
+}
+
+/** The restrictions with the named lite factories allowed, for the module that builds a `tv`. */
+function allowLiteFactories(restrictions: ImportRestrictions, names: string[]): ImportRestrictions {
+  return {
+    ...restrictions,
+    paths: restrictions.paths.map((path) =>
+      path.name === "tailwind-variants/lite" ? { ...path, allowImportNames: names } : path
+    ),
+  };
+}
+
+const TAILWIND_VARIANTS = tailwindVariants(
+  "Import tv from styles/tv and cn from styles/cn. Both merge with Fuse's one tailwind-merge instance, so a consumer's rounded-* class replaces rounded-inner in a recipe."
+);
+
+/** The docs app's `tv` and `cn` in `src/lib/tv.ts` merge with tailwind-merge's default instance. */
+const DOCS_TAILWIND_VARIANTS = tailwindVariants(
+  "Import tv and cn from src/lib/tv. They merge with tailwind-merge, so the docs app loads one merge engine."
+);
 
 /** Every library module's import restrictions. */
-const LIBRARY_IMPORTS: ReadonlyArray<RestrictedPath> = [
-  LOCALIZED_STRING_DICTIONARY,
-  TANSTACK_TABLE,
-  TANSTACK_VIRTUAL,
-  BASE_UI_COMBOBOX,
-  BASE_UI_AUTOCOMPLETE,
-  TAILWIND_VARIANTS_TV,
-];
+const LIBRARY_IMPORTS: ImportRestrictions = {
+  paths: [
+    LOCALIZED_STRING_DICTIONARY,
+    TANSTACK_TABLE,
+    TANSTACK_VIRTUAL,
+    BASE_UI_COMBOBOX,
+    BASE_UI_AUTOCOMPLETE,
+    ...TAILWIND_VARIANTS.paths,
+  ],
+  patterns: TAILWIND_VARIANTS.patterns,
+};
 
 /**
  * The package build never reaches the writer of the tracked source exports, statically or
@@ -154,6 +203,18 @@ const EFFECT_IN_PUBLISHED: RestrictedModule = {
     "@elmeragroup/fuse does not depend on effect, so its published code and declarations may not name it.",
 };
 
+/**
+ * `tailwind-variants-3` is a dev-only alias of tailwind-variants 3.3.1, the oracle of the recipe
+ * differential test until #1260 removes it. Tests may import it. Published source and the apps may
+ * not, type imports included. The published package does not depend on it, so a declaration that
+ * names it would not resolve for a consumer, and no app installs it.
+ */
+const TAILWIND_VARIANTS_ORACLE: RestrictedModule = {
+  pattern: "^tailwind-variants-3(?:/|$)",
+  message:
+    "tailwind-variants-3 is the dev-only oracle of one test (#1260); the published package does not depend on it, and no app installs it.",
+};
+
 /** The curated icons import Phosphor's per-icon SSR modules only. */
 const PHOSPHOR_SSR_ONLY: ReadonlyArray<RestrictedModule> = [
   {
@@ -188,14 +249,16 @@ const INFRA_BOUNDARY: ReadonlyArray<RestrictedModule> = [
   },
 ];
 
-/** A path list with one restriction left out, for the module that owns what it restricts. */
-function without(paths: ReadonlyArray<RestrictedPath>, owned: RestrictedPath): RestrictedPath[] {
-  return paths.filter((path) => path !== owned);
+/** The restrictions with one path entry left out, for the module that owns what it restricts. */
+function without(restrictions: ImportRestrictions, owned: RestrictedPath): ImportRestrictions {
+  return { ...restrictions, paths: restrictions.paths.filter((path) => path !== owned) };
 }
 
-/** The `no-restricted-imports` setting for a set of paths. */
-function restrictImports(paths: ReadonlyArray<RestrictedPath>): ["error", { paths: RestrictedPath[] }] {
-  return ["error", { paths: [...paths] }];
+/** The `no-restricted-imports` setting for a set of restrictions. */
+function restrictImports(
+  restrictions: ImportRestrictions
+): ["error", { paths: RestrictedPath[]; patterns: RestrictedPattern[] }] {
+  return ["error", { paths: [...restrictions.paths], patterns: [...restrictions.patterns] }];
 }
 
 /**
@@ -499,7 +562,11 @@ export default defineConfig({
             ],
           },
         ],
-        "fuse/restricted-imports": restrictModules([TEMPORAL_POLYFILL, EFFECT_IN_PUBLISHED]),
+        "fuse/restricted-imports": restrictModules([
+          TEMPORAL_POLYFILL,
+          EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
+        ]),
         "fuse/state-face": "error",
         "fuse/surface-muted-foreground": "error",
       },
@@ -507,6 +574,7 @@ export default defineConfig({
     {
       files: ["apps/docs/src/**/*.{ts,tsx}"],
       rules: {
+        "no-restricted-imports": restrictImports(DOCS_TAILWIND_VARIANTS),
         "fuse/surface-muted-foreground": "error",
         "elmera/no-primitive-colors": "error",
         "elmera/no-raw-class-map": "error",
@@ -643,12 +711,17 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/docs/src/lib/tv.ts"],
+      rules: {
+        "no-restricted-imports": restrictImports(
+          allowLiteFactories(DOCS_TAILWIND_VARIANTS, ["createTV", "createCN"])
+        ),
+      },
+    },
+    {
       files: ["packages/fuse/src/styles/tv.ts"],
       rules: {
-        "no-restricted-imports": restrictImports([
-          ...without(LIBRARY_IMPORTS, TAILWIND_VARIANTS_TV),
-          TAILWIND_VARIANTS_TV_ONLY,
-        ]),
+        "no-restricted-imports": restrictImports(allowLiteFactories(LIBRARY_IMPORTS, ["createTV"])),
       },
     },
     {
@@ -690,19 +763,28 @@ export default defineConfig({
       files: ["packages/fuse/src/**/*.{js,jsx}"],
       rules: {
         "fuse/no-data-slot-selector": "error",
-        "fuse/restricted-imports": restrictModules([TEMPORAL_POLYFILL, EFFECT_IN_PUBLISHED]),
+        "fuse/restricted-imports": restrictModules([
+          TEMPORAL_POLYFILL,
+          EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
+        ]),
       },
     },
     {
       files: ["packages/fuse/src/temporal/**/*.{ts,tsx,js,jsx}"],
       rules: {
-        "fuse/restricted-imports": restrictModules([TEMPORAL_POLYFILL, COLOR_PACKAGE, EFFECT_IN_PUBLISHED]),
+        "fuse/restricted-imports": restrictModules([
+          TEMPORAL_POLYFILL,
+          COLOR_PACKAGE,
+          EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
+        ]),
       },
     },
     {
       files: ["packages/fuse/src/temporal-polyfill.ts"],
       rules: {
-        "fuse/restricted-imports": restrictModules([EFFECT_IN_PUBLISHED]),
+        "fuse/restricted-imports": restrictModules([EFFECT_IN_PUBLISHED, TAILWIND_VARIANTS_ORACLE]),
       },
     },
     {
@@ -806,6 +888,7 @@ export default defineConfig({
           TEMPORAL_POLYFILL,
           ...PHOSPHOR_SSR_ONLY,
           EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
         ]),
       },
     },
@@ -831,7 +914,7 @@ export default defineConfig({
     {
       files: ["apps/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
       rules: {
-        "fuse/restricted-imports": restrictModules([APP_DEEP_IMPORT], "check"),
+        "fuse/restricted-imports": restrictModules([APP_DEEP_IMPORT, TAILWIND_VARIANTS_ORACLE], "check"),
       },
     },
     {
@@ -844,14 +927,17 @@ export default defineConfig({
     {
       files: ["apps/docs/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
       rules: {
-        "fuse/restricted-imports": restrictModules([...DOCS_CHROME_SIDEBAR, APP_DEEP_IMPORT], "check"),
+        "fuse/restricted-imports": restrictModules(
+          [...DOCS_CHROME_SIDEBAR, APP_DEEP_IMPORT, TAILWIND_VARIANTS_ORACLE],
+          "check"
+        ),
       },
     },
     {
       files: ["apps/docs/src/app/(landing)/**"],
       rules: {
         "fuse/restricted-imports": restrictModules(
-          [...DOCS_CHROME_SIDEBAR, APP_DEEP_IMPORT, LANDING_NEXT_LINK],
+          [...DOCS_CHROME_SIDEBAR, APP_DEEP_IMPORT, LANDING_NEXT_LINK, TAILWIND_VARIANTS_ORACLE],
           "check"
         ),
       },
@@ -859,13 +945,16 @@ export default defineConfig({
     {
       files: ["apps/docs/src/app/(docs)/components/sidebar/**", "apps/docs/src/app/(docs)/blocks/*/demos/**"],
       rules: {
-        "fuse/restricted-imports": restrictModules([APP_DEEP_IMPORT], "check"),
+        "fuse/restricted-imports": restrictModules([APP_DEEP_IMPORT, TAILWIND_VARIANTS_ORACLE], "check"),
       },
     },
     {
       files: ["apps/docs/src/app/(landing)/landing/app-shell/**"],
       rules: {
-        "fuse/restricted-imports": restrictModules([APP_DEEP_IMPORT, LANDING_NEXT_LINK], "check"),
+        "fuse/restricted-imports": restrictModules(
+          [APP_DEEP_IMPORT, LANDING_NEXT_LINK, TAILWIND_VARIANTS_ORACLE],
+          "check"
+        ),
       },
     },
     {

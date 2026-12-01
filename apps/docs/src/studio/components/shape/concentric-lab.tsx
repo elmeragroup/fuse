@@ -3,14 +3,13 @@
 import { useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Skeleton } from "@elmeragroup/fuse/skeleton";
 import { Slider } from "@elmeragroup/fuse/slider";
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { checkCorner, cornerEquation, innerCorner } from "../../lib/corners";
 import { formatPx } from "../../lib/measure";
 

@@ -12,10 +12,9 @@ import {
 } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Badge } from "@elmeragroup/fuse/badge";
 
+import { tv } from "../../lib/tv";
 import type { PartRole } from "../lib/density-parts";
 import { boxSides, partRoleOf } from "../lib/measure";
 import type { Sides } from "../lib/measure";

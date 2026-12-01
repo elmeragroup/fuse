@@ -3,8 +3,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { AlertDialog } from "@elmeragroup/fuse/alert-dialog";
 import { Avatar } from "@elmeragroup/fuse/avatar";
 import { Badge } from "@elmeragroup/fuse/badge";
@@ -28,6 +26,7 @@ import { BRANDS } from "@elmeragroup/fuse/theme";
 import { TimelineList } from "@elmeragroup/fuse/timeline-list";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
+import { tv } from "../../../../lib/tv";
 import { useLandingTheme } from "../landing-theme";
 import { useSideOverlay } from "../window-side";
 import { useDashboard } from "./dashboard-context";

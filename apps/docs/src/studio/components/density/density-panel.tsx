@@ -2,8 +2,6 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Badge } from "@elmeragroup/fuse/badge";
 import { Button } from "@elmeragroup/fuse/button";
@@ -16,6 +14,7 @@ import { DENSITIES } from "@elmeragroup/fuse/theme";
 import type { Density } from "@elmeragroup/fuse/theme";
 import type { DensityRole } from "@elmeragroup/fuse/theme-catalog";
 
+import { tv } from "../../../lib/tv";
 import { MAX_METRIC_PX, STUDIO_METRICS, metricPx } from "../../lib/density-metrics";
 import type { StudioMetric } from "../../lib/density-metrics";
 import type { InspectedPart } from "../../lib/density-parts";

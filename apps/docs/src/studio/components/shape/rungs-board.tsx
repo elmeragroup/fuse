@@ -3,8 +3,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Input } from "@elmeragroup/fuse/input";
 import { Skeleton } from "@elmeragroup/fuse/skeleton";
@@ -12,6 +10,7 @@ import { Text } from "@elmeragroup/fuse/text";
 import type { ThemeIdentity } from "@elmeragroup/fuse/theme";
 
 import { IDENTITY_LABELS } from "../../../lib/theme";
+import { tv } from "../../../lib/tv";
 import { RUNGS, rungFormula } from "../../lib/corners";
 import type { RungId } from "../../lib/corners";
 import { formatPx } from "../../lib/measure";

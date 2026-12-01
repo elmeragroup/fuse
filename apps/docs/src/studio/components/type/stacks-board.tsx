@@ -1,9 +1,8 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Text } from "@elmeragroup/fuse/text";
 
+import { tv } from "../../../lib/tv";
 import { FONT_STACKS, FONT_STACK_LABELS, isFontStack, previewFontStack } from "../../lib/font-stacks";
 
 const stacksBoard = tv({

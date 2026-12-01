@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
+
+import { tv } from "../../lib/tv";
 
 const liveCodeFrame = tv({
   slots: {

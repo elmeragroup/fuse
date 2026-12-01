@@ -2,12 +2,11 @@
 
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import { CaretDown } from "@elmeragroup/fuse/icons";
 
+import { tv } from "../../lib/tv";
 import { useModifierLabel } from "./studio-shortcuts";
 import { useStudio } from "./studio-state";
 import { useViewportCommands, useViewportState, zoomLabel } from "./studio-viewport";

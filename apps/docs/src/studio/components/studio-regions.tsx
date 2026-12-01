@@ -3,8 +3,7 @@
 import { useEffect } from "react";
 import type { MouseEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
+import { tv } from "../../lib/tv";
 import { isTypingTarget } from "../../lib/typing-target";
 import { ChromeScope } from "./chrome-scope";
 import { OVERLAYS } from "./studio-shortcuts";

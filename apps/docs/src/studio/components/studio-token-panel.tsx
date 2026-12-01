@@ -12,7 +12,6 @@ import {
 import type { ReactElement, ReactNode, RefObject } from "react";
 
 import { createPortal } from "react-dom";
-import { tv } from "tailwind-variants";
 
 import * as CssColor from "@elmeragroup/color/css-color";
 import type { Srgb } from "@elmeragroup/color/srgb";
@@ -26,6 +25,7 @@ import { ThemeScope } from "@elmeragroup/fuse/theme";
 import { Toggle } from "@elmeragroup/fuse/toggle";
 
 import { SingleToggle } from "../../components/single-toggle";
+import { tv } from "../../lib/tv";
 import { markVariant, pairMark } from "../lib/color-roles";
 import type { PairMark } from "../lib/color-roles";
 import type { ArtboardScheme } from "../lib/documents";

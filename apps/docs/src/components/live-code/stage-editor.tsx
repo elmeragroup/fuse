@@ -12,7 +12,6 @@ import {
 import type { ReactElement } from "react";
 
 import { createPortal } from "react-dom";
-import { tv } from "tailwind-variants";
 
 import { ArrowsClockwise, Check, Copy } from "@elmeragroup/fuse/icons";
 
@@ -26,6 +25,7 @@ import type { PropSpec } from "../../lib/live-code/schema";
 import { findSites } from "../../lib/live-code/sites";
 import type { Site } from "../../lib/live-code/sites";
 import type { LiveCodeStore, LiveSite, SiteValue } from "../../lib/live-code/store";
+import { tv } from "../../lib/tv";
 import { ExpandableMenu } from "./expandable-menu";
 
 const stageEditor = tv({

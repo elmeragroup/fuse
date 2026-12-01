@@ -1,4 +1,4 @@
-import { cn } from "tailwind-variants";
+import { cn } from "../lib/tv";
 
 /**
  * The focus ring of a docs scroller that is a tab stop: a code block, a docs table's wrap and the

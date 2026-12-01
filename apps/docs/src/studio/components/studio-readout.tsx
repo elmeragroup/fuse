@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { DescriptionList } from "@elmeragroup/fuse/description-list";
+
+import { tv } from "../../lib/tv";
 
 const studioReadout = tv({
   slots: {

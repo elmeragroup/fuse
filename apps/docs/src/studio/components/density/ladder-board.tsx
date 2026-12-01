@@ -3,8 +3,6 @@
 import { useCallback, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { MagnifyingGlass, Star } from "@elmeragroup/fuse/icons";
@@ -13,6 +11,7 @@ import { Table } from "@elmeragroup/fuse/table";
 import { Text } from "@elmeragroup/fuse/text";
 import { Toggle } from "@elmeragroup/fuse/toggle";
 
+import { tv } from "../../../lib/tv";
 import { formatPx } from "../../lib/measure";
 
 const ladderBoard = tv({

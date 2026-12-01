@@ -3,8 +3,8 @@
 import type { ReactElement } from "react";
 
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
+import { tv } from "../lib/tv";
 import { STUDIO_HEADER_LINK } from "../studio/registration";
 import { usePreviewTheme } from "./preview-theme";
 import { SitePaletteTrigger } from "./site-palette/site-palette";

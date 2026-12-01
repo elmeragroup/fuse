@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Button } from "@elmeragroup/fuse/button";
 import { ArrowsClockwise, ArrowSquareOut, Lock } from "@elmeragroup/fuse/icons";
 import { Tabs } from "@elmeragroup/fuse/tabs";
@@ -15,6 +13,7 @@ import { encodeBlockPreviewMessage, parseBlockPreviewMessage } from "../lib/bloc
 import { BLOCK_VIEWPORTS, fitViewport, VIEWPORT_LABELS } from "../lib/block-viewport";
 import type { BlockViewport } from "../lib/block-viewport";
 import { THEME_QUERY } from "../lib/theme-address";
+import { tv } from "../lib/tv";
 import { BlockCode } from "./block-code";
 import type { BlockFile } from "./block-code";
 import { usePreviewTheme } from "./preview-theme";

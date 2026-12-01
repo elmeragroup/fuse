@@ -4,11 +4,11 @@ import type { ReactElement } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { tv } from "tailwind-variants";
 
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 
 import { NAV_GROUPS } from "../lib/nav";
+import { tv } from "../lib/tv";
 
 const sideNav = tv({
   slots: {

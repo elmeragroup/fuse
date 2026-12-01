@@ -1,10 +1,9 @@
 import { Fragment } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { cn, tv } from "tailwind-variants";
-
 import { Meter } from "@elmeragroup/fuse/meter";
 
+import { cn, tv } from "../../../lib/tv";
 import { landingComponent } from "./landing-facts";
 
 const productParts = tv({

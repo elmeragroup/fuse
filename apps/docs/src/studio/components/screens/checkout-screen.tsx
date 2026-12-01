@@ -3,8 +3,6 @@
 import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Button } from "@elmeragroup/fuse/button";
 import { Card } from "@elmeragroup/fuse/card";
@@ -21,6 +19,8 @@ import { Separator } from "@elmeragroup/fuse/separator";
 import "@elmeragroup/fuse/temporal-polyfill";
 import { Text } from "@elmeragroup/fuse/text";
 import { TextField } from "@elmeragroup/fuse/text-field";
+
+import { tv } from "../../../lib/tv";
 
 const checkoutScreen = tv({
   slots: {

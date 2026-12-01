@@ -1,11 +1,11 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Monitor, Moon, Sun } from "@elmeragroup/fuse/icons";
 import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 import { COLOR_SCHEMES } from "@elmeragroup/fuse/theme";
 import type { ColorScheme } from "@elmeragroup/fuse/theme";
+
+import { tv } from "../../../../lib/tv";
 
 const GLYPHS = {
   light: Sun,

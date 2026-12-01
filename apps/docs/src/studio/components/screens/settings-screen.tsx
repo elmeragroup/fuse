@@ -3,8 +3,6 @@
 import { useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { AlertDialog } from "@elmeragroup/fuse/alert-dialog";
 import { Button } from "@elmeragroup/fuse/button";
 import { Dialog } from "@elmeragroup/fuse/dialog";
@@ -17,6 +15,8 @@ import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Text } from "@elmeragroup/fuse/text";
 import { TextField } from "@elmeragroup/fuse/text-field";
 import { Toast } from "@elmeragroup/fuse/toast";
+
+import { tv } from "../../../lib/tv";
 
 const settingsScreen = tv({
   slots: {
