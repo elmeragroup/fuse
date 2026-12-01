@@ -132,7 +132,11 @@ export type PhoneNumberFieldProps = {
    * release submit `+46701234567`. A shallow copy, such as `{ ...metadata }` written in a render, is
    * the same metadata and replaces nothing. To limit the picker, pass `countries` instead, since
    * trimmed metadata can no longer parse the numbers it leaves out. It does not make the bundle
-   * smaller, since the field imports its full default metadata either way.
+   * smaller, since the field imports its full default metadata either way. When the field
+   * formats a Norwegian mobile number, the default metadata groups it in pairs, such as
+   * `41 23 45 67`, as Norway's numbering regulation does, unless a later libphonenumber-js release
+   * changes Norway's formats, which the field then follows. Custom metadata applies its own
+   * formatting rules.
    */
   metadata?: MetadataJson;
   /**

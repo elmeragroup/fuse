@@ -4,10 +4,10 @@ import {
   getCountries as getMetadataCountries,
   getCountryCallingCode,
 } from "libphonenumber-js/core";
-import defaultMetadata from "libphonenumber-js/metadata.min.json";
 
 import { flagAssets } from "../../flags";
 import type { FlagAssetCode } from "../../flags";
+import { defaultMetadata } from "./phone-metadata";
 
 /** The product and compliance exclusions, copied from the reference. */
 const PRODUCT_EXCLUDED_COUNTRY_CODES = new Set<CountryCode>([
@@ -72,14 +72,14 @@ export type PhoneNumberCountry = {
 
 export type PhoneNumberFormat = "e164" | "international" | "national" | "raw";
 
-// SAFETY: the pinned min metadata JSON is the MetadataJson document libphonenumber-js ships.
-const metadataJson: MetadataJson = defaultMetadata;
-
 function isPhoneCountryCode(code: string): code is PhoneCountryCode {
   return Object.hasOwn(flagAssets, code);
 }
 
-function createCountry(country: PhoneCountryCode, metadata: MetadataJson = metadataJson): PhoneNumberCountry {
+function createCountry(
+  country: PhoneCountryCode,
+  metadata: MetadataJson = defaultMetadata
+): PhoneNumberCountry {
   return {
     code: country,
     dialCode: `+${getCountryCallingCode(country, metadata)}`,
@@ -91,7 +91,7 @@ function createCountry(country: PhoneCountryCode, metadata: MetadataJson = metad
  * codes without a packaged flag, and, given an allow list, only the ones it names.
  */
 export function getCountries(
-  metadata: MetadataJson = metadataJson,
+  metadata: MetadataJson = defaultMetadata,
   allowed?: readonly string[]
 ): PhoneNumberCountry[] {
   return getMetadataCountries(metadata).reduce<PhoneNumberCountry[]>((acc, country) => {
@@ -536,4 +536,4 @@ export function resolvePhoneFieldValues({
   };
 }
 
-export { metadataJson as defaultMetadata };
+export { defaultMetadata };

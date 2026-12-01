@@ -966,3 +966,29 @@ describe("PhoneEditor parse budget", () => {
     expect(parses.count).toBe(0);
   });
 });
+
+describe("PhoneEditor Norwegian grouping", () => {
+  /** What a field without `metadata` shows and emits for `digits` typed in Norway. */
+  function typedInNorway(digits: string) {
+    const values = (outputFormat: "national" | "international") =>
+      shown(fill(PhoneEditor.create({ defaultCountryCode: "NO", formatOnType: true, outputFormat }), digits));
+    return { national: values("national"), international: values("international") };
+  }
+
+  // The oracle is § 16 of nummerforskriften (FOR-2004-02-16-426), as FOR-2019-12-13-1767 wrote
+  // it: one number per 8-digit range of its table, which PhoneEditor must group as the regulation
+  // writes that range.
+  it.each([
+    ["2x and 3x landline", "22123456", "22 12 34 56"],
+    ["4x mobile", "41234567", "41 23 45 67"],
+    ["50 to 57 landline", "51234567", "51 23 45 67"],
+    ["59 M2M and IoT", "59123456", "59 12 34 56"],
+    ["60 to 79 landline", "73123456", "73 12 34 56"],
+    ["8xx special", "80012345", "800 12 345"],
+    ["9x mobile", "91234567", "91 23 45 67"],
+  ])("writes a %s number as § 16 does", (_range, digits, written) => {
+    const { national, international } = typedInNorway(digits);
+    expect(national).toEqual({ display: written, output: written, country: "NO" });
+    expect(international).toEqual({ display: written, output: `+47 ${written}`, country: "NO" });
+  });
+});
