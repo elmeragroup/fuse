@@ -4273,10 +4273,6 @@
         "className": "entry-floor:[--entry-text:max(16px,var(--field-text,var(--control-text)))]"
       },
       {
-        "part": "field",
-        "className": "[&>.sr-only]:w-auto"
-      },
-      {
         "part": "month-separator",
         "className": "aria-invalid:focus-visible:ring-0"
       },

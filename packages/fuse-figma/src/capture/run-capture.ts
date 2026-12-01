@@ -472,11 +472,12 @@ function unmatchedClasses(element: RawElement, { matched, styled }: Matching): r
 }
 
 /**
- * Which classes of a root's tree some matched rule is written for, by the element that carries the
- * class: each selector of a rule that matched an element, its pseudo-elements included, is written
- * for one class (`classWrittenFor` in `winners.ts`), which the element or the nearest element above
- * it carries. Losing rules count, since a class whose rule matched and lost still styled the state
- * its cell shows.
+ * Which classes of a root's tree some matched rule selects through, by the element that carries the
+ * class. Each selector of a rule that matched an element, its pseudo-elements included, credits the
+ * class and carrier that `owningClass` in `winners.ts` returns for it. For `.dark .foo` that is the
+ * element's `foo`, not the `dark` that `classWrittenFor` names. A child variant's rule that matched
+ * the child counts on the parent that carries the utility. Losing rules count, since a class whose
+ * rule matched and lost still styled the state its cell shows.
  */
 function matchedClasses(
   root: RawElement,

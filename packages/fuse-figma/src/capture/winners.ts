@@ -2,7 +2,8 @@
  * Resolve an element's cascade from the rules Chromium matched on it: which authored declaration
  * wins each longhand, by origin, layer, importance, specificity and order (CSS Cascade 5 §6), and
  * which class each winning rule selects through. Chromium decides which rules match, so nothing here
- * matches a selector. It reads a selector only for the class names it names.
+ * matches a selector. It reads a selector only for the class names it names and the sibling
+ * combinators `+` and `~`.
  */
 
 import type { CapturedDeclaration, DeclarationSource } from "./capture-format.ts";
@@ -277,11 +278,27 @@ const UNCLASSED = {
  */
 export function selectorsIn(list: string): readonly string[] {
   const selectors: string[] = [];
+  let start = 0;
+  for (const index of indicesOutside(list, "nest")) {
+    if (list[index] === ",") {
+      selectors.push(list.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  selectors.push(list.slice(start).trim());
+  return selectors.filter((selector) => selector !== "");
+}
+
+/**
+ * The indices of a selector's characters outside attribute brackets, strings and escapes, and
+ * outside parentheses too where `parentheses` nest.
+ */
+function indicesOutside(text: string, parentheses: "nest" | "flat"): readonly number[] {
+  const indices: number[] = [];
   let depth = 0;
   let quote: string | undefined;
-  let start = 0;
-  for (let index = 0; index < list.length; index += 1) {
-    const character = list[index] ?? "";
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index] ?? "";
     if (quote !== undefined) {
       if (character === "\\") {
         index += 1;
@@ -292,17 +309,24 @@ export function selectorsIn(list: string): readonly string[] {
       index += 1;
     } else if (character === '"' || character === "'") {
       quote = character;
-    } else if (character === "(" || character === "[") {
+    } else if (character === "[" || (character === "(" && parentheses === "nest")) {
       depth += 1;
-    } else if (character === ")" || character === "]") {
+    } else if (character === "]" || (character === ")" && parentheses === "nest")) {
       depth -= 1;
-    } else if (character === "," && depth === 0) {
-      selectors.push(list.slice(start, index).trim());
-      start = index + 1;
+    } else if (depth === 0) {
+      indices.push(index);
     }
   }
-  selectors.push(list.slice(start).trim());
-  return selectors.filter((selector) => selector !== "");
+  return indices;
+}
+
+/**
+ * Whether a complex selector joins compounds with `+` or `~`, which name a sibling, not an ancestor,
+ * at any depth: a group variant stacked on `[&+.child]:` puts the `+` inside an `:is()`. A `+` in
+ * `:nth-child(2n+1)` reads as one too, which only keeps the rule on the element's own classes.
+ */
+function joinsSiblings(selector: string): boolean {
+  return indicesOutside(selector, "flat").some((index) => selector[index] === "+" || selector[index] === "~");
 }
 
 /**
@@ -332,21 +356,39 @@ function writtenForAmong(names: readonly string[]): string | undefined {
 export type OwningClass = { readonly className: string; readonly owner: number };
 
 /**
- * The class a rule selects through and the element that carries it: the first of the rule's class
- * names the element carries, or else the nearest ancestor's. Each selector of the rule's list
- * offers the class it is written for ({@link classWrittenFor}) first, then its other classes in
- * the order it names them.
+ * The class a rule selects through and the element that carries it. Each selector of the rule's
+ * list offers the class it is written for ({@link classWrittenFor}). That class counts when the
+ * element carries it. It also counts on the nearest ancestor that carries it when it is the
+ * selector's only class holding `:` and no `+` or `~` joins the selector's compounds, since a
+ * sibling combinator names an element beside the path. `[&>.sr-only]:w-auto` compiles to
+ * `.\[\&\>\.sr-only\]\:w-auto > .sr-only`, so its rule goes to the parent that carries the utility,
+ * not to the child's `sr-only`. `in-[.hover\:block]:underline` names the context `hover:block` as
+ * well, so its rule never moves up to an ancestor that carries the context. The nearest counted
+ * class wins, the first in list order on a tie, so the element's own `.underline` beats a child
+ * variant merged into the same list. With none counted, the rule goes to the first class the
+ * element carries, each selector offering its written-for class before its other classes, or else
+ * the nearest ancestor's.
  *
  * @param rule - The rule.
  * @param classes - The classes of the element, then of each ancestor up to `<html>`.
  * @returns The class and how many elements up it sits, or the rule's unclassed name on the element.
  */
 export function owningClass(rule: RecordedRule, classes: readonly (readonly string[])[]): OwningClass {
-  const named = selectorsIn(rule.selector).flatMap((selector) => {
+  const selectors = selectorsIn(rule.selector).map((selector) => {
     const names = classNamesIn(selector);
-    const subject = writtenForAmong(names);
-    return subject === undefined ? names : [subject, ...names.filter((name) => name !== subject)];
+    return {
+      names,
+      subject: writtenForAmong(names),
+      reachesUp: new Set(names.filter((name) => name.includes(":"))).size === 1 && !joinsSiblings(selector),
+    };
   });
+  const counted = writtenForOwner(selectors, classes);
+  if (counted !== undefined) {
+    return counted;
+  }
+  const named = selectors.flatMap(({ names, subject }) =>
+    subject === undefined ? names : [subject, ...names.filter((name) => name !== subject)]
+  );
   for (const [owner, carried] of classes.entries()) {
     const className = named.find((name) => carried.includes(name));
     if (className !== undefined) {
@@ -354,6 +396,34 @@ export function owningClass(rule: RecordedRule, classes: readonly (readonly stri
     }
   }
   return { className: UNCLASSED[rule.source], owner: 0 };
+}
+
+/**
+ * One selector of a rule's list: its class names in order, the class it is written for, and whether
+ * that class also counts on an ancestor.
+ */
+type SelectorClasses = {
+  readonly names: readonly string[];
+  readonly subject: string | undefined;
+  readonly reachesUp: boolean;
+};
+
+/** The nearest written-for class that counts, as {@link owningClass} describes. */
+function writtenForOwner(
+  selectors: readonly SelectorClasses[],
+  classes: readonly (readonly string[])[]
+): OwningClass | undefined {
+  let nearest: OwningClass | undefined;
+  for (const { subject, reachesUp } of selectors) {
+    if (subject !== undefined) {
+      const reach = reachesUp ? classes : classes.slice(0, 1);
+      const owner = reach.findIndex((carried) => carried.includes(subject));
+      if (owner !== -1 && (nearest === undefined || owner < nearest.owner)) {
+        nearest = { className: subject, owner };
+      }
+    }
+  }
+  return nearest;
 }
 
 /** A declaration that wins at least one longhand of an element, with its rule. */

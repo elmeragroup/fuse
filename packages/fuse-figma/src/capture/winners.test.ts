@@ -10,7 +10,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { classWrittenFor } from "./winners.ts";
+import type { RecordedRule } from "./winners.ts";
+import { classWrittenFor, owningClass } from "./winners.ts";
 
 describe("classWrittenFor", () => {
   it.each<readonly [string, string, string, string]>([
@@ -95,5 +96,74 @@ describe("classWrittenFor", () => {
 
   it("names nothing for a selector without a class", () => {
     expect(classWrittenFor('[data-slot="frame"] > *')).toBeUndefined();
+  });
+});
+
+describe("owningClass", () => {
+  // Unit under test: the class a rule is credited to and the element that carries it. Oracle: the
+  // element whose `class` attribute holds the rule's own utility, read off the hand-written path.
+  const rule = (selector: string): RecordedRule => ({
+    source: "fuse",
+    layer: "utilities",
+    selector,
+    specificity: [0, 2, 0],
+    properties: [],
+  });
+
+  it.each<readonly [string, string, readonly (readonly string[])[], string, number]>([
+    [
+      "a child variant to the parent that carries it, not to the child's class",
+      String.raw`.\[\&\>\.sr-only\]\:w-auto > .sr-only`,
+      [
+        ["pointer-events-none", "sr-only"],
+        ["flex-col", "[&>.sr-only]:w-auto"],
+      ],
+      "[&>.sr-only]:w-auto",
+      1,
+    ],
+    [
+      "a selector of no variant to the element's own class, not to an ancestor's context class",
+      ".dark .foo",
+      [["foo"], ["dark"]],
+      "foo",
+      0,
+    ],
+    [
+      "a merged list to the element's own class, not to an ancestor's child variant",
+      String.raw`:where(.\[\:where\(\&\)\>\.child\]\:underline) > .child, .underline`,
+      [["child", "underline"], ["[:where(&)>.child]:underline"]],
+      "underline",
+      0,
+    ],
+    [
+      "a variant naming a context class with a colon to the element, not to the ancestor's context",
+      String.raw`:where(:is(.hover\:block)) .in-\[\.hover\\\:block\]\:underline`,
+      [[String.raw`in-[.hover\:block]:underline`], ["hover:block"]],
+      String.raw`in-[.hover\:block]:underline`,
+      0,
+    ],
+    [
+      "a child variant whose selector also names a context class with a colon to the parent's utility, not to its group",
+      String.raw`:is(:where(.group)[data-open] :is(.\[\&\>span\:not\(\.hover\\\:block\)\]\:group-data-open\:underline > span:not(.hover\:block)))`,
+      [[], ["group", String.raw`[&>span:not(.hover\:block)]:group-data-open:underline`]],
+      String.raw`[&>span:not(.hover\:block)]:group-data-open:underline`,
+      1,
+    ],
+    [
+      "a sibling variant to the element's own class, not to an ancestor that carries the utility",
+      String.raw`.\[\&\+\.child\]\:underline + .child`,
+      [["child"], ["[&+.child]:underline"]],
+      "child",
+      0,
+    ],
+    [
+      "a sibling variant under a group variant to the element's own class, not to an ancestor that carries the utility",
+      String.raw`:is(:where(.group)[data-open] :is(.\[\&\+\.child\]\:group-data-open\:underline + .child))`,
+      [["child"], ["group", "[&+.child]:group-data-open:underline"]],
+      "child",
+      0,
+    ],
+  ])("credits %s", (_case, selector, classes, className, owner) => {
+    expect(owningClass(rule(selector), classes)).toEqual({ className, owner });
   });
 });
