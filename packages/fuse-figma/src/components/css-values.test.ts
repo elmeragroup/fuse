@@ -7,6 +7,7 @@ import {
   evaluateNumber,
   evaluatePercentage,
   inFont,
+  isInfiniteLength,
   makeVariableIndex,
   readColor,
   readNumber,
@@ -85,6 +86,16 @@ describe("evaluateNumber", () => {
   it("refuses anything that still references a variable", () => {
     expect(evaluateNumber("calc(2px - var(--x))")).toBeUndefined();
     expect(evaluateNumber("auto")).toBeUndefined();
+  });
+});
+
+describe("isInfiniteLength", () => {
+  it("reads both lengths Lightning CSS writes for an infinite radius as infinite", () => {
+    expect(["3.40282e38px", "2147483647px"].map(isInfiniteLength)).toEqual([true, true]);
+  });
+
+  it("reads a large finite length as finite", () => {
+    expect(["2147483646px", "3.4e38px", "9999px"].map(isInfiniteLength)).toEqual([false, false, false]);
   });
 });
 

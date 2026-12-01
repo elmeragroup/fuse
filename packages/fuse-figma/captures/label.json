@@ -124,7 +124,7 @@
     {"property":"--tw-font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"width","value":"100%","important":false,"longhands":["width"],"source":"fuse","layer":"","selector":".\\[\\&\\>\\:where\\(\\:not\\(\\[data-slot\\=checkbox\\]\\,\\[data-slot\\=switch\\]\\)\\)\\]\\:w-full > :where(:not([data-slot=\"checkbox\"], [data-slot=\"switch\"]))","className":"[&>:where(:not([data-slot=checkbox],[data-slot=switch]))]:w-full","owner":1},
-    {"property":"opacity","value":".5","important":false,"longhands":["opacity"],"source":"fuse","layer":"","selector":".group-data-disabled\\/field\\:opacity-50:is(:is(:where(.group\\/field):where([data-disabled=\"true\"]), :where(.group\\/field):where([data-disabled]:not([data-disabled=\"false\"]))) *)","className":"group-data-disabled/field:opacity-50","owner":0}
+    {"property":"opacity","value":".5","important":false,"longhands":["opacity"],"source":"fuse","layer":"","selector":":is(:is(:where(.group\\/field):where([data-disabled=\"true\"]), :where(.group\\/field):where([data-disabled]:not([data-disabled=\"false\"]))) .group-data-disabled\\/field\\:opacity-50)","className":"group-data-disabled/field:opacity-50","owner":0}
   ],
   "cells": [
     {

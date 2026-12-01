@@ -129,7 +129,7 @@
     {"property":"height","value":"2rem","important":false,"longhands":["height"],"source":"fuse","layer":"","selector":".size-8","className":"size-8","owner":0},
     {"property":"flex-shrink","value":"0","important":false,"longhands":["flex-shrink"],"source":"fuse","layer":"","selector":".shrink-0","className":"shrink-0","owner":0},
     {"property":"overflow","value":"hidden","important":false,"longhands":["overflow-x","overflow-y"],"source":"fuse","layer":"","selector":".overflow-hidden","className":"overflow-hidden","owner":0},
-    {"property":"border-radius","value":"3.40282e38px","important":false,"longhands":["border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],"source":"fuse","layer":"","selector":".rounded-full","className":"rounded-full","owner":0},
+    {"property":"border-radius","value":"2147483647px","important":false,"longhands":["border-top-left-radius","border-top-right-radius","border-bottom-right-radius","border-bottom-left-radius"],"source":"fuse","layer":"","selector":".rounded-full","className":"rounded-full","owner":0},
     {"property":"background-color","value":"var(--muted)","important":false,"longhands":["background-color"],"source":"fuse","layer":"","selector":".bg-muted","className":"bg-muted","owner":0},
     {"property":"vertical-align","value":"middle","important":false,"longhands":["vertical-align"],"source":"fuse","layer":"","selector":".align-middle","className":"align-middle","owner":0},
     {"property":"font-size","value":"var(--text-sm)","important":false,"longhands":["font-size"],"source":"fuse","layer":"","selector":".text-sm","className":"text-sm","owner":0},

@@ -9,7 +9,7 @@ import type { CDPSession } from "playwright";
 
 import type { MeasuredFacts } from "./capture-format.ts";
 import { lossyTexts, textsBelow } from "./element-content.ts";
-import { classNamesIn, physicalLonghand, selectorsIn } from "./winners.ts";
+import { classWrittenFor, physicalLonghand, selectorsIn } from "./winners.ts";
 import type { RawProperty, RawRule, RuleSource } from "./winners.ts";
 
 /** An element as the page holds it, with the rules Chromium matched on it. */
@@ -457,9 +457,8 @@ export async function expandLonghands(
 }
 
 /**
- * The classes the page's stylesheets write a rule for: the first class each selector of each style
- * rule names, as a Tailwind utility's selector names its own class first, in every imported sheet,
- * layer, media query and nesting.
+ * The classes the page's stylesheets write a rule for: the class each selector of each style rule
+ * is written for ({@link classWrittenFor}), in every imported sheet, layer, media query and nesting.
  *
  * @param cdp - The page's DevTools session.
  * @returns The classes.
@@ -492,8 +491,8 @@ export async function styledClasses(cdp: CDPSession): Promise<ReadonlySet<string
   return new Set(
     lists.flatMap((list) =>
       selectorsIn(list).flatMap((selector) => {
-        const [first] = classNamesIn(selector);
-        return first === undefined ? [] : [first];
+        const className = classWrittenFor(selector);
+        return className === undefined ? [] : [className];
       })
     )
   );

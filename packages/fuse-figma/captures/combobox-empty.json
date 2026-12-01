@@ -147,7 +147,7 @@
     {"property":"font-size","value":"var(--text-sm)","important":false,"longhands":["font-size"],"source":"fuse","layer":"","selector":".text-sm","className":"text-sm","owner":0},
     {"property":"line-height","value":"var(--tw-leading, var(--text-sm--line-height))","important":false,"longhands":["line-height"],"source":"fuse","layer":"","selector":".text-sm","className":"text-sm","owner":0},
     {"property":"color","value":"var(--muted-foreground)","important":false,"longhands":["color"],"source":"fuse","layer":"","selector":".text-muted-foreground","className":"text-muted-foreground","owner":0},
-    {"property":"display","value":"flex","important":false,"longhands":["display"],"source":"fuse","layer":"","selector":".group-data-empty\\/combobox-content\\:flex:is(:where(.group\\/combobox-content)[data-empty] *)","className":"group-data-empty/combobox-content:flex","owner":0}
+    {"property":"display","value":"flex","important":false,"longhands":["display"],"source":"fuse","layer":"","selector":":is(:where(.group\\/combobox-content)[data-empty] .group-data-empty\\/combobox-content\\:flex)","className":"group-data-empty/combobox-content:flex","owner":0}
   ],
   "cells": [
     {
