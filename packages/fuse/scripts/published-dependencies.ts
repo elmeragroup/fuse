@@ -15,53 +15,19 @@ export type WorkspaceCatalog = ReadonlyMap<string, string>;
  * styling hooks, data attributes or generated output are part of the rendered result, so a
  * consumer resolving a newer release could change what Fuse renders. `temporal-polyfill` writes
  * the dates and times the date components show in engines without Temporal, through the
- * `Intl.DateTimeFormat` it installs.
+ * `Intl.DateTimeFormat` it installs. `sugar-high` writes the token markup and colors `Code`
+ * renders, and its 2.6.1 patch release changed them across most JSX sources.
  */
 const EXACT_DEPENDENCY_PINS: ReadonlySet<string> = new Set([
   "@base-ui/react",
   "@phosphor-icons/react",
+  "sugar-high",
   "temporal-polyfill",
 ]);
 
-/**
- * Deliberate published floors below `^<catalog version>`. Every other dependency publishes the
- * range derived from the `pnpm-workspace.yaml` catalog.
- */
-const DEPENDENCY_FLOOR_OVERRIDES: ReadonlyMap<string, string> = new Map([
-  // Any 2.4 release carries the granular `core` and `lang/javascript` entries Code imports;
-  // the catalog's 2.4.1 is only the version the workspace tests.
-  ["sugar-high", "^2.4.0"],
-]);
+const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
 
-type VersionParts = readonly [major: number, minor: number, patch: number];
-
-const VERSION = /^(\d+)(?:\.(\d+)(?:\.(\d+))?)?$/;
-
-/** The one version grammar: `<major>[.<minor>[.<patch>]]`, and how many parts were written. */
-function parseVersionParts(
-  text: string
-): { readonly parts: VersionParts; readonly written: 1 | 2 | 3 } | undefined {
-  const match = VERSION.exec(text);
-  if (match?.[1] === undefined) {
-    return undefined;
-  }
-  const [, major, minor, patch] = match;
-  const written = patch !== undefined ? 3 : minor !== undefined ? 2 : 1;
-  return { parts: [Number(major), Number(minor ?? 0), Number(patch ?? 0)], written };
-}
-
-function parseReleaseVersion(version: string): VersionParts | undefined {
-  const parsed = parseVersionParts(version);
-  return parsed?.written === 3 ? parsed.parts : undefined;
-}
-
-function parseCaretFloor(range: string): VersionParts | undefined {
-  return range.startsWith("^") ? parseVersionParts(range.slice(1))?.parts : undefined;
-}
-
-function compareVersions(left: VersionParts, right: VersionParts): number {
-  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
-}
+const CARET_RANGE = /^\^(\d+)(?:\.(\d+)(?:\.(\d+))?)?$/;
 
 /**
  * The first release a caret peer range admits, such as `4.1.0` for `^4.1`.
@@ -70,43 +36,24 @@ function compareVersions(left: VersionParts, right: VersionParts): number {
  * @returns The floor as `<major>.<minor>.<patch>`; throws when the range is not a plain caret range.
  */
 export function peerFloorRelease(range: string): string {
-  const floor = parseCaretFloor(range);
-  if (floor === undefined) {
+  const match = CARET_RANGE.exec(range);
+  if (match === null) {
     throw new Error(`Peer range ${range} is not a caret range`);
   }
-  return floor.join(".");
+  const [, major, minor = "0", patch = "0"] = match;
+  return `${major}.${minor}.${patch}`;
 }
 
 function publishedRange(name: string, version: string): string {
-  const tested = parseReleaseVersion(version);
-  if (tested === undefined) {
+  if (!RELEASE_VERSION.test(version)) {
     throw new Error(`Catalog version ${version} of ${name} is not a plain release version`);
   }
-  if (EXACT_DEPENDENCY_PINS.has(name)) {
-    return version;
-  }
-  const override = DEPENDENCY_FLOOR_OVERRIDES.get(name);
-  if (override === undefined) {
-    return `^${version}`;
-  }
-  const floor = parseCaretFloor(override);
-  // A caret below 1.0 locks more than the major, which the admission check below does not model;
-  // Fuse has no 0.x runtime dependency, so such an override is refused rather than misread.
-  if (floor?.[0] === 0) {
-    throw new Error(
-      `Floor override ${override} of ${name} is below 1.0, which caret floor overrides do not support`
-    );
-  }
-  if (floor === undefined || floor[0] !== tested[0] || compareVersions(tested, floor) < 0) {
-    throw new Error(`Floor override ${override} of ${name} does not admit catalog version ${version}`);
-  }
-  return override;
+  return EXACT_DEPENDENCY_PINS.has(name) ? version : `^${version}`;
 }
 
 /**
  * The published `dependencies`: every workspace dependency, ranged from its catalog version.
- * Exact pins publish the catalog version, floor overrides publish their floor, and every other
- * dependency publishes `^<catalog version>`.
+ * Exact pins publish the catalog version, and every other dependency publishes `^<catalog version>`.
  *
  * @param declared - The workspace manifest's `dependencies`; every specifier must be `catalog:`.
  * @param catalog - The workspace catalog the `catalog:` specifiers resolve against.

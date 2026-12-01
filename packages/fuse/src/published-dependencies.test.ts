@@ -12,23 +12,19 @@ describe("published dependency ranges", () => {
     ["@phosphor-icons/react", "2.1.10"],
     ["tailwind-merge", "3.7.0"],
     ["tw-animate-css", "1.4.0"],
-    ["sugar-high", "2.4.1"],
+    ["sugar-high", "2.7.0"],
     ["temporal-polyfill", "1.0.8"],
   ]);
 
-  it("carets ordinary dependencies, pins exact ones and keeps named floors", () => {
+  it("carets ordinary dependencies and pins exact ones", () => {
     const declared = Object.fromEntries([...catalog.keys()].map((name) => [name, "catalog:"]));
     expect(publishedDependencies(declared, catalog)).toEqual({
       "@base-ui/react": "1.8.0",
       "@phosphor-icons/react": "2.1.10",
       "tailwind-merge": "^3.7.0",
       "tw-animate-css": "^1.4.0",
-      "sugar-high": "^2.4.0",
+      "sugar-high": "2.7.0",
       "temporal-polyfill": "1.0.8",
-    });
-    // A floor override stays while the catalog version still clears it.
-    expect(publishedDependencies({ "sugar-high": "catalog:" }, new Map([["sugar-high", "2.9.0"]]))).toEqual({
-      "sugar-high": "^2.4.0",
     });
   });
 
@@ -52,12 +48,6 @@ describe("published dependency ranges", () => {
       new Map([["tailwind-merge", "4.0.0-beta.1"]]),
       "Catalog version 4.0.0-beta.1 of tailwind-merge is not a plain release version",
     ],
-    // A floor override the catalog version has left behind, above or below it.
-    ...["3.0.0", "2.3.9"].map((version): [Record<string, string>, ReadonlyMap<string, string>, string] => [
-      { "sugar-high": "catalog:" },
-      new Map([["sugar-high", version]]),
-      `Floor override ^2.4.0 of sugar-high does not admit catalog version ${version}`,
-    ]),
   ])("refuses %j against its catalog", (declared, versions, message) => {
     expect(() => publishedDependencies(declared, versions)).toThrow(message);
   });

@@ -113,8 +113,7 @@ catalog:
   # The plugin bundle test's stand-in for Figma's engine. 0.32 accepts syntax 0.31 refused (#1249).
   quickjs-emscripten: 0.31.0
   rolldown: 1.3.4
-  # 2.7 classifies tokens differently from what the Code tests pin (#1245).
-  "sugar-high": 2.4.1
+  "sugar-high": 2.7.0
   react: 19.3.1
   react-dom: 19.3.1
   remark-frontmatter: 5.0.0
