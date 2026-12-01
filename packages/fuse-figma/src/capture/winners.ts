@@ -305,19 +305,48 @@ export function selectorsIn(list: string): readonly string[] {
   return selectors.filter((selector) => selector !== "");
 }
 
+/**
+ * The class a complex selector is written for: the first class whose name holds Tailwind's variant
+ * separator `:`, or the first class where no name holds one. A variant utility's own class always
+ * holds a `:`, and the context classes its variant adds never do, as `group`, `peer/menu` and
+ * `selected` show. From Tailwind 4.3.4 a group or peer variant names its context before the
+ * utility, as in `:is(:where(.group)[data-empty] .group-data-empty\:invisible)`. A utility with no
+ * variant adds no context classes, so its own class comes first. An arbitrary group or peer
+ * condition that names a class holding a `:`, as `group-[.hover\:block]:underline` does, is a
+ * known limit, since the condition's class comes first and wins. Fuse's own group and peer
+ * variants test attributes and pseudo-classes, never such a class.
+ *
+ * @param selector - One complex selector, such as `.a:hover` or `.b > *`, not a list.
+ * @returns The class, unescaped, or undefined for a selector that names none.
+ */
+export function classWrittenFor(selector: string): string | undefined {
+  return writtenForAmong(classNamesIn(selector));
+}
+
+/** The class {@link classWrittenFor} names, among a selector's decoded class names in order. */
+function writtenForAmong(names: readonly string[]): string | undefined {
+  return names.find((name) => name.includes(":")) ?? names[0];
+}
+
 /** The class a rule selects through, and how many elements up the element that carries it sits. */
 export type OwningClass = { readonly className: string; readonly owner: number };
 
 /**
  * The class a rule selects through and the element that carries it: the first of the rule's class
- * names the element carries, or else the nearest ancestor's.
+ * names the element carries, or else the nearest ancestor's. Each selector of the rule's list
+ * offers the class it is written for ({@link classWrittenFor}) first, then its other classes in
+ * the order it names them.
  *
  * @param rule - The rule.
  * @param classes - The classes of the element, then of each ancestor up to `<html>`.
  * @returns The class and how many elements up it sits, or the rule's unclassed name on the element.
  */
 export function owningClass(rule: RecordedRule, classes: readonly (readonly string[])[]): OwningClass {
-  const named = classNamesIn(rule.selector);
+  const named = selectorsIn(rule.selector).flatMap((selector) => {
+    const names = classNamesIn(selector);
+    const subject = writtenForAmong(names);
+    return subject === undefined ? names : [subject, ...names.filter((name) => name !== subject)];
+  });
   for (const [owner, carried] of classes.entries()) {
     const className = named.find((name) => carried.includes(name));
     if (className !== undefined) {

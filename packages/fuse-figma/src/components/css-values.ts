@@ -648,23 +648,25 @@ export function evaluateLengthOf(value: string, basis: number): number | undefin
 }
 
 /**
- * The largest single-precision float in pixels, to the six digits a minifier keeps. Fuse's built
- * CSS writes `calc(infinity * 1px)` as this length, the largest one Chromium holds, so a capture
- * reads `rounded-full` as `3.40282e38px`.
+ * The two lengths Lightning CSS writes for `calc(infinity * 1px)`. One pass writes `3.40282e38px`,
+ * the largest single-precision float. Lightning CSS 1.33 reads that back as `2147483647px`, the
+ * largest 32-bit integer, and Tailwind's `--optimize` runs it twice, so Fuse's built CSS writes
+ * `rounded-full` as the integer. A capture made before Lightning CSS 1.33 holds the float, and so
+ * does CSS that went through one 1.33 pass.
  */
-const FLOAT_MAX_PX = /^3\.40282e\+?38px$/i;
+const MINIFIED_INFINITE_PX = /^(?:3\.40282e\+?38|2147483647)px$/i;
 
 /**
  * Whether a value is an infinite length, such as the `calc(infinity * 1px)` that `rounded-full`
- * compiles to, or the largest float length a minifier writes for it. CSS clamps it to the largest
- * length the property allows.
+ * compiles to, or the largest float or integer length a minifier writes for it. CSS clamps it to
+ * the largest length the property allows.
  *
  * @param value - A CSS value with no `var()` left in it.
  * @returns True for a length of positive infinity.
  */
 export function isInfiniteLength(value: string): boolean {
   const normalized = normalizeCss(value);
-  if (FLOAT_MAX_PX.test(normalized)) {
+  if (MINIFIED_INFINITE_PX.test(normalized)) {
     return true;
   }
   const evaluated = evaluate(normalized);

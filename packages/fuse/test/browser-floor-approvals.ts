@@ -56,7 +56,16 @@ const WEBKIT_MASK_COMPOSITE =
 const MASK_COMPOSITE =
   "Chrome 111 to 119 use the -webkit-mask-composite: source-in before it to intersect the two -webkit-mask layers.";
 const LIGHT_DARK_DECORATION =
-  "Below the floor each of the rule's light-dark() declarations drops, and the underline keeps its initial currentColor.";
+  "Below the floor each light-dark() declaration in the rule's @supports block drops, and the underline takes the currentColor that the unguarded rule sets.";
+const LIGHT_DARK_DECORATION_RULE =
+  ".decoration-\\[color\\:light-dark\\(color-mix\\(in_oklab\\,currentcolor_35\\%\\,transparent\\)\\,color-mix\\(in_oklab\\,currentcolor_65\\%\\,transparent\\)\\)\\]";
+/** The unguarded rule's `currentColor`, which the guarded `light-dark()` declarations fall back to. */
+const LIGHT_DARK_DECORATION_BASE: FloorFallback = {
+  kind: "rule",
+  where: LIGHT_DARK_DECORATION_RULE,
+  property: "text-decoration-color",
+  value: "currentColor",
+};
 const ENTRY = "Below the floor the element appears without its entry transition.";
 const SQUARE_BAR = "Below Chrome 119 the declaration drops, and the bar draws with square corners.";
 const SPARKLINE_FILL =
@@ -83,12 +92,12 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   {
     sheet: "styles.css",
     where:
-      "@supports (((-webkit-hyphens:none)) and (not (margin-trim:inline))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b))))",
+      "@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b))))",
     features: [
       "css.properties.-moz-orient",
       "css.properties.-moz-orient.inline",
       "css.properties.margin-trim",
-      "css.properties.margin-trim.inline",
+      "css.properties.margin-trim.block",
       "css.types.color.rgb.relative_syntax",
     ],
     fallback: { kind: "none" },
@@ -289,37 +298,25 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   },
   {
     sheet: "styles.css",
-    where:
-      ".decoration-\\[color\\:light-dark\\(color-mix\\(in_oklab\\,currentcolor_35\\%\\,transparent\\)\\,color-mix\\(in_oklab\\,currentcolor_65\\%\\,transparent\\)\\)\\]",
-    property: "text-decoration-color",
-    value: "light-dark(currentColor,currentColor)",
-    features: ["css.types.color.light-dark"],
-    fallback: { kind: "none" },
-    reason: LIGHT_DARK_DECORATION,
-  },
-  {
-    sheet: "styles.css",
     within: ["@supports (color:color-mix(in lab,red,red))"],
-    where:
-      ".decoration-\\[color\\:light-dark\\(color-mix\\(in_oklab\\,currentcolor_35\\%\\,transparent\\)\\,color-mix\\(in_oklab\\,currentcolor_65\\%\\,transparent\\)\\)\\]",
+    where: LIGHT_DARK_DECORATION_RULE,
     property: "-webkit-text-decoration-color",
     value:
       "light-dark(color-mix(in oklab,currentcolor 35%,transparent),color-mix(in oklab,currentcolor 65%,transparent))",
     features: ["css.types.color.light-dark"],
     count: 2,
-    fallback: { kind: "none" },
+    fallback: LIGHT_DARK_DECORATION_BASE,
     reason: LIGHT_DARK_DECORATION,
   },
   {
     sheet: "styles.css",
     within: ["@supports (color:color-mix(in lab,red,red))"],
-    where:
-      ".decoration-\\[color\\:light-dark\\(color-mix\\(in_oklab\\,currentcolor_35\\%\\,transparent\\)\\,color-mix\\(in_oklab\\,currentcolor_65\\%\\,transparent\\)\\)\\]",
+    where: LIGHT_DARK_DECORATION_RULE,
     property: "text-decoration-color",
     value:
       "light-dark(color-mix(in oklab,currentcolor 35%,transparent),color-mix(in oklab,currentcolor 65%,transparent))",
     features: ["css.types.color.light-dark"],
-    fallback: { kind: "none" },
+    fallback: LIGHT_DARK_DECORATION_BASE,
     reason: LIGHT_DARK_DECORATION,
   },
   {
@@ -361,7 +358,7 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   {
     sheet: "styles.css",
     where:
-      '.group-has-data-horizontal\\/field\\:text-balance:is(:where(.group\\/field):has(:where([data-orientation="horizontal"])) *)',
+      ':is(:where(.group\\/field):has(:where([data-orientation="horizontal"])) .group-has-data-horizontal\\/field\\:text-balance)',
     property: "text-wrap",
     value: "balance",
     features: ["css.properties.text-wrap", "css.properties.text-wrap.balance"],
@@ -371,7 +368,7 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   {
     sheet: "styles.css",
     where:
-      '.group-data-\\[state\\=processing\\]\\/attachment\\:shimmer:is(:where(.group\\/attachment)[data-state="processing"] *)',
+      ':is(:where(.group\\/attachment)[data-state="processing"] .group-data-\\[state\\=processing\\]\\/attachment\\:shimmer)',
     property: "background-clip",
     value: "text",
     features: ["css.properties.background-clip.text"],
@@ -381,7 +378,7 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   {
     sheet: "styles.css",
     where:
-      '.group-data-\\[state\\=uploading\\]\\/attachment\\:shimmer:is(:where(.group\\/attachment)[data-state="uploading"] *)',
+      ':is(:where(.group\\/attachment)[data-state="uploading"] .group-data-\\[state\\=uploading\\]\\/attachment\\:shimmer)',
     property: "background-clip",
     value: "text",
     features: ["css.properties.background-clip.text"],

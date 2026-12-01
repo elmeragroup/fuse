@@ -474,9 +474,9 @@ function unmatchedClasses(element: RawElement, { matched, styled }: Matching): r
 /**
  * Which classes of a root's tree some matched rule is written for, by the element that carries the
  * class: each selector of a rule that matched an element, its pseudo-elements included, is written
- * for the first class it names, which the element or the nearest element above it carries, as a
- * Tailwind utility's selector names its own class first. Losing rules count, since a class whose
- * rule matched and lost still styled the state its cell shows.
+ * for one class (`classWrittenFor` in `winners.ts`), which the element or the nearest element above
+ * it carries. Losing rules count, since a class whose rule matched and lost still styled the state
+ * its cell shows.
  */
 function matchedClasses(
   root: RawElement,

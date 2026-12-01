@@ -192,7 +192,10 @@ function readUniform(
   const corner = reader.read(
     "border-radius",
     (value): { readonly radius: NumberSpec; readonly detail: string | undefined } | undefined => {
-      const radius = readNumber(value, variables);
+      // `readNumber` would read the `2147483647px` that Lightning CSS writes for an infinite radius
+      // as a literal, so an infinite value skips it.
+      const infinite = isInfiniteLength(value);
+      const radius = infinite ? undefined : readNumber(value, variables);
       if (radius !== undefined) {
         // A `calc()` that computes below 0 draws 0, the least radius (CSS Values 4 §10.12).
         return {
@@ -200,7 +203,7 @@ function readUniform(
           detail: undefined,
         };
       }
-      if (!isInfiniteLength(value) || limits === undefined) {
+      if (!infinite || limits === undefined) {
         return undefined;
       }
       if (width?.kind === "literal" && height?.kind === "literal") {

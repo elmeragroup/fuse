@@ -37,9 +37,8 @@ catalog:
   "@shadcn/lint": 0.1.1
   # satori, which next/og bundles, pins this exact build; the OG card measures text with it.
   "@shuding/opentype.js": 1.4.0-beta.0
-  # Tailwind 4.3.5 changes the built CSS that the browser-floor approvals key on (#1247).
-  "@tailwindcss/cli": 4.3.3
-  "@tailwindcss/postcss": 4.3.3
+  "@tailwindcss/cli": 4.3.5
+  "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/typography": 0.5.20
   "@tanstack/react-table": 9.3.1
   "@tanstack/react-virtual": 3.14.28
@@ -80,8 +79,8 @@ catalog:
   # 1.13.17 formats Norwegian mobiles as 912 34 567, which the phone tests do not expect (#1244).
   "libphonenumber-js": 1.13.16
   # The standalone stylesheet test reprints fallbacks with the Lightning CSS that
-  # @tailwindcss/node 4.3.3 runs its --optimize pass through (#1247).
-  lightningcss: 1.32.0
+  # @tailwindcss/node 4.3.5 runs its --optimize pass through, so it follows that package's pin.
+  lightningcss: 1.33.0
   # The release announcement's Markdown reader, at the versions the docs app's remark already
   # resolves, all past the minimum release age. Of GitHub's extensions it takes strikethrough
   # alone: the full set's autolink-literal extension is quadratic on a long paragraph with an
@@ -129,7 +128,7 @@ catalog:
   tailwind-merge: 3.7.0
   # 4 is a major release of a published dependency (#1248).
   tailwind-variants: 3.3.1
-  tailwindcss: 4.3.3
+  tailwindcss: 4.3.5
   # @elmeragroup/fuse/temporal-polyfill installs it. 1.0.8 (2026-11-04) is the newest release past
   # the minimum release age, as are its pinned temporal-spec 1.0.1 and temporal-utils 1.0.4.
   temporal-polyfill: 1.0.8

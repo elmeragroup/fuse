@@ -15,7 +15,7 @@ import { FORCED_COLORS } from "./browser-floor-approvals";
 const FORCED_HIGHLIGHT_ROOTS = [
   '.aria-pressed\\:forced-highlight[aria-pressed="true"]',
   ".data-pressed\\:forced-highlight[data-pressed]",
-  '.group-data-\\[variant\\=default\\]\\/tabs-list\\:data-active\\:forced-highlight:is(:where(.group\\/tabs-list)[data-variant="default"] *):where([data-state="active"]),.group-data-\\[variant\\=default\\]\\/tabs-list\\:data-active\\:forced-highlight:is(:where(.group\\/tabs-list)[data-variant="default"] *):where([data-active]:not([data-active="false"]))',
+  ':is(:where(.group\\/tabs-list)[data-variant="default"] .group-data-\\[variant\\=default\\]\\/tabs-list\\:data-active\\:forced-highlight):where([data-state="active"]),:is(:where(.group\\/tabs-list)[data-variant="default"] .group-data-\\[variant\\=default\\]\\/tabs-list\\:data-active\\:forced-highlight):where([data-active]:not([data-active="false"]))',
   '.aria-\\[current\\=page\\]\\:forced-highlight[aria-current="page"]',
   ".data-current\\:forced-highlight[data-current]",
   '.data-\\[armed\\=true\\]\\:forced-highlight[data-armed="true"]',
@@ -50,7 +50,7 @@ function forcedColorAdjustApproval(where: string, value: "none" | "none !importa
 export const FORCED_HIGHLIGHT_APPROVALS: readonly FloorApproval[] = [
   // A Sidebar.MenuAction or MenuBadge beside an enabled active row, on the row's Highlight fill.
   forcedColorAdjustApproval(
-    '.forced-colors\\:peer-data-active\\/menu-button\\:peer-not-disabled-state\\/menu-button\\:forced-color-adjust-none:is(:is(:where(.peer\\/menu-button):where([data-state="active"]),:where(.peer\\/menu-button):where([data-active]:not([data-active="false"])))~*):is(:where(.peer\\/menu-button):not(:where([data-disabled]:not([data-disabled="false"]),:disabled,[aria-disabled="true"]))~*)',
+    ':is(:where(.peer\\/menu-button):not(:where([data-disabled]:not([data-disabled="false"]),:disabled,[aria-disabled="true"]))~:is(:is(:where(.peer\\/menu-button):where([data-state="active"]),:where(.peer\\/menu-button):where([data-active]:not([data-active="false"])))~.forced-colors\\:peer-data-active\\/menu-button\\:peer-not-disabled-state\\/menu-button\\:forced-color-adjust-none))',
     "none"
   ),
   ...FORCED_HIGHLIGHT_ROOTS.map((where) => forcedColorAdjustApproval(where, "none !important")),
