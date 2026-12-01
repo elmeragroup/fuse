@@ -15,13 +15,14 @@ import { tv } from "./tv";
  *
  * The type pair is spelled as the typed variable utilities `text-(length:--control-text)`
  * and `leading-(--control-leading)`, not as arbitrary font-size and line-height properties.
- * tailwind-merge groups the typed forms with `text-*` and `leading-*`, so a consumer's
- * `text-sm` or `leading-5` in `className` removes them through `cn`, and only the consumer
- * class reaches the element. That removal is the whole mechanism: Tailwind
- * 4.3.3 orders these rules by property and emits `.text-(length:--control-text)` after
+ * tailwind-merge groups the typed forms with `text-*` and `leading-*`, so `cn` lets a consumer
+ * class in `className` remove them. A consumer's `leading-5` removes the recipe's line height
+ * and keeps its font size. A consumer's `text-sm` removes both, through the font-size conflict
+ * in `tw-merge-config.ts`, so only `text-sm` sets the type. That removal is the whole mechanism:
+ * Tailwind 4.3.3 orders these rules by property and emits `.text-(length:--control-text)` after
  * `.text-sm`, so a recipe class left beside the consumer's would still win the cascade. An
- * arbitrary property never reaches the merge, because tailwind-merge puts it in no
- * font-size or line-height group, so `cn` kept both. The `length:` hint is required,
+ * arbitrary property such as `[font-size:…]` sits in a group of its own in tailwind-merge, so a
+ * consumer's `text-sm` would leave it in place. The `length:` hint is required,
  * because a bare variable on the `text` utility could also be a color.
  */
 export const controlMd = tv({

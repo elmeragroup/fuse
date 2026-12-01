@@ -264,6 +264,18 @@ describe("Field text follows density", () => {
       expect(typeOf("Legend title"), `${density} legend`).toEqual({ font: 16, leading: 24 });
     }
   );
+
+  // Oracle: Tailwind's `text-sm`, 14px with a 20px line height, against the comfortable label pair
+  // of 16/24px. The consumer's size replaces the label's line height too.
+  it("gives a label the size and line height of a consumer text-sm at comfortable", () => {
+    stampDensity("comfortable");
+    renderThemed(
+      <Field.Root>
+        <Field.Label className="text-sm">Email label</Field.Label>
+      </Field.Root>
+    );
+    expect(typeOf("Email label")).toEqual({ font: 14, leading: 20 });
+  });
 });
 
 // Unit under test: the fill of the separator label, which hides the rule under it, and its muted
