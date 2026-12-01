@@ -76,8 +76,7 @@ catalog:
   fast-check: 4.11.0
   # The docs generate-cache test reads turbo.json, which is JSONC, at the release the lockfile already holds.
   jsonc-parser: 3.3.1
-  # 1.13.17 formats Norwegian mobiles as 912 34 567, which the phone tests do not expect (#1244).
-  "libphonenumber-js": 1.13.16
+  "libphonenumber-js": 1.13.17
   # The standalone stylesheet test reprints fallbacks with the Lightning CSS that
   # @tailwindcss/node 4.3.5 runs its --optimize pass through, so it follows that package's pin.
   lightningcss: 1.33.0

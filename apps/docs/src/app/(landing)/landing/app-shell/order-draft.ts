@@ -86,8 +86,8 @@ export function parseDraft(fields: DraftFields, today: string): DraftParse {
   const email = fields.email.trim();
   const address = fields.address.trim();
   const meterPointId = digits(fields.meterPointId);
-  // Parsed with the library and metadata the phone field formats with, so a number counts as
-  // complete exactly when its country's numbering plan says so.
+  // Parsed with libphonenumber's min metadata, which validates numbers as the phone field's default
+  // metadata does, so a number counts as complete exactly when its country's numbering plan says so.
   const phone = parsePhoneNumberFromString(fields.phone, metadata);
   const e164 = phone?.isValid() === true ? phone.number : undefined;
   const checks: readonly (readonly [DraftField, boolean, string])[] = [
