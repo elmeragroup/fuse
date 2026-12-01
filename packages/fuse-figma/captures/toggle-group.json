@@ -2,7 +2,7 @@
   "format": "fuse-kit-capture",
   "version": 3,
   "set": "toggle-group",
-  "environment": {"chromium":"153.0.8010.12","theme":"neutral fkas private light dense","locale":"en-US"},
+  "environment": {"chromium":"159.0.8154.6","theme":"neutral fkas private light dense","locale":"en-US"},
   "page": [
     {
       "tag": "html",
@@ -111,8 +111,8 @@
     {"property":"text-transform","value":"none","important":false,"longhands":["text-transform"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"text-indent","value":"0px","important":false,"longhands":["text-indent"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"text-shadow","value":"none","important":false,"longhands":["text-shadow"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
-    {"property":"text-align","value":"center","important":false,"longhands":["text-align"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"cursor","value":"default","important":false,"longhands":["cursor"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
+    {"property":"text-align","value":"center","important":false,"longhands":["text-align"],"source":"user-agent","layer":"","selector":"button","className":"user agent","owner":0},
     {"property":"border","value":"0 solid","important":false,"longhands":["border-image-source","border-image-slice","border-image-width","border-image-outset","border-image-repeat"],"source":"preflight","layer":"base","selector":"*","className":"tailwind preflight","owner":0},
     {"property":"box-sizing","value":"border-box","important":false,"longhands":["box-sizing"],"source":"fuse","layer":"base","selector":":where([data-slot])","className":"fuse.css base layer","owner":0},
     {"property":"border-style","value":"solid","important":false,"longhands":["border-top-style","border-right-style","border-bottom-style","border-left-style"],"source":"fuse","layer":"base","selector":":where([data-slot])","className":"fuse.css base layer","owner":0},

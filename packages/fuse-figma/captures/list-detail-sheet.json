@@ -2,7 +2,7 @@
   "format": "fuse-kit-capture",
   "version": 3,
   "set": "list-detail-sheet",
-  "environment": {"chromium":"153.0.8010.12","theme":"neutral fkas private light dense","locale":"en-US"},
+  "environment": {"chromium":"159.0.8154.6","theme":"neutral fkas private light dense","locale":"en-US"},
   "page": [
     {
       "tag": "html",
