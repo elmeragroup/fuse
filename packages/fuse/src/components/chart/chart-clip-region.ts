@@ -52,7 +52,9 @@ const FIXED_CONTAINING_PROPERTIES: ReadonlySet<string> = new Set([
  * `position: absolute` ones. It reads each property by name, since a browser without a property
  * has no camel-case accessor for it and `getPropertyValue` returns an empty string. A `will-change`
  * entry counts only when it names one of those properties in full, in any case, since the computed
- * value keeps the author's casing.
+ * value keeps the author's casing. Such an entry counts only when `getPropertyValue` returns a
+ * nonempty string for its name. A browser without the property returns an empty one, so a hint for
+ * a property it lacks, such as the prefixed backdrop filter in Chromium, makes no containing block.
  *
  * @param style - The element's computed style.
  * @returns Whether it contains fixed descendants.
@@ -67,7 +69,10 @@ function containsFixed(style: CSSStyleDeclaration): boolean {
     /\b(?:layout|paint|strict|content)\b/u.test(read("contain")) ||
     read("will-change")
       .split(",")
-      .some((entry) => FIXED_CONTAINING_PROPERTIES.has(entry.trim().toLowerCase()))
+      .some((entry) => {
+        const property = entry.trim().toLowerCase();
+        return FIXED_CONTAINING_PROPERTIES.has(property) && read(property) !== "";
+      })
   );
 }
 
