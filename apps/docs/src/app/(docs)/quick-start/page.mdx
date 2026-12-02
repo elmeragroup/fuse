@@ -16,9 +16,9 @@ Tailwind v4 apps compile Fuse's classes with their own build: import `@elmeragro
 `themes.css`, and point `@source` at the installed package root. Adjust the `@source` path only when
 the stylesheet is not one directory below the app root.
 
-Fuse gives every element, your own markup included, a base-layer default border colour, the `--border`
-role, and any border colour utility still wins. Native form widgets outside Fuse parts keep their own
-border colour and native look. Import Fuse after `tailwindcss`. A preflight-free build that imports
+Fuse gives every element, your own markup included, a base-layer default border color, the `--border`
+role, and any border color utility still wins. Native form widgets outside Fuse parts keep their own
+border color and native look. Import Fuse after `tailwindcss`. A preflight-free build that imports
 Tailwind's sheets into layers declares `@layer theme, base, components, utilities;` before them.
 
 {/* prettier-ignore */}
@@ -154,7 +154,7 @@ and no component page repeats it.
 - **A skip link** as the first focusable element in `<body>`, targeting the `<main>` element's id.
   Fuse ships no skip link component and no `skip-link` class. The class in the scaffold is the app's,
   and the app's stylesheet styles it.
-- **Landmarks** — one `<main>`, labelled `<nav>`s, and a heading hierarchy that starts at `h1` and does
+- **Landmarks** — one `<main>`, labeled `<nav>`s, and a heading hierarchy that starts at `h1` and does
   not skip levels.
 
 {/* prettier-ignore */}
@@ -247,7 +247,7 @@ new page's heading or main landmark.
 
 <h2 id="using-a-component">Using a component</h2>
 
-Components read their colours from the theme in scope. Nothing in the snippet below names a brand —
+Components read their colors from the theme in scope. Nothing in the snippet below names a brand —
 the attributes on `<html>` already decided that.
 
 {/* prettier-ignore */}

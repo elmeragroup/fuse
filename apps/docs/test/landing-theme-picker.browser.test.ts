@@ -231,7 +231,7 @@ describe("landing theme picker", () => {
     const page = await openLanding(PHONE_VIEWPORT);
     expect(await trigger(page).isVisible()).toBe(true);
     const root = await openPicker(page);
-    for (const axis of ["Brand", "Segment", "Identity", "Colour scheme"]) {
+    for (const axis of ["Brand", "Segment", "Identity", "Color scheme"]) {
       await root.getByRole("group", { name: axis }).waitFor();
     }
 
@@ -516,7 +516,7 @@ describe("landing theme picker shortcut", () => {
   it("opens the Sheet on a phone", async () => {
     const page = await openLanding(PHONE_VIEWPORT, { search });
     await page.keyboard.press("ControlOrMeta+j");
-    await pickerDialog(page).getByRole("group", { name: "Colour scheme" }).waitFor();
+    await pickerDialog(page).getByRole("group", { name: "Color scheme" }).waitFor();
     await page.context().close();
   });
 

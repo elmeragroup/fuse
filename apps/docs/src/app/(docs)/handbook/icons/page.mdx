@@ -57,11 +57,11 @@ import { Check, MagnifyingGlass } from "@elmeragroup/fuse/icons";
 <Check weight="fill" />         // selected or active state
 ```
 
-<h2 id="sizing-and-colour">Sizing and colour</h2>
+<h2 id="sizing-and-color">Sizing and color</h2>
 
-Icons size with `size` and inherit colour from `currentColor`, so they take the colour of the text
-around them without naming a token. Bespoke artwork keeps its own paint: fixed official colours stay
-fixed, and artwork already drawn in `currentColor` stays consumer-colourable. Neither is remapped onto
+Icons size with `size` and inherit color from `currentColor`, so they take the color of the text
+around them without naming a token. Bespoke artwork keeps its own paint: fixed official colors stay
+fixed, and artwork already drawn in `currentColor` stays consumer-colorable. Neither is remapped onto
 theme role tokens.
 
 <h2 id="logos">Logos</h2>
@@ -70,13 +70,13 @@ Each brand logo accepts `variant="full"` (default) or `variant="mark"`. `BrandLo
 and resolves the right one for you — useful when the brand is a runtime value rather than a literal.
 The full logos of the energy brands (Elmera Group, Fjordkraft, Fjordkraft Företag, TrøndelagKraft,
 Gudbrandsdal Energi, Telinet and Nordic Green Energy) paint their lettering in `currentColor`, so the
-name takes the text colour around it; `TrumfLogo` keeps its white lettering on a `currentColor` badge.
+name takes the text color around it; `TrumfLogo` keeps its white lettering on a `currentColor` badge.
 A mark paints as it does in its full logo, alone or beside the name: Fjordkraft's face, which
 Fjordkraft Företag shares, and TrøndelagKraft's lamp ring and base take `currentColor` too. Marks
-drawn in brand colours keep them: TrøndelagKraft's yellow light, Gudbrandsdal Energi's orange
+drawn in brand colors keep them: TrøndelagKraft's yellow light, Gudbrandsdal Energi's orange
 gradient, Telinet's cyan dots and Nordic Green Energy's five leaves. Telinet letters the word
-"Telinet" in its dots' cyan too, as in its own logo, and only "Energi" takes the text colour. On a
-brand-coloured tile, set the text colour with the background, for example
+"Telinet" in its dots' cyan too, as in its own logo, and only "Energi" takes the text color. On a
+brand-colored tile, set the text color with the background, for example
 `bg-brand text-brand-foreground`.
 
 {/* prettier-ignore */}
@@ -96,7 +96,7 @@ import { BrandLogo } from "@elmeragroup/fuse/icons";
 
 TrøndelagKraft's own lockups draw the lamp's ring and base in an ink apart from the name. Set
 `--logo-mark-ink` on the logo or an ancestor to do the same: `var(--brand-tkas)` gives a turquoise lamp
-beside a text-coloured name, and `white` the look of the brand's hero. Without it the ring and base
+beside a text-colored name, and `white` the look of the brand's hero. Without it the ring and base
 keep `currentColor`. No other logo reads it.
 
 `BrandLogo` is exhaustive over every brand code and reads no context: pass the brand explicitly. Its

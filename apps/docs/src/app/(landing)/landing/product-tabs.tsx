@@ -341,7 +341,7 @@ export function AgreementsTab(): ReactElement {
               </Accordion.Item>
               <Accordion.Item value="cancel">
                 <Accordion.Header>
-                  <Accordion.Trigger>Cancelling</Accordion.Trigger>
+                  <Accordion.Trigger>Canceling</Accordion.Trigger>
                 </Accordion.Header>
                 <Accordion.Content>
                   Cancel any time. The agreement ends 14 days after you tell us.

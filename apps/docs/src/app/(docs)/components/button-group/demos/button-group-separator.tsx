@@ -8,7 +8,7 @@ export function ButtonGroupSeparator() {
     <ButtonGroup.Root aria-label="Text alignment">
       <Button variant="secondary">Left</Button>
       <ButtonGroup.Separator />
-      <Button variant="secondary">Centre</Button>
+      <Button variant="secondary">Center</Button>
       <ButtonGroup.Separator />
       <Button variant="secondary">Right</Button>
     </ButtonGroup.Root>

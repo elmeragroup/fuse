@@ -108,7 +108,7 @@ export const SUPPORTED_LOCALES_TABLE: ProseTable = {
 
 /** The fonts the brand sites drew on 2026-11-03, as the fonts page lists them. Fuse names none. */
 export const BRAND_SITE_FONTS_TABLE: ProseTable = {
-  headers: ["Brand", "Site", "Body", "Headings", "Licence"],
+  headers: ["Brand", "Site", "Body", "Headings", "License"],
   rows: [
     [
       "Fjordkraft",
@@ -142,7 +142,7 @@ export const RESPONSIBILITY_SPLIT_TABLE: ProseTable = {
       "Widget semantics and roles",
       "Page structure: landmarks, heading order, skip links (see [Quick start](/quick-start))",
     ],
-    ["Keyboard behaviour and roving focus", "`lang` attributes"],
+    ["Keyboard behavior and roving focus", "`lang` attributes"],
     ["Focus visibility", "Focus management across route changes"],
     ["Correct-language built-in strings", "Final contrast when composing tokens in non-default pairings"],
   ],

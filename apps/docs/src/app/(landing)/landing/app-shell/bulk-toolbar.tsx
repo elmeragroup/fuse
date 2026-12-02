@@ -151,7 +151,7 @@ export function BulkToolbar(): ReactElement {
         </ActionBar.Button>
         <ActionBar.Button
           onClick={() => {
-            send(canSendReceipt, "Send receipt", "sent", "no receipt before an order is done or cancelled");
+            send(canSendReceipt, "Send receipt", "sent", "no receipt before an order is done or canceled");
           }}>
           <Receipt data-icon="inline-start" />
           <ActionBar.ButtonLabel>Send receipt</ActionBar.ButtonLabel>

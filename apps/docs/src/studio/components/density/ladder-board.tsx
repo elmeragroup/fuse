@@ -126,7 +126,7 @@ export function LadderBoard(): ReactElement {
                 </Table.Cell>
                 <Table.Cell>
                   <Measured>
-                    <Toggle size={TOGGLE_SIZE[size]} variant="outline" aria-label={`Favourite, ${size}`}>
+                    <Toggle size={TOGGLE_SIZE[size]} variant="outline" aria-label={`Favorite, ${size}`}>
                       <Star />
                     </Toggle>
                   </Measured>

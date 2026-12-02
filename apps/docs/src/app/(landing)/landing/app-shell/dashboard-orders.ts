@@ -40,7 +40,7 @@ export const ORDER_STATUSES = {
   Ready: { code: 0, label: "Ready to send" },
   SendtToTm: { code: 301, label: "Sent to telemarketing" },
   Done: { code: 200, label: "Done" },
-  Cancelled: { code: 300, label: "Cancelled" },
+  Cancelled: { code: 300, label: "Canceled" },
 } as const satisfies Record<OrderStatus, StatusFacts>;
 
 /** Every status in group order: failures first, finished work last. */

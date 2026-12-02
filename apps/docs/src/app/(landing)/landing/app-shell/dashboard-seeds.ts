@@ -907,7 +907,7 @@ function activityFor(seed: OrderSeed, elhub: ElhubCheck): readonly ActivityEvent
     log.push(event(4320, "Delivery started", `Startup confirmed by ${seed.gridOwner}`));
   }
   if (seed.status === "Cancelled") {
-    log.push(event(600, "Order cancelled", "The customer used the right of withdrawal", seed.seller));
+    log.push(event(600, "Order canceled", "The customer used the right of withdrawal", seed.seller));
   }
   return log;
 }

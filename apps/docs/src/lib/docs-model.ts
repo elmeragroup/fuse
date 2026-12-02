@@ -56,7 +56,7 @@ export type ApiEntry = {
 };
 
 /** What a client part's RSC status means for a page that composes it on the server. */
-export const CLIENT_PART_NOTE = "A Server Component can still render it and pass it serialisable props.";
+export const CLIENT_PART_NOTE = "A Server Component can still render it and pass it serializable props.";
 
 /** One parameter of a public function, as its reference lists it. */
 export type ApiFunctionParameter = {

@@ -21,7 +21,7 @@ export const STUDIO_PAGES: readonly StudioPage[] = [
     label: "Overview",
     title: "Theme studio",
     description:
-      "A canvas of live Fuse components in every scheme and density, with the base theme's colours, radii and control sizes at a glance.",
+      "A canvas of live Fuse components in every scheme and density, with the base theme's colors, radii and control sizes at a glance.",
   },
   {
     href: "/studio/density",

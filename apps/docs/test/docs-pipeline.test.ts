@@ -650,7 +650,7 @@ describe("markdown endpoint rendering", () => {
     expect(markdown).toContain(
       "| `label` | `string` | — | yes | Visible text. |\n\nIts TypeScript type includes 3"
     );
-    expect(markdown).toContain("- `--primary` (colour)");
+    expect(markdown).toContain("- `--primary` (color)");
     // A recipe axis is labelled instead of leaving an empty description cell.
     expect(markdown).toContain("| `tone` |");
     expect(markdown).toContain("Recipe axis.");

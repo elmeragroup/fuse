@@ -535,11 +535,11 @@ export function OrderDetail({ order }: OrderDetailProps): ReactElement {
             setConfirming(false);
             notify({
               type: "success",
-              title: "Order cancelled",
+              title: "Order canceled",
               description: `${order.customer} gets no contract.`,
             });
           }}>
-          {`${order.customer} gets no contract, and the order moves to Cancelled. You can reopen it from the status menu.`}
+          {`${order.customer} gets no contract, and the order moves to Canceled. You can reopen it from the status menu.`}
         </AlertDialog.Content>
       </AlertDialog.Root>
     </div>

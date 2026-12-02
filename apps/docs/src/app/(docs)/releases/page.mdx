@@ -13,7 +13,7 @@ they wait on Vercel and pkg-pr-new.
 
 <h2 id="release-flow">Release flow</h2>
 
-Add a changeset with `pnpm changeset` for every PR that changes published behaviour, including API,
+Add a changeset with `pnpm changeset` for every PR that changes published behavior, including API,
 styles, tokens, types, and shipped strings. Internal-only PRs use the `no-changeset` label instead.
 Pending notes accumulate on `main`. A push that changes the package publishes a canary, and the bot
 opens or updates the Version Packages PR by applying the pending notes (`pnpm release:version`,
