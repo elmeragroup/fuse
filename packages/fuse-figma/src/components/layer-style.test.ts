@@ -108,3 +108,39 @@ describe("a registered custom property whose declaration reads one nothing sets"
     expect(resolve(true, "5px")).toEqual({ paddings: ["5px", "5px"], parent: "dropped" });
   });
 });
+
+describe("a captured shorthand that a later declaration of its rule partly overrides", () => {
+  // Unit under test: the longhands the layer sets from a captured `white-space` that the capture
+  // records winning only `white-space-collapse`, listed after the `text-wrap-mode` that took the rest,
+  // as the capture orders one user-agent rule's winners by name (#1266). Oracle: Chromium computes
+  // `text-wrap-mode: nowrap` and `white-space-collapse: preserve` for a rule that writes
+  // `white-space: pre-wrap` and then `text-wrap-mode: nowrap` (CSS Text 4 §3).
+  it("sets only the longhands the capture records it winning", () => {
+    const context = registering(false);
+    const origin = { record: () => undefined };
+    const cell = new CellLedger({ context, origin, record: origin.record, cell: {}, inPlace: undefined });
+    const won = (order: number, property: string, value: string, wins: readonly string[]) => ({
+      part: "root",
+      className: "user agent",
+      origin,
+      rank: 0,
+      order,
+      at: undefined,
+      declarations: [{ property, value }],
+      wins,
+    });
+    const layer = cell.add(
+      new Map(),
+      [
+        won(0, "text-wrap-mode", "nowrap", ["text-wrap-mode"]),
+        won(1, "white-space", "pre-wrap", ["white-space-collapse"]),
+      ],
+      undefined
+    );
+    const style = new LayerStyle(cell, layer, []);
+    expect([style.resolved("text-wrap-mode"), style.resolved("white-space-collapse")]).toEqual([
+      "nowrap",
+      "preserve",
+    ]);
+  });
+});

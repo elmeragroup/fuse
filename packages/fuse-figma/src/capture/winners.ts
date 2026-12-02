@@ -437,7 +437,13 @@ export type Winner<Rule extends RawRule> = {
 /**
  * Resolve an element's winning declarations. Each longhand goes to the declaration that ranks
  * highest by origin and importance, then specificity, then the order Chromium listed the rules in,
- * which is their order in the style sheets. A declaration that wins no longhand drops out.
+ * which is their order in the style sheets, and within one rule the later declaration. A declaration
+ * that wins no longhand drops out.
+ *
+ * DevTools gives a user-agent rule no source text and lists its declarations in the order the
+ * Chromium release stores them, so the winners of one user-agent rule and one importance follow
+ * property name instead. When a release reorders such a rule and the same declarations still win, the
+ * winners come out in the same order. Every other rule keeps its own order.
  *
  * @template Rule - The rule type, which may carry more than `RawRule` does.
  * @param rules - The rules Chromium matched, in its order, the `style` attribute's last.
@@ -464,10 +470,28 @@ export function resolveWinners<Rule extends RawRule>(
       winner.set(longhand, entry);
     }
   }
-  return sorted.flatMap(({ rule, property }) => {
-    const longhands = property.longhands.filter((longhand) => winner.get(longhand)?.property === property);
-    return longhands.length === 0 ? [] : [{ rule, property, longhands }];
-  });
+  // Equal ranks mean one rule and one importance, the only place the user-agent order applies.
+  return sorted
+    .flatMap((entry) => {
+      const { rule, property, rank } = entry;
+      // The entry, not its property: one property object can stand for two declarations.
+      const longhands = property.longhands.filter((longhand) => winner.get(longhand) === entry);
+      return longhands.length === 0 ? [] : [{ rank, won: { rule, property, longhands } }];
+    })
+    .toSorted(
+      (left, right) =>
+        compareRanks(left.rank, right.rank) ||
+        (left.won.rule.source === "user-agent" ? byName(left.won.property, right.won.property) : 0)
+    )
+    .map(({ won }) => won);
+}
+
+/**
+ * Two declarations by property name, in code point order. Two winners of one rule and importance
+ * never share a name, since the later declaration of a property wins each longhand of the earlier.
+ */
+function byName(left: RawProperty, right: RawProperty): number {
+  return left.name < right.name ? -1 : left.name > right.name ? 1 : 0;
 }
 
 /**

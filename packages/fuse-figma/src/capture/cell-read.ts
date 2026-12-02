@@ -15,7 +15,13 @@ import type { Origin } from "../components/coverage-log.ts";
 import type { CapturedAt } from "../components/coverage.ts";
 import { exceptLastChildClass } from "../components/css-selector.ts";
 import { evaluateLength, normalizeCss } from "../components/css-values.ts";
-import { CellLedger, LayerStyle } from "../components/layer-style.ts";
+import {
+  CellLedger,
+  CSS_WIDE_KEYWORDS,
+  inheritsProperty,
+  LayerStyle,
+  takesParentValue,
+} from "../components/layer-style.ts";
 import type { Applied, CellScope, ComputedStyle } from "../components/layer-style.ts";
 import type { AnchorWidth } from "./anchored-placement.ts";
 import { wonLonghands } from "./border-shorthands.ts";
@@ -137,7 +143,10 @@ export function ownDeclarations(read: CellRead, path: readonly Placed[]): readon
 
 /**
  * The declarations of an element's box as the cascade applies them, in the capture's order: the
- * element's own, `box` "", or a pseudo-element's, as `::before`.
+ * element's own, `box` "", or a pseudo-element's, as `::before`. A reset to the initial value
+ * (`isReset` in `instance-twin.ts`) drops out, except one that {@link overridesInheritance}, which
+ * applies `rowless`: it gives no row, as no other reset does, but the element takes its value in
+ * place of its parent's.
  */
 export function appliedOf(
   read: CellRead,
@@ -151,7 +160,11 @@ export function appliedOf(
   const initial = box === "" ? (target?.element.initial ?? []) : [];
   return declarations.flatMap((index, order): Applied[] => {
     const declaration = read.declarations[index];
-    if (declaration === undefined || !keep(declaration) || isReset(declaration, index, initial)) {
+    if (declaration === undefined || !keep(declaration)) {
+      return [];
+    }
+    const reset = isReset(declaration, index, initial);
+    if (reset && !overridesInheritance(read.context, declaration)) {
       return [];
     }
     const owner = path[path.length - 1 - declaration.owner] ?? path.at(-1);
@@ -175,14 +188,31 @@ export function appliedOf(
         ),
         rank: 0,
         order,
-        declarations: wonLonghands(declaration.property, value, declaration.longhands) ?? [
-          { property: declaration.property, value },
-        ],
+        declarations: wonLonghands(declaration.property, value, declaration.longhands),
         at,
         wins: declaration.longhands,
+        rowless: reset ? true : undefined,
       },
     ];
   });
+}
+
+/**
+ * Whether a reset decides what its element computes: it wins a longhand a child inherits, with a value
+ * that does not take the parent's. Left out, it would leave the element its parent's value, as a
+ * user-agent rule's `white-space: pre-wrap` then `text-wrap-mode: wrap` wraps a child whose parent
+ * sets `nowrap`. A reset of a longhand no child inherits leaves it at its initial value either way,
+ * and one that takes the parent's value, as preflight's `font-size: 1em` on a `kbd`, changes nothing.
+ * A CSS-wide keyword, as `text-wrap-mode: initial`, names no value the build can apply, so that reset
+ * drops out as before and the element keeps its parent's value.
+ */
+function overridesInheritance(context: BuildContext, declaration: CapturedDeclaration): boolean {
+  if (CSS_WIDE_KEYWORDS.has(normalizeCss(declaration.value).toLowerCase())) {
+    return false;
+  }
+  return declaration.longhands.some(
+    (longhand) => inheritsProperty(longhand, context) && !takesParentValue(longhand, declaration.value)
+  );
 }
 
 /** The keyword `revert`, apart from `revert-layer`. */

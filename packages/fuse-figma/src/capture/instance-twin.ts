@@ -42,8 +42,9 @@ export function isBase(declaration: CapturedDeclaration): boolean {
 /**
  * Whether a declaration resets its longhands to their initial values from a style sheet every page
  * applies to every element, Tailwind's preflight, Fuse's base layer or the browser's own, as the
- * base layer's `margin: 0` does. A reset sets nothing a component draws, so the cascade leaves it out,
- * and a box reads such a longhand as unset.
+ * base layer's `margin: 0` does. A reset sets nothing a component draws, so it gives no row, and a box
+ * reads such a longhand as unset. The cascade still applies one that stops the element inheriting its
+ * parent's value (`appliedOf` in `cell-read.ts`).
  *
  * @param declaration - The declaration.
  * @param index - Its index into the capture's declarations.
@@ -112,9 +113,8 @@ export type KeptDeclaration = {
 /**
  * The declarations a set's own build keeps on an element, box by box: the element's own, then each
  * pseudo-element's, but none of a pseudo-element whose own `display` is `none`, which generates no box
- * (CSS Display 3 §2.5), so nothing it sets shows. A reset to the initial value is left out, as the
- * cascade leaves it out of the element's layer. Check 8 leaves out the browser's own style sheet as
- * well.
+ * (CSS Display 3 §2.5), so nothing it sets shows. A reset to the initial value is left out, as it
+ * gives no row in the element's layer. Check 8 leaves out the browser's own style sheet as well.
  *
  * @param element - The captured element, which renders something.
  * @param declarations - The capture's declarations.
