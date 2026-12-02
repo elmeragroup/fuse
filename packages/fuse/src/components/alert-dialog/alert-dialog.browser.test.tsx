@@ -6,8 +6,12 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { whileKeyHeld } from "../../../test/key-hold";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
 import { overlayBackdropOf, renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import { Form } from "../form/form";
+import { TextField } from "../text-field/text-field";
+import type { AlertDialogContentProps } from "./alert-dialog";
 import { AlertDialog } from "./index";
 
 type AlertDialogActions = NonNullable<
@@ -367,6 +371,89 @@ describe("AlertDialog", () => {
       expect(page.getByRole("alertdialog").query()).toBeNull();
     });
   });
+
+  // The Form page's confirm-before-submit pattern: Enter in a field submits, and the submit opens
+  // the dialog while the key is still down.
+  function SubmitThenConfirm({
+    variant,
+    onAction,
+    onCancel,
+    onKeyDownCapture,
+  }: {
+    variant: "destructive" | "neutral";
+    onAction: () => void;
+    onCancel: () => void;
+    onKeyDownCapture: AlertDialogContentProps["onKeyDownCapture"];
+  }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Form
+          onFormSubmit={() => {
+            setOpen(true);
+          }}>
+          <TextField label="Amount" name="amount" />
+          <button type="submit">Send</button>
+        </Form>
+        <AlertDialog.Root open={open} onOpenChange={setOpen}>
+          <AlertDialog.Content
+            variant={variant}
+            title={TITLE}
+            actionLabel={ACTION}
+            onAction={onAction}
+            onCancel={onCancel}
+            onKeyDownCapture={onKeyDownCapture}>
+            {BODY}
+          </AlertDialog.Content>
+        </AlertDialog.Root>
+      </>
+    );
+  }
+
+  it.each([
+    ["destructive", "Cancel"],
+    ["neutral", ACTION],
+  ] as const)(
+    "ignores the repeats of the Enter that opened a %s dialog, and takes a fresh press on %s",
+    async (variant, focused) => {
+      const onAction = vi.fn();
+      const onCancel = vi.fn();
+      // The consumer's own capture handler on the content, which the guard must not replace. It
+      // also tries to switch off Base UI's handlers, which must not switch off the guard.
+      const repeatsSeen: boolean[] = [];
+      renderThemed(
+        withLocale(
+          "en-US",
+          <SubmitThenConfirm
+            variant={variant}
+            onAction={onAction}
+            onCancel={onCancel}
+            onKeyDownCapture={(event) => {
+              if (event.key === "Enter") {
+                repeatsSeen.push(event.repeat);
+                event.preventBaseUIHandler();
+              }
+            }}
+          />
+        )
+      );
+      roleNamed("textbox", "Amount").focus();
+
+      await whileKeyHeld("Enter", async (repeat) => {
+        await expect.element(page.getByRole("button", { name: focused, exact: true })).toHaveFocus();
+        for (let press = 0; press < 3; press += 1) {
+          await repeat();
+        }
+      });
+      expect(onAction).not.toHaveBeenCalled();
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(roleNamed("alertdialog", TITLE).hasAttribute("data-open")).toBe(true);
+      expect(repeatsSeen).toEqual([true, true, true]);
+
+      await userEvent.keyboard("{Enter}");
+      expect(variant === "destructive" ? onCancel : onAction).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("stamps the load-bearing action-type hooks on both buttons", async () => {
     renderThemed(withLocale("en-US", <ConfirmDialog />));

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useLayoutEffect, useRef } from "react";
-import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
+import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
@@ -21,6 +21,18 @@ import {
 import type { DialogContentProps } from "../dialog/dialog";
 import { alertDialogVariants } from "./alert-dialog-variants";
 import { alertDialogStrings } from "./intl";
+
+// The Enter that submits a form often opens its confirmation while the key is still down, and focus
+// moves to Cancel or the action. A native button activates on each auto-repeat keydown, so the
+// held key would answer the dialog. Canceling a repeat's default keeps the button from activating,
+// and a fresh press still answers. It runs in the capture phase, so a control in the content that
+// stops the keydown's propagation cannot skip it, and ahead of a consumer's `onKeyDownCapture`, so
+// its `preventBaseUIHandler()` cannot either.
+function ignoreRepeatedEnter(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key === "Enter" && event.repeat) {
+    event.preventDefault();
+  }
+}
 
 // Whether the root's Content is performing its action. Content writes it, and the root reads it
 // when Base UI asks to close. It is a ref, not state, because nothing renders from it.
@@ -127,7 +139,12 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
   isAutomaticallyCloseOnActionEnabled?: boolean;
 };
 
-/** The alert dialog's popup, with its title, icon, description, cancel button and action button. */
+/**
+ * The alert dialog's popup, with its title, icon, description, cancel button and action button.
+ * The popup cancels the default action of each auto-repeat of a held Enter, so the Enter that
+ * submitted a form and opened the dialog cannot activate its buttons. A fresh Enter press can still
+ * activate a focused, enabled button.
+ */
 export function AlertDialogContent({
   title,
   icon,
@@ -143,6 +160,7 @@ export function AlertDialogContent({
   className,
   initialFocus,
   backdropBlur = true,
+  onKeyDownCapture,
   ...props
 }: AlertDialogContentProps): ReactElement | null {
   const strings = useLocalizedStrings(alertDialogStrings);
@@ -192,6 +210,10 @@ export function AlertDialogContent({
       className={className}
       initialFocus={initialFocus ?? fallbackFocus}
       backdropBlur={backdropBlur}
+      onKeyDownCapture={(event) => {
+        ignoreRepeatedEnter(event);
+        onKeyDownCapture?.(event);
+      }}
       {...props}
       role="alertdialog"
       showCloseButton={false}>
