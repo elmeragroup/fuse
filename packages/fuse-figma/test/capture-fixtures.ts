@@ -249,15 +249,17 @@ function borderLonghands(property: string): readonly string[] | undefined {
 const FLEX_LONGHANDS = ["flex-grow", "flex-shrink", "flex-basis"] as const;
 
 /**
- * The longhands each `place-*` shorthand sets, block axis first, as Chromium lists them and the
- * capture records them (CSS Box Alignment 3 §5.3, §6.3), so `place-items-center` wins `align-items`,
- * and the two `flex-flow` sets (CSS Flexbox 1 §5.3).
+ * The longhands each of these shorthands sets, as Chromium lists them and the capture records them:
+ * each `place-*`, block axis first (CSS Box Alignment 3 §5.3, §6.3), so `place-items-center` wins
+ * `align-items`; `flex-flow` (CSS Flexbox 1 §5.3); and `overflow` (CSS Overflow 3 §3), so a later
+ * `overflow-x-visible` takes `overflow-x` from an `overflow-hidden` before it.
  */
-const PLACE_LONGHANDS = new Map<string, readonly string[]>([
+const SHORTHAND_LONGHANDS = new Map<string, readonly string[]>([
   ["place-content", ["align-content", "justify-content"]],
   ["place-items", ["align-items", "justify-items"]],
   ["place-self", ["align-self", "justify-self"]],
   ["flex-flow", ["flex-direction", "flex-wrap"]],
+  ["overflow", ["overflow-x", "overflow-y"]],
 ]);
 
 /** The capture of a hand-built set, with the declarations each element wins from its classes. */
@@ -289,7 +291,7 @@ function captureOf(
               ? [declaration.property]
               : (declaration.property === "flex"
                   ? FLEX_LONGHANDS
-                  : (PLACE_LONGHANDS.get(declaration.property) ??
+                  : (SHORTHAND_LONGHANDS.get(declaration.property) ??
                     borderLonghands(declaration.property) ??
                     expandShorthand(declaration.property, declaration.value).map(([longhand]) => longhand))
                 ).map(physicalLonghand),

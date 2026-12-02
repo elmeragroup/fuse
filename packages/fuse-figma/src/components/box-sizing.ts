@@ -20,6 +20,7 @@ import type { VariableIndex } from "./css-values";
 import { fixedLength } from "./kit-spec";
 import type { BoxSpec, NumberSpec, SizeSpec } from "./kit-spec";
 import type { CoverageNote, Feed, LayerStyle } from "./layer-style";
+import { clippingDeclarations, OVERFLOW_PROPERTIES } from "./overflow-axes";
 import { roomyMaximum, withRoom } from "./popup-room";
 import { readContainment } from "./size-containment";
 import type { PercentBasis } from "./sizing-value";
@@ -48,72 +49,13 @@ type BoxSizing = Pick<BoxSpec, "sizing" | "limits" | "clips"> & {
   readonly limitsRead: boolean;
 };
 
-/** The properties that clip a box's overflow, on both axes and on each. */
-const OVERFLOWS = ["overflow", "overflow-x", "overflow-y"] as const;
-
-/**
- * The overflow values that clip a box's content at its padding box. `auto` and `scroll` scroll it
- * too, which a static frame does not show (CSS Overflow 3 §3).
- */
-const CLIPPING: ReadonlySet<string> = new Set(["hidden", "clip", "auto", "scroll"]);
-
-/**
- * An `overflow`, `overflow-x` or `overflow-y` value's keyword on each axis: the first for x, and the
- * second, or the first again, for y, as the shorthand sets its longhands (CSS Overflow 3 §3). A
- * longhand's one keyword stands for both.
- */
-function overflowAxes(value: string): readonly [x: string, y: string] {
-  const [x = "", y = x] = normalizeCss(value).split(/\s+/u);
-  return [x, y];
-}
-
-/**
- * Whether an `overflow`, `overflow-x` or `overflow-y` value clips on any axis it sets, as `hidden
- * auto` does on both.
- *
- * @param value - The computed value.
- * @returns Whether a keyword it holds clips the box's content at its padding box.
- */
-export function overflowClips(value: string): boolean {
-  return overflowAxes(value).some((keyword) => CLIPPING.has(keyword));
-}
-
-/** The axes on which a box clips its content at its padding box. */
-export type ClippedAxes = {
-  /** Whether the box clips across, by its `overflow-x`. */
-  readonly horizontal: boolean;
-  /** Whether the box clips down, by its `overflow-y`. */
-  readonly vertical: boolean;
-};
-
-/** The overflow values that make a `visible` on the other axis compute to `auto` (CSS Overflow 3 §3). */
-const SCROLLING: ReadonlySet<string> = new Set(["hidden", "auto", "scroll"]);
-
-/**
- * The axes on which a box clips its content at its padding box, without recording a read. An axis
- * takes its `overflow-x` or `overflow-y`, or else its keyword of the `overflow` shorthand, as
- * {@link overflowAxes} splits it. `clip` clips its own axis only, while `hidden`, `auto` or `scroll`
- * on either axis clips both, since a `visible` beside one computes to `auto` (CSS Overflow 3 §3).
- *
- * @param reader - The box's style.
- * @returns Whether the box clips across, and whether it clips down.
- */
-export function clippedAxes(reader: LayerStyle): ClippedAxes {
-  const value = (property: string): string => normalizeCss(reader.resolved(property) ?? "");
-  const [x, y] = overflowAxes(value("overflow"));
-  const horizontal = value("overflow-x") || x;
-  const vertical = value("overflow-y") || y;
-  const both = SCROLLING.has(horizontal) || SCROLLING.has(vertical);
-  return { horizontal: both || horizontal === "clip", vertical: both || vertical === "clip" };
-}
-
 /**
  * Read a box's sizing and limits on both axes, `field-sizing: content`, and its overflow.
  * `field-sizing: content` sizes a form control to its content on each side no length sets (CSS
  * Basic UI 4). The kit hugs such a side already, so it reads where the height hugs. An `overflow`,
- * `overflow-x` or `overflow-y` of `hidden`, `clip`, `auto` or `scroll` clips the box's content at
- * its padding box, as Figma's clipping does. A part shows what overflows it otherwise, as a CSS box
- * does, and a variant root clips whatever it sets.
+ * `overflow-x` or `overflow-y` that gives an axis it wins `hidden`, `clip`, `auto` or `scroll` clips
+ * the box's content at its padding box, as Figma's clipping does. A part shows what overflows it
+ * otherwise, as a CSS box does, and a variant root clips whatever it sets.
  *
  * @param reader - The box's style.
  * @param room - What the box's parent gives it.
@@ -163,17 +105,16 @@ export function readSizing(
     reader.feed("sizing")
   );
   readContainment(reader, room, horizontal.size);
-  for (const property of OVERFLOWS) {
+  const clipping = clippingDeclarations(reader);
+  for (const property of OVERFLOW_PROPERTIES) {
     reader.read(
       property,
-      (value) => (overflowClips(value) ? true : undefined),
+      () => (clipping.includes(property) ? true : undefined),
       () => ({ outcome: "literal", detail: "the box clips its content" }),
       reader.feed("clips")
     );
   }
-  // Figma clips both axes or neither, so a box that clips either clips both.
-  const axes = clippedAxes(reader);
-  const clips = axes.horizontal || axes.vertical;
+  const clips = clipping.length > 0;
   return {
     sizing: { horizontal: horizontal.size, vertical: vertical.size },
     limits: {

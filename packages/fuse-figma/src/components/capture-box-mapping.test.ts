@@ -901,6 +901,23 @@ describe("a box that hides its overflow", () => {
     const { variant } = await buildWithDot("flex", "[overflow:hidden_auto] size-[8px]");
     expect(frameOf(variant?.root)?.clips).toBe(true);
   });
+
+  // An axis takes its keyword only from the declaration that wins it (CSS Cascade 5 §6), with its
+  // `var()`s substituted first (CSS Variables 1 §3). `initial`, and `unset` on `overflow`, which does
+  // not inherit, give the initial `visible` (CSS Cascade 4 §7.3). Each set leaves both axes
+  // `visible`, so CSS clips nothing and no row may say the box clips.
+  it.each([
+    // A later `overflow-x` takes the shorthand's clipping axis.
+    "[overflow:hidden_visible] overflow-x-visible",
+    // The axis the shorthand keeps takes `visible` through the root's own custom property.
+    "[--y:visible] [overflow:hidden_var(--y)] overflow-x-visible",
+    // `initial` and `unset` take both axes from the shorthand.
+    "overflow-hidden [overflow-x:initial] [overflow-y:unset]",
+  ])("leaves the root unclipped under %s", async (classes) => {
+    const { variant, coverage } = await buildChip(classes);
+    expect(variant?.root.clips).toBe(false);
+    expect(coverage.filter((row) => row.detail === "the box clips its content")).toEqual([]);
+  });
 });
 
 // Oracle: Tailwind emits no CSS for `group`, `group/<name>`, `peer` or `peer/<name>`. Each only names
