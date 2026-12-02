@@ -6,15 +6,10 @@ import type { RefObject } from "react";
 import type { CountryCode } from "libphonenumber-js/core";
 
 import { hasFocus } from "../../../internal/active-element";
+import type { PhoneEdit, PhoneSelection } from "../phone-caret";
 import { createCountryAnnouncer } from "../phone-country-notices";
 import * as PhoneEditor from "../phone-editor";
-import type {
-  PhoneEdit,
-  PhoneEditorProps,
-  PhoneEditorState,
-  PhoneEditorView,
-  PhoneSelection,
-} from "../phone-editor";
+import type { PhoneEditorProps, PhoneEditorState, PhoneEditorView } from "../phone-editor";
 import type { PhoneNumberCountry } from "../phone-engine";
 
 /** The editor's props, the field's two callbacks and the number input it restores the caret in. */

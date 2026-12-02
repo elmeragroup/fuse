@@ -2,7 +2,7 @@ import type { MetadataJson } from "libphonenumber-js/core";
 import maxMetadata from "libphonenumber-js/metadata.max.json";
 import { describe, expect, it } from "vitest";
 
-import { phoneEditorFixtures } from "../../../test/phone-editor-fixtures";
+import { phoneEditorFixtures, seWithoutTrunkPrefix } from "../../../test/phone-editor-fixtures";
 import * as PhoneEditor from "./phone-editor";
 import type { PhoneEditorProps, PhoneEditorState } from "./phone-editor";
 import { defaultMetadata } from "./phone-engine";
@@ -17,12 +17,6 @@ const withoutNorway: MetadataJson = {
   ...defaultMetadata,
   countries: countriesWithoutNorway,
   country_calling_codes: { ...defaultMetadata.country_calling_codes, "47": ["SJ"] },
-};
-
-// The default catalog with SE's national trunk prefix removed.
-const seWithoutTrunkPrefix: MetadataJson = {
-  ...defaultMetadata,
-  countries: { ...defaultMetadata.countries, SE: defaultMetadata.countries.SE?.slice(0, 5) },
 };
 
 /** Prop changes that arrive before the answer, each applied over the answer's base props. */
@@ -638,5 +632,80 @@ describe("PhoneEditor proposal answers: the notices the editor returns for an un
     expect(PhoneEditor.observeCountry(accepted).proposed).toBeNull();
     expect(shown(accepted)).toEqual({ display: "+442012345678", output: "+442012345678", country: "SJ" });
     expect(PhoneEditor.steeredNotice(accepted)?.output).toBe("+442012345678");
+  });
+});
+
+// #1081 settles a render that changes the configuration and answers a proposal waiting out of view
+// as the configuration first, then the answer. These renders are no such answer, so they settle
+// once, from the number shown before them. Oracle: the outcome the editor gave each of them before
+// #1081, written out as literals.
+describe("PhoneEditor proposal answers: a render with a configuration change that answers no hidden proposal settles once", () => {
+  it.each<
+    [
+      string,
+      PhoneEditorProps,
+      string,
+      Partial<PhoneEditorProps>,
+      { display: string; output: string; country: string },
+      string | null,
+    ]
+  >([
+    // Detection off stops the value naming FI, but the parent sets FI, the country the field
+    // shows, so nothing clears the number.
+    [
+      "sets the country the held value names while turning detection off",
+      { countryCode: "NO", value: "+358401234567", countries: ["FI", "NO", "SE"], autoDetectCountry: true },
+      "+46701234567",
+      { autoDetectCountry: false, countryCode: "FI" },
+      { display: "401234567", output: "+358401234567", country: "FI" },
+      null,
+    ],
+    // The pick of NO keeps the digits shown before the render, not the digits new metadata reads.
+    [
+      "picks a third country with new metadata",
+      {
+        countryCode: "SE",
+        defaultValue: "+46701234567",
+        countries: ["FI", "NO", "SE"],
+        preserveOnCountryChange: true,
+      },
+      "+358401234567",
+      { metadata: maxMetadata, countryCode: "NO" },
+      { display: "+46701234567", output: "+46701234567", country: "NO" },
+      null,
+    ],
+    // The catalog drops SE, the paste's country, so the pick of NO reaches `onChange` in the new
+    // format.
+    [
+      "picks a country while the catalog drops the proposal's",
+      {
+        countryCode: "FI",
+        defaultValue: "+4741234567",
+        countries: ["FI", "NO", "SE"],
+        international: true,
+        preserveOnCountryChange: true,
+      },
+      "+46701234567",
+      { countryCode: "NO", countries: ["FI", "NO"], outputFormat: "national" },
+      { display: "+4741234567", output: "41 23 45 67", country: "NO" },
+      "41 23 45 67",
+    ],
+    // The uncontrolled field already shows the paste, so the echo that takes control adopts it and
+    // submits the pasted number, not its national digits read in FR.
+    [
+      "takes control of the paste the field shows while switching to E.164",
+      { countryCode: "FR", countries: ["FR"], outputFormat: "national" },
+      "+40722123456",
+      { value: "0722 123 456", outputFormat: "e164" },
+      { display: "+40722123456", output: "+40722123456", country: "FR" },
+      null,
+    ],
+  ])("when the parent %s, with a paste waiting", (_name, props, text, change, expected, notice) => {
+    const pasted = PhoneEditor.reconcile(PhoneEditor.paste(PhoneEditor.create(props), text), props);
+    expect(PhoneEditor.observeCountry(pasted).proposed).not.toBeNull();
+    const settled = PhoneEditor.reconcile(pasted, { ...props, ...change });
+    expect(shown(settled)).toEqual(expected);
+    expect(PhoneEditor.observeCountry(settled).proposed).toBeNull();
+    expect(PhoneEditor.steeredNotice(settled)?.output ?? null).toBe(notice);
   });
 });
