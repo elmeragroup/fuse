@@ -20,6 +20,7 @@ import type {
   ClientPoint,
   TooltipAnchor,
   TooltipPlacer,
+  TooltipVirtualAnchor,
 } from "./chart-readout-port";
 import type { GlideRoute } from "./chart-tooltip-glide";
 import { viewportSize } from "./chart-tooltip-popup";
@@ -32,25 +33,58 @@ import { roofOver } from "./layout/tooltip-roof";
 const STRAIGHT: GlideRoute = { kind: "straight" };
 
 /**
- * Where the popup rested over the plot before the active slot's step, and where it rests at that
- * slot, so a slot's repeated measures all start from the same place and the next step starts from
- * the last one.
+ * Where a mounted tooltip's popup rested. Every measure at one slot starts from the place the popup
+ * rested before the step to that slot, and the step to the next slot starts from the place last
+ * measured.
  */
-type RestMemory = { slot: number | null; from: PopupPlace | null; last: PopupPlace | null };
+type RestMemory = {
+  /** Computes the popup's resting place at a slot and keeps it as the next step's start. */
+  readonly rest: (slot: number, place: (from: PopupPlace | null) => PopupPlace) => PopupPlace;
+  /** Forgets every place, as the popup closes, so the next opening starts afresh. */
+  readonly clear: () => void;
+};
 
-/** The popup's resting place at a slot, which remembers it as the next step's start. */
-function restAt(
-  memory: RestMemory,
-  slot: number,
-  place: (from: PopupPlace | null) => PopupPlace
-): PopupPlace {
-  if (memory.slot !== slot) {
-    memory.from = memory.last;
-    memory.slot = slot;
-  }
-  const rest = place(memory.from);
-  memory.last = rest;
-  return rest;
+function createRestMemory(): RestMemory {
+  let shown: number | null = null;
+  let from: PopupPlace | null = null;
+  let last: PopupPlace | null = null;
+  return {
+    rest: (slot, place) => {
+      if (shown !== slot) {
+        from = last;
+        shown = slot;
+      }
+      last = place(from);
+      return last;
+    },
+    clear: () => {
+      shown = null;
+      from = null;
+      last = null;
+    },
+  };
+}
+
+/**
+ * Base UI's anchor for the active slot. Each bounding-box read measures the slot afresh and
+ * replaces the measure that `placed()` returns, so the offsets Base UI reads as it places the popup
+ * and the glide route share the measure it placed the popup against.
+ */
+function createVirtualAnchor(
+  measure: () => AnchorMeasure,
+  surfaceOf: () => HTMLElement | null
+): TooltipVirtualAnchor {
+  let latest: AnchorMeasure | null = null;
+  return {
+    getBoundingClientRect: () => {
+      latest = measure();
+      return latest.box;
+    },
+    get contextElement() {
+      return surfaceOf() ?? undefined;
+    },
+    placed: () => latest ?? measure(),
+  };
 }
 
 /**
@@ -69,7 +103,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
   const drawn = useRootFrame("Chart.Tooltip");
   const pick = useCartesianPick(context, "Chart.Tooltip");
   // Where the popup rested, which closing forgets.
-  const [memory] = useState<RestMemory>(() => ({ slot: null, from: null, last: null }));
+  const [memory] = useState(createRestMemory);
   // The marks' roof, which the anchor reads at most once per commit.
   const [roofs] = useState(createChartRoof);
   // With Panels each Panel has a value axis of its own, so the popup keeps the plot's top lane.
@@ -128,7 +162,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
         riders,
       });
       const roof = (spanStart: number, spanEnd: number) => roofOver(profile, spanStart, spanEnd);
-      const rest = restAt(memory, slot, (from) =>
+      const rest = memory.rest(slot, (from) =>
         roofRest({
           center,
           width,
@@ -166,18 +200,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
         },
       };
     };
-    let latest: AnchorMeasure | null = null;
-    return {
-      getBoundingClientRect: () => {
-        // oxlint-disable-next-line react/immutability -- `latest` belongs to this anchor, which Base UI measures after render, and keeps its last measure for `placed` (#1250)
-        latest = measure();
-        return latest.box;
-      },
-      get contextElement() {
-        return surfaceOf() ?? undefined;
-      },
-      placed: () => latest ?? measure(),
-    };
+    return createVirtualAnchor(measure, surfaceOf);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new `measures` count asks Base UI to place the popup again over marks that drew something new
   }, [slot, window, model, roofed, id, orientation, drawn, rootOf, motion, roofs, measures]);
   // A data update or a resize of the plot moves the popup at once.
@@ -186,12 +209,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
     (reason: "moved" | "closed") => {
       // The roof reads the marks again when the popup opens and after every commit.
       roofs.forget();
-      if (reason === "closed") {
-        // oxlint-disable-next-line react/immutability -- `memory` is one record per tooltip that only the anchor's measures read, so closing clears it in place; nothing renders from it (#1250)
-        memory.slot = null;
-        memory.from = null;
-        memory.last = null;
-      }
+      if (reason === "closed") memory.clear();
     },
     [roofs, memory]
   );
