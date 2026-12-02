@@ -454,9 +454,9 @@ describe("DatePickerField in a clipping panel narrower than one line", () => {
   });
 });
 
-// An email address is one unbreakable word, wider than a 216px parent at comfortable density. The
-// Root's one column is the parent's width whatever its items' least widths (CSS Grid 1 §7.2.1), so
-// the description overflows its own row and the field box and its trigger stay inside the parent.
+// A description that does not wrap is wider than a 216px parent at either density. The Root's one
+// column is the parent's width whatever its items' least widths (CSS Grid 1 §7.2.1), so the
+// description overflows its own row and the field box and its trigger stay inside the parent.
 describe("DatePicker with a description wider than its block parent", () => {
   it("keeps the trigger inside the parent", async () => {
     renderThemed(
@@ -472,7 +472,9 @@ describe("DatePicker with a description wider than its block parent", () => {
                 <DatePicker.Input />
                 <DatePicker.Trigger />
               </DatePicker.Group>
-              <Field.Description>customer-support-scheduling@elmeragroup.example</Field.Description>
+              <Field.Description className="whitespace-nowrap">
+                customer-support-scheduling@elmeragroup.example
+              </Field.Description>
             </DatePicker.Root>
           </Field.Root>
         </div>
@@ -480,7 +482,11 @@ describe("DatePicker with a description wider than its block parent", () => {
     );
     const parent = page.getByTestId("parent").element();
     const trigger = roleNamed("button", "Calendar Due");
+    const description = page.getByText("customer-support-scheduling@elmeragroup.example").element();
     await atEachDensity((density) => {
+      expect(description.scrollWidth, `${density}: the description is wider than the parent`).toBeGreaterThan(
+        parent.clientWidth
+      );
       expectInside(trigger, parent, `${density}: the trigger in the parent`);
     });
   });

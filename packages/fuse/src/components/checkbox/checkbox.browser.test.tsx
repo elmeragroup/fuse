@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import type { ReactNode } from "react";
 
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { cssVarColor, formNamed, renderThemed } from "../../../test/themed-browser-render";
+import {
+  cssVarColor,
+  formNamed,
+  renderThemed,
+  stampDensity,
+  textNamed,
+} from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
+import { DENSITIES } from "../../theme/density";
 import { Field } from "../field";
 import { Form } from "../form/form";
-import { Checkbox, CheckboxGroup } from "./checkbox";
+import { Checkbox, CheckboxDescription, CheckboxGroup } from "./checkbox";
 import { CheckboxItem } from "./checkbox-item";
 
 function checkboxNamed(name: string, checked?: boolean): HTMLElement {
@@ -339,5 +348,266 @@ describe("CheckboxGroup", () => {
     expect(checkboxNamed("Mushroom").getAttribute("aria-checked")).toBe("true");
     expect(checkboxNamed("Insurance").getAttribute("aria-checked")).toBe("true");
     expect(page.getByText("Pick a sauce.", { exact: true }).query()).not.toBeNull();
+  });
+});
+
+// Unit under test: the CheckboxDescription row. The children share the first column side by side
+// at their own width, capped at the row less 5rem and the gap, and the note, a string or a node,
+// fills the rest and breaks anywhere, so the note wraps first. A long label wraps at its spaces,
+// and a field with its own width keeps it. A note that renders nothing leaves one column. Oracles:
+// the rendered lines of a word or the label, read through a DOM `Range`, the left edges of the note
+// and its links against the label's right edge, the vertical overlap of a checkbox and its sibling
+// label, the panel's scroll width against its client width, the width of a plain `div` with the
+// same width class, and the same children in a row with no note.
+describe("CheckboxDescription", () => {
+  const sentence = "You'll receive an email when your bill is ready.";
+  const email = "customer-support-scheduling@elmeragroup.example";
+  const link = (
+    <a key="link" href="#policy">
+      {sentence}
+    </a>
+  );
+  const twoLinks = (
+    <Fragment key="fragment">
+      Read the <a href="#terms">terms</a> and the <a href="#privacy">privacy policy</a>.
+    </Fragment>
+  );
+
+  function renderRow(note: ReactNode) {
+    renderThemed(
+      <div style={{ width: 216 }}>
+        <CheckboxDescription describedBy={note}>
+          <Field.Root orientation="horizontal">
+            <Checkbox />
+            <Field.Label>Insurance</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+      </div>
+    );
+  }
+
+  describe.each([
+    ["a sentence", sentence],
+    ["an email address", email],
+    ["a link", link],
+    ["a fragment with two links", twoLinks],
+  ])("with %s as the note", (_kind, note) => {
+    it.each(DENSITIES)("keeps the label's word on one line in a 216px row at %s", (density) => {
+      stampDensity(density);
+      renderRow(note);
+      expect(wordLineCount(textNamed("Insurance"), "Insurance")).toBe(1);
+    });
+  });
+
+  it.each([
+    ["a link", link, 1],
+    ["a fragment with two links", twoLinks, 2],
+  ])("keeps every link of %s beside the field", (_kind, note, linkCount) => {
+    renderRow(note);
+    expect(page.getByRole("link").elements()).toHaveLength(linkCount);
+    const field = textNamed("Insurance").closest("[data-slot=field]");
+    if (field === null) {
+      throw new Error("expected the field around Insurance");
+    }
+    const fieldRight = field.getBoundingClientRect().right;
+    for (const anchor of page.getByRole("link").elements()) {
+      expect(anchor.getBoundingClientRect().left, anchor.textContent).toBeGreaterThan(fieldRight);
+    }
+  });
+
+  it("breaks an email note over several lines inside a 216px clipping panel", () => {
+    renderThemed(
+      <div data-testid="panel" style={{ width: 216, overflow: "hidden" }}>
+        <CheckboxDescription describedBy={email}>
+          <Field.Root orientation="horizontal">
+            <Checkbox />
+            <Field.Label>Insurance</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+      </div>
+    );
+    const panel = page.getByTestId("panel").element();
+    expect(wordLineCount(panel, email)).toBeGreaterThan(1);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  });
+
+  it("keeps a checkbox and its sibling label together before the note", () => {
+    renderThemed(
+      <div style={{ width: 400 }}>
+        <CheckboxDescription describedBy="Billed monthly.">
+          <Checkbox aria-labelledby="insurance-label" />
+          <span id="insurance-label">Insurance</span>
+        </CheckboxDescription>
+      </div>
+    );
+    const box = checkboxNamed("Insurance").getBoundingClientRect();
+    const label = textNamed("Insurance").getBoundingClientRect();
+    expect(label.top).toBeLessThan(box.bottom);
+    expect(box.top).toBeLessThan(label.bottom);
+    expect(textNamed("Billed monthly.").getBoundingClientRect().left).toBeGreaterThan(label.right);
+  });
+
+  it.each(DENSITIES)("wraps a long label at its spaces and keeps a link note readable at %s", (density) => {
+    stampDensity(density);
+    const label = "I agree to receive my invoices electronically";
+    renderThemed(
+      <div data-testid="panel" style={{ width: 216, overflow: "hidden" }}>
+        <CheckboxDescription describedBy={<a href="#terms">Read terms</a>}>
+          <Field.Root orientation="horizontal">
+            <Checkbox />
+            <Field.Label>{label}</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+      </div>
+    );
+    const panel = page.getByTestId("panel").element();
+    expect(wordLineCount(textNamed(label), label)).toBeGreaterThan(1);
+    expect(wordLineCount(textNamed(label), "electronically")).toBe(1);
+    expect(wordLineCount(page.getByRole("link").element(), "terms")).toBe(1);
+    expect(page.getByRole("link").element().getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().right
+    );
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  });
+
+  it("keeps the width the field's own w-72 gives it", () => {
+    renderThemed(
+      <div style={{ width: 400 }}>
+        <CheckboxDescription describedBy="Billed monthly.">
+          <Field.Root orientation="horizontal" className="w-72">
+            <Checkbox />
+            <Field.Label>Insurance</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+        <div data-testid="reference" className="w-72" />
+      </div>
+    );
+    const field = textNamed("Insurance").closest("[data-slot=field]");
+    expect(field?.getBoundingClientRect().width).toBe(
+      page.getByTestId("reference").element().getBoundingClientRect().width
+    );
+  });
+
+  it("keeps a w-72 field and its note inside a 350px clipping panel", () => {
+    renderThemed(
+      <div data-testid="panel" style={{ width: 350, overflow: "hidden" }}>
+        <CheckboxDescription describedBy="Billed monthly.">
+          <Field.Root orientation="horizontal" className="w-72">
+            <Checkbox />
+            <Field.Label>Insurance</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+        <div data-testid="reference" className="w-72" />
+      </div>
+    );
+    const panel = page.getByTestId("panel").element();
+    const field = textNamed("Insurance").closest("[data-slot=field]");
+    expect(field?.getBoundingClientRect().width).toBe(
+      page.getByTestId("reference").element().getBoundingClientRect().width
+    );
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    expect(textNamed("Billed monthly.").getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().right
+    );
+  });
+
+  it.each([
+    ["false", false],
+    ["true", true],
+    ["an empty string", ""],
+  ])("gives the children the whole row when the note is %s", (_kind, note) => {
+    renderThemed(
+      <>
+        <div style={{ width: 216 }}>
+          <CheckboxDescription describedBy={note}>
+            <span data-testid="absent">{sentence}</span>
+          </CheckboxDescription>
+        </div>
+        <div style={{ width: 216 }}>
+          <CheckboxDescription>
+            <span data-testid="none">{sentence}</span>
+          </CheckboxDescription>
+        </div>
+      </>
+    );
+    expect(page.getByTestId("absent").element().getBoundingClientRect().width).toBe(
+      page.getByTestId("none").element().getBoundingClientRect().width
+    );
+  });
+
+  it.each([
+    ["a w-fit block", "w-fit"],
+    ["a flex row", "flex"],
+  ])("keeps the label's word whole beside a short note in %s", (_kind, parentClass) => {
+    renderThemed(
+      <div className={parentClass}>
+        <CheckboxDescription describedBy="New">
+          <Field.Root orientation="horizontal">
+            <Checkbox />
+            <Field.Label>Insurance</Field.Label>
+          </Field.Root>
+        </CheckboxDescription>
+      </div>
+    );
+    expect(wordLineCount(textNamed("Insurance"), "Insurance")).toBe(1);
+  });
+
+  it("renders a 0 note as text", async () => {
+    renderThemed(
+      <CheckboxDescription describedBy={0}>
+        <Checkbox aria-label="Insurance" />
+      </CheckboxDescription>
+    );
+    await expect.element(page.getByText("0", { exact: true })).toBeVisible();
+  });
+});
+
+// Unit under test: the horizontal row's heading wrap for a choice control. A Checkbox beside its
+// `Field.Label` or inside it, at any depth, keeps `overflow-wrap: anywhere`, so a long word breaks and the row fits
+// a content-sized parent in a clipping panel. Oracles: the rendered lines of the word, read through
+// a DOM `Range`, and the panel's scroll width against its client width.
+describe("A horizontal Checkbox row with a long label word", () => {
+  const longWord = "Stromlieferantenwechselbestätigung";
+
+  describe.each([
+    [
+      "beside the Checkbox",
+      <Field.Root key="beside" orientation="horizontal">
+        <Checkbox />
+        <Field.Label>{longWord}</Field.Label>
+      </Field.Root>,
+    ],
+    [
+      "around the Checkbox",
+      <Field.Root key="around" orientation="horizontal">
+        <Field.Label>
+          <Checkbox />
+          {longWord}
+        </Field.Label>
+      </Field.Root>,
+    ],
+    [
+      "around a span that holds the Checkbox",
+      <Field.Root key="wrapped" orientation="horizontal">
+        <Field.Label>
+          <span>
+            <Checkbox />
+          </span>
+          {longWord}
+        </Field.Label>
+      </Field.Root>,
+    ],
+  ])("with the label %s", (_composition, row) => {
+    it.each(DENSITIES)("breaks the word inside a 216px clipping panel at %s", (density) => {
+      stampDensity(density);
+      renderThemed(
+        <div data-testid="panel" style={{ width: 216, overflow: "hidden" }}>
+          <div style={{ display: "inline-block" }}>{row}</div>
+        </div>
+      );
+      const panel = page.getByTestId("panel").element();
+      expect(wordLineCount(panel, longWord)).toBeGreaterThan(1);
+      expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    });
   });
 });

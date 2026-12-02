@@ -44,6 +44,7 @@ import {
   renderThemed,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
 import { segmentWithCustomSlot, segmentWithCustomType } from "../../../test/wrapped-date-segment";
 import { definedProps } from "../../internal/defined-props";
 import "../../temporal-polyfill";
@@ -354,8 +355,8 @@ describe("DateRangePicker wiring", () => {
 });
 
 /** The range picker's group and its parts, failing when one is missing. */
-function rangeParts(label: string) {
-  const group = roleNamed("group", "Stay");
+function rangeParts(label: string, name = "Stay") {
+  const group = roleNamed("group", name);
   const [start, end] = [...group.querySelectorAll<HTMLElement>('[data-slot="date-picker-input"]')];
   const separator = group.querySelector('[data-slot="date-range-picker-separator"]');
   const trigger = group.querySelector('[data-slot="date-picker-trigger"]');
@@ -545,36 +546,77 @@ describe("DateRangePickerField in a parent that sizes to its content", () => {
 });
 
 // A minute range in Oslo shows each end's zone, so its one line is wider than a 256px panel that
-// clips, at either density. The inline-block in the panel asks the picker for its width and takes
-// the panel's, so the inline-block holds the field box, the trigger lies inside both, and nothing
-// overflows the panel.
+// clips, at either density. One unbreakable word in the label, the description or the error is
+// wider than a 216px panel, so the word breaks onto more than one line. The inline-block in the
+// panel asks the picker for its width and takes the panel's, so the inline-block holds the field
+// box, the trigger lies inside both, and nothing overflows the panel.
 describe("DateRangePickerField in a clipping panel narrower than one line", () => {
-  it("keeps the trigger inside the inline-block and the panel", async () => {
-    const zoned = {
-      start: Temporal.ZonedDateTime.from("2026-10-05T08:00[Europe/Oslo]"),
-      end: Temporal.ZonedDateTime.from("2026-10-09T17:30[Europe/Oslo]"),
-    };
+  const zoned = {
+    start: Temporal.ZonedDateTime.from("2026-10-05T08:00[Europe/Oslo]"),
+    end: Temporal.ZonedDateTime.from("2026-10-09T17:30[Europe/Oslo]"),
+  };
+  const longWord = "Stromlieferantenwechselbestätigungsschreiben";
+  const email = "customer-support-scheduling@elmeragroup.example";
+
+  function renderInPanel(width: number, picker: ReactElement) {
     renderThemed(
       withLocale(
         "en-US",
-        <div data-testid="panel" style={{ width: 256, overflow: "hidden" }}>
+        <div data-testid="panel" style={{ width, overflow: "hidden" }}>
           <div data-testid="parent" style={{ display: "inline-block" }}>
-            <DateRangePickerField label="Stay" granularity="minute" defaultValue={zoned} />
+            {picker}
           </div>
         </div>
       )
     );
-    const panel = page.getByTestId("panel").element();
-    const parent = page.getByTestId("parent").element();
+    return { panel: page.getByTestId("panel").element(), parent: page.getByTestId("parent").element() };
+  }
+
+  function expectContained(density: string, name: string, panel: Element, parent: Element) {
+    const parts = rangeParts(density, name);
+    expectInside(parts.group, parent, `${density}: the field box in the inline-block`);
+    expectInside(parts.trigger, panel, `${density}: the trigger in the panel`);
+    expect(panel.scrollWidth, `${density}: nothing overflows the panel`).toBeLessThanOrEqual(
+      panel.clientWidth
+    );
+  }
+
+  it("with a zoned minute range, keeps the trigger inside the inline-block and the panel", async () => {
+    const { panel, parent } = renderInPanel(
+      256,
+      <DateRangePickerField label="Stay" granularity="minute" defaultValue={zoned} />
+    );
     await atEachDensity((density) => {
-      const parts = rangeParts(density);
-      expectInside(parts.group, parent, `${density}: the field box in the inline-block`);
-      expectInside(parts.trigger, panel, `${density}: the trigger in the panel`);
-      expect(panel.scrollWidth, `${density}: nothing overflows the panel`).toBeLessThanOrEqual(
-        panel.clientWidth
-      );
+      expectContained(density, "Stay", panel, parent);
     });
   });
+
+  it.for([
+    ["a one-word label", longWord, longWord, <DateRangePickerField key="label" label={longWord} />],
+    [
+      "a one-word description",
+      "Stay",
+      email,
+      <DateRangePickerField key="description" label="Stay" description={email} />,
+    ],
+    [
+      "a one-word error",
+      "Stay",
+      email,
+      <DateRangePickerField key="error" label="Stay" errorMessage={email} isInvalid />,
+    ],
+  ] as const)(
+    "with %s, wraps the word and keeps the trigger inside the inline-block and the panel",
+    async ([, name, word, picker]) => {
+      const { panel, parent } = renderInPanel(216, picker);
+      await atEachDensity((density) => {
+        expectContained(density, name, panel, parent);
+        expect(wordLineCount(panel, word), `${density}: the word spans more than one line`).toBeGreaterThan(
+          1
+        );
+      });
+    }
+  );
 });
 
 // A block parent 200px wide is narrower than the box's 208px floor. The box draws past it, while

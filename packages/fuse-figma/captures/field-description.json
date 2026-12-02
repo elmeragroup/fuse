@@ -126,6 +126,7 @@
     {"property":"--tw-font-weight","value":"var(--font-weight-normal)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-normal","className":"font-normal","owner":0},
     {"property":"font-weight","value":"var(--font-weight-normal)","important":false,"longhands":["font-weight"],"source":"fuse","layer":"","selector":".font-normal","className":"font-normal","owner":0},
     {"property":"text-wrap","value":"pretty","important":false,"longhands":["text-wrap-mode","text-wrap-style"],"source":"fuse","layer":"","selector":".text-pretty","className":"text-pretty","owner":0},
+    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
     {"property":"color","value":"var(--muted-foreground)","important":false,"longhands":["color"],"source":"fuse","layer":"","selector":".text-muted-foreground","className":"text-muted-foreground","owner":0},
     {"property":"width","value":"100%","important":false,"longhands":["width"],"source":"fuse","layer":"","selector":".\\[\\&\\>\\:where\\(\\:not\\(\\[data-slot\\=checkbox\\]\\,\\[data-slot\\=switch\\]\\)\\)\\]\\:w-full > :where(:not([data-slot=\"checkbox\"], [data-slot=\"switch\"]))","className":"[&>:where(:not([data-slot=checkbox],[data-slot=switch]))]:w-full","owner":1},
     {"property":"margin-top","value":"0","important":false,"longhands":["margin-top"],"source":"fuse","layer":"","selector":".last\\:mt-0:last-child","className":"last:mt-0","owner":0}
@@ -165,11 +166,11 @@
         "root": {
           "tag": "p",
           "attributes": {"data-slot":"field-description","id":"base-ui-1"},
-          "classes": ["text-(length:--label-text)","leading-(--label-leading)","font-normal","text-left","text-pretty","text-muted-foreground","group-has-data-horizontal/field:text-balance","last:mt-0","[&>a]:underline","[&>a]:underline-offset-4","[&>a:hover]:text-primary","[[data-variant=legend]+&]:-mt-1.5"],
+          "classes": ["text-(length:--label-text)","leading-(--label-leading)","font-normal","text-left","text-pretty","wrap-anywhere","text-muted-foreground","group-has-data-horizontal/field:text-balance","last:mt-0","[&>a]:underline","[&>a]:underline-offset-4","[&>a:hover]:text-primary","[[data-variant=legend]+&]:-mt-1.5"],
           "text": "Work address preferred.",
           "textIndex": 0,
-          "declarations": [74,75,64,6,65,66,67,76,69,77,78,79,80,81,82,83,84,85,86],
-          "initial": [64,67,76,69,82,86],
+          "declarations": [74,75,64,6,65,66,67,76,69,77,78,79,80,81,82,83,84,85,86,87],
+          "initial": [64,67,76,69,82,87],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--font-weight-normal":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":5},"--label-text":{"_tag":"element","up":5},"--muted-foreground":{"_tag":"theme"}},
           "unmatched": ["group-has-data-horizontal/field:text-balance","[&>a]:underline","[&>a]:underline-offset-4","[&>a:hover]:text-primary","[[data-variant=legend]+&]:-mt-1.5"],

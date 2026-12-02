@@ -123,6 +123,7 @@
     {"property":"--tw-font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"text-wrap","value":"balance","important":false,"longhands":["text-wrap-mode","text-wrap-style"],"source":"fuse","layer":"","selector":".text-balance","className":"text-balance","owner":0},
+    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
     {"property":"font-size","value":"var(--label-text)","important":false,"longhands":["font-size"],"source":"fuse","layer":"","selector":".text-\\(length\\:--label-text\\)","className":"text-(length:--label-text)","owner":0},
     {"property":"--tw-leading","value":"var(--label-leading)","important":false,"longhands":["--tw-leading"],"source":"fuse","layer":"","selector":".leading-\\(--label-leading\\)","className":"leading-(--label-leading)","owner":0},
     {"property":"line-height","value":"var(--label-leading)","important":false,"longhands":["line-height"],"source":"fuse","layer":"","selector":".leading-\\(--label-leading\\)","className":"leading-(--label-leading)","owner":0}
@@ -162,10 +163,10 @@
         "root": {
           "tag": "div",
           "attributes": {"data-slot":"field-legend","data-variant":"legend","id":"base-ui-1"},
-          "classes": ["font-medium","mb-3","text-balance","text-base"],
+          "classes": ["font-medium","mb-3","text-balance","wrap-anywhere","text-base"],
           "text": "Notifications",
           "textIndex": 0,
-          "declarations": [62,63,65,6,66,67,68,74,70,75,76,77,78,79,80],
+          "declarations": [62,63,65,6,66,67,68,74,70,75,76,77,78,79,80,81],
           "initial": [65,68,74,70,76],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--text-base":{"_tag":"theme"},"--text-base--line-height":{"_tag":"theme"},"--tw-leading":{"_tag":"unset"}},
@@ -210,10 +211,10 @@
         "root": {
           "tag": "div",
           "attributes": {"data-slot":"field-legend","data-variant":"label","id":"base-ui-1"},
-          "classes": ["font-medium","mb-3","text-balance","text-(length:--label-text)","leading-(--label-leading)"],
+          "classes": ["font-medium","mb-3","text-balance","wrap-anywhere","text-(length:--label-text)","leading-(--label-leading)"],
           "text": "Notifications",
           "textIndex": 0,
-          "declarations": [62,63,65,6,66,67,68,74,70,75,81,82,83,78,79,80],
+          "declarations": [62,63,65,6,66,67,68,74,70,75,82,83,84,78,79,80,81],
           "initial": [65,68,74,70],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":5},"--label-text":{"_tag":"element","up":5}},

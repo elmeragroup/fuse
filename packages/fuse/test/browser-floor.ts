@@ -141,7 +141,7 @@ const FUNCTIONS = new Map<string, string>([
     "sepia",
   ]),
   ...rows("css.types.basic-shape.", ["circle", "ellipse", "inset", "path", "polygon", "rect", "xywh"]),
-  ...rows("css.properties.grid-template-columns.", ["minmax", "repeat"]),
+  ...rows("css.properties.grid-template-columns.", ["fit-content", "minmax", "repeat"]),
   ...rows("css.properties.animation-timeline.", ["scroll", "view"]),
   ["type", "css.types.attr.type_function"],
 ]);

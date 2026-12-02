@@ -19,7 +19,7 @@ import { dateRowScrollClass } from "../date-field/date-input-variants";
  *   sizes to its content, such as an inline-block, with less room than the box's one line gives the
  *   Root the width it has, down to that minimum. The range box wraps its rows when one line does not
  *   fit, and a row scrolls its segments only when they are wider than the row. In layout the column
- *   is the Root's width, so a wider item, such as a description holding an email address, overflows
+ *   is the Root's width, so a wider item, such as a `whitespace-nowrap` description, overflows
  *   its row and leaves the box at the Root's width. A flex direction or wrap passed to the Root
  *   changes nothing. A gap applies as a grid's. `items-center` aligns each item down its own row,
  *   which is as tall as the item, so it moves nothing, and `justify-items-center` centers the items

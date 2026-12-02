@@ -665,7 +665,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The labeled checkbox the note sits beside, usually a `Field.Root` holding a `Checkbox`.",
+          "description": "The labeled checkbox the note sits beside, usually a `Field.Root` holding a `Checkbox`. It sizes the row's first column, so a percentage width on it resolves against that column, not the row.",
           "required": false
         },
         {

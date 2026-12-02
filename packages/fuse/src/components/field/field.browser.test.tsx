@@ -22,6 +22,7 @@ import {
   textNamed,
   textboxNamed,
 } from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
 import { DENSITIES } from "../../theme/density";
 import { Autocomplete } from "../autocomplete";
 import { AutocompleteField } from "../autocomplete-field/autocomplete-field";
@@ -663,6 +664,40 @@ describe("Field text follows density", () => {
       </Field.Root>
     );
     expect(typeOf("Email label")).toEqual({ font: 14, leading: 20 });
+  });
+});
+
+// Unit under test: the horizontal row beside a text control. Its heading wraps with
+// `break-word`, which keeps a whole word in its least width, and the row leaves the control's
+// sizing to the control. Oracles: the rendered lines of the label's word, read through a DOM
+// `Range`, and the width of a plain `div` with the same width class.
+describe("A horizontal Field.Root with an Input", () => {
+  it.each(DENSITIES)("keeps a one-word label on one line in a 320px row at %s", (density) => {
+    stampDensity(density);
+    renderThemed(
+      <div style={{ width: 320 }}>
+        <Field.Root orientation="horizontal">
+          <Field.Label>Email</Field.Label>
+          <Input />
+        </Field.Root>
+      </div>
+    );
+    expect(wordLineCount(textNamed("Email"), "Email")).toBe(1);
+  });
+
+  it("keeps the width an Input's own w-10 gives it", () => {
+    renderThemed(
+      <div style={{ width: 320 }}>
+        <Field.Root orientation="horizontal">
+          <Field.Label>Postal code</Field.Label>
+          <Input className="w-10" />
+        </Field.Root>
+        <div data-testid="reference" className="w-10" />
+      </div>
+    );
+    expect(textboxNamed("Postal code").getBoundingClientRect().width).toBe(
+      page.getByTestId("reference").element().getBoundingClientRect().width
+    );
   });
 });
 
