@@ -6,9 +6,7 @@ import { toolbarVariants } from "../toolbar/toolbar-variants";
 const toolbar = toolbarVariants();
 
 /**
- * The module-private recipe for ActionBar. It is not exported from
- * `@elmeragroup/fuse/action-bar`; the workspace-only recipe catalog re-exports it for the Figma
- * component sync.
+ * The recipe for ActionBar. This recipe is package-private.
  *
  * - `positioner` spans the bottom of the nearest positioned ancestor, `--action-bar-offset` up from
  *   its bottom edge and 16px in from each side, and centers the bar in it. `--action-bar-offset`

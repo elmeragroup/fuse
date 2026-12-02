@@ -21,8 +21,7 @@ import { overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Combobox caret and the parts of its open popup. It is not
- * exported from `@elmeragroup/fuse/combobox`, and the workspace-only recipe catalog re-exports it
- * for the Figma component sync. The chips field takes {@link comboboxChipsVariants}.
+ * exported from `@elmeragroup/fuse/combobox`. The chips field takes {@link comboboxChipsVariants}.
  *
  * - `trigger` sizes an icon the consumer puts in `Combobox.Trigger` beside the caret to 16px.
  * - `inputTrigger` is the caret button `Combobox.Input` renders in its trailing addon. It hides

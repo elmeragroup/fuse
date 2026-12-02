@@ -5,8 +5,7 @@ import { overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Popover popup and its header. It is not exported from
- * `@elmeragroup/fuse/popover`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync. The arrow keeps its classes in `popover.tsx`.
+ * `@elmeragroup/fuse/popover`. The arrow keeps its classes in `popover.tsx`.
  *
  * - `content` is the shared timed popup on the Popover shell, which rounds, pads and publishes
  *   `--inner-corner`, with the shared focus ring. It is 288px wide and stacks its parts 16px apart.

@@ -40,7 +40,7 @@ const controlRingCancel = cn(
  * A focused invalid control on the `self` or `within` target paints the invalid focus face from
  * the constants below instead, which the state face composes: see {@link ariaInvalidFocusRingClass}.
  */
-export const focusRing = tv({
+const focusRing = tv({
   slots: {
     root: "",
     control: "",

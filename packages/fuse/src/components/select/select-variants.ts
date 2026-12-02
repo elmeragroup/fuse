@@ -21,8 +21,7 @@ const selectScrollArrowClass = cn(
 
 /**
  * The module-private recipe for `Select.Trigger` and the value and caret it holds. It is not
- * exported from `@elmeragroup/fuse/select`, and the workspace-only recipe catalog re-exports it
- * for the Figma component sync.
+ * exported from `@elmeragroup/fuse/select`.
  *
  * - `trigger` paints the field box chrome with the shared focus ring. The trigger is a native
  *   `<button>` that Base UI also marks `data-disabled` and `data-invalid`, so it takes the native
@@ -71,8 +70,7 @@ export const selectTriggerVariants = tv({
 
 /**
  * The module-private recipe for the parts of the open Select. It is not exported from
- * `@elmeragroup/fuse/select`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync.
+ * `@elmeragroup/fuse/select`.
  *
  * - `content` is the shared timed popup on the Select shell, which pads nothing. It is as wide as
  *   the trigger and at least 144px, stops at the available height and clips, and skips its

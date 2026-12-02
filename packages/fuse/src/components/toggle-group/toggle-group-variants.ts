@@ -23,8 +23,7 @@ export const segmentedItemInset = tv({
 
 /**
  * The module-private recipe for `ToggleGroup.Root` and the group's own classes on each item. It
- * is not exported from `@elmeragroup/fuse/toggle-group`, and the workspace-only recipe catalog
- * re-exports it for the Figma component sync. An item adds `toggleVariants` after its slot, and
+ * is not exported from `@elmeragroup/fuse/toggle-group`. An item adds `toggleVariants` after its slot, and
  * {@link segmentedItemInset} after that in a segmented group.
  *
  * - `root` lays the items out in a row, or a stretched column when vertical, `--gap` spacing units

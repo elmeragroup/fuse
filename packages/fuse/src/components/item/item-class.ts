@@ -2,7 +2,6 @@
  * The class strings of Item's parts without an axis: `Item.Content`, `Item.Description`,
  * `Item.Actions` and `Item.Header`. They are package-private and not on the `@elmeragroup/fuse/item`
  * facade.
- * The workspace-only recipe catalog re-exports them for the Figma component sync.
  */
 import { cn } from "../../styles/cn";
 import { ITEM_DESCRIPTION_CLASSES } from "./item-description-classes";

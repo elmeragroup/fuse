@@ -4,8 +4,7 @@ import { selfFocusRingClass } from "../../styles/utils";
 
 /**
  * The module-private recipe for Breadcrumb's parts. It is not exported from
- * `@elmeragroup/fuse/breadcrumb`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync. Every part is `fixed` in `density-roles.ts`, so no slot reads a density metric.
+ * `@elmeragroup/fuse/breadcrumb`. Every part is `fixed` in `density-roles.ts`, so no slot reads a density metric.
  *
  * - `list` sets the trail's type and its muted text color, which the links, the separators and the
  *   ellipsis inherit. It wraps the trail onto more lines where the trail runs out of room, and its

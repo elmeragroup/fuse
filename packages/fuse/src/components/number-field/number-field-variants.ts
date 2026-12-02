@@ -7,8 +7,7 @@ import { withinFocusRingControlClass } from "../../styles/utils";
 
 /**
  * The module-private recipe for NumberField's control. It is not exported from
- * `@elmeragroup/fuse/number-field`, and the workspace-only recipe catalog re-exports it for the
- * Figma component sync.
+ * `@elmeragroup/fuse/number-field`.
  *
  * - `group` is the field box around the input, the denomination and the steppers. `size` writes
  *   the field size on it through `field-size.ts`, `"default"` the md control size and `"sm"` the sm

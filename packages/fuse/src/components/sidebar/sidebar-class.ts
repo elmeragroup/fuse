@@ -1,8 +1,7 @@
 /**
  * The class strings of Sidebar's parts without an axis. The desktop panel's parts are slots of
  * `sidebarPanelVariants`, and the mobile Sheet's stay in `sidebar.tsx`. They are package-private
- * and not on the `@elmeragroup/fuse/sidebar` facade. The workspace-only recipe catalog re-exports them for
- * the Figma component sync.
+ * and not on the `@elmeragroup/fuse/sidebar` facade.
  */
 import { cn } from "../../styles/cn";
 import { sidebarRowShellClass, sidebarSectionShellClass } from "../../styles/inner-corner/sidebar";
