@@ -918,6 +918,17 @@ describe("a box that hides its overflow", () => {
     expect(variant?.root.clips).toBe(false);
     expect(coverage.filter((row) => row.detail === "the box clips its content")).toEqual([]);
   });
+
+  // CSS Text 3 §5.4: `overflow-wrap` only lets a line break inside a word. CSS Overflow 3 §3.2:
+  // `overflow-clip-margin` sets the edge of a clip that already applies. Neither clips a box on its
+  // own.
+  it.each(["wrap-break-word", "[overflow-clip-margin:4px]"])(
+    "does not clip a root that only sets %s",
+    async (classes) => {
+      const { variant } = await buildChip(classes);
+      expect(variant?.root.clips).toBe(false);
+    }
+  );
 });
 
 // Oracle: Tailwind emits no CSS for `group`, `group/<name>`, `peer` or `peer/<name>`. Each only names

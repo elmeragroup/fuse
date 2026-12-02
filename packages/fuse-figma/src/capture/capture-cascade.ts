@@ -342,7 +342,7 @@ export function castsShadowOrClips(capture: SetCapture): boolean {
         if (longhands.includes("box-shadow") && value.trim() !== "none") {
           return true;
         }
-        if (!longhands.some((longhand) => longhand.startsWith("overflow"))) {
+        if (!longhands.some((longhand) => /^overflow(-[xy]|-block|-inline)?$/.test(longhand))) {
           return false;
         }
         return longhands.some((longhand) =>
