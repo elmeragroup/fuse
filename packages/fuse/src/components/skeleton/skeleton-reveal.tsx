@@ -80,6 +80,11 @@ export type SkeletonRevealDataProps<T> = SkeletonRevealSharedProps & {
    * portal in the content closed while it loads. Before the page hydrates, the skeleton strikes a
    * thick bar through each line of text. Mark custom markup with `data-skeleton="block"` to draw it
    * as one block, or with `data-skeleton="ignore"` to leave it and everything inside it out.
+   *
+   * Fuse calls it each time the parent renders the reveal, when the skeleton and the content swap,
+   * and when a context it reads with `use` changes. While loading with no data, last data or
+   * `sample`, Fuse draws three lines of text instead and does not call it. A pane on its way out
+   * keeps what it last drew until a context it reads changes.
    */
   children: (data: T) => ReactNode;
 };
@@ -91,10 +96,38 @@ export type SkeletonRevealDataProps<T> = SkeletonRevealSharedProps & {
  */
 export type SkeletonRevealProps<T = unknown> = SkeletonRevealChildrenProps | SkeletonRevealDataProps<T>;
 
-/** Which pane a reveal shows, what it renders, and what the planner needs to know of it. */
+/** What a pane draws: plain children, or the render function and the value it renders. */
+type Drawing<T> =
+  | { readonly node: ReactNode }
+  | { readonly render: (value: T) => ReactNode; readonly value: T };
+
+/**
+ * The render function's output for one value. Calling the function here, not in the reveal, puts
+ * the contexts it reads with `use` on this component, so a context change renders it again while
+ * the reveal's props stay the same. It adds no DOM.
+ */
+function RenderedData<T>({
+  render,
+  value,
+}: {
+  readonly render: (value: T) => ReactNode;
+  readonly value: T;
+}): ReactNode {
+  return render(value);
+}
+
+/**
+ * The node a pane renders. For a render function it is a new element that calls it, so React renders
+ * the function again only for a new element or a context it reads.
+ */
+function draw<T>(drawing: Drawing<T>): ReactNode {
+  return "node" in drawing ? drawing.node : <RenderedData render={drawing.render} value={drawing.value} />;
+}
+
+/** Which pane a reveal shows, its inputs, and what the planner needs to know of it. */
 type PaneView<T> = {
   readonly kind: PaneKind;
-  readonly node: ReactNode;
+  readonly drawing: Drawing<T>;
   /** Whether a skeleton is drawn over the data on screen. */
   readonly refetch: boolean;
   /** The data a content pane shows, kept so a reload's skeleton has its exact shape. */
@@ -158,29 +191,29 @@ function useServerRendered(): boolean {
 }
 
 /**
- * The pane the props ask for, rendered: the content, or a skeleton drawn from the data on screen,
- * the last data shown, the sample or the plain children.
+ * The inputs of the pane the props ask for: the content, or a skeleton drawn from the data on
+ * screen, the last data shown, the sample or the plain children. It renders nothing.
  */
 function viewOf<T>(props: SkeletonRevealProps<T>, last: RevealState<T>["last"]): PaneView<T> {
   if (!isDataForm(props)) {
     return {
       kind: props.loading ? "skeleton" : "content",
-      node: props.children,
+      drawing: { node: props.children },
       refetch: false,
       shown: null,
     };
   }
   const { data } = props;
   if (data !== null && data !== undefined) {
-    const node = props.children(data);
+    const drawing = { render: props.children, value: data };
     return props.loading === true
-      ? { kind: "skeleton", node, refetch: true, shown: null }
-      : { kind: "content", node, refetch: false, shown: { value: data } };
+      ? { kind: "skeleton", drawing, refetch: true, shown: null }
+      : { kind: "content", drawing, refetch: false, shown: { value: data } };
   }
   const standIn = last === null ? props.sample : last.value;
   return {
     kind: "skeleton",
-    node: standIn === undefined ? FALLBACK_LINES : props.children(standIn),
+    drawing: standIn === undefined ? { node: FALLBACK_LINES } : { render: props.children, value: standIn },
     refetch: false,
     shown: null,
   };
@@ -198,10 +231,18 @@ type RevealPanes = {
   readonly removeExiting: (id: number) => void;
 };
 
+/** The node the current pane drew, with the pane and the props it drew it for. */
+type DrawnPane = {
+  readonly paneId: number;
+  readonly props: object;
+  readonly node: ReactNode;
+  /** Whether that pane drew a skeleton over the data on screen. */
+  readonly refetch: boolean;
+};
+
 /**
- * The pane state and the snapshot of what the current pane last committed. A swap moves the
- * current pane into the exiting list with that snapshot, during render, so the leaving pane keeps
- * the node it last showed. The last data shown stays inside, for a reload's skeleton.
+ * The pane state, and the node the current pane drew. A swap moves the current pane into the exiting
+ * list with that node, during render. The last data shown stays inside, for a reload's skeleton.
  */
 function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
   const [state, setState] = useState<RevealState<T>>(() => ({
@@ -209,20 +250,13 @@ function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
     exiting: [],
     last: null,
   }));
+  const [drawn, setDrawn] = useState<DrawnPane | null>(null);
   const view = viewOf(props, state.last);
-  // What the current pane last committed, which it keeps rendering once it starts leaving.
-  const committed = useRef<{ readonly node: ReactNode; readonly refetch: boolean }>({
-    node: view.node,
-    refetch: view.refetch,
-  });
 
-  /* oxlint-disable react/refs -- a pane swap reads `committed.current` during render, as the comment below explains, and React Compiler takes `next`, built from it, for a ref value (#1250). */
   let next = state;
   if (view.kind !== state.current.kind) {
-    // The leaving pane keeps what it last committed, not what these props would render: the
-    // children or render function may have changed with the data. React renders this pass again at
-    // once with the new state, so the ref is read before any commit can move it.
-    const { node, refetch } = committed.current;
+    // The leaving pane keeps the node it last drew, not what these props would render: the children
+    // or render function may have changed with the data.
     next = {
       ...state,
       current: {
@@ -230,7 +264,15 @@ function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
         kind: view.kind,
         overSkeleton: view.kind === "content" && state.current.kind === "skeleton",
       },
-      exiting: [...state.exiting, { id: state.current.id, kind: state.current.kind, node, refetch }],
+      exiting: [
+        ...state.exiting,
+        {
+          id: state.current.id,
+          kind: state.current.kind,
+          node: drawn?.node,
+          refetch: drawn?.refetch === true,
+        },
+      ],
     };
   }
   // Object.is, so data such as NaN that is never === itself still settles.
@@ -239,9 +281,17 @@ function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
   }
   if (next !== state) setState(next);
 
-  useLayoutEffect(() => {
-    committed.current = { node: view.node, refetch: view.refetch };
-  });
+  // The current pane draws anew for new props or a new pane, as each pane needs its own node, and
+  // reuses its node otherwise. React renders again at once with the update set here and the same
+  // props, so that pass reuses the node and settles without another commit. React drops the update
+  // with a render it discards, such as a transition that suspended, so `drawn` holds only a node a
+  // commit put on screen. A leaving pane renders that same element, so React skips rendering it
+  // again and its children keep the props they last had, while a context it reads still renders it.
+  let node = drawn?.node;
+  if (drawn === null || drawn.paneId !== next.current.id || drawn.props !== props) {
+    node = draw(view.drawing);
+    setDrawn({ paneId: next.current.id, props, node, refetch: view.refetch });
+  }
 
   const clearExiting = useCallback(() => {
     setState((latest) => ({ ...latest, exiting: [] }));
@@ -251,12 +301,11 @@ function useRevealPanes<T>(props: SkeletonRevealProps<T>): RevealPanes {
   }, []);
 
   return {
-    current: { ...next.current, node: view.node },
+    current: { ...next.current, node },
     exiting: next.exiting,
     clearExiting,
     removeExiting,
   };
-  /* oxlint-enable react/refs */
 }
 
 /**
@@ -435,8 +484,8 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
       },
     });
     // A label labels whatever element first holds its `for` id, so a leaving copy of a label would
-    // also name the incoming content's control. The leaving pane renders its frozen node and never
-    // returns, so React never writes the attribute back.
+    // also name the incoming content's control. The leaving pane never returns, and React writes `for`
+    // again only when `htmlFor` changes, which a context change rendering the pane again does not do.
     for (const copy of leaving.querySelectorAll("label[for]")) copy.removeAttribute("for");
     const revealing = current.overSkeleton;
     void progress.entered.then((outcome) => {
