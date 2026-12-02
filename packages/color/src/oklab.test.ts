@@ -31,21 +31,38 @@ describe("parse", () => {
     expect(parsed("oklab( .5   1e-1\t-1e-1 /50% )")).toMatchObject({ l: 0.5, a: 0.1, b: -0.1, alpha: 0.5 });
   });
 
+  // Oracle: CSS Color 4 §9.4, where an `oklab()` lightness is a number or a percentage and 100% is
+  // 1. Tailwind 4 compiles Frame's `shadow-[…_black]/5` to `oklab(0% 0 0 / .05)`.
+  it("reads a percentage lightness as its share of 1, with or without an alpha", () => {
+    expect(parsed("oklab(0% 0 0)")).toMatchObject({ l: 0, a: 0, b: 0, alpha: 1 });
+    expect(parsed("oklab(0% 0 0 / .05)")).toMatchObject({ l: 0, a: 0, b: 0, alpha: 0.05 });
+    expect(parsed("oklab(50% 0.1 -0.1)")).toMatchObject({ l: 0.5, a: 0.1, b: -0.1, alpha: 1 });
+    expect(parsed("oklab(50% 0.1 -0.1 / 40%)")).toMatchObject({ l: 0.5, a: 0.1, b: -0.1, alpha: 0.4 });
+    expect(parsed("oklab(100% 0 0)")).toMatchObject({ l: 1, a: 0, b: 0, alpha: 1 });
+    expect(parsed("OKLAB(100% 0 0 / 0.5)")).toMatchObject({ l: 1, a: 0, b: 0, alpha: 0.5 });
+  });
+
   it("clamps lightness and alpha as CSS does at parse time", () => {
     expect(parsed("oklab(1.2 0 0 / 2)")).toMatchObject({ l: 1, alpha: 1 });
+    expect(parsed("oklab(120% 0 0)")).toMatchObject({ l: 1 });
+    expect(parsed("oklab(-10% 0 0)")).toMatchObject({ l: 0 });
+    // A percentage takes an exponent, and `1e400%` reads as infinity, which clamps to 1.
+    expect(parsed("oklab(1e2% 0 0 / 50%)")).toMatchObject({ l: 1, alpha: 0.5 });
+    expect(parsed("oklab(1e400% 0 0)")).toMatchObject({ l: 1 });
     expect(parsed("oklab(-0.5 0 0 / -10%)")).toMatchObject({ l: 0, alpha: 0 });
     expect(parsed("oklab(1e400 0 0 / -1e400)")).toMatchObject({ l: 1, alpha: 0 });
   });
 
-  it("refuses malformed text, component percentages, none, and axes beyond 1e6", () => {
+  it("refuses malformed text, axis percentages, none, and axes beyond 1e6", () => {
     for (const input of [
       "oklab(0.5 0)",
       "oklab(0.5, 0, 0)",
       "oklab(0.5 0 0 / )",
       "oklab(0.5 0 0)x",
       " oklab(0.5 0 0)",
-      "oklab(50% 0 0)",
       "oklab(0.5 40% 0)",
+      "oklab(0.5 0 40%)",
+      "oklab(1.% 0 0)",
       "oklab(none 0 0)",
       "oklab(0.5 0 none)",
       "oklab(0.5 1e200 0)",

@@ -8,7 +8,7 @@
 
 import { clampToUnitInterval, outOfRange, UNIT_RANGE } from "./component-range.ts";
 import type { ComponentRange } from "./component-range.ts";
-import { CSS_NUMBER, readAlpha } from "./css-number.ts";
+import { CSS_NUMBER, readAlpha, readUnitComponent } from "./css-number.ts";
 import { InvalidColor } from "./invalid-color.ts";
 import { apply, LINEAR_SRGB_TO_LMS, LMS_TO_LINEAR_SRGB, LMS_TO_OKLAB, OKLAB_TO_LMS } from "./matrix3.ts";
 import type { OutOfRange } from "./out-of-range.ts";
@@ -117,18 +117,19 @@ export function make(components: OklabComponents): Result<Oklab, OutOfRange> {
 }
 
 const OKLAB = new RegExp(
-  `^oklab\\(\\s*(${CSS_NUMBER})\\s+(${CSS_NUMBER})\\s+(${CSS_NUMBER})` +
+  `^oklab\\(\\s*(${CSS_NUMBER})(%?)\\s+(${CSS_NUMBER})\\s+(${CSS_NUMBER})` +
     `\\s*(?:/\\s*(${CSS_NUMBER})(%?)\\s*)?\\)$`,
   "i"
 );
 
 /**
- * Parse CSS `oklab()` notation as Chromium serializes a computed color: `oklab(L a b)` or
- * `oklab(L a b / A)`, with plain numbers for lightness and the axes, and alpha as a number or
- * a percentage, the forms `oklch()` parsing reads. As CSS does at parse time, lightness and
- * alpha clamp to `0..1`. The axes have no bound to clamp to, so an axis beyond ±1e6 is refused
- * rather than carried into the conversion math. Percentages for lightness or the axes, and the
- * `none` keyword, are refused: Chromium's computed values write neither.
+ * Parse CSS `oklab()` notation (CSS Color 4 §9.4): `oklab(L a b)` or `oklab(L a b / A)`. The
+ * lightness and the alpha are a number or a percentage, where 100% is 1, and the axes are plain
+ * numbers. Chromium serializes a computed color with a number lightness. Tailwind 4 compiles a
+ * literal color's opacity modifier with a percentage lightness, as `oklab(0% 0 0 / .05)`. As CSS
+ * does at parse time, lightness and alpha clamp to `0..1`. The axes have no bound to clamp to, so
+ * an axis beyond ±1e6 is refused rather than carried into the conversion math. A percentage axis
+ * and the `none` keyword are refused, because none of the colors Fuse parses use them.
  *
  * @param input - The text to parse, without surrounding whitespace.
  * @returns The color, or `InvalidColor` when the input is not that notation or holds an axis
@@ -139,7 +140,7 @@ export function parse(input: string): Result<Oklab, InvalidColor> {
   if (match === null) {
     return err(new InvalidColor("oklab", input));
   }
-  const [, lightness = "", a = "", b = "", alpha, alphaPercent] = match;
+  const [, lightness = "", lightnessPercent = "", a = "", b = "", alpha, alphaPercent] = match;
   const green = Number(a);
   const yellow = Number(b);
   if (Math.abs(green) > MAX_AXIS || Math.abs(yellow) > MAX_AXIS) {
@@ -148,7 +149,7 @@ export function parse(input: string): Result<Oklab, InvalidColor> {
   return ok(
     getOrThrow(
       make({
-        l: clampToUnitInterval(Number(lightness)),
+        l: readUnitComponent(lightness, lightnessPercent),
         a: green,
         b: yellow,
         alpha: readAlpha(alpha, alphaPercent),

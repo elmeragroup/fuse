@@ -7,7 +7,7 @@
 
 import { clampToUnitInterval, outOfRange, UNIT_RANGE } from "./component-range.ts";
 import type { ComponentRange } from "./component-range.ts";
-import { CSS_NUMBER, readAlpha } from "./css-number.ts";
+import { CSS_NUMBER, readAlpha, readUnitComponent } from "./css-number.ts";
 import { InvalidColor } from "./invalid-color.ts";
 import * as Oklab from "./oklab.ts";
 import type { OutOfRange } from "./out-of-range.ts";
@@ -108,19 +108,20 @@ function inRange(l: number, c: number, h: number, alpha: number): Oklch {
 }
 
 const OKLCH = new RegExp(
-  `^oklch\\(\\s*(${CSS_NUMBER})\\s+(${CSS_NUMBER})\\s+(${CSS_NUMBER})` +
+  `^oklch\\(\\s*(${CSS_NUMBER})(%?)\\s+(${CSS_NUMBER})\\s+(${CSS_NUMBER})` +
     `\\s*(?:/\\s*(${CSS_NUMBER})(%?)\\s*)?\\)$`,
   "i"
 );
 
 /**
- * Parse CSS `oklch()` notation as the token literals and Chromium's computed values write it:
- * `oklch(L C H)` or `oklch(L C H / A)`, with plain numbers for lightness, chroma and hue in
- * degrees, and alpha as a number or a percentage. As CSS does at parse time, lightness and
- * alpha clamp to `0..1`, a negative chroma clamps to 0 and the hue wraps into `0..360`.
- * Chroma and hue have no upper bound to clamp to, so a chroma above 1e6 or a hue too large
- * for a double is refused rather than carried into the conversion math. Percentages for
- * lightness or chroma, angle units and the `none` keyword are refused.
+ * Parse CSS `oklch()` notation (CSS Color 4 §9.4): `oklch(L C H)` or `oklch(L C H / A)`. The
+ * lightness and the alpha are a number or a percentage, where 100% is 1. Chroma and hue in degrees
+ * are plain numbers. The token literals and Chromium's computed values write a number lightness,
+ * and Lightning CSS writes a percentage one, as `oklch(0% 0 0 / .05)`. As CSS does at parse time,
+ * lightness and alpha clamp to `0..1`, a negative chroma clamps to 0 and the hue wraps into
+ * `0..360`. Chroma and hue have no upper bound to clamp to, so a chroma above 1e6 or a hue too
+ * large for a double is refused rather than carried into the conversion math. A chroma percentage,
+ * angle units and the `none` keyword are refused, because none of the colors Fuse parses use them.
  *
  * @param input - The text to parse, without surrounding whitespace.
  * @returns The color, or `InvalidColor` when the input is not that notation or holds a
@@ -131,7 +132,7 @@ export function parse(input: string): Result<Oklch, InvalidColor> {
   if (match === null) {
     return err(new InvalidColor("oklch", input));
   }
-  const [, lightness = "", chroma = "", hue = "", alpha, alphaPercent] = match;
+  const [, lightness = "", lightnessPercent = "", chroma = "", hue = "", alpha, alphaPercent] = match;
   const c = Number(chroma);
   const h = Number(hue);
   if (c > MAX_CHROMA || !Number.isFinite(h)) {
@@ -139,7 +140,7 @@ export function parse(input: string): Result<Oklch, InvalidColor> {
   }
   return ok(
     inRange(
-      clampToUnitInterval(Number(lightness)),
+      readUnitComponent(lightness, lightnessPercent),
       Math.max(0, c),
       wrapHue(h),
       readAlpha(alpha, alphaPercent)

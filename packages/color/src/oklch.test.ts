@@ -34,6 +34,16 @@ describe("parse", () => {
     expect(components(parsed("oklch(1 0 0 / 40%)"))).toEqual([1, 0, 0, 0.4]);
   });
 
+  // Oracle: CSS Color 4 §9.4, where an `oklch()` lightness is a number or a percentage and 100% is 1.
+  it("reads a percentage lightness as its share of 1, with or without an alpha", () => {
+    expect(components(parsed("oklch(0% 0 0)"))).toEqual([0, 0, 0, 1]);
+    expect(components(parsed("oklch(0% 0 0 / 50%)"))).toEqual([0, 0, 0, 0.5]);
+    expect(components(parsed("oklch(50% 0.1 30)"))).toEqual([0.5, 0.1, 30, 1]);
+    expect(components(parsed("oklch(50% 0.1 30 / 0.7)"))).toEqual([0.5, 0.1, 30, 0.7]);
+    expect(components(parsed("oklch(100% 0 0)"))).toEqual([1, 0, 0, 1]);
+    expect(components(parsed("OKLCH(100% 0 0 / 40%)"))).toEqual([1, 0, 0, 0.4]);
+  });
+
   it("reads any letter case, CSS whitespace and exponent notation", () => {
     expect(components(parsed("OKLCH(0.5 0.1 30)"))).toEqual([0.5, 0.1, 30, 1]);
     expect(parsed("oklch( 0.5   0.1\t30 /50% )").alpha).toBe(0.5);
@@ -43,6 +53,10 @@ describe("parse", () => {
   it("clamps and wraps out-of-range components as CSS does at parse time, even past a double", () => {
     expect(components(parsed("oklch(1.2 -0.1 -30 / 2)"))).toEqual([1, 0, 330, 1]);
     expect(components(parsed("oklch(-0.5 0.1 720 / -10%)"))).toEqual([0, 0.1, 0, 0]);
+    expect(components(parsed("oklch(120% 0.1 30)"))).toEqual([1, 0.1, 30, 1]);
+    expect(components(parsed("oklch(-10% 0.1 30)"))).toEqual([0, 0.1, 30, 1]);
+    expect(components(parsed("oklch(1e2% 0.1 30)"))).toEqual([1, 0.1, 30, 1]);
+    expect(components(parsed("oklch(-1e400% 0.1 30)"))).toEqual([0, 0.1, 30, 1]);
     // A lightness, negative chroma or alpha too large for a double clamps to its end.
     expect(components(parsed("oklch(1e400 -1e400 30 / 1e400%)"))).toEqual([1, 0, 30, 1]);
     expect(components(parsed("oklch(-1e400 0.1 30 / -1e400)"))).toEqual([0, 0.1, 30, 0]);
@@ -60,8 +74,8 @@ describe("parse", () => {
       "oklch(0.5 0.1 none)",
       "oklch(0.5 0.1 30)x",
       " oklch(0.5 0.1 30)",
-      "oklch(50% 0.1 30)",
       "oklch(0.5 25% 30)",
+      "oklch(1.% 0.1 30)",
       "oklch(0.5 0.1 30deg)",
       "oklch(0.5 0.1 0.5turn)",
       "oklab(0.5 0.1 0.1)",
