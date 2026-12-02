@@ -180,7 +180,12 @@ export function DateInputRoot<P = object, T extends DateInputValue = PropsMadeVa
   );
   const entry = entryOf(session, committed, basis);
   const currentError = entryError(entry, required, rules);
-  const message = currentError === null ? "" : errorMessage(currentError, strings, format, bounds);
+  // A missing value installs no message: the hidden input's `required` reports it as the browser's
+  // `valueMissing`, which a `Field.Error` words in the locale or as the Field's `requiredMessage`.
+  const message =
+    currentError === null || currentError === "valueMissing"
+      ? ""
+      : errorMessage(currentError, strings, format, bounds);
   const iso = committed === null ? "" : committed.toString();
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -381,6 +386,9 @@ export function DateInputRoot<P = object, T extends DateInputValue = PropsMadeVa
         // The input mirrors the committed value; it never takes typing.
         onChange={noChange}
         disabled={disabled}
+        // While an incomplete entry's message is installed the input is empty, and `required` would
+        // add `valueMissing` beside it, which a `Field.Error` matching `valueMissing` would show.
+        required={required && message === ""}
         onFocus={() => firstSegment.current?.focus()}
         className={dateInputVariants().hiddenInput()}
       />

@@ -24,6 +24,7 @@ import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { expectInvalidFocusRing } from "../../../test/assert-invalid-ring";
 import { render } from "../../../test/browser-render";
 import { expectRenderTypeError } from "../../../test/caught-error";
+import { INCOMPLETE_NB, describeRequiredDateMessage } from "../../../test/date-required-message";
 import {
   atEachDensity,
   expectArrowedSegmentsShow,
@@ -36,6 +37,7 @@ import { systemFace, withForcedColors } from "../../../test/media-emulation";
 import { glyphInkContrast } from "../../../test/screenshot-pixels";
 import { restoreDocumentThemeAroundEach } from "../../../test/surface-paint";
 import {
+  alertTexts,
   computedContrast,
   cssVarColor,
   fkasPrivate,
@@ -935,7 +937,7 @@ describe("DateField in forms", () => {
     await expect
       .element(page.getByRole("spinbutton", { name: "month, Start date", exact: true }))
       .toHaveFocus();
-    await expect.element(page.getByText("Please fill out this field.", { exact: true })).toBeVisible();
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     expect(submits).toBe(0);
   });
 
@@ -983,16 +985,14 @@ describe("DateField in forms", () => {
     expect(spin("month, Start date")).toBeDefined();
 
     await userEvent.click(roleNamed("button", "Save"));
-    await expect.element(page.getByText("Please fill out this field.", { exact: true })).toBeVisible();
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     await expect
       .element(page.getByRole("spinbutton", { name: "month, Start date", exact: true }))
       .toHaveFocus();
 
     await userEvent.keyboard("10052026");
     await userEvent.click(roleNamed("button", "Save"));
-    await expect
-      .element(page.getByText("Please fill out this field.", { exact: true }))
-      .not.toBeInTheDocument();
+    await expect.poll(alertTexts).toEqual([]);
   });
 
   it("restores its default value on form reset", async () => {
@@ -1027,6 +1027,116 @@ function ControlledTypingHarness(): ReactElement {
     </>
   );
 }
+
+describeRequiredDateMessage("DateField required message", (props) => (
+  <DateField label="Startdato" name="start" isRequired {...props} />
+));
+
+/** Types a digit into the empty day and clears it, then moves focus out of the field. */
+async function typeAndClearThenBlur(): Promise<void> {
+  await userEvent.click(spin("dag, Startdato"));
+  await userEvent.keyboard("1{Backspace}");
+  await userEvent.click(roleNamed("button", "Etter"));
+}
+
+/** Clears every segment of the prefilled field, keeping focus in it. */
+async function clearEverySegment(): Promise<void> {
+  await userEvent.click(spin("år, Startdato"));
+  await userEvent.keyboard("{Backspace>12/}");
+}
+
+/** The values the change-validated Field's consumer check received, in order. It passes every value. */
+const checkedOnChange: unknown[] = [];
+
+describe("DateField required message on parts", () => {
+  it.each([
+    {
+      fixture: "a DateField with a segment typed and cleared before blur",
+      field: <DateField label="Startdato" isRequired requiredMessage="Velg en startdato." />,
+      act: typeAndClearThenBlur,
+      validations: undefined,
+    },
+    {
+      fixture: "a Field.Root that holds dirty={false}, with a segment typed and cleared before blur",
+      field: (
+        <Field.Root dirty={false} validationMode="onBlur" requiredMessage="Velg en startdato.">
+          <Field.Label>Startdato</Field.Label>
+          <DateInput.Root required />
+          <Field.Error />
+        </Field.Root>
+      ),
+      act: typeAndClearThenBlur,
+      validations: undefined,
+    },
+    {
+      fixture: "a Field.Root that holds dirty={false} and validates on change, with every segment cleared",
+      field: (
+        <Field.Root
+          dirty={false}
+          validationMode="onChange"
+          validate={(value) => {
+            checkedOnChange.push(value);
+            return null;
+          }}
+          requiredMessage="Velg en startdato.">
+          <Field.Label>Startdato</Field.Label>
+          <DateInput.Root required defaultValue={Temporal.PlainDate.from("2026-10-05")} />
+          <Field.Error />
+        </Field.Root>
+      ),
+      act: clearEverySegment,
+      // Each year digit removed leaves a valid date to check, and the clear checks the empty value once.
+      validations: { checked: checkedOnChange, emptyChecks: 1 },
+    },
+  ])(
+    "shows requiredMessage for a required value cleared in $fixture",
+    async ({ field, act, validations }) => {
+      renderThemed(
+        withLocale(
+          "nb-NO",
+          <>
+            {field}
+            <button type="button">Etter</button>
+          </>
+        )
+      );
+      await act();
+
+      await expect.poll(alertTexts).toEqual(["Velg en startdato."]);
+      if (validations !== undefined) {
+        expect(validations.checked.filter((value) => value === "")).toHaveLength(validations.emptyChecks);
+      }
+    }
+  );
+
+  it("keeps a valueMissing match hidden while a half-typed date shows its incomplete message", async () => {
+    renderThemed(
+      withLocale(
+        "nb-NO",
+        <Form aria-label="Bestilling" onFormSubmit={() => undefined}>
+          <Field.Root name="start">
+            <Field.Label>Startdato</Field.Label>
+            <DateInput.Root required />
+            <Field.Error match="valueMissing">Velg en startdato.</Field.Error>
+            <Field.Error />
+          </Field.Root>
+          <button type="submit">Lagre</button>
+        </Form>
+      )
+    );
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.poll(alertTexts).toEqual(["Velg en startdato.", "Fyll ut dette feltet."]);
+
+    await userEvent.keyboard("1");
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.poll(alertTexts).toEqual([INCOMPLETE_NB]);
+
+    await userEvent.click(spin("dag, Startdato"));
+    await userEvent.keyboard("{Backspace}");
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.poll(alertTexts).toEqual(["Velg en startdato.", "Fyll ut dette feltet."]);
+  });
+});
 
 describe("DateInput reconciliation", () => {
   it("keeps typing several digits into a segment while a parent echoes each value it commits", async () => {
@@ -1222,7 +1332,7 @@ describe("DateInput form reset", () => {
       )
     );
     await userEvent.click(roleNamed("button", "Save"));
-    await expect.element(page.getByText("Please fill out this field.", { exact: true })).toBeVisible();
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     await userEvent.keyboard("10052026");
     await expect.poll(segmentTexts).toEqual(["10", "05", "2026"]);
 
@@ -1231,9 +1341,7 @@ describe("DateInput form reset", () => {
     await expect
       .element(page.getByRole("group", { name: "Start date", exact: true }))
       .not.toHaveAttribute("data-invalid");
-    await expect
-      .element(page.getByText("Please fill out this field.", { exact: true }))
-      .not.toBeInTheDocument();
+    await expect.poll(alertTexts).toEqual([]);
   });
 
   it("lets a native form submit again once a reset restores a valid value over a Field validate error", async () => {

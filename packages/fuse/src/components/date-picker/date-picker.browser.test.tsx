@@ -23,6 +23,7 @@ import { expectFocusRing, expectNoFocusRing } from "../../../test/assert-focus-r
 import { expectInvalidFocusRing } from "../../../test/assert-invalid-ring";
 import { MonthsWithDay } from "../../../test/calendar-fixtures";
 import { expectRenderTypeError } from "../../../test/caught-error";
+import { describeRequiredDateMessage } from "../../../test/date-required-message";
 import {
   atEachDensity,
   expectArrowedSegmentsShow,
@@ -40,7 +41,7 @@ import { popupFocusRestored } from "../../../test/popup-focus";
 import { waitForPopupFocus, waitForPopupSettled } from "../../../test/popup-settled";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { differsFromCanvas } from "../../../test/screenshot-pixels";
-import { formNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import { alertTexts, formNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { wrappedSegment } from "../../../test/wrapped-date-segment";
 import { definedProps } from "../../internal/defined-props";
 import "../../temporal-polyfill";
@@ -1834,6 +1835,10 @@ describe("DatePickerField in forms", () => {
   });
 });
 
+describeRequiredDateMessage("DatePickerField required message", (props) => (
+  <DatePickerField label="Startdato" name="start" isRequired {...props} />
+));
+
 describe("DatePicker held day and the close transaction", () => {
   // An empty picker opens on today's month; the calendar reads today from Date.now().
   beforeEach(() => {
@@ -1900,7 +1905,12 @@ describe("DatePicker form reset", () => {
       withLocale(
         "en-US",
         <form aria-label="Booking">
-          <DatePickerField label="Start date" name="start" />
+          <DatePickerField
+            label="Start date"
+            name="start"
+            isRequired
+            requiredMessage="Choose a start date."
+          />
           <button type="button">After</button>
           <button type="reset">Reset</button>
         </form>
@@ -1930,7 +1940,7 @@ describe("DatePicker form reset", () => {
       )
     );
     await userEvent.click(roleNamed("button", "Save"));
-    await expect.element(page.getByText("Please fill out this field.", { exact: true })).toBeVisible();
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     await userEvent.keyboard("10052026");
     await expect.poll(segmentTexts).toEqual(["10", "05", "2026"]);
 
@@ -1939,9 +1949,7 @@ describe("DatePicker form reset", () => {
     await userEvent.click(roleNamed("button", "Reset"));
     await expect.poll(segmentTexts).toEqual(["mm", "dd", "yyyy"]);
     expect(roleNamed("group", "Start date")).not.toHaveAttribute("data-invalid");
-    await expect
-      .element(page.getByText("Please fill out this field.", { exact: true }))
-      .not.toBeInTheDocument();
+    await expect.poll(alertTexts).toEqual([]);
   });
 });
 

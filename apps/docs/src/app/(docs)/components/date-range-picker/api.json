@@ -250,6 +250,15 @@
           "required": false
         },
         {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message `DateRangePicker.Error` shows for an empty required end, in place of Fuse's, such as \"Fill out this field.\" in `en-US`. It shows only once the end's check finds every segment empty. An incomplete, out-of-range or reversed end keeps its own message. An error `Form` holds under `startName` or `endName` shows in place of that end's required message.",
+          "required": false
+        },
+        {
           "name": "shouldCloseOnSelect",
           "origin": "declared",
           "type": "boolean | undefined",
@@ -634,7 +643,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "Replaces the merged messages, once each: each end's own message, for a missing, incomplete, out of bounds or unavailable end or an end before its start, and the errors a `Form` holds under `startName` and `endName`. `null`, `false` and `\"\"` keep them. The error renders nothing while the picker is valid, and while it renders its text describes the group and both inputs.",
+          "description": "Replaces the merged messages, once each: each end's own message, for a missing, incomplete, out of bounds or unavailable end or an end before its start, and the errors a `Form` holds under `startName` and `endName`. A missing end shows the Root's `requiredMessage`, or Fuse's message in the `LocaleProvider` locale. An error a `Form` holds under that end's name shows in its place. `null`, `false` and `\"\"` keep the merged messages. The error renders nothing while the picker is valid, and while it renders its text describes the group and both inputs.",
           "required": false
         },
         {
@@ -1332,7 +1341,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether an empty or incomplete end reports invalid. An empty end also blocks a `Form` submit.",
+          "description": "Whether an empty or incomplete end reports invalid. An empty end also blocks a `Form` submit. To word the message for an empty end, pass `requiredMessage`. An error `Form` holds under `startName` or `endName` shows in place of that end's required message.",
           "required": false
         },
         {
@@ -1409,6 +1418,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The preset pane beside the calendar, such as `DateRangePicker.Presets`, a radio group of preset keys. Map the chosen key to a range in its `onValueChange` and set the picker's value, or give each preset its range as `dateValue`, `{ start, end }`. With a pane, focus leaving the calendar drops a half-picked range instead of completing it. A falsy node keeps the calendar alone.",
+          "required": false
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. A `Form` error for the same field takes precedence, and `errorMessage` shows in place of every message.",
           "required": false
         },
         {

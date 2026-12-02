@@ -129,7 +129,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the field needs a value. It reports an empty field missing, and a half-typed one incomplete. Its messages come from Fuse's dictionary in the `LocaleProvider` locale, such as \"Please fill out this field.\" in `en-US` and \"Fyll ut dette feltet.\" in `nb-NO`. `errorMessage` without `isInvalid` replaces every message the field shows while it has an error: the incomplete and out-of-range ones, and one from `Form`'s `errors`.",
+          "description": "Whether the field needs a value. It reports an empty field missing, and a half-typed one incomplete. Its messages come from Fuse's dictionary in the `LocaleProvider` locale, such as \"Fill out this field.\" in `en-US` and \"Fyll ut dette feltet.\" in `nb-NO`. To word the missing one, pass `requiredMessage`. `errorMessage` without `isInvalid` replaces every message the field shows while it has an error: the incomplete and out-of-range ones, and one from `Form`'s `errors`.",
           "required": false
         },
         {
@@ -175,6 +175,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "Called with this runtime's Temporal value once the segments form a new one, or with `null` when every segment is cleared. Its kind is typed from `value` or `defaultValue`, and without either from `granularity` and `timeZone`, as the field resolves it: no granularity or `\"day\"` gives a `PlainDate`, a time granularity a `PlainDateTime`, and a time granularity with `timeZone` a `ZonedDateTime`. It takes no type argument. Typing fills a segment and moves on when it is full: `10052026` in en-US, `05102026` in nb-NO. Arrow Up and Down step a segment and wrap, Page Up and Page Down step by 5 years, 2 months, 7 days, 2 hours or 15 minutes, Home and End go to its ends, and Backspace removes a digit. Those keys with Ctrl, Cmd or Alt are left to the browser. An arrow key on an empty segment starts from today, read when the user presses it. The value commits once every segment is filled; a date the segments cannot form, such as February 30, commits on blur as the month's last day. On a phone the segments open the numeric keyboard with a Next key.",
+          "required": false
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. A `Form` error for the same field takes precedence, and `errorMessage` shows in place of every message.",
           "required": false
         },
         {
@@ -387,7 +396,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Whether an empty or incomplete input is invalid, with \"Please fill out this field.\"",
+          "description": "Whether an empty input is invalid. A `Field.Error` with no children words it as any required field, such as \"Fill out this field.\", or shows the `requiredMessage` of its `Field.Root`.",
           "required": false
         },
         {

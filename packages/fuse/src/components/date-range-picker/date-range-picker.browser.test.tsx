@@ -22,6 +22,7 @@ import "../../../dist/themes.css";
 import { nextFrames } from "../../../test/animation-frames";
 import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { expectRenderTypeError } from "../../../test/caught-error";
+import { INCOMPLETE_NB } from "../../../test/date-required-message";
 import {
   atEachDensity,
   expectFocusedSegmentsShow,
@@ -36,7 +37,13 @@ import { popupFocusRestored } from "../../../test/popup-focus";
 import { waitForPopupFocus, waitForPopupSettled } from "../../../test/popup-settled";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { expectTargetBoxes } from "../../../test/target-size";
-import { CONTROL_MD, formNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import {
+  CONTROL_MD,
+  alertTexts,
+  formNamed,
+  renderThemed,
+  roleNamed,
+} from "../../../test/themed-browser-render";
 import { segmentWithCustomSlot, segmentWithCustomType } from "../../../test/wrapped-date-segment";
 import { definedProps } from "../../internal/defined-props";
 import "../../temporal-polyfill";
@@ -868,7 +875,7 @@ describe("DateRangePickerField in forms", () => {
     await expect
       .element(page.getByRole("spinbutton", { name: "month, Start Date, Stay", exact: true }))
       .toHaveFocus();
-    await expect.element(page.getByText("Please fill out this field.", { exact: true })).toBeVisible();
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     expect(submits).toBe(0);
   });
 
@@ -946,6 +953,113 @@ describe("DateRangePickerField in forms", () => {
     // Wait two frames, by which time a revalidation that the reset's render started would show.
     await nextFrames(2);
     expect(page.getByText("Start date must be before end date.", { exact: true }).query()).toBeNull();
+  });
+});
+
+describe("DateRangePickerField required message", () => {
+  it.each<{ requiredMessage: string | undefined; errors: Record<string, string>; shown: string }>([
+    { requiredMessage: undefined, errors: {}, shown: "Fyll ut dette feltet." },
+    { requiredMessage: "Velg datoer.", errors: {}, shown: "Velg datoer." },
+    // The end's Form error says what the empty start's requiredMessage says.
+    { requiredMessage: "Velg datoer.", errors: { checkOut: "Velg datoer." }, shown: "Velg datoer." },
+    // The same, in a message of two lines.
+    {
+      requiredMessage: "Velg datoer.\nBegge datoene trengs.",
+      errors: { checkOut: "Velg datoer.\nBegge datoene trengs." },
+      shown: "Velg datoer.\nBegge datoene trengs.",
+    },
+    // The end's own Form error, beside the empty start's requiredMessage.
+    {
+      requiredMessage: "Velg datoer.",
+      errors: { checkOut: "Utreisen er opptatt." },
+      shown: "Velg datoer. Utreisen er opptatt.",
+    },
+  ])(
+    "words two empty required ends as $shown, with Form errors $errors",
+    async ({ requiredMessage, errors, shown }) => {
+      renderThemed(
+        withLocale(
+          "nb-NO",
+          <Form aria-label="Bestilling" errors={errors} onFormSubmit={() => undefined}>
+            <DateRangePickerField
+              label="Opphold"
+              startName="checkIn"
+              endName="checkOut"
+              isRequired
+              {...definedProps({ requiredMessage })}
+            />
+            <button type="submit">Lagre</button>
+          </Form>
+        )
+      );
+      await userEvent.click(roleNamed("button", "Lagre"));
+
+      await expect
+        .element(page.getByRole("spinbutton", { name: "dag, Startdato, Opphold", exact: true }))
+        .toHaveFocus();
+      await expect.poll(alertTexts).toEqual([shown]);
+    }
+  );
+
+  it("keeps the incomplete and out-of-range messages under requiredMessage", async () => {
+    renderThemed(
+      withLocale(
+        "nb-NO",
+        <Form aria-label="Bestilling" onFormSubmit={() => undefined}>
+          <DateRangePickerField
+            label="Opphold"
+            startName="checkIn"
+            endName="checkOut"
+            isRequired
+            requiredMessage="Velg datoer."
+            minValue={Temporal.PlainDate.from("2026-11-09")}
+          />
+          <button type="submit">Lagre</button>
+        </Form>
+      )
+    );
+    const startDay = page.getByRole("spinbutton", { name: "dag, Startdato, Opphold", exact: true });
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.element(startDay).toHaveFocus();
+    await userEvent.keyboard("10");
+    await userEvent.click(roleNamed("button", "Lagre"));
+    // The half-typed start keeps its own message, and the empty end shows requiredMessage.
+    await expect.poll(alertTexts).toEqual([`${INCOMPLETE_NB} Velg datoer.`]);
+
+    await userEvent.click(startDay);
+    await userEvent.keyboard("1010202612102026");
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.poll(alertTexts).toEqual(["Verdien må være 09.11.2026 eller senere."]);
+  });
+
+  it("keeps focus on a link in requiredMessage when a message shows before it", async () => {
+    const picker = (errors: Record<string, string>): ReactElement =>
+      withLocale(
+        "nb-NO",
+        <Form aria-label="Bestilling" errors={errors} onFormSubmit={() => undefined}>
+          <DateRangePickerField
+            label="Opphold"
+            startName="checkIn"
+            endName="checkOut"
+            isRequired
+            requiredMessage={
+              <>
+                Velg datoer. <a href="#datoer">Les mer</a>
+              </>
+            }
+          />
+          <button type="submit">Lagre</button>
+        </Form>
+      );
+    const { rerender } = renderThemed(picker({}));
+    await userEvent.click(roleNamed("button", "Lagre"));
+    await expect.poll(alertTexts).toEqual(["Velg datoer. Les mer"]);
+    roleNamed("link", "Les mer").focus();
+
+    rerender(picker({ checkIn: "Innreisen er opptatt." }));
+
+    await expect.poll(alertTexts).toEqual(["Innreisen er opptatt. Velg datoer. Les mer"]);
+    await expect.element(page.getByRole("link", { name: "Les mer", exact: true })).toHaveFocus();
   });
 });
 
