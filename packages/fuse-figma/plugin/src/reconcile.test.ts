@@ -11,6 +11,7 @@ import {
   buttonVariant,
   CHECK,
   FILL,
+  fixedSize,
   fixture,
   frame,
   KIT,
@@ -373,12 +374,7 @@ describe("a variant whose frame fills with an image", () => {
 // top left, scales across and stretches down, so it keeps 85% of the bar and the bar's height when
 // the bar resizes.
 describe("a variant whose bar holds an absolute fill", () => {
-  const fixedSides = (width: number, height: number) =>
-    ({
-      horizontal: { kind: "fixed", length: literal(width) },
-      vertical: { kind: "fixed", length: literal(height) },
-    }) as const;
-  const FLOWING: FrameLayerSpec = { ...frame("button/fill", "Fill", []), sizing: fixedSides(217.6, 6) };
+  const FLOWING: FrameLayerSpec = { ...frame("button/fill", "Fill", []), sizing: fixedSize(217.6, 6) };
   const ABSOLUTE: FrameLayerSpec = {
     ...FLOWING,
     placement: {
@@ -389,7 +385,7 @@ describe("a variant whose bar holds an absolute fill", () => {
     },
   };
   const barKit = (fill: FrameLayerSpec, width = 256) =>
-    nestedKit([{ ...frame("button/bar", "Bar", [fill]), sizing: fixedSides(width, 6) }]);
+    nestedKit([{ ...frame("button/bar", "Bar", [fill]), sizing: fixedSize(width, 6) }]);
 
   async function appliedBar(fill: FrameLayerSpec, width = 256) {
     const { file } = fixture("Roboto");
