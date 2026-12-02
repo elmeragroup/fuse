@@ -406,6 +406,45 @@ describe("the default item's popup while its plot is out of view", () => {
   });
 });
 
+describe("the anchor prop on a vertical chart", () => {
+  it("moves one open popup between the short bar and the plot top as `anchor` changes", async () => {
+    // Oracle: `Chart.Tooltip`'s `anchor` JSDoc. "point" rests the popup 8 px above the highest mark
+    // under it, and "top" pins it to the plot top whatever the marks under it.
+    // One data array and config for every render, so a rerender changes `anchor` alone.
+    const data = [
+      { name: "a", v: 1 },
+      { name: "b", v: 8 },
+    ];
+    const config = { v: { label: "V", color: "chart-1" } } satisfies ChartConfig;
+    const view = (anchor: "point" | "top") => (
+      <div style={{ padding: "160px 24px 24px", width: 400, boxSizing: "border-box" }}>
+        <LocaleProvider locale="en-US">
+          <Chart.Root data={data} config={config} xKey="name" data-intro="none" aria-label="Anchor">
+            <Chart.Bar dataKey="v" />
+            <Chart.Tooltip anchor={anchor} />
+          </Chart.Root>
+        </LocaleProvider>
+      </div>
+    );
+    const { host, rerender } = renderThemed(view("point"));
+    const plot = surfaceBox(host);
+    await pointerTo(plot.left + plot.width * 0.25, plot.bottom - 2);
+    expect(label()).toBe("a");
+    const open = openPopup();
+    const bar = drawnBars(host)[0]?.getBoundingClientRect();
+    if (bar === undefined) throw new Error("no bar");
+    /** The bottom edge of the open popup's positioner. */
+    const bottom = () => open.parentElement?.getBoundingClientRect().bottom ?? Number.NaN;
+    expect(bottom()).toBeCloseTo(bar.top - 8, 0);
+    rerender(view("top"));
+    await expect.poll(bottom).toBeCloseTo(plot.top, 0);
+    expect(popup()).toBe(open);
+    rerender(view("point"));
+    await expect.poll(bottom).toBeCloseTo(bar.top - 8, 0);
+    expect(popup()).toBe(open);
+  });
+});
+
 describe.each([
   ["at 1280 px", 1280],
   ["at 320 px", 320],
