@@ -10,6 +10,7 @@ import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, useFakeFrames } from "../../../test/animation-frames";
 import { axFocused, axNodes, axProperty } from "../../../test/ax-tree";
+import { settleScheduledWork } from "../../../test/browser-render";
 import { animatedWhile, keyOpen, popup, popupFade, popupOpen } from "../../../test/chart/marks";
 import { BILL, BILL_CONFIG, SPOKE_CONFIG, SPOKES } from "../../../test/chart/polar-fixtures";
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
@@ -217,7 +218,8 @@ describe("a key step on a clock", () => {
       option.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
       expect(Math.abs(hand(host) - angle), key).toBeLessThan(0.5);
       // React commits the step, which hands focus to the new hour's option, and then one frame runs.
-      await expect.poll(() => document.activeElement?.getAttribute("aria-posinset")).toBe(position);
+      await settleScheduledWork();
+      expect(document.activeElement?.getAttribute("aria-posinset")).toBe(position);
       vi.advanceTimersByTime(16);
       expect(Math.abs(hand(host) - angle), `${key}, a frame later`).toBeLessThan(0.5);
     }

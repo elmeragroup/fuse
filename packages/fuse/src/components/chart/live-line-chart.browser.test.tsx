@@ -297,7 +297,7 @@ describe("the axes", () => {
     expect(host.querySelectorAll('[data-slot="chart-grid-line"]')).toHaveLength(4);
   });
 
-  it("leaves out a value tick that comes to rest in the fade, and keeps one the domain carries out until it leaves", async () => {
+  it("leaves out a value tick that comes to rest in the fade, and keeps one the domain carries out until it leaves", () => {
     // Readings 0, 50 and 120 rest the domain at [−14.4, 134.4], whose step of 20 puts 0 and 120
     // 12 px from the plot's edges, inside the 16 px fades. A correction of 120 to 82 sends the
     // domain inward over 900 ms, to rest at [−9.84, 91.84], at the same step, where 80 rests
@@ -308,7 +308,7 @@ describe("the axes", () => {
     const latest = (value: number) => [...READINGS.slice(0, 2), { time: NOON + 20 * SECOND, value }];
     const { host, rerender } = renderThemed(<Guides data={latest(120)} paused={false} />);
     const hundred = () => staying(host, "chart-y-tick").find((tick) => tick.textContent === "100");
-    await expect.poll(() => labelsOf(host)).toEqual(["20", "40", "60", "80", "100"]);
+    expect(labelsOf(host)).toEqual(["20", "40", "60", "80", "100"]);
     // A frame of the running clock, which the correction's glide starts from.
     step(1);
     rerender(<Guides data={latest(82)} paused={false} />);
@@ -1033,14 +1033,14 @@ describe("live motion", () => {
     expect(ping(host)).toBe("none");
   });
 
-  it("fades a value tick and its grid line in at the edge while the domain glides out, opaque at rest", async () => {
+  it("fades a value tick and its grid line in at the edge while the domain glides out, opaque at rest", () => {
     // A reading of 120 keeps d3's step of 20 and sends the domain out to rest at [−14.4, 134.4],
     // where 100 sits (134.4 − 100) / 148.8 × 124 ≈ 28.7 px from the top, past the 16 px fade, so
     // it enters. The glide starts from [−12, 112], where 100 sits 12 px from the top, three
     // quarters of the way into the fade.
     const step = useFakeFramesAt(NOON + 22 * SECOND);
     const { host, rerender } = renderThemed(<Guides paused={false} />);
-    await expect.poll(() => labelsOf(host)).toEqual(["20", "40", "60", "80"]);
+    expect(labelsOf(host)).toEqual(["20", "40", "60", "80"]);
     // A frame of the running clock, which the reading's glide starts from.
     step(1);
     rerender(<Guides data={[...READINGS, { time: NOON + 21 * SECOND, value: 120 }]} paused={false} />);
@@ -1055,14 +1055,14 @@ describe("live motion", () => {
     expect(hundred?.style.opacity).toBe("1");
   });
 
-  it("labels the domain a pause holds mid-glide, at that domain's step", async () => {
+  it("labels the domain a pause holds mid-glide, at that domain's step", () => {
     // A reading of 1000 sends the domain out to rest at [−120, 1120], whose step of 200 has only 0
     // inside the [−12, 112] the glide starts from, and 0 sits in the bottom fade. A pause in the
     // glide's first frame holds [−12, 112], whose ticks every 20 from 20 to 80 sit 112 − v px down.
     const step = useFakeFramesAt(NOON + 22 * SECOND);
     const risen = [...READINGS, { time: NOON + 21 * SECOND, value: 1000 }];
     const { host, rerender } = renderThemed(<Guides paused={false} />);
-    await expect.poll(() => labelsOf(host)).toEqual(["20", "40", "60", "80"]);
+    expect(labelsOf(host)).toEqual(["20", "40", "60", "80"]);
     // A frame of the running clock, which the reading's glide starts from.
     step(1);
     rerender(<Guides data={risen} paused={false} />);

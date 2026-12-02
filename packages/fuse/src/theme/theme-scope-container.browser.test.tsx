@@ -6,8 +6,8 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
-import { render } from "../../test/browser-render";
-import { distinctSteps, hydrateStreamedPage, settleScheduledWork } from "../../test/streamed-hydration";
+import { render, settleScheduledWork } from "../../test/browser-render";
+import { distinctSteps, hydrateStreamedPage } from "../../test/streamed-hydration";
 import { Popover } from "../components/popover";
 import { ThemeScope } from "./theme-scope";
 import { useResolvedPortalContainer } from "./theme-scope-container";

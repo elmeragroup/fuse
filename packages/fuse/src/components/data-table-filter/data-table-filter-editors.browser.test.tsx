@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import "../../../dist/styles.css";
-import { useFakeTimeouts } from "../../../test/animation-frames";
+import { pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { clickHeld, fillHeld } from "../../../test/clock-neutral-input";
 import {
   captureActions,
@@ -75,7 +75,7 @@ describe("DataTableFilter draft ownership", () => {
       throw new Error(`expected ${chip}'s Value`);
     }
     await clickHeld(value);
-    await expect.poll(() => popoverOpen(dialog)).toBe(true);
+    await pollFrames(() => popoverOpen(dialog), true);
     await finishMotion();
   }
 
@@ -84,10 +84,10 @@ describe("DataTableFilter draft ownership", () => {
   it("moves focus into the editor edit() switches an open popover to, as a press on its Value does", async () => {
     renderDrafts([AMOUNT_RANGE, ...CUSTOMER_NORD]);
     await openChip("Customer filter", "Customer");
-    await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
+    await pollFrames(() => focusIs("textbox", "Customer"), true);
     act().edit("amount");
-    await expect.poll(() => popoverOpen("Amount")).toBe(true);
-    await expect.poll(() => focusIs("textbox", "Minimum")).toBe(true);
+    await pollFrames(() => popoverOpen("Amount"), true);
+    await pollFrames(() => focusIs("textbox", "Minimum"), true);
     await finishMotion();
     expect(focusIs("textbox", "Minimum")).toBe(true);
   });
@@ -96,7 +96,7 @@ describe("DataTableFilter draft ownership", () => {
   async function draftWithBar(bar: ReactElement): Promise<CountedRender> {
     const counted = renderDrafts([...CUSTOMER_NORD, ...STATUS_PAID], bar);
     await clickHeld(roleNamed("button", "“nord”"));
-    await expect.poll(() => focusIs("textbox", "Customer")).toBe(true);
+    await pollFrames(() => focusIs("textbox", "Customer"), true);
     await finishMotion();
     await fillHeld(inputNamed("Customer"), "aurora");
     return counted;
@@ -153,7 +153,7 @@ describe("DataTableFilter draft ownership", () => {
     }
     const counted = await draftWithBar(<Switchable />);
     disable.current?.();
-    await expect.poll(() => roleNamed("button", press).getAttribute("aria-disabled")).toBe("true");
+    await pollFrames(() => roleNamed("button", press).getAttribute("aria-disabled"), "true");
     return counted;
   }
 
@@ -181,7 +181,7 @@ describe("DataTableFilter draft ownership", () => {
       expect(writes()).toBe(0);
       await clickHeld(roleNamed("button", press));
       await finishMotion();
-      await expect.poll(() => popoverOpen("Customer")).toBe(false);
+      await pollFrames(() => popoverOpen("Customer"), false);
       await outlast();
       expect(writes()).toBe(1);
       expect(columnFilters()).toEqual(DISMISSED);
