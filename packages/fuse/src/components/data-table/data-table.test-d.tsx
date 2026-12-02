@@ -101,6 +101,24 @@ test("a slice-typed plain part accepts an app table with extra features and reje
   expectTypeOf(WithoutFeatures).toBeFunction();
 });
 
+test("Body accepts a table whose atoms hold another feature's state but no pagination", () => {
+  function BodyCases(): ReactElement {
+    const sorted = useTable({ features: tableFeatures({ rowSortingFeature }), columns: [], data: orders });
+    const paged = { pagination: { get: () => ({ pageSize: 10 }) } };
+    const misPaged = { pagination: { get: () => ({ pageSize: "10" }) } };
+    return (
+      <>
+        <DataTable.Body table={sorted} />
+        <DataTable.Body table={{ ...sorted, atoms: { ...sorted.atoms, ...paged } }} />
+        {/* @ts-expect-error -- Body reads the pagination atom's pageSize as a number */}
+        <DataTable.Body table={{ ...sorted, atoms: { ...sorted.atoms, ...misPaged } }} />
+      </>
+    );
+  }
+
+  expectTypeOf(BodyCases).toBeFunction();
+});
+
 test("ColumnToggle and Pagination take Base UI's controlled open pair for their popups", () => {
   function Controlled(): ReactElement {
     const table = useTable({ features: everyFeature, columns: [], data: orders });
@@ -415,11 +433,20 @@ test("the plain resize handle takes a header from a table with both sizing featu
     if (sizedHeader === undefined || coreHeader === undefined) {
       return <span />;
     }
+    // Column definitions as an adapter might write them: one with no bounds takes the handle's
+    // defaults, and one with a string bound is rejected.
+    const sizeOnly = { size: 120 };
+    const stringBound = { minSize: "80" };
+    const unbounded = { ...sizedHeader, column: { ...sizedHeader.column, columnDef: sizeOnly } };
+    const misbounded = { ...sizedHeader, column: { ...sizedHeader.column, columnDef: stringBound } };
     return (
       <>
         <DataTable.ResizeHandle header={sizedHeader} columnName="Amount" />
         {/* @ts-expect-error -- ResizeHandle reads columnSizingFeature and columnResizingFeature members */}
         <DataTable.ResizeHandle header={coreHeader} columnName="Amount" />
+        <DataTable.ResizeHandle header={unbounded} columnName="Amount" />
+        {/* @ts-expect-error -- ResizeHandle reads minSize as a number */}
+        <DataTable.ResizeHandle header={misbounded} columnName="Amount" />
       </>
     );
   }
