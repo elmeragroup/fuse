@@ -7,6 +7,7 @@ import { cn } from "../../styles/cn";
 import { iconCrossfadeHidden, iconCrossfadeShown, iconCrossfadeTransition } from "../../styles/utils";
 import { FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRoot, FieldSet } from "./field";
 import { fieldFrameVariants } from "./field-frame-variants";
+import type { RequiredMessageProps } from "./required-message-props";
 
 const fieldFrameSlots = fieldFrameVariants();
 const legendDescriptionSlots = fieldFrameVariants({ legendDescription: true });
@@ -53,7 +54,7 @@ export type FieldFrameClassNames = {
 
 type FieldFrameHeading = "label" | "legend";
 
-export type FieldFrameProps = {
+export type FieldFrameProps = RequiredMessageProps & {
   /**
    * How the heading is labeled. `"label"` renders `Field.Label`; `"legend"`
    * wraps the body in `Field.Set` and renders `Field.Legend variant="label"`.
@@ -146,6 +147,7 @@ export function FieldFrame({
   isSuccess = false,
   description,
   errorMessage,
+  requiredMessage,
   isErrorMessageAlwaysShown = true,
   isDescriptionBeside = false,
   variant,
@@ -257,6 +259,7 @@ export function FieldFrame({
         name,
         invalid,
         disabled,
+        requiredMessage,
       })}
       className={cn(heading === "label" ? fieldFrameRootClass : null, className)}>
       {heading === "legend" ? <FieldSet>{framed}</FieldSet> : framed}

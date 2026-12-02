@@ -63,6 +63,16 @@ const CONSTRAINT_ORDER: readonly ConstraintKey[] = [
 ];
 
 /**
+ * The constraint a browser reports when several fail at once.
+ *
+ * @param flags - The field's validity flags.
+ * @returns The first failed key in the browser's order, or `undefined` when none failed.
+ */
+export function firstFailedConstraint(flags: ConstraintFlags): ConstraintKey | undefined {
+  return CONSTRAINT_ORDER.find((candidate) => flags[candidate]);
+}
+
+/**
  * The dictionary message for the first failed constraint, in the order a browser reports them.
  *
  * @param flags - The field's validity flags.
@@ -75,7 +85,7 @@ export function constraintMessage(
   control: Element | null,
   strings: FieldStrings
 ): string | null {
-  const key = CONSTRAINT_ORDER.find((candidate) => flags[candidate]);
+  const key = firstFailedConstraint(flags);
   if (key === undefined) return null;
   const input = isInputElement(control) ? control : null;
   const type = input?.type ?? "";

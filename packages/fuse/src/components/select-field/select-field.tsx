@@ -5,13 +5,14 @@ import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 import { definedProps } from "../../internal/defined-props";
 import { cn } from "../../styles/cn";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectContent, SelectRoot, SelectTrigger, SelectValue } from "../select/select";
 import type { SelectTriggerProps } from "../select/select";
 
 type SelectRootProps<Value> = SelectRootType.Props<Value, false>;
 
 /** Props for {@link SelectField}. */
-export type SelectFieldProps<Value = unknown> = {
+export type SelectFieldProps<Value = unknown> = RequiredMessageProps & {
   /**
    * The visible label, rendered as `Field.Label` above the trigger. For a label row with an info
    * button, or a label beside the trigger, compose `Field.Root` and the `Select` parts instead.
@@ -31,12 +32,7 @@ export type SelectFieldProps<Value = unknown> = {
   /**
    * Whether a selection is required, so the field blocks an empty submit. With a `LocaleProvider`,
    * the message is Fuse's for a missing choice in its locale, "Choose an option." in `en-US` and
-   * "Velg et alternativ." in `nb-NO`. `SelectField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To
-   * word it, build the field from `Field` and `Select` parts, as
-   * `/components/field#required-message` does, where `validate` gets `null` while nothing is
-   * selected, or an empty array with `multiple`. Built from parts, the field gives up
-   * `SelectField`'s label row and its order, with the error under the trigger ahead of the
-   * description.
+   * "Velg et alternativ." in `nb-NO`. To word it, pass `requiredMessage`.
    */
   isRequired?: boolean;
   /** Whether the field and the trigger are disabled. */
@@ -86,9 +82,9 @@ export type SelectFieldProps<Value = unknown> = {
   /** The trigger button. It also takes every prop `SelectField` does not name. */
   ref?: SelectTriggerProps["ref"];
 } & Omit<
-  SelectTriggerProps,
-  "children" | "className" | "disabled" | "name" | "form" | "value" | "defaultValue" | "ref"
->;
+    SelectTriggerProps,
+    "children" | "className" | "disabled" | "name" | "form" | "value" | "defaultValue" | "ref"
+  >;
 
 /**
  * A labeled select over Field and the Base UI `Select` parts: the label, the trigger showing the
@@ -103,6 +99,7 @@ export function SelectField<Value = unknown>({
   label,
   description,
   errorMessage,
+  requiredMessage,
   isInvalid = false,
   isRequired = false,
   isDisabled = false,
@@ -131,6 +128,7 @@ export function SelectField<Value = unknown>({
       disabled={isDisabled}
       label={label}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
       <SelectRoot<Value>
         {...definedProps({

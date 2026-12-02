@@ -22,11 +22,46 @@ import {
   textboxNamed,
 } from "../../../test/themed-browser-render";
 import { DENSITIES } from "../../theme/density";
+import { Autocomplete } from "../autocomplete";
+import { AutocompleteField } from "../autocomplete-field/autocomplete-field";
 import { Button } from "../button/button";
+import { Checkbox, CheckboxGroup } from "../checkbox/checkbox";
+import { Combobox } from "../combobox";
+import { ComboboxField } from "../combobox-field/combobox-field";
 import { Form } from "../form/form";
 import { Input } from "../input/input";
+import { NumberField } from "../number-field/number-field";
+import { PhoneNumberField } from "../phone-number-field/phone-number-field";
+import { Radio, RadioGroup } from "../radio-group/radio-group";
+import { SearchField } from "../search-field/search-field";
+import { Select } from "../select";
+import { SelectField } from "../select-field/select-field";
 import { TextField } from "../text-field/text-field";
+import { TextareaField } from "../textarea-field/textarea-field";
 import { Field } from "./index";
+
+/** The `requiredMessage` the cases below give, worded by the consumer. */
+const REQUIRED = "Skriv inn navnet ditt.";
+
+/** The text of every alert on the page, in document order. */
+function alertTexts(): (string | null)[] {
+  return page
+    .getByRole("alert")
+    .elements()
+    .map((element) => element.textContent);
+}
+
+/**
+ * Starts a paused animation on the alert. Base UI keeps an exiting part mounted until its
+ * animations finish, so the paused one keeps it mounted while the test looks.
+ */
+function holdAlertExit(): void {
+  page
+    .getByRole("alert")
+    .element()
+    .animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1000 })
+    .pause();
+}
 
 describe("Field", () => {
   it("omits Error from the DOM when an invalid field has no message, and alerts with given children", () => {
@@ -68,9 +103,10 @@ describe("Field", () => {
             <Field.Control render={<input />} />
             <Field.Error />
           </Field.Root>
-          <Field.Root validationMode="onBlur">
+          {/* A missing value is not the constraint this email fails, so the requiredMessage stays hidden. */}
+          <Field.Root validationMode="onBlur" requiredMessage="Enter your email.">
             <Field.Label>Email</Field.Label>
-            <Field.Control type="email" render={<input />} />
+            <Field.Control type="email" required render={<input />} />
             <Field.Error />
           </Field.Root>
         </>
@@ -107,17 +143,38 @@ describe("Field", () => {
   });
 
   it("keeps a consumer's message from Form errors, validate and errorMessage as written", async () => {
+    // The browser's own message for an empty required text input, which the Form error repeats.
+    const missingMessage = Object.assign(document.createElement("input"), {
+      required: true,
+    }).validationMessage;
+    expect(missingMessage).not.toBe("");
     renderThemed(
       withLocale(
         "nb-NO",
-        <Form aria-label="Adresse" errors={{ city: "Byen finnes ikke." }}>
-          <TextField label="By" name="city" isRequired />
-          <Field.Root name="street" validate={(value) => (value === "" ? "Skriv gaten din." : null)}>
+        <Form aria-label="Adresse" errors={{ city: "Byen finnes ikke.", email: missingMessage }}>
+          <TextField label="By" name="city" isRequired requiredMessage={REQUIRED} />
+          <Field.Root
+            name="street"
+            requiredMessage={REQUIRED}
+            validate={(value) => (value === "" ? "Skriv gaten din." : null)}>
             <Field.Label>Gate</Field.Label>
             <Input required />
             <Field.Error />
           </Field.Root>
-          <TextField label="Postnummer" name="zip" isRequired errorMessage="Postnummeret mangler." />
+          <Field.Root name="email" requiredMessage={REQUIRED}>
+            <Field.Label>E-post</Field.Label>
+            <Input required />
+            <Field.Error />
+            {/* A part that names a validity state shows the field's own error over the Form's, as in Base UI. */}
+            <Field.Error match="valueMissing" />
+          </Field.Root>
+          <TextField
+            label="Postnummer"
+            name="zip"
+            isRequired
+            requiredMessage={REQUIRED}
+            errorMessage="Postnummeret mangler."
+          />
           <Button type="submit">Send</Button>
         </Form>
       )
@@ -126,13 +183,212 @@ describe("Field", () => {
     await userEvent.click(roleNamed("button", "Send"));
 
     await expect
-      .poll(() =>
-        page
-          .getByRole("alert")
-          .elements()
-          .map((element) => element.textContent)
+      .poll(alertTexts)
+      .toEqual(["Byen finnes ikke.", "Skriv gaten din.", missingMessage, REQUIRED, "Postnummeret mangler."]);
+  });
+
+  it("shows each composite's own requiredMessage once an empty submit fails", async () => {
+    renderThemed(
+      withLocale(
+        "nb-NO",
+        <Form aria-label="Kunde">
+          <TextField label="Navn" name="name" isRequired requiredMessage="Skriv inn navnet ditt." />
+          <TextareaField label="Melding" name="message" isRequired requiredMessage="Skriv en melding." />
+          <NumberField label="Antall" name="count" isRequired requiredMessage="Oppgi et antall." />
+          <SelectField
+            label="Plan"
+            name="plan"
+            items={{ basic: "Basis" }}
+            isRequired
+            requiredMessage="Velg en plan.">
+            <Select.Item value="basic">Basis</Select.Item>
+          </SelectField>
+          <ComboboxField
+            label="Frukt"
+            name="fruit"
+            items={["Eple"]}
+            isRequired
+            requiredMessage="Velg en frukt.">
+            <Combobox.List>
+              {(fruit: string) => (
+                <Combobox.Item key={fruit} value={fruit}>
+                  {fruit}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </ComboboxField>
+          <RadioGroup label="Avtale" name="contract" isRequired requiredMessage="Velg en avtale.">
+            <Radio value="fixed">Fast</Radio>
+          </RadioGroup>
+          <SearchField label="Søk" name="query" isRequired requiredMessage="Skriv et søkeord." />
+          <AutocompleteField
+            label="Bær"
+            name="berry"
+            items={["Bringebær"]}
+            isRequired
+            requiredMessage="Velg et bær.">
+            <Autocomplete.List>
+              {(berry: string) => (
+                <Autocomplete.Item key={berry} value={berry}>
+                  {berry}
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+          </AutocompleteField>
+          <PhoneNumberField
+            label="Mobil"
+            name="phone"
+            countryCode="NO"
+            isRequired
+            requiredMessage="Oppgi mobilnummeret."
+          />
+          {/* An element, which the part renders as given. */}
+          <CheckboxGroup label="Vilkår" name="terms" requiredMessage={<strong>Godta vilkårene.</strong>}>
+            <Field.Item>
+              <Field.Label>
+                <Checkbox value="accept" required />
+                Godtatt
+              </Field.Label>
+            </Field.Item>
+          </CheckboxGroup>
+          <Button type="submit">Send</Button>
+        </Form>
       )
-      .toEqual(["Byen finnes ikke.", "Skriv gaten din.", "Postnummeret mangler."]);
+    );
+    expect(alertTexts()).toEqual([]);
+
+    await userEvent.click(roleNamed("button", "Send"));
+
+    // Each control is described by its own field's alert.
+    const described: readonly (readonly [HTMLElement, string])[] = [
+      [roleNamed("textbox", "Navn"), "Skriv inn navnet ditt."],
+      [roleNamed("textbox", "Melding"), "Skriv en melding."],
+      [roleNamed("textbox", "Antall"), "Oppgi et antall."],
+      [roleNamed("combobox", "Plan"), "Velg en plan."],
+      [roleNamed("combobox", "Frukt"), "Velg en frukt."],
+      [roleNamed("radiogroup", "Avtale"), "Velg en avtale."],
+      [roleNamed("searchbox", "Søk"), "Skriv et søkeord."],
+      [roleNamed("combobox", "Bær"), "Velg et bær."],
+      [roleNamed("textbox", "Mobil"), "Oppgi mobilnummeret."],
+      [roleNamed("checkbox", "Godtatt"), "Godta vilkårene."],
+    ];
+    for (const [control, message] of described) {
+      await expect.element(control).toHaveAccessibleDescription(message);
+    }
+    expect(alertTexts()).toHaveLength(described.length);
+    const termsAlert = page
+      .getByRole("alert")
+      .elements()
+      .find((alert) => alert.textContent === "Godta vilkårene.");
+    expect(termsAlert?.querySelector("strong")?.textContent).toBe("Godta vilkårene.");
+  });
+
+  it("drops a removed requiredMessage from a part that exits", async () => {
+    const field = (requiredMessage?: string) => (
+      <Field.Root validationMode="onChange" requiredMessage={requiredMessage}>
+        <Field.Label>Name</Field.Label>
+        <Field.Control required render={<input />} />
+        <Field.Error />
+      </Field.Root>
+    );
+    const { rerender } = renderThemed(field(REQUIRED));
+    await userEvent.type(textboxNamed("Name"), "A");
+    await userEvent.clear(textboxNamed("Name"));
+    await expect.element(page.getByRole("alert")).toHaveTextContent(REQUIRED);
+
+    rerender(field());
+
+    // The oracle is the browser's own message for the empty required input.
+    const nativeMessage = inputNamed("Name").validationMessage;
+    expect(nativeMessage).not.toBe("");
+    await expect.poll(alertTexts).toEqual([nativeMessage]);
+    holdAlertExit();
+
+    await userEvent.type(textboxNamed("Name"), "A");
+
+    await expect.element(page.getByRole("alert")).toHaveAttribute("data-ending-style");
+    expect(page.getByRole("alert").element().textContent).toBe(nativeMessage);
+  });
+
+  it("keeps the shown message on a part that exits as a requiredMessage arrives", async () => {
+    const field = (props: { readonly disabled?: boolean; readonly requiredMessage?: string }) => (
+      <Field.Root validationMode="onChange" {...props}>
+        <Field.Label>Name</Field.Label>
+        <Field.Control required render={<input />} />
+        <Field.Error />
+      </Field.Root>
+    );
+    const { rerender } = renderThemed(field({}));
+    await userEvent.type(textboxNamed("Name"), "A");
+    await userEvent.clear(textboxNamed("Name"));
+    // The oracle is the browser's own message for the empty required input.
+    const nativeMessage = inputNamed("Name").validationMessage;
+    expect(nativeMessage).not.toBe("");
+    await expect.poll(alertTexts).toEqual([nativeMessage]);
+    holdAlertExit();
+
+    // Disabling the field hides its error, so the part exits in the same render that brings the
+    // requiredMessage it never showed.
+    rerender(field({ disabled: true, requiredMessage: REQUIRED }));
+
+    await expect.element(page.getByRole("alert")).toHaveAttribute("data-ending-style");
+    expect(page.getByRole("alert").element().textContent).toBe(nativeMessage);
+  });
+
+  it("shows the requiredMessage, never the browser's, when a field emptied during the exit reopens it", async () => {
+    renderThemed(
+      <Field.Root validationMode="onChange" requiredMessage={REQUIRED}>
+        <Field.Label>Name</Field.Label>
+        <Field.Control required minLength={3} render={<input />} />
+        <Field.Error />
+      </Field.Root>
+    );
+    await userEvent.type(textboxNamed("Name"), "ab");
+    // The oracle is the browser's own message for the input that is too short.
+    const tooShortMessage = inputNamed("Name").validationMessage;
+    expect(tooShortMessage).not.toBe("");
+    await expect.poll(alertTexts).toEqual([tooShortMessage]);
+    holdAlertExit();
+    await userEvent.type(textboxNamed("Name"), "c");
+    await expect.element(page.getByRole("alert")).toHaveAttribute("data-ending-style");
+
+    // Every text an alert shows from here on, commit by commit.
+    const shownTexts: (string | null)[] = [];
+    const observer = new MutationObserver(() => shownTexts.push(...alertTexts()));
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await userEvent.clear(textboxNamed("Name"));
+    // The oracle is the browser's own message for the empty required input.
+    const missingMessage = inputNamed("Name").validationMessage;
+    expect(missingMessage).not.toBe("");
+    await expect.poll(alertTexts).toEqual([REQUIRED]);
+    observer.disconnect();
+
+    expect(shownTexts).not.toContain(missingMessage);
+  });
+
+  it("shows a Field.Root's requiredMessage without a LocaleProvider, and the browser's other messages", async () => {
+    renderThemed(
+      <Form aria-label="Contact">
+        <Field.Root name="email" requiredMessage={REQUIRED}>
+          <Field.Label>Email</Field.Label>
+          <Input type="email" required />
+          <Field.Error />
+        </Field.Root>
+        <Button type="submit">Send</Button>
+      </Form>
+    );
+    expect(alertTexts()).toEqual([]);
+
+    await userEvent.click(roleNamed("button", "Send"));
+    await expect.poll(alertTexts).toEqual([REQUIRED]);
+
+    await userEvent.type(textboxNamed("Email"), "abc");
+    await userEvent.click(roleNamed("button", "Send"));
+
+    // The oracle is the browser's own message for the failed `type="email"` constraint.
+    const nativeMessage = inputNamed("Email").validationMessage;
+    expect(nativeMessage).not.toBe("");
+    await expect.poll(alertTexts).toEqual([nativeMessage]);
   });
 
   it("clears a matched alert's constraint message once the value is valid, keeping the alert", async () => {
@@ -194,13 +450,7 @@ describe("Field", () => {
     await userEvent.type(textboxNamed("Navn"), "A");
     await userEvent.clear(textboxNamed("Navn"));
     await expect.element(page.getByRole("alert")).toHaveTextContent("Fyll ut dette feltet.");
-    // Base UI keeps an exiting part mounted until its animations finish; paused, this one never
-    // does while the test looks.
-    page
-      .getByRole("alert")
-      .element()
-      .animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1000 })
-      .pause();
+    holdAlertExit();
 
     // "A" is too short, so the field's error is now the browser's `tooShort` message, and the
     // `valueMissing` part exits.

@@ -252,7 +252,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether a selection is required, so the field blocks an empty submit. The message is Fuse's for a missing choice, in the locale of the `LocaleProvider` the field needs: \"Choose an option.\" in `en-US` and \"Velg et alternativ.\" in `nb-NO`. `ComboboxField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To word it, build the field from `Field` and `Combobox` parts, as `/components/field#required-message` does, where `validate` gets `null` while nothing is selected, or an empty array with `multiple`. Built from parts, the field gives up `ComboboxField`'s label row and its order, with the error under the input ahead of the description.",
+          "description": "Whether a selection is required, so the field blocks an empty submit. The message is Fuse's for a missing choice, in the locale of the `LocaleProvider` the field needs: \"Choose an option.\" in `en-US` and \"Velg et alternativ.\" in `nb-NO`. To word it, pass `requiredMessage`.",
           "required": false
         },
         {
@@ -430,6 +430,15 @@
           "shortType": "Union",
           "defaultValue": null,
           "description": "The input the user types in. `inputRef` is the Root's hidden input. The props the field does not name, `id` included, go to `Combobox.Root`, and the label points at that `id`.",
+          "required": false
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. An error `Form` holds under the field's `name` and `errorMessage` show in its place.",
           "required": false
         },
         {

@@ -217,7 +217,7 @@ describe("Field.Error without children", () => {
       withLocale(
         "nb-NO",
         <Form aria-label="Kontakt">
-          <Field.Root name="count">
+          <Field.Root name="count" requiredMessage="Oppgi et antall.">
             <Field.Label>Antall</Field.Label>
             <Input type="number" required />
             <Field.Error match="valueMissing" />
@@ -232,7 +232,8 @@ describe("Field.Error without children", () => {
       )
     );
     // A minus sign alone fails `badInput` and `valueMissing`, and "abc" fails the email syntax and
-    // the pattern. The browser reports the first of each pair.
+    // the pattern. The browser reports the first of each pair, so the count shows the number
+    // message, not its `requiredMessage`.
     await userEvent.type(page.getByRole("spinbutton", { name: "Antall", exact: true }), "-");
 
     await submit();

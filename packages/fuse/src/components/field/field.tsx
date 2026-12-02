@@ -22,7 +22,7 @@ import { useOptionalLocale } from "../../intl/locale-context";
 import { cn } from "../../styles/cn";
 import { mergeClassName } from "../../styles/merge-class-name";
 import { Separator } from "../separator/separator";
-import { constraintMessage } from "./constraint-message";
+import { constraintMessage, firstFailedConstraint } from "./constraint-message";
 import { fieldLegendVariants, fieldVariants } from "./field-variants";
 import { fieldStrings } from "./intl";
 
@@ -43,6 +43,9 @@ const DescriptionOwnerContext = createContext<DescriptionOwner | null>(null);
 
 const fieldDescriptionOwner: DescriptionOwner = { _tag: "field" };
 
+/** The `requiredMessage` of the nearest `Field.Root`, which its `Field.Error` reads. */
+const RequiredMessageContext = createContext<ReactNode>(undefined);
+
 /** Props for `Field.Root`. */
 type FieldRootProps = ComponentProps<typeof FieldPrimitive.Root> &
   VariantProps<typeof fieldVariants> & {
@@ -55,21 +58,37 @@ type FieldRootProps = ComponentProps<typeof FieldPrimitive.Root> &
      * `Field.Group` is 28rem wide, then horizontal. Outside a `Field.Group` it stays vertical.
      */
     orientation?: VariantProps<typeof fieldVariants>["orientation"];
+    /**
+     * The message for an empty required field. A `Field.Error` with no children shows it in place
+     * of the browser's or Fuse's message when validation reports a missing required value, also
+     * without a `LocaleProvider`. Other constraints, such as a mistyped email or a text that is too
+     * short, keep their usual messages, the browser's without a `LocaleProvider`. A `validate`
+     * result shows ahead of it. So does an error `Form` holds under the field's name, unless the
+     * `Field.Error` names one validity state with `match`.
+     */
+    requiredMessage?: ReactNode;
   };
 
 /**
  * A field: it links its `Field.Label`, `Field.Description` and `Field.Error` to the control
  * inside it, and holds the control's disabled, invalid and validation state.
  */
-export function FieldRoot({ className, orientation = "vertical", ...props }: FieldRootProps): ReactElement {
+export function FieldRoot({
+  className,
+  orientation = "vertical",
+  requiredMessage,
+  ...props
+}: FieldRootProps): ReactElement {
   return (
     <DescriptionOwnerContext.Provider value={fieldDescriptionOwner}>
-      <FieldPrimitive.Root
-        data-slot="field"
-        data-orientation={orientation}
-        className={mergeClassName(className, fieldVariants({ orientation }).root())}
-        {...props}
-      />
+      <RequiredMessageContext value={requiredMessage}>
+        <FieldPrimitive.Root
+          data-slot="field"
+          data-orientation={orientation}
+          className={mergeClassName(className, fieldVariants({ orientation }).root())}
+          {...props}
+        />
+      </RequiredMessageContext>
     </DescriptionOwnerContext.Provider>
   );
 }
@@ -402,17 +421,19 @@ type FieldErrorProps = Omit<FieldErrorPrimitiveProps, "children"> & {
    * `LocaleProvider` locale and is worded for the control: an unchecked checkbox, a switch left
    * off, an option not chosen, a missing file or a field to fill out. Without a `LocaleProvider` above it, the part
    * shows the browser's message in the browser's language. Several messages render as a list. To
-   * word a message yourself, pass children or a `validate` that returns it. Place the part
+   * word a message yourself, pass children or a `validate` that returns it. To word only the
+   * message for an empty required field, pass `requiredMessage` to `Field.Root`. Place the part
    * directly after the control, ahead of any `Field.Description`, as the labeled composites do.
    */
   children?: FieldErrorPrimitiveProps["children"];
 };
 
 /** The field's error message, announced as an alert. */
-export function FieldError({ className, children, render, ...props }: FieldErrorProps): ReactElement {
+export function FieldError({ className, children, render, match, ...props }: FieldErrorProps): ReactElement {
   const errorClassName = mergeClassName(className, fieldErrorClassName);
   const hasChildren = Boolean(children);
-  const replacement = useConstraintReplacement(hasChildren);
+  const shownMatch = match ?? (hasChildren ? true : undefined);
+  const replacement = useConstraintReplacement(hasChildren, shownMatch);
   // Base UI decides whether the part shows and which message it shows, and passes that message to
   // `render` as `children`. Fuse replaces only the browser's own message, after Base UI chose it.
   // Every message source renders through the same target, so a message that changes source keeps
@@ -424,7 +445,7 @@ export function FieldError({ className, children, render, ...props }: FieldError
       role="alert"
       data-slot="field-error"
       className={errorClassName}
-      {...definedProps({ match: hasChildren ? true : undefined })}
+      {...definedProps({ match: shownMatch })}
       {...definedProps(props)}
       {...definedProps({ children: hasChildren ? children : undefined })}
       render={(errorProps, state) => (
@@ -458,13 +479,23 @@ function FieldErrorTarget({
   const exiting = state.transitionStatus === "ending";
   const live = replacement !== null && shownMessage === replacement.source ? replacement : null;
   // While the part exits, Base UI keeps showing the message it showed last, which may no longer be
-  // the field's. Keep the last swap shown so the exit shows the same text.
-  const [shown, setShown] = useState<ReplacedMessage | null>(null);
-  if (!exiting && live !== null && (shown?.source !== live.source || shown.text !== live.text)) {
-    setShown(live);
+  // the field's. Keep Base UI's message and the swap of the last shown render so the exit shows the
+  // same text, and no swap once the last render had none. A replacement that arrives during the
+  // exit never showed, so the exit ignores it. When the field fails again during the exit, Base UI
+  // passes its new message at once and ends the exit a frame later, so a message other than the
+  // kept one takes the live swap.
+  const [shown, setShown] = useState<{ readonly message: ReactNode; readonly swap: ReplacedMessage | null }>({
+    message: undefined,
+    swap: null,
+  });
+  if (
+    !exiting &&
+    (shown.message !== shownMessage || shown.swap?.source !== live?.source || shown.swap?.text !== live?.text)
+  ) {
+    setShown({ message: shownMessage, swap: live });
   }
-  const kept = exiting && shown !== null && shownMessage === shown.source ? shown : null;
-  const message = (kept ?? live)?.text ?? shownMessage;
+  const swap = exiting && shownMessage === shown.message ? shown.swap : live;
+  const message = swap?.text ?? shownMessage;
   // The state as a plain object, which `useRender`'s state parameter requires.
   const renderState = { ...state };
   // SAFETY: `useRender` calls a render function with the props and state passed here, which are
@@ -492,26 +523,42 @@ function noStateAttributes<State extends object>(state: State): Record<keyof Sta
 /** The validation half of Base UI's field context, which holds the field's inputs. */
 type FieldValidation = FieldRootContextType["validation"];
 
-/** A browser message Fuse replaces, and the text it shows instead. */
-type ReplacedMessage = { readonly source: string; readonly text: string };
+/** A browser message Fuse replaces, and the message it shows instead. */
+type ReplacedMessage = { readonly source: string; readonly text: ReactNode };
 
 /**
- * The browser's own constraint message and the dictionary's text to show in its place, or `null`
- * when the part has children, no `LocaleProvider` is above it, or the field's error is not the
- * browser's. Base UI
- * shows the field's first error: a `Form` error under its name, else the `validate` result or a
- * custom validity the control set, which both mark `customError`, else the browser's
+ * The browser's own constraint message and the message to show in its place, or `null` when the
+ * part has children or the field's error is not the browser's. A missing value shows the
+ * `Field.Root`'s `requiredMessage` when it has one. Any other failed constraint shows the
+ * dictionary's text, and only under a `LocaleProvider`. Base UI shows the field's first error: a
+ * `Form` error under its name unless `match` names one validity state, else the `validate` result
+ * or a custom validity the control set, which both mark `customError`, else the browser's
  * `validationMessage`. Only that last one is swapped, so a consumer's message always shows as
- * written. The dictionary key is the first failed constraint in the browser's own order, so the
- * wording names what the browser reported whatever `match` shows the part.
+ * written, even a `Form` error that repeats the browser's text. The dictionary key is the first
+ * failed constraint in the browser's own order, so the wording names what the browser reported
+ * whatever `match` shows the part.
  */
-function useConstraintReplacement(hasChildren: boolean): ReplacedMessage | null {
-  const { validityData, validation } = useFieldRootContext(false);
-  const { elementRef } = useFormContext();
+function useConstraintReplacement(
+  hasChildren: boolean,
+  match: FieldErrorPrimitiveProps["match"]
+): ReplacedMessage | null {
+  const { validityData, validation, name } = useFieldRootContext(false);
+  const { elementRef, errors } = useFormContext();
   const localeContext = useOptionalLocale();
+  const requiredMessage = use(RequiredMessageContext);
   const flags = validityData.state;
   const browserMessage = validityData.error;
-  const native = !hasChildren && !flags.customError && flags.valid === false && browserMessage !== "";
+  const formError =
+    name !== undefined && name !== "" && Object.hasOwn(errors, name) ? errors[name] : undefined;
+  // A `match` that names a validity state shows the field's own error over the `Form`'s.
+  const namesValidityState = match !== undefined && match !== true && match !== false;
+  const showsFormError =
+    !namesValidityState && (Array.isArray(formError) ? formError.length > 0 : Boolean(formError));
+  const native =
+    !hasChildren && !showsFormError && !flags.customError && flags.valid === false && browserMessage !== "";
+  if (native && requiredMessage && firstFailedConstraint(flags) === "valueMissing") {
+    return { source: browserMessage, text: requiredMessage };
+  }
   // The input is read while rendering because Base UI publishes the validity it read from that
   // input before this render, and the input outlives it.
   const text =

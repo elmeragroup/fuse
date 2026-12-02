@@ -172,7 +172,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the user must check the box before the form submits. Inside a `Form` with its default settings, a required checkbox outside a `Field.Root` lets the submit through unchecked. Inside a `Field.Root` it blocks the submit, and it shows a message only with a `Field.Error` beside it. Label it as `/components/checkbox#usage` does. With a `LocaleProvider`, the message is Fuse's for an unchecked box in its locale, \"Check this box to continue.\" in `en-US` and \"Kryss av i denne boksen for å fortsette.\" in `nb-NO`. To word it, give the `Field.Root` a `validate` as `/components/field#required-message` does, where `validate` gets `false` while the box is unchecked.",
+          "description": "Whether the user must check the box before the form submits. Inside a `Form` with its default settings, a required checkbox outside a `Field.Root` lets the submit through unchecked. Inside a `Field.Root` it blocks the submit, and it shows a message only with a `Field.Error` beside it. Label it as `/components/checkbox#usage` does. With a `LocaleProvider`, the message is Fuse's for an unchecked box in its locale, \"Check this box to continue.\" in `en-US` and \"Kryss av i denne boksen for å fortsette.\" in `nb-NO`. To word it, pass `requiredMessage` to the `Field.Root`.",
           "required": false
         },
         {
@@ -322,7 +322,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The form field name every checked option submits its `value` under.",
+          "description": "The form field name every checked option submits its `value` under. On submit, Base UI checks the group's validity only when it has a `name`, so `requiredMessage` shows on submit only with one. On change or blur, a member's own validation can show it without a `name`. Mark at least one member `required` too, because only a required member reports a missing value.",
           "required": false
         },
         {
@@ -346,6 +346,15 @@
             "horizontal",
             "vertical"
           ]
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. An error `Form` holds under the field's `name` and `errorMessage` show in its place.",
+          "required": false
         },
         {
           "name": "value",
@@ -598,7 +607,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The form field name every checked option submits its `value` under.",
+          "description": "The form field name every checked option submits its `value` under. On submit, Base UI checks the group's validity only when it has a `name`, so `requiredMessage` shows on submit only with one. On change or blur, a member's own validation can show it without a `name`. Mark at least one member `required` too, because only a required member reports a missing value.",
           "required": false
         },
         {
@@ -622,6 +631,15 @@
             "horizontal",
             "vertical"
           ]
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. An error `Form` holds under the field's `name` and `errorMessage` show in its place.",
+          "required": false
         },
         {
           "name": "value",

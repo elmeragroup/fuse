@@ -24,6 +24,7 @@ import { fieldReads } from "../../styles/field-size";
 import { selfFocusRingClass } from "../../styles/utils";
 import { ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList } from "../combobox/combobox";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import {
   InputGroupAddon,
   InputGroupInput,
@@ -40,7 +41,7 @@ import type { PhoneNumberCountry } from "./phone-engine";
 import { CountryPickerScope, SubmittedValueControl } from "./phone-field-context";
 
 /** The props of {@link PhoneNumberField}. */
-export type PhoneNumberFieldProps = {
+export type PhoneNumberFieldProps = RequiredMessageProps & {
   /**
    * The number, for a controlled field. The field decodes it as a URI component when it arrives.
    * Leave it out for an uncontrolled field.
@@ -367,6 +368,7 @@ export function PhoneNumberField({
   label,
   description,
   errorMessage,
+  requiredMessage,
   placeholder,
   endContent,
   isInvalid = false,
@@ -510,6 +512,7 @@ export function PhoneNumberField({
       disabled={isDisabled}
       label={label}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
       <PhoneFieldGroup
         ref={inputGroupRef}
