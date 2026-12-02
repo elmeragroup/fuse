@@ -11,6 +11,9 @@ Use Base UI namespace parts and `render` composition through `useRender` and
 `mergeProps`. Keep primitive prop names and the existing labeled-composite API.
 Evaluate inherited `className` callbacks before merging classes.
 Write pure wrappers: defaults and `data-slot`, then `className`, then `{...props}`.
+A part keeps a defined `data-slot`. The preflight-free resets select `[data-slot]`, so a
+forwarded `undefined` can drop them. A renamed part keeps the resets but loses any style
+that selects its default name.
 Put state and wiring on the part, presentation on its `render` element. Spread
 optional props; write an attribute only when its value is always defined. Wrappers
 spread raw; a module that renders a Field or Labelable reader, Button or the Sheet

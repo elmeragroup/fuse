@@ -44,6 +44,12 @@ import "@elmeragroup/fuse/themes.css";
 import "./globals.css"; // the app's own stylesheet, after Fuse's
 ```
 
+In any build without preflight, Tailwind or standalone, these element rules reach a Fuse part through
+its `data-slot` attribute. On most parts, passing `data-slot={undefined}` removes the attribute and
+the part loses them, so leave the prop out when your own slot name is unset. A name of your own
+keeps the rules, but takes the part out of Fuse styles that select its default name. A nested
+`ButtonGroup.Root` with a name of its own, for example, no longer triggers its parent group's gap.
+
 <h3 id="tailwind-v4-build">Does the build compile Tailwind v4?</h3>
 
 A build compiles Tailwind v4 when it runs Tailwind's compiler over a stylesheet that imports
