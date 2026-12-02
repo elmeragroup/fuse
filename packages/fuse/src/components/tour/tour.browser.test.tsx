@@ -18,7 +18,7 @@ import { expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
-import { differsFromCanvas, middleOf } from "../../../test/screenshot-pixels";
+import { differsFromCanvas, finishPopupEntrance, middleOf } from "../../../test/screenshot-pixels";
 import {
   overlayBackdropOf,
   renderThemed as renderThemedTree,
@@ -1520,6 +1520,9 @@ describe("Tour progress dots in forced-colors mode", () => {
       renderWelcome();
       await userEvent.click(roleNamed("button", "Take the tour"));
       const popup = await dialogNamed("Welcome");
+      // The popup fades in from `opacity: 0`. While it is transparent, the screenshot reads Canvas
+      // at each dot's position.
+      await finishPopupEntrance(popup);
       const current = popup.querySelector("[data-current]");
       const dots = [...(current?.parentElement?.children ?? [])];
       const [first, second] = dots;
