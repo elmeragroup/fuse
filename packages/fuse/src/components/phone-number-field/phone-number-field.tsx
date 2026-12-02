@@ -148,7 +148,10 @@ export type PhoneNumberFieldProps = RequiredMessageProps & {
    * ignores codes outside the catalog, without a packaged flag or in the product exclusions, and
    * a list that leaves no country throws. A change that drops the selected country keeps the shown
    * number's international identity, except a controlled `raw` value, which names no country and
-   * is read again in the country that remains. The rows sort by name whatever the list's order.
+   * is read again in the country that remains. Without `countryCode`, while a paste or a picked
+   * country waits for the parent, a controlled `national` value that equals the field's last output
+   * is read again the same way when the same render also changes `outputFormat` and the carried
+   * number would submit other text. The rows sort by name whatever the list's order.
    */
   countries?: readonly Extract<CountryCode, FlagAssetCode>[];
   /**

@@ -833,3 +833,31 @@ describe("PhoneEditor proposal answers: a render with a configuration change tha
     expect(PhoneEditor.steeredNotice(settled)?.output ?? null).toBe(notice);
   });
 });
+
+// #1321. Unit under test: `PhoneEditor.reconcile` in a render that takes or releases `countryCode`
+// while it changes the output format and the catalog. It keeps the shown paste's number. Oracle:
+// the literal `+358401234567`, and the same props over two renders, `countryCode` and `metadata`
+// first, then `outputFormat`.
+describe("PhoneEditor proposal answers: a render that takes or releases countryCode keeps the shown paste's number", () => {
+  const held = {
+    countries: ["NO"],
+    outputFormat: "national",
+    autoDetectCountry: false,
+    value: "040 1234567",
+  } as const;
+  const changed = { outputFormat: "e164", metadata: maxMetadata } as const;
+
+  it.each<[string, PhoneEditorProps, PhoneEditorProps]>([
+    ["takes", held, { ...held, countryCode: "NO" }],
+    ["releases", { ...held, countryCode: "NO" }, held],
+  ])("when it %s countryCode, changes the format and replaces the metadata", (_name, before, after) => {
+    const pasted = PhoneEditor.paste(PhoneEditor.create(before), "+358401234567");
+    const direct = PhoneEditor.reconcile(pasted, { ...after, ...changed });
+    expect(shown(direct).output).toBe("+358401234567");
+    const split = PhoneEditor.reconcile(PhoneEditor.reconcile(pasted, { ...after, metadata: maxMetadata }), {
+      ...after,
+      ...changed,
+    });
+    expect(shown(direct)).toEqual(shown(split));
+  });
+});

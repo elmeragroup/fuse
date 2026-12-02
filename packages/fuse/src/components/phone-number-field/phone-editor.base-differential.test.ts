@@ -40,9 +40,6 @@ import { defaultMetadata } from "./phone-engine";
  * so the base comparison stops for the rest of the trace, and only the steering check runs. Every
  * other metadata change is compared in full. The property after this suite checks what the field
  * shows after the departure.
- *
- * Seeds 7, 19 and 22 fail, as they do on the code before #1256: a render that answers a proposal
- * and changes the output format departs from the base without `countryCode` (#1321).
  */
 describe("PhoneEditor without countryCode, against the base editor", () => {
   type Code = TraceCode;
@@ -472,9 +469,11 @@ describe("PhoneEditor without countryCode, against the base editor", () => {
     autoDetectCountry: false,
     metadata: "min",
   };
+  /** The Swedish props without a default country, as the shrunk #1321 traces start. */
+  const { defaultCountryCode: _sweden, ...noDefaultCountry } = swedish;
   /**
    * Traces that once passed with a metadata change exempted wrongly, so a regression there went
-   * unseen.
+   * unseen, and traces that departed from the base (#1321).
    */
   const examples: [Props, Step[]][] = [
     // A new value arrives, with new metadata or before it. It equals the output, but no proposal
@@ -509,6 +508,40 @@ describe("PhoneEditor without countryCode, against the base editor", () => {
       [
         { kind: "user", action: { kind: "paste", country: "NO", form: "plain" }, answer: "later" },
         { kind: "answer", answer: "echo", change: { metadata: "max" } },
+      ],
+    ],
+    // A render that shows a proposal, changes the output format and replaces the catalog reads the
+    // held value again when the carried proposal does not submit it (#1321). Seeds 7, 19 and 22,
+    // shrunk. A new value that equals the shown paste's output takes control with the min metadata.
+    [
+      { ...noDefaultCountry, countries: ["SE"], outputFormat: "national", metadata: "max" },
+      [
+        { kind: "user", action: { kind: "paste", country: "SE", form: "plain" }, answer: "echo" },
+        {
+          kind: "answer",
+          answer: "echo",
+          change: { value: "070-123 45 67", outputFormat: "e164", metadata: "min" },
+        },
+      ],
+    ],
+    // An echo of a Finnish paste in a Svalbard-only field, with a catalog that offers Finland.
+    [
+      { ...noDefaultCountry, countries: ["SJ"] },
+      [
+        { kind: "answer", answer: "echo", change: { value: "" } },
+        propsStep({ outputFormat: "national" }),
+        { kind: "user", action: { kind: "paste", country: "FI", form: "plain" }, answer: "later" },
+        { kind: "answer", answer: "echo", change: { countries: ["FI"], outputFormat: "e164" } },
+      ],
+    ],
+    // A held value that a waiting pick repeats, under new metadata and international output.
+    [
+      { ...noDefaultCountry, countries: ["FI"] },
+      [
+        propsStep({ value: "+44 (0)0 20 7946 0958", countries: ["SE", "SJ"], preserveOnCountryChange: true }),
+        { kind: "user", action: { kind: "pick", country: "SJ" }, answer: "echo" },
+        { kind: "user", action: { kind: "pick", country: "SE" }, answer: "echo" },
+        { kind: "answer", answer: "echo", change: { outputFormat: "international", metadata: "max" } },
       ],
     ],
   ];
