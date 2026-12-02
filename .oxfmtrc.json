@@ -51,6 +51,9 @@
     "packages/fuse/src/components/chart/layout/fixtures/**/*.json",
     "packages/fuse/etc/*.api.md",
     "packages/fuse-figma/captures/*.json",
+    // Oxfmt collapses short arrays that `figma:keys` writes one key per line, so formatting would
+    // bring back the whitespace diff.
+    "packages/fuse-figma/oracles/keys.json",
     "plop-templates/**",
     "**/next-env.d.ts",
     ".artifacts",
