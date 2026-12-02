@@ -3,105 +3,57 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 
-import type { ColorScheme, ColorSchemeOptions } from "@elmeragroup/fuse/theme";
-
+// The recipe imports `@elmeragroup/fuse/theme`. In this workspace that export is Fuse's TypeScript
+// source, which Node cannot load from the config, so the fixture imports the built file the
+// published package exports.
 import { colorSchemeScriptSource, documentAttributes } from "../../packages/fuse/dist/theme.js";
-import { applyHostRootAttributes } from "./src/host-html.ts";
-import { DOCUMENT_COLOR_SCHEME, DOCUMENT_DENSITY, DOCUMENT_THEME } from "./src/theme.ts";
+import {
+  DOCUMENT_COLOR_SCHEME,
+  DOCUMENT_DENSITY,
+  DOCUMENT_THEME as theme,
+  FORCED_DARK_COLOR_SCHEME,
+} from "./src/theme.ts";
 
-const fixtureRoot = path.dirname(fileURLToPath(import.meta.url));
-const MODULE_ENTRY_SCRIPT = /<script\b[^>]*\btype=(["'])module\1[^>]*>/i;
+// The plugin is the Vite recipe at /handbook/theming#vite, so first-paint.browser.test.ts covers the
+// code the docs teach, and test/vite-recipe.test.ts fails when the two copies differ. The fixture
+// also selects the density and color scheme options by HTML entry. forced-dark.html forces dark, and
+// comfortable.html stamps comfortable density.
 
-function isForcedDarkDocument(filename: string, urlPath: string): boolean {
-  return filename.includes("forced-dark") || urlPath.includes("forced-dark");
-}
+// One attribute of a start tag: its name, then an optional value, which may be quoted and hold ">".
+const ATTRIBUTE = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+const HTML_TAG = new RegExp(`<html((?:${ATTRIBUTE.source})*)\\s*>`, "i");
 
-function isComfortableDocument(filename: string, urlPath: string): boolean {
-  return filename.includes("comfortable") || urlPath.includes("comfortable");
-}
-
-function colorSchemeOptionsForDocument(filename: string, urlPath: string): ColorSchemeOptions {
-  const forcedColorScheme: ColorScheme | undefined = isForcedDarkDocument(filename, urlPath)
-    ? "dark"
-    : undefined;
+function fuseFirstPaint(): Plugin {
   return {
-    storageKey: DOCUMENT_COLOR_SCHEME.storageKey,
-    defaultColorScheme: DOCUMENT_COLOR_SCHEME.defaultColorScheme,
-    enableSystem: DOCUMENT_COLOR_SCHEME.enableSystem,
-    forcedColorScheme,
-  };
-}
-
-function stampHostRootAttributes(html: string, filename: string, urlPath: string): string {
-  const density = isComfortableDocument(filename, urlPath) ? "comfortable" : DOCUMENT_DENSITY;
-  return applyHostRootAttributes(html, documentAttributes({ theme: DOCUMENT_THEME, density }));
-}
-
-function hoistStylesheetsBefore(html: string, beforeIndex: number): string {
-  const pattern = /<link\b[^>]*\brel=(["'])stylesheet\1[^>]*>\s*/gi;
-  const late: string[] = [];
-  const ranges: Array<{ start: number; end: number }> = [];
-  let match = pattern.exec(html);
-  while (match) {
-    if (match.index >= beforeIndex) {
-      late.push(match[0].trim());
-      ranges.push({ start: match.index, end: match.index + match[0].length });
-    }
-    match = pattern.exec(html);
-  }
-  if (late.length === 0) {
-    return html;
-  }
-
-  let next = html;
-  for (let index = ranges.length - 1; index >= 0; index -= 1) {
-    const range = ranges[index];
-    if (range === undefined) {
-      continue;
-    }
-    next = `${next.slice(0, range.start)}${next.slice(range.end)}`;
-  }
-
-  return `${next.slice(0, beforeIndex)}${late.join("")}${next.slice(beforeIndex)}`;
-}
-
-function injectClassicBootstrap(html: string, source: string): string {
-  if (!/<link\b[^>]*\brel=(["'])stylesheet\1/i.test(html)) {
-    throw new Error("Vite HTML is missing the token stylesheet");
-  }
-  const match = MODULE_ENTRY_SCRIPT.exec(html);
-  if (match === null) {
-    throw new Error("Vite HTML is missing the module entry script");
-  }
-  // Token CSS must precede the parser-blocking IIFE so --background is defined
-  // before first paint; the IIFE itself must still precede the module entry.
-  const withBootstrap = `${html.slice(0, match.index)}<script>${source}</script>${html.slice(match.index)}`;
-  return hoistStylesheetsBefore(withBootstrap, match.index);
-}
-
-function injectHostFirstPaint(html: string, filename: string, urlPath: string): string {
-  const branded = stampHostRootAttributes(html, filename, urlPath);
-  const source = colorSchemeScriptSource(colorSchemeOptionsForDocument(filename, urlPath));
-  if (source === "") {
-    throw new Error("colorSchemeScriptSource returned an empty bootstrap");
-  }
-  return injectClassicBootstrap(branded, source);
-}
-
-function elmeraColorSchemeHtml(): Plugin {
-  return {
-    name: "elmera-color-scheme-html",
+    name: "fuse-first-paint",
     transformIndexHtml: {
-      order: "post",
+      order: "pre",
       handler(html, ctx) {
-        return injectHostFirstPaint(html, ctx.filename, ctx.path);
+        const density = ctx.filename.endsWith("comfortable.html") ? "comfortable" : DOCUMENT_DENSITY;
+        const colorScheme = ctx.filename.endsWith("forced-dark.html")
+          ? FORCED_DARK_COLOR_SCHEME
+          : DOCUMENT_COLOR_SCHEME;
+        const attributes = Object.entries(documentAttributes({ theme, density }));
+        const tag = HTML_TAG.exec(html);
+        const own = tag?.[1] ?? "";
+        const names = new Set(Array.from(own.matchAll(ATTRIBUTE), (match) => match[1]?.toLowerCase()));
+        if (tag === null || attributes.some(([name]) => names.has(name))) {
+          throw new Error("index.html needs an <html> tag without Fuse's attributes");
+        }
+        const stamped = attributes.map(([name, value]) => ` ${name}="${value}"`).join("");
+        return {
+          html: html.replace(tag[0], () => `<html${own}${stamped}>`),
+          tags: [{ tag: "script", children: colorSchemeScriptSource(colorScheme), injectTo: "head" }],
+        };
       },
     },
   };
 }
 
+const fixtureRoot = path.dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
-  plugins: [elmeraColorSchemeHtml()],
+  plugins: [fuseFirstPaint()],
   build: {
     rollupOptions: {
       input: {

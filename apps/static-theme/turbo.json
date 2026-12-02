@@ -2,12 +2,14 @@
   "extends": ["//"],
   "tasks": {
     // The suites import helpers from apps/docs/test, and docs is not a dependency, so those
-    // files must be listed for an edit to them to miss this package's cache.
+    // files must be listed for an edit to them to miss this package's cache. test/vite-recipe.test.ts
+    // reads the theming handbook page for the same reason.
     "test": {
       "dependsOn": ["build"],
       "env": ["STATIC_THEME_BASE_URL"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/src/app/(docs)/handbook/theming/page.mdx",
         "$TURBO_ROOT$/apps/docs/test/html.ts",
         "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
         "$TURBO_ROOT$/apps/docs/test/suite-browser.ts",
