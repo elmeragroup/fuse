@@ -25,6 +25,10 @@ catalog:
   "@internationalized/string": 3.2.10
   "@paper-design/shaders-react": 0.0.82
   "@phosphor-icons/react": 2.1.10
+  # The React Router 7 first-paint fixture, apps/first-paint-react-router. React Router 8 is out,
+  # but the theming handbook's recipe is the 7 framework-mode one. All past the minimum release age.
+  "@react-router/dev": 7.18.7
+  "@react-router/node": 7.18.7
   # The chart entry's API report. 7.59.4 is past the minimum release age, so it needs no exclude
   # entry. It pins TypeScript 5.9.3, which the packed chart type check also runs as the older
   # consumer compiler. 7.60 moves that to TypeScript 6.0.3 (#1249).
@@ -41,6 +45,10 @@ catalog:
   "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/typography": 0.5.20
   "@tanstack/react-table": 9.3.1
+  # The TanStack Start first-paint fixture, apps/first-paint-tanstack-start. react-start 1.170.0 pins
+  # this react-router exactly. Both past the minimum release age.
+  "@tanstack/react-router": 1.170.46
+  "@tanstack/react-start": 1.170.0
   "@tanstack/react-virtual": 3.14.28
   "@types/css-tree": 3.2.0
   "@types/node": 26.6.11
@@ -74,6 +82,9 @@ catalog:
   effect: 4.1.7
   eslint-plugin-turbo: 2.11.13
   fast-check: 4.11.0
+  # React Router's default server entry imports it, so apps/first-paint-react-router depends on it.
+  # Past the minimum release age.
+  isbot: 5.2.4
   # The docs generate-cache test reads turbo.json, which is JSONC, at the release the lockfile already holds.
   jsonc-parser: 3.3.1
   "libphonenumber-js": 1.13.17
@@ -116,6 +127,7 @@ catalog:
   "sugar-high": 2.7.0
   react: 19.3.1
   react-dom: 19.3.1
+  react-router: 7.18.7
   remark-frontmatter: 5.0.0
   remark-gfm: 4.0.1
   # The repo-policy check that the root engines.node range admits the pinned Node.
@@ -168,3 +180,10 @@ patchedDependencies:
   # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
   # says so.
   effect@4.1.7: patches/effect@4.1.7.patch
+
+overrides:
+  # @react-router/dev 7 loads react-router.config.ts through vite-node 3.2.4, whose range stops at
+  # Vite 7. The override runs it on the workspace's Vite 8, so apps/first-paint-react-router builds
+  # with one Vite rather than two. Drop it once @react-router/dev depends on a vite-node whose range
+  # admits Vite 8, or stops depending on vite-node.
+  "vite-node@3.2.4>vite": "catalog:"

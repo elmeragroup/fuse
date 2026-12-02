@@ -6,25 +6,37 @@
     // reads the theming handbook page for the same reason.
     "test": {
       "dependsOn": ["build"],
-      "env": ["STATIC_THEME_BASE_URL"],
+      "env": ["FIRST_PAINT_BASE_URL"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/docs/src/app/(docs)/handbook/theming/page.mdx",
+        "$TURBO_ROOT$/apps/docs/test/host-vitest-config.ts",
         "$TURBO_ROOT$/apps/docs/test/html.ts",
         "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
-        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts",
-        "$TURBO_ROOT$/apps/docs/test/tcp-port.ts"
+        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts"
+      ]
+    },
+    // The type-check reads the same helpers, so an edit to one must miss its cache too.
+    "type-check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/test/host-*.ts",
+        "$TURBO_ROOT$/apps/docs/test/html.ts",
+        "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
+        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts"
       ]
     },
     "test:browser": {
       "dependsOn": ["build"],
-      "env": ["STATIC_THEME_BASE_URL"],
+      "env": ["FIRST_PAINT_BASE_URL"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/test/host-first-paint.ts",
+        "$TURBO_ROOT$/apps/docs/test/host-server.ts",
+        "$TURBO_ROOT$/apps/docs/test/host-vitest-config.ts",
         "$TURBO_ROOT$/apps/docs/test/html.ts",
         "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
-        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts",
-        "$TURBO_ROOT$/apps/docs/test/tcp-port.ts"
+        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts"
       ]
     }
   }

@@ -42,13 +42,13 @@ Root scripts fan out through turbo unless noted.
 
 | Script                    | Does                                                                                                                  |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`              | Builds every package (`@elmeragroup/fuse` via tsdown, the Next apps, static-theme)                                    |
+| `pnpm build`              | Builds every package (`@elmeragroup/fuse` via tsdown, the Next apps, the Vite host apps)                              |
 | `pnpm dev`                | Runs the dev servers                                                                                                  |
 | `pnpm lint`               | Builds the Fuse dist and docs sources it reads, then the `oxlint` pass and `lint:effect`, the `@effect/tsgo` rules    |
 | `pnpm lint:fix`           | The `oxlint` pass with `--fix`, uncached                                                                              |
 | `pnpm format`             | `oxfmt` write; `pnpm format:check` is the CI form                                                                     |
 | `pnpm test`               | Unit tests (vitest) in every package                                                                                  |
-| `pnpm test:browser`       | Browser-mode suites in the local gate (Fuse's `browser`, `browser-engines` and `browser-clipboard`, static-theme)     |
+| `pnpm test:browser`       | Fuse's Vitest browser-mode projects and the host apps' Playwright first-paint suites, in the local gate               |
 | `pnpm test:e2e`           | End-to-end suites against a built docs app (`next start`) and the `pnpm shots` tool                                   |
 | `pnpm test:types`         | Type-level tests (`*.test-d.tsx`)                                                                                     |
 | `pnpm test:repo-policy`   | Root-only vitest project in [`test/`](test): the merge task graph and the component generator                         |
@@ -86,6 +86,7 @@ Package-scoped scripts worth knowing:
 | `packages/fuse`                | `@elmeragroup/fuse`                 | The one published package: components, `/theme`, `/icons`, `/illustrations`, CSS entries |
 | `apps/docs`                    | `docs`                              | Next docs site, generated API reference, demo corpus, llms.txt                           |
 | `apps/static-theme`            | `static-theme`                      | Vite host proving standalone-CSS mode and first-paint theme attributes                   |
+| `apps/first-paint-*`           | `first-paint-*`                     | Hosts running the theming handbook's Next Pages, React Router and TanStack Start recipes |
 | `packages/fuse-figma`          | `@elmeragroup/fuse-figma`           | Private CLI that syncs the design tokens into a Figma file's variables                   |
 | `packages/color`               | `@elmeragroup/color`                | Private color parsing, conversion, mixing and WCAG contrast, shared by every workspace   |
 | `packages/docs-catalog`        | `@elmeragroup/docs-catalog`         | Private schema of the docs catalog that the docs generation pass writes                  |

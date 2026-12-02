@@ -1,200 +1,60 @@
-import type { BrowserContext, ConsoleMessage, Page, Route } from "playwright";
 import { describe, expect, it } from "vitest";
 
-import { launchSuiteBrowser } from "../../docs/test/suite-browser";
-import { DOCUMENT_COLOR_SCHEME } from "../src/theme";
 import {
-  DOCUMENT_BRAND,
-  EXPECTED_BOOTSTRAP_MANIFEST,
-  EXPECTED_FORCED_DARK_MANIFEST,
-  canvasScheme,
-} from "./html";
-import type { ColorSchemeBootstrapManifest } from "./html";
-import { staticThemeBaseUrl } from "./server";
-
-type FirstPaintProbe = {
-  identity: string | null;
-  brand: string | null;
-  segment: string | null;
-  density: string | null;
-  dataTheme: string | null;
-  manifest: ColorSchemeBootstrapManifest | undefined;
-  background: string;
-  colorScheme: string;
-  computedColorScheme: string;
-  brandToken: string;
-  brandElma: string;
-  bootstrapScriptCount: number;
-  reactMounted: boolean;
-};
-
-type FirstPaintCase = {
-  name: string;
-  stored: string | null;
-  colorScheme: "light" | "dark";
-  expectedTheme: "light" | "dark";
-};
-
-const firstPaintCases: FirstPaintCase[] = [
-  { name: "stored light", stored: "light", colorScheme: "dark", expectedTheme: "light" },
-  { name: "stored dark", stored: "dark", colorScheme: "light", expectedTheme: "dark" },
-  { name: "missing storage, system light", stored: null, colorScheme: "light", expectedTheme: "light" },
-  { name: "missing storage, system dark", stored: null, colorScheme: "dark", expectedTheme: "dark" },
-];
+  FIRST_PAINT_CASES,
+  abortScriptRequests,
+  collectThemeWarnings,
+  expectDelayedMountKeepsBootstrap,
+  expectDocumentDensity,
+  expectFirstPaintWithoutReact,
+  expectServedDocument,
+  expectFixedDocumentBrand,
+  expectTokenCanvas,
+  holdScriptRequests,
+  isThemeWarning,
+  probeFirstPaint,
+  seedStorage,
+  waitForBootstrap,
+} from "../../docs/test/host-first-paint";
+import type { HostPage, OpenContext } from "../../docs/test/host-first-paint";
+import { hostBaseUrl } from "../../docs/test/host-server";
+import { launchSuiteBrowser } from "../../docs/test/suite-browser";
+import { EXPECTED_BOOTSTRAP_MANIFEST, EXPECTED_FORCED_DARK_MANIFEST } from "./html";
 
 const browser = launchSuiteBrowser();
+const openContext: OpenContext = async (options) => await browser().newContext(options);
 
-function isJavaScriptAsset(route: Route): boolean {
-  try {
-    const url = new URL(route.request().url());
-    return url.pathname.endsWith(".js");
-  } catch {
-    return false;
-  }
-}
-
-async function abortModuleScripts(route: Route): Promise<void> {
-  if (isJavaScriptAsset(route)) {
-    await route.abort();
-    return;
-  }
-  await route.continue();
-}
-
-async function waitForBootstrap(page: Page): Promise<void> {
-  await page.waitForFunction(() => globalThis.__ELMERA_COLOR_SCHEME_BOOTSTRAP__ !== undefined);
-  await waitForTokenCanvas(page);
-}
-
-async function seedStorage(context: BrowserContext, value: string | null): Promise<void> {
-  await context.addInitScript(
-    ({ key, stored }) => {
-      if (stored === null) {
-        window.localStorage.removeItem(key);
-      } else {
-        window.localStorage.setItem(key, stored);
-      }
-    },
-    { key: DOCUMENT_COLOR_SCHEME.storageKey, stored: value }
-  );
-}
-
-async function probeFirstPaint(page: Page): Promise<FirstPaintProbe> {
-  return await page.evaluate(() => {
-    const root = document.documentElement;
-    const manifest = globalThis.__ELMERA_COLOR_SCHEME_BOOTSTRAP__;
-    const styles = getComputedStyle(root);
-    return {
-      identity: root.getAttribute("data-theme-identity"),
-      brand: root.getAttribute("data-theme-brand"),
-      segment: root.getAttribute("data-theme-segment"),
-      density: root.getAttribute("data-density"),
-      dataTheme: root.getAttribute("data-theme"),
-      manifest:
-        manifest === undefined
-          ? undefined
-          : {
-              storageKey: manifest.storageKey,
-              defaultColorScheme: manifest.defaultColorScheme,
-              enableSystem: manifest.enableSystem,
-              forcedColorScheme: manifest.forcedColorScheme,
-            },
-      background: styles.backgroundColor,
-      colorScheme: root.style.colorScheme,
-      computedColorScheme: styles.colorScheme,
-      brandToken: styles.getPropertyValue("--brand").trim(),
-      brandElma: styles.getPropertyValue("--brand-elma").trim(),
-      bootstrapScriptCount: [...document.querySelectorAll("script")].filter((script) =>
-        script.textContent.includes("__ELMERA_COLOR_SCHEME_BOOTSTRAP__")
-      ).length,
-      reactMounted: document.querySelector("main") !== null,
-    };
-  });
-}
-
-async function waitForTokenCanvas(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const styles = getComputedStyle(document.documentElement);
-    return (
-      styles.getPropertyValue("--background").trim() !== "" &&
-      styles.getPropertyValue("--brand-elma").trim() !== ""
-    );
-  });
-}
-
-function expectFixedDocumentBrand(probe: Pick<FirstPaintProbe, "identity" | "brand" | "segment">): void {
-  expect(probe.identity).toBe(DOCUMENT_BRAND.identity);
-  expect(probe.brand).toBe(DOCUMENT_BRAND.brand);
-  expect(probe.segment).toBe(DOCUMENT_BRAND.segment);
-}
-
-function expectDocumentDensity(
-  probe: Pick<FirstPaintProbe, "density">,
-  density: "dense" | "comfortable"
-): void {
-  expect(probe.density).toBe(density);
-}
-
-function expectTokenCanvas(probe: FirstPaintProbe): void {
-  const scheme = probe.dataTheme === "dark" ? "dark" : "light";
-  expect(canvasScheme(probe.background), `canvas ${JSON.stringify(probe.background)}`).toBe(scheme);
-  expect(probe.colorScheme).toBe("");
-  expect(probe.computedColorScheme).toBe(scheme);
-  expect(probe.brandElma.length).toBeGreaterThan(0);
-  expect(probe.brandToken).toBe(probe.brandElma);
-}
-
-function isThemeWarning(text: string): boolean {
-  return /hydrat|mismatch|bootstrap|data-theme|color-scheme/i.test(text);
-}
-
-function collectThemeWarnings(page: Page): string[] {
-  const warnings: string[] = [];
-  const onConsole = (message: ConsoleMessage) => {
-    const text = message.text();
-    if (message.type() === "warning" || message.type() === "error" || isThemeWarning(text)) {
-      warnings.push(text);
-    }
+// The app renders `main` on the client only, so its presence means React ran.
+function hostPage(pathname: string, manifest: HostPage["manifest"] = EXPECTED_BOOTSTRAP_MANIFEST): HostPage {
+  return {
+    url: `${hostBaseUrl()}${pathname}`,
+    manifest,
+    mountedSelector: "main",
+    keptBootstrapScripts: 1,
   };
-  page.on("console", onConsole);
-  page.on("pageerror", (error) => {
-    warnings.push(error.message);
-  });
-  return warnings;
 }
 
 describe("static theme first paint with React blocked", () => {
-  it.each(firstPaintCases)(
+  it("serves the bootstrap before paint and the module entry, and a render-blocking canvas stylesheet", async () => {
+    await expectServedDocument(openContext, hostPage("/"));
+  });
+
+  it.each(FIRST_PAINT_CASES)(
     "$name sets brand, marker, manifest, and the matching canvas before the module bundle",
-    async ({ stored, colorScheme, expectedTheme }) => {
-      const context = await browser().newContext({ colorScheme });
-      await seedStorage(context, stored);
-      const page = await context.newPage();
-      await page.route("**/*", abortModuleScripts);
-      await page.goto(`${staticThemeBaseUrl()}/`, { waitUntil: "commit" });
-      await waitForBootstrap(page);
-
-      const probe = await probeFirstPaint(page);
-      expectFixedDocumentBrand(probe);
-      expectDocumentDensity(probe, "dense");
-      expect(probe.dataTheme).toBe(expectedTheme);
-      expect(probe.manifest).toEqual(EXPECTED_BOOTSTRAP_MANIFEST);
-      expectTokenCanvas(probe);
-      expect(probe.bootstrapScriptCount).toBe(1);
-      expect(probe.reactMounted).toBe(false);
-
-      await context.close();
+    async (firstPaintCase) => {
+      await expectFirstPaintWithoutReact(openContext, hostPage("/"), "dense", firstPaintCase);
     }
   );
 
   it("stamps comfortable density on the isolated preview before React", async () => {
+    const page = hostPage("/comfortable.html");
     const context = await browser().newContext({ colorScheme: "light" });
-    const page = await context.newPage();
-    await page.route("**/*", abortModuleScripts);
-    await page.goto(`${staticThemeBaseUrl()}/comfortable.html`, { waitUntil: "commit" });
-    await waitForBootstrap(page);
+    const tab = await context.newPage();
+    await tab.route("**/*", abortScriptRequests);
+    await tab.goto(page.url, { waitUntil: "commit" });
+    await waitForBootstrap(tab);
 
-    const probe = await probeFirstPaint(page);
+    const probe = await probeFirstPaint(tab, page.mountedSelector);
     expectFixedDocumentBrand(probe);
     expectDocumentDensity(probe, "comfortable");
     expect(probe.reactMounted).toBe(false);
@@ -205,89 +65,31 @@ describe("static theme first paint with React blocked", () => {
 
 describe("static theme delayed React mount", () => {
   it("preserves the bootstrap values then exercises the provider runtime", async () => {
-    let releaseModules: (() => void) | undefined;
-    const modulesReady = new Promise<void>((resolve) => {
-      releaseModules = resolve;
-    });
-
-    const context = await browser().newContext({ colorScheme: "dark" });
-    await seedStorage(context, "light");
-    const page = await context.newPage();
-    const warnings = collectThemeWarnings(page);
-    await page.route("**/*", async (route) => {
-      if (isJavaScriptAsset(route)) {
-        await modulesReady;
-      }
-      await route.continue();
-    });
-
-    await page.goto(`${staticThemeBaseUrl()}/`, { waitUntil: "commit" });
-    await waitForBootstrap(page);
-
-    const beforeReact = await probeFirstPaint(page);
-    expectFixedDocumentBrand(beforeReact);
-    expectDocumentDensity(beforeReact, "dense");
-    expect(beforeReact.dataTheme).toBe("light");
-    expect(beforeReact.manifest).toEqual(EXPECTED_BOOTSTRAP_MANIFEST);
-    expectTokenCanvas(beforeReact);
-    expect(beforeReact.reactMounted).toBe(false);
-    expect(beforeReact.bootstrapScriptCount).toBe(1);
-
-    releaseModules?.();
-    await page.getByRole("heading", { name: "Static theme fixture" }).waitFor();
-
-    const afterMount = await probeFirstPaint(page);
-    expectFixedDocumentBrand(afterMount);
-    expectDocumentDensity(afterMount, "dense");
-    expect(afterMount.dataTheme).toBe("light");
-    expect(afterMount.manifest).toEqual(EXPECTED_BOOTSTRAP_MANIFEST);
-    expectTokenCanvas(afterMount);
-    expect(afterMount.reactMounted).toBe(true);
-    expect(afterMount.bootstrapScriptCount).toBe(1);
-    expect(warnings.filter((text) => isThemeWarning(text))).toEqual([]);
-
-    await page.getByRole("button", { name: "Use dark color scheme" }).click();
-    const afterToggle = await probeFirstPaint(page);
-    expectFixedDocumentBrand(afterToggle);
-    expectDocumentDensity(afterToggle, "dense");
-    expect(afterToggle.dataTheme).toBe("dark");
-    expectTokenCanvas(afterToggle);
-    expect(afterToggle.bootstrapScriptCount).toBe(1);
-    await page.getByText("Color scheme preference dark").waitFor();
-    await page.getByText("Resolved color scheme dark").waitFor();
-
-    await context.close();
+    await expectDelayedMountKeepsBootstrap(openContext, hostPage("/"));
   });
 
   it("keeps a matching forced-dark configuration after delayed mount", async () => {
-    let releaseModules: (() => void) | undefined;
-    const modulesReady = new Promise<void>((resolve) => {
-      releaseModules = resolve;
-    });
-
+    const page = hostPage("/forced-dark.html", EXPECTED_FORCED_DARK_MANIFEST);
     const context = await browser().newContext({ colorScheme: "light" });
-    await seedStorage(context, "light");
-    const page = await context.newPage();
-    const warnings = collectThemeWarnings(page);
-    await page.route("**/*", async (route) => {
-      if (isJavaScriptAsset(route)) {
-        await modulesReady;
-      }
-      await route.continue();
-    });
+    await seedStorage(context, page.manifest.storageKey, "light");
+    const tab = await context.newPage();
+    const warnings = collectThemeWarnings(tab);
+    const scripts = holdScriptRequests();
+    await tab.route("**/*", scripts.handler);
 
-    await page.goto(`${staticThemeBaseUrl()}/forced-dark.html`, { waitUntil: "commit" });
-    await waitForBootstrap(page);
+    await tab.goto(page.url, { waitUntil: "commit" });
+    await scripts.held;
+    await waitForBootstrap(tab);
 
-    const beforeReact = await probeFirstPaint(page);
+    const beforeReact = await probeFirstPaint(tab, page.mountedSelector);
     expect(beforeReact.dataTheme).toBe("dark");
     expect(beforeReact.manifest).toEqual(EXPECTED_FORCED_DARK_MANIFEST);
     expect(beforeReact.reactMounted).toBe(false);
 
-    releaseModules?.();
-    await page.getByRole("heading", { name: "Static theme fixture" }).waitFor();
+    scripts.release();
+    await tab.getByRole("heading", { name: "Static theme fixture" }).waitFor();
 
-    const afterMount = await probeFirstPaint(page);
+    const afterMount = await probeFirstPaint(tab, page.mountedSelector);
     expectFixedDocumentBrand(afterMount);
     expectDocumentDensity(afterMount, "dense");
     expect(afterMount.dataTheme).toBe("dark");

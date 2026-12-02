@@ -1,11 +1,7 @@
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 
-/**
- * Asks the OS for a free loopback TCP port, shared by the docs and static-theme test
- * servers. Docs-agnostic on purpose, like `suite-browser.ts`: the static-theme server
- * borrows it without loading the docs server module.
- */
+/** Asks the OS for a free loopback TCP port for the docs test server. */
 export async function reservePort(): Promise<number> {
   const server = createServer();
   return await new Promise<number>((resolve, reject) => {

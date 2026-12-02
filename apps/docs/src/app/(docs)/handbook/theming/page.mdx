@@ -373,10 +373,13 @@ A route that must first-paint in a forced scheme needs a document adapter that k
 generating HTML and passes forcedColorScheme to both bootstrap and provider. A descendant
 ForceColorScheme changes the document only at runtime.
 
-Next App Router and Vite have production first-paint fixtures in apps/docs and apps/static-theme,
-including delayed or blocked React execution. Next Pages, TanStack Start and React Router below are
-written recipes without fixture verification. These first-paint proofs are separate from packed-package
-release fixtures.
+Each recipe below has a production first-paint fixture whose suite reads the document before React
+runs: Next App Router in apps/docs, Next Pages in apps/first-paint-next-pages, TanStack Start in
+apps/first-paint-tanstack-start, React Router in apps/first-paint-react-router and Vite in
+apps/static-theme. All but the App Router suite also hold React back, then let it mount and check that
+it keeps the bootstrap's values. The Next Pages, TanStack Start and React Router fixtures run the
+recipe code as printed here. These first-paint proofs are separate from packed-package release
+fixtures.
 
 <h2 id="next-app-router">Next App Router</h2>
 
@@ -389,13 +392,16 @@ both.
 
 The document owns html attributes and the classic script; the app owns the provider. Share theme and
 color-scheme options through an app-owned module. Put the script in Head or before Main. A route force
-must be known to the document and the app provider.
+must be known to the document and the app provider. Next Pages takes global CSS only in `_app`, so
+the app imports the stylesheet that holds the canvas rule above.
 
 {/* prettier-ignore */}
 ```tsx
 // pages/_document.tsx
 import { Head, Html, Main, NextScript } from "next/document";
+
 import { ColorSchemeScript, documentAttributes } from "@elmeragroup/fuse/theme";
+
 import { colorScheme, density, theme } from "../lib/theme";
 
 export default function Document() {
@@ -418,8 +424,11 @@ export default function Document() {
 
 // pages/_app.tsx
 import type { AppProps } from "next/app";
+
 import { LocaleProvider, ThemeProvider } from "@elmeragroup/fuse/theme";
+
 import { colorScheme, theme } from "../lib/theme";
+import "../styles/canvas.css";
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -440,18 +449,36 @@ export default function App({ Component, pageProps }: AppProps) {
 <h2 id="tanstack-start">TanStack Start</h2>
 
 The root document owns attributes. Call colorSchemeScriptSource at document-render time and place
-ScriptOnce before children and module scripts. A route-specific force goes into both that call and
+ScriptOnce first in head, before HeadContent, children and module scripts. HeadContent renders the
+routes' head tags, such as stylesheet links, and Scripts renders the client entry. Without Scripts the
+page never hydrates. The root route registers the canvas stylesheet in `head`, so HeadContent renders
+it as a stylesheet link that holds the first paint, and takes RootDocument as its shell with
+`shellComponent: RootDocument`. A route-specific force goes into both colorSchemeScriptSource and
 ThemeProvider.
 
 {/* prettier-ignore */}
 ```tsx
-import { ScriptOnce } from "@tanstack/react-router";
+// src/routes/__root.tsx
+import { createRootRoute } from "@tanstack/react-router";
+
+import canvas from "../canvas.css?url";
+import { RootDocument } from "../root-document";
+
+export const Route = createRootRoute({
+  head: () => ({ links: [{ rel: "stylesheet", href: canvas }] }),
+  shellComponent: RootDocument,
+});
+
+// src/root-document.tsx
+import { HeadContent, ScriptOnce, Scripts } from "@tanstack/react-router";
+
 import {
   colorSchemeScriptSource,
   documentAttributes,
   LocaleProvider,
   ThemeProvider,
 } from "@elmeragroup/fuse/theme";
+
 import { colorScheme, density, theme } from "./theme";
 
 export function RootDocument({ children }: { children: React.ReactNode }) {
@@ -459,11 +486,13 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang="nb" {...documentAttributes({ theme, density })} suppressHydrationWarning>
       <head>
         <ScriptOnce>{colorSchemeScriptSource(colorScheme)}</ScriptOnce>
+        <HeadContent />
       </head>
       <body>
         <ThemeProvider theme={theme} {...colorScheme} injectColorSchemeScript={false}>
           <LocaleProvider locale="nb-NO">{children}</LocaleProvider>
         </ThemeProvider>
+        <Scripts />
       </body>
     </html>
   );
@@ -473,19 +502,28 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
 <h2 id="react-router">React Router 7 framework mode</h2>
 
 The root Layout owns attributes and emits ColorSchemeScript in head before Meta or Links content that
-depends on the marker. A route force must reach both the head script and provider while rendering the
-document.
+depends on the marker. The root route's `links` export registers the canvas stylesheet, which Links
+renders in head as a stylesheet link that holds the first paint. A route force must reach both the head
+script and provider while rendering the document.
 
 {/* prettier-ignore */}
 ```tsx
-import { Links, Meta, Scripts, ScrollRestoration } from "react-router";
+// app/root.tsx
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+
 import {
   ColorSchemeScript,
   documentAttributes,
   LocaleProvider,
   ThemeProvider,
 } from "@elmeragroup/fuse/theme";
+
+import canvas from "./canvas.css?url";
 import { colorScheme, density, theme } from "./theme";
+
+export function links() {
+  return [{ rel: "stylesheet", href: canvas }];
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -513,6 +551,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
+}
+
+export default function App() {
+  return <Outlet />;
 }
 ```
 
