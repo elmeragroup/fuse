@@ -10,6 +10,7 @@ import {
   catalogReplaced,
   configure,
   isSameNumber,
+  keptDraft,
   moveInto,
   offeredCountry,
   pinReads,
@@ -517,7 +518,9 @@ function pickedCountry(
  * before. Under a controlled country the props alone decide where that number goes: the country
  * the value names, else the controlled one. When it moves there, or a replaced catalog reads it
  * again, deciding that first reads the number once, there, rather than carrying it into the
- * configuration and reading it again; no snapshot is built only to be replaced.
+ * configuration and reading it again; no snapshot is built only to be replaced. A national
+ * draft that stays in its country under a replaced catalog keeps its digits as entered when they
+ * still submit the controlled value.
  */
 function placeNumber(
   stored: EditorRecord,
@@ -541,6 +544,10 @@ function placeNumber(
       !catalogReplaced(stored.configuration, configuration, before.country))
   ) {
     return carry(stored.configuration, configuration, before, value);
+  }
+  if (value !== undefined) {
+    const draft = keptDraft(stored.configuration, configuration, before, target, value);
+    if (draft !== null) return draft;
   }
   if (named !== null) return receiveValue(named.value, named.country, configuration);
   if (value !== undefined) return realign(next, before, target);

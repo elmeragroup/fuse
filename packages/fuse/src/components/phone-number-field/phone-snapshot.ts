@@ -267,6 +267,8 @@ function reformat(
     // again reuses the parse it already made of them.
     return snapshot({ digits: previous.digits, country, parsedNational: previous.parsedNational }, to);
   }
+  const typed = retypedDraft(previous, country, from, to);
+  if (typed !== null) return typed;
   // Catalog replacement keeps the existing number's international identity. An
   // unsupported prefix remains visible instead of being reinterpreted in the new country.
   return receiveValue(entryForm(previous), country, to);
@@ -276,7 +278,9 @@ function reformat(
  * `previous`, the number the field showed or the proposal the props accept, carried into a new
  * configuration: a formatting-only change re-derives values from the existing digits; a
  * catalog replacement, of the metadata or of the picker countries, preserves the number's
- * international identity.
+ * international identity. It keeps a national draft's digits as entered when the new
+ * configuration still offers the draft's country and the digits still name the same number, or no
+ * number yet; see {@link retypedDraft}.
  */
 export function carry(
   from: Configuration,
@@ -322,9 +326,11 @@ export function carryValue(
 /**
  * `previous`, an uncontrolled number shown before new props, read once in `country`, the country
  * a controlled code requires, under the new configuration: its international entry as it stands
- * there, which keeps its identity. A catalog replacement reads it there as {@link carry} would,
- * with detection confirming `country` only, so it is never read first in a country it then
- * leaves.
+ * there, which keeps its identity. After a catalog replacement it keeps a national draft's digits
+ * by the rule {@link carry} follows; see {@link retypedDraft}. `country` takes precedence over the
+ * draft's own country, and a draft moved to another country reads by its international form.
+ * Otherwise detection may confirm `country` only, so the number is never read first in a country
+ * it then leaves.
  */
 export function moveInto(
   from: Configuration,
@@ -334,10 +340,89 @@ export function moveInto(
 ): Snapshot {
   const input = entryForm(previous);
   if (!catalogReplaced(from, to, previous.country)) return readValueIn(input, country, to);
+  const typed = retypedDraft(previous, country, from, to);
+  if (typed !== null) return typed;
   // Detection reads the input in `country` only when its prefix names `country` itself.
   return to.autoDetectCountry && prefixCountry(input, to) === country.code
     ? receiveValue(input, country, to)
     : readValueIn(input, country, to);
+}
+
+/**
+ * A controlled national draft kept under a replaced catalog, or `null`. It keeps the digits as
+ * entered by the rule {@link carry} follows, see {@link retypedDraft}, when they submit exactly
+ * `value`, the parent's value. Otherwise the caller reads `value` again.
+ *
+ * @param from - The configuration `previous` was read in.
+ * @param to - The new configuration.
+ * @param previous - The number shown under `from`.
+ * @param country - The country the props require, a row of `to`.
+ * @param value - The controlled value.
+ * @returns The draft's digits read in `country` under `to`, or `null`.
+ */
+export function keptDraft(
+  from: Configuration,
+  to: Configuration,
+  previous: Snapshot,
+  country: PhoneNumberCountry,
+  value: string
+): Snapshot | null {
+  const typed = retypedDraft(previous, country, from, to);
+  return typed?.values.outputValue === value ? typed : null;
+}
+
+/**
+ * Whether `kept`, `previous` carried into `to` without a controlled value, keeps a national draft's
+ * digits as entered under a replaced catalog, by the rule {@link retypedDraft} follows. A
+ * controlled value the field held then decides whether the draft stays; see {@link carryValue}.
+ *
+ * @param from - The configuration `previous` was read in.
+ * @param to - The new configuration.
+ * @param previous - The number carried.
+ * @param kept - `carry(from, to, previous, undefined)`.
+ * @returns Whether `kept` is the draft read again with its digits as entered.
+ */
+export function keptAsEntered(
+  from: Configuration,
+  to: Configuration,
+  previous: Snapshot,
+  kept: Snapshot
+): boolean {
+  return (
+    kept.digits === previous.digits &&
+    catalogReplaced(from, to, previous.country) &&
+    retypedDraft(previous, kept.country, from, to) !== null
+  );
+}
+
+/**
+ * A national draft read again under a replaced catalog, or `null`. The field reads the original
+ * digits again in the same country. The draft keeps its digits as entered when it stays in its
+ * country and the digits still name the same number, or no number yet, such as `0`. Read by its
+ * international form, the draft would lose its trunk prefix from the output, and a lone `0` has no
+ * international form. A draft the parser read as an international number with no `+` keeps its
+ * international form: one dialed with an exit code, such as `011 52…` from the US, even before a
+ * whole calling code follows, and one that starts with its calling code, such as `46701234567`.
+ *
+ * @param previous - The number shown under `from`.
+ * @param country - The country it stays in, a row of `to`.
+ * @param from - The configuration `previous` was read in.
+ * @param to - The new configuration.
+ * @returns The draft's digits read in `country` under `to`, or `null`.
+ */
+function retypedDraft(
+  previous: Snapshot,
+  country: PhoneNumberCountry,
+  from: Configuration,
+  to: Configuration
+): Snapshot | null {
+  const { digits, parsedNational, values } = previous;
+  if (digits === "" || digits.startsWith("+") || parsedNational === true) return null;
+  if (previous.country.code !== country.code) return null;
+  // The parse the previous values came from, which the parser keeps.
+  if (from.parser.parse(entryRead(previous, from)).international) return null;
+  const typed = snapshot({ digits, country }, to);
+  return values.number === undefined || typed.values.number === values.number ? typed : null;
 }
 
 /** The read {@link snapshot} parses for `entry`. */

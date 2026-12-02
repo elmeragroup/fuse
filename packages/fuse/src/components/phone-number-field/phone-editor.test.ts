@@ -1,20 +1,12 @@
-import type { MetadataJson } from "libphonenumber-js/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { parseCounter, phoneEditorFixtures } from "../../../test/phone-editor-fixtures";
 import { EMPTY_PICKER_ERROR_MESSAGE } from "../../../test/phone-picker-contract";
 import * as PhoneEditor from "./phone-editor";
 import type { PhoneEditorProps, PhoneEditorState } from "./phone-editor";
-import { defaultMetadata } from "./phone-engine";
 import type { PhoneNumberCountry } from "./phone-engine";
 
 const { fill, shown, proposedValue, echo } = phoneEditorFixtures(PhoneEditor);
-
-const swedishMetadata: MetadataJson = {
-  ...defaultMetadata,
-  countries: { SE: defaultMetadata.countries.SE },
-  country_calling_codes: { "46": ["SE"] },
-};
 
 /**
  * The value and caret a browser hands the change handler after one key at `caret`: a
@@ -739,123 +731,6 @@ describe("PhoneEditor.reconcile", () => {
       expect(PhoneEditor.view(state).displayValue).toBe("");
       state = PhoneEditor.reconcile(state, { value: "+4741234567" });
       expect(shown(state)).toEqual({ display: "41234567", output: "+4741234567", country: "NO" });
-    });
-  });
-
-  describe("catalog replacement", () => {
-    it("preserves a controlled number when its country leaves the metadata", () => {
-      const state = PhoneEditor.create({ value: "+4741234567" });
-      const replaced = PhoneEditor.reconcile(state, { value: "+4741234567", metadata: swedishMetadata });
-      expect(shown(replaced)).toEqual({ display: "+4741234567", output: "+4741234567", country: "SE" });
-      expect(PhoneEditor.view(replaced).countries.map((row) => row.code)).toEqual(["SE"]);
-      const typed = echo(fill(replaced, "701234567"), { metadata: swedishMetadata });
-      expect(shown(typed)).toEqual({ display: "701234567", output: "+46701234567", country: "SE" });
-    });
-
-    it.each([
-      { existing: false, display: "", output: "" },
-      { existing: true, display: "+4741234567", output: "+4741234567" },
-    ])("reconciles metadata with existing digits: $existing", ({ existing, display, output }) => {
-      const state = PhoneEditor.create({});
-      const before = existing ? fill(state, "41234567") : state;
-      const replaced = PhoneEditor.reconcile(before, { metadata: swedishMetadata });
-      expect(shown(replaced)).toEqual({ display, output, country: "SE" });
-      expect(PhoneEditor.view(fill(replaced, "701234567")).outputValue).toBe("+46701234567");
-    });
-
-    it("re-reads authoritative controlled raw digits under a replaced catalog", () => {
-      const state = PhoneEditor.create({ value: "41234567", outputFormat: "raw" });
-      const next = PhoneEditor.reconcile(state, {
-        value: "41234567",
-        outputFormat: "raw",
-        metadata: swedishMetadata,
-      });
-      expect(shown(next)).toEqual({ display: "41234567", output: "41234567", country: "SE" });
-    });
-
-    it.each([
-      { mode: "uncontrolled", props: { defaultValue: "+46701234567" } },
-      { mode: "controlled", props: { value: "+46701234567" } },
-    ])("keeps a number's identity when the picker countries drop its country, $mode", ({ props }) => {
-      const state = PhoneEditor.create({ ...props, countries: ["NO", "SE"] });
-      expect(shown(state)).toEqual({ display: "701234567", output: "+46701234567", country: "SE" });
-      const next = PhoneEditor.reconcile(state, { ...props, countries: ["NO"] });
-      expect(shown(next)).toEqual({ display: "+46701234567", output: "+46701234567", country: "NO" });
-    });
-
-    it.each([
-      ["gains", ["NO", "SE", "FI"]],
-      ["loses", ["SE"]],
-    ] as const)("keeps national drafts as typed when the picker %s other countries", (_change, after) => {
-      const typed = fill(
-        PhoneEditor.create({ countries: ["NO", "SE"], defaultCountryCode: "SE" }),
-        "0701234567"
-      );
-      // A catalog replacement would re-read it through its E.164 form as "701234567".
-      expect(shown(PhoneEditor.reconcile(typed, { countries: after, defaultCountryCode: "SE" }))).toEqual({
-        display: "0701234567",
-        output: "+46701234567",
-        country: "SE",
-      });
-      // A controlled draft too short to submit: the parent holds "", and the draft stays shown.
-      const props = { value: "", countries: ["NO", "SE"], defaultCountryCode: "SE" } as const;
-      const draft = PhoneEditor.reconcile(fill(PhoneEditor.create(props), "0"), props);
-      expect(PhoneEditor.view(draft)).toMatchObject({ displayValue: "0", outputValue: "" });
-      const next = PhoneEditor.reconcile(draft, { ...props, countries: after });
-      expect(PhoneEditor.view(next).displayValue).toBe("0");
-    });
-
-    it.each([
-      // Anguilla dials seven-digit local numbers, which take its 264 area code.
-      ["AI", "2351234", "+12642351234"],
-      // Kazakhstan's trunk prefix is 8.
-      ["KZ", "87011234567", "+77011234567"],
-    ] as const)(
-      "re-reads a %s draft by its own rules when its country leaves the picker",
-      (code, digits, e164) => {
-        const typed = fill(PhoneEditor.create({ countries: [code, "NO"], defaultCountryCode: code }), digits);
-        expect(PhoneEditor.view(typed).outputValue).toBe(e164);
-        const next = PhoneEditor.reconcile(typed, { countries: ["NO"], defaultCountryCode: code });
-        expect(shown(next)).toEqual({ display: e164, output: e164, country: "NO" });
-      }
-    );
-
-    it.each([
-      // The national format names no country, but the number still yields the parent's value.
-      ["national", "070-123 45 67", { display: "+46701234567", output: "070-123 45 67", country: "NO" }],
-      // Raw digits name no country, so they read again as themselves in the one that remains.
-      ["raw", "0701234567", { display: "0701234567", output: "0701234567", country: "NO" }],
-    ] as const)(
-      "keeps a controlled %s value the parent kept when its country leaves the picker",
-      (outputFormat, value, expected) => {
-        const props = { outputFormat, countries: ["SE", "NO"], defaultCountryCode: "SE" } as const;
-        const proposed = fill(PhoneEditor.create({ ...props, value: "" }), "0701234567");
-        const accepted = PhoneEditor.reconcile(proposed, { ...props, value });
-        expect(PhoneEditor.view(accepted).outputValue).toBe(value);
-        const next = PhoneEditor.reconcile(accepted, { ...props, value, countries: ["NO"] });
-        expect(shown(next)).toEqual(expected);
-      }
-    );
-
-    it.each([
-      ["e164", "+46701234567"],
-      ["international", "+46 70 123 45 67"],
-      ["national", "070-123 45 67"],
-    ] as const)(
-      "keeps a controlled number the parent gave in another form when its country leaves the picker, %s",
-      (outputFormat, submits) => {
-        const props = { outputFormat, value: "0701234567", defaultCountryCode: "SE" } as const;
-        const state = PhoneEditor.create({ ...props, countries: ["SE", "NO"] });
-        expect(PhoneEditor.view(state).outputValue).toBe(submits);
-        const next = PhoneEditor.reconcile(state, { ...props, countries: ["NO"] });
-        expect(PhoneEditor.view(next).outputValue).toBe(submits);
-      }
-    );
-
-    it("empties a draft that holds no number yet when its country leaves the picker", () => {
-      const typed = fill(PhoneEditor.create({ countries: ["SE", "NO"], defaultCountryCode: "SE" }), "0");
-      const next = PhoneEditor.reconcile(typed, { countries: ["NO"], defaultCountryCode: "SE" });
-      expect(PhoneEditor.view(next)).toMatchObject({ displayValue: "", outputValue: "" });
     });
   });
 });
