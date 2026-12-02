@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 288,
+      "forwardedCount": 286,
       "props": [
+        {
+          "name": "aria-label",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The table's accessible name. When the table leaves `tabIndex` unset and the box around it, `table-viewport`, can scroll sideways, the box is a tab stop that the browser's scrolling keys scroll. The stop is a group named by the table's `aria-labelledby` and `aria-label`, else by its `Table.Caption`. Name a table that may scroll with `aria-label`, `aria-labelledby` or a `Table.Caption`, since the stop of an unnamed table has no name.",
+          "required": false
+        },
         {
           "name": "children",
           "origin": "declared",
@@ -18,6 +27,15 @@
           "shortType": "function",
           "defaultValue": null,
           "description": "Takes over row rendering, for example to render `DataTable.Row` with `onPress`.",
+          "required": false
+        },
+        {
+          "name": "columnWeights",
+          "origin": "declared",
+          "type": "Readonly<Record<string, number>> | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The weight of each column in proportional units, by column id, such as `{ subject: 12, channel: 3 }` for CSS `12fr` and `3fr`. It needs `columnSizingFeature`. A visible column with a weight and no `columnSizing` entry takes its weight's share of the width the px columns leave, so the table fills its container within its width bounds. The table stops shrinking when a weighted column would go below its lower bound, and a narrower container scrolls sideways. A resizable weighted column uses the greater of `minSize` and 32px. The table stops growing when a weighted column reaches a `maxSize`. When one column's minimum needs more width than another column's maximum allows, the minimum wins, and the other column renders wider than its `maxSize` until the first resize. Bounds that hold per column without widening the table are #1315. The table ignores a weight that is not a positive finite number. A `columnSizing` entry is in px and wins over a weight. The first resize that changes a width saves px widths for all visible columns, each within its bounds, so a column that rendered wider than its `maxSize` takes its `maxSize`. A double-click or Enter on the column's `DataTable.ResizeHandle` drops its entry and gives it back its weight. To restore saved widths that mix px and `fr`, pass the `fr` columns here and leave them out of `columnSizing`.",
           "required": false
         },
         {
@@ -39,12 +57,68 @@
           "required": false
         },
         {
+          "name": "tabIndex",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The table's own tab index. Set it when the table handles its own focus. The box around the table then adds no stop, and the browser's scrolling keys scroll it while the table has focus.",
+          "required": false
+        },
+        {
           "name": "table",
           "origin": "declared",
-          "type": "HeaderGroupsSource<TGroup> & HeaderRenderSource<HeaderOf<TGroup>> & RowsSource<TRow> & CellRenderSource<TCell>",
+          "type": "HeaderGroupsSource<TGroup> & SizingStateSource & HeaderRenderSource<HeaderOf<TGroup>> & RowsSource<TRow> & CellRenderSource<TCell>",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The table to render, typically from `useTable`. With `columnSizingFeature` each column is as wide as its `size` in px, the table is as wide as its columns together, and a cell clips content wider than its column. A table wider than its container scrolls sideways.",
+          "description": "The table to render, typically from `useTable`. With `columnSizingFeature` each column is as wide as its `size` in px unless `columnWeights` weights it, and a cell clips content wider than its column. A table wider than its container scrolls sideways.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DataTable.Root",
+      "rsc": "client",
+      "sourcePath": "packages/fuse/src/components/data-table/data-table.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 287,
+      "props": [
+        {
+          "name": "aria-label",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The table's accessible name. When the table leaves `tabIndex` unset and the box around it, `table-viewport`, can scroll sideways, the box is a tab stop that the browser's scrolling keys scroll. The stop is a group named by the table's `aria-labelledby` and `aria-label`, else by its `Table.Caption`. Name a table that may scroll with `aria-label`, `aria-labelledby` or a `Table.Caption`, since the stop of an unnamed table has no name.",
+          "required": false
+        },
+        {
+          "name": "columnWeights",
+          "origin": "declared",
+          "type": "Readonly<Record<string, number>> | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The weight of each column in proportional units, by column id, such as `{ subject: 12, channel: 3 }` for CSS `12fr` and `3fr`. It needs `columnSizingFeature`. A visible column with a weight and no `columnSizing` entry takes its weight's share of the width the px columns leave, so the table fills its container within its width bounds. The table stops shrinking when a weighted column would go below its lower bound, and a narrower container scrolls sideways. A resizable weighted column uses the greater of `minSize` and 32px. The table stops growing when a weighted column reaches a `maxSize`. When one column's minimum needs more width than another column's maximum allows, the minimum wins, and the other column renders wider than its `maxSize` until the first resize. Bounds that hold per column without widening the table are #1315. The table ignores a weight that is not a positive finite number. A `columnSizing` entry is in px and wins over a weight. The first resize that changes a width saves px widths for all visible columns, each within its bounds, so a column that rendered wider than its `maxSize` takes its `maxSize`. A double-click or Enter on the column's `DataTable.ResizeHandle` drops its entry and gives it back its weight. To restore saved widths that mix px and `fr`, pass the `fr` columns here and leave them out of `columnSizing`.",
+          "required": false
+        },
+        {
+          "name": "tabIndex",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The table's own tab index. Set it when the table handles its own focus. The box around the table then adds no stop, and the browser's scrolling keys scroll it while the table has focus.",
+          "required": false
+        },
+        {
+          "name": "table",
+          "origin": "declared",
+          "type": "HeaderGroupsSource<TGroup> & SizingStateSource",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The table whose columns the root lays out, typically from `useTable`. With `columnSizingFeature` the root lays the table out from its column widths for the `DataTable.Header` and `DataTable.ResizeHandle` inside it. Without a weighted column the table is exactly as wide as its columns, so a resize drag changes only the dragged column. A table wider than its container scrolls sideways.",
           "required": true
         }
       ]
@@ -61,10 +135,10 @@
         {
           "name": "table",
           "origin": "declared",
-          "type": "HeaderGroupsSource<TGroup> & HeaderRenderSource<HeaderOf<TGroup>>",
+          "type": "HeaderGroupsSource<TGroup> & SizingStateSource & HeaderRenderSource<HeaderOf<TGroup>>",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The table whose header groups render, typically from `useTable`. With `columnSizingFeature` the header renders a `<colgroup>` of the column widths before the `<thead>`. Give the `Table.Root` around it `className=\"w-0 table-fixed\"`, as `DataTable.Content` does, so the table is as wide as its columns and a resize drag changes only the dragged column. The `<colgroup>` also makes the cells of any `<tbody>` after it, such as `DataTable.Body`'s, clip content wider than their column with an ellipsis.",
+          "description": "The table whose header groups render, typically from `useTable`. With `columnSizingFeature` the header renders a `<colgroup>` of the column widths before the `<thead>`. Render it inside a `DataTable.Root` for the same table, as `DataTable.Content` does, which sizes the table for its columns and passes its `columnWeights` to the header. The `<colgroup>` also makes the cells of any `<tbody>` after it, such as `DataTable.Body`'s, clip content wider than their column with an ellipsis.",
           "required": true
         }
       ]

@@ -89,7 +89,8 @@ test("a slice-typed plain part accepts an app table with extra features and reje
         <DataTable.ColumnToggle table={table} />
         {/* @ts-expect-error -- SelectAll reads rowSelectionFeature members the core table lacks */}
         <DataTable.SelectAll table={table} />
-        {/* Content and Header read only core members, so the core table is enough. */}
+        {/* Root, Content and Header read only core members, so the core table is enough. */}
+        <DataTable.Root table={table} />
         <DataTable.Content table={table} />
         <DataTable.Header table={table} />
       </>
@@ -170,6 +171,49 @@ test("a header part rejects a table whose FlexRender takes another header type t
         <DataTable.Header table={matching} />
         {/* @ts-expect-error -- FlexRender needs a depth the header groups' headers lack */}
         <DataTable.Header table={mismatched} />
+      </>
+    );
+  }
+
+  expectTypeOf(Headers).toBeFunction();
+});
+
+test("a header part takes a pixel-only adapter whose column's table has other members than options", () => {
+  type Header = {
+    readonly id: string;
+    readonly colSpan: number;
+    readonly isPlaceholder: boolean;
+    readonly getSize: () => number;
+    readonly column: { readonly id: string; readonly table: { readonly getState: () => object } };
+  };
+  const header: Header = {
+    id: "customer",
+    colSpan: 1,
+    isPlaceholder: false,
+    getSize: () => 160,
+    column: { id: "customer", table: { getState: () => ({}) } },
+  };
+  const adapter = {
+    getHeaderGroups: () => [{ id: "group", headers: [header] }],
+    FlexRender: (_props: { readonly header: Header }) => null,
+  };
+  const wrongOptions = {
+    getHeaderGroups: () => [
+      {
+        id: "group",
+        headers: [
+          { ...header, column: { id: "customer", table: { options: { enableColumnResizing: "yes" } } } },
+        ],
+      },
+    ],
+  };
+
+  function Headers(): ReactElement {
+    return (
+      <>
+        <DataTable.Header table={adapter} />
+        {/* @ts-expect-error -- enableColumnResizing is a boolean */}
+        <DataTable.Root table={wrongOptions} />
       </>
     );
   }
@@ -499,4 +543,36 @@ test("a known or unknown total is the only pagination total shape", () => {
   }
 
   expectTypeOf(Totals).toBeFunction();
+});
+
+test("columnWeights takes a number per column id on DataTable.Root, DataTable.Content and table.Content", () => {
+  const sizedFeatures = tableFeatures({ columnSizingFeature });
+
+  function Plain(): ReactElement {
+    const table = useTable({ features: sizedFeatures, columns: [], data: orders });
+    return (
+      <>
+        <DataTable.Root table={table} columnWeights={{ customer: 12, amount: 3 }}>
+          <DataTable.Header table={table} />
+        </DataTable.Root>
+        <DataTable.Content table={table} columnWeights={{ customer: 12 }} />
+        {/* @ts-expect-error -- a weight is a number of proportional units, not a CSS `fr` string */}
+        <DataTable.Content table={table} columnWeights={{ customer: "12fr" }} />
+      </>
+    );
+  }
+
+  function Registered(): ReactElement {
+    const table = sizingOnly.useAppTable({ columns: [], data: orders });
+    return (
+      <table.AppTable>
+        <table.Content columnWeights={{ customer: 12 }} />
+        {/* @ts-expect-error -- a weight is a number of proportional units, not a CSS `fr` string */}
+        <table.Content columnWeights={{ customer: "12fr" }} />
+      </table.AppTable>
+    );
+  }
+
+  expectTypeOf(Plain).toBeFunction();
+  expectTypeOf(Registered).toBeFunction();
 });

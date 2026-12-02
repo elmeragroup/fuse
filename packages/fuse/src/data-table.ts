@@ -28,6 +28,7 @@ export type {
   DataTableBodyProps,
   DataTableContentProps,
   DataTableHeaderProps,
+  DataTableRootProps,
   DataTableRowProps,
 } from "./components/data-table/data-table";
 export type {

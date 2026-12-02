@@ -615,6 +615,7 @@
       "data-table-sorting.tsx",
       "data-table-column-visibility.tsx",
       "data-table-column-resizing.tsx",
+      "data-table-proportional-widths.tsx",
       "data-table-row-selection.tsx",
       "data-table-row-press.tsx",
       "data-table-row-actions.tsx",

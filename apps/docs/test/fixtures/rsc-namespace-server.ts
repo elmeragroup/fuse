@@ -284,6 +284,7 @@ function namespaceElements(): ReactElement[] {
     ...renderNamespace("CommandVirtual", CommandVirtual, ["List"]),
     ...renderNamespace("DataTable", DataTable, [
       "Content",
+      "Root",
       "Header",
       "Body",
       "Row",

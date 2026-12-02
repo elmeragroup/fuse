@@ -35,5 +35,10 @@ const COLUMNS = columns.columns([
 
 export function DataTablePlainParts() {
   const table = useTable({ features, columns: COLUMNS, data: INVOICES });
-  return <DataTable.Content table={table} aria-label="Invoices" />;
+  return (
+    <DataTable.Root table={table} aria-label="Invoices">
+      <DataTable.Header table={table} />
+      <DataTable.Body table={table} />
+    </DataTable.Root>
+  );
 }
