@@ -16,6 +16,7 @@ import type {
   InstanceOverride,
   KitSpec,
   NumberSpec,
+  SizingSpec,
   StrokeSpec,
   TextLayerSpec,
   TextStyleSpec,
@@ -33,6 +34,18 @@ import { reconcileKit } from "./reconcile.ts";
  * @returns The field.
  */
 export const literal = (value: number): NumberSpec => ({ kind: "literal", value });
+
+/**
+ * A fixed length on both axes.
+ *
+ * @param width - The width.
+ * @param height - The height.
+ * @returns The sizing.
+ */
+export const fixedSize = (width: number, height: number): SizingSpec => ({
+  horizontal: { kind: "fixed", length: literal(width) },
+  vertical: { kind: "fixed", length: literal(height) },
+});
 
 /** The label of the one Button variant, whose family follows `font-sans`. */
 export const LABEL: TextLayerSpec = {

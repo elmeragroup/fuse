@@ -1,7 +1,7 @@
 /**
  * Where a frame, an instance or an icon sits outside its parent's auto layout by its distances to the
- * parent's edges or centre (`EdgePlacementSpec`), as a timeline item's dot, a meter's fill, an
- * overlay's corner close and a Sidebar menu badge sit. A turned icon's place is its unturned box's. The layer turns absolute and takes its
+ * parent's edges or centre (`EdgePlacementSpec`), as a meter's fill, an overlay's corner close and a
+ * Sidebar menu badge sit. A turned icon's place is its unturned box's. The layer turns absolute and takes its
  * constraints with its own fields, so a later resize of the parent moves it by them, and its parent
  * places it once the parent's other layers are planned, from the sizes the parent and its instances
  * settle at, since an axis other than `start` follows the parent's length, which its layers set where
@@ -23,8 +23,9 @@
  * across the parent that pads the inset, which held it (PG16, `placement-wrapper.ts`). A meter's fill kept SCALE across and STRETCH down in its bar (P8). On
  * 2026-11-21 a frame STRETCH on both axes 1px inside a column that hugs its text and a bound padding
  * kept its insets as the text grew and shrank and the padding's mode switched, in the main and an
- * instance (SH1), as a `padding box` layer sits. No real file has yet held a `stretch` whose end
- * lies past the parent's edge, as a timeline connector's does.
+ * instance (SH1), as a `padding box` layer sits. Timeline list's former connector, a `stretch` that
+ * ends 32px past its parent's bottom edge, matched Chromium on a real file in `figma:compare`, which
+ * compares a Figma export with Chromium (#782).
  */
 import type { AxisPlacementSpec, EdgePlacementSpec, SizingSpec } from "../../src/components/kit-spec.ts";
 import { AXIS_CONSTRAINT } from "../../src/components/kit-spec.ts";

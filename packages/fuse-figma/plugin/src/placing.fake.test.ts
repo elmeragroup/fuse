@@ -9,11 +9,30 @@
  * Dialog's and Sheet's corner closes keep 16px from their popup's right and top in every preview,
  * Toast's close 8px from the toast's, and a placement wrapper still hugs its height after Apply;
  * their oracles sit beside them.
+ *
+ * The item kit at the end adds two cases (#1157): a placed layer whose end lies past its parent's
+ * edge, and a reorder that has to move both absolute layers, where the dot starts under the
+ * `::before` it overlaps. Its oracles come by hand from the CSS of `<li class="relative h-[120px]
+ * w-[200px] before:absolute before:top-8 before:left-[4px] before:h-full before:w-px before:bg-black">
+ * <span class="absolute top-8 left-0 size-2.5 bg-white"></span><p class="relative">Label</p></li>`,
+ * and sit beside the tests.
  */
 import { describe, expect, it } from "vitest";
 
-import type { ChildLayerSpec, KitSpec } from "../../src/components/kit-spec.ts";
-import { createFakeFigma } from "./fake-figma.ts";
+import type { ChildLayerSpec, FrameLayerSpec, KitSpec } from "../../src/components/kit-spec.ts";
+import {
+  applyTo,
+  buttonVariant,
+  fixedSize,
+  fixture,
+  frame,
+  LABEL,
+  literal,
+  nestedKit,
+} from "./button-kit-fixture.ts";
+import { createFakeFigma, paintsAbove } from "./fake-figma.ts";
+import type { FakeFigma } from "./fake-figma.ts";
+import { childNamed } from "./fake-fixtures.ts";
 import { keyOf } from "./identity.ts";
 import { appliedFile, kitFixture, kitPage, setOn } from "./kit-fixture.ts";
 import { reconcileKit } from "./reconcile.ts";
@@ -235,5 +254,103 @@ describe("a placement wrapper whose length its place sets", () => {
       "HUG",
     ]);
     expect((await reconcileKit(file.figma, placed, false)).changes).toEqual([]);
+  });
+});
+
+/** The item's `::before`. */
+const CONNECTOR: FrameLayerSpec = {
+  ...frame("button/item/::before", "::before", []),
+  fill: { kind: "literal", color: { r: 0, g: 0, b: 0, a: 1 } },
+  sizing: { horizontal: { kind: "fixed", length: literal(1) }, vertical: { kind: "placed" } },
+  placement: {
+    kind: "edges",
+    within: "parent",
+    horizontal: { kind: "start", start: 4 },
+    vertical: { kind: "stretch", start: 32, end: -32 },
+  },
+};
+
+/** The item's dot, which covers the top of the `::before`. */
+const DOT: FrameLayerSpec = {
+  ...frame("button/item/dot", "Dot", []),
+  fill: { kind: "literal", color: { r: 1, g: 1, b: 1, a: 1 } },
+  sizing: fixedSize(10, 10),
+  placement: {
+    kind: "edges",
+    within: "parent",
+    horizontal: { kind: "start", start: 0 },
+    vertical: { kind: "start", start: 32 },
+  },
+};
+
+/** The item's height, which differs from the 100px a new frame starts at in the fake. */
+const ITEM_HEIGHT = 120;
+
+/** A kit whose variant holds the item, its layers in paint order. */
+const ITEM_KIT = nestedKit([
+  {
+    ...frame("button/item", "Item", [CONNECTOR, DOT, LABEL]),
+    direction: "VERTICAL",
+    sizing: fixedSize(200, ITEM_HEIGHT),
+  },
+]);
+
+/** The item a file the kit was applied to holds. */
+async function itemOf(file: FakeFigma): Promise<FrameNode> {
+  return childNamed(await buttonVariant(file), "FRAME", "Item");
+}
+
+// Unit under test: `planPlace`'s `stretch` with a negative end inset, through Apply and Plan. Oracle:
+// the `::before` takes the item's padding box as its containing block (CSS 2.1 §10.1). `top: 32px`
+// puts its top 32px below the item's top, and `height: 100%` makes it as tall as that box (§10.5),
+// so its bottom lies 32px past the item's bottom (§10.6.4): MIN across, STRETCH down.
+describe("a `::before` at `top: 32px` and `height: 100%`", () => {
+  it("sits 32px below the item's top as tall as the item, and takes that height again after a resize", async () => {
+    const file = await applyTo(fixture("Roboto").file, ITEM_KIT);
+    const placed = childNamed(await itemOf(file), "FRAME", "::before");
+    expect([
+      placed.layoutPositioning,
+      placed.constraints,
+      placed.x,
+      placed.y,
+      placed.width,
+      placed.height,
+    ]).toEqual(["ABSOLUTE", { horizontal: "MIN", vertical: "STRETCH" }, 4, 32, 1, ITEM_HEIGHT]);
+    expect(await reconcileKit(file.figma, ITEM_KIT, false)).toEqual({ changes: [], warnings: [] });
+
+    placed.resize(1, 5);
+    file.reopen();
+    expect((await reconcileKit(file.figma, ITEM_KIT, false)).changes).toContain(
+      "Button / size=md / Item / ::before: place → 4px from the left, 32px from the top to -32px from the bottom"
+    );
+    const repaired = childNamed(await itemOf(await applyTo(file, ITEM_KIT)), "FRAME", "::before");
+    expect([repaired.y, repaired.height]).toEqual([32, ITEM_HEIGHT]);
+    expect(await reconcileKit(file.figma, ITEM_KIT, false)).toEqual({ changes: [], warnings: [] });
+  });
+});
+
+// Unit under test: `planReorder` in `identity.ts`, through Apply and Plan. Oracle: CSS paints the
+// item's positioned boxes in tree order, the `::before`, the dot and the relatively positioned label
+// (CSS 2.1 Appendix E, step 8). Figma paints a later layer over an earlier one, so the item's layers
+// stand as `::before`, Dot, Label. The dot's `top: 32px`, `left: 0` and 10px size put it at 0,32
+// (§10.3.7, §10.6.4), over the `::before`'s top at 4,32, so the white dot hides the black line there.
+// The test starts the layers as Label, Dot, `::before`, so Apply has to move the `::before` and then
+// the dot, and the label reaches its place only as they move.
+describe("a pseudo-element's paint order against its siblings", () => {
+  it("puts the layers back in paint order, the dot over the `::before`, where both started above the label and the dot under the `::before`", async () => {
+    const file = await applyTo(fixture("Roboto").file, ITEM_KIT);
+    const item = await itemOf(file);
+    item.insertChild(0, childNamed(item, "FRAME", "Dot"));
+    item.insertChild(0, childNamed(item, "TEXT", "Label"));
+    file.reopen();
+    expect((await reconcileKit(file.figma, ITEM_KIT, false)).changes).toContain(
+      "Button / size=md / Item: reorder the layers"
+    );
+    const reordered = await itemOf(await applyTo(file, ITEM_KIT));
+    expect(reordered.children.map((child) => child.name)).toEqual(["::before", "Dot", "Label"]);
+    const dot = childNamed(reordered, "FRAME", "Dot");
+    expect([dot.x, dot.y, dot.width, dot.height]).toEqual([0, 32, 10, 10]);
+    expect(paintsAbove(dot, childNamed(reordered, "FRAME", "::before"))).toBe(true);
+    expect(await reconcileKit(file.figma, ITEM_KIT, false)).toEqual({ changes: [], warnings: [] });
   });
 });
