@@ -1005,5 +1005,11 @@ export default defineConfig({
         "fuse/one-browser-test-per-module": "error",
       },
     },
+    {
+      files: ["**/*.browser.test.{ts,tsx}"],
+      rules: {
+        "fuse/no-clock-moving-input": "error",
+      },
+    },
   ],
 });

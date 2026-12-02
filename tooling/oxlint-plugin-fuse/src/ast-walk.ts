@@ -38,6 +38,19 @@ export function isFunction(node: ESTree.Node): node is ESTree.Function | ESTree.
 }
 
 /**
+ * The function a node sits in.
+ *
+ * @param node - Any AST node.
+ * @returns The nearest enclosing function, or `null` at module level.
+ */
+export function enclosingFunction(node: ESTree.Node): ESTree.Node | null {
+  for (let parent: ESTree.Node | null = node.parent; parent !== null; parent = parent.parent) {
+    if (isFunction(parent)) return parent;
+  }
+  return null;
+}
+
+/**
  * The binding that names a function: a declaration's own name, or the variable it is assigned to.
  *
  * @param fn - A function node.

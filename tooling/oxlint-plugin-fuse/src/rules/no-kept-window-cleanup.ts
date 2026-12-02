@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins";
 
-import { isFunction, unwrap } from "../ast-walk.ts";
+import { enclosingFunction, isFunction, unwrap } from "../ast-walk.ts";
 import { firstViolation } from "../quantify.ts";
 import type { Alt } from "../resolve.ts";
 import { evaluate, memberName } from "../resolve.ts";
@@ -108,12 +108,4 @@ function readOutside(read: ESTree.Node, cleanup: ESTree.Node): boolean {
     if (isFunction(node)) crossed = true;
   }
   return home === null && crossed;
-}
-
-/** The function a node sits in, or null at module level. */
-function enclosingFunction(node: ESTree.Node): ESTree.Node | null {
-  for (let parent: ESTree.Node | null = node.parent; parent !== null; parent = parent.parent) {
-    if (isFunction(parent)) return parent;
-  }
-  return null;
 }

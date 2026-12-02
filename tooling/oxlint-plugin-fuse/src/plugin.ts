@@ -9,6 +9,7 @@ import { jsdocVoice } from "./rules/jsdoc-voice.ts";
 import { motionSafeTransform } from "./rules/motion-safe-transform.ts";
 import { namespaceIndexExports } from "./rules/namespace-index-exports.ts";
 import { noBaseUiPreviewMenu } from "./rules/no-base-ui-preview-menu.ts";
+import { noClockMovingInput } from "./rules/no-clock-moving-input.ts";
 import { noColorLiteral } from "./rules/no-color-literal.ts";
 import { noDataSlotSelector } from "./rules/no-data-slot-selector.ts";
 import { noDisplayNameAssignment } from "./rules/no-display-name-assignment.ts";
@@ -46,6 +47,7 @@ const plugin: Plugin = {
     "motion-safe-transform": motionSafeTransform,
     "namespace-index-exports": namespaceIndexExports,
     "no-base-ui-preview-menu": noBaseUiPreviewMenu,
+    "no-clock-moving-input": noClockMovingInput,
     "no-color-literal": noColorLiteral,
     "no-data-slot-selector": noDataSlotSelector,
     "no-display-name-assignment": noDisplayNameAssignment,
