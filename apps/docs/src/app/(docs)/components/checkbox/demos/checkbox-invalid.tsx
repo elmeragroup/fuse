@@ -7,8 +7,10 @@ export function CheckboxInvalid() {
   return (
     <Field.Root invalid orientation="horizontal">
       <Checkbox />
-      <Field.Label>Accept terms</Field.Label>
-      <Field.Error>Accept the terms to continue.</Field.Error>
+      <Field.Content>
+        <Field.Label>Accept terms</Field.Label>
+        <Field.Error>Accept the terms to continue.</Field.Error>
+      </Field.Content>
     </Field.Root>
   );
 }

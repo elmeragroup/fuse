@@ -608,6 +608,69 @@
       "className": "self-stretch",
       "property": "align-self",
       "reason": "Each segment row stretches across the field box's one line, which the box's `min-height` sets in every captured cell (CSS Flexbox 1 §9.4). The box hugs its height, and a Figma layer cannot fill a frame that hugs it, so each row hugs its segments and the box centers it with `items-center`. Its segments sit at the same height either way."
+    },
+    {
+      "set": "radio-group",
+      "part": "field-legend",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The legend instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured legend is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "text-field",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "textarea-field",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "select-field",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "number-field",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "date-field",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "date-picker",
+      "part": "field-label",
+      "className": "wrap-anywhere",
+      "property": "overflow-wrap",
+      "reason": "The field text's `wrap-anywhere` breaks a word wider than its line at any character (CSS Text 3 §5.5). The label instance hugs its text, and the field's column bounds the width CSS gives it, so CSS can set a line narrower than a word, where a Figma text that hugs never wraps and runs a word past the column. The builder measures no word. Each captured label is one short word that fits its line, so Chromium never breaks it, and the kit draws the same line."
+    },
+    {
+      "set": "date-range-picker",
+      "part": "field-label",
+      "className": "",
+      "property": "sizing",
+      "reason": "The `w-fit` Label instance holds `Stay` under the field text's `wrap-anywhere`, which lets CSS break the word at any character, so its min-content width is one character and `fit-content` sets it narrower than its one line wherever the column is narrower than the word (CSS Sizing 3 §5.2, CSS Text 3 §5.5). The build reads a hugging inner root as the fill its composite draws only under no `overflow-wrap`, so the composite's fill and the Label variant's hug stay apart. The 384px sample holds `Stay` on one line in every mode, and the instance draws the variant's hug."
+    },
+    {
+      "set": "date-range-picker",
+      "part": "field-label",
+      "className": "w-fit",
+      "property": "width",
+      "reason": "The `w-fit` Label instance holds `Stay` under the field text's `wrap-anywhere`, which lets CSS break the word at any character, so its min-content width is one character and `fit-content` sets it narrower than its one line wherever the column is narrower than the word (CSS Sizing 3 §5.2, CSS Text 3 §5.5). The build reads a hugging inner root as the fill its composite draws only under no `overflow-wrap`, so the composite's fill and the Label variant's hug stay apart. The 384px sample holds `Stay` on one line in every mode, and the instance draws the variant's hug."
     }
   ],
   "unbound": [

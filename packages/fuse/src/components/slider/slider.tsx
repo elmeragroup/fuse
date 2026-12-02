@@ -244,9 +244,24 @@ export function Slider<Value extends SliderValue = number>({
         {/* The label sits inside Slider.Root so the value beside it can read the slider's state;
             Field.Root above still owns the label id that names a single thumb. */}
         {label || showValue ? (
-          <div className={frameSlots.labelRow()}>
+          <div className={cn(frameSlots.labelRow(), "gap-2")}>
             {label ? <FieldLabel>{label}</FieldLabel> : null}
-            {showValue ? <SliderPrimitive.Value data-slot="slider-value" className={slots.value()} /> : null}
+            {showValue ? (
+              <SliderPrimitive.Value
+                data-slot="slider-value"
+                // Beside a label, the value grows from a zero basis and ends at the row's end, so
+                // it wraps before the label does, and the row's gap keeps the two apart. Its
+                // minimum of 6rem, or half the row when that is less, makes a long label wrap
+                // before the value drops to a glyph per line. It breaks anywhere, since a formatted
+                // amount joins its groups with no-break spaces and would otherwise hold its whole
+                // width. Alone, it keeps the row's start.
+                className={cn(
+                  slots.value(),
+                  "wrap-anywhere",
+                  label && "min-w-[min(6rem,50%)] flex-1 text-end"
+                )}
+              />
+            ) : null}
           </div>
         ) : null}
         <SliderPrimitive.Control

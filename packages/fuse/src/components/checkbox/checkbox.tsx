@@ -206,7 +206,11 @@ export function CheckboxItemGroup({ orientation = "vertical", ...props }: Checkb
 }
 
 export type CheckboxDescriptionProps = {
-  /** The labeled checkbox the note sits beside, usually a `Field.Root` holding a `Checkbox`. */
+  /**
+   * The labeled checkbox the note sits beside, usually a `Field.Root` holding a `Checkbox`. It
+   * sizes the row's first column, so a percentage width on it resolves against that column, not
+   * the row.
+   */
   children?: ReactNode;
   /**
    * The note after the checkbox. A string renders as a muted `<small>`, and any other node
@@ -216,17 +220,46 @@ export type CheckboxDescriptionProps = {
   describedBy?: ReactNode;
 };
 
+// React renders nothing for these, and `0` renders as text.
+function isAbsentNote(node: ReactNode): boolean {
+  return node === undefined || node === null || node === false || node === true || node === "";
+}
+
 /** A row with a checkbox and a note after it. The note is not the checkbox's accessible description. */
 export function CheckboxDescription({ children, describedBy }: CheckboxDescriptionProps): ReactElement {
-  // Only a string `describedBy` becomes the muted `<small>` note.
+  // Only a string `describedBy` becomes the muted `<small>` note. `false`, `true` and `""` render
+  // nothing, so a conditional note that is off leaves the row one column with no gap, as `null`
+  // does. The children sit in one grid item, a row with the horizontal field's gap, so a checkbox
+  // and a sibling label stay side by side in the first column. That column takes the children's
+  // content width up to the row's width less 5rem and the gap, so a long label wraps at its spaces
+  // and leaves the note about 5rem. A field whose own classes set a wider width keeps it, and the
+  // note wraps in what is left. The note's `::before` is an empty 5rem block, so a row in a parent
+  // that sizes to its content counts 5rem for a shorter note and the cap leaves the label whole.
+  // The block and the note take `max-w-full`, which only applies once the row has a width, so a
+  // narrow note column squeezes them instead of the row overflowing. The note breaks anywhere, so an
+  // email address in it cannot take the label's room. A node note sits in one grid item, so a
+  // fragment's parts stay together in the second column. That item takes the string note's text
+  // size, so its line box, and with it an inline link, sits level with the label.
+  // `justify-items-start` keeps a note at its own width, or 5rem when that is wider.
+  const note = isAbsentNote(describedBy) ? null : isTextNode(describedBy) ? (
+    <small className="text-sm max-w-full wrap-anywhere text-muted-foreground before:block before:w-[5rem] before:max-w-full before:content-['']">
+      {describedBy}
+    </small>
+  ) : (
+    <div className="text-sm max-w-full wrap-anywhere before:block before:w-[5rem] before:max-w-full before:content-['']">
+      {describedBy}
+    </div>
+  );
   return (
-    <div className="flex items-start gap-2">
-      {children}
-      {isTextNode(describedBy) ? (
-        <small className="text-sm text-muted-foreground">{describedBy}</small>
-      ) : (
-        describedBy
-      )}
+    <div
+      className={cn(
+        "grid items-start justify-items-start",
+        note === null
+          ? "grid-cols-1"
+          : "grid-cols-[fit-content(calc(100%_-_5rem_-_var(--spacing)*2))_minmax(0,1fr)] gap-2"
+      )}>
+      <div className="flex items-start gap-(--surface-gap-md)">{children}</div>
+      {note}
     </div>
   );
 }

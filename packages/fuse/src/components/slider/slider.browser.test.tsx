@@ -11,8 +11,16 @@ import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { whilePointerPressed } from "../../../test/pointer-press";
 import { differsFromCanvas } from "../../../test/screenshot-pixels";
-import { formNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import {
+  formNamed,
+  renderThemed,
+  roleNamed,
+  stampDensity,
+  textNamed,
+} from "../../../test/themed-browser-render";
+import { wordLineCount } from "../../../test/word-lines";
 import type { SupportedLocale } from "../../intl/locale-context";
+import { DENSITIES } from "../../theme/density";
 import { Slider } from "./slider";
 import type { SliderValue } from "./slider";
 
@@ -469,4 +477,82 @@ describe("Slider native form reset", () => {
     expect(document.activeElement).toBe(sliderNamed("Price"));
     expect(new FormData(formNamed("Price form")).getAll("price")).toEqual(["50"]);
   });
+});
+
+// Unit under test: the label row of a slider with `showValue`. The value grows from a zero basis at
+// the row's end and breaks anywhere, so it wraps before the label, and the row's gap keeps the
+// value's box clear of the label. The value keeps a minimum width, so a long label wraps first. An
+// `nb-NO` amount joins its digit groups with no-break spaces, so without `anywhere` its whole width
+// would be its least width. Oracles: the rendered lines of the label's word and the value, read
+// through a DOM `Range`, and the label's right edge.
+describe("Slider label row", () => {
+  describe.each([
+    [
+      "a USD range value",
+      "Budget",
+      "en-US",
+      <Slider
+        key="range"
+        label="Budget"
+        showValue
+        minValue={0}
+        maxValue={50000}
+        defaultValue={[10000, 20000]}
+        formatOptions={{ style: "currency", currency: "USD" }}
+      />,
+    ],
+    [
+      "an nb-NO NOK amount",
+      "Totalbudsjett",
+      "nb-NO",
+      <Slider
+        key="amount"
+        label="Totalbudsjett"
+        showValue
+        minValue={0}
+        maxValue={5000000}
+        defaultValue={5000000}
+        formatOptions={{ style: "currency", currency: "NOK", currencyDisplay: "code" }}
+      />,
+    ],
+  ] as const)("beside %s", (_kind, word, locale, slider) => {
+    it.each(DENSITIES)(
+      "keeps the label's word on one line and apart from the value in a 192px row at %s",
+      (density) => {
+        stampDensity(density);
+        renderSlider(<div style={{ width: 192 }}>{slider}</div>, locale);
+        const label = textNamed(word);
+        expect(wordLineCount(label, word)).toBe(1);
+        const value = label.parentElement?.querySelector("[data-slot=slider-value]");
+        expect(value?.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+      }
+    );
+  });
+
+  it.each(DENSITIES)(
+    "keeps a short value on one line beside a long label in a 192px row at %s",
+    (density) => {
+      stampDensity(density);
+      renderSlider(
+        <div style={{ width: 192 }}>
+          <Slider
+            label="Maximum annual electricity spend"
+            showValue
+            minValue={0}
+            maxValue={500}
+            defaultValue={250}
+            formatOptions={{ style: "currency", currency: "USD" }}
+          />
+        </div>
+      );
+      const label = textNamed("Maximum annual electricity spend");
+      expect(wordLineCount(label, "electricity")).toBe(1);
+      const value = label.parentElement?.querySelector("[data-slot=slider-value]");
+      if (!(value instanceof HTMLElement)) {
+        throw new Error("expected the slider value beside the label");
+      }
+      expect(wordLineCount(value, "$250.00")).toBe(1);
+      expect(value.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+    }
+  );
 });

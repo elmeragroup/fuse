@@ -123,6 +123,7 @@
     {"property":"line-height","value":"var(--label-leading)","important":false,"longhands":["line-height"],"source":"fuse","layer":"","selector":".leading-\\(--label-leading\\)","className":"leading-(--label-leading)","owner":0},
     {"property":"--tw-font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["--tw-font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
     {"property":"font-weight","value":"var(--font-weight-medium)","important":false,"longhands":["font-weight"],"source":"fuse","layer":"","selector":".font-medium","className":"font-medium","owner":0},
+    {"property":"overflow-wrap","value":"anywhere","important":false,"longhands":["overflow-wrap"],"source":"fuse","layer":"","selector":".wrap-anywhere","className":"wrap-anywhere","owner":0},
     {"property":"width","value":"100%","important":false,"longhands":["width"],"source":"fuse","layer":"","selector":".\\[\\&\\>\\:where\\(\\:not\\(\\[data-slot\\=checkbox\\]\\,\\[data-slot\\=switch\\]\\)\\)\\]\\:w-full > :where(:not([data-slot=\"checkbox\"], [data-slot=\"switch\"]))","className":"[&>:where(:not([data-slot=checkbox],[data-slot=switch]))]:w-full","owner":1},
     {"property":"opacity","value":".5","important":false,"longhands":["opacity"],"source":"fuse","layer":"","selector":":is(:is(:where(.group\\/field):where([data-disabled=\"true\"]), :where(.group\\/field):where([data-disabled]:not([data-disabled=\"false\"]))) .group-data-disabled\\/field\\:opacity-50)","className":"group-data-disabled/field:opacity-50","owner":0}
   ],
@@ -149,10 +150,10 @@
         "root": {
           "tag": "div",
           "attributes": {"data-field-heading":"","data-slot":"field-title"},
-          "classes": ["items-center","text-(length:--label-text)","leading-(--label-leading)","font-medium","flex","w-fit","gap-2","group-data-disabled/field:opacity-50"],
+          "classes": ["items-center","text-(length:--label-text)","leading-(--label-leading)","font-medium","flex","w-fit","gap-2","wrap-anywhere","group-data-disabled/field:opacity-50"],
           "text": "Fixed price",
           "textIndex": 0,
-          "declarations": [63,64,6,65,66,67,68,69,70,74,75,76,77,78,79,80,81],
+          "declarations": [63,64,6,65,66,67,68,69,70,74,75,76,77,78,79,80,81,82],
           "initial": [64,67,68,69],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":4},"--label-text":{"_tag":"element","up":4}},
@@ -185,10 +186,10 @@
         "root": {
           "tag": "div",
           "attributes": {"data-field-heading":"","data-slot":"field-title"},
-          "classes": ["items-center","text-(length:--label-text)","leading-(--label-leading)","font-medium","flex","w-fit","gap-2","group-data-disabled/field:opacity-50"],
+          "classes": ["items-center","text-(length:--label-text)","leading-(--label-leading)","font-medium","flex","w-fit","gap-2","wrap-anywhere","group-data-disabled/field:opacity-50"],
           "text": "Fixed price",
           "textIndex": 0,
-          "declarations": [63,64,6,65,66,67,68,69,70,74,75,76,77,78,79,80,82,81],
+          "declarations": [63,64,6,65,66,67,68,69,70,74,75,76,77,78,79,80,81,83,82],
           "initial": [64,67,68,69],
           "pseudo": {},
           "variables": {"--border":{"_tag":"theme"},"--font-weight-medium":{"_tag":"theme"},"--label-leading":{"_tag":"element","up":4},"--label-text":{"_tag":"element","up":4}},
