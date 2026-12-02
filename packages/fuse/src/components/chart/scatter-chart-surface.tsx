@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import { afterNextPaint } from "./chart-after-paint";
 import {
   listboxProps,
   StatusRegion,
@@ -49,24 +50,16 @@ function indexOf(model: ScatterModel): PointIndex {
 /**
  * Builds a model's index in the task after the next paint. A data update's frame then draws without
  * the build, and the first pointer move only reads the index. At 100,000 points the build costs
- * about 7 ms, and a move reads a few hundred points. A frame and then a zero-delay timeout land just
- * after the paint in every engine. An idle callback is missing in WebKit, and it may wait out a
- * running entrance or glide, whose frames leave little idle time.
+ * about 7 ms, and a move reads a few hundred points. An idle callback is missing in WebKit, and it
+ * may wait out a running entrance or glide, whose frames leave little idle time.
  *
  * @param model - The model the surface now draws.
  * @returns A cleanup that cancels a build not yet run.
  */
 function buildIndexAfterPaint(model: ScatterModel): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const frame = requestAnimationFrame(() => {
-    timer = setTimeout(() => {
-      indexOf(model);
-    }, 0);
+  return afterNextPaint(() => {
+    indexOf(model);
   });
-  return () => {
-    cancelAnimationFrame(frame);
-    clearTimeout(timer);
-  };
 }
 
 /** A domain's span, or 1 for an empty one, as `pointShares` divides by. */

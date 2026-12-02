@@ -3,12 +3,12 @@
 import { use, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { afterNextPaint } from "./chart-after-paint";
 import { slotTickLabel } from "./chart-axis";
 import { useAxisFormat, useAxisTicks } from "./chart-axis-format";
 import { useChartRoot, usePlotLayout } from "./chart-context";
 import { clientScale, writeAttribute, writeStyle } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
-import type { FollowerCause } from "./chart-followers";
 import { partSelector } from "./chart-part-marker";
 import { useChartFrame } from "./chart-plot";
 import { ChartCrosshairContext } from "./chart-scope-contexts";
@@ -137,9 +137,18 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
   const compactWidth = useRef(0);
   // Where the pill shows, so a compact pill that resizes places itself again; null while hidden.
   const placedAt = useRef<number | null>(null);
-  // The cause of the step that placed the pill, which its resize carries to the ticks it covers. The
-  // compact observer consumes it, and a commit repaint leaves it.
-  const placedBy = useRef<FollowerCause>("commit");
+  // A compact pill's pending key step, whose resize lands the ticks it covers or leaves at once. It
+  // holds the cancel of the step's expiry, and null when no step is pending. A key step that writes
+  // new text arms it, the compact observer consumes it, and any other new text clears it. A key step
+  // that keeps the pill's width gets no resize, so it expires in the task after the step's frame,
+  // once that frame's resize report has run, and a later width change, such as a loaded font, fades.
+  const snapStep = useRef<(() => void) | null>(null);
+  const clearSnap = (): void => {
+    snapStep.current?.();
+    snapStep.current = null;
+  };
+  // A pill that leaves compact mode or unmounts drops its pending step.
+  useLayoutEffect(() => (compact ? clearSnap : undefined), [compact]);
   // Measures again in the task after the next frame, once a measurement found no layout scale.
   const retry = useRef<() => void>(() => undefined);
   const deferred = useRef<() => void>(() => undefined);
@@ -183,9 +192,6 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     writeAttribute(node, "data-snap", placedAt.current !== null && cause === "glide-step" ? null : "");
     writeAttribute(node, "data-shown", "");
     placedAt.current = position;
-    // The step's new text resizes the stack span too, whose observer repaints as a commit before the
-    // compact observer applies the new width, so a commit keeps the step's cause for that width.
-    if (cause !== "commit") placedBy.current = cause;
     if (compact) {
       // The pill's text changes here, and its resize observer reports the new width before the
       // frame paints, so this paint places it at the width it had.
@@ -196,7 +202,18 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
           ? cached.text
           : slotTickLabel(labelInputs, active.slot, labelInputs.format);
       lastLabel.current = { inputs: labelInputs, slot: active.slot, text: label };
-      if (item !== null && item.textContent !== label) item.textContent = label;
+      // A pointer step or new text replaces any pending step, and a key step's text arms its own. A
+      // commit or key step that keeps the text, such as the commit the stack span's resize sends,
+      // keeps the pending step for the resize still to come.
+      const relabels = item !== null && item.textContent !== label;
+      if (relabels || cause === "glide-step") clearSnap();
+      if (item !== null && relabels) {
+        if (cause === "snap-step")
+          snapStep.current = afterNextPaint(() => {
+            snapStep.current = null;
+          });
+        item.textContent = label;
+      }
       place(node, known, drawn.frame, position, compactWidth.current);
       return;
     }
@@ -215,11 +232,9 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     retry.current = () => {
       if (retrying.current) return;
       retrying.current = true;
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          retrying.current = false;
-          deferred.current();
-        }, 0);
+      afterNextPaint(() => {
+        retrying.current = false;
+        deferred.current();
       });
     };
   });
@@ -258,7 +273,10 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     if (pill === null || pill === undefined) return;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentBoxSize[0]?.inlineSize;
-      if (width === undefined) return;
+      // A report that repeats the width already applied, such as the first one from an observer a
+      // later render attached again, leaves the pill in place and any pending step for the resize
+      // still to come.
+      if (width === undefined || width === compactWidth.current) return;
       compactWidth.current = width;
       const node = root.current;
       const known = measured.current;
@@ -266,8 +284,8 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
       if (node === null || known === null || drawn === null || position === null) return;
       // A key step's new text resizes the pill after the step painted, and the ticks it then covers
       // or leaves land at once with it.
-      const snap = placedBy.current === "snap-step" ? "snap" : "glide";
-      placedBy.current = "commit";
+      const snap = snapStep.current === null ? "glide" : "snap";
+      clearSnap();
       paintStep(context.root(), snap, () => {
         place(node, known, drawn.frame, position, width);
       });

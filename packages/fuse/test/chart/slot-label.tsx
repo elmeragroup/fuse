@@ -20,15 +20,18 @@ export const ZONE = "Europe/Oslo";
 export const DAY_AND_MONTH = { day: "numeric", month: "short" } as const;
 
 /**
- * `count` Oslo days from 20 September 2026, each at local midnight: UTC+2 until summer time ends on
- * 25 October, the 36th day, and UTC+1 after it.
+ * `count` Oslo days from 20 September 2026, or `from` days later, each at local midnight: UTC+2 until
+ * summer time ends on 25 October, the 36th day from 20 September, and UTC+1 after it. Summer time
+ * starts again at 02:00 on 28 March 2027, so 29 March is the first day whose midnight comes out an
+ * hour late, and no day may fall on or after it.
  *
  * @param count - How many days.
+ * @param from - How many days after 20 September the first one is.
  * @returns The rows.
  */
-export function days(count: number) {
+export function days(count: number, from = 0) {
   return Array.from({ length: count }, (_, index) => ({
-    day: new Date(Date.UTC(2026, 8, 20 + index) - (index <= 35 ? 2 : 1) * 3_600_000),
+    day: new Date(Date.UTC(2026, 8, 20 + from + index) - (from + index <= 35 ? 2 : 1) * 3_600_000),
     kwh: 10 + ((index * 7) % 13),
   }));
 }
@@ -66,7 +69,15 @@ function OwnedAxis({ format }: { format?: XFormat }): ReactNode {
 }
 
 /** A Root whose own state restyles it, so its children, built by the caller, stay the same. */
-function OwnedRoot({ count, children }: { count: number; children: ReactNode }): ReactNode {
+function OwnedRoot({
+  count,
+  from,
+  children,
+}: {
+  count: number;
+  from?: number;
+  children: ReactNode;
+}): ReactNode {
   const [style, setStyle] = useState<ChartStyle | undefined>(undefined);
   useEffect(() => {
     handles.styleRoot = (next) => {
@@ -75,7 +86,7 @@ function OwnedRoot({ count, children }: { count: number; children: ReactNode }):
   }, []);
   return (
     <Chart.Root
-      data={days(count)}
+      data={days(count, from)}
       config={{ kwh: { label: "Forbruk", color: "chart-1" } }}
       xKey="day"
       interval="day"
@@ -91,20 +102,25 @@ function OwnedRoot({ count, children }: { count: number; children: ReactNode }):
 /**
  * Oslo days as a line with an x axis and a SlotLabel in a line crosshair, 640 px wide.
  *
- * @param props - The day count, the axis's and the label's formats, a scale on the chart's
- *   wrapper, and whether the axis is one `handles` reaches.
+ * @param props - The day count and how many days after 20 September the first is, the axis's and
+ *   the label's formats, the label's style, a scale on the chart's wrapper, and whether the axis is
+ *   one `handles` reaches.
  * @returns The page.
  */
 export function DayChart({
   count,
+  from,
   format,
   slotFormat,
+  slotStyle,
   scale,
   owned,
 }: {
   count: number;
+  from?: number;
   format?: XFormat;
   slotFormat?: XFormat;
+  slotStyle?: ChartStyle;
   scale?: number;
   owned?: boolean;
 }): ReactNode {
@@ -117,11 +133,11 @@ export function DayChart({
           transform: scale === undefined ? undefined : `scale(${String(scale)})`,
           transformOrigin: "0 0",
         }}>
-        <OwnedRoot count={count}>
+        <OwnedRoot count={count} from={from}>
           {owned === true ? <OwnedAxis format={format} /> : <Chart.XAxis format={format} />}
           <Chart.Line dataKey="kwh" />
           <Chart.Crosshair>
-            <Chart.SlotLabel format={slotFormat} />
+            <Chart.SlotLabel format={slotFormat} style={slotStyle} />
           </Chart.Crosshair>
         </OwnedRoot>
       </div>
