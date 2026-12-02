@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pr-shots fixture: a target taller than the window that skips its rows</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      /* Puts the target, and the space after it, beyond the margin the browser renders around the window. */
+      .spacer {
+        height: 3000px;
+      }
+      /*
+       * The docs put `content-visibility: auto` on the API table's wrapper. The fixture also puts it
+       * on each row, so a row skips inside a table that skips.
+       */
+      [role="region"] {
+        width: 400px;
+        content-visibility: auto;
+        contain-intrinsic-height: auto 2400px;
+      }
+      /*
+       * Forty fixed 60px rows, the last mounted by the script below, make the table 2400px tall.
+       * That is taller than a window plus the margin the browser renders around it, so one scroll
+       * cannot paint both ends.
+       */
+      .row {
+        height: 60px;
+        content-visibility: auto;
+        contain-intrinsic-height: auto 60px;
+      }
+      /* The row's content, which a skipped row does not paint. */
+      .cell {
+        height: 60px;
+        background: rgb(0, 128, 0);
+      }
+      /*
+       * A fixed badge at the table's bottom right. The table's containment makes it the badge's
+       * containing block, so without that containment the badge leaves for the window.
+       */
+      .badge {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        width: 20px;
+        height: 20px;
+        background: rgb(0, 0, 255);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="spacer"></div>
+    <section role="region" aria-label="API reference">
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="row"><div class="cell"></div></div>
+      <div class="badge"></div>
+    </section>
+    <div class="spacer"></div>
+    <script>
+      // Mounts the fortieth row once the first row's cell lays out. The browser lays out no content
+      // that `content-visibility: auto` skips, so the row mounts only after a pass forces the table
+      // to paint, and it mounts skipped, offscreen. Painting it takes a second pass.
+      const region = document.querySelector('[role="region"]');
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.height > 0) {
+          observer.disconnect();
+          const row = document.createElement("div");
+          row.className = "row";
+          row.innerHTML = '<div class="cell"></div>';
+          region.insertBefore(row, region.querySelector(".badge"));
+        }
+      });
+      observer.observe(region.querySelector(".cell"));
+    </script>
+  </body>
+</html>

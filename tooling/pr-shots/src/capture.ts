@@ -524,15 +524,69 @@ const takeShot = Effect.fn("Capture.takeShot")(function* (
         await settle(page, readiness);
       }, fail);
     }
+    if (shot.frame === "page") {
+      yield* attempt(() => paintSkippedContent(page, readiness), fail);
+    }
     yield* shoot({ fullPage: shot.frame === "page" });
     return;
   }
+  yield* attempt(() => paintSkippedContent(page, readiness), fail);
   const clip = yield* attempt(() => paddedClip(page, element, options.pad), fail);
   if (clip === null) {
     return yield* fail("The frame has no layout box");
   }
   yield* shoot({ clip, fullPage: true });
 }, Effect.scoped);
+
+/** The most passes {@link paintSkippedContent} makes over the document. */
+const PAINT_PASSES = 3;
+
+/**
+ * Makes every element under `content-visibility: auto` in the main document paint its content,
+ * wherever it is, then settles. The browser skips that content outside the window, such as the
+ * docs API table, and a clip or full-page shot beyond the window shoots it blank. Scrolling cannot
+ * help a frame taller than the window. The pass does not reach frames.
+ *
+ * `auto` keeps layout, style and paint containment while it paints, so the override adds them to
+ * the authored `contain`, and a fixed or absolute child stays inside its element. Laying out the
+ * content can mount more, through a resize observer for one, so each pass that changed something
+ * settles and looks again, up to {@link PAINT_PASSES} times. The override leaves
+ * `content-visibility: hidden`, which `hidden="until-found"` uses, in place. Each shot's page
+ * closes after it, so nothing restores the override.
+ */
+async function paintSkippedContent(page: Page, readiness: PageReadiness): Promise<void> {
+  for (let pass = 0; pass < PAINT_PASSES; pass++) {
+    const painted = await page.evaluate(() => {
+      // Reads every computed style before the first write, so the pass recalculates style once,
+      // not once per element.
+      const skipped = [];
+      for (const element of document.querySelectorAll("*")) {
+        if (element instanceof HTMLElement || element instanceof SVGElement) {
+          const style = getComputedStyle(element);
+          if (style.contentVisibility === "auto") {
+            skipped.push({ element, authored: style.contain.split(" ") });
+          }
+        }
+      }
+      for (const { element, authored } of skipped) {
+        const contain =
+          authored.includes("strict") || authored.includes("content")
+            ? authored
+            : [
+                ...authored.filter((value) => value !== "none"),
+                ...["layout", "style", "paint"].filter((value) => !authored.includes(value)),
+              ];
+        element.style.setProperty("contain", contain.join(" "), "important");
+        element.style.setProperty("content-visibility", "visible", "important");
+      }
+      return skipped.length;
+    });
+    if (painted === 0) {
+      return;
+    }
+    await settle(page, readiness);
+  }
+}
 
 /** A theme the run picks. */
 type Picked = Extract<ThemeChoice, { readonly _tag: "picked" }>;

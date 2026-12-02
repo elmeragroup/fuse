@@ -66,7 +66,13 @@ do. After a theme picker closes it waits for the page's scroll lock to be releas
 and again before each shot it waits for React to settle, as below, then for `document.fonts.ready`.
 It finishes running animations and takes the shot with reduced
 motion, animations stopped and the caret hidden. Stopping cancels a scroll-linked animation, such as
-a scroll fade, so the run first commits the styles it shows onto its element and the shot keeps them.
+a scroll fade, so the run first commits the styles it shows onto its element and the shot keeps them. A
+stage, target or page shot also overrides `content-visibility: auto` to `visible` in the main
+document, not in its frames. The browser skips that content outside the window, so the docs API
+table further down would otherwise come out blank. The override keeps the layout, style and paint
+containment that `auto` applies, so it keeps the containing block of a fixed or absolute child. When
+page code, such as a resize observer, mounts more `auto` content once the painted content lays out,
+the run settles and overrides again, up to three passes.
 
 Network idle covers only the load. A click step that starts loading code, such as the landing's
 Neutral side with its lazily loaded Dashboard, finds the page already idle, and loaded code is not
@@ -361,7 +367,9 @@ functions it runs in each frame to read React's commits.
 `*.browser.test.ts`, so it needs no Playwright browser. `pnpm test:e2e` runs
 `capture.browser.test.ts`, which captures fixture pages in Chromium and checks each PNG's pixel
 size against the fixture's fixed geometry, including the clip of a control and the portaled popup
-it opened, reads the edge pixels of a scrolled strip to check that its scroll fade survives, and
+it opened, reads the edge pixels of a scrolled strip to check that its scroll fade survives, reads
+the first and last rows and a fixed badge of a target taller than the window whose rows skip
+painting offscreen, in a target shot and a page shot, and
 shoots React pages on React's production build. A part whose code never arrives must fail the
 shot: one a click mounts, one in a painted frame, and a server-rendered Activity that never
 hydrates. A part that loads must end the wait, and one that never loads under `opacity: 0` or in a
