@@ -24,7 +24,11 @@ import { expectFocusRing } from "../../../test/assert-focus-ring";
 import { expectInvalidFocusRing } from "../../../test/assert-invalid-ring";
 import { render } from "../../../test/browser-render";
 import { expectRenderTypeError } from "../../../test/caught-error";
-import { INCOMPLETE_NB, describeRequiredDateMessage } from "../../../test/date-required-message";
+import {
+  INCOMPLETE_EN,
+  INCOMPLETE_NB,
+  describeRequiredDateMessage,
+} from "../../../test/date-required-message";
 import {
   atEachDensity,
   expectArrowedSegmentsShow,
@@ -921,7 +925,7 @@ describe("DateField in forms", () => {
     expect(submitted).toEqual({ start: "2026-10-05" });
   });
 
-  it("blocks a submit with a required empty field, shows why and focuses its first segment", async () => {
+  it("blocks a submit with a required empty field, shows why, and rewords it as a draft is typed and erased in place", async () => {
     let submits = 0;
     renderThemed(
       withLocale(
@@ -932,13 +936,162 @@ describe("DateField in forms", () => {
         </Form>
       )
     );
+    const month = page.getByRole("spinbutton", { name: "month, Start date", exact: true });
     await userEvent.click(roleNamed("button", "Save"));
 
-    await expect
-      .element(page.getByRole("spinbutton", { name: "month, Start date", exact: true }))
-      .toHaveFocus();
+    await expect.element(month).toHaveFocus();
     await expect.poll(alertTexts).toEqual(["Fill out this field."]);
     expect(submits).toBe(0);
+
+    await userEvent.keyboard("1");
+    await expect.poll(alertTexts).toEqual([INCOMPLETE_EN]);
+    await expect.element(month).toHaveFocus();
+
+    await userEvent.keyboard("{Backspace}");
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+    await expect.element(month).toHaveFocus();
+  });
+
+  it("leaves a Field's onChange validate uncalled while a draft rewords the shown error", async () => {
+    let validateCalls = 0;
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Form aria-label="Booking" onFormSubmit={() => undefined}>
+          <Field.Root
+            name="start"
+            validationMode="onChange"
+            validate={() => {
+              validateCalls += 1;
+              return null;
+            }}>
+            <Field.Label>Start date</Field.Label>
+            <DateInput.Root required />
+            <Field.Error />
+          </Field.Root>
+          <button type="submit">Save</button>
+        </Form>
+      )
+    );
+    await userEvent.click(roleNamed("button", "Save"));
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+    const callsAfterSubmit = validateCalls;
+
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.poll(alertTexts).toEqual([INCOMPLETE_EN]);
+
+    expect(validateCalls).toBe(callsAfterSubmit);
+  });
+
+  it("holds a submit until a Field's async validate answers, after a draft completes the date it rejected", async () => {
+    const pending: { readonly value: unknown; readonly resolve: (error: string | null) => void }[] = [];
+    // Answers every check still waiting: the 4th of October is fully booked.
+    const answer = () => {
+      for (const check of pending.splice(0)) {
+        check.resolve(check.value === "2026-10-04" ? "Fully booked" : null);
+      }
+    };
+    let submits = 0;
+    let presses = 0;
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Form aria-label="Booking" onSubmitCapture={() => (presses += 1)} onFormSubmit={() => (submits += 1)}>
+          <Field.Root
+            name="start"
+            validationMode="onBlur"
+            validate={(value) =>
+              new Promise<string | null>((resolve) => {
+                pending.push({ value, resolve });
+              })
+            }>
+            <Field.Label>Start date</Field.Label>
+            <DateInput.Root />
+            <Field.Error />
+          </Field.Root>
+          <button type="submit">Save</button>
+        </Form>
+      )
+    );
+    await userEvent.click(spin("month, Start date"));
+    await userEvent.keyboard("10042026{Tab}");
+    await expect.poll(() => pending.length).toBeGreaterThan(0);
+    answer();
+    await expect.poll(alertTexts).toEqual(["Fully booked"]);
+
+    await userEvent.click(spin("day, Start date"));
+    await userEvent.keyboard("{Backspace}");
+    await expect.poll(segmentTexts).toEqual(["10", "dd", "2026"]);
+    // Leaves for Save. A half-typed date fails natively, so the Field's validate is not called.
+    await userEvent.keyboard("{Tab}{Tab}");
+    await expect.poll(alertTexts).toEqual([INCOMPLETE_EN]);
+
+    await userEvent.click(spin("day, Start date"));
+    await userEvent.keyboard("4");
+    await expect.poll(segmentTexts).toEqual(["10", "4", "2026"]);
+    // Under onBlur the completed draft asks nothing yet, and its incomplete error stays until the blur.
+    expect(pending).toEqual([]);
+    expect(alertTexts()).toEqual([INCOMPLETE_EN]);
+    await userEvent.click(roleNamed("button", "Save"));
+    await expect.poll(() => pending.length).toBeGreaterThan(0);
+    // The press submitted the form, and the pending check held it back from onFormSubmit.
+    expect(presses).toBe(1);
+    expect(submits).toBe(0);
+
+    answer();
+    await expect.poll(alertTexts).toEqual(["Fully booked"]);
+    expect(submits).toBe(0);
+  });
+
+  it("shows the missing value again when the host cancels a paste over a draft after a failed submit", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Form aria-label="Booking" onFormSubmit={() => undefined}>
+          <Field.Root name="start">
+            <Field.Label>Start date</Field.Label>
+            <DateInput.Root
+              required
+              onValueChange={(_value, details) => {
+                if (details.reason === "input-paste") {
+                  details.cancel();
+                }
+              }}
+            />
+            <Field.Error />
+          </Field.Root>
+          <button type="submit">Save</button>
+        </Form>
+      )
+    );
+    await userEvent.click(roleNamed("button", "Save"));
+    await userEvent.keyboard("1");
+    await expect.poll(alertTexts).toEqual([INCOMPLETE_EN]);
+
+    const data = new DataTransfer();
+    data.setData("text/plain", "2027-01-02");
+    spin("month, Start date").dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
+    );
+
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+    expect(segmentTexts()).toEqual(["mm", "dd", "yyyy"]);
+  });
+
+  it("shows no message for a first digit in a field forced invalid before any validation", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Form aria-label="Booking" onFormSubmit={() => undefined}>
+          <DateField label="Start date" name="start" isInvalid />
+        </Form>
+      )
+    );
+    await userEvent.click(spin("month, Start date"));
+    await userEvent.keyboard("1");
+
+    await expect.element(spin("month, Start date")).toHaveTextContent("01");
+    expect(alertTexts()).toEqual([]);
   });
 
   it("shows a returned error by name, focuses the first segment, and clears it on edit", async () => {

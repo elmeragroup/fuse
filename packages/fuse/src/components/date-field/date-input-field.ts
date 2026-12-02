@@ -11,7 +11,10 @@
 // Base UI counts a lone `valueMissing` only once a change or an explicit check marks the Field for
 // it, so an edited blur runs the Field's registered `validate` action, the check behind
 // `actionsRef.validate`, even when the edit left the value empty. That check leaves the Field's
-// `dirty` state to the committed value, and works when the host controls `dirty`. Outside any
+// `dirty` state to the committed value, and works when the host controls `dirty`. A draft can change
+// the input's own message without changing the value, so Base UI checks nothing. Once the Field
+// shows a failure of the input's own, the hook publishes the hidden input's new failure itself.
+// It skips the Field's `validate`, which keeps the timing its validation mode gives it. Outside any
 // Field, Base UI's default context is a shared object of no-ops whose ref no input may take, so the
 // hook leaves it alone and keeps the shown error itself.
 
@@ -27,6 +30,53 @@ import { NOOP } from "@base-ui/react/internals/noop";
 import { useValueChanged } from "@base-ui/react/internals/useValueChanged";
 
 import type { DateInputValidationError } from "./date-input-validation";
+
+/** What a Field publishes about its validity. */
+type FieldValidityData = ReturnType<typeof useFieldRootContext>["validityData"];
+
+/**
+ * The hidden input's failure as Base UI publishes a native verdict, with its message as the error.
+ *
+ * @param input - The hidden input, invalid with its message installed.
+ * @returns The validity fields of the Field's data.
+ */
+function nativeValidity(input: HTMLInputElement): Pick<FieldValidityData, "state" | "error" | "errors"> {
+  const { validity } = input;
+  const error = input.validationMessage;
+  return {
+    state: {
+      badInput: validity.badInput,
+      customError: validity.customError,
+      patternMismatch: validity.patternMismatch,
+      rangeOverflow: validity.rangeOverflow,
+      rangeUnderflow: validity.rangeUnderflow,
+      stepMismatch: validity.stepMismatch,
+      tooLong: validity.tooLong,
+      tooShort: validity.tooShort,
+      typeMismatch: validity.typeMismatch,
+      valid: validity.valid,
+      valueMissing: validity.valueMissing,
+    },
+    error,
+    errors: [error],
+  };
+}
+
+/**
+ * Whether the Field's own validation published the input's own failure: a native one, such as a
+ * missing value, or the message the input installed. The `invalid` prop and a Form error do not
+ * count, and nor does an error from the Field's `validate`.
+ *
+ * @param data - The Field's published validity.
+ * @param ownMessage - The message the input had installed.
+ * @returns Whether `data` shows the input's own failure.
+ */
+function showsOwnFailure(data: FieldValidityData, ownMessage: string): boolean {
+  return (
+    data.state.valid === false &&
+    (!data.state.customError || (ownMessage !== "" && data.error === ownMessage))
+  );
+}
 
 /** What the Field integration reads from the input. */
 export type DateInputFieldOptions = {
@@ -166,6 +216,37 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   const handledRequest = useRef(0);
   // Whether the pending request comes from an edited blur, which also checks a missing value.
   const checkMissing = useRef(false);
+
+  // A draft that starts, ends or changes the input's own error changes its message but no value. A
+  // shown error of the input's own then follows the message at once. Left to the blur of a click
+  // elsewhere, a longer or shorter message could move the clicked control between press and
+  // release. A change of value or a pending blur validates in this commit instead. A typed draft
+  // that leaves the input valid changes nothing yet: the Field's `validate` may still reject the
+  // value, so the verdict waits for the next blur, change or submit. A draft a new granularity or
+  // hour cycle drops validates through `revalidate`.
+  const refreshed = useRef({ iso, error, message });
+  useLayoutEffect(() => {
+    const before = refreshed.current;
+    refreshed.current = { iso, error, message };
+    if (
+      (before.error === error && before.message === message) ||
+      before.iso !== iso ||
+      handledRequest.current !== validationRequest
+    ) {
+      return;
+    }
+    const input = hiddenInput.current;
+    if (input === null || input.validity.valid) {
+      return;
+    }
+    setShownError((shown) => (shown === null ? null : error));
+    if (!inField || !input.willValidate) {
+      return;
+    }
+    const native = nativeValidity(input);
+    setValidityData((data) => (showsOwnFailure(data, before.message) ? { ...data, ...native } : data));
+  }, [iso, error, message, validationRequest, inField, setValidityData]);
+
   useLayoutEffect(() => {
     if (handledRequest.current === validationRequest) {
       return;
