@@ -2084,6 +2084,7 @@ describe("DatePicker focus boundary", () => {
   it("validates a draft once focus leaves the popup and shows a wrapper only real blurs", async () => {
     const focused: EventTarget[] = [];
     const blurred: EventTarget[] = [];
+    let clicks = 0;
     renderThemed(
       withLocale(
         "en-US",
@@ -2091,7 +2092,9 @@ describe("DatePicker focus boundary", () => {
           <div onFocus={(event) => focused.push(event.target)} onBlur={(event) => blurred.push(event.target)}>
             <DatePickerField label="Start date" />
           </div>
-          <button type="button">After</button>
+          <button type="button" onClick={() => (clicks += 1)}>
+            After
+          </button>
         </>
       )
     );
@@ -2104,6 +2107,8 @@ describe("DatePicker focus boundary", () => {
 
     await userEvent.click(roleNamed("button", "After"));
     await expect.element(page.getByText(/The field is incomplete/u)).toBeVisible();
+    // The message the blur shows above the button cannot move it before the release.
+    expect(clicks).toBe(1);
     // Every blur the wrapper sees is of the element that last took focus inside it.
     expect(focused[0]).toBe(month);
     expect(blurred).toEqual(focused);

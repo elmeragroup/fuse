@@ -44,6 +44,7 @@ import {
   renderThemed,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { withTouchscreen } from "../../../test/touch-input";
 import { wordLineCount } from "../../../test/word-lines";
 import { segmentWithCustomSlot, segmentWithCustomType } from "../../../test/wrapped-date-segment";
 import { definedProps } from "../../internal/defined-props";
@@ -901,16 +902,17 @@ describe("DateRangePickerField in forms", () => {
       .toHaveAttribute("data-invalid", "true");
   });
 
-  it("blocks a submit with a required empty end, merges both ends' messages once, and keeps a press on Save below a half-typed start's error a click", async () => {
-    let submits = 0;
+  /**
+   * A `Form` `width` pixels wide with a required range above Save, counting the submit events it
+   * receives and the submits its validation lets through.
+   */
+  function narrowBooking(width: number) {
     let submitEvents = 0;
+    let submits = 0;
     renderThemed(
       withLocale(
         "en-US",
-        // At this width the merged message for a half-typed start and an empty end wraps onto more
-        // lines than "Fill out this field." takes, so a message that changed between press and
-        // release would move Save out from under the pointer.
-        <div style={{ width: "320px" }}>
+        <div style={{ width }}>
           <Form
             aria-label="Booking"
             onFormSubmit={() => (submits += 1)}
@@ -921,12 +923,20 @@ describe("DateRangePickerField in forms", () => {
         </div>
       )
     );
+    return { submitEvents: () => submitEvents, submits: () => submits };
+  }
+
+  it("blocks a submit with a required empty end, merges both ends' messages once, and keeps a press on Save below a half-typed start's error a click", async () => {
+    // At this width the merged message for a half-typed start and an empty end wraps onto more
+    // lines than "Fill out this field." takes, so a message that changed between press and
+    // release would move Save out from under the pointer.
+    const booking = narrowBooking(320);
     const startMonth = page.getByRole("spinbutton", { name: "month, Start Date, Stay", exact: true });
     await userEvent.click(roleNamed("button", "Save"));
 
     await expect.element(startMonth).toHaveFocus();
     await expect.poll(alertTexts).toEqual(["Fill out this field."]);
-    expect(submits).toBe(0);
+    expect(booking.submits()).toBe(0);
 
     await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
     await userEvent.keyboard("10");
@@ -935,8 +945,92 @@ describe("DateRangePickerField in forms", () => {
     await userEvent.click(roleNamed("button", "Save"));
 
     await expect.element(startMonth).toHaveFocus();
-    expect(submitEvents).toBe(2);
-    expect(submits).toBe(0);
+    expect(booking.submitEvents()).toBe(2);
+    expect(booking.submits()).toBe(0);
+  });
+
+  it("keeps a press on Save a click when the press's blur first shows a half-typed start's error", async () => {
+    const booking = narrowBooking(414);
+    await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
+    await userEvent.keyboard("10");
+    await expect.element(roleNamed("spinbutton", "day, Start Date, Stay")).toHaveTextContent("10");
+    expect(alertTexts()).toEqual([]);
+
+    await userEvent.click(roleNamed("button", "Save"));
+
+    expect(booking.submitEvents()).toBe(1);
+    await expect
+      .poll(alertTexts)
+      .toEqual([
+        "Please enter a valid value. The field is incomplete or has an invalid date. Fill out this field.",
+      ]);
+  });
+
+  it("keeps a tap on Save a click when the tap's blur first shows a half-typed start's error", async () => {
+    const booking = narrowBooking(414);
+    await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
+    await userEvent.keyboard("10");
+    await expect.element(roleNamed("spinbutton", "day, Start Date, Stay")).toHaveTextContent("10");
+    const save = roleNamed("button", "Save").getBoundingClientRect();
+
+    // A tap blurs the field at its compat mousedown, which comes after the touch lifts.
+    await withTouchscreen(async (screen) => {
+      await screen.place([{ x: save.left + save.width / 2, y: save.top + save.height / 2 }]);
+      await screen.lift();
+    });
+
+    await expect.poll(booking.submitEvents).toBe(1);
+    await expect
+      .poll(alertTexts)
+      .toEqual([
+        "Please enter a valid value. The field is incomplete or has an invalid date. Fill out this field.",
+      ]);
+  });
+
+  it("keeps a press on Save a click when focus is in the open calendar and the press's blur shows a half-typed start's error", async () => {
+    const booking = narrowBooking(414);
+    await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
+    await userEvent.keyboard("10");
+    await userEvent.click(roleNamed("button", "Calendar Stay"));
+    await waitForPopupFocus(await waitForPopupSettled());
+    // The start's blur waits while focus is in the popup, so no error shows yet.
+    expect(alertTexts()).toEqual([]);
+
+    await userEvent.click(roleNamed("button", "Save"));
+
+    expect(booking.submitEvents()).toBe(1);
+    await expect
+      .poll(alertTexts)
+      .toEqual([
+        "Please enter a valid value. The field is incomplete or has an invalid date. Fill out this field.",
+      ]);
+  });
+
+  it("keeps a press on Save a click when the press's blur clamps a day and shrinks the error", async () => {
+    // The year the blank year segment fills in is 2026, whose February has 28 days.
+    freezeToday(AWAY_TODAY);
+    const booking = narrowBooking(414);
+    await userEvent.click(roleNamed("button", "Save"));
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+
+    await userEvent.click(roleNamed("spinbutton", "year, Start Date, Stay"));
+    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
+    await userEvent.keyboard("30");
+    await userEvent.click(roleNamed("spinbutton", "month, Start Date, Stay"));
+    await userEvent.keyboard("2");
+    await expect
+      .poll(alertTexts)
+      .toEqual([
+        "Please enter a valid value. The field is incomplete or has an invalid date. Fill out this field.",
+      ]);
+
+    await userEvent.click(roleNamed("button", "Save"));
+
+    // The blur clamped February 30 to the 28th, which leaves only the empty end's message.
+    await expect.element(roleNamed("spinbutton", "day, Start Date, Stay")).toHaveTextContent("28");
+    await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+    expect(booking.submitEvents()).toBe(2);
   });
 
   it("lets a native form submit again once a reset puts back a valid range over an end-before-start error", async () => {

@@ -25,6 +25,7 @@ import { Separator } from "../separator/separator";
 import { constraintMessage, firstFailedConstraint } from "./constraint-message";
 import { fieldLegendVariants, fieldVariants } from "./field-variants";
 import { fieldStrings } from "./intl";
+import { PressHoldOwnerContext, useExtensiblePressLayoutHold } from "./use-press-layout-hold";
 
 /** How a `Field.Set` collects the description elements it holds. */
 type DescriptionRegistry = {
@@ -77,17 +78,23 @@ export function FieldRoot({
   className,
   orientation = "vertical",
   requiredMessage,
+  ref,
   ...props
 }: FieldRootProps): ReactElement {
+  const hold = useExtensiblePressLayoutHold();
+  const mergedRef = useMergedRefs(ref, hold.ref);
   return (
     <DescriptionOwnerContext.Provider value={fieldDescriptionOwner}>
       <RequiredMessageContext value={requiredMessage}>
-        <FieldPrimitive.Root
-          data-slot="field"
-          data-orientation={orientation}
-          className={mergeClassName(className, fieldVariants({ orientation }).root())}
-          {...props}
-        />
+        <PressHoldOwnerContext value={hold.addOwner}>
+          <FieldPrimitive.Root
+            data-slot="field"
+            data-orientation={orientation}
+            className={mergeClassName(className, fieldVariants({ orientation }).root())}
+            {...props}
+            ref={mergedRef}
+          />
+        </PressHoldOwnerContext>
       </RequiredMessageContext>
     </DescriptionOwnerContext.Provider>
   );

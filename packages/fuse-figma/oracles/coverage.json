@@ -2684,6 +2684,22 @@
       {
         "part": "input",
         "className": "aria-disabled:opacity-100"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "pagination-edge": [
@@ -3104,6 +3120,22 @@
       {
         "part": "arrow",
         "className": "data-[side=top]:rotate-180"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "radio-group": [
@@ -3118,6 +3150,22 @@
       {
         "part": "radio-group",
         "className": "has-[>[data-selection-item]]:gap-0"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "radio-icon-button": [
@@ -3134,6 +3182,22 @@
       {
         "part": "field",
         "className": "[&>.sr-only]:w-auto"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "select-trigger": [
@@ -3470,12 +3534,44 @@
       {
         "part": "field",
         "className": "[&>.sr-only]:w-auto"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "textarea-field": [
       {
         "part": "field",
         "className": "[&>.sr-only]:w-auto"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "textarea": [
@@ -4444,6 +4540,22 @@
       {
         "part": "year",
         "className": "forced-colors:focus:text-[HighlightText]"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "date-picker": [
@@ -4750,6 +4862,22 @@
       {
         "part": "year",
         "className": "forced-colors:focus:text-[HighlightText]"
+      },
+      {
+        "part": "field",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "field",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "tabs-trigger": [
@@ -6125,6 +6253,22 @@
       {
         "part": "year",
         "className": "forced-colors:focus:text-[HighlightText]"
+      },
+      {
+        "part": "date-range-picker",
+        "className": "data-[press-layout-hold=clip]:overflow-y-clip!"
+      },
+      {
+        "part": "date-range-picker",
+        "className": "data-press-layout-hold:[block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "date-range-picker",
+        "className": "data-press-layout-hold:[max-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "date-range-picker",
+        "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
       }
     ],
     "list-detail-sheet": [

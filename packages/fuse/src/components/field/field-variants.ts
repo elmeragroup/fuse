@@ -23,6 +23,7 @@ import { cn } from "../../styles/cn";
 import { fieldLabelCardShellClass } from "../../styles/inner-corner/field-label";
 import { labelTypeClass } from "../../styles/label-type";
 import { tv } from "../../styles/tv";
+import { pressLayoutHoldClass } from "./press-layout-hold-class";
 
 const headingClass = cn(
   labelTypeClass,
@@ -31,7 +32,7 @@ const headingClass = cn(
 
 export const fieldVariants = tv({
   slots: {
-    root: "group/field flex w-full data-invalid:text-error",
+    root: cn("group/field flex w-full data-invalid:text-error", pressLayoutHoldClass),
     title: ["items-center", headingClass],
     label: [
       fieldLabelCardShellClass,
