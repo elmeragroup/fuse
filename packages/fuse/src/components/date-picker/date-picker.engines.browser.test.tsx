@@ -62,7 +62,6 @@ describe("DatePicker popup time zone name in every engine", () => {
   ])(
     "holds 14:30 $name pasted on $today, and ignores 14:30 $other",
     async ({ today, name, other, day, committed }) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(today));
       renderThemed(withLocale("en-US", <OsloPicker />));
       await userEvent.click(roleNamed("button", "Calendar Starts"));

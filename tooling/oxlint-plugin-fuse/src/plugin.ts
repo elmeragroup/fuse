@@ -12,6 +12,7 @@ import { noBaseUiPreviewMenu } from "./rules/no-base-ui-preview-menu.ts";
 import { noClockMovingInput } from "./rules/no-clock-moving-input.ts";
 import { noColorLiteral } from "./rules/no-color-literal.ts";
 import { noDataSlotSelector } from "./rules/no-data-slot-selector.ts";
+import { noDateOnlyFakeTimers } from "./rules/no-date-only-fake-timers.ts";
 import { noDisplayNameAssignment } from "./rules/no-display-name-assignment.ts";
 import { noHookCalls } from "./rules/no-hook-calls.ts";
 import { noHostInCheck } from "./rules/no-host-in-check.ts";
@@ -50,6 +51,7 @@ const plugin: Plugin = {
     "no-clock-moving-input": noClockMovingInput,
     "no-color-literal": noColorLiteral,
     "no-data-slot-selector": noDataSlotSelector,
+    "no-date-only-fake-timers": noDateOnlyFakeTimers,
     "no-display-name-assignment": noDisplayNameAssignment,
     "no-hook-calls": noHookCalls,
     "no-host-in-check": noHostInCheck,

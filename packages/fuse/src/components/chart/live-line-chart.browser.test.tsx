@@ -151,11 +151,9 @@ function focused(): readonly [string | null, string | null, string | null] {
 }
 
 /**
- * Freeze the wall clock at an instant for the rest of the test, so the live window Root ends at
- * `Date.now()` holds still while animation frames keep running.
+ * Pin the wall clock at an instant for the rest of the test while animation frames keep running.
  */
 function freezeWallClock(at: number): void {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(at);
   onTestFinished(() => {
     vi.useRealTimers();

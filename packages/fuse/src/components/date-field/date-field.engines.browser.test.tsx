@@ -85,17 +85,18 @@ describe("DateField text in every engine", () => {
 
 describe("DateField zone name in every engine", () => {
   afterEach(() => {
-    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   // React Aria names an empty zoned field's zone for today: Oslo's summer name in June, its winter
-  // one in January. The clock is read once the field has mounted, never while it renders.
+  // one in January. The clock is read once the field has mounted, never while it renders. The test
+  // stubs `Date.now()`, the clock `todayInstant` documents; `vi.setSystemTime` would also pin
+  // `Temporal.Now`.
   it.each([
     ["2030-06-15T12:00:00Z", "GMT+2"],
     ["2030-01-15T12:00:00Z", "GMT+1"],
   ] as const)("names an empty Oslo field's zone for today at %s as %s", async (now, name) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(now));
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
     const group = mount<Temporal.ZonedDateTime>("en-US", { granularity: "minute", timeZone: "Europe/Oslo" });
 
     await expect.poll(() => group.querySelector('[data-type="timeZoneName"]')?.textContent).toBe(name);

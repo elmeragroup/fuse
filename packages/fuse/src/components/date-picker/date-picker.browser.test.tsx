@@ -495,7 +495,6 @@ describe("DatePicker with a description wider than its block parent", () => {
 describe("DatePicker.TimeInput", () => {
   beforeEach(() => {
     // An empty picker opens on today's month; the calendar reads today from Date.now().
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
   });
   afterEach(() => {
@@ -1848,7 +1847,6 @@ describeRequiredDateMessage("DatePickerField required message", (props) => (
 describe("DatePicker held day and the close transaction", () => {
   // An empty picker opens on today's month; the calendar reads today from Date.now().
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
   });
   afterEach(() => {
@@ -2185,7 +2183,6 @@ describe("DatePicker composition", () => {
 
 describe("DatePicker disabled", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
   });
   afterEach(() => {

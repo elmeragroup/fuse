@@ -1219,7 +1219,6 @@ describe("DateRangePicker end in another zone than its start", () => {
       );
     }
     // An empty picker's calendar shows today's month, November here.
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
@@ -1757,7 +1756,6 @@ describe("DateRangePicker naming", () => {
 
 describe("DateRangePicker disabled", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
   });
   afterEach(() => {
@@ -1990,7 +1988,6 @@ describe("date props past the types", () => {
 
 describe("DateRangePicker held ranges", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
   });
   afterEach(() => {

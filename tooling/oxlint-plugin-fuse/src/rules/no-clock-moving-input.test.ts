@@ -197,6 +197,11 @@ ruleTester.run("no-clock-moving-input", noClockMovingInput, {
       errors: polls("vi.waitFor"),
     },
     {
+      // Vitest exports `vitest` as the same object as `vi`.
+      code: 'import { it, vitest } from "vitest"; it("waits", async () => { vitest.useFakeTimers(); await vitest.waitFor(() => check()); });',
+      errors: polls("vi.waitFor"),
+    },
+    {
       code: `${IMPORTS} it("waits", async () => { useFakeTimeouts(); await vi.waitUntil(() => ready); });`,
       errors: polls("vi.waitUntil"),
     },

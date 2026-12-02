@@ -42,7 +42,6 @@ import { Calendar } from "./index";
 const TODAY = "2030-06-15";
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
 });
 

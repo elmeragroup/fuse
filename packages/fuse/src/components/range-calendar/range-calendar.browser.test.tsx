@@ -24,7 +24,6 @@ import { RangeCalendar } from "./index";
 import type { RangeCalendarRootProps } from "./range-calendar";
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-06-15T12:00:00"));
 });
 

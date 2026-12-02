@@ -65,7 +65,6 @@ import { DateInput } from "./index";
 const UNCHANGED = "unchanged";
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2030-06-15T12:00:00"));
 });
 
