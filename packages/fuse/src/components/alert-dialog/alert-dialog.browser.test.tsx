@@ -249,11 +249,14 @@ describe("AlertDialog", () => {
     expect(action.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
     expect(cancel.hasAttribute("disabled")).toBe(false);
     expect(cancel.getAttribute("aria-disabled")).toBe(pending ? "true" : null);
-    // A destructive dialog opens on Cancel. Tabbing away and back proves Cancel is a tab stop.
-    await expect.element(page.getByRole("button", { name: "Cancel", exact: true })).toHaveFocus();
+    // A destructive dialog opens on Cancel, a tab stop that Tab and Shift+Tab return to.
+    expect(cancel.tabIndex).toBeGreaterThanOrEqual(0);
+    await expect.element(cancel).toHaveFocus();
     await userEvent.tab();
     await userEvent.tab({ shift: true });
-    expect(document.activeElement).toBe(cancel);
+    // With the action disabled, focus can briefly land on a focus guard, and Base UI returns it to
+    // Cancel on the next frame, so wait for focus rather than read it at once.
+    await expect.element(cancel).toHaveFocus();
   });
 
   function ControlledConfirm({
