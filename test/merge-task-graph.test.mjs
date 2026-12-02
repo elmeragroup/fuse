@@ -316,37 +316,36 @@ it.each(FIGMA_JOBS)(
   30_000
 );
 
-/** @type {Map<string, string[]> | undefined} */
-let testGraph;
+/** The arguments that resolve the `turbo run test` graph. */
+const TEST_GRAPH = ["run", "test"];
 
 /**
- * Each task's direct dependencies in the `turbo run test` graph, resolved once per file.
+ * A task's direct dependencies among resolved tasks.
+ * @param {Record<string, unknown>[]} tasks
  * @param {string} taskId
  * @returns {string[]}
  */
-function testDependencies(taskId) {
-  testGraph ??= new Map(
-    turboTasks(["run", "test"]).map((task) => [
-      asString(task.taskId, "task id"),
-      Array.isArray(task.dependencies) ? task.dependencies.map((entry) => asString(entry, "dependency")) : [],
-    ])
-  );
-  const dependencies = testGraph.get(taskId);
-  if (dependencies === undefined) throw new Error(`${taskId} is not in the test graph`);
-  return dependencies;
+function directDependencies(tasks, taskId) {
+  const task = tasks.find((entry) => entry.taskId === taskId);
+  if (task === undefined) throw new Error(`${taskId} is not in the resolved graph`);
+  return Array.isArray(task.dependencies)
+    ? task.dependencies.map((entry) => asString(entry, "dependency"))
+    : [];
 }
 
 /**
- * Whether a task in the `turbo run test` graph transitively depends on @elmeragroup/fuse#build.
+ * Whether a task transitively depends on a prerequisite task among resolved tasks.
+ * @param {Record<string, unknown>[]} tasks
  * @param {string} taskId
+ * @param {string} prerequisite
  * @param {Set<string>} [seen]
  * @returns {boolean}
  */
-function reachesFuseBuild(taskId, seen = new Set()) {
+function reaches(tasks, taskId, prerequisite, seen = new Set()) {
   if (seen.has(taskId)) return false;
   seen.add(taskId);
-  return testDependencies(taskId).some(
-    (dependency) => dependency === "@elmeragroup/fuse#build" || reachesFuseBuild(dependency, seen)
+  return directDependencies(tasks, taskId).some(
+    (dependency) => dependency === prerequisite || reaches(tasks, dependency, prerequisite, seen)
   );
 }
 
@@ -355,7 +354,10 @@ it("builds @elmeragroup/fuse before the Fuse and app test tasks, including the a
   // with their own `["build"]`; the density tripwires then rely on the transitive edge.
   // @elmeragroup/color opts out deliberately; the next test pins that.
   for (const taskId of ["@elmeragroup/fuse#test", "docs#test", "static-theme#test"]) {
-    expect(reachesFuseBuild(taskId), `${taskId} must transitively build @elmeragroup/fuse`).toBe(true);
+    expect(
+      reaches(resolvedTasks(TEST_GRAPH), taskId, "@elmeragroup/fuse#build"),
+      `${taskId} must transitively build @elmeragroup/fuse`
+    ).toBe(true);
   }
 }, 30_000);
 
@@ -364,17 +366,17 @@ it("runs the color package's unit tests without waiting on any other task", () =
   // the color suites read only src/. Any edge would re-serialize them behind other work; the
   // reachability check names the Fuse build as the regression that matters most.
   expect(
-    reachesFuseBuild("@elmeragroup/color#test"),
+    reaches(resolvedTasks(TEST_GRAPH), "@elmeragroup/color#test", "@elmeragroup/fuse#build"),
     "@elmeragroup/color#test must not wait for the Fuse build"
   ).toBe(false);
-  expect(testDependencies("@elmeragroup/color#test")).toEqual([]);
+  expect(directDependencies(resolvedTasks(TEST_GRAPH), "@elmeragroup/color#test")).toEqual([]);
 }, 30_000);
 
 it("runs the MCP server's unit tests without waiting on the Fuse build or the docs catalog", () => {
   // apps/mcp/turbo.json clears the root test edge: the suites read a fixture catalog under
   // apps/mcp/test and skill folders that need no build, so neither the Fuse build nor
   // docs#generate may order them. The check against the generated catalog is test:catalog.
-  expect(testDependencies("mcp#test")).toEqual([]);
+  expect(directDependencies(resolvedTasks(TEST_GRAPH), "mcp#test")).toEqual([]);
 }, 30_000);
 
 it("runs docs build before type-check, not against the same .next", () => {
@@ -404,4 +406,51 @@ it("the browser job schedules the browser, e2e and packed-consumer gates", () =>
     "docs#test:e2e",
     "static-theme#test:browser",
   ]);
+}, 30_000);
+
+/**
+ * The committed API files `docs#generate` writes: each component's api.json and each extra entry's
+ * <entry>.api.json beside it.
+ */
+const DOCS_API_FILE = /^apps\/docs\/src\/app\/[^/]+\/components\/[^/]+\/(?:[^/]+\.)?api\.json$/;
+
+/**
+ * The tasks that read the docs API files through `dependencyOutputs` inputs. Turbo's dry run omits
+ * those inputs, so the check names them here.
+ */
+const DOCS_API_READERS = ["@elmeragroup/fuse-figma#test", "@elmeragroup/oxlint-plugin-fuse#test"];
+
+it("orders every task that reads the docs API files after docs#generate in the check graph", () => {
+  // Unit under test: the task graph Turbo resolves for `check`. Oracles: the readers named above,
+  // and the files Turbo hashes for each task through a glob it declares. apps/docs/turbo.json says
+  // why a reader that runs beside docs#generate can read a file missing or cut short. Turbo's
+  // default inputs hash a whole package, which says nothing about what a task reads, so only a
+  // positive declared glob counts: not `$TURBO_DEFAULT$` and not a `!` exclusion.
+  const tasks = resolvedTasks(["run", "check"]);
+  const runnable = new Set(executableTaskIds(tasks));
+  for (const taskId of ["docs#generate", ...DOCS_API_READERS]) {
+    expect(runnable, `${taskId} must run a script in the check graph`).toContain(taskId);
+  }
+  const globReaders = tasks
+    .filter((task) => {
+      const taskId = asString(task.taskId, "task id");
+      if (taskId === "docs#generate" || !runnable.has(taskId)) return false;
+      const declared = asRecord(task.resolvedTaskDefinition, "resolved task definition").inputs;
+      const directory = asString(task.directory, "task directory");
+      const globs = (Array.isArray(declared) ? declared : [])
+        .map((glob) => asString(glob, "declared input"))
+        .filter((glob) => glob !== "$TURBO_DEFAULT$" && !glob.startsWith("!"))
+        // Turbo reads `\\(` as a literal parenthesis; Node's matchesGlob takes a class for it.
+        .map((glob) => posix.join(directory, glob.replace(/\\(.)/g, "[$1]")));
+      return Object.keys(asRecord(task.inputs, "task inputs"))
+        .map((file) => posix.join(directory, file))
+        .some((path) => DOCS_API_FILE.test(path) && globs.some((glob) => posix.matchesGlob(path, glob)));
+    })
+    .map((task) => asString(task.taskId, "task id"));
+  for (const taskId of new Set([...DOCS_API_READERS, ...globReaders])) {
+    expect(
+      reaches(tasks, taskId, "docs#generate"),
+      `${taskId} reads the docs API files, so it must depend on docs#generate`
+    ).toBe(true);
+  }
 }, 30_000);
