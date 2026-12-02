@@ -6,7 +6,7 @@
  * parts. `component-spec.ts` assembles a set from the root of each cell.
  */
 
-import { PAINTED_OVER, placedRoom, planPlacement, UNPAINTABLE } from "./absolute-placement";
+import { holdsAbsolutes, PAINTED_OVER, placedRoom, planPlacement, UNPAINTABLE } from "./absolute-placement";
 import type { PlacementPlan } from "./absolute-placement";
 import { readLiftedLast } from "./block-frame";
 import { drawBorderUnderLayers } from "./border-layer";
@@ -17,6 +17,7 @@ import {
   FULL_WIDTH_COLUMN_DETAIL,
   HUGGING_ROWS_DETAIL,
   isPlainBlock,
+  keepsCenteredForBlock,
   negativeRowSpacing,
   orderModified,
   readFlow,
@@ -563,6 +564,11 @@ type UnclippedBox = {
   readonly clip: (box: BoxSpec, edges: ContentBoxRead["edges"]) => BoxSpec;
   /** The used border width on each side, as the stroke draws it. */
   readonly borders: BorderWidths;
+  /**
+   * Whether the box's auto layout centers its one layer, an absolute part, in place of that part's
+   * containing block, an element above the box, as `placeParts` in `placement.ts` draws it.
+   */
+  readonly centersForBlockAbove: boolean;
 };
 
 /** Map a box as {@link mapBox} does, leaving the move of its fill inside the border to the caller. */
@@ -743,6 +749,7 @@ function mapBoxBeforeClip(
         instance: part.kind === "instance",
       })),
       others,
+      icons: [...onSide("start"), ...onSide("end")].map(({ style }) => style),
       // The flow ends with the last part after the label, else the last end icon, else the label, else
       // the last start icon or part.
       last:
@@ -1249,9 +1256,17 @@ function mapBoxBeforeClip(
     // A row spaces its layers by `column-gap` (CSS Box Alignment 3 §8.1), as `gap-x-4` does.
     (layout.flex && layout.direction === "HORIZONTAL" ? number("column-gap", "itemSpacing") : undefined) ??
     ZERO;
+  // Only a row whose one layer in flow is a frame part keeps that frame centered for an absolute
+  // layer inside it, as Radio's root keeps its indicator (#1282).
+  const [onlyFrame, ...moreFlowing] = flowing;
+  const lone = others.length === 0 && moreFlowing.length === 0 && onlyFrame?.kind === "frame";
   const counterAlign =
     placed?.counterAlign ??
     centresBesideSpan(layout, sizing.horizontal, flowing, (part) => mapped[drawn.indexOf(part)]?.layer) ??
+    keepsCenteredForBlock(layout, {
+      holdsAbsolutes: holdsAbsolutes(reader, box.positionedBy),
+      centersForBlockAbove: lone && mapped[drawn.indexOf(onlyFrame)]?.centersForBlockAbove === true,
+    }) ??
     (textBlock ? blockLineAlign(layout, sizing, limits) : layout.counterAlign);
   // The parts before the label sit first, sectioned where separators cancel the box's padding, and
   // the parts after the label last.
@@ -1392,9 +1407,12 @@ function mapBoxBeforeClip(
   const stacked: BoxSpec = firstOnTop ? { ...painted, firstOnTop: true } : painted;
   // The fill moves onto a layer inside the border once the layers are in paint order, beneath them.
   const corners = corner === undefined && setsCorner(reader) ? "unread" : "read";
+  // The block lies above the box where the box holds no absolute descendant itself.
+  const centersForBlockAbove = placement.centersAbsoluteInParent && !holdsAbsolutes(reader, box.positionedBy);
   return {
     box: stacked,
     borders,
+    centersForBlockAbove,
     clip:
       paddingBox === undefined
         ? (unclipped) => unclipped
@@ -1726,7 +1744,12 @@ function mapPart(
     };
     return instance === layer ? mapped : { ...mapped, wrapped: instance };
   }
-  const { box: frame, clip, borders } = mapBoxBeforeClip(part.child, part.cascade, scope, room, part.parts);
+  const {
+    box: frame,
+    clip,
+    borders,
+    centersForBlockAbove,
+  } = mapBoxBeforeClip(part.child, part.cascade, scope, room, part.parts);
   const floored =
     minimum === undefined ? frame : { ...frame, limits: { ...frame.limits, minWidth: minimum } };
   const own =
@@ -1773,7 +1796,7 @@ function mapPart(
   // The browser measures a part that scales at its scaled size, which its dot draws; any other part's
   // border box is its own frame, inside the frame of its margins where it has one.
   const border = scaled?.dot ?? (framed ? inMargins : layer);
-  return {
+  const mappedPart: MappedPart = {
     layer,
     stacked: layer,
     style: part.cascade.style,
@@ -1786,6 +1809,7 @@ function mapPart(
     border,
     part: { key: part.key, at: part.cascade.drawnAt },
   };
+  return centersForBlockAbove ? { ...mappedPart, centersForBlockAbove: true } : mappedPart;
 }
 
 /**
@@ -1925,6 +1949,12 @@ type MappedPart = {
   readonly border: FrameLayerSpec | InstanceLayerSpec;
   /** The part's key and where its element sits, which the cell's record of drawn parts notes. */
   readonly part: { readonly key: string; readonly at: DrawnAt | undefined };
+  /**
+   * True for a frame part whose auto layout centers its one layer, an absolute part, in place of a
+   * containing block above the part, as `keepsCenteredForBlock` in `box-flow.ts` reads it. Absent
+   * elsewhere.
+   */
+  readonly centersForBlockAbove?: true;
 };
 
 /**

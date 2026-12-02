@@ -7,6 +7,7 @@ import { readAutoMargins } from "./auto-margins";
 import type { FlexDirection } from "./auto-margins";
 import type { ChildSpacing } from "./box-cascade";
 import { listNames } from "./coverage";
+import { crossAlignment } from "./cross-alignment";
 import { describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import { planGrid } from "./grid-layout";
@@ -117,10 +118,12 @@ const DIRECTIONS = new Map<string, { readonly direction: FlexDirection; readonly
  * Read the direction and alignments a box lays out its layers by, before its layers map, since they
  * decide how much room each layer has. A flex box is an auto layout along its `flex-direction`, a row
  * unless a column is set, that places its layers by `align-items` and `justify-content`. In a row an
- * unset alignment stays centered, as every published row was drawn. CSS packs a row's layers at the
- * start and stretches them, which shows only where a row has room to spare or layers of unequal
- * height. A fixed or filling row with room beside a hugging layer, or a filling row of fixed layers,
- * packs at its start once its layers map, as `leavesRoomAtEnd` in `box-mapping.ts` decides. A column takes CSS's start on both axes, and
+ * unset `justify-content` stays centered, as every published row was drawn. CSS packs a row's layers
+ * at the start, which shows only where a row has room to spare. A fixed or filling row with room
+ * beside a hugging layer, or a filling row of fixed layers, packs at its start once its layers map,
+ * as `leavesRoomAtEnd` in `box-mapping.ts` decides. A row that sets no `align-items` puts its layers
+ * at the start across where {@link startsAcross} says, and stays centered elsewhere. A column takes
+ * CSS's start on both axes, and
  * its unset `align-items` stretches its layers across it, which {@link roomInside} gives them. A grid
  * that puts every item in one column, as {@link placesInOneColumn} says, and whose capture measured
  * its column as wide as its content box (`trackFits`), is such a column. A grid whose items each
@@ -131,8 +134,8 @@ const DIRECTIONS = new Map<string, { readonly direction: FlexDirection; readonly
  * whose parts set their own `align-self` aligns as {@link readSelfAlignment} says. A block box that
  * {@link stacksBlocks} is a column from the top left, where alignments do not apply.
  *
- * @param flow - The parts in the box's flow, and its icons and label, which set no
- *   alignment of their own.
+ * @param flow - The parts in the box's flow, and its icons and label. Only {@link startsAcross}
+ *   reads an icon's own alignment.
  * @param box - The box's sizing and limits, which say whether it hugs its layers along its
  *   direction with no minimum, so `justify-content` has no free space to distribute, and the sizing
  *   of the layers inside it, which a column's `align-items` decides as it stretches them or not, and
@@ -232,6 +235,7 @@ export function readFlow(
   const unset = direction === "VERTICAL" ? "MIN" : "CENTER";
   const self = flex && direction === "HORIZONTAL" ? readSelfAlignment(reader, flow) : undefined;
   const column = direction === "VERTICAL";
+  const atStart = flex && !column && startsAcross(reader, flow);
   // A set `align-items` stops a column stretching its layers, as `roomInside` reads it.
   const counterAlign =
     self?.align ??
@@ -239,7 +243,7 @@ export function readFlow(
       ...reader.feed("counterAlign"),
       ...(column ? box.inside : []),
     ]) ??
-    unset;
+    (atStart ? "MIN" : unset);
   const hugged =
     flex &&
     (column ? box.sizing.vertical : box.sizing.horizontal).kind === "hug" &&
@@ -288,7 +292,7 @@ export function readFlow(
           ? "SPACE_BETWEEN"
           : (readAlign(reader, "justify-content", "primary", alignments, reader.feed("primaryAlign")) ??
             unset);
-  const layout: Layout = {
+  const laidOut: Layout = {
     flex,
     blocks: false,
     direction,
@@ -303,6 +307,7 @@ export function readFlow(
             ? primaryAlign
             : "unset",
   };
+  const layout: Layout = atStart ? { ...laidOut, startsLine: true } : laidOut;
   // A flex item sits in no line box, so `vertical-align` does not apply to it (CSS Flexbox 1 §3), as
   // an avatar's `align-middle` in an Avatar group.
   for (const { style } of flex ? flow.parts : []) {
@@ -639,6 +644,8 @@ export type FlowLayers = {
     readonly instance: boolean;
   })[];
   readonly others: readonly FlowLayer[];
+  /** The styles of the box's icons in its flow, which {@link startsAcross} reads. */
+  readonly icons: readonly LayerStyle[];
   /**
    * The style of the box's last layer in flow, a part or an icon, which `readAutoStart` in
    * `auto-margins.ts` reads, or undefined where the label ends the flow or the box holds no layer.
@@ -757,6 +764,83 @@ function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): S
     ),
     stretching: looseParts.flatMap((part) => part.sizing),
   };
+}
+
+/** The `align-content` values that leave a wrapping row's first line at its content box's start. */
+/** The longhands `flex-flow` sets, which the row's start reads only as longhands. */
+const FLOW_LONGHANDS = ["flex-direction", "flex-wrap"] as const;
+
+const LINE_AT_START: ReadonlySet<string> = new Set([
+  "normal",
+  "stretch",
+  "start",
+  "flex-start",
+  "space-between",
+]);
+
+/**
+ * Whether a flex row puts its layers at the start across, where it sets no `align-items` in either
+ * spelling and runs left to right, as `flex-direction: row` does. Its `normal` then leaves a layer of definite height at its line's start and stretches a
+ * layer of `auto` height from there (CSS Flexbox 1 §9.4 step 11). The line starts at the content
+ * box's start in a `nowrap` row, whose one line spans the content box (§9.4 step 15), and in a `wrap`
+ * row whose `align-content`, in either spelling, packs or stretches its lines from the start or puts
+ * its first line there with `space-between` (CSS Box Alignment 3 §5.1). Every other row keeps the
+ * centered default, as it drew before: a row that sets its direction or wrap through `flex-flow`, a
+ * reversed row or column, which `readFlow` takes for a row,
+ * one that holds no layer in its flow, one where a part or an
+ * icon sets `align-self` in either spelling, and one where a part or an icon sets an `auto` margin
+ * across, which takes the room the line leaves (CSS Flexbox 1 §8.1). The label is the box's own text,
+ * an anonymous flex item, which sets neither.
+ *
+ * @param reader - The row's style.
+ * @param flow - The row's layers in flow.
+ * @returns Whether the row's layers start at its content box's start across.
+ */
+function startsAcross(reader: LayerStyle, { parts, others, icons }: FlowLayers): boolean {
+  if (FLOW_LONGHANDS.some((longhand) => (reader.winnerOf(longhand) ?? longhand) !== longhand)) {
+    return false;
+  }
+  const direction = normalizeCss(reader.resolved("flex-direction") ?? "row");
+  const wrap = normalizeCss(reader.resolved("flex-wrap") ?? "nowrap");
+  const line =
+    wrap === "nowrap" ||
+    (wrap === "wrap" && LINE_AT_START.has(crossAlignment(reader, "align-content") ?? "normal"));
+  const items = [...parts.map(({ style }) => style), ...icons];
+  return (
+    direction === "row" &&
+    parts.length + others.length > 0 &&
+    crossAlignment(reader, "align-items") === undefined &&
+    line &&
+    !items.some(
+      (style) =>
+        crossAlignment(style, "align-self") !== undefined ||
+        ["margin-top", "margin-bottom"].some(
+          (margin) => normalizeCss(style.resolved(margin) ?? "") === "auto"
+        )
+    )
+  );
+}
+
+/**
+ * Keep centered a flex row that puts its one layer at its line's start where that layer centers an
+ * absolute layer on the row, its containing block, as Radio's indicator holds its dot centered on the
+ * root. `readPosition` in `placement.ts` draws such a layer centered in its parent's auto layout,
+ * which is where CSS puts it only while the parent sits centered in the row. The row's start would
+ * move the parent off that center wherever the parent is taller or shorter than the row, as Radio's
+ * 16px indicator is in the 14px inside its border, so the row keeps the centered default until the
+ * kit places the dot against its containing block (#1282).
+ *
+ * @param layout - The row's layout.
+ * @param row - Whether the row holds its absolute descendants, as `holdsAbsolutes` in
+ *   `absolute-placement.ts` reads it, and whether its one layer in flow, a frame part, centers an
+ *   absolute layer in place of a containing block above it.
+ * @returns `CENTER` for such a row, else undefined.
+ */
+export function keepsCenteredForBlock(
+  layout: Layout,
+  row: { readonly holdsAbsolutes: boolean; readonly centersForBlockAbove: boolean }
+): "CENTER" | undefined {
+  return layout.startsLine === true && row.holdsAbsolutes && row.centersForBlockAbove ? "CENTER" : undefined;
 }
 
 /**
