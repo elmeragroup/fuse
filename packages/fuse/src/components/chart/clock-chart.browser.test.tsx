@@ -1106,6 +1106,40 @@ describe("the default item's popup while its dial is out of view", () => {
     expect(label()).toBe("17–18");
   });
 
+  /**
+   * Renders the dial in a `position: fixed` box inside an 80 px `overflow: hidden` wrapper 100 px
+   * down the page, and checks that the wrapper is the box's containing block: the box sits inside
+   * the wrapper, not at the viewport's top, and the dial is more than twice the wrapper's height.
+   *
+   * @param containing - The wrapper style that makes it a containing block for fixed boxes.
+   * @param ref - Receives the wrapper element.
+   * @returns The wrapper, once the dial has painted.
+   */
+  async function renderFixedDialInContainingWrapper(
+    containing: React.CSSProperties,
+    ref: RefObject<HTMLDivElement | null>
+  ): Promise<HTMLDivElement> {
+    await page.viewport(800, 700);
+    const { host } = renderThemed(
+      <>
+        <div style={{ height: 100 }} />
+        <div ref={ref} style={{ height: 80, overflow: "hidden", ...containing }}>
+          <div style={{ position: "fixed", top: 0, left: 0 }}>
+            <DefaultDial />
+          </div>
+        </div>
+      </>
+    );
+    await expect.poll(() => surfaceBox(host).height).toBeGreaterThan(0);
+    const element = ref.current;
+    if (element === null) throw new Error("no wrapper");
+    const box = element.getBoundingClientRect();
+    const dial = surfaceBox(host);
+    expect(dial.top).toBeGreaterThanOrEqual(box.top);
+    expect(dial.height).toBeGreaterThan(2 * box.height);
+    return element;
+  }
+
   it("opens the popup of a fixed dial whose wrapper has an active backdrop filter only under its prefixed name", async () => {
     // The wrapper's real `backdrop-filter` makes it the fixed box's containing block, so it holds
     // the box and cuts the dial to 80 px. The stand-in shows that value only under the prefixed
@@ -1117,26 +1151,24 @@ describe("the default item's popup while its dial is out of view", () => {
     // height. The visible 80 px is less than that, so the popup stays closed.
     const wrapper = createRef<HTMLDivElement>();
     standInSafariBackdropFilter(wrapper);
-    await page.viewport(800, 700);
-    const { host } = renderThemed(
-      <>
-        <div style={{ height: 100 }} />
-        <div ref={wrapper} style={{ height: 80, overflow: "hidden", backdropFilter: "blur(1px)" }}>
-          <div style={{ position: "fixed", top: 0, left: 0 }}>
-            <DefaultDial />
-          </div>
-        </div>
-      </>
-    );
-    await expect.poll(() => surfaceBox(host).height).toBeGreaterThan(0);
-    const element = stoodIn(wrapper);
+    const element = await renderFixedDialInContainingWrapper({ backdropFilter: "blur(1px)" }, wrapper);
+    stoodIn(wrapper);
     expect(window.getComputedStyle(element).getPropertyValue("-webkit-backdrop-filter")).toBe("blur(1px)");
-    const box = element.getBoundingClientRect();
-    const dial = surfaceBox(host);
-    expect(dial.top).toBeGreaterThanOrEqual(box.top);
-    expect(dial.height).toBeGreaterThan(2 * box.height);
     await expect.poll(popup).not.toBeNull();
   });
+
+  it.each(["Backdrop-Filter", "Transform"])(
+    "opens the popup of a fixed dial whose wrapper will change %s and cuts it to 80 px",
+    async (willChange) => {
+      // CSS property names are ASCII case-insensitive, and a computed `will-change` keeps the
+      // author's casing. The oracle is the rule with the wrapper as the clipping ancestor: the dial
+      // fills all of its 80 px, more than half.
+      const wrapper = createRef<HTMLDivElement>();
+      const element = await renderFixedDialInContainingWrapper({ willChange }, wrapper);
+      expect(window.getComputedStyle(element).willChange).toBe(willChange);
+      await expect.poll(popup).not.toBeNull();
+    }
+  );
 
   it("opens the popup once a panel scaled to 40% shows the dial over its whole height", async () => {
     // An 80 px panel under `scale(0.4)` shows 32 px of the dial when full. The dial, 40% of its
@@ -1336,6 +1368,47 @@ describe("the default item's popup while its dial is out of view", () => {
     expect(surfaceBox(host).bottom).toBeLessThan(0);
     expect(frames.filter((frame) => !frame.open)).toEqual([]);
     expect(label()).toBe(taken);
+  });
+
+  it("opens the popup once a 0 × 0 panel around a 1,000 px dial grows to 120 × 60", async () => {
+    // The panel starts with no box on either axis, then shows the dial's top-left corner over its
+    // whole 120 × 60 box with no scroll. The oracle is the rule with the panel as the clipping
+    // ancestor: the full panel shows more than half its own width and height.
+    const { host, panel } = await renderInPanel(
+      <div data-testid="panel" style={{ width: 0, height: 0, overflow: "auto" }}>
+        <DefaultDial size={1000} />
+      </div>
+    );
+    // The dial's first resize can leave a refresh queued. A report taken after the mount lands
+    // no earlier than that refresh's own, so the refresh cannot read the grown panel.
+    await framesThroughReport(
+      () => null,
+      () => surface(host)
+    );
+    expect(popup()).toBeNull();
+    const before = surfaceBox(host);
+    panel.style.width = "120px";
+    panel.style.height = "60px";
+    const dial = surfaceBox(host);
+    const box = panel.getBoundingClientRect();
+    expect([
+      dial.left <= box.left,
+      dial.top <= box.top,
+      dial.right > box.right,
+      dial.bottom > box.bottom,
+    ]).toEqual([true, true, true, true]);
+    // The dial's measured size stays the same through the resize and rounds to 1,000 px, so its own
+    // ResizeObserver stays quiet and the grown panel shows under 1% of its area. The growth alone then
+    // crosses no 1% threshold of the dial's own IntersectionObserver, and only the panel's resize can
+    // open the popup.
+    expect([dial.width, dial.height]).toEqual([before.width, before.height]);
+    expect([dial.width, dial.height].map(Math.round)).toEqual([1000, 1000]);
+    const shownArea =
+      (Math.min(dial.right, box.right) - Math.max(dial.left, box.left)) *
+      (Math.min(dial.bottom, box.bottom) - Math.max(dial.top, box.top));
+    expect(shownArea / (dial.width * dial.height)).toBeLessThan(0.01);
+    await expect.poll(popup).not.toBeNull();
+    expect(label()).toBe("17–18");
   });
 });
 

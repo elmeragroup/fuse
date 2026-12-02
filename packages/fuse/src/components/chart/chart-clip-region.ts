@@ -11,7 +11,16 @@ import { clientScale } from "./chart-dom";
 type Span = { readonly start: number; readonly end: number };
 
 /** The part of the surface's window that its clipping ancestors leave visible, and those ancestors. */
-export type ClipRegion = { readonly x: Span; readonly y: Span; readonly clippers: readonly HTMLElement[] };
+export type ClipRegion = {
+  readonly x: Span;
+  readonly y: Span;
+  /**
+   * The ancestors the in-view gate observes for resizes and scrolls, which are those in the walk
+   * whose `overflow` clips an axis. One whose client box is empty on both axes clips nothing yet
+   * but stays in the list, so the gate sees a panel grow from 0 × 0.
+   */
+  readonly clippers: readonly HTMLElement[];
+};
 
 /** Which ancestors an element in the containing-block chain skips, by its `position`. */
 type Escape = "none" | "absolute" | "fixed";
@@ -42,7 +51,8 @@ const FIXED_CONTAINING_PROPERTIES: ReadonlySet<string> = new Set([
  * Whether an element is a containing block for `position: fixed` descendants, and so also for
  * `position: absolute` ones. It reads each property by name, since a browser without a property
  * has no camel-case accessor for it and `getPropertyValue` returns an empty string. A `will-change`
- * entry counts only when it names one of those properties in full.
+ * entry counts only when it names one of those properties in full, in any case, since the computed
+ * value keeps the author's casing.
  *
  * @param style - The element's computed style.
  * @returns Whether it contains fixed descendants.
@@ -57,7 +67,7 @@ function containsFixed(style: CSSStyleDeclaration): boolean {
     /\b(?:layout|paint|strict|content)\b/u.test(read("contain")) ||
     read("will-change")
       .split(",")
-      .some((entry) => FIXED_CONTAINING_PROPERTIES.has(entry.trim()))
+      .some((entry) => FIXED_CONTAINING_PROPERTIES.has(entry.trim().toLowerCase()))
   );
 }
 
@@ -98,11 +108,12 @@ export function flatContains(container: Element, element: Element): boolean {
  * that axis is not `visible`, and leaves its padding box visible, scaled to client pixels as a
  * transform draws it. The root element and a body whose overflow goes to the viewport do not clip.
  * Neither does an ancestor whose client box is empty on both axes: an inline element, which
- * `overflow` does not apply to, or one under `display: contents`.
+ * `overflow` does not apply to, one under `display: contents`, or a panel not yet sized. When its
+ * computed `overflow` is not `visible` on either axis, it still goes in {@link ClipRegion.clippers}.
  *
  * @param surface - The observed surface.
- * @returns The visible span on each axis and the ancestors that clip. A span is the window's extent
- * where no ancestor clips, and unbounded in a document without a window.
+ * @returns The visible span on each axis, and the {@link ClipRegion.clippers}. A span is the
+ * window's extent where no ancestor clips, and unbounded in a document without a window.
  */
 export function clipRegion(surface: Element): ClipRegion {
   const owner = surface.ownerDocument;
@@ -131,6 +142,7 @@ export function clipRegion(surface: Element): ClipRegion {
     const clipsX = style.overflowX !== "visible";
     const clipsY = style.overflowY !== "visible";
     if ((!clipsX && !clipsY) || !(ancestor instanceof view.HTMLElement)) continue;
+    clippers.push(ancestor);
     if (ancestor.clientWidth === 0 && ancestor.clientHeight === 0) continue;
     const box = ancestor.getBoundingClientRect();
     const scale = clientScale(ancestor);
@@ -140,7 +152,6 @@ export function clipRegion(surface: Element): ClipRegion {
       x = { start: Math.max(x.start, left), end: Math.min(x.end, left + ancestor.clientWidth * scale.x) };
     if (clipsY)
       y = { start: Math.max(y.start, top), end: Math.min(y.end, top + ancestor.clientHeight * scale.y) };
-    clippers.push(ancestor);
   }
   return { x, y, clippers };
 }
