@@ -769,7 +769,7 @@ export function textParts(alternative: Alt): ReadonlyArray<TextPart> | undefined
  * @param key - The property key.
  * @returns The setting property, `"unknown"`, or `undefined`.
  */
-function entryFor(object: Alt, key: string): PropertyEntry | "unknown" | undefined {
+export function entryFor(object: Alt, key: string): PropertyEntry | "unknown" | undefined {
   if (object.kind !== "object") return "unknown";
   for (const entry of [...object.entries].toReversed()) {
     if (entry._tag === "unopened-spread") return "unknown";

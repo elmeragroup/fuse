@@ -685,7 +685,7 @@ describe("paging", () => {
         const viewport = carouselViewport(roleNamed("region", "Offers"));
         await pollFrames(currentIndicator, 0);
         if (input === "a click") {
-          await userEvent.click(roleNamed("button", "Offer 1"));
+          await clickHeld(roleNamed("button", "Offer 1"));
         } else {
           roleNamed("textbox", "Postcode").focus();
           await userEvent.keyboard("0150");

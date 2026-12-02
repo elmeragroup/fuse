@@ -3,8 +3,9 @@
  * 5.1, `userEvent` actions that take an element advance fake timers by 50ms for every 50ms they
  * run, so a slow runner moves a test's clock past a timeout the test meant to hold. These helpers
  * use the raw mouse commands in `pointer-commands.ts` and `userEvent.keyboard`, which takes no
- * element, so none of them moves a fake clock. Use them in a test that fakes timeouts or frames.
- * Nothing enforces that yet (#1252).
+ * element, so none of them moves a fake clock. Use them in a test that fakes timeouts or frames,
+ * where the `fuse/no-clock-moving-input` lint rule reports a `userEvent` or locator action that
+ * moves the clock.
  */
 import { commands, userEvent } from "vitest/browser";
 
