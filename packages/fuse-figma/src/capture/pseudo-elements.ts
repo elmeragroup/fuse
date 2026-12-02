@@ -10,6 +10,7 @@ import type { IconSlot } from "../components/component-spec.ts";
 import { evaluateLength, normalizeCss, readColor } from "../components/css-values.ts";
 import type { VariableIndex } from "../components/css-values.ts";
 import type { NumberSpec } from "../components/kit-spec.ts";
+import { wonParts } from "../components/layer-style.ts";
 import type { Applied, CoverageNote, InPlace, LayerStyle } from "../components/layer-style.ts";
 import { BORDER_STYLES, borderLonghands, WIDTH_KEYWORDS } from "./border-shorthands.ts";
 import { flowRelativeEdges } from "./winners.ts";
@@ -44,7 +45,8 @@ const NO_BORDER = new Set(["none", "hidden"]);
  * so the cascade decides each side's width, style and color by its usual precedence. A shorthand
  * named by flow-relative sides, as `border-inline`, stays whole: the capture does not measure where a
  * pseudo-element lays out, so its physical sides are unknown, and {@link pseudoVerdict} leaves it
- * unmapped as one whose paint the build cannot tell.
+ * unmapped as one whose paint the build cannot tell. A split shorthand keeps only the longhands the
+ * capture records it winning, as `wonParts` in `layer-style.ts` says.
  *
  * @param applied - The declarations.
  * @param resolve - A declaration's value with its `var()`s substituted, by its property and value as
@@ -57,16 +59,13 @@ export function withBorderLonghands(
 ): Applied[] {
   return applied.map((each) => ({
     ...each,
-    declarations: each.declarations.flatMap(({ property, value }) =>
-      (
-        (flowRelativeEdges(property).length > 0
+    declarations: each.declarations.flatMap(({ property, value }) => {
+      const split =
+        flowRelativeEdges(property).length > 0
           ? undefined
-          : borderLonghands(property, value, () => resolve(property, value))) ?? [[property, value] as const]
-      ).map(([longhand, part]) => ({
-        property: longhand,
-        value: part,
-      }))
-    ),
+          : borderLonghands(property, value, () => resolve(property, value));
+      return wonParts(property, value, split, each.wins);
+    }),
   }));
 }
 

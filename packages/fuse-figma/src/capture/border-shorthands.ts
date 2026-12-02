@@ -7,6 +7,7 @@
  * it.
  */
 import { evaluateLength, evaluateLengthOf, normalizeCss, splitTopLevel } from "../components/css-values.ts";
+import { wonParts } from "../components/layer-style.ts";
 
 /** The border width keywords, each above zero (CSS Backgrounds 3 §4.3). */
 export const WIDTH_KEYWORDS: ReadonlyMap<string, number> = new Map([
@@ -109,24 +110,22 @@ function resolvesToOneWidth(resolve: (() => string | undefined) | undefined): bo
  * @param property - The property.
  * @param value - Its value as written.
  * @param wins - The physical longhands the declaration wins, as the capture records them.
- * @returns The won longhands and their values, or undefined for a declaration that wins every
- *   longhand it sets, for any other property, and for a value whose split {@link fourSidedValues}
- *   leaves unknown, which stays whole and leaves the corners or sides it wins unmapped.
+ * @returns The won longhands and their values, as `wonParts` in `layer-style.ts` projects them. The
+ *   declaration stays whole where it wins every longhand it sets, for any other property, and for a
+ *   value whose split {@link fourSidedValues} leaves unknown, which leaves the corners or sides it
+ *   wins unmapped.
  */
 export function wonLonghands(
   property: string,
   value: string,
   wins: readonly string[]
-): readonly { readonly property: string; readonly value: string }[] | undefined {
+): readonly { readonly property: string; readonly value: string }[] {
   const longhands = property === "border-color" ? undefined : FOUR_SIDED.get(property);
   const partial =
     longhands !== undefined &&
     wins.length < longhands.length &&
     wins.every((longhand) => longhands.includes(longhand));
-  const values = partial ? fourSidedValues(property, value) : undefined;
-  return values?.flatMap(([longhand, part]) =>
-    wins.includes(longhand) ? [{ property: longhand, value: part }] : []
-  );
+  return wonParts(property, value, partial ? fourSidedValues(property, value) : undefined, wins);
 }
 
 /**

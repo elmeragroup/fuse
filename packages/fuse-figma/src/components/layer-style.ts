@@ -219,6 +219,8 @@ export type Provenance = Declaration & {
   readonly at: CapturedAt | undefined;
   /** The physical longhands the captured declaration wins; undefined for one the capture does not record. */
   readonly wins: readonly string[] | undefined;
+  /** Set on a declaration that gives no row and fills no field, as {@link Applied} `rowless` says. */
+  readonly rowless?: true | undefined;
 };
 
 /**
@@ -284,6 +286,13 @@ export type Applied = {
   readonly declarations: readonly { readonly property: string; readonly value: string }[];
   /** The physical longhands a captured declaration wins, as the capture records them. */
   readonly wins?: readonly string[];
+  /**
+   * Set on a reset to the initial value from a style sheet every page applies, which the cascade
+   * keeps only so the element stops inheriting its parent's value (`appliedOf` in `cell-read.ts`).
+   * The build leaves such a reset out of the coverage table and the instance diffs, so the reset and
+   * whatever reads it give no row and fill no field.
+   */
+  readonly rowless?: true | undefined;
   /**
    * How an element outside computes the declarations' values, for declarations the element inherits
    * from it rather than sets, as the root inherits the page's. Undefined for the element's own.
@@ -375,7 +384,7 @@ export class CellLedger {
    * @returns The recorder of its row.
    */
   recordFor(source: Provenance, reader: Layer, read?: CompositeRead): Recorder {
-    return routed(reader.inPlace, source.origin, read);
+    return source.rowless === undefined ? routed(reader.inPlace, source.origin, read) : () => undefined;
   }
 
   /**
@@ -448,7 +457,7 @@ export class CellLedger {
    */
   noteRead(source: Provenance, note: CoverageNote, feed: Feed, reader: Layer, placing: Feed = []): void {
     this.#layers[source.layer]?.read.add(source.property);
-    reader.inPlace?.fed(source, feed);
+    feedInPlace(reader.inPlace, source, feed);
     this.recordFor(source, reader, { feed, placing })({
       part: source.part,
       className: source.className,
@@ -798,7 +807,7 @@ export class LayerStyle {
     }
     const owner = source.layer === this.#layer.id ? this.#layer : this.#ledger.around(source.layer);
     owner?.marks.set(property, { outcome, detail });
-    this.#layer.inPlace?.fed(source, feed);
+    feedInPlace(this.#layer.inPlace, source, feed);
   }
 
   /** The longhands the layer sets itself, as its cascade split them, in its order. */
@@ -926,7 +935,9 @@ export class LayerStyle {
       ...also.map((source) => ({ source, note: mapped === undefined ? note : (source.note ?? note) })),
     ];
     for (const { source, note: each } of notes) {
-      holder?.layer.inPlace?.fed(source, holder.feed);
+      if (holder !== undefined) {
+        feedInPlace(holder.layer.inPlace, source, holder.feed);
+      }
       this.#ledger.noteRead(source, each, feed, this.#layer, holder?.feed);
     }
     return mapped;
@@ -946,6 +957,13 @@ export function inheritsProperty(property: string, context: BuildContext): boole
   return property.startsWith("--")
     ? context.compiled.registeredProperties.get(property)?.inherits !== false
     : INHERITED_PROPERTIES.has(property);
+}
+
+/** Tell an instance part built in place the fields a declaration fills, unless it is `rowless`. */
+function feedInPlace(inPlace: InPlace | undefined, source: Provenance, feed: Feed): void {
+  if (source.rowless === undefined) {
+    inPlace?.fed(source, feed);
+  }
 }
 
 /**
@@ -1093,7 +1111,10 @@ function registeredUnset(
  * cascade already chose, one per longhand, in the order the capture lists them, then a placement
  * rule's synthetic declarations, which stand above them. Nothing here compares selectors. An
  * important declaration still applies after the normal ones of its layer (CSS Cascade 4 §6.1), in
- * the same order among themselves.
+ * the same order among themselves. A captured shorthand that this splits sets only the longhands the
+ * capture records it winning, as {@link wonParts} says: a user-agent rule's `white-space: pre-wrap`
+ * that a later `text-wrap-mode: nowrap` overrides keeps `nowrap`, though the capture lists
+ * `text-wrap-mode` first by name.
  *
  * @param parentOf - The parent's computed value of a property, which an `inherit` takes. A root with
  *   no host around it has no parent layer, and the page's declarations it inherits, each computed on
@@ -1107,40 +1128,46 @@ function computeStyle(
 ): ComputedStyle {
   const style = new Map(inherited);
   const sorted = applied.toSorted((left, right) => left.rank - right.rank || left.order - right.order);
-  const declared = sorted.flatMap(({ part, className, origin, declarations, computedOutside, at, wins }) =>
-    declarations.map(({ property, value }) => ({
-      part,
-      className,
-      origin,
-      property,
-      computedOutside,
-      at,
-      wins,
-      ...importance(value),
-    }))
+  const declared = sorted.flatMap(
+    ({ part, className, origin, declarations, computedOutside, at, wins, rowless }) =>
+      declarations.map(({ property, value }) => ({
+        part,
+        className,
+        origin,
+        property,
+        computedOutside,
+        at,
+        wins,
+        rowless,
+        ...importance(value),
+      }))
   );
   const ordered = [
     ...declared.filter(({ important }) => !important),
     ...declared.filter(({ important }) => important),
   ];
-  const entries = ordered.flatMap(({ part, className, origin, property, value, computedOutside, at, wins }) =>
-    expandShorthand(property, value).map(([longhand, longValue]) => {
-      const source: Provenance = {
-        layer,
-        part,
-        className,
-        origin,
-        property: longhand,
-        value: longValue,
-        at,
-        wins,
-      };
-      const entry: StyleEntry =
-        computedOutside === undefined
-          ? { value: longValue, source, consumed: [], computed: false }
-          : { value: computedOutside(longValue), source, consumed: [], computed: true };
-      return { source, entry };
-    })
+  const entries = ordered.flatMap(
+    ({ part, className, origin, property, value, computedOutside, at, wins, rowless }) =>
+      wonParts(property, value, splitShorthand(property, value), wins).map(
+        ({ property: longhand, value: longValue }) => {
+          const source: Provenance = {
+            layer,
+            part,
+            className,
+            origin,
+            property: longhand,
+            value: longValue,
+            at,
+            wins,
+            rowless,
+          };
+          const entry: StyleEntry =
+            computedOutside === undefined
+              ? { value: longValue, source, consumed: [], computed: false }
+              : { value: computedOutside(longValue), source, consumed: [], computed: true };
+          return { source, entry };
+        }
+      )
   );
   const outside = new Map(
     entries.flatMap(({ source, entry }) => (entry.computed ? [[source.property, entry] as const] : []))
@@ -1255,9 +1282,24 @@ function inheritedKeyword(
  * Whether a declaration takes the parent's computed value: an `inherit`, or an `unset` on a property
  * in {@link INHERITED_PROPERTIES} (CSS Cascade 4 §7.3).
  */
-function takesParent(source: Provenance): boolean {
+function takesParent(source: Pick<Provenance, "property" | "value">): boolean {
   const keyword = normalizeCss(source.value).toLowerCase();
   return keyword === "inherit" || (keyword === "unset" && INHERITED_PROPERTIES.has(source.property));
+}
+
+/**
+ * Whether a declaration computes to its parent's value of the property: a {@link takesParent}
+ * keyword, or a `font-size` of `1em` or `100%`, as {@link parentFontSize} reads it.
+ *
+ * @param property - A longhand the declaration sets.
+ * @param value - The declaration's value as written.
+ * @returns Whether the longhand takes the parent's value.
+ */
+export function takesParentValue(property: string, value: string): boolean {
+  return (
+    takesParent({ property, value }) ||
+    (property === "font-size" && ["1em", "100%"].includes(normalizeCss(value)))
+  );
 }
 
 /**
@@ -1363,7 +1405,7 @@ function inheritedCurrentColor(source: Provenance, inherited: ComputedStyle): St
 }
 
 /** The CSS-wide keywords, which a shorthand passes to each of its longhands (CSS Cascade 4 §7.3). */
-const CSS_WIDE_KEYWORDS: ReadonlySet<string> = new Set([
+export const CSS_WIDE_KEYWORDS: ReadonlySet<string> = new Set([
   "inherit",
   "initial",
   "unset",
@@ -1410,6 +1452,40 @@ function listStyleLonghands(parts: readonly string[]): readonly (readonly [strin
     ["list-style-position", position ?? "outside"],
     ["list-style-image", image ?? "none"],
   ];
+}
+
+/** A shorthand's longhands as {@link expandShorthand} splits them, or undefined for a property it keeps whole. */
+function splitShorthand(property: string, value: string): readonly (readonly [string, string])[] | undefined {
+  const split = expandShorthand(property, value);
+  return split.length === 1 && split[0]?.[0] === property ? undefined : split;
+}
+
+/**
+ * What a captured declaration sets once a parser splits it into longhands: the declaration itself
+ * where the parser cannot split it, every longhand where the capture records no winners, and else only
+ * the longhands the capture records it winning. A later declaration of its rule took the rest, so the
+ * order the capture lists one rule's winners in cannot change what they set. The cascade of a box,
+ * the border splitter of a box that wins some of its sides or corners, and that of a pseudo-element
+ * each read a split through this.
+ *
+ * @param property - The property as written.
+ * @param value - Its value as written.
+ * @param split - Each longhand and its part of the value, or undefined where the parser cannot split it.
+ * @param wins - The physical longhands the capture records the declaration winning, or undefined for
+ *   a declaration whose winners it does not record.
+ * @returns The declarations to apply.
+ */
+export function wonParts(
+  property: string,
+  value: string,
+  split: readonly (readonly [string, string])[] | undefined,
+  wins: readonly string[] | undefined
+): readonly { readonly property: string; readonly value: string }[] {
+  return split === undefined
+    ? [{ property, value }]
+    : split.flatMap(([longhand, part]) =>
+        wins === undefined || wins.includes(longhand) ? [{ property: longhand, value: part }] : []
+      );
 }
 
 /**

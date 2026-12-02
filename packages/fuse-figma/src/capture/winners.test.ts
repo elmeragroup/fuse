@@ -10,8 +10,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { RecordedRule } from "./winners.ts";
-import { classWrittenFor, owningClass } from "./winners.ts";
+import type { RawProperty, RawRule, RecordedRule } from "./winners.ts";
+import { classWrittenFor, owningClass, resolveWinners } from "./winners.ts";
 
 describe("classWrittenFor", () => {
   it.each<readonly [string, string, string, string]>([
@@ -165,5 +165,142 @@ describe("owningClass", () => {
     ],
   ])("credits %s", (_case, selector, classes, className, owner) => {
     expect(owningClass(rule(selector), classes)).toEqual({ className, owner });
+  });
+});
+
+describe("resolveWinners", () => {
+  // Unit under test: the winners `resolveWinners` gives an element, in the order the capture records
+  // them. Oracle: the winners written by hand from CSS Cascade 5 §6, the later of two declarations
+  // winning within a rule, listed in cascade order with one user-agent rule's winners by property
+  // name, as #1266 asks. The first case is the reorder #1266 names from Chromium da1e2b2, the outline
+  // longhands reversed. The `cursor` case is a synthetic check of one rule that declares a property
+  // twice, not a reproduction of Chromium 7b44fb8, whose duplicate sat in a nested `@supports` block
+  // that DevTools reports as a match of its own, which the capture keeps apart. Each listing of a case
+  // must record the same winners. One listing of `cursor` holds one property object twice, which
+  // stays two declarations, the later winning.
+  const declaration = (
+    name: string,
+    value: string,
+    longhands: readonly string[] = [name],
+    important = false
+  ): RawProperty => ({ name, value, important, longhands });
+  const rule = (
+    source: RawRule["source"],
+    selector: string,
+    properties: readonly RawProperty[]
+  ): RawRule => ({ source, layer: "", selector, specificity: [0, 0, 1], properties });
+  const userAgent = (properties: readonly RawProperty[]): RawRule => rule("user-agent", "button", properties);
+  const recorded = (rules: readonly RawRule[]) => {
+    const winners = resolveWinners(rules);
+    return winners instanceof Error
+      ? winners
+      : winners.map(({ rule: { selector }, property, longhands }) => [
+          selector,
+          property.name,
+          property.value,
+          property.important,
+          longhands,
+        ]);
+  };
+  const outlineColor = declaration("outline-color", "-webkit-focus-ring-color");
+  const outlineStyle = declaration("outline-style", "auto");
+  const outlineWidth = declaration("outline-width", "1px");
+  const textAlign = declaration("text-align", "center");
+  const whiteSpace = declaration("white-space", "pre-wrap", ["white-space-collapse", "text-wrap-mode"]);
+  const textWrapMode = declaration("text-wrap-mode", "nowrap");
+  const cursor = declaration("cursor", "default");
+
+  it.each<readonly [string, readonly (readonly RawRule[])[], readonly unknown[]]>([
+    [
+      "the outline longhands, whichever end Chromium lists first",
+      [
+        [userAgent([outlineColor, outlineStyle, outlineWidth])],
+        [userAgent([outlineWidth, outlineStyle, outlineColor])],
+      ],
+      [
+        ["button", "outline-color", "-webkit-focus-ring-color", false, ["outline-color"]],
+        ["button", "outline-style", "auto", false, ["outline-style"]],
+        ["button", "outline-width", "1px", false, ["outline-width"]],
+      ],
+    ],
+    [
+      "one cursor, whether one rule declares it twice or once",
+      [
+        [userAgent([declaration("cursor", "default"), textAlign, declaration("cursor", "default")])],
+        [userAgent([cursor, textAlign, cursor])],
+        [userAgent([textAlign, declaration("cursor", "default")])],
+      ],
+      [
+        ["button", "cursor", "default", false, ["cursor"]],
+        ["button", "text-align", "center", false, ["text-align"]],
+      ],
+    ],
+    [
+      "a shorthand that a later longhand of its rule partly overrides, the override first by name",
+      [[userAgent([whiteSpace, textWrapMode])]],
+      [
+        ["button", "text-wrap-mode", "nowrap", false, ["text-wrap-mode"]],
+        ["button", "white-space", "pre-wrap", false, ["white-space-collapse"]],
+      ],
+    ],
+    [
+      "two user-agent rules in their order, the later taking the property both declare, though the earlier's winner sorts last by name",
+      [
+        [
+          rule("user-agent", "button", [declaration("color", "buttontext"), declaration("z-index", "1")]),
+          rule("user-agent", "input", [
+            declaration("align-content", "center"),
+            declaration("color", "fieldtext"),
+          ]),
+        ],
+      ],
+      [
+        ["button", "z-index", "1", false, ["z-index"]],
+        ["input", "align-content", "center", false, ["align-content"]],
+        ["input", "color", "fieldtext", false, ["color"]],
+      ],
+    ],
+    [
+      "each rule in cascade order, the later of two declarations of one longhand winning though its name sorts first, and authored order kept",
+      [
+        [
+          userAgent([
+            declaration("overflow-x", "clip"),
+            declaration("min-width", "0px"),
+            declaration("display", "none", ["display"], true),
+            declaration("min-inline-size", "auto", ["min-width"]),
+            declaration("display", "block"),
+            textAlign,
+          ]),
+          rule("fuse", ".b", [declaration("z-index", "1"), declaration("color", "red")]),
+          rule("inline", "", [declaration("text-align", "start"), declaration("opacity", "1")]),
+        ],
+        [
+          userAgent([
+            declaration("display", "block"),
+            textAlign,
+            declaration("min-width", "0px"),
+            declaration("min-inline-size", "auto", ["min-width"]),
+            declaration("display", "none", ["display"], true),
+            declaration("overflow-x", "clip"),
+          ]),
+          rule("fuse", ".b", [declaration("z-index", "1"), declaration("color", "red")]),
+          rule("inline", "", [declaration("text-align", "start"), declaration("opacity", "1")]),
+        ],
+      ],
+      [
+        ["button", "min-inline-size", "auto", false, ["min-width"]],
+        ["button", "overflow-x", "clip", false, ["overflow-x"]],
+        [".b", "z-index", "1", false, ["z-index"]],
+        [".b", "color", "red", false, ["color"]],
+        ["", "text-align", "start", false, ["text-align"]],
+        ["", "opacity", "1", false, ["opacity"]],
+        ["button", "display", "none", true, ["display"]],
+      ],
+    ],
+  ])("records %s", (_case, listings, expected) => {
+    for (const rules of listings) {
+      expect(recorded(rules)).toEqual(expected);
+    }
   });
 });
