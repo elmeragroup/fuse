@@ -17,6 +17,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
 
+import { COMPONENTS_PREFIX } from "../../src/lib/pages.ts";
 import { splitFrontmatter } from "./page-frontmatter.ts";
 import { MDX_GRAMMAR } from "./prose-page.ts";
 
@@ -32,9 +33,12 @@ const DOCS_COMPONENTS = "components/";
 /** The one docs module outside `components/` a page imports, for its `componentMetadata` call. */
 const COMPONENT_PAGE_MODULE = "lib/component-page";
 
+/** The module of `pageMetadata`, relative to `apps/docs/src`. */
+const DOCS_PAGE_MODULE = "components/docs-page";
+
 /** The functions a metadata export may call, by exported name, with the module each lives in. */
 const METADATA_FUNCTIONS: ReadonlyMap<string, string> = new Map([
-  ["pageMetadata", "components/docs-page"],
+  ["pageMetadata", DOCS_PAGE_MODULE],
   ["componentMetadata", COMPONENT_PAGE_MODULE],
 ]);
 
@@ -119,8 +123,12 @@ type FileFacts = {
   /** The root name of each component tag, with its line, to look up once every import is read. */
   readonly tags: Array<{ readonly root: string; readonly name: string; readonly line: number }>;
   readonly problems: Problem[];
-  /** The function each metadata export calls, with the line of its export. */
-  readonly metadataCalls: Array<{ readonly callee: string; readonly line: number }>;
+  /** The function each metadata export calls, with its string argument when it passes one, and the line of its export. */
+  readonly metadataCalls: Array<{
+    readonly callee: string;
+    readonly argument: string | null;
+    readonly line: number;
+  }>;
 };
 
 /** One problem: where it is, which rule it breaks, what is wrong and what to do instead. */
@@ -227,7 +235,7 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
       });
     }
   }
-  for (const { callee, line } of facts.metadataCalls) {
+  for (const { callee, argument, line } of facts.metadataCalls) {
     const binding = facts.imports.get(callee);
     if (binding === undefined || METADATA_FUNCTIONS.get(binding.imported) !== binding.module) {
       facts.problems.push({
@@ -235,11 +243,72 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
         rule: "metadata",
         text: `calls ${callee}; the metadata export calls pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page`,
       });
+      continue;
     }
+    const route = routeHref(page.file);
+    if (argument === null || route === null) continue;
+    const mismatch = metadataRouteMismatch({ callee, fn: binding.imported, argument }, route);
+    if (mismatch !== null) facts.problems.push({ line, rule: "metadata-href", text: mismatch });
   }
   return facts.problems
     .toSorted((left, right) => left.line - right.line)
     .map((problem) => `${label}:${String(problem.line)} [${problem.rule}] ${problem.text}`);
+}
+
+/** The route folder of every app page: `app/` at the top of `apps/docs/src`. */
+const APP_DIR = "app/";
+
+/** The file that makes a folder under `app/` a route. */
+const ROUTE_FILE = "page.mdx";
+
+/**
+ * The href a file serves as a page, as Next.js routes it: the folders between `app/` and its
+ * `page.mdx`, leaving out each route group such as `(docs)` and each parallel-route slot such as
+ * `@modal`. `null` for a file that is no route, including one inside a private `_folder`.
+ */
+function routeHref(file: string): string | null {
+  if (!file.startsWith(APP_DIR) || path.posix.basename(file) !== ROUTE_FILE) return null;
+  const folders = path.posix
+    .dirname(file.slice(APP_DIR.length))
+    .split("/")
+    .filter((folder) => folder !== ".");
+  if (folders.some((folder) => folder.startsWith("_"))) return null;
+  const segments = folders.filter((folder) => !/^\(.*\)$/u.test(folder) && !folder.startsWith("@"));
+  return `/${segments.join("/")}`;
+}
+
+/**
+ * The metadata call a route's page makes: `componentMetadata` with its slug on a component page,
+ * since `pageMetadata` throws for a route outside the static page manifest, and `pageMetadata` with
+ * its href on any other page.
+ */
+function expectedMetadata(route: string): {
+  readonly fn: string;
+  readonly argument: string;
+  readonly module: string;
+} {
+  const slug = route.startsWith(COMPONENTS_PREFIX) ? route.slice(COMPONENTS_PREFIX.length) : "";
+  return slug === "" || slug.includes("/")
+    ? { fn: "pageMetadata", argument: route, module: DOCS_PAGE_MODULE }
+    : { fn: "componentMetadata", argument: slug, module: COMPONENT_PAGE_MODULE };
+}
+
+/**
+ * Why a metadata call names another page than the route that renders it, or `null` when it names
+ * its own. A page copied to another folder keeps the old call, and would show the old page's
+ * title and card. `callee` is the call's local name and `fn` the function it imports.
+ */
+function metadataRouteMismatch(
+  { callee, fn, argument }: { readonly callee: string; readonly fn: string; readonly argument: string },
+  route: string
+): string | null {
+  const expected = expectedMetadata(route);
+  if (fn === expected.fn && argument === expected.argument) return null;
+  const advice =
+    fn === expected.fn
+      ? `call ${callee}("${expected.argument}")`
+      : `call ${expected.fn}("${expected.argument}"), imported from src/${expected.module}`;
+  return `calls ${callee}("${argument}") on the ${route} page; ${advice}`;
 }
 
 /** A file's tree, or why it has none. */
@@ -471,18 +540,22 @@ function readEsm(
         `passes ${metadata.callee} something other than one string; call it with one, as pageMetadata("/href") or componentMetadata("slug")`
       );
     }
-    facts.metadataCalls.push({ callee: metadata.callee, line });
+    facts.metadataCalls.push({
+      callee: metadata.callee,
+      argument: metadata._tag === "Metadata" ? metadata.argument : null,
+      line,
+    });
     facts.used.add(metadata.callee);
   }
 }
 
 /** What one ESM statement other than an import is. */
 type MetadataExport =
-  | { readonly _tag: "Metadata"; readonly callee: string }
+  | { readonly _tag: "Metadata"; readonly callee: string; readonly argument: string }
   | { readonly _tag: "BadArguments"; readonly callee: string }
   | { readonly _tag: "Other" };
 
-/** Reads `export const metadata = fn(…)`, naming the function it calls and whether it passes one string. */
+/** Reads `export const metadata = fn(…)`, naming the function it calls and the one string it passes, if it does. */
 function metadataExport(statement: Program["body"][number]): MetadataExport {
   const other = { _tag: "Other" } as const;
   if (statement.type !== "ExportNamedDeclaration" || statement.declaration?.type !== "VariableDeclaration")
@@ -496,8 +569,9 @@ function metadataExport(statement: Program["body"][number]): MetadataExport {
   const callee = init.callee.name;
   const [argument, ...others] = init.arguments;
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: a literal's value is a string, number, boolean, null, RegExp or bigint
-  const literal = argument?.type === "Literal" && typeof argument.value === "string" && others.length === 0;
-  return literal ? { _tag: "Metadata", callee } : { _tag: "BadArguments", callee };
+  if (argument?.type === "Literal" && typeof argument.value === "string" && others.length === 0)
+    return { _tag: "Metadata", callee, argument: argument.value };
+  return { _tag: "BadArguments", callee };
 }
 
 /**
