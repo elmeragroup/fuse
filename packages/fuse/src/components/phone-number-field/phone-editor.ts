@@ -1,10 +1,12 @@
 import type { CountryCode, MetadataJson } from "libphonenumber-js/core";
 
+import { editSelection } from "./phone-caret";
+import type { PhoneEdit, PhoneSelection } from "./phone-caret";
 import type { CountryObservation } from "./phone-country-notices";
 import { resolveSelectedCountry } from "./phone-engine";
 import type { ParsePins, PhoneCountryCode, PhoneNumberCountry, PhoneNumberFormat } from "./phone-engine";
 import { adoptedNumber, pendingProposal, proposalFate, waitingFor, waitsUnchanged } from "./phone-proposal";
-import type { JudgedProps, PendingProposal, WaitingProposal } from "./phone-proposal";
+import type { JudgedProps, PendingProposal, ProposalRecord, WaitingProposal } from "./phone-proposal";
 import {
   carry,
   catalogReplaced,
@@ -62,33 +64,6 @@ export type PhoneEditorProps = {
   readonly preserveOnCountryChange?: boolean;
 };
 
-/** A selection direction, as `HTMLInputElement.selectionDirection` reports it. */
-export type PhoneSelectionDirection = "forward" | "backward" | "none";
-
-/** One change to the input's text, read from the input after the browser applied it. */
-export type PhoneEdit = {
-  /** The input's value after the change. */
-  readonly value: string;
-  /** The input's `selectionStart` after the change. */
-  readonly selectionStart: number | null;
-  /** The input's `selectionEnd` after the change. */
-  readonly selectionEnd: number | null;
-  /** The input's `selectionDirection` after the change. */
-  readonly selectionDirection: PhoneSelectionDirection | null;
-  /** The `inputType` of the change's `InputEvent`, or `null` for any other event. */
-  readonly inputType: string | null;
-};
-
-/** A selection as UTF-16 offsets into the display, as `setSelectionRange` takes them. */
-export type PhoneSelection = {
-  /** The offset of the selection's start. */
-  readonly start: number;
-  /** The offset of the selection's end. */
-  readonly end: number;
-  /** The selection's direction, when the edit reported one. */
-  readonly direction: PhoneSelectionDirection | null;
-};
-
 /** What the field shows for a state. */
 export type PhoneEditorView = {
   /** The text the number input shows. */
@@ -110,13 +85,6 @@ export type PhoneEditorView = {
    */
   readonly selection: PhoneSelection | null;
 };
-
-/** Which side of the separators between two digits a caret takes. */
-type CaretSide =
-  /** Right after the digit before it, as after typing or Backspace. */
-  | "afterPrevious"
-  /** Right before the digit after it, so a forward Delete reaches that digit. */
-  | "beforeNext";
 
 /**
  * The caret the latest edit left, placed in the display it proposed. One caret belongs to the
@@ -225,17 +193,6 @@ class PhoneEditorState {
 
 export type { PhoneEditorState };
 
-/** Edits that remove what follows the caret, so it waits before the next digit. */
-const FORWARD_DELETIONS = new Set([
-  "deleteContentForward",
-  "deleteWordForward",
-  "deleteSoftLineForward",
-  "deleteHardLineForward",
-  "deleteByCut",
-]);
-
-const SIGNIFICANT_REGEX = /[\d+]/;
-
 /** `record` as the state that follows `stored`, one version on. */
 function succeed(stored: EditorRecord, record: EditorRecord): PhoneEditorState {
   return new PhoneEditorState({ ...record, version: stored.version + 1 });
@@ -255,7 +212,11 @@ type NamedValue = {
  * names none, whatever country the field showed its digits in. Without a controlled country the
  * shown country follows the proposal and picker as before, so a value names none.
  */
-function valueCountry({ value, countryCode, configuration }: EditorRecord): NamedValue | null {
+function valueCountry({
+  value,
+  countryCode,
+  configuration,
+}: Pick<EditorRecord, "value" | "countryCode" | "configuration">): NamedValue | null {
   if (value === undefined || countryCode === undefined || !configuration.autoDetectCountry) return null;
   const country = offeredCountry(configuration, prefixCountry(value, configuration));
   return country === undefined ? null : { value, country };
@@ -330,33 +291,6 @@ function visibleSnapshot(record: EditorRecord): Snapshot {
 function shownCaret(record: EditorRecord): EditCaret | null {
   const { caret } = record;
   return caret && visibleSnapshot(record).values.displayValue === caret.display ? caret : null;
-}
-
-function significantOffsets(text: string): number[] {
-  const offsets: number[] = [];
-  for (let index = 0; index < text.length; index += 1) {
-    if (SIGNIFICANT_REGEX.test(text.charAt(index))) offsets.push(index);
-  }
-  return offsets;
-}
-
-/** How many digits and `+` signs follow `offset` in `text`. */
-function significantAfter(text: string, offset: number): number {
-  return significantOffsets(text).filter((index) => index >= offset).length;
-}
-
-/**
- * The offset in `text` with `after` digits or `+` signs after it, on the given side. Offsets
- * are UTF-16 indices, as `setSelectionRange` takes them.
- */
-function caretOffset(text: string, after: number, side: CaretSide): number {
-  const offsets = significantOffsets(text);
-  const before = offsets.length - after;
-  if (side === "beforeNext") {
-    return offsets[Math.max(0, before)] ?? text.length;
-  }
-  const previous = before > 0 ? offsets[Math.min(before, offsets.length) - 1] : undefined;
-  return previous === undefined ? 0 : previous + 1;
 }
 
 /**
@@ -513,25 +447,25 @@ function pickedCountry(
 }
 
 /**
- * The accepted number for new props that pick no country: the proposal they show, else a new
- * controlled value, read in the controlled country, else the shown one, else the number shown
- * before. Under a controlled country the props alone decide where that number goes: the country
- * the value names, else the controlled one. When it moves there, or a replaced catalog reads it
- * again, deciding that first reads the number once, there, rather than carrying it into the
- * configuration and reading it again; no snapshot is built only to be replaced. A national
- * draft that stays in its country under a replaced catalog keeps its digits as entered when they
- * still submit the controlled value.
+ * The accepted number for new props that pick no country: `adoption`, the proposal they show as
+ * carried into their configuration, else a new controlled value, read in the controlled country,
+ * else the shown one, else the number shown before. Under a controlled country the props alone
+ * decide where that number goes: the country the value names, else the controlled one. When it
+ * moves there, or a replaced catalog reads it again, deciding that first reads the number once,
+ * there, rather than carrying it into the configuration and reading it again; no snapshot is built
+ * only to be replaced. A national draft that stays in its country under a replaced catalog keeps
+ * its digits as entered when they still submit the controlled value.
  */
 function placeNumber(
   stored: EditorRecord,
   next: EditorRecord,
   before: Snapshot,
-  adopted: WaitingProposal | null,
+  adoption: Snapshot | null,
   newValue: string | null
 ): Snapshot {
   const { configuration, value } = next;
   const controlled = controlledCountry(next);
-  if (adopted) return adoptedNumber(stored, next, adopted);
+  if (adoption) return adoption;
   if (newValue !== null) {
     const country = controlled ?? resolveSelectedCountry(configuration.countries, before.country.code);
     return receiveValue(newValue, country, configuration);
@@ -580,9 +514,21 @@ function alignToPrecedence(record: EditorRecord): EditorRecord {
  * number shown before, so the catalog's own move of the number never stands in for the pick.
  * A waiting proposal's fate is {@link proposalFate}'s. Notifications come from the same
  * transition: a pick's output, or an uncontrolled proposal that showed only now. An uncontrolled
- * number's notice compares with the output {@link noticeBaseline} gives.
+ * number's notice compares with the output {@link noticeBaseline} gives. `settlement` says which
+ * of a render's settlements this is; see {@link Settlement}.
  */
-function settle(stored: EditorRecord, next: EditorRecord): EditorRecord {
+function settle(stored: EditorRecord, props: ReadingProps, settlement: Settlement = WHOLE): EditorRecord {
+  const next: EditorRecord = {
+    ...stored,
+    ...props,
+    // A new `value` answers the notice from earlier props. A visible field has delivered that
+    // notice in the effect of the commit that made it, which React runs before it renders again.
+    // Behind a hidden Activity the notice has not reached `onChange` yet, and would overwrite the
+    // new value. A notice these props make replaces it below.
+    steered: props.value === stored.value ? stored.steered : null,
+  };
+  // The props the waiting proposal was carried under, which every carry of it starts from.
+  const carrier = settlement._tag === "answer" ? { ...stored, configuration: settlement.carriedIn } : stored;
   const before = visibleSnapshot(stored);
   const { value } = next;
   const adopted = adoptedProposal(stored, next, before);
@@ -593,8 +539,12 @@ function settle(stored: EditorRecord, next: EditorRecord): EditorRecord {
   // picked, never carried first into the catalog it then leaves.
   const picked = adopted === null && newValue === null ? pickedCountry(stored, next, before, pending) : null;
   if (picked !== null) return pick(next, before, picked, previousOutput);
-  const accepted = placeNumber(stored, next, before, adopted, newValue);
-  const waiting = adopted === null && pending !== null ? proposalFate(stored, judged(next), pending) : null;
+  const number = settlement._tag === "configuration" ? settlement.number : "placed";
+  const adoption = adopted && number !== "replaced" ? adoptedNumber(carrier, next, adopted) : null;
+  const accepted =
+    adoption === null && number !== "placed" ? before : placeNumber(stored, next, before, adoption, newValue);
+  const waiting =
+    adopted === null && pending !== null ? fateIn(settlement, carrier, judged(next), pending) : null;
   const aligned = alignToPrecedence({ ...next, accepted, waiting });
   if (adopted && value === undefined && !shows(stored)) {
     // An uncontrolled proposal shows only now, so `onChange` hears it only now.
@@ -602,6 +552,20 @@ function settle(stored: EditorRecord, next: EditorRecord): EditorRecord {
     return output === previousOutput ? aligned : { ...aligned, steered: steer(output, previousOutput) };
   }
   return aligned;
+}
+
+/**
+ * A pending proposal's fate in `settlement`, as {@link Settlement} describes it: {@link proposalFate}'s,
+ * carried from `carrier`, the props it waits under, except in a configuration step.
+ */
+function fateIn(
+  settlement: Settlement,
+  carrier: ProposalRecord,
+  next: JudgedProps,
+  pending: PendingProposal
+): WaitingProposal | null {
+  if (settlement._tag !== "configuration") return proposalFate(carrier, next, pending);
+  return waitsUnchanged(next, pending.waiting) ? pending.waiting : null;
 }
 
 /**
@@ -708,9 +672,10 @@ function pick(
  * the accepted state, one it rejects stays out of view, and a new value, configuration or
  * catalog is read as described on {@link PhoneEditorProps}. Props that keep the value, the
  * configuration and `countryCode` show what they showed: a waiting proposal stays, unless it can
- * never show. The latest edit's caret lasts while the field shows the display the edit proposed,
- * whatever value the parent stored, and is dropped for good by the first props that show another
- * display.
+ * never show. Props that change the configuration and answer a proposal waiting under a controlled
+ * `countryCode` settle the configuration first, within the bounds {@link configurationFirst} sets.
+ * The latest edit's caret lasts while the field shows the display the edit proposed, whatever value
+ * the parent stored, and is dropped for good by the first props that show another display.
  *
  * @param state - The current state.
  * @param props - The field's props now.
@@ -726,45 +691,111 @@ export function reconcile(state: PhoneEditorState, props: PhoneEditorProps): Pho
     props.value !== stored.value ||
     props.countryCode !== stored.countryCode;
   const record = changesReading
-    ? settleProps(stored, {
-        ...stored,
-        ...settings,
-        configuration,
-        value: props.value,
-        countryCode: props.countryCode,
-        // A new `value` answers the notice from earlier props. A visible field has delivered that
-        // notice in the effect of the commit that made it, which React runs before it renders
-        // again. Behind a hidden Activity the notice has not reached `onChange` yet, and would
-        // overwrite the new value. `settle` runs after the notice is dropped, so a notice these
-        // props make still stands.
-        steered: props.value === stored.value ? stored.steered : null,
-      })
+    ? settleProps(stored, { ...settings, configuration, value: props.value, countryCode: props.countryCode })
     : kept(stored, settings);
   const caret = shownCaret(record);
   return record === stored && caret === stored.caret ? state : succeed(stored, { ...record, caret });
 }
 
+/** The props {@link settle} reads the number by: the settings, the configuration, `value` and `countryCode`. */
+type ReadingProps = Settings & Pick<EditorRecord, "configuration" | "value" | "countryCode">;
+
 /**
- * The record for new props that change how the number reads, as {@link settle} gives it. A render
- * that releases `value` and replaces the metadata, under a `countryCode` that resolves where it
- * did, settles twice: first as the render that replaces the metadata with the previous `value`
- * still held, then as the release. So the release starts from the number that render shows, and
- * the field submits the same number whether the replacement came a render earlier or with the
- * release (#1015). A country control that starts or moves in this render settles once, from the
- * number shown before, under the pick rules {@link settle} follows. For example, an FI-controlled
- * field that already shows `+46701234567` as an SE number, given new metadata and released with
- * `countryCode="SE"`, keeps the number and sends no pick notice.
+ * Which of a render's settlements {@link settle} makes. Most renders settle `whole`, once. A render
+ * that releases `value` with new metadata settles `whole` twice (#1015). A render that changes the
+ * configuration and answers a proposal settles a `configuration` step, then the `answer` (#1081):
+ *
+ * - The `configuration` step keeps `value` and `countryCode`, so it decides only whether the
+ *   waiting proposal waits on, as for unchanged props. A proposal that waits on keeps the snapshots
+ *   it had before the render. With `number: "deferred"`, which the answer's new `value` asks for,
+ *   the step also leaves the number shown before as it was, since the new value replaces it. With
+ *   `number: "replaced"`, the answer also sets a controlled country, so a proposal the step adopts
+ *   ends there, and the step builds no snapshot of it.
+ * - The `answer` receives `carriedIn`, the configuration from before the render, which the waiting
+ *   proposal's snapshots were carried into, and computes a carry from there when it needs one.
  */
-function settleProps(stored: EditorRecord, next: EditorRecord): EditorRecord {
-  const releasesWithReplacement =
-    stored.value !== undefined &&
-    next.value === undefined &&
-    stored.configuration.metadata !== next.configuration.metadata &&
-    stored.countryCode !== undefined &&
-    controlledCountry(next)?.code === controlledCountry(stored)?.code;
-  return releasesWithReplacement
-    ? settle(settle(stored, { ...next, value: stored.value }), next)
-    : settle(stored, next);
+type Settlement =
+  | { readonly _tag: "whole" }
+  | { readonly _tag: "configuration"; readonly number: "placed" | "deferred" | "replaced" }
+  | { readonly _tag: "answer"; readonly carriedIn: Configuration };
+
+const WHOLE: Settlement = { _tag: "whole" };
+
+/** The props a render settles before its own, and which ordering asks for them. */
+type FirstProps = {
+  readonly _tag: "release" | "answer";
+  readonly props: ReadingProps;
+};
+
+/**
+ * The record for new props that change how the number reads, as {@link settle} gives it. Props
+ * that {@link configurationFirst} names settle twice, as the configuration change first and then
+ * the props themselves, the second step from the record the first one gives. A country control
+ * that starts or moves in any other render settles once, from the number shown before, under the
+ * pick rules {@link settle} follows. For example, an FI-controlled field that already shows
+ * `+46701234567` as an SE number, given new metadata and released with `countryCode="SE"`, keeps
+ * the number and sends no pick notice.
+ */
+function settleProps(stored: EditorRecord, props: ReadingProps): EditorRecord {
+  const first = configurationFirst(stored, props);
+  if (first === null) return settle(stored, props);
+  if (first._tag === "release") return settle(settle(stored, first.props), props);
+  const replacesValue = props.value !== undefined && props.value !== stored.value;
+  const number = !replacesValue ? "placed" : controlledCountry(props) === null ? "deferred" : "replaced";
+  const configured = settle(stored, first.props, { _tag: "configuration", number });
+  return settle(configured, props, { _tag: "answer", carriedIn: stored.configuration });
+}
+
+/**
+ * The props a render settles before `props` when it changes the configuration under a controlled
+ * `countryCode` that still resolves to the same country, or `null` when it settles once.
+ *
+ * - A release of `value` with a metadata replacement first replaces the metadata with the
+ *   previous `value` still held. So the release starts from the number that render shows, and the
+ *   field submits the same number whether the replacement came a render earlier or with the
+ *   release (#1015).
+ * - New `value` or `countryCode` that answer a waiting proposal first change the configuration
+ *   with the stored `value` and `countryCode`. So the answer meets the number and the proposal the
+ *   new configuration shows. Both orders show the same number and country and leave the same
+ *   proposal waiting (#1081). This holds while the new catalog offers the proposal's country, the
+ *   answer's code resolves to the controlled country, the proposal's or none, and the change keeps
+ *   the country the held value names. A render that answers an uncontrolled proposal the field
+ *   already shows, or picks a third country, settles once, from the number shown before. So does a
+ *   render that releases `countryCode` and keeps `value`, and one that brings a new `value` in place
+ *   of a held value other than the proposal's output, whether or not it keeps `countryCode`. The checks that parse
+ *   nothing run first.
+ */
+function configurationFirst(stored: EditorRecord, props: ReadingProps): FirstProps | null {
+  const held = controlledCountry(stored);
+  if (held === null || props.configuration === stored.configuration) return null;
+  if (stored.value !== undefined && props.value === undefined) {
+    return stored.configuration.metadata !== props.configuration.metadata &&
+      controlledCountry(props)?.code === held.code
+      ? { _tag: "release", props: { ...props, value: stored.value } }
+      : null;
+  }
+  const { waiting } = stored;
+  if (
+    waiting === null ||
+    (props.value === stored.value &&
+      (props.countryCode === stored.countryCode || props.countryCode === undefined)) ||
+    (stored.value === undefined && shows(stored)) ||
+    (props.value !== undefined &&
+      props.value !== stored.value &&
+      stored.value !== undefined &&
+      stored.value !== waiting.reading.output)
+  ) {
+    return null;
+  }
+  const configured = { ...props, value: stored.value, countryCode: stored.countryCode };
+  const proposed = waiting.proposal.country.code;
+  const answered = controlledCountry(props)?.code;
+  return offeredCountry(props.configuration, proposed) !== undefined &&
+    (answered === undefined || answered === held.code || answered === proposed) &&
+    controlledCountry(configured)?.code === held.code &&
+    valueCountry(configured)?.country.code === valueCountry(stored)?.country.code
+    ? { _tag: "answer", props: configured }
+    : null;
 }
 
 /**
@@ -787,28 +818,12 @@ function kept(stored: EditorRecord, settings: Settings): EditorRecord {
  * @param change - The input's value and selection after the change.
  * @returns The state with the edit proposed.
  */
-export function edit(
-  state: PhoneEditorState,
-  { value, selectionStart, selectionEnd, selectionDirection, inputType }: PhoneEdit
-): PhoneEditorState {
-  const side: CaretSide =
-    inputType !== null && FORWARD_DELETIONS.has(inputType) ? "beforeNext" : "afterPrevious";
+export function edit(state: PhoneEditorState, change: PhoneEdit): PhoneEditorState {
   const stored = state[OPEN]();
-  const next = readEntry(stored, value);
+  const next = readEntry(stored, change.value);
   const display = next.values.displayValue;
-  // The caret is kept as the digits after each end, which the new display keeps even where
-  // its separators or prefix change.
-  const caret: EditCaret | null =
-    display !== value && selectionStart !== null && selectionEnd !== null
-      ? {
-          display,
-          selection: {
-            start: caretOffset(display, significantAfter(value, selectionStart), side),
-            end: caretOffset(display, significantAfter(value, selectionEnd), side),
-            direction: selectionDirection,
-          },
-        }
-      : null;
+  const selection = editSelection(change, display);
+  const caret: EditCaret | null = selection && { display, selection };
   return propose(stored, next, caret);
 }
 

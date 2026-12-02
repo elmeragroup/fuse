@@ -1,3 +1,4 @@
+import maxMetadata from "libphonenumber-js/metadata.max.json";
 import { describe, expect, it } from "vitest";
 
 import { createCountryAnnouncer } from "./phone-country-notices";
@@ -65,6 +66,32 @@ describe("country notices", () => {
     notices.commit(underNorway(1, "NO", "SE"));
     notices.commit(underNorway(2, "SE"));
     expect(notices.heard).toEqual(["SE"]);
+  });
+
+  it("announces the country the number names when a render releases countryCode with new metadata while a paste waits", () => {
+    // The field holds a Romanian number under NO. The pasted Swedish number waits for the parent,
+    // which releases `countryCode` and switches to max metadata in one render. That render leaves
+    // the value uncontrolled, so it settles once: the field shows its own number in RO and announces
+    // RO.
+    const props: PhoneEditorProps = {
+      countryCode: "NO",
+      defaultValue: "+40722123456",
+      countries: ["NO", "RO", "SE"],
+    };
+    let state = PhoneEditor.reconcile(PhoneEditor.create(props), props);
+    const notices = announcer(PhoneEditor.observeCountry(state));
+    state = PhoneEditor.paste(state, "+46701234567");
+    notices.publish(PhoneEditor.observeCountry(state));
+    expect(notices.heard.splice(0)).toEqual(["SE"]);
+    const { countryCode: _released, ...released } = props;
+    state = PhoneEditor.reconcile(state, { ...released, metadata: maxMetadata });
+    notices.commit(PhoneEditor.observeCountry(state));
+    expect(PhoneEditor.view(state)).toMatchObject({
+      displayValue: "722123456",
+      outputValue: "+40722123456",
+      country: { code: "RO" },
+    });
+    expect(notices.heard).toEqual(["RO"]);
   });
 
   it("announces a disagreement again when it starts again after an end", () => {

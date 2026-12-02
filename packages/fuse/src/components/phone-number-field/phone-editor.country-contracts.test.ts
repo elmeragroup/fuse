@@ -18,7 +18,7 @@ import type {
   TraceAnswer,
   TraceStep,
 } from "../../../test/phone-country-trace-model";
-import { parseCounter, phoneEditorFixtures } from "../../../test/phone-editor-fixtures";
+import { parseCounter, phoneEditorFixtures, seWithoutTrunkPrefix } from "../../../test/phone-editor-fixtures";
 import { outcome } from "../../../test/phone-editor-outcome";
 import {
   TRACE_CODES,
@@ -961,6 +961,202 @@ describe("PhoneEditor controlled country contracts over generated traces", () =>
     expect(PhoneEditor.view(echoed).displayValue).toBe("701234567");
   });
 
+  // (vii) for answers that change the configuration in the same render, while a paste waits
+  // under a controlled `countryCode`. Each row renders its `steps` after the paste, then bounds the
+  // answer's renders by the base editor's price plus `CONTROLLED_ALLOWANCE`, and by the count the
+  // parser's memo gives today, so one parse more fails the row. The first two and the fifth settle
+  // once, since the new value replaces a held value that differs from the paste's output, and so does
+  // the sixth, which also releases `countryCode`. The third
+  // settles once, since the new catalog drops the proposal's country. In the fourth, the
+  // configuration step (#1081) adopts the paste the held value echoes, and the answer's new value
+  // replaces it under the controlled country, so that step builds no snapshot of the paste.
+  it.each<
+    [
+      string,
+      PhoneEditorProps,
+      string,
+      readonly PhoneEditorProps[],
+      PhoneEditorProps,
+      number,
+      string,
+      string | null,
+    ]
+  >([
+    [
+      "a new value with new metadata",
+      {
+        ...editorProps({ ...plain, countries: ["NO", "SE"], autoDetectCountry: true }),
+        value: "+4600701234567",
+        countryCode: "NO",
+      },
+      "+4600731234567",
+      [],
+      {
+        ...editorProps({ ...plain, countries: ["NO", "SE"], autoDetectCountry: true, metadata: "max" }),
+        value: "41234567",
+        countryCode: "NO",
+      },
+      2,
+      "41234567",
+      null,
+    ],
+    [
+      "a new value with the default metadata restored",
+      {
+        ...editorProps({ ...plain, countries: ["NO", "SE"], autoDetectCountry: true }),
+        metadata: seWithoutTrunkPrefix,
+        value: "+46731234567",
+        countryCode: "NO",
+      },
+      "0701234567",
+      [],
+      {
+        ...editorProps({ ...plain, countries: ["NO", "SE"], autoDetectCountry: true }),
+        value: "07",
+        countryCode: "NO",
+      },
+      2,
+      "07",
+      null,
+    ],
+    [
+      "a new value with max metadata and a catalog that drops the proposal's country",
+      {
+        ...editorProps({ ...plain, countries: ["FI", "NO", "SE"], autoDetectCountry: true }),
+        value: "+46701234567",
+        countryCode: "NO",
+      },
+      "+358401234567",
+      [],
+      {
+        ...editorProps({ ...plain, countries: ["NO", "SE"], autoDetectCountry: true, metadata: "max" }),
+        value: "+4600701234567",
+        countryCode: "NO",
+      },
+      2,
+      "701234567",
+      null,
+    ],
+    [
+      "an empty value with max metadata after the paste the value echoed",
+      {
+        ...editorProps({ ...plain, countries: ["SE"], outputFormat: "raw" }),
+        metadata: seWithoutTrunkPrefix,
+        value: "07",
+        countryCode: "SE",
+      },
+      "07",
+      [],
+      {
+        ...editorProps({ ...plain, countries: ["SE"], outputFormat: "raw", metadata: "max" }),
+        value: "",
+        countryCode: "SE",
+      },
+      0,
+      "",
+      null,
+    ],
+    [
+      "a new value with max metadata, after a render that turns on international",
+      {
+        ...editorProps({
+          ...plain,
+          countries: ["FI", "NO", "SE"],
+          outputFormat: "raw",
+          autoDetectCountry: true,
+        }),
+        value: "+358401234567",
+        countryCode: "NO",
+      },
+      "+46701234567",
+      [
+        {
+          ...editorProps({
+            ...plain,
+            countries: ["FI", "NO", "SE"],
+            outputFormat: "raw",
+            international: true,
+            autoDetectCountry: true,
+          }),
+          value: "+358401234567",
+          countryCode: "NO",
+        },
+      ],
+      {
+        ...editorProps({
+          ...plain,
+          countries: ["FI", "NO", "SE"],
+          outputFormat: "raw",
+          international: true,
+          autoDetectCountry: true,
+          metadata: "max",
+        }),
+        value: "701234567",
+        countryCode: "NO",
+      },
+      3,
+      "701234567",
+      "SE",
+    ],
+    [
+      "a new value with max metadata in the render that releases countryCode",
+      {
+        ...editorProps({ ...plain, countries: ["SE"], outputFormat: "national", autoDetectCountry: true }),
+        value: "+4600701234567",
+        countryCode: "SE",
+      },
+      "+4600701234567",
+      [
+        {
+          ...editorProps({ ...plain, countries: ["SE"], outputFormat: "raw", autoDetectCountry: true }),
+          value: "+4600701234567",
+          countryCode: "SE",
+        },
+      ],
+      {
+        ...editorProps({
+          ...plain,
+          countries: ["SE"],
+          outputFormat: "raw",
+          autoDetectCountry: true,
+          metadata: "max",
+        }),
+        value: "070-123 45 67",
+      },
+      3,
+      "0701234567",
+      null,
+    ],
+  ])(
+    "parses within the budget for an answer with %s",
+    (_name, props, text, steps, answer, pin, display, proposed) => {
+      const { countryCode: _code, ...baseStart } = props;
+      const { countryCode: _answered, ...baseAnswer } = answer;
+      let base = rendered(
+        BaseEditor.reconcile,
+        BaseEditor.paste(BaseEditor.create(baseStart), text),
+        baseStart
+      );
+      let pasted = rendered(PhoneEditor.reconcile, PhoneEditor.paste(PhoneEditor.create(props), text), props);
+      expect(PhoneEditor.observeCountry(pasted).proposed).not.toBeNull();
+      for (const step of steps) {
+        const { countryCode: _stepCode, ...baseStep } = step;
+        base = rendered(BaseEditor.reconcile, base, baseStep);
+        pasted = rendered(PhoneEditor.reconcile, pasted, step);
+      }
+      parses.reset();
+      rendered(BaseEditor.reconcile, base, baseAnswer);
+      const baseCost = parses.count;
+      parses.reset();
+      const answered = rendered(PhoneEditor.reconcile, pasted, answer);
+      expect(parses.count, "(vii) the answer's parses").toBeLessThanOrEqual(
+        Math.min(baseCost + CONTROLLED_ALLOWANCE, pin)
+      );
+      expect(PhoneEditor.observeCountry(answered).proposed?.code ?? null).toBe(proposed);
+      expect(PhoneEditor.view(answered).displayValue).toBe(display);
+    }
+  );
+
   it("holds every contract after every step of generated traces", () => {
     fc.assert(
       fc.property(initialTraceProps, fc.array(traceStep, { maxLength: 12 }), (initial, steps) => {
@@ -1049,8 +1245,59 @@ describe("PhoneEditor controlled country contracts over generated traces", () =>
     // proposal, which are P' with the answer's `value` and `countryCode`.
     const configured: Props = { ...props, ...reply.change };
     const next: Props = { ...configured, value, countryCode };
-    return { state, stored: props, heard, proposal, next, configured };
+    return { state, stored: props, proposal, next, configured };
   }
+
+  /** The shared settings of the pinned (xii) scenarios. */
+  const answerDefaults = {
+    defaultValue: "",
+    outputFormat: "e164",
+    preserveOnCountryChange: false,
+    international: false,
+    formatOnType: false,
+    autoDetectCountry: true,
+    metadata: "min",
+  } as const;
+
+  /**
+   * Answers that settled differently in one render than after their configuration change (#1081):
+   * the held value already shows the proposal's number in its country, and the answer comes with
+   * new metadata or a new `formatOnType`.
+   */
+  const answerExamples: [AnswerScenario][] = [
+    [
+      {
+        initial: {
+          ...answerDefaults,
+          value: "+358401234567",
+          countryCode: "NO",
+          countries: ["FI", "NO", "SJ"],
+        },
+        action: { kind: "paste", country: "FI", form: "plain" },
+        reply: { half: null, carries: [], change: { metadata: "max" }, value: "national", code: "NO" },
+      },
+    ],
+    [
+      {
+        initial: { ...answerDefaults, value: "+4779123456", countryCode: "FI", countries: ["FI", "SJ"] },
+        action: { kind: "paste", country: "SJ", form: "plain" },
+        reply: { half: null, carries: [], change: { metadata: "max" }, value: "national", code: "stored" },
+      },
+    ],
+    [
+      {
+        initial: { ...answerDefaults, value: "+4779123456", countryCode: "FI", countries: ["SE", "SJ"] },
+        action: { kind: "paste", country: "SJ", form: "plain" },
+        reply: {
+          half: null,
+          carries: [],
+          change: { formatOnType: true },
+          value: "countryless",
+          code: "stored",
+        },
+      },
+    ],
+  ];
 
   /**
    * An answer's outcome does not depend on a no-steer change before it. Take a state with a proposal
@@ -1069,16 +1316,12 @@ describe("PhoneEditor controlled country contracts over generated traces", () =>
       fc.property(answerScenario, (scenario) => {
         const prepared = prepareAnswer(scenario);
         fc.pre(prepared !== null);
-        const { state, stored, heard, proposal, next, configured } = prepared;
+        const { state, stored, proposal, next, configured } = prepared;
         const { countryCode } = scenario.initial;
-        // The proposal must wait, which the field shows by not showing it. An uncontrolled value's
-        // proposal waits while it is in another country. A controlled one waits until the parent
-        // holds the output it heard in the proposal's country; #1081 tracks the state where it then
-        // still waits, which this skips.
-        fc.pre(
-          proposal !== PhoneEditor.view(state).country.code ||
-            (stored.value !== undefined && stored.value !== heard)
-        );
+        // An uncontrolled value's proposal waits while the field shows another country. A
+        // controlled value's proposal waits until the parent answers it, even when the field
+        // already shows the proposal's country because the held value names it.
+        fc.pre(proposal !== PhoneEditor.view(state).country.code || stored.value !== undefined);
         // Contract (xii) covers a P' that changes the configuration alone, with two conditions: the
         // controlled code resolves to the same country under P' as before it, and the catalog
         // still offers the proposal's country.
@@ -1086,16 +1329,15 @@ describe("PhoneEditor controlled country contracts over generated traces", () =>
           resolve(configured, countryCode) === resolve(stored, countryCode) && offered(configured, proposal)
         );
         // Exclusion 2, rule (i): P' changes the offered country the held value names, by turning
-        // detection on or off or by a catalog that drops that country. The field shows that country
-        // first, so the shown country moves without any answer.
+        // detection on or off or by a catalog that drops that country. The field shows the country
+        // the held value names, so the split path moves the field before the answer arrives.
         fc.pre(namedCountry(stored) === namedCountry(configured));
-        // Exclusion 1, the pick rule in `settle`: with `preserveOnCountryChange`, a pick reads the
-        // digits shown before it in the destination country. When P changes `metadata` and its code
+        // Exclusion 1, the pick rule in `settle`: with `preserveOnCountryChange`, a pick of a third
+        // country reads the digits shown before the pick. When P changes `metadata` and its code
         // moves an uncontrolled number to a country other than the stored one and the proposal's,
-        // the direct path reads the digits the old metadata showed. The split path reads the digits
-        // P' showed, and the `metadata` change in that render in between can change the digits a
-        // preserved third-country pick reads, for example by dropping a trunk prefix. Picks with no
-        // proposal waiting differ the same way.
+        // the direct path reads the digits the old metadata showed, and the split path the digits
+        // P' showed. The new metadata can change those digits, for example by dropping a trunk
+        // prefix. Picks with no proposal waiting differ the same way.
         const picksThirdCountry =
           next.countryCode !== undefined &&
           ![resolve(stored, countryCode), proposal].includes(resolve(next, next.countryCode));
@@ -1112,7 +1354,7 @@ describe("PhoneEditor controlled country contracts over generated traces", () =>
         );
         expect(outcome(split)).toEqual(outcome(direct));
       }),
-      { seed: 617, numRuns: 1000 }
+      { seed: 617, numRuns: 1000, examples: answerExamples }
     );
   });
 });

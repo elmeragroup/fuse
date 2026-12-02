@@ -1,5 +1,8 @@
 import { AsYouType } from "libphonenumber-js/core";
+import type { MetadataJson } from "libphonenumber-js/core";
 import { afterEach, beforeEach } from "vitest";
+
+import { defaultMetadata } from "../src/components/phone-number-field/phone-engine";
 
 /**
  * Drivers the phone editor's unit suites share. They are written against the editor's module
@@ -116,3 +119,9 @@ export function parseCounter(): ParseCounter {
     },
   };
 }
+
+/** The default catalog with SE's national trunk prefix removed. */
+export const seWithoutTrunkPrefix: MetadataJson = {
+  ...defaultMetadata,
+  countries: { ...defaultMetadata.countries, SE: defaultMetadata.countries.SE?.slice(0, 5) },
+};
