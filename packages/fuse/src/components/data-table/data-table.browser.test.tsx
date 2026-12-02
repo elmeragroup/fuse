@@ -1548,6 +1548,23 @@ describe("DataTable column resizing", () => {
     expect(sizings).toEqual([expected]);
   });
 
+  // Oracle: the bounds by hand. B saved at 28px with a `maxSize` of 30 or 32 can widen to that
+  // maximum, and 28px holds the handle's 24px target 2px inside the cell's end, so B keeps a handle
+  // and End saves its maximum.
+  it.each([30, 32])(
+    "keeps a handle on a pixel column below the handle's floor with a maxSize of %i",
+    async (bMaxSize) => {
+      const { sizings, onSizing } = recordSizings();
+      renderInEnglish(<PixelPairTable onSizing={onSizing} bMaxSize={bMaxSize} initialSizing={{ b: 28 }} />);
+      await expect.element(page.getByRole("separator", { name: "Resize B column" })).toBeInTheDocument();
+
+      handle("B").focus();
+      await userEvent.keyboard("{End}");
+
+      expect(sizings).toEqual([{ b: bMaxSize }]);
+    }
+  );
+
   // Oracle: origin/main's pixel behavior by hand. During a drag of A, Arrow Right on B commits 10px
   // onto B's 100px, and A's release, 20px onto A's 100px, keeps B's width.
   it("lets another handle of a pixel table resize during a drag", async () => {
@@ -1715,11 +1732,11 @@ describe("DataTable column resizing", () => {
       expect(box.scrollWidth).toBe(width);
     });
 
-    // Oracle: the 240px minimum by hand. Subject reaches its 120px `minSize` at 150px of share space
-    // and Status the handle's 32px floor at 160px, so below 80 + 160px the table stops shrinking.
+    // Oracle: the 232px minimum by hand, Ticket's 80px beside Subject's 120px `minSize` and the
+    // handle's 32px floor for Status. Below it each weighted column stops at its own bound.
     it("overflows a box narrower than its minimum instead of shrinking a weighted column below its bound", async () => {
       await renderInBox(<WeightedTicketTable />, 200);
-      expect(widths()).toEqual([80, 128, 32]);
+      expect(widths()).toEqual([80, 120, 32]);
       const scroller = roleNamed("table", "Weighted tickets").closest("[data-slot=table-viewport]");
       if (!(scroller instanceof HTMLElement)) {
         throw new Error("expected the table container");
@@ -1729,16 +1746,15 @@ describe("DataTable column resizing", () => {
       expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     });
 
-    // Oracle: the bounds by hand. While the columns can resize, Status's 32px floor at 3 of 15 parts
-    // holds the share space at 160px. Once they cannot, Status's minimum is TanStack's 20px, and
-    // Subject's 120px `minSize` at 12 of 15 parts holds it at 150px.
+    // Oracle: the bounds by hand. While the columns can resize, Status stops at the handle's 32px
+    // floor. Once they cannot, it stops at TanStack's 20px `minSize`. Subject stops at its 120px.
     it("lays the minimum out anew when the columns stop resizing", async () => {
       const { rerenderInBox } = await renderInBox(<WeightedTicketTable />, 200);
-      expect(widths()).toEqual([80, 128, 32]);
+      expect(widths()).toEqual([80, 120, 32]);
 
       rerenderInBox(<WeightedTicketTable canResize={false} />);
 
-      await expect.poll(widths).toEqual([80, 120, 30]);
+      await expect.poll(widths).toEqual([80, 120, 20]);
     });
 
     // Oracle: the same bounds by hand, 32px and then 20px for Status, when the app turns resizing off
@@ -1746,11 +1762,11 @@ describe("DataTable column resizing", () => {
     // were.
     it("lays the minimum out anew when table.setOptions stops the columns resizing", async () => {
       await renderInBox(<PlainWeightedTicketTable />, 200);
-      expect(widths()).toEqual([80, 128, 32]);
+      expect(widths()).toEqual([80, 120, 32]);
 
       await userEvent.click(roleNamed("button", "Stop resizing"));
 
-      await expect.poll(widths).toEqual([80, 120, 30]);
+      await expect.poll(widths).toEqual([80, 120, 20]);
     });
 
     // Oracle: the split by hand, and Subject's 160px `size`, which the handle announces while it
@@ -1767,14 +1783,16 @@ describe("DataTable column resizing", () => {
       }
     });
 
-    // Oracle: the cap by hand. Status reaches its 100px `maxSize` at 500px of share space, so the
-    // table stops at 80 + 500px, short of the box, and keeps the 12:3 split.
-    it("stops filling the box where a weighted column reaches its maxSize", async () => {
-      const { box } = await renderInBox(<WeightedTicketTable capped />, 800);
-      expect(widths()).toEqual([80, 400, 100]);
-      expect(roleNamed("table", "Weighted tickets").getBoundingClientRect().width).toBeLessThan(
-        box.getBoundingClientRect().width
-      );
+    // Oracle: the cap by hand. Of the 720px beside Ticket, Status's 3 of 15 parts would be 144px, so
+    // it stops at its 100px `maxSize` and Subject takes the other 620px.
+    it("holds a capped weighted column at its maxSize and gives the width left to the other", async () => {
+      await renderInBox(<WeightedTicketTable capped />, 800);
+      expect(widths()).toEqual([80, 620, 100]);
+      const viewport = roleNamed("table", "Weighted tickets").closest("[data-slot=table-viewport]");
+      if (viewport === null) {
+        throw new Error("expected the table's viewport");
+      }
+      expect(viewport.scrollWidth).toBe(viewport.clientWidth);
     });
 
     // Oracle: the split by hand, which a click and a canceled drag leave as it was, and the app's
@@ -1884,31 +1902,71 @@ describe("DataTable column resizing", () => {
       await expect.poll(pairWidths).toEqual([410, 400]);
     });
 
-    // Oracle: the bounds by hand. A's 300px minimum at 1:1 holds the table at 600px, so B renders
-    // 300px, past its 100px maximum. B announces a value within its bounds and the width it shows. A
-    // drag previews B at 100px from its first move and the release saves what the preview showed,
-    // so no column moves on release.
-    it("takes a column past its maximum to its bound from a drag's first move, and keeps it there", async () => {
+    // Oracle: TanStack's order by hand. It raises a width to `minSize` first and caps it at
+    // `maxSize` last, so B's 24px `maxSize` wins over the handle's 32px floor. B renders 24px beside
+    // A's 776px and has one width, so it has no handle. A drag of A saves B at the 24px it showed,
+    // so B never moves.
+    it("keeps a column whose maxSize is below the handle's floor at that maxSize, without a handle", async () => {
       const { sizings, onSizing } = recordSizings();
-      await renderInBox(<WeightedPairTable aMinSize={300} bMaxSize={100} onSizing={onSizing} />, 800, {
-        last: "B",
-      });
-      expect(pairWidths()).toEqual([300, 300]);
-      const b = handle("B");
-      await expect.poll(() => b.getAttribute("aria-valuetext")).toBe("300 pixels");
-      expect(b.getAttribute("aria-valuenow")).toBe("100");
-      expect(b.getAttribute("aria-valuemax")).toBe("100");
+      await renderInBox(<WeightedPairTable bMaxSize={24} onSizing={onSizing} />, 800, { last: "B" });
+      expect(pairWidths()).toEqual([776, 24]);
+      expect(
+        page
+          .getByRole("separator")
+          .elements()
+          .map((separator) => separator.getAttribute("aria-label"))
+      ).toEqual(["Resize A column"]);
 
       await dragHandle("A", 10, () => {
-        expect(pairWidths()).toEqual([310, 100]);
+        expect(pairWidths()).toEqual([786, 24]);
       });
 
-      expect(sizings).toEqual([{ a: 310, b: 100 }]);
-      expect(pairWidths()).toEqual([310, 100]);
+      expect(sizings).toEqual([{ a: 786, b: 24 }]);
+      expect(pairWidths()).toEqual([786, 24]);
+      expect(
+        page
+          .getByRole("separator")
+          .elements()
+          .map((separator) => separator.getAttribute("aria-label"))
+      ).toEqual(["Resize A column"]);
     });
 
+    // Oracle: the bounds by hand. A 100.1px bound is not a whole 64th of a px, so layout draws the
+    // bounded column a fraction off it, past the bound or short of it by where the column sits:
+    // 100.109375px when the capped column is last and 100.09375px when it is first. A 100.03125px
+    // bound is a whole 64th, and a computed width reads it back as 100.031px. In an 800px box
+    // the capped column sits at its maximum, and in a 150px box the 1:1 split of 75px puts the column
+    // with the 100.1px minimum at that minimum. A key toward the bound it sits at saves no width and
+    // moves no column.
+    it.each([
+      ["End", "B", { bMaxSize: 100.1 }, 800],
+      ["End", "B", { bMaxSize: 100.03125 }, 800],
+      ["ArrowRight", "B", { bMaxSize: 100.1 }, 800],
+      ["End", "A", { aMaxSize: 100.1 }, 800],
+      ["ArrowRight", "A", { aMaxSize: 100.1 }, 800],
+      ["Home", "B", { bMinSize: 100.1 }, 150],
+      ["ArrowLeft", "B", { bMinSize: 100.1 }, 150],
+      ["Home", "A", { aMinSize: 100.1 }, 150],
+      ["ArrowLeft", "A", { aMinSize: 100.1 }, 150],
+    ] as const)(
+      "leaves a column at a fractional bound where it is on %s, column %s",
+      async (key, name, bounds, box) => {
+        const { sizings, onSizing } = recordSizings();
+        await renderInBox(<WeightedPairTable {...bounds} onSizing={onSizing} />, box, { last: "B" });
+        const bounded = handle(name);
+        await expect.poll(() => bounded.getAttribute("aria-valuetext")).toBe("100 pixels");
+        const before = pairWidths();
+
+        bounded.focus();
+        await userEvent.keyboard(`{${key}}`);
+
+        expect(sizings).toEqual([]);
+        expect(pairWidths()).toEqual(before);
+      }
+    );
+
     // Oracle: the bounds by hand. In a 400px box the 1:1 pair is 200px a column. B's `maxSize` drops to
-    // 100px during a drag of A, which ends the drag without a commit, so the pair stops at B's 100px.
+    // 100px during a drag of A, which ends the drag without a commit, so A takes the other 300px.
     it("ends a drag without a commit when another column's bound changes", async () => {
       const { sizings, onSizing } = recordSizings();
       const { rerenderInBox } = await renderInBox(<WeightedPairTable onSizing={onSizing} />, 400, {
@@ -1922,7 +1980,7 @@ describe("DataTable column resizing", () => {
       });
 
       expect(sizings).toEqual([]);
-      await expect.poll(pairWidths).toEqual([100, 100]);
+      await expect.poll(pairWidths).toEqual([300, 100]);
     });
 
     // Oracle: the widths by hand. B's saved 150px renders at its 100px maximum, beside A's 700px. The
@@ -1978,22 +2036,6 @@ describe("DataTable column resizing", () => {
       batch?.flush();
 
       await expect.poll(() => sizings).toEqual([{ b: 180 }]);
-    });
-
-    // Oracle: the bounds by hand. B renders 300px, past its 100px maximum, beside A's 300px minimum.
-    // End and Left Arrow start from the 300px B shows and stop at that maximum.
-    it.each(["End", "ArrowLeft"])("brings a column past its maximum down to it on %s", async (key) => {
-      const { sizings, onSizing } = recordSizings();
-      await renderInBox(<WeightedPairTable aMinSize={300} bMaxSize={100} onSizing={onSizing} />, 800, {
-        last: "B",
-      });
-      const b = handle("B");
-      await expect.poll(() => b.getAttribute("aria-valuetext")).toBe("300 pixels");
-
-      b.focus();
-      await userEvent.keyboard(`{${key}}`);
-
-      expect(sizings).toEqual([{ a: 300, b: 100 }]);
     });
 
     // Oracle: the drag's own commit by hand, 10px onto A's 400px half of the box beside B's 400px.

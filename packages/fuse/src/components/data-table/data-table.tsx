@@ -10,6 +10,7 @@ import { cn } from "../../styles/cn";
 import { Skeleton } from "../skeleton/skeleton";
 import { Table } from "../table/table";
 import type { TableRootProps } from "../table/table";
+import { WeightedTableMinWidthContext } from "../table/table-container";
 import {
   ColumnOrderContext,
   rootLayout,
@@ -18,7 +19,7 @@ import {
   TableLayoutContext,
   tableIdentity,
 } from "./data-table-head-name";
-import { createLayoutCache, tableLayoutOf } from "./data-table-layout";
+import { createLayoutCache, shareWidthCss, tableLayoutOf } from "./data-table-layout";
 import type { ColumnWeights, PixelTrack, ShareTrack, TableLayout } from "./data-table-layout";
 import type {
   CellRenderSource,
@@ -56,9 +57,9 @@ function ariaSort(column: HeaderSource["column"]): "ascending" | "descending" | 
   return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none";
 }
 
-/** A `<col>`'s width: px, or a percentage share of the space the px columns leave. */
+/** A `<col>`'s width: px, or a weighted column's width expression. */
 function trackWidth(track: PixelTrack | ShareTrack): string {
-  return track._tag === "pixels" ? `${String(track.px)}px` : `${String(track.percent)}%`;
+  return track._tag === "pixels" ? `${String(track.px)}px` : shareWidthCss(track);
 }
 
 /**
@@ -303,20 +304,24 @@ export type DataTableRootProps<TGroup extends HeaderGroupSource> = TableRootProp
   table: HeaderGroupsSource<TGroup> & SizingStateSource;
   /**
    * The weight of each column in proportional units, by column id, such as
-   * `{ subject: 12, channel: 3 }` for CSS `12fr` and `3fr`. It needs `columnSizingFeature`. A visible
-   * column with a weight and no `columnSizing` entry takes its weight's share of the width the px
-   * columns leave, so the table fills its container within its width bounds. The table stops
-   * shrinking when a weighted column would go below its lower bound, and a narrower container
-   * scrolls sideways. A resizable weighted column uses the greater of `minSize` and 32px. The table
-   * stops growing when a weighted column reaches a `maxSize`. When one column's minimum needs more
-   * width than another column's maximum allows, the minimum wins, and the other column renders wider
-   * than its `maxSize` until the first resize. Bounds that hold per column without widening the
-   * table are #1315. The table ignores a weight that is not a positive
-   * finite number. A `columnSizing` entry is in px and wins over a weight. The first resize that
-   * changes a width saves px widths for all visible columns, each within its bounds, so a column that
-   * rendered wider than its `maxSize` takes its `maxSize`. A double-click or Enter on the column's `DataTable.ResizeHandle` drops its
-   * entry and gives it back its weight. To restore saved widths that mix px and `fr`, pass the `fr`
-   * columns here and leave them out of `columnSizing`.
+   * `{ subject: 12, channel: 3 }` for CSS `12fr` and `3fr`. It needs `columnSizingFeature`. The
+   * visible columns with a weight and no `columnSizing` entry share the width the px columns leave
+   * by weight, each within its own `minSize` and `maxSize`. The table holds a column that its share
+   * would take past a bound at that bound, and divides the width left among the other weighted
+   * columns by weight. A resizable weighted column uses the greater of `minSize` and 32px, and a
+   * `maxSize` below that lower bound wins, as TanStack reads a width. The table is never narrower
+   * than its px columns and the weighted columns' lower bounds together, and a narrower container
+   * scrolls sideways. A parent that sizes to its content, such as an auto-width `inline-block`,
+   * takes that minimum as the table's preferred width. The table fills its container up to its px
+   * columns and the weighted maximums together, so when every weighted column has a `maxSize`, a
+   * wider container leaves space after the table. The weighted widths divide the width of the
+   * table's scrolling box, so a `border`, a `border-spacing` or a `width` on the table may make it
+   * overflow that box. Put borders and spacing on the parent or a wrapper, and size the parent
+   * instead. The table ignores a weight that is not a positive finite number. A `columnSizing`
+   * entry is in px and wins over a weight. The first resize that changes a width saves px widths for
+   * all visible columns, each within its bounds. A double-click or Enter on the column's
+   * `DataTable.ResizeHandle` drops its entry and gives it back its weight. To restore saved widths
+   * that mix px and `fr`, pass the `fr` columns here and leave them out of `columnSizing`.
    */
   columnWeights?: ColumnWeights;
 };
@@ -324,7 +329,8 @@ export type DataTableRootProps<TGroup extends HeaderGroupSource> = TableRootProp
 /**
  * A Fuse `Table.Root` laid out for a table's column widths, the root for `DataTable.Header` and
  * `DataTable.Body`. A table with `columnSizingFeature` gets `table-layout: fixed`. Without a weighted
- * column its width is 0, so it is exactly as wide as its columns. With one it fills its container.
+ * column its width is 0, so it is exactly as wide as its columns. With one it fills its container, up
+ * to its px columns and the weighted maximums together.
  *
  * @template TGroup - The header group type of the table's `getHeaderGroups()`.
  */
@@ -358,13 +364,16 @@ export function DataTableRoot<TGroup extends HeaderGroupSource>({
   return (
     <TableLayoutContext.Provider value={value}>
       <ColumnOrderContext.Provider value={columnOrder}>
-        <Table.Root
-          className={cn(layoutClass(layout), className)}
-          {...definedProps({
-            style: style === undefined ? layoutStyle(layout) : { ...layoutStyle(layout), ...style },
-          })}
-          {...props}
-        />
+        <WeightedTableMinWidthContext.Provider
+          value={layout?._tag === "weighted" ? layout.minWidth : undefined}>
+          <Table.Root
+            className={cn(layoutClass(layout), className)}
+            {...definedProps({
+              style: style === undefined ? layoutStyle(layout) : { ...layoutStyle(layout), ...style },
+            })}
+            {...props}
+          />
+        </WeightedTableMinWidthContext.Provider>
       </ColumnOrderContext.Provider>
     </TableLayoutContext.Provider>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { definedProps } from "../../internal/defined-props";
@@ -11,6 +11,39 @@ import { overlayFocusRingClass, overlayFocusRingControlClass } from "../../style
 
 /** The `overflow-x` values that let a box scroll. `visible` and `clip` never do. */
 const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);
+
+/**
+ * The minimum width in px of the weighted `DataTable` whose `Table.Root` renders inside, or
+ * `undefined` for any other table. Package-private: `DataTable.Root` provides it, and each
+ * `TableContainer` reads it for its own table and hides it from the tables inside its cells.
+ */
+export const WeightedTableMinWidthContext = createContext<number | undefined>(undefined);
+
+/**
+ * A weighted table's viewport is an inline-size container, so its `<col>` widths can read `100cqi`.
+ * A size container takes no width from its content, so the `::after` box after the viewport, as wide
+ * as the table's minimum and at most the container, gives a host that sizes to its content that
+ * minimum. In a host with a definite width the `max-width` holds it inside the container, and a
+ * narrower host scrolls the viewport.
+ *
+ * Chrome 111 and Safari 16.4, at the browser floor, apply layout containment to an inline-size
+ * container. That drops the viewport's first baseline, so an inline-block parent may align to the
+ * table's bottom edge there. Newer engines keep the baseline.
+ *
+ * While `DataTable.ResizeHandle` drags, it sets `data-resizing` on the `<table>` and every `<col>`
+ * previews a px width. The viewport is then no container and the box is gone, so a host that sizes
+ * to its content grows with the table instead of clipping the moving handle. The release saves px
+ * widths, which leave the weighted layout, and a canceled drag removes the attribute.
+ */
+const weightedContainerClass = cn(
+  "after:pointer-events-none after:block after:h-0 after:w-(--_table-min-width) after:max-w-full after:flex-none",
+  "has-[>[data-slot=table-viewport]>table[data-resizing]]:after:hidden"
+);
+
+/** A weighted table's viewport, the inline-size container its `<col>` widths read. */
+const weightedViewportClass = cn(
+  "[container-type:inline-size] has-[>table[data-resizing]]:[container-type:normal]"
+);
 
 /** Props for `TableContainer`: its table, and the table's props that decide the viewport's stop. */
 type TableContainerProps = {
@@ -72,6 +105,8 @@ export function TableContainer({
   const [captionId, setCaptionId] = useState<string | undefined>(undefined);
   const generatedCaptionId = useId();
   const tableHandlesFocus = tableTabIndex !== undefined;
+  const weightedMinWidth = useContext(WeightedTableMinWidthContext);
+  const weighted = weightedMinWidth !== undefined;
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -134,16 +169,24 @@ export function TableContainer({
   return (
     <div
       data-slot="table-container"
-      className={cn(frameTableContainerShellClass, "relative flex min-h-0 w-full min-w-0 flex-col")}>
+      {...(weighted && { style: { "--_table-min-width": `${String(weightedMinWidth)}px` } })}
+      className={cn(
+        frameTableContainerShellClass,
+        "relative flex min-h-0 w-full min-w-0 flex-col",
+        weighted && weightedContainerClass
+      )}>
       <div
         ref={viewportRef}
         data-slot="table-viewport"
         {...stopProps}
         className={cn(
           "relative min-h-0 w-full flex-1 overflow-x-auto rounded-[inherit]",
-          overlayFocusRingControlClass
+          overlayFocusRingControlClass,
+          weighted && weightedViewportClass
         )}>
-        {children}
+        <WeightedTableMinWidthContext.Provider value={undefined}>
+          {children}
+        </WeightedTableMinWidthContext.Provider>
       </div>
       {/* While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
           z-index stacks inside it, and this later sibling paints the outline above them. */}

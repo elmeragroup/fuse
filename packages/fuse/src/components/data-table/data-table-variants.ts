@@ -7,12 +7,13 @@
  * A table with `columnSizingFeature` lays out from its `<colgroup>` under `table-layout: fixed`.
  * A pixel table's width is 0, and a fixed table is never narrower than its columns together, so it
  * is exactly as wide as they are and a column's width change moves no other column. A weighted
- * table, one with a percentage `<col>` from `data-table-layout.ts`, keeps the full width and takes
- * its bounds from `--_data-table-min-width` and `--_data-table-max-width`, which `DataTable.Root`
+ * table, one whose `<col>` widths from `data-table-layout.ts` read `100cqi`, fills the viewport
+ * that `TableContainer` makes an inline-size container for it. The weighted table keeps the full
+ * width and takes its bounds from `--_data-table-min-width` and `--_data-table-max-width`, which `DataTable.Root`
  * always sets both of, so a nested table never inherits an outer table's. Custom properties, not
  * inline `min-width` and `max-width`, let `data-resizing` override them: a resize drag sets it on the
  * `<table>` and writes every column's measured width as a preview, which turns the table into a
- * pixel table for the drag. Each `<col>` reads the width a resize drag previews,
+ * pixel table for the drag, and `TableContainer` lifts the viewport's containment then. Each `<col>` reads the width a resize drag previews,
  * `--_data-table-column-preview`, ahead of the one React renders, `--_data-table-column`, so the
  * drag never writes a value React owns. The `<colgroup>`, which only a sized table has, makes each
  * body cell clip content wider than its column with an ellipsis, so a table from the plain parts
