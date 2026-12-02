@@ -438,6 +438,130 @@ describe("PhoneEditor proposal answers: a carried output is no answer the parent
     expect(shown(answered)).toEqual({ display: "701234567", output: "70 123 45 67", country: "NO" });
     expect(PhoneEditor.steeredNotice(answered)).toBeNull();
   });
+
+  // #1320: the parent echoes a pick only after two format changes, in the render that replaces the
+  // metadata, or before both. Each order ends in the state the echo shows under the new metadata.
+  const auLate: Steps = [{ countryCode: "AU", outputFormat: "national" }];
+  const auFirst: Steps = [
+    { countryCode: "AU", value: "+61401234567" },
+    { countryCode: "AU", value: "+61401234567", outputFormat: "national" },
+  ];
+  it.each<[string, string, Steps]>([
+    ["after two format changes, in the render that replaces the metadata", "401234567", auLate],
+    ["after two format changes, in the render that replaces the metadata", "0401 234 567", auLate],
+    ["before both format changes", "401234567", auFirst],
+    ["before both format changes", "0401 234 567", auFirst],
+  ])("adopts a pick the parent echoes with its + %s, from %s", (_name, value, between) => {
+    const props = {
+      value,
+      countryCode: "NZ",
+      countries: ["AU", "NZ"],
+      outputFormat: "e164",
+      preserveOnCountryChange: true,
+      autoDetectCountry: false,
+    } as const;
+    const picked = PhoneEditor.selectCountry(PhoneEditor.create(props), "AU");
+    expect(proposedValue(picked)).toBe("+61401234567");
+    const answered = carryThrough(picked, props, [
+      ...between,
+      { countryCode: "AU", value: "+61401234567", outputFormat: "raw", metadata: maxMetadata },
+    ]);
+    expect(shown(answered)).toEqual({ display: "401234567", output: "+61401234567", country: "AU" });
+  });
+
+  // #1320: an echo in the canonical + form answers a pick whose entry wrote the trunk zero after
+  // the calling code.
+  const seLate: Steps = [{ countryCode: "SE", outputFormat: "national" }];
+  const seFirst: Steps = [
+    { countryCode: "SE", value: "+46701234567" },
+    { countryCode: "SE", value: "+46701234567", outputFormat: "national" },
+  ];
+  it.each<[string, string, Steps]>([
+    ["after a format change", "+46 (0)701234567", seLate],
+    ["after a format change", "+460701234567", seLate],
+    ["first", "+46 (0)701234567", seFirst],
+    ["first", "+460701234567", seFirst],
+  ])(
+    "adopts the canonical + echo of a pick entered with a trunk zero %s, from %s",
+    (_name, value, between) => {
+      const props = {
+        value,
+        countryCode: "NO",
+        outputFormat: "e164",
+        preserveOnCountryChange: true,
+        autoDetectCountry: false,
+      } as const;
+      const picked = PhoneEditor.selectCountry(PhoneEditor.create(props), "SE");
+      expect(proposedValue(picked)).toBe("+46701234567");
+      const answered = carryThrough(picked, props, [
+        ...between,
+        { countryCode: "SE", value: "+46701234567", outputFormat: "raw", metadata: maxMetadata },
+      ]);
+      expect(shown(answered)).toEqual({ display: "701234567", output: "+46701234567", country: "SE" });
+    }
+  );
+
+  // #1320: a national echo of a waiting pick after a metadata replacement submits the pick's
+  // carried number.
+  it("adopts a national echo of a waiting pick after a metadata replacement", () => {
+    const props = {
+      value: "+12025550123",
+      countryCode: "US",
+      outputFormat: "e164",
+      preserveOnCountryChange: true,
+      autoDetectCountry: false,
+    } as const;
+    const pasted = PhoneEditor.reconcile(PhoneEditor.paste(PhoneEditor.create(props), "2025550123"), {
+      ...props,
+      outputFormat: "national",
+    });
+    const picked = PhoneEditor.selectCountry(pasted, "CA");
+    expect(proposedValue(picked)).toBe("(202) 555-0123");
+    const answered = carryThrough(picked, props, [
+      { countryCode: "CA", outputFormat: "raw", metadata: maxMetadata },
+      { countryCode: "CA", outputFormat: "raw", metadata: maxMetadata, value: "(202) 555-0123" },
+    ]);
+    expect(shown(answered)).toEqual({ display: "2025550123", output: "2025550123", country: "CA" });
+  });
+
+  // #1320: a held + value that writes a pasted pick's number without its trunk zero is no echo
+  // of the pick. The field keeps submitting the paste as written.
+  it("keeps a waiting pick as it was proposed when a metadata replacement keeps the earlier + value", () => {
+    const props = {
+      value: "+46701234567",
+      countryCode: "NO",
+      outputFormat: "e164",
+      preserveOnCountryChange: true,
+      autoDetectCountry: false,
+    } as const;
+    const pasted = PhoneEditor.paste(PhoneEditor.create(props), "+46 (0)701234567");
+    const picked = PhoneEditor.selectCountry(pasted, "SE");
+    const carried = carryThrough(picked, props, [
+      { countryCode: "SE", outputFormat: "raw", metadata: maxMetadata },
+    ]);
+    expect(PhoneEditor.view(carried).outputValue).toBe("+46 (0)701234567");
+  });
+
+  // The guard for #1320: after one format change, a national echo of a +47 pick shown in SE keeps
+  // the +47 number under the new metadata. The field does not read the echo in SE here.
+  it("keeps the number of a pick the parent echoes in national form after a format change and a metadata replacement", () => {
+    const props = {
+      value: "+4741234567",
+      countryCode: "NO",
+      countries: ["NO", "SE"],
+      outputFormat: "national",
+      preserveOnCountryChange: true,
+      autoDetectCountry: false,
+    } as const;
+    const picked = PhoneEditor.selectCountry(PhoneEditor.create(props), "SE");
+    const heard = "41 23 45 67";
+    expect(proposedValue(picked)).toBe(heard);
+    const late = carryThrough(picked, props, [
+      { countryCode: "SE", outputFormat: "international" },
+      { countryCode: "SE", value: heard, outputFormat: "international", metadata: maxMetadata },
+    ]);
+    expect(PhoneEditor.view(late)).toMatchObject({ outputValue: "+47 412 34 567", country: { code: "SE" } });
+  });
 });
 
 // #712: an uncontrolled number under a controlled country. A format change while a pick, paste or

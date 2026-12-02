@@ -1,7 +1,7 @@
 import type { PhoneCountryCode, PhoneNumberCountry } from "./phone-engine";
 import {
   carry,
-  carryValue,
+  carryHeld,
   catalogReplaced,
   hasOwnPrefix,
   keptAsEntered,
@@ -289,10 +289,11 @@ function keepsNumber(proposal: Snapshot, carried: Snapshot): boolean {
  * controlled value, it returns that snapshot when the digits and number stay the same and either
  * the output stays the same or the output format changes. A new output format does not keep a
  * national draft kept as entered under a replaced catalog (see {@link keptAsEntered}): `value`
- * decides it, as it does when the props carry the shown number. Otherwise it carries the proposal
- * with `value`, as {@link carryValue} does from `kept`. The returned snapshot uses the new
- * configuration's output format. An echo that arrives after two format changes compares with the
- * proposal as the current format shows it, so it can lose a `+` (#1320).
+ * decides it, as it does when the props carry the shown number. Otherwise a `value` equal to the
+ * proposal's output, in the configuration it was last read in, carries the proposal as
+ * {@link carryHeld} does from `kept`, and any other `value` leaves `kept`. The returned snapshot
+ * uses the new configuration's output format. A new `value` that writes the proposal's number with
+ * its own `+` also holds it; {@link adoptedNumber} reads that echo before this carry.
  *
  * @param from - The configuration the proposal was read in.
  * @param to - The new props' configuration.
@@ -308,12 +309,12 @@ function carryAdopted(
   kept: Snapshot,
   value: string | undefined
 ): Snapshot {
-  const keepsOutput =
-    kept.values.outputValue === proposal.values.outputValue ||
-    (from.outputFormat !== to.outputFormat && !keptAsEntered(from, to, proposal, kept));
-  return value === undefined || (keepsNumber(proposal, kept) && keepsOutput)
+  if (value === undefined || value !== proposal.values.outputValue) return kept;
+  return keepsNumber(proposal, kept) &&
+    from.outputFormat !== to.outputFormat &&
+    !keptAsEntered(from, to, proposal, kept)
     ? kept
-    : carryValue(from, to, proposal, kept, value);
+    : carryHeld(from, to, proposal, kept, value);
 }
 
 /**
@@ -356,7 +357,11 @@ function carryWaiting(stored: ProposalRecord, next: ProposalProps, waiting: Wait
 
 /**
  * The accepted number that new props make of a waiting proposal they show: its `adoption` when
- * they carry nothing, else the reading's proposal carried as {@link carryAdopted} carries it.
+ * they carry nothing, else the reading's proposal carried as {@link carryAdopted} carries it. The
+ * props show the proposal only while `value` equals its reading's output, so a new `value` with
+ * its own `+` is the parent's echo of the proposal's number, whatever format changes came before
+ * it, and the proposal carries beside it as {@link carryHeld} carries it. A `value` unchanged from
+ * the props the proposal waits under is no echo, even in that form.
  *
  * @param stored - The props the proposal waits under.
  * @param next - The new props, which show the proposal.
@@ -370,7 +375,12 @@ export function adoptedNumber(
 ): Snapshot {
   if (carriesNothing(stored, next)) return waiting.adoption;
   const { proposal, configuration } = waiting.reading;
-  return carryAdopted(configuration, next.configuration, proposal, keptIn(stored, next, waiting), next.value);
+  const kept = keptIn(stored, next, waiting);
+  const { value } = next;
+  if (value === undefined || value === stored.value || !value.startsWith("+")) {
+    return carryAdopted(configuration, next.configuration, proposal, kept, value);
+  }
+  return carryHeld(configuration, next.configuration, proposal, kept, value);
 }
 
 /**
