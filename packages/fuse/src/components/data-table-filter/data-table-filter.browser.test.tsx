@@ -162,7 +162,6 @@ describe("DataTableFilter editors", () => {
   });
 
   it("applies a typed date on blur and a preset that closes the editor", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
@@ -1192,7 +1191,6 @@ describe("menu", () => {
     });
 
     it("applies a date preset and closes the menu with focus on the Trigger", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
       onTestFinished(() => {
         vi.useRealTimers();
@@ -1315,7 +1313,6 @@ describe("menu", () => {
 describe("DataTableFilter date presets beside a custom editor in forced-colors mode", () => {
   it("opens again from the keyboard on the pressed preset, filled and outlined inside its fill", async () => {
     // Today stays one date for the whole test, whatever the clock does.
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();

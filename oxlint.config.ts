@@ -980,6 +980,14 @@ export default defineConfig({
       },
     },
     {
+      // Setup files and clock helpers beside the tests call `vi.useFakeTimers` too. The rule only
+      // matches `vi` imported from `vitest`, so it reads every source file.
+      files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+      rules: {
+        "fuse/no-date-only-fake-timers": "error",
+      },
+    },
+    {
       files: ["**/*.test.{ts,tsx,mts,mjs}"],
       rules: {
         "fuse/no-temp-dir-at-collection": "error",

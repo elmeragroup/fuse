@@ -3,8 +3,9 @@ import type { ESTree, Rule } from "@oxlint/plugins";
 import { enclosingFunction } from "../ast-walk.ts";
 import { firstViolation } from "../quantify.ts";
 import type { Alt } from "../resolve.ts";
-import { entryFor, evaluate } from "../resolve.ts";
+import { evaluate } from "../resolve.ts";
 import { relativeImportPath } from "../source-file.ts";
+import { fakesDateOnly, isUseFakeTimers, isVitestVi } from "../vitest-fake-timers.ts";
 
 /** The modules that export Vitest's browser `userEvent` and `page`. */
 const BROWSER_MODULES: ReadonlySet<string> = new Set(["vitest/browser", "@vitest/browser/context"]);
@@ -112,7 +113,7 @@ type FakeSite = {
  * A fake clock holds after a call to `useFakeTimeouts`, `useFakeFrames` or `useFakeFramesAt`
  * imported from Fuse's `packages/fuse/test/animation-frames.ts`, or to `vi.useFakeTimers` from
  * `vitest`. The rule allows a `vi.useFakeTimers` whose options fake `Date` alone
- * (`{ toFake: ["Date"] }`). Inside one function, the clock holds from the faking call to the
+ * (`{ toFake: ["Date"] }`), which `no-date-only-fake-timers` reports instead. Inside one function, the clock holds from the faking call to the
  * function's end, nested functions included. The rule does not track `vi.useRealTimers()`, so it
  * still reports an action after a restore in the same function. Move a test's real-timer actions
  * before the fake, or into a test of their own.
@@ -170,36 +171,13 @@ export const noClockMovingInput: Rule = {
 
     /** Whether one callee alternative installs a fake clock that fakes more than `Date`. */
     const fakes = (callee: Alt, call: ESTree.CallExpression): boolean =>
-      isFakeHelper(callee) || (isUseFakeTimers(callee) && !fakesDateOnly(call));
+      isFakeHelper(callee) || (isUseFakeTimers(callee) && !fakesDateOnly(context, call));
 
     /** Whether a value is a fake-clock helper of Fuse's `packages/fuse/test/animation-frames.ts`. */
     const isFakeHelper = (value: Alt): boolean => {
       if (value.kind !== "import" || !FAKE_HELPERS.has(value.imported)) return false;
       const path = relativeImportPath(context.filename, value.source);
       return path !== undefined && ANIMATION_FRAMES.test(path);
-    };
-
-    /** Whether `vi.useFakeTimers(options)` surely fakes `Date` alone, in every options alternative. */
-    const fakesDateOnly = (call: ESTree.CallExpression): boolean => {
-      const [options] = call.arguments;
-      if (options === undefined) return false;
-      return evaluate(context, options).every((alternative) => {
-        const entry = entryFor(alternative, "toFake");
-        if (entry === undefined || entry === "unknown") return false;
-        return evaluate(context, entry.value).every(
-          (list) =>
-            list.kind === "array" &&
-            list.elements.length > 0 &&
-            list.elements.every(
-              (element) =>
-                element._tag === "element" &&
-                element.node !== null &&
-                evaluate(context, element.node).every(
-                  (name) => name.kind === "string" && name.value === "Date"
-                )
-            )
-        );
-      });
     };
 
     /** Whether a call registers a Vitest `beforeEach` or `beforeAll` hook. */
@@ -313,16 +291,6 @@ export const noClockMovingInput: Rule = {
   },
 };
 
-/** Whether a value is `vi.useFakeTimers` from `vitest`. */
-function isUseFakeTimers(value: Alt): boolean {
-  return isVitestMember(value, "useFakeTimers");
-}
-
-/** Whether a value is the `key` method of `vi` from `vitest`. */
-function isVitestMember(value: Alt, key: string): boolean {
-  return value.kind === "member" && value.key === key && isImport(value.object, "vitest", "vi");
-}
-
 /**
  * The clock-moving call a callee alternative is, as the input action `userEvent.click` or
  * `locator.click` or the poll `expect.element` or `vi.waitFor`, or `undefined`.
@@ -335,7 +303,7 @@ function clockMover(callee: Alt): ClockMover | undefined {
     return { kind: "input", name: `locator.${callee.key}` };
   if (EXPECT_POLLS.has(callee.key) && isImport(callee.object, "vitest", "expect"))
     return { kind: "poll", name: `expect.${callee.key}` };
-  if (VI_WAITS.has(callee.key) && isImport(callee.object, "vitest", "vi"))
+  if (VI_WAITS.has(callee.key) && isVitestVi(callee.object))
     return { kind: "poll", name: `vi.${callee.key}` };
   return undefined;
 }
