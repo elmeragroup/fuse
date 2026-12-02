@@ -125,6 +125,7 @@ import {
   wrapInstanceMargins,
 } from "./margin-box";
 import type { FoldingBox, IconMarginBox } from "./margin-box";
+import { isScrollContainer } from "./overflow-axes";
 import { drawPaddingBoxFill, ownFill } from "./padding-box-fill";
 import { arrangePaint, inPaintOrder, readRaisedLevels } from "./paint-order";
 import type { PaintedLayer } from "./paint-order";
@@ -1635,28 +1636,10 @@ function breaksBeside(grower: { readonly name: string; readonly style: LayerStyl
   const minimum =
     written !== undefined && normalizeCss(written) !== "auto"
       ? `keeps a min-width of ${written}`
-      : scrolls(grower.style)
+      : isScrollContainer(grower.style)
         ? "keeps a min-width of auto, which is zero on a scroll container (CSS Flexbox 1 §4.5)"
         : "keeps its content-based minimum size (CSS Flexbox 1 §4.5)";
   return `the layer that grows, ${grower.name}, ${minimum}, and CSS collects items into a line until the next one's outer hypothetical main size, its flex base size clamped by its minimum, would not fit the row's inner width (CSS Flexbox 1 §9.3 step 1), so the row breaks a line where its other layers leave less than that, and a Figma row never wraps`;
-}
-
-/** The overflow values that make a box a scroll container. `clip` clips without one (CSS Overflow 3 §3). */
-const SCROLLING: ReadonlySet<string> = new Set(["hidden", "auto", "scroll"]);
-
-/**
- * Whether a box is a scroll container: its `overflow`, `overflow-x` or `overflow-y` hides, scrolls or
- * scrolls on overflow (CSS Overflow 3 §3).
- *
- * @param style - The box's style.
- * @returns True where the box is a scroll container.
- */
-function scrolls(style: LayerStyle): boolean {
-  return (["overflow", "overflow-x", "overflow-y"] as const).some((property) =>
-    normalizeCss(style.resolved(property) ?? "")
-      .split(" ")
-      .some((value) => SCROLLING.has(value))
-  );
 }
 
 /** A width a box's blocks fill, as a popup's rows fill it where `rowsAcross` sizes them. */

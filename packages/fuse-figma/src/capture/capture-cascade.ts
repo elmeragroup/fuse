@@ -26,12 +26,14 @@ import type {
   PartDefinition,
 } from "../components/component-spec.ts";
 import type { Origin } from "../components/coverage-log.ts";
+import { substituteVars } from "../components/css-values.ts";
 import { CellLedger } from "../components/layer-style.ts";
 import type { CellScope, Recorder } from "../components/layer-style.ts";
+import { isOverflowAxis, overflowKeyword } from "../components/overflow-axes.ts";
 import type { AnchorWidth } from "./anchored-placement.ts";
 import { CaptureCellCascade } from "./capture-cell-cascade.ts";
 import type { OpenPlacement } from "./capture-cell-cascade.ts";
-import type { CapturedCell, CapturedElement, SetCapture } from "./capture-format.ts";
+import type { CapturedCell, CapturedDeclaration, CapturedElement, SetCapture } from "./capture-format.ts";
 import { placesOf } from "./capture-places.ts";
 import type { InstancePlace } from "./cell-accounting.ts";
 import { undrawnName } from "./cell-read.ts";
@@ -323,28 +325,63 @@ export class CaptureSetCascade {
 
 /**
  * Whether the root of some cell of a capture casts a shadow, a winning `box-shadow` other than
- * `none`, or clips its content, a winning `overflow` other than `visible`. An anchored or modal
- * composite's roots count as the cell's.
+ * `none`, or clips its content, a winning `overflow` other than `visible`, read on the axes it
+ * wins as `overflow-axes.ts` reads them. An anchored or modal composite's roots count as the cell's.
+ * The capture holds no resolved values, so an axis's `var()`s take the root's own custom
+ * properties, and a value they do not resolve counts as clipping. The flag can then say a root clips
+ * where the build's resolved reader says `visible`, never the reverse.
  *
  * @param capture - The capture.
  * @returns True where some cell's root does either.
  */
 export function castsShadowOrClips(capture: SetCapture): boolean {
   return capture.cells.some(({ roots }) =>
-    roots.some(({ root }) =>
-      root.declarations.some((index) => {
-        const declaration = capture.declarations[index];
-        if (declaration === undefined) {
+    roots.some(({ root }) => {
+      const own = root.declarations.flatMap((index) => capture.declarations[index] ?? []);
+      return own.some(({ property, longhands, value }) => {
+        if (longhands.includes("box-shadow") && value.trim() !== "none") {
+          return true;
+        }
+        if (!longhands.some((longhand) => longhand.startsWith("overflow"))) {
           return false;
         }
-        const { longhands, value } = declaration;
-        return (
-          (longhands.includes("box-shadow") && value.trim() !== "none") ||
-          (longhands.some((longhand) => longhand.startsWith("overflow")) && !/^visible$/.test(value.trim()))
+        return longhands.some((longhand) =>
+          isOverflowAxis(longhand)
+            ? overflowKeyword(property, substituteOwn(own, value) ?? "", longhand) !== "visible"
+            : value.trim() !== "visible"
         );
-      })
-    )
+      });
+    })
   );
+}
+
+/**
+ * A value with each `var()` it reads replaced by the element's own custom property of that name.
+ *
+ * @param own - The element's winning declarations.
+ * @param value - The value.
+ * @returns The value, or undefined where it reads a custom property the element does not set, which
+ *   an ancestor or the theme may set instead.
+ */
+function substituteOwn(own: readonly CapturedDeclaration[], value: string): string | undefined {
+  const custom = new Map(
+    own.flatMap(({ property, value: set }) => (property.startsWith("--") ? [[property, set] as const] : []))
+  );
+  const missing = new Set<string>();
+  const substituted = substituteVars(
+    value,
+    (name) => {
+      const set = custom.get(name);
+      if (set === undefined) {
+        missing.add(name);
+        return undefined;
+      }
+      return { value: set, computed: false };
+    },
+    () => false,
+    new Set()
+  );
+  return missing.size === 0 ? substituted : undefined;
 }
 
 /**

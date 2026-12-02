@@ -21,12 +21,12 @@
  */
 import { borderWidthProperty } from "./box-paint";
 import type { BorderWidths } from "./box-paint";
-import { clippedAxes, overflowClips } from "./box-sizing";
 import { cornerLengths } from "./corner-spec";
 import type { VariableIndex } from "./css-values";
 import { edgeLayer, fixedLength, outOfLayout, strokeRoom } from "./kit-spec";
 import type { BoxSpec, FrameLayerSpec, NumberSpec, SizeSpec, StrokeSide, StrokeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
+import { clippingDeclarations } from "./overflow-axes";
 import { isPaddingBoxLayer } from "./padding-box-fill";
 
 /** The key and name of the layer that draws a box's border under its other layers. */
@@ -37,9 +37,6 @@ const UNPAINTED = { kind: "literal", color: { r: 0, g: 0, b: 0, a: 0 } } as cons
 
 /** The sides of a box, in the order a coverage row names the first one a shadow reaches. */
 const SIDES = ["top", "right", "bottom", "left"] as const satisfies readonly StrokeSide[];
-
-/** The properties that clip a box's overflow, in the order a coverage row names the first one that clips. */
-const OVERFLOWS = ["overflow", "overflow-x", "overflow-y"] as const;
 
 /**
  * How far past its sharp edge a blur paints, per pixel of blur radius. CSS blurs a shadow by a
@@ -307,9 +304,9 @@ export function drawBorderUnderLayers(
   if (reaches.length === 0) {
     return box;
   }
-  const clipped = clippedAxes(reader);
-  if (clipped.horizontal || clipped.vertical) {
-    leaveUnmapped(reader, OVERFLOWS, overflowClips, CLIPS);
+  const [clipping] = clippingDeclarations(reader);
+  if (clipping !== undefined) {
+    leaveUnmapped(reader, [clipping], (value) => value !== "", CLIPS);
     return box;
   }
   const kept = reaches.find(keepsStroke);

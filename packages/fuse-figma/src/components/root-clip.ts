@@ -1,4 +1,3 @@
-import { normalizeCss } from "./css-values";
 /**
  * Whether a variant's root clips its layers, the one place the build decides it.
  *
@@ -26,24 +25,17 @@ import type {
   ShadowSpec,
 } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
-
-/** The `overflow` values that clip a box's content. */
-const CSS_CLIPS: ReadonlySet<string> = new Set(["hidden", "clip", "auto", "scroll"]);
+import { clippingDeclarations } from "./overflow-axes";
 
 /**
- * Whether a box clips its content in CSS, through `overflow` or `overflow-y`, as Tailwind compiles
- * `overflow-hidden` to the shorthand. A `visible` axis beside one that clips computes to `auto` (CSS
- * Overflow 3 §3), so either one clipping clips both.
+ * Whether a box clips its content in CSS, on either axis, as {@link clippingDeclarations} reads each
+ * axis from the declaration that wins it.
  *
  * @param style - The box's style.
  * @returns True where it clips.
  */
 export function clipsInCss(style: LayerStyle): boolean {
-  return ["overflow", "overflow-x", "overflow-y"].some((property) =>
-    normalizeCss(style.resolved(property) ?? "")
-      .split(" ")
-      .some((value) => CSS_CLIPS.has(value))
-  );
+  return clippingDeclarations(style).length > 0;
 }
 
 /** Whether a placement on one axis puts the layer past an edge of its parent. */
