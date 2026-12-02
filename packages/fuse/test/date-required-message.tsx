@@ -11,6 +11,12 @@ import { alertTexts, formNamed, renderThemed, roleNamed } from "./themed-browser
 /** The `nb-NO` message for a half-typed date, from DateField's dictionary. */
 export const INCOMPLETE_NB = "Angi en gyldig verdi. Feltet er ufullstendig eller har en ugyldig dato.";
 
+/**
+ * The `en-US` message for a half-typed date, from DateField's dictionary, which Fuse installs with
+ * `setCustomValidity`.
+ */
+export const INCOMPLETE_EN = "Please enter a valid value. The field is incomplete or has an invalid date.";
+
 /** What the suite passes a required single-date field: its label is "Startdato", its name "start". */
 export type RequiredDateFieldProps = {
   readonly requiredMessage?: string;

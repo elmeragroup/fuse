@@ -859,23 +859,41 @@ describe("DateRangePickerField in forms", () => {
       .toHaveAttribute("data-invalid", "true");
   });
 
-  it("blocks a submit with a required empty end and merges both ends' messages once", async () => {
+  it("blocks a submit with a required empty end, merges both ends' messages once, and keeps a press on Save below a half-typed start's error a click", async () => {
     let submits = 0;
+    let submitEvents = 0;
     renderThemed(
       withLocale(
         "en-US",
-        <Form aria-label="Booking" onFormSubmit={() => (submits += 1)}>
-          <DateRangePickerField label="Stay" startName="checkIn" endName="checkOut" isRequired />
-          <button type="submit">Save</button>
-        </Form>
+        // At this width the merged message for a half-typed start and an empty end wraps onto more
+        // lines than "Fill out this field." takes, so a message that changed between press and
+        // release would move Save out from under the pointer.
+        <div style={{ width: "320px" }}>
+          <Form
+            aria-label="Booking"
+            onFormSubmit={() => (submits += 1)}
+            onSubmitCapture={() => (submitEvents += 1)}>
+            <DateRangePickerField label="Stay" startName="checkIn" endName="checkOut" isRequired />
+            <button type="submit">Save</button>
+          </Form>
+        </div>
       )
     );
+    const startMonth = page.getByRole("spinbutton", { name: "month, Start Date, Stay", exact: true });
     await userEvent.click(roleNamed("button", "Save"));
 
-    await expect
-      .element(page.getByRole("spinbutton", { name: "month, Start Date, Stay", exact: true }))
-      .toHaveFocus();
+    await expect.element(startMonth).toHaveFocus();
     await expect.poll(alertTexts).toEqual(["Fill out this field."]);
+    expect(submits).toBe(0);
+
+    await userEvent.click(roleNamed("spinbutton", "day, Start Date, Stay"));
+    await userEvent.keyboard("10");
+    await expect.element(roleNamed("spinbutton", "day, Start Date, Stay")).toHaveTextContent("10");
+
+    await userEvent.click(roleNamed("button", "Save"));
+
+    await expect.element(startMonth).toHaveFocus();
+    expect(submitEvents).toBe(2);
     expect(submits).toBe(0);
   });
 
