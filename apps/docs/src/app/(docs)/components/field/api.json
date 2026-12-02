@@ -300,7 +300,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The message. Children always show, so render the part only while the field is in error, or pass `match` to show them for one validity state. Without children, the part shows the field's own message, and nothing while it has none: an error `Form` holds under the field's name, a `validate` result on `Field.Root`, or the browser's constraint message, which is in the browser's language. Several messages render as a list. To localize the message, pass children or a `validate` that returns localized copy. Place the part directly after the control, ahead of any `Field.Description`, as the labeled composites do.",
+          "description": "The message. Children always show, so render the part only while the field is in error, or pass `match` to show them for one validity state. Without children, the part shows the field's own message, and nothing while it has none: an error `Form` holds under the field's name, a `validate` result on `Field.Root`, or Fuse's message for the native constraint the control failed, such as an empty required field or a short text. Fuse's message is in the `LocaleProvider` locale and is worded for the control: an unchecked checkbox, a switch left off, an option not chosen, a missing file or a field to fill out. Without a `LocaleProvider` above it, the part shows the browser's message in the browser's language. Several messages render as a list. To word a message yourself, pass children or a `validate` that returns it. Place the part directly after the control, ahead of any `Field.Description`, as the labeled composites do.",
           "required": false
         },
         {

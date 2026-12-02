@@ -10,7 +10,18 @@ const formattersByDictionary = new WeakMap<
   Map<string, LocalizedStringFormatter<string, LocalizedString>>
 >();
 
-function getCachedFormatter<K extends string, T extends LocalizedString>(
+/**
+ * The string formatter for a dictionary in a given locale, cached per dictionary identity and
+ * locale. The function is package-private. Use `useLocalizedStrings` in a component that needs a
+ * `LocaleProvider`; this is for one that reads the locale from `useOptionalLocale`.
+ *
+ * @template K - The dictionary's keys.
+ * @template T - The dictionary's string or function type.
+ * @param dictionary - The dictionary.
+ * @param locale - The locale to format in.
+ * @returns The formatter.
+ */
+export function localizedStringsFor<K extends string, T extends LocalizedString>(
   dictionary: LocalizedStringDictionary<K, T>,
   locale: string
 ): LocalizedStringFormatter<K, T> {
@@ -39,5 +50,5 @@ export function useLocalizedStrings<K extends string, T extends LocalizedString>
   dictionary: LocalizedStringDictionary<K, T>
 ): LocalizedStringFormatter<K, T> {
   const { locale } = useLocale();
-  return getCachedFormatter(dictionary, locale);
+  return localizedStringsFor(dictionary, locale);
 }

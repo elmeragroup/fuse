@@ -29,10 +29,9 @@ export type SelectFieldProps<Value = unknown> = {
   /** Whether the field is invalid, with the invalid look. */
   isInvalid?: boolean;
   /**
-   * Whether a selection is required, so the field blocks an empty submit. The message is the
-   * browser's for a missing value, such as Chromium's "Please fill out this field.", in the
-   * browser's language rather than the `LocaleProvider` locale. `SelectField` takes no `validate`,
-   * and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To
+   * Whether a selection is required, so the field blocks an empty submit. With a `LocaleProvider`,
+   * the message is Fuse's for a missing choice in its locale, "Choose an option." in `en-US` and
+   * "Velg et alternativ." in `nb-NO`. `SelectField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be reworded on it. To
    * word it, build the field from `Field` and `Select` parts, as
    * `/components/field#required-message` does, where `validate` gets `null` while nothing is
    * selected, or an empty array with `multiple`. Built from parts, the field gives up

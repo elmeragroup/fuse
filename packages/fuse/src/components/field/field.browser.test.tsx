@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import { withLocale } from "../../../test/locale-matrix";
 import { renderInHost, surfaceHostsNamed } from "../../../test/surface-hosts";
 import { THEMED, restoreDocumentThemeAroundEach, srgb } from "../../../test/surface-paint";
 import {
@@ -21,7 +22,10 @@ import {
   textboxNamed,
 } from "../../../test/themed-browser-render";
 import { DENSITIES } from "../../theme/density";
+import { Button } from "../button/button";
 import { Form } from "../form/form";
+import { Input } from "../input/input";
+import { TextField } from "../text-field/text-field";
 import { Field } from "./index";
 
 describe("Field", () => {
@@ -52,22 +56,25 @@ describe("Field", () => {
     expect(alert.textContent).toBe("Required");
   });
 
-  it("describes the control with the validate result and the native constraint message on blur", async () => {
+  it("describes the control with the validate result and Fuse's constraint message on blur", async () => {
     renderThemed(
-      <>
-        <Field.Root
-          validationMode="onBlur"
-          validate={(value) => (String(value).length < 3 ? "Use at least 3 characters." : null)}>
-          <Field.Label>Name</Field.Label>
-          <Field.Control render={<input />} />
-          <Field.Error />
-        </Field.Root>
-        <Field.Root validationMode="onBlur">
-          <Field.Label>Email</Field.Label>
-          <Field.Control type="email" render={<input />} />
-          <Field.Error />
-        </Field.Root>
-      </>
+      withLocale(
+        "en-US",
+        <>
+          <Field.Root
+            validationMode="onBlur"
+            validate={(value) => (String(value).length < 3 ? "Use at least 3 characters." : null)}>
+            <Field.Label>Name</Field.Label>
+            <Field.Control render={<input />} />
+            <Field.Error />
+          </Field.Root>
+          <Field.Root validationMode="onBlur">
+            <Field.Label>Email</Field.Label>
+            <Field.Control type="email" render={<input />} />
+            <Field.Error />
+          </Field.Root>
+        </>
+      )
     );
     expect(page.getByRole("alert").query()).toBeNull();
 
@@ -77,10 +84,148 @@ describe("Field", () => {
 
     await expect.element(textboxNamed("Name")).toHaveAccessibleDescription("Use at least 3 characters.");
     expect(textboxNamed("Name").getAttribute("aria-invalid")).toBe("true");
+    // Fuse's en-US wording for a failed `type="email"`, in place of the browser's own.
+    await expect.element(textboxNamed("Email")).toHaveAccessibleDescription("Enter an email address.");
+  });
+
+  it("shows the browser's constraint message without a LocaleProvider", async () => {
+    renderThemed(
+      <Field.Root validationMode="onBlur">
+        <Field.Label>Email</Field.Label>
+        <Field.Control type="email" render={<input />} />
+        <Field.Error />
+      </Field.Root>
+    );
+
+    await userEvent.type(textboxNamed("Email"), "ada");
+    await userEvent.keyboard("{Tab}");
+
     // The oracle is the browser's own message for the failed `type="email"` constraint.
     const nativeMessage = inputNamed("Email").validationMessage;
     expect(nativeMessage).not.toBe("");
     await expect.element(textboxNamed("Email")).toHaveAccessibleDescription(nativeMessage);
+  });
+
+  it("keeps a consumer's message from Form errors, validate and errorMessage as written", async () => {
+    renderThemed(
+      withLocale(
+        "nb-NO",
+        <Form aria-label="Adresse" errors={{ city: "Byen finnes ikke." }}>
+          <TextField label="By" name="city" isRequired />
+          <Field.Root name="street" validate={(value) => (value === "" ? "Skriv gaten din." : null)}>
+            <Field.Label>Gate</Field.Label>
+            <Input required />
+            <Field.Error />
+          </Field.Root>
+          <TextField label="Postnummer" name="zip" isRequired errorMessage="Postnummeret mangler." />
+          <Button type="submit">Send</Button>
+        </Form>
+      )
+    );
+
+    await userEvent.click(roleNamed("button", "Send"));
+
+    await expect
+      .poll(() =>
+        page
+          .getByRole("alert")
+          .elements()
+          .map((element) => element.textContent)
+      )
+      .toEqual(["Byen finnes ikke.", "Skriv gaten din.", "Postnummeret mangler."]);
+  });
+
+  it("clears a matched alert's constraint message once the value is valid, keeping the alert", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Field.Root validationMode="onChange">
+          <Field.Label>Name</Field.Label>
+          <Field.Control required render={<input />} />
+          <Field.Error match />
+        </Field.Root>
+      )
+    );
+    await userEvent.type(textboxNamed("Name"), "A");
+    await userEvent.clear(textboxNamed("Name"));
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Fill out this field.");
+    const alert = page.getByRole("alert").element();
+
+    await userEvent.type(textboxNamed("Name"), "Ada");
+
+    // Base UI keeps an alert with `match` mounted and empties it when the field is valid.
+    await expect.poll(() => alert.textContent).toBe("");
+    expect(alert.isConnected).toBe(true);
+  });
+
+  it("keeps the same alert element when children replace Fuse's constraint message", async () => {
+    const field = (override?: string) =>
+      withLocale(
+        "en-US",
+        <Field.Root validationMode="onChange">
+          <Field.Label>Name</Field.Label>
+          <Field.Control required render={<input />} />
+          <Field.Error match>{override}</Field.Error>
+        </Field.Root>
+      );
+    const { rerender } = renderThemed(field());
+    await userEvent.type(textboxNamed("Name"), "A");
+    await userEvent.clear(textboxNamed("Name"));
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Fill out this field.");
+    const alert = page.getByRole("alert").element();
+
+    rerender(field("Enter your name."));
+
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Enter your name.");
+    expect(page.getByRole("alert").element()).toBe(alert);
+  });
+
+  it("keeps Fuse's message while a `match` part exits for another failed constraint", async () => {
+    renderThemed(
+      withLocale(
+        "nb-NO",
+        <Field.Root validationMode="onChange">
+          <Field.Label>Navn</Field.Label>
+          <Field.Control required minLength={3} render={<input />} />
+          <Field.Error match="valueMissing" />
+        </Field.Root>
+      )
+    );
+    await userEvent.type(textboxNamed("Navn"), "A");
+    await userEvent.clear(textboxNamed("Navn"));
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Fyll ut dette feltet.");
+    // Base UI keeps an exiting part mounted until its animations finish; paused, this one never
+    // does while the test looks.
+    page
+      .getByRole("alert")
+      .element()
+      .animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1000 })
+      .pause();
+
+    // "A" is too short, so the field's error is now the browser's `tooShort` message, and the
+    // `valueMissing` part exits.
+    await userEvent.type(textboxNamed("Navn"), "A");
+
+    await expect.element(page.getByRole("alert")).toHaveAttribute("data-ending-style");
+    expect(page.getByRole("alert").element().textContent).toBe("Fyll ut dette feltet.");
+  });
+
+  it("renders Fuse's constraint message into the element a `render` prop names", async () => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <Field.Root validationMode="onChange">
+          <Field.Label>Name</Field.Label>
+          <Field.Control required render={<input />} />
+          <Field.Error render={<p />} />
+        </Field.Root>
+      )
+    );
+    await userEvent.type(textboxNamed("Name"), "A");
+    await userEvent.clear(textboxNamed("Name"));
+
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Fill out this field.");
+    expect(page.getByRole("alert").element().localName).toBe("p");
   });
 
   it("shows given children instead of the field's own error", () => {
