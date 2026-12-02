@@ -45,12 +45,15 @@ An `InvalidColor` keeps no copy of the rejected input, and its message quotes at
 
 ## Scope
 
-The package reads only the color forms the workspace uses and refuses the rest.
+`CssColor.parse` reads only the color forms the workspace uses and refuses the rest.
 
-- `oklch(L C H)` and `oklch(L C H / A)`, with plain numbers and an alpha written as a number or a percentage. The theme tokens and Chromium's computed values use this form.
-- `oklab(L a b)` and `oklab(L a b / A)`, with plain numbers and an alpha written as a number or a percentage. Chromium serializes every `color-mix(in oklab, …)`, such as Tailwind's `/NN` opacity modifier, in this form.
+- `oklch(L C H)` and `oklch(L C H / A)`, with a lightness and an alpha written as a number or a percentage, and plain numbers for chroma and hue. The theme tokens and Chromium's computed values use this form.
+- `oklab(L a b)` and `oklab(L a b / A)`, with a lightness and an alpha written as a number or a percentage, and plain numbers for the axes. Chromium serializes every `color-mix(in oklab, …)`, such as Tailwind's `/NN` opacity modifier, in this form, and Tailwind compiles a literal color's opacity modifier to it with a percentage lightness.
 - `lab(L a b)` and `lab(L a b / A)`, with plain numbers, as Chromium serializes them.
 - `rgb(r, g, b)` and `rgba(r, g, b, a)`, the legacy comma form Chromium serializes, with channels from 0 to 255 and a number alpha.
+- `rgb(r g b)` and `rgb(r g b / A)`, the space form Tailwind compiles an arbitrary color to, with channels from 0 to 255 and an alpha written as a number or a percentage.
 - Six-digit `#rrggbb` hex, the form of the hex tokens.
 
-Out-of-range lightness, alpha and channels clamp as CSS clamps them at parse time. The parsers refuse percentages outside an `oklch()` or `oklab()` alpha, angle units, the space-separated `rgb()` form, shorthand and eight-digit hex, the `none` keyword, named colors and other color functions. The package writes `oklch()` and six-digit hex. Its math covers OKLCH mixing, sRGB gamut clipping, compositing, WCAG 2 luminance and contrast, ΔE as Euclidean OKLab distance times 100, and Machado 2009 color vision deficiency simulation at severity 1.0. The chart palette gates measure with the last two. Add a form, a notation or a space when a caller needs it, with tests against published reference values.
+`Hex.parseTranslucent` reads eight-digit `#rrggbbaa` hex, as a minifier writes a translucent color.
+
+Out-of-range lightness, alpha and channels clamp as CSS clamps them at parse time. The parsers refuse percentages outside an `oklch()` or `oklab()` lightness and an `oklch()`, `oklab()` or space-form `rgb()` alpha, angle units, shorthand and eight-digit hex, the `none` keyword, named colors and other color functions. The package writes `oklch()`, and `Hex.format` writes `#RRGGBB` for an opaque color and `#RRGGBBAA` for a translucent one. Its math covers OKLCH mixing, sRGB gamut clipping, compositing, WCAG 2 luminance and contrast, ΔE as Euclidean OKLab distance times 100, and Machado 2009 color vision deficiency simulation at severity 1.0. The chart palette gates measure with the last two. Add a form, a notation or a space when a caller needs it, with tests against published reference values.
