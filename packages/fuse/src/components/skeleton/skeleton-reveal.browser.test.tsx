@@ -1,4 +1,13 @@
-import { Activity, Suspense, createElement } from "react";
+import {
+  Activity,
+  Suspense,
+  createContext,
+  createElement,
+  createRef,
+  startTransition,
+  use,
+  useState,
+} from "react";
 import type { ReactElement } from "react";
 
 import interUrl from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
@@ -25,6 +34,8 @@ import {
   currentPane,
   scriptAnimations,
   createSuspender,
+  leavingPanes,
+  renderSuspendingHost,
 } from "../../../test/skeleton-reveal-fixtures";
 import type { Invoice } from "../../../test/skeleton-reveal-fixtures";
 import { heightAnimation } from "../../../test/skeleton-reveal-fixtures";
@@ -258,6 +269,146 @@ describe("lifecycle", () => {
       rerender(view(false, "Balance 1200 kr"));
       expect(slot("skeleton-reveal-ghost").textContent).toBe("Balance 0 kr");
       expect(slot("skeleton-reveal-content").textContent).toBe("Balance 1200 kr");
+      // The children change again while the ghost is still on its way out.
+      rerender(view(false, "Balance 1300 kr"));
+      expect(slot("skeleton-reveal-ghost").textContent).toBe("Balance 0 kr");
+      expect(slot("skeleton-reveal-content").textContent).toBe("Balance 1300 kr");
+    });
+
+    it("keeps the last committed children on the only outgoing pane when an urgent swap supersedes a suspended one", async () => {
+      const { show, suspending } = renderSuspendingHost();
+      // The transition swaps the skeleton for content, and the sibling after the reveal suspends, so
+      // React never commits that render.
+      startTransition(() => show({ loading: false, text: "Balance 500 kr", suspend: true }));
+      await suspending;
+      expect(page.getByText("Waiting").query()).toBeNull();
+      flushSync(() => show({ loading: false, text: "Balance 1200 kr", suspend: false }));
+      const root = slot("skeleton-reveal");
+      expect(leavingPanes(root).map(([name]) => name)).toEqual(["skeleton-reveal-skeleton"]);
+      expect(slot("skeleton-reveal-ghost").textContent).toBe("Balance 0 kr");
+      expect(currentPane("skeleton-reveal-content", root).textContent).toBe("Balance 1200 kr");
+    });
+
+    it("keeps the last committed children on the outgoing pane when a finished fade and a swap land in one render after a transition suspended", async () => {
+      let leavingAtSwap: readonly (readonly [string | null, string | null])[] | null = null;
+      const { show, suspending } = renderSuspendingHost((shown) => {
+        // The commit that brings the skeleton back, read before the content's exit can end.
+        if (shown.text === "Balance 1300 kr" && leavingAtSwap === null)
+          leavingAtSwap = leavingPanes(slot("skeleton-reveal"));
+      });
+      flushSync(() => show({ loading: false, text: "Balance 1200 kr", suspend: false }));
+      // The skeleton is still fading out when a transition changes the content and suspends.
+      for (const animation of scriptAnimations(slot("skeleton-reveal"))) animation.pause();
+      startTransition(() => show({ loading: false, text: "Balance 500 kr", suspend: true }));
+      await suspending;
+      // In one task the fade ends, which drops the skeleton in a microtask, and loading starts
+      // again. React renders both updates together.
+      finishAnimations();
+      show({ loading: true, text: "Balance 1300 kr", suspend: false });
+      await expect.poll(() => leavingAtSwap).not.toBeNull();
+      expect(leavingAtSwap).toEqual([["skeleton-reveal-content", "Balance 1200 kr"]]);
+    });
+
+    it.for([false, true])(
+      "keeps the outgoing content's own state when a render function makes new props each call (StrictMode %s)",
+      async (strictMode) => {
+        function Disclosure({ invoice }: { readonly invoice: { readonly total: number } }): ReactElement {
+          const [open, setOpen] = useState(false);
+          const [seen, setSeen] = useState(invoice);
+          // A new invoice object starts the disclosure closed again.
+          if (seen !== invoice) {
+            setSeen(invoice);
+            setOpen(false);
+          }
+          return (
+            <button type="button" onClick={() => setOpen(true)}>
+              {open ? `Open ${invoice.total}` : `Closed ${invoice.total}`}
+            </button>
+          );
+        }
+        // One function for every render, which makes a new props object on each call.
+        const draw = (total: number): ReactElement => <Disclosure invoice={{ total }} />;
+        const view = (loading: boolean) => (
+          <SkeletonReveal data={1200} loading={loading} label="Henter" reveal="together">
+            {draw}
+          </SkeletonReveal>
+        );
+        const { rerender } = renderThemed(view(false), { strictMode });
+        roleNamed("button", "Closed 1200").click();
+        await expect.poll(() => page.getByRole("button", { name: "Open 1200" }).query()).not.toBeNull();
+        rerender(view(true));
+        const leaving = slot("skeleton-reveal").querySelector(
+          ':scope > [data-slot="skeleton-reveal-content"][data-exiting]'
+        );
+        expect(leaving?.textContent).toBe("Open 1200");
+      }
+    );
+
+    it("keeps the incoming content's refs working once an equal sample's skeleton has left", async () => {
+      // One function for every render, which makes a new ref on each call.
+      const draw = (city: string): ReactElement => {
+        const input = createRef<HTMLInputElement>();
+        return (
+          <>
+            <input ref={input} aria-label={city} />
+            <button type="button" onClick={() => input.current?.focus()}>
+              Edit
+            </button>
+          </>
+        );
+      };
+      const view = (data: string | null) => (
+        <SkeletonReveal data={data} sample="Oslo" label="Henter" reveal="together">
+          {draw}
+        </SkeletonReveal>
+      );
+      const { rerender } = renderThemed(view(null));
+      rerender(view("Oslo"));
+      finishAnimations();
+      await expect.poll(() => leavingPanes(slot("skeleton-reveal"))).toEqual([]);
+      roleNamed("button", "Edit").click();
+      expect(document.activeElement).toBe(roleNamed("textbox", "Oslo"));
+    });
+
+    it("renders the content again when a parent render changes what a stable render function reads", () => {
+      const store = { currency: "kr" };
+      const draw = (total: number): ReactElement => <p>{`Balance ${total} ${store.currency}`}</p>;
+      const view = (label: string) => (
+        <SkeletonReveal data={1200} label={label} reveal="together">
+          {draw}
+        </SkeletonReveal>
+      );
+      const { rerender } = renderThemed(view("Henter"));
+      store.currency = "NOK";
+      rerender(view("Laster"));
+      expect(currentPane("skeleton-reveal-content", slot("skeleton-reveal")).textContent).toBe(
+        "Balance 1200 NOK"
+      );
+    });
+
+    it("renders the content again when a context the render function reads changes", () => {
+      const CurrencyContext = createContext("kr");
+      // The render function, which React lets call `use` as it runs during render.
+      function Balance(total: number): ReactElement {
+        return <p>{`Balance ${total} ${use(CurrencyContext)}`}</p>;
+      }
+      // One reveal element for every render, so only the context changes.
+      const reveal = (
+        <SkeletonReveal data={1200} label="Henter" reveal="together">
+          {Balance}
+        </SkeletonReveal>
+      );
+      let setCurrency: (currency: string) => void = () => undefined;
+      function CurrencyHost(): ReactElement {
+        const [currency, set] = useState("kr");
+        setCurrency = set;
+        return <CurrencyContext value={currency}>{reveal}</CurrencyContext>;
+      }
+      renderThemed(<CurrencyHost />);
+      flushSync(() => setCurrency("NOK"));
+      expect(currentPane("skeleton-reveal-content", slot("skeleton-reveal")).textContent).toBe(
+        "Balance 1200 NOK"
+      );
     });
   });
 

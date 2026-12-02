@@ -1,7 +1,7 @@
-import { use } from "react";
+import { Suspense, use, useLayoutEffect, useState } from "react";
 import type { ReactElement } from "react";
 
-import { afterEach, beforeEach, expect } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished } from "vitest";
 
 import { Button } from "../src/components/button/button";
 import { SkeletonReveal } from "../src/components/skeleton/skeleton-reveal";
@@ -195,16 +195,76 @@ export function pageScrollState(): string {
 /**
  * A sibling that suspends on a promise the test resolves, as a lazy part of the page would.
  *
- * @returns The suspending component, and `release` to resolve its promise.
+ * @returns The suspending component, `release` to resolve its promise, and `suspending`, which
+ *   settles once a render reaches the component and suspends.
  */
 export function createSuspender() {
   let release: () => void = () => undefined;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let reached: () => void = () => undefined;
+  const suspending = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
   function Suspender({ suspend }: { suspend: boolean }) {
-    if (suspend) use(pending);
+    if (suspend) {
+      reached();
+      use(pending);
+    }
     return null;
   }
-  return { Suspender, release: () => release() };
+  return { Suspender, release: () => release(), suspending };
+}
+
+/** What a host renders around the reveal under test: the reveal's loading and text, and a sibling. */
+export type SuspendingHostState = {
+  readonly loading: boolean;
+  readonly text: string;
+  readonly suspend: boolean;
+};
+
+/**
+ * Renders a reveal of plain children beside a sibling that suspends on demand, under one Suspense
+ * boundary, starting with a skeleton drawn from "Balance 0 kr".
+ *
+ * @param onCommit - Called in the host's layout effect after each commit, with the state it rendered.
+ * @returns `show`, which sets the host's state, and `suspending`, which settles once the sibling suspends.
+ */
+export function renderSuspendingHost(onCommit?: (shown: SuspendingHostState) => void) {
+  const { Suspender, release, suspending } = createSuspender();
+  onTestFinished(release);
+  let setShown: (next: SuspendingHostState) => void = () => undefined;
+  function Host(): ReactElement {
+    const [shown, set] = useState<SuspendingHostState>({
+      loading: true,
+      text: "Balance 0 kr",
+      suspend: false,
+    });
+    useLayoutEffect(() => {
+      setShown = set;
+    }, []);
+    useLayoutEffect(() => onCommit?.(shown));
+    return (
+      <>
+        <SkeletonReveal loading={shown.loading} label="Henter" reveal="together">
+          <p>{shown.text}</p>
+        </SkeletonReveal>
+        <Suspender suspend={shown.suspend} />
+      </>
+    );
+  }
+  renderThemed(
+    <Suspense fallback={<p>Waiting</p>}>
+      <Host />
+    </Suspense>
+  );
+  return { show: (next: SuspendingHostState) => setShown(next), suspending };
+}
+
+/** The slot and text of each pane on its way out of a reveal root. */
+export function leavingPanes(root: HTMLElement): readonly (readonly [string | null, string | null])[] {
+  return [...root.querySelectorAll(":scope > [data-exiting]")].map(
+    (pane) => [pane.getAttribute("data-slot"), pane.textContent] as const
+  );
 }
