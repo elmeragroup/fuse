@@ -64,6 +64,18 @@ const LOCATOR_METHODS: ReadonlySet<string> = new Set([
   "last",
 ]);
 
+/**
+ * The `expect` polls Vitest 5.1 retries until they pass, advancing fake timers by the poll
+ * interval, 50ms by default, after each failed attempt. `expect.element` wraps `expect.poll`.
+ */
+const EXPECT_POLLS: ReadonlySet<string> = new Set(["element", "poll"]);
+
+/** The `vi` waits, which advance fake timers by their interval before every attempt, the first included. */
+const VI_WAITS: ReadonlySet<string> = new Set(["waitFor", "waitUntil"]);
+
+/** Whether a call runs input or a poll, which the rule reports with different help. */
+type ClockMover = { readonly kind: "input" | "poll"; readonly name: string };
+
 /** The fake-clock helpers of Fuse's `packages/fuse/test/animation-frames.ts`, which fake timeouts or frames. */
 const FAKE_HELPERS: ReadonlySet<string> = new Set(["useFakeTimeouts", "useFakeFrames", "useFakeFramesAt"]);
 
@@ -87,6 +99,16 @@ type FakeSite = {
  * same action and move the clock the same way. This rule flags them where a fake clock holds, and
  * points at the clock-neutral helpers of `packages/fuse/test/clock-neutral-input.ts`.
  *
+ * A poll moves the clock too, by its interval, 50ms by default. `expect.poll` and `expect.element`
+ * advance fake timers after each attempt that fails, so one that passes on its first attempt moves
+ * nothing, but the rule cannot tell which polls will. `vi.waitFor` and `vi.waitUntil` advance fake
+ * timers before every attempt, the first included. A test can pass because a held timeout ran out
+ * while it polled. The rule flags polls where a fake clock holds, and points at `pollFrames` of
+ * `packages/fuse/test/animation-frames.ts`, which checks once per animation frame and leaves the
+ * clock alone. `pollFrames` waits on real frames, so under `useFakeFrames` assert once instead,
+ * after a synchronous render or after the test moves the clock, or wait for React's scheduled work
+ * first.
+ *
  * A fake clock holds after a call to `useFakeTimeouts`, `useFakeFrames` or `useFakeFramesAt`
  * imported from Fuse's `packages/fuse/test/animation-frames.ts`, or to `vi.useFakeTimers` from
  * `vitest`. The rule allows a `vi.useFakeTimers` whose options fake `Date` alone
@@ -98,25 +120,25 @@ type FakeSite = {
  * the hook is registered in. The callback may fake inline, call a local function that fakes, or be
  * a local function, a fake helper or `vi.useFakeTimers` passed by reference
  * (`beforeEach(useFakeTimeouts)`). Inside the callback, the clock holds after that faking call or
- * local call. An action in a local function declared under a fake clock is
- * reported once, in the function. An action in a local function declared outside one is reported at
- * each call under a fake clock that runs it.
+ * local call. An action or poll in a local function declared under a fake clock is reported once,
+ * in the function. One in a local function declared outside one is reported at each call under a
+ * fake clock that runs it.
  *
  * The rule matches `userEvent` and `page` imported from `vitest/browser` or
  * `@vitest/browser/context`, `userEvent.setup()`, and locators chained off `page` through
- * `getBy*`, `locator`, `elementLocator`, `filter`, `and`, `or`, `nth`, `first` and `last`. An
- * element's own `click()` moves no clock and stays allowed. The config scopes the rule to browser
- * test files.
+ * `getBy*`, `locator`, `elementLocator`, `filter`, `and`, `or`, `nth`, `first` and `last`. It
+ * matches the polls on `expect` and `vi` imported from `vitest`. An element's own `click()` moves
+ * no clock and stays allowed. The config scopes the rule to browser test files.
  *
- * It misses a locator from a render result (`screen.getByRole(...)`), an action in a helper
- * imported from another module (`packages/fuse/test/assert-focus-ring.ts`), a fake clock a test
- * body installs through a local helper, and `expect.element`, which advances fake timers while it
- * polls. In a test body, a fake made inside a nested inline callback, as in
+ * It misses a locator from a render result (`screen.getByRole(...)`), an action or poll in a
+ * helper imported from another module (`packages/fuse/test/assert-focus-ring.ts`), a fake clock a
+ * test body installs through a local helper, and a poll on a global `expect`. In a test body, a
+ * fake made inside a nested inline callback, as in
  * `withForcedColors(async () => { useFakeTimeouts(); … })`, covers only that callback. A test
  * callback passed by reference from outside the suite is not followed.
  *
- * A setup hook that fakes covers its whole suite, so the rule also reports an action where the
- * clock is still real: in a setup hook registered before the faking one, or in a `beforeAll` of a
+ * A setup hook that fakes covers its whole suite, so the rule also reports an action or poll where
+ * the clock is still real: in a setup hook registered before the faking one, or in a `beforeAll` of a
  * suite whose `beforeEach` fakes.
  */
 export const noClockMovingInput: Rule = {
@@ -124,13 +146,17 @@ export const noClockMovingInput: Rule = {
     type: "problem",
     docs: {
       description:
-        "Forbid `userEvent` and locator actions that advance fake timers in a browser test that fakes timeouts or frames; use the clock-neutral helpers.",
+        "Forbid `userEvent` and locator actions, and `expect` and `vi` polls, that advance fake timers in a browser test that fakes timeouts or frames; use the clock-neutral helpers or `pollFrames`.",
     },
     messages: {
       moves:
         "`{{name}}` can advance fake timers while it runs. See `packages/fuse/test/clock-neutral-input.ts` for input helpers that keep fake time fixed.",
       movesThrough:
         "`{{helper}}` runs `{{name}}`, which can advance fake timers while it runs. See `packages/fuse/test/clock-neutral-input.ts` for input helpers that keep fake time fixed.",
+      polls:
+        "`{{name}}` can advance fake timers while it runs. Use `pollFrames` from `packages/fuse/test/animation-frames.ts`, which polls once per animation frame and keeps fake time fixed; under faked frames, assert once, after `settleScheduledWork()` from `packages/fuse/test/browser-render.ts` lets React commit or after advancing the fake clock yourself.",
+      pollsThrough:
+        "`{{helper}}` runs `{{name}}`, which can advance fake timers while it runs. Use `pollFrames` from `packages/fuse/test/animation-frames.ts`, which polls once per animation frame and keeps fake time fixed; under faked frames, assert once, after `settleScheduledWork()` from `packages/fuse/test/browser-render.ts` lets React commit or after advancing the fake clock yourself.",
     },
     schema: [],
   },
@@ -138,7 +164,7 @@ export const noClockMovingInput: Rule = {
     const program = context.sourceCode.ast;
     const fakingCalls: ESTree.CallExpression[] = [];
     const setupHooks: ESTree.CallExpression[] = [];
-    const actions: { readonly node: ESTree.CallExpression; readonly name: string }[] = [];
+    const movers: { readonly node: ESTree.CallExpression; readonly mover: ClockMover }[] = [];
     const callsOf = new Map<ESTree.Node, ESTree.CallExpression[]>();
     const sites: FakeSite[] = [];
 
@@ -255,8 +281,8 @@ export const noClockMovingInput: Rule = {
         const callees = evaluate(context, node.callee);
         if (callees.some((callee) => fakes(callee, node))) fakingCalls.push(node);
         if (registersSetup(node)) setupHooks.push(node);
-        const name = firstViolation(callees, clockMovingAction);
-        if (name !== undefined) actions.push({ node, name });
+        const mover = firstViolation(callees, clockMover);
+        if (mover !== undefined) movers.push({ node, mover });
         for (const callee of callees) {
           if (callee.kind !== "function") continue;
           const calls = callsOf.get(callee.fn) ?? [];
@@ -268,16 +294,18 @@ export const noClockMovingInput: Rule = {
         sites.push(...fakingCalls.map(callSiteOf));
         sites.push(...setupHooks.flatMap(hookSitesOf));
         const reported = new Set<ESTree.Node>();
-        for (const { node, name } of actions) {
+        for (const { node, mover } of movers) {
+          const { name } = mover;
           if (underFake(node)) {
-            context.report({ node, messageId: "moves", data: { name } });
+            context.report({ node, messageId: mover.kind === "input" ? "moves" : "polls", data: { name } });
             continue;
           }
           for (const call of runsUnderFake(node, new Set())) {
             if (reported.has(call)) continue;
             reported.add(call);
             const helper = context.sourceCode.getText(call.callee);
-            context.report({ node: call, messageId: "movesThrough", data: { helper, name } });
+            const messageId = mover.kind === "input" ? "movesThrough" : "pollsThrough";
+            context.report({ node: call, messageId, data: { helper, name } });
           }
         }
       },
@@ -295,11 +323,20 @@ function isVitestMember(value: Alt, key: string): boolean {
   return value.kind === "member" && value.key === key && isImport(value.object, "vitest", "vi");
 }
 
-/** The clock-moving action a callee alternative is, as `userEvent.click` or `locator.click`, or `undefined`. */
-function clockMovingAction(callee: Alt): string | undefined {
+/**
+ * The clock-moving call a callee alternative is, as the input action `userEvent.click` or
+ * `locator.click` or the poll `expect.element` or `vi.waitFor`, or `undefined`.
+ */
+function clockMover(callee: Alt): ClockMover | undefined {
   if (callee.kind !== "member") return undefined;
-  if (USER_EVENT_ACTIONS.has(callee.key) && isUserEvent(callee.object)) return `userEvent.${callee.key}`;
-  if (LOCATOR_ACTIONS.has(callee.key) && isLocator(callee.object)) return `locator.${callee.key}`;
+  if (USER_EVENT_ACTIONS.has(callee.key) && isUserEvent(callee.object))
+    return { kind: "input", name: `userEvent.${callee.key}` };
+  if (LOCATOR_ACTIONS.has(callee.key) && isLocator(callee.object))
+    return { kind: "input", name: `locator.${callee.key}` };
+  if (EXPECT_POLLS.has(callee.key) && isImport(callee.object, "vitest", "expect"))
+    return { kind: "poll", name: `expect.${callee.key}` };
+  if (VI_WAITS.has(callee.key) && isImport(callee.object, "vitest", "vi"))
+    return { kind: "poll", name: `vi.${callee.key}` };
   return undefined;
 }
 

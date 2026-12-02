@@ -3,13 +3,16 @@ import { noClockMovingInput } from "./no-clock-moving-input.ts";
 
 /** The imports every case starts with. */
 const IMPORTS =
-  'import { page, userEvent } from "vitest/browser"; import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest"; import { useFakeFrames, useFakeTimeouts } from "../../../test/animation-frames";';
+  'import { page, userEvent } from "vitest/browser"; import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"; import { useFakeFrames, useFakeTimeouts } from "../../../test/animation-frames";';
 
 /** A browser test two folders below `packages/fuse/src`, from which `IMPORTS` reaches Fuse's test helpers. */
 const FILE = "/repo/packages/fuse/src/components/carousel/carousel.browser.test.tsx";
 
 /** The error a `name` action under a fake clock reports. */
 const moves = (name: string) => [{ messageId: "moves", data: { name } }];
+
+/** The error a `name` poll under a fake clock reports. */
+const polls = (name: string) => [{ messageId: "polls", data: { name } }];
 
 ruleTester.run("no-clock-moving-input", noClockMovingInput, {
   valid: [
@@ -37,6 +40,14 @@ ruleTester.run("no-clock-moving-input", noClockMovingInput, {
     `import { userEvent } from "vitest/browser"; import { useFakeTimeouts } from "./animation-frames"; it("clicks", async () => { useFakeTimeouts(); await userEvent.click(button); });`,
     // A local helper that no faked code calls.
     `${IMPORTS} async function press(target) { await userEvent.click(target); } it("presses", async () => { await press(button); });`,
+    // Polls with no fake clock, before the faking call, or under a `Date`-only fake.
+    `${IMPORTS} it("shows", async () => { await expect.element(dialog).toBeVisible(); await expect.poll(() => count).toBe(1); await vi.waitFor(() => check()); });`,
+    `${IMPORTS} it("shows", async () => { await expect.element(dialog).toBeVisible(); useFakeTimeouts(); vi.advanceTimersByTime(500); });`,
+    `${IMPORTS} it("pins", async () => { vi.useFakeTimers({ toFake: ["Date"] }); await expect.element(dialog).toBeVisible(); await vi.waitUntil(() => ready); });`,
+    // A plain assertion runs once and moves no clock.
+    `${IMPORTS} it("holds", () => { useFakeTimeouts(); expect(count).toBe(1); });`,
+    // Another module's `expect` or `vi`.
+    `import { expect, vi } from "./poll"; import { useFakeTimeouts } from "../../../test/animation-frames"; it("shows", async () => { useFakeTimeouts(); await expect.element(dialog).toBeVisible(); await vi.waitFor(check); });`,
   ].map((code) => ({ code, filename: FILE })),
   invalid: [
     {
@@ -172,6 +183,31 @@ ruleTester.run("no-clock-moving-input", noClockMovingInput, {
         { messageId: "movesThrough", data: { helper: "press", name: "userEvent.click" } },
         { messageId: "movesThrough", data: { helper: "press", name: "userEvent.click" } },
       ],
+    },
+    {
+      code: `${IMPORTS} it("holds", async () => { useFakeTimeouts(); await expect.element(page.getByRole("tooltip")).not.toBeInTheDocument(); });`,
+      errors: polls("expect.element"),
+    },
+    {
+      code: `${IMPORTS} it("holds", async () => { vi.useFakeTimers(); await expect.poll(() => count).toBe(1); });`,
+      errors: polls("expect.poll"),
+    },
+    {
+      code: `${IMPORTS} beforeEach(useFakeFrames); it("waits", async () => { await vi.waitFor(() => check()); });`,
+      errors: polls("vi.waitFor"),
+    },
+    {
+      code: `${IMPORTS} it("waits", async () => { useFakeTimeouts(); await vi.waitUntil(() => ready); });`,
+      errors: polls("vi.waitUntil"),
+    },
+    {
+      code: 'import { expect as assert } from "vitest"; import * as frames from "../../../test/animation-frames"; it("shows", async () => { frames.useFakeTimeouts(); await assert.element(dialog).toBeVisible(); });',
+      errors: polls("expect.element"),
+    },
+    {
+      // A local helper that polls, called under a fake clock.
+      code: `${IMPORTS} async function shows(name) { await expect.element(page.getByText(name)).toBeVisible(); } it("opens", async () => { useFakeTimeouts(); await shows("Saved"); });`,
+      errors: [{ messageId: "pollsThrough", data: { helper: "shows", name: "expect.element" } }],
     },
   ].map((testCase) => ({ ...testCase, filename: FILE })),
 });

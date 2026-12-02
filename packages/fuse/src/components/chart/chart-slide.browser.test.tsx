@@ -101,7 +101,7 @@ async function lastRuns(
   updates: readonly { readonly after: number; readonly feeds: readonly FeedProps[] }[]
 ): Promise<number> {
   const { host, rerender } = renderThemed(<Feed {...first} />);
-  await expect.poll(() => linePath(host)).not.toBe("");
+  expect(linePath(host)).not.toBe("");
   for (const { after, feeds } of updates) {
     await vi.advanceTimersByTimeAsync(after);
     for (const feed of feeds) rerender(<Feed {...feed} />);

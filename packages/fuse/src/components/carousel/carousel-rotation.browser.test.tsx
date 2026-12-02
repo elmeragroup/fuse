@@ -54,6 +54,10 @@ async function staysOnFirstPage(): Promise<void> {
   expect(currentIndicator()).toBe(0);
 }
 
+/** The rotation control while it offers `name`, matched by its exact accessible name, or `null`. */
+const rotationControl = (name: "Start" | "Stop"): Element | null =>
+  page.getByRole("button", { name: `${name} automatic slide show`, exact: true }).query();
+
 describe("Carousel autoplay", () => {
   function AutoplayFixture(): ReactElement {
     return withLocale(
@@ -88,11 +92,11 @@ describe("Carousel autoplay", () => {
     renderThemed(<AutoplayFixture />);
     const viewport = carouselViewport(roleNamed("region", "Offers"));
     await hoverHeld(viewport);
-    await expect.poll(() => viewport.getAttribute("aria-live")).toBe("polite");
+    await pollFrames(() => viewport.getAttribute("aria-live"), "polite");
     await staysOnFirstPage();
     expect(roleNamed("button", "Stop automatic slide show")).toBeInstanceOf(HTMLButtonElement);
     await hoverHeld(roleNamed("button", "Outside"));
-    await expect.poll(() => viewport.getAttribute("aria-live")).toBe("off");
+    await pollFrames(() => viewport.getAttribute("aria-live"), "off");
     await turn(1);
   });
 
@@ -119,12 +123,12 @@ describe("Carousel autoplay", () => {
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
     await hoverHeld(roleNamed("button", "Outside"));
-    await expect.poll(() => viewport.getAttribute("aria-live")).toBe("polite");
+    await pollFrames(() => viewport.getAttribute("aria-live"), "polite");
     await staysOnFirstPage();
     visibility.mockRestore();
     document.dispatchEvent(new Event("visibilitychange"));
     // The render that reads the visible document schedules the next turn.
-    await expect.poll(() => viewport.getAttribute("aria-live")).toBe("off");
+    await pollFrames(() => viewport.getAttribute("aria-live"), "off");
     await turn(1);
   });
 
@@ -178,9 +182,7 @@ describe("Carousel autoplay", () => {
     await hoverHeld(roleNamed("button", "Outside"));
     roleNamed("button", "Outside").focus();
     await userEvent.keyboard("{Tab}");
-    await expect
-      .poll(() => page.getByRole("button", { name: "Start automatic slide show" }).query())
-      .not.toBeNull();
+    await pollFrames(() => rotationControl("Start") !== null, true);
 
     // After an explicit Play, focus stays on the control and rotation runs.
     await userEvent.keyboard("{Enter}");
@@ -234,13 +236,11 @@ describe("Carousel autoplay that mounts late", () => {
   it("starts paused when the pointer is already over the carousel", async () => {
     const show = renderLate();
     const viewport = carouselViewport(roleNamed("region", "Offers"));
-    await expect.poll(() => carouselIndicators().length).toBe(4);
+    await pollFrames(() => carouselIndicators().length, 4);
     await hoverHeld(viewport);
     show();
     // It rotates, as nothing stopped it, but the pointer over it pauses it.
-    await expect
-      .poll(() => page.getByRole("button", { name: "Stop automatic slide show" }).query())
-      .not.toBeNull();
+    await pollFrames(() => rotationControl("Stop") !== null, true);
     expect(viewport.getAttribute("aria-live")).toBe("polite");
     await staysOnFirstPage();
     // The pointer leaving resumes it, because the hover paused it and stopped nothing.
@@ -250,16 +250,14 @@ describe("Carousel autoplay that mounts late", () => {
 
   it("starts stopped when keyboard focus is already inside the carousel", async () => {
     const show = renderLate();
-    await expect.poll(() => carouselIndicators().length).toBe(4);
+    await pollFrames(() => carouselIndicators().length, 4);
     await hoverHeld(roleNamed("button", "Outside"));
     roleNamed("button", "Outside").focus();
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(roleNamed("button", "Previous slide"));
     show();
     // APG: keyboard focus inside stops rotation, and only the rotation control starts it.
-    await expect
-      .poll(() => page.getByRole("button", { name: "Start automatic slide show" }).query())
-      .not.toBeNull();
+    await pollFrames(() => rotationControl("Start") !== null, true);
     await staysOnFirstPage();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(roleNamed("button", "Start automatic slide show"));
@@ -317,9 +315,7 @@ describe("Carousel autoplay that mounts with focus already moving in", () => {
     // As a precondition, the browser counts this focus as keyboard focus.
     expect(field.matches(":focus-visible")).toBe(true);
     // APG: keyboard focus inside stops rotation, and only the rotation control starts it.
-    await expect
-      .poll(() => page.getByRole("button", { name: "Start automatic slide show" }).query())
-      .not.toBeNull();
+    await pollFrames(() => rotationControl("Start") !== null, true);
     await staysOnFirstPage();
     expect(carouselViewport(roleNamed("region", "Offers")).getAttribute("aria-live")).toBe("polite");
   });
@@ -414,7 +410,7 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
         }}
       />
     );
-    await expect.poll(() => carouselIndicators().length).toBe(4);
+    await pollFrames(() => carouselIndicators().length, 4);
     await hoverHeld(roleNamed("button", "Outside"));
     const note = roleNamed("textbox", "Note");
     expect(roleNamed("region", "Offers").contains(note)).toBe(false);
@@ -422,9 +418,7 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
     expect(note.matches(":focus-visible")).toBe(true);
     show();
     // Under the APG pattern, keyboard focus inside the carousel, a portal from it included, stops rotation.
-    await expect
-      .poll(() => page.getByRole("button", { name: "Start automatic slide show" }).query())
-      .not.toBeNull();
+    await pollFrames(() => rotationControl("Start") !== null, true);
     await staysOnFirstPage();
     expect(document.activeElement).toBe(note);
   });
@@ -467,18 +461,16 @@ describe("Carousel autoplay and keyboard focus in a portal", () => {
           }}
         />
       );
-      await expect.poll(() => carouselIndicators().length).toBe(4);
+      await pollFrames(() => carouselIndicators().length, 4);
       await hoverHeld(roleNamed("button", "Outside"));
       const note = roleNamed("textbox", "Note");
       note.focus();
       expect(note.matches(":focus-visible")).toBe(true);
       steps.removeNote();
-      await expect.poll(() => note.isConnected).toBe(false);
+      await pollFrames(() => note.isConnected, false);
       steps.showAutoplay();
       // Removing the field took keyboard focus out of the carousel, so nothing stops rotation.
-      await expect
-        .poll(() => page.getByRole("button", { name: "Stop automatic slide show" }).query())
-        .not.toBeNull();
+      await pollFrames(() => rotationControl("Stop") !== null, true);
       await turn(1);
     }
   );
@@ -533,9 +525,6 @@ describe("Carousel rotation across engines", () => {
     );
   }
 
-  const rotationControl = (name: "Start" | "Stop"): Element | null =>
-    page.getByRole("button", { name: `${name} automatic slide show`, exact: true }).query();
-
   /**
    * Checks that rotation was stopped, not paused. With the pointer moved off the carousel, the
    * rotation control offers Start and page `on` stays through several delays.
@@ -555,8 +544,8 @@ describe("Carousel rotation across engines", () => {
     expect(region.matches(":hover")).toBe(true);
     server.hydrate();
     // It rotates, since nothing stopped it, but the pointer over it pauses it.
-    await expect.poll(() => rotationControl("Stop")).not.toBeNull();
-    await expect.poll(() => carouselViewport(region).getAttribute("aria-live")).toBe("polite");
+    await pollFrames(() => rotationControl("Stop") !== null, true);
+    await pollFrames(() => carouselViewport(region).getAttribute("aria-live"), "polite");
     await pastSeveralDelays();
     expect(currentIndicator()).toBe(0);
     expect(server.recoverableErrors).toEqual([]);
@@ -630,14 +619,11 @@ describe("Carousel rotation across engines", () => {
     }
     expect(rotationControl("Stop")).not.toBeNull();
     // A frame's freshly rendered field can turn down its first focus, so focus is retried until
-    // the frame's document reports it. It sits outside every slide, so a page the carousel turns
-    // meanwhile cannot take it out of reach.
-    await expect
-      .poll(() => {
-        field.focus();
-        return frameDocument.activeElement;
-      })
-      .toBe(field);
+    // the frame's document reports it.
+    await pollFrames(() => {
+      field.focus();
+      return frameDocument.activeElement === field;
+    }, true);
     // As preconditions, the field has keyboard focus in its own document, while the outer
     // document names the frame, which does not match `:focus-visible` itself.
     expect(field.matches(":focus-visible")).toBe(true);

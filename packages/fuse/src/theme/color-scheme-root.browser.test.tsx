@@ -2,14 +2,9 @@ import { StrictMode, useLayoutEffect, useRef } from "react";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { render } from "../../test/browser-render";
+import { render, settleScheduledWork } from "../../test/browser-render";
 import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
-import {
-  distinctSteps,
-  hydrateStreamedPage,
-  serverBoundaryNodes,
-  settleScheduledWork,
-} from "../../test/streamed-hydration";
+import { distinctSteps, hydrateStreamedPage, serverBoundaryNodes } from "../../test/streamed-hydration";
 import {
   ColorSchemeOutput,
   ColorSchemeSetter,

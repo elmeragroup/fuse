@@ -181,14 +181,14 @@ describe("the meter", () => {
     await expect.element(page.getByRole("meter", { name: "Effekttrinn" })).toBeInTheDocument();
   });
 
-  it("clamps the drawing and the meter's value past either end, and keeps the true value in its text", async () => {
+  it("clamps the drawing and the meter's value past either end, and keeps the true value in its text", () => {
     useFakeFrames();
     const { host, rerender } = renderThemed(<Gauge value={5.6} intro="none" />);
     const figure = host.querySelector('[data-slot="gauge-chart"]');
     const meter = page.getByRole("meter");
     expect(figure?.hasAttribute("data-over-max")).toBe(true);
-    await expect.element(meter).toHaveAttribute("aria-valuenow", "5");
-    await expect.element(meter).toHaveAttribute("aria-valuetext", "5,6\u00a0kilowattimer");
+    expect(meter.element()).toHaveAttribute("aria-valuenow", "5");
+    expect(meter.element()).toHaveAttribute("aria-valuetext", "5,6\u00a0kilowattimer");
     expect(centerText(host, "gauge-chart-center-value")).toBe("5,6\u00a0kWh");
     expect([needle(host), litCount(host)]).toEqual([135, 40]);
     rerender(<Gauge value={-0.4} intro="none" />);
@@ -197,7 +197,7 @@ describe("the meter", () => {
     expect([needle(host), litCount(host), passedTicks(host)]).toEqual([-135, 0, 0]);
     expect(figure?.hasAttribute("data-under-min")).toBe(true);
     expect(figure?.hasAttribute("data-over-max")).toBe(false);
-    await expect.element(meter).toHaveAttribute("aria-valuenow", "0");
+    expect(meter.element()).toHaveAttribute("aria-valuenow", "0");
   });
 
   it("drops the meter, names the figure and shows Empty while the value is null", async () => {
