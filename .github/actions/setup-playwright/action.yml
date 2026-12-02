@@ -54,40 +54,64 @@ runs:
 
     # The system packages' .debs are cached too: fetching them from the Ubuntu mirror has
     # stalled runs for 40 minutes. A set only installs onto the dpkg state it was resolved
-    # against, so the key names the runner image and the browser set as well as the Playwright
-    # version that lists the packages. The image variables come from the runner's environment,
-    # which the `env` context does not include.
-    - name: Resolve runner image
-      id: runner-image
+    # against, and the image version does not pin that state. AWS-hosted runners lack
+    # libjson-glib-1.0-0 and libjson-glib-1.0-common, which Azure-hosted runners of the same
+    # ImageVersion ship (#1327). So the prefix names the runner image, the browser set, the
+    # Playwright version that lists the packages, and a hash of the installed packages and their
+    # versions. Each download saves a new entry under the prefix, and the restore takes the newest,
+    # so a set that fails to install is replaced by the next download's. The save key ends in the
+    # run and its attempt: legs with one prefix resolve the same set, so the first to finish saves
+    # it and the rest log "Unable to reserve cache" and go on. The image variables come from the
+    # runner's environment, which the `env` context does not include.
+    - name: Resolve system-package cache keys
+      id: deps-keys
       shell: bash
+      env:
+        VERSION: ${{ steps.playwright.outputs.version }}
+        SLUG: ${{ steps.playwright.outputs.slug }}
       run: |
         if [ -z "${ImageOS:-}" ] || [ -z "${ImageVersion:-}" ]; then echo "::error::ImageOS or ImageVersion is unset"; exit 1; fi
-        echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+        packages="$(dpkg-query -W -f='${db:Status-Status} ${binary:Package}=${Version}\n' | awk '$1 == "installed" { print $2 }' | LC_ALL=C sort | sha256sum | cut -c1-12)"
+        echo "Installed package state: $packages"
+        prefix="playwright-apt-$SLUG-$ImageOS-$ImageVersion-$VERSION-$packages-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
+    # The key never matches, since every saved entry continues past the prefix's trailing `-`. The
+    # restore key takes the newest entry under the prefix, from the first ref that has one: the
+    # run's own ref (a PR's `refs/pull/<number>/merge`), then a PR's base branch, then `main`. The
+    # run and attempt in the save key give each replacement a key of its own. Entries saved before
+    # the prefix named the package state do not match, so the first runs after this change
+    # download. `cache-hit` is true only for an exact match, so the install step derives CACHE_HIT,
+    # a boolean, from `cache-matched-key`.
     - name: Restore Playwright system packages
       id: deps-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/playwright-debs
-        key: playwright-debs-${{ steps.playwright.outputs.slug }}-${{ steps.runner-image.outputs.image }}-${{ steps.playwright.outputs.version }}
+        key: ${{ steps.deps-keys.outputs.prefix }}
+        restore-keys: ${{ steps.deps-keys.outputs.prefix }}
 
-    # One bounded download on a miss; the script explains the limit. A composite step takes no
-    # `timeout-minutes`, so `timeout` is the backstop over that attempt and the offline install.
+    # One bounded download when no set was restored or the restored set fails; the script
+    # explains the limit. A composite step takes no `timeout-minutes`, so `timeout` is the backstop.
+    # It allows about 20 s for a restored set that fails to install, 4 minutes and the 30 s kill
+    # window for the download, and about 30 s to install it.
     - name: Install Playwright system dependencies
       id: playwright-deps
       shell: bash
       env:
         BROWSERS: ${{ steps.playwright.outputs.browsers }}
-        CACHE_HIT: ${{ steps.deps-cache.outputs.cache-hit }}
+        CACHE_HIT: ${{ steps.deps-cache.outputs.cache-matched-key != '' }}
         DEBS: ${{ runner.temp }}/playwright-debs
       run: timeout --kill-after=30s 6m bash .github/scripts/install-playwright-deps.sh
 
-    # The script offers a set only after downloading it on a miss. Any ref saves, so a branch
-    # run restores its own entry. A PR falls back to main's, so it misses only while main has
-    # none for its image.
+    # The script requests a save after it installs and stages a non-empty download. Any ref saves,
+    # so a branch run restores its own entry. A PR falls back to main's, so it misses only while
+    # main has none for its prefix. A ref's own entries win over main's, and a PR cannot write
+    # main's, so main replaces a set that fails there on its own first failed restore.
     - name: Save Playwright system packages
       if: steps.playwright-deps.outputs.save == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/playwright-debs
-        key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+        key: ${{ steps.deps-keys.outputs.key }}
