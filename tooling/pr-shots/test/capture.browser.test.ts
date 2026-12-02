@@ -20,7 +20,8 @@ import { shotOptions } from "./parse-argv.ts";
  * whose target needs a theme, controls that open popups outside their own box, and React pages: one
  * whose buttons mount a part whose code loads on demand, a page that frames it, a server-rendered
  * Activity that never hydrates, a Next page whose React never reports, a page that frames it, a
- * framed preview whose reload never arrives, and a renderer the reading does not know.
+ * framed preview whose reload never arrives, a renderer the reading does not know, and a target
+ * taller than the window whose rows skip painting offscreen, with a fixed badge inside it.
  */
 const pages = new Map([
   ["/demo", await readFile(path.join(import.meta.dirname, "fixture/demo.html"))],
@@ -44,6 +45,7 @@ const pages = new Map([
     ),
   ],
   ["/foreign-renderer", await readFile(path.join(import.meta.dirname, "fixture/foreign-renderer.html"))],
+  ["/tall", await readFile(path.join(import.meta.dirname, "fixture/tall.html"))],
 ]);
 
 /**
@@ -144,6 +146,20 @@ function pngSize(png: Buffer) {
 const RED = [255, 0, 0] as const;
 /** Pure blue, the color of the lazy fixture's loaded part. */
 const BLUE = [0, 0, 255] as const;
+
+/** The green of each row's content in the tall fixture. */
+const GREEN = [0, 128, 0] as const;
+
+/** The colors of the pixels at each `[x, y]` of a PNG, decoding it once. */
+function pixelsAt(png: Buffer, points: Readonly<Record<string, readonly [number, number]>>) {
+  const { width, data } = PNG.sync.read(png);
+  return Object.fromEntries(
+    Object.entries(points).map(([name, [x, y]]) => {
+      const index = (y * width + x) * 4;
+      return [name, [data[index], data[index + 1], data[index + 2]]];
+    })
+  );
+}
 
 /** Whether any pixel of a PNG is exactly `rgb`. */
 function hasPixel(png: Buffer, [red, green, blue]: readonly [number, number, number]) {
@@ -292,6 +308,34 @@ describe.concurrent("Capture", () => {
     }).pipe(Effect.provide(Capture.layer))
   );
 
+  // Unit under test: a region capture of content the browser skips offscreen. Oracle: the
+  // fixture's rows, each green from edge to edge, and its blue badge fixed to the table's bottom
+  // right corner, as a browser paints them once scrolled to. The last row mounts only after the
+  // first pass lays the table out, so it is green only when the capture passes again.
+  it.live("paints the rows of a target taller than the window that skip painting offscreen", () =>
+    Effect.gen(function* () {
+      const { png } = yield* shoot([
+        "fixture",
+        "--route",
+        "/tall",
+        "--target",
+        "region:API reference",
+        "--pad",
+        "0",
+        "--viewports",
+        "640x480",
+        "--scale",
+        "1",
+      ]);
+      // The fixture's table is 400 × 2400 CSS px, taller than the 480 px window.
+      assert.deepStrictEqual(pngSize(png), { width: 400, height: 2400 });
+      assert.deepStrictEqual(
+        pixelsAt(png, { firstRow: [200, 30], lastRow: [200, 2370], badge: [390, 2390] }),
+        { firstRow: [...GREEN], lastRow: [...GREEN], badge: [...BLUE] }
+      );
+    }).pipe(Effect.provide(Capture.layer))
+  );
+
   it.live("shoots the whole page at the document's height times the scale", () =>
     Effect.gen(function* () {
       const { frame, png } = yield* shoot([
@@ -308,6 +352,30 @@ describe.concurrent("Capture", () => {
       assert.strictEqual(frame, "page");
       // The fixture's document is 2000 CSS px tall, taller than the 480 px window.
       assert.deepStrictEqual(pngSize(png), { width: 640, height: 2000 });
+    }).pipe(Effect.provide(Capture.layer))
+  );
+
+  // Unit under test: a full-page capture of content the browser skips offscreen. Oracle: the
+  // fixture's geometry, a 2400 CSS px table of green rows between two 3000 CSS px spacers. The
+  // last row mounts only after the first pass lays the table out.
+  it.live("paints the rows a whole-page shot finds skipped offscreen", () =>
+    Effect.gen(function* () {
+      const { png } = yield* shoot([
+        "fixture",
+        "--route",
+        "/tall",
+        "--frame",
+        "page",
+        "--viewports",
+        "640x480",
+        "--scale",
+        "1",
+      ]);
+      assert.deepStrictEqual(pngSize(png), { width: 640, height: 8400 });
+      assert.deepStrictEqual(
+        pixelsAt(png, { firstRow: [200, 3030], lastRow: [200, 5370], badge: [390, 5390] }),
+        { firstRow: [...GREEN], lastRow: [...GREEN], badge: [...BLUE] }
+      );
     }).pipe(Effect.provide(Capture.layer))
   );
 
