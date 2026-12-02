@@ -17,7 +17,8 @@ export type TextFieldProps = {
   /**
    * The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so
    * the input is marked invalid too. Without it, the field shows its own error, such as one `Form`
-   * holds under its `name` or the browser's constraint message.
+   * holds under its `name` or the message for a failed constraint. With a `LocaleProvider`, that
+   * message is Fuse's, in its locale.
    */
   errorMessage?: ReactNode;
   /** The value, for a controlled field. */
@@ -43,10 +44,9 @@ export type TextFieldProps = {
   /** Whether the field is marked invalid, with the invalid look. */
   isInvalid?: boolean;
   /**
-   * Whether the input is required, so the browser's constraint check blocks an empty submit. The
-   * message is the browser's for a missing value, such as Chromium's "Please fill out this field.",
-   * in the browser's language rather than the `LocaleProvider` locale. `TextField` takes no
-   * `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
+   * Whether the input is required, so the browser's constraint check blocks an empty submit. With a
+   * `LocaleProvider`, the message is Fuse's for a missing value in its locale, "Fill out this
+   * field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`. `TextField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
    * reworded on it. To word it, build the field from parts, as `/components/field#required-message`
    * does. The parts have none of the `card` and `inline` variants, the `icon`, or the `isPending`
    * and `isSuccess` indicators.

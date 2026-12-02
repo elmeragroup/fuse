@@ -23,7 +23,7 @@ export function FieldRequiredMessage() {
           validate={(value) => (value === "" ? "Enter the email for your receipts." : null)}>
           <Field.Label>Email</Field.Label>
           <Input type="email" required />
-          {/* No `match`, so the browser's message for an invalid email still shows. */}
+          {/* No `match`, so Fuse's message for an invalid email still shows. */}
           <Field.Error />
         </Field.Root>
         <Button type="submit" className="self-start">

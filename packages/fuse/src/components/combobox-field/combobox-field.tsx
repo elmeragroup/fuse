@@ -56,9 +56,9 @@ export type ComboboxFieldProps<
   /** Whether the field shows as invalid, with the invalid look. */
   isInvalid?: boolean;
   /**
-   * Whether a selection is required, so the field blocks an empty submit. The message is the
-   * browser's for a missing value, such as Chromium's "Please fill out this field.", in the
-   * browser's language rather than the `LocaleProvider` locale. `ComboboxField` takes no
+   * Whether a selection is required, so the field blocks an empty submit. The message is Fuse's
+   * for a missing choice, in the locale of the `LocaleProvider` the field needs: "Choose an
+   * option." in `en-US` and "Velg et alternativ." in `nb-NO`. `ComboboxField` takes no
    * `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
    * reworded on it. To word it, build the field from `Field` and `Combobox` parts, as
    * `/components/field#required-message` does, where `validate` gets `null` while nothing is

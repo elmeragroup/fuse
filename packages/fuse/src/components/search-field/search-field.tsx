@@ -38,7 +38,8 @@ export type SearchFieldProps = {
   /**
    * The error message, rendered as `Field.Error` while the field is invalid: through `isInvalid`,
    * its own constraint check, or an error `Form` holds under its `name`. Without it, the field
-   * shows that `Form` error or the browser's constraint message.
+   * shows that `Form` error or the message for a failed constraint. That message is
+   * Fuse's, in the locale of the `LocaleProvider` the field needs.
    */
   errorMessage?: ReactNode;
   /** The value, for a controlled field. */

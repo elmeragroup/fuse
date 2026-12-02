@@ -26,7 +26,8 @@ export type NumberFieldProps = {
   /**
    * The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so
    * the input is marked invalid too. Without it, the field shows its own error, such as the
-   * browser's constraint message.
+   * message for a failed constraint. That message is Fuse's, in the
+   * locale of the `LocaleProvider` the field needs.
    */
   errorMessage?: ReactNode;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */

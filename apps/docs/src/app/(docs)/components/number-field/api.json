@@ -78,7 +78,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so the input is marked invalid too. Without it, the field shows its own error, such as the browser's constraint message.",
+          "description": "The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so the input is marked invalid too. Without it, the field shows its own error, such as the message for a failed constraint. That message is Fuse's, in the locale of the `LocaleProvider` the field needs.",
           "required": false
         },
         {

@@ -1,21 +1,30 @@
 "use client";
 
 import { createContext, use, useEffect, useId, useLayoutEffect, useState } from "react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Fieldset as FieldsetPrimitive } from "@base-ui/react/fieldset";
+import { useFieldRootContext } from "@base-ui/react/internals/field-root-context";
+import type { FieldRootContextType } from "@base-ui/react/internals/field-root-context";
+import { useFormContext } from "@base-ui/react/internals/form-context";
+import type { HTMLProps } from "@base-ui/react/internals/types";
+import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { localizedStringsFor } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { documentOrder } from "../../internal/dom-node";
 import { FieldSetDisabledContext } from "../../internal/field-set-disabled";
+import { useOptionalLocale } from "../../intl/locale-context";
 import { cn } from "../../styles/cn";
 import { mergeClassName } from "../../styles/merge-class-name";
 import { Separator } from "../separator/separator";
+import { constraintMessage } from "./constraint-message";
 import { fieldLegendVariants, fieldVariants } from "./field-variants";
+import { fieldStrings } from "./intl";
 
 /** How a `Field.Set` collects the description elements it holds. */
 type DescriptionRegistry = {
@@ -388,39 +397,159 @@ type FieldErrorProps = Omit<FieldErrorPrimitiveProps, "children"> & {
    * The message. Children always show, so render the part only while the field is in error, or
    * pass `match` to show them for one validity state. Without children, the part shows the
    * field's own message, and nothing while it has none: an error `Form` holds under the field's
-   * name, a `validate` result on `Field.Root`, or the browser's constraint message, which is in
-   * the browser's language. Several messages render as a list. To localize the message, pass
-   * children or a `validate` that returns localized copy. Place the part directly after the control,
-   * ahead of any `Field.Description`, as the labeled composites do.
+   * name, a `validate` result on `Field.Root`, or Fuse's message for the native constraint the
+   * control failed, such as an empty required field or a short text. Fuse's message is in the
+   * `LocaleProvider` locale and is worded for the control: an unchecked checkbox, a switch left
+   * off, an option not chosen, a missing file or a field to fill out. Without a `LocaleProvider` above it, the part
+   * shows the browser's message in the browser's language. Several messages render as a list. To
+   * word a message yourself, pass children or a `validate` that returns it. Place the part
+   * directly after the control, ahead of any `Field.Description`, as the labeled composites do.
    */
   children?: FieldErrorPrimitiveProps["children"];
 };
 
 /** The field's error message, announced as an alert. */
-export function FieldError({ className, children, ...props }: FieldErrorProps): ReactElement {
+export function FieldError({ className, children, render, ...props }: FieldErrorProps): ReactElement {
   const errorClassName = mergeClassName(className, fieldErrorClassName);
-  // Two branches, not `match={children ? true : undefined}`: Base UI merges every present
-  // key, so a forwarded `children={undefined}` would erase the message it renders itself.
-  if (!children) {
-    return (
-      <FieldPrimitive.Error
-        role="alert"
-        data-slot="field-error"
-        className={errorClassName}
-        {...definedProps(props)}
-      />
-    );
-  }
+  const hasChildren = Boolean(children);
+  const replacement = useConstraintReplacement(hasChildren);
+  // Base UI decides whether the part shows and which message it shows, and passes that message to
+  // `render` as `children`. Fuse replaces only the browser's own message, after Base UI chose it.
+  // Every message source renders through the same target, so a message that changes source keeps
+  // the part's element and transition. Children show for every validity state unless the consumer
+  // passes `match`. Each key is present only when it has a value: Base UI merges every present
+  // key, so a `children={undefined}` would erase the message it renders itself.
   return (
     <FieldPrimitive.Error
-      match
       role="alert"
       data-slot="field-error"
       className={errorClassName}
-      {...definedProps(props)}>
-      {children}
-    </FieldPrimitive.Error>
+      {...definedProps({ match: hasChildren ? true : undefined })}
+      {...definedProps(props)}
+      {...definedProps({ children: hasChildren ? children : undefined })}
+      render={(errorProps, state) => (
+        <FieldErrorTarget render={render} errorProps={errorProps} state={state} replacement={replacement} />
+      )}
+    />
   );
+}
+
+/** The arguments Base UI passes a `Field.Error` render function: its props, then its state. */
+type FieldErrorRenderArgs = readonly [HTMLProps, FieldPrimitive.Error.State];
+
+/**
+ * The element Base UI's `Field.Error` renders, with the props and state it computed, through the
+ * consumer's `render` or as a `<div>`. Base UI mounts it only while the part shows or exits, and
+ * passes the message it chose as `children`. The target shows Fuse's text in place of the
+ * browser's message it replaces.
+ */
+function FieldErrorTarget({
+  render,
+  errorProps,
+  state,
+  replacement,
+}: {
+  readonly render: FieldErrorPrimitiveProps["render"];
+  readonly errorProps: FieldErrorRenderArgs[0];
+  readonly state: FieldErrorRenderArgs[1];
+  readonly replacement: ReplacedMessage | null;
+}): ReactElement {
+  const shownMessage = errorProps.children;
+  const exiting = state.transitionStatus === "ending";
+  const live = replacement !== null && shownMessage === replacement.source ? replacement : null;
+  // While the part exits, Base UI keeps showing the message it showed last, which may no longer be
+  // the field's. Keep the last swap shown so the exit shows the same text.
+  const [shown, setShown] = useState<ReplacedMessage | null>(null);
+  if (!exiting && live !== null && (shown?.source !== live.source || shown.text !== live.text)) {
+    setShown(live);
+  }
+  const kept = exiting && shown !== null && shownMessage === shown.source ? shown : null;
+  const message = (kept ?? live)?.text ?? shownMessage;
+  // The state as a plain object, which `useRender`'s state parameter requires.
+  const renderState = { ...state };
+  // SAFETY: `useRender` calls a render function with the props and state passed here, which are
+  // Base UI Field.Error's own render props and state, the arguments its render type names. An
+  // element takes no arguments.
+  const target = render as useRender.RenderProp<typeof renderState> | undefined;
+  return useRender({
+    render: target,
+    state: renderState,
+    props: mergeProps<"div">(errorProps, { children: message }),
+    // Base UI already wrote the part's state attributes into `errorProps`.
+    stateAttributesMapping: noStateAttributes(renderState),
+  });
+}
+
+/** A mapping that writes no attribute for any key of the state. */
+function noStateAttributes<State extends object>(state: State): Record<keyof State, () => null> {
+  // SAFETY: the entries hold one function for every own key of `state`.
+  return Object.fromEntries(Object.keys(state).map((key) => [key, () => null])) as Record<
+    keyof State,
+    () => null
+  >;
+}
+
+/** The validation half of Base UI's field context, which holds the field's inputs. */
+type FieldValidation = FieldRootContextType["validation"];
+
+/** A browser message Fuse replaces, and the text it shows instead. */
+type ReplacedMessage = { readonly source: string; readonly text: string };
+
+/**
+ * The browser's own constraint message and the dictionary's text to show in its place, or `null`
+ * when the part has children, no `LocaleProvider` is above it, or the field's error is not the
+ * browser's. Base UI
+ * shows the field's first error: a `Form` error under its name, else the `validate` result or a
+ * custom validity the control set, which both mark `customError`, else the browser's
+ * `validationMessage`. Only that last one is swapped, so a consumer's message always shows as
+ * written. The dictionary key is the first failed constraint in the browser's own order, so the
+ * wording names what the browser reported whatever `match` shows the part.
+ */
+function useConstraintReplacement(hasChildren: boolean): ReplacedMessage | null {
+  const { validityData, validation } = useFieldRootContext(false);
+  const { elementRef } = useFormContext();
+  const localeContext = useOptionalLocale();
+  const flags = validityData.state;
+  const browserMessage = validityData.error;
+  const native = !hasChildren && !flags.customError && flags.valid === false && browserMessage !== "";
+  // The input is read while rendering because Base UI publishes the validity it read from that
+  // input before this render, and the input outlives it.
+  const text =
+    !native || localeContext === undefined
+      ? null
+      : constraintMessage(
+          flags,
+          representativeInput(validation, elementRef),
+          localizedStringsFor(fieldStrings, localeContext.locale)
+        );
+  return text === null ? null : { source: browserMessage, text };
+}
+
+/**
+ * The input whose validity Base UI read, picked as Base UI picks it: the first eligible invalid
+ * input a group registered, else the first eligible one, else the field's own input. An input is
+ * eligible when it is enabled and belongs to the surrounding `Form`, if any.
+ */
+function representativeInput(
+  validation: FieldValidation,
+  formRef: RefObject<HTMLFormElement | null>
+): Element | null {
+  if (validation.registeredInputs.size === 0) return validation.inputRef.current;
+  const form = formRef.current;
+  let fallback: Element | null = null;
+  for (const input of validation.registeredInputs.keys()) {
+    if (!isEligibleInput(input, form)) continue;
+    if (!input.validity.valid) return input;
+    fallback ??= input;
+  }
+  return fallback;
+}
+
+/** Base UI's rule for an input that takes part in a field's validation. */
+function isEligibleInput(input: HTMLInputElement, form: HTMLFormElement | null): boolean {
+  if (input.matches(":disabled")) return false;
+  if (form === null || input.form === form) return true;
+  return input.form === null && !input.hasAttribute("form");
 }
 
 FieldRoot.displayName = "Field.Root";

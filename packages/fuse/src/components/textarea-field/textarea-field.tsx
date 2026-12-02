@@ -24,7 +24,8 @@ export type TextareaFieldProps = {
   /**
    * The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so
    * the textarea is marked invalid too. Without it, the field shows its own error, such as the
-   * browser's constraint message.
+   * message for a failed constraint. With a `LocaleProvider`, that message is Fuse's, in its
+   * locale.
    */
   errorMessage?: ReactNode;
   /** The value, for a controlled field. */

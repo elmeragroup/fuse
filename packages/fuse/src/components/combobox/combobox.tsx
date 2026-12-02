@@ -13,6 +13,7 @@ import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { Check } from "../../icons/generated/check";
 import { X } from "../../icons/generated/x";
+import { markChoiceInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
 import { isTextValueNode } from "../../internal/is-text-node";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
@@ -110,6 +111,7 @@ export function ComboboxRoot<
   // are generic, so this erases them.
   const rootProps = props as ComboboxRootProps<Value, Multiple>;
   const itemToStringLabel = rootProps.itemToStringLabel;
+  const inputRef = useMergedRefs(rootProps.inputRef, markChoiceInput);
   return (
     <ComboboxItemToStringLabelContext.Provider
       value={
@@ -121,7 +123,7 @@ export function ComboboxRoot<
               return itemToStringLabel(itemValue as Value);
             }
       }>
-      <ComboboxPrimitive.Root {...rootProps} locale={locale} />
+      <ComboboxPrimitive.Root {...rootProps} inputRef={inputRef} locale={locale} />
     </ComboboxItemToStringLabelContext.Provider>
   );
 }

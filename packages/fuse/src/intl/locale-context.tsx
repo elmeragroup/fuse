@@ -53,3 +53,12 @@ export function useLocale(): LocaleContextValue {
   }
   return value;
 }
+
+/**
+ * The active locale and time zone, or `undefined` without a `LocaleProvider`. The hook is
+ * package-private. It is for a part whose message has a fallback in the browser's own language,
+ * such as a `Field.Error` that shows the browser's constraint message without a provider.
+ */
+export function useOptionalLocale(): LocaleContextValue | undefined {
+  return use(LocaleContext);
+}

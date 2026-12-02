@@ -5,6 +5,8 @@ import type { ComponentProps, ReactElement } from "react";
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { markSwitchInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
 import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
@@ -32,7 +34,7 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "cla
  * uncontrolled switch does not return to `defaultChecked`.
  */
 export function Switch({ className, size = "default", inputRef, ...props }: SwitchProps): ReactElement {
-  const syncedInputRef = useCheckedResetSync(inputRef);
+  const syncedInputRef = useCheckedResetSync(useMergedRefs(inputRef, markSwitchInput));
   const slots = switchVariants({ size });
   return (
     <SwitchPrimitive.Root
