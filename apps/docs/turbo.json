@@ -38,11 +38,17 @@
       "dependsOn": ["generate"],
       "cache": false
     },
-    // `dev` waits for generation and for the markdown reconcile, so Next serves no stale twin. The
-    // dev script generates on its own only when turbo did not start it (turbo sets TURBO_HASH for
-    // every task), so `pnpm --filter docs dev` still generates before Next starts.
-    "dev": {
+    // Everything `dev` needs before Next starts: the dependency builds, generation and the markdown
+    // reconcile, so Next serves no stale twin. No package has a script for it, so it runs only its
+    // dependencies. pr-shots runs it before its own `next dev`, so a task `dev` needs goes here.
+    "dev:prepare": {
       "dependsOn": ["^build", "generate", "reconcile-markdown"],
+      "cache": false
+    },
+    // The dev script generates on its own only when turbo did not start it (turbo sets TURBO_HASH
+    // for every task), so `pnpm --filter docs dev` still generates before Next starts.
+    "dev": {
+      "dependsOn": ["dev:prepare"],
       "cache": false,
       "persistent": true
     },

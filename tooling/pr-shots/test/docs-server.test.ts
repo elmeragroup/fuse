@@ -5,7 +5,11 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -29,6 +33,7 @@ function fakeServer(
   const { mode = "serve", ...config } = overrides;
   return DocsServer.layerWith({
     name: "fake server",
+    prepare: { name: "fake prepare", cwd, executable: process.execPath, args: ["-e", ""], env: {} },
     cwd,
     command: (port) => ({
       executable: process.execPath,
@@ -257,6 +262,47 @@ describe("DocsServer", () => {
     }).pipe(Effect.scoped)
   );
 
+  // Oracle: the step's own stderr. Its last 30 lines show what failed; the line before them is cut.
+  for (const exit of [
+    { how: "a non-zero exit", script: "process.exit(1)", details: ["fake prepare", "code 1"] },
+    // The script names no signal, so the signal in the message can only come from the exit's cause.
+    { how: "a signal", script: "process.kill(process.pid)", details: ["fake prepare", "SIGTERM"] },
+  ] as const) {
+    it.live(
+      `does not start the server when the prepare step ends with ${exit.how}, and shows its last 30 lines`,
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* checkout;
+          // `writeSync` puts every line in the pipe before the step exits.
+          const script = `const { writeSync } = require("node:fs"); for (let line = 1; line <= 40; line += 1) writeSync(2, "diagnostic " + line + "\\n"); ${exit.script};`;
+          const failure = yield* Effect.flip(
+            startOnce(
+              fakeServer(cwd, {
+                prepare: {
+                  name: "fake prepare",
+                  cwd,
+                  executable: process.execPath,
+                  args: ["-e", script],
+                  env: {},
+                },
+              })
+            )
+          );
+
+          assert.strictEqual(failure._tag, "DocsServerFailed");
+          const lines = failure.message.split("\n");
+          assert.include(lines, "diagnostic 40");
+          assert.include(lines, "diagnostic 11");
+          assert.notInclude(lines, "diagnostic 10");
+          for (const detail of exit.details) {
+            assert.include(failure.message, detail);
+          }
+          assert.deepStrictEqual(yield* loggedPids(cwd), []);
+          assert.strictEqual(yield* readText(path.join(cwd, "next-env.d.ts")), ORIGINAL);
+        }).pipe(Effect.scoped)
+    );
+  }
+
   it.live("keeps the crash record when the restore fails, and the next start recovers the file from it", () =>
     Effect.gen(function* () {
       const cwd = yield* checkout;
@@ -290,5 +336,98 @@ describe("DocsServer", () => {
       assert.strictEqual(yield* readText(nextEnv), ORIGINAL);
       assert.isFalse(yield* exists(recordFile));
     }).pipe(Effect.scoped)
+  );
+});
+
+/** What the stub process service saw, in order: each command it was asked to run, and turbo's exit. */
+type Event =
+  | { readonly _tag: "Spawned"; readonly words: readonly string[]; readonly cwd: string | undefined }
+  | { readonly _tag: "TurboExited" };
+
+/**
+ * A process service that records every command. `turbo` runs as a stub whose `exitCode` records
+ * the exit and reports 0. Every other command fails to spawn, so no server process exists and no
+ * stop signals a real process group.
+ */
+function stubSpawner(events: Event[]) {
+  return Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make((command) =>
+      Effect.gen(function* () {
+        if (command._tag !== "StandardCommand") {
+          return yield* Effect.die("the docs server runs no piped command");
+        }
+        events.push({
+          _tag: "Spawned",
+          words: [command.command, ...command.args.map(String)],
+          cwd: command.options.cwd,
+        });
+        if (path.basename(command.command) !== "turbo") {
+          return yield* PlatformError.systemError({
+            _tag: "NotFound",
+            module: "ChildProcess",
+            method: "spawn",
+            description: "the stub runs only turbo",
+          });
+        }
+        let exited = false;
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(-1),
+          exitCode: Effect.sync(() => {
+            exited = true;
+            events.push({ _tag: "TurboExited" });
+            return ChildProcessSpawner.ExitCode(0);
+          }),
+          isRunning: Effect.sync(() => !exited),
+          kill: () => Effect.void,
+          stdin: Sink.drain,
+          stdout: Stream.empty,
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+          unref: Effect.succeed(Effect.void),
+        });
+      })
+    )
+  );
+}
+
+/** A repo root whose `apps/docs` holds nothing, removed with the scope. */
+const repoRoot = Effect.acquireRelease(
+  Effect.promise(() => mkdtemp(path.join(tmpdir(), "pr-shots-repo-"))),
+  (dir) => Effect.promise(() => rm(dir, { recursive: true, force: true }))
+);
+
+describe("DocsServer.layerNextDev", () => {
+  // Oracle: test/docs-dev-graph.test.mjs holds that docs' `dev` task depends only on `dev:prepare`,
+  // so the local server runs that task from the repo root and starts `next dev` after it exits.
+  it.live(
+    "runs turbo's dev:prepare for docs from the repo root, and starts next dev only after turbo exits",
+    () =>
+      Effect.gen(function* () {
+        const root = yield* repoRoot;
+        const events: Event[] = [];
+        const failure = yield* Effect.flip(
+          startOnce(DocsServer.layerNextDev(root).pipe(Layer.provide(stubSpawner(events))))
+        );
+
+        const [turbo, exited, server, ...rest] = events;
+        assert.deepStrictEqual(rest, []);
+        assert.strictEqual(turbo?._tag, "Spawned");
+        if (turbo?._tag !== "Spawned") return;
+        assert.strictEqual(path.basename(turbo.words[0] ?? ""), "turbo");
+        assert.strictEqual(turbo.cwd, root);
+        assert.deepStrictEqual(
+          turbo.words.slice(1).filter((word) => !word.startsWith("--output-logs")),
+          ["run", "dev:prepare", "--filter=docs"]
+        );
+        assert.deepStrictEqual(exited, { _tag: "TurboExited" });
+        assert.strictEqual(server?._tag, "Spawned");
+        if (server?._tag !== "Spawned") return;
+        assert.include([...server.words], "dev");
+        // The stub refuses the next dev spawn, so the start ends there.
+        assert.include(failure.message, "next dev could not start");
+      }).pipe(Effect.scoped)
   );
 });
