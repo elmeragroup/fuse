@@ -9,7 +9,10 @@ command that uploads them to a pull request, or runs that command with `--pr`.
 
 The shots come from the docs site, with Tailwind preflight and the docs fonts. The base comes from
 prod, so the working tree stays on your branch. The local server writes to its own output
-directory, so `docs#test:e2e` can run beside it.
+directory, so `pnpm --filter docs test:e2e` can run beside it against an existing e2e build. A
+build that writes what the local run reads cannot: an uncached Fuse build, such as one under
+`TURBO_FORCE=true`, empties `packages/fuse/dist` before it writes it again. Run such a build in a
+separate worktree.
 
 ## Usage
 
@@ -49,8 +52,8 @@ To find the role and accessible name, see [Finding the target](#finding-the-targ
 A source is one of four things.
 
 - `prod` is `https://fuse.elmeragroup.no`, which deploys on every merge to main.
-- `local` runs `next dev` for `apps/docs` from this checkout on a free port and stops it when the
-  run ends.
+- `local` builds what the docs `dev` task needs, then runs `next dev` for `apps/docs` from this
+  checkout on a free port, and stops the server when the run ends.
 - A URL, such as `http://localhost:3000`, reuses a server that is already running. The run keeps
   only its origin.
 - `none`, for `--before` only, means the change adds what the target names, such as a new demo on
@@ -302,7 +305,16 @@ Two flags render a stage the docs page itself never shows. File names and alt te
 
 ## The local server
 
-`local` serves `apps/docs` with `next dev` and sets `DOCS_DIST_DIR`, which
+`local` first runs `turbo run dev:prepare --filter=docs` from the repo root. In
+`apps/docs/turbo.json`, `dev:prepare` is the one task the docs `dev` task depends on, so the step
+builds what `pnpm dev` builds before Next starts: the Fuse dist and the docs generation. On a fresh
+checkout it writes `apps/docs/src/generated`, which the docs app imports. When a component prop
+changed, it also rewrites that component's tracked
+`apps/docs/src/app/(docs)/components/<name>/api.json`, so the change shows up in `git status`.
+Turbo's cache makes the step quick when nothing changed. When the step fails, the run stops before
+it starts the server and prints the end of turbo's output.
+
+Then it serves `apps/docs` with `next dev` and sets `DOCS_DIST_DIR`, which
 `apps/docs/next.config.ts` reads as `distDir`, to `node_modules/.cache/pr-shots-next`. Next writes
 there instead of `apps/docs/.next`, and the cache there keeps later starts fast. `next dev`
 rewrites `apps/docs/next-env.d.ts` to point at that directory, so the run restores the file when it
@@ -342,10 +354,10 @@ server is ready, so a Ctrl-C in the first seconds of a start can leave a telemet
 `.next/cache/_events_<pid>_<hex>.json`. Telemetry being off does not stop it, and no setting moves
 it. It is not a build output, and `docs#test:e2e` ignores it. `src/docs-server.ts` has the details.
 
-`next dev` serves the source as it is on disk, so it shows uncommitted changes. It compiles the
-Fuse components from source, but the docs stylesheet imports the theme CSS from
-`packages/fuse/dist`. Run `pnpm --filter @elmeragroup/fuse build` first when the change touches
-theme or density CSS, and `pnpm --filter docs generate` when it touches generated docs content.
+`next dev` serves the source as it is on disk, so it shows uncommitted changes. Next compiles the
+Fuse components from source. The theme CSS the docs stylesheet imports from `packages/fuse/dist`
+and the generated docs content are turbo's build outputs, which the step above rebuilds when their
+sources changed.
 
 ## Code
 

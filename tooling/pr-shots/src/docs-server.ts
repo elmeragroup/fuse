@@ -1,6 +1,12 @@
 /**
  * Serves the docs app from this checkout with `next dev` on a free port, as a scoped resource.
  *
+ * Before it starts `next dev`, it runs `dev:prepare`, the one task the docs `dev` task depends on
+ * in `apps/docs/turbo.json`, so it gets the same dependency builds and generation as `pnpm dev`. A
+ * fresh checkout has no `apps/docs/src/generated`, which the docs app imports, so without the step
+ * a page such as `/components/checkbox` answers 500. Turbo's cache makes the step quick when
+ * nothing changed.
+ *
  * The server writes to its own output directory, named through `DOCS_DIST_DIR` in
  * `apps/docs/next.config.ts`, so it leaves both builds the docs suites serve untouched:
  * `apps/docs/.next`, the production build the `server` suite serves, and `apps/docs/.cache/next-e2e`,
@@ -22,6 +28,7 @@ import * as Console from "effect/Console";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -50,10 +57,20 @@ export type ServerCommand = {
   readonly env: Readonly<Record<string, string>>;
 };
 
+/** A command that runs to completion before the server starts. */
+export type PrepareCommand = ServerCommand & {
+  /** How messages name the step, such as `turbo run generate`. */
+  readonly name: string;
+  /** The directory it runs in. */
+  readonly cwd: string;
+};
+
 /** How a `DocsServer` starts its process and which file the process rewrites. */
 export type DocsServerConfig = {
   /** How messages name the server, such as `next dev`. */
   readonly name: string;
+  /** Writes what the server reads, such as generated sources, before the server starts. */
+  readonly prepare: PrepareCommand;
   /** The directory the process runs in. */
   readonly cwd: string;
   /** The command that serves on the given port. */
@@ -122,6 +139,13 @@ function nextDevConfig(repoRoot: string): DocsServerConfig {
   const docsRoot = path.join(repoRoot, "apps/docs");
   return {
     name: "next dev",
+    prepare: {
+      name: "turbo run dev:prepare",
+      cwd: repoRoot,
+      executable: path.join(repoRoot, "node_modules/.bin/turbo"),
+      args: ["run", "dev:prepare", "--filter=docs", "--output-logs=errors-only"],
+      env: {},
+    },
     cwd: docsRoot,
     command: (port) => ({
       executable: process.execPath,
@@ -169,6 +193,7 @@ function makeDocsServer(
   );
 
   const start = Effect.fn("DocsServer.start")(function* (route: string) {
+    yield* prepare(config.prepare, spawner);
     // Finalizers run in reverse: the process group is gone before the file comes back. The
     // crash record goes only once the file is back; when it cannot come back, the record keeps
     // what it held, and the next run's `reserve` restores it from there.
@@ -239,6 +264,61 @@ function makeDocsServer(
   });
   return { reserve };
 }
+
+/**
+ * Runs the step to completion and fails, with the end of its output, when it exits with anything
+ * but 0 or by a signal. Its scope stops the step's process group on an interrupt.
+ */
+const prepare = Effect.fn("DocsServer.prepare")(function* (
+  step: PrepareCommand,
+  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]
+) {
+  yield* Console.log(`Running ${step.name} for the docs app…`);
+  const output: string[] = [];
+  const exit = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const handle = yield* spawner
+        .spawn(
+          ChildProcess.make(step.executable, [...step.args], {
+            cwd: step.cwd,
+            env: step.env,
+            extendEnv: true,
+            stdin: "ignore",
+            forceKillAfter: Duration.seconds(5),
+          })
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) => new DocsServerFailed({ message: `${step.name} could not run: ${cause.message}` })
+          )
+        );
+      const drained = yield* handle.all.pipe(
+        Stream.decodeText(),
+        Stream.runForEach((chunk) => Effect.sync(() => output.push(chunk))),
+        Effect.ignore,
+        Effect.forkScoped
+      );
+      // A signal exit fails `exitCode`. The result keeps it until the drain below has run, so the
+      // failure still shows what the step printed before the signal.
+      const result = yield* Effect.result(handle.exitCode);
+      // The output may still hold the step's last lines. A process the step leaves running, such
+      // as turbo's daemon, can keep the pipe open, so the wait for the rest is short.
+      yield* Fiber.join(drained).pipe(Effect.timeout(Duration.seconds(1)), Effect.ignore);
+      return result;
+    })
+  );
+  if (exit._tag === "Success" && exit.success === 0) {
+    return;
+  }
+  // The platform error's own message names only the command; its cause names the signal.
+  const reason =
+    exit._tag === "Failure"
+      ? `${step.name} stopped before it finished: ${messageOf(exit.failure.cause ?? exit.failure)}`
+      : `${step.name} exited with code ${String(exit.success)}`;
+  const tail = output.join("").trimEnd().split("\n").slice(-30).join("\n");
+  const message = `${reason}, so the docs app has nothing to serve`;
+  return yield* new DocsServerFailed({ message: tail === "" ? message : `${message}\n${tail}` });
+});
 
 /** Polls the route until the server answers it with anything but a server error. */
 const pollRoute = Effect.fn("DocsServer.pollRoute")(function* (url: URL, progress: { last: string }) {
