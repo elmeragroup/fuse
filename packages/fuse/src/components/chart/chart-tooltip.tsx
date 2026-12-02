@@ -3,9 +3,8 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { useChartRoot } from "./chart-context";
-import type { TooltipPlacer } from "./chart-readout-port";
 import { ChartSeriesLabel, ChartSwatch } from "./chart-series";
-import { useCartesianTooltipAnchor } from "./chart-tooltip-anchor";
+import { CARTESIAN_PLACERS } from "./chart-tooltip-anchor";
 import { ChartTooltipBody } from "./chart-tooltip-body";
 import { ChartTooltipItems, ChartTooltipLabel, ChartTooltipValue } from "./chart-tooltip-parts";
 import { ChartTooltipTotal } from "./chart-tooltip-total";
@@ -45,8 +44,6 @@ export type ChartTooltipProps = ChartLayerProps & {
   children?: ReactNode;
 };
 
-const CARTESIAN_PLACER: TooltipPlacer = { useAnchor: useCartesianTooltipAnchor };
-
 /**
  * The popup over the active slot, which a pointer can move into and pin. On a vertical chart it
  * centers on the active slot, held inside the chart Root's box, and rests 8 px above the highest
@@ -75,7 +72,10 @@ export function ChartTooltip({
   ...props
 }: ChartTooltipProps): ReactElement {
   return (
-    <ChartTooltipBody variant={variant} placement={anchor} placer={CARTESIAN_PLACER} {...props}>
+    <ChartTooltipBody
+      variant={variant}
+      placer={anchor === "point" ? CARTESIAN_PLACERS.point : CARTESIAN_PLACERS.top}
+      {...props}>
       {children ?? <DefaultTooltip />}
     </ChartTooltipBody>
   );

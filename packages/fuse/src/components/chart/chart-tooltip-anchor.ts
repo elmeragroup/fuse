@@ -14,7 +14,13 @@ import { useChartRoot } from "./chart-context";
 import { clientScale, writeStyle } from "./chart-dom";
 import { useCartesianPick } from "./chart-pick";
 import { useRootFrame } from "./chart-plot";
-import type { AnchorInput, AnchorMeasure, ClientPoint, TooltipAnchor } from "./chart-readout-port";
+import type {
+  AnchorInput,
+  AnchorMeasure,
+  ClientPoint,
+  TooltipAnchor,
+  TooltipPlacer,
+} from "./chart-readout-port";
 import type { GlideRoute } from "./chart-tooltip-glide";
 import { viewportSize } from "./chart-tooltip-popup";
 import { createChartRoof } from "./chart-tooltip-roof";
@@ -51,11 +57,12 @@ function restAt(
  * The cartesian tooltip's anchor over the active slot, measured from the plot surface at position
  * time.
  *
- * @param input - The tooltip's active slot, positioner, placement and measure count.
+ * @param input - The tooltip's active slot, positioner and measure count.
+ * @param placement - Where the popup rests, from `Chart.Tooltip`'s `anchor` prop.
  * @returns The anchor.
  */
-export function useCartesianTooltipAnchor(input: AnchorInput): TooltipAnchor {
-  const { active: slot, positioner, placement, measures } = input;
+function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top"): TooltipAnchor {
+  const { active: slot, positioner, measures } = input;
   const context = useChartRoot("Chart.Tooltip");
   const { store, model, id, orientation, root: rootOf, motion, riders } = context;
   const window = model.window;
@@ -241,3 +248,17 @@ export function useCartesianTooltipAnchor(input: AnchorInput): TooltipAnchor {
   };
   return { virtual, side: "top", bridge: roofed, revision, forget, watch, freezes, sideOffset, alignOffset };
 }
+
+/** Creates a cartesian placer with the given placement preference. */
+function cartesianPlacer(placement: "point" | "top"): TooltipPlacer {
+  return { useAnchor: (input) => useCartesianTooltipAnchor(input, placement) };
+}
+
+/**
+ * The cartesian placers, one per `Chart.Tooltip` `anchor`. Both call the same hook, so a change of
+ * `anchor` keeps the anchor's state.
+ */
+export const CARTESIAN_PLACERS = {
+  point: cartesianPlacer("point"),
+  top: cartesianPlacer("top"),
+} as const satisfies Record<"point" | "top", TooltipPlacer>;

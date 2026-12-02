@@ -61,7 +61,7 @@ export function PolarTooltip({
   ...props
 }: ChartPolarTooltipProps): ReactElement {
   return (
-    <ChartTooltipBody variant={variant} placement="point" placer={POLAR_PLACER} {...props}>
+    <ChartTooltipBody variant={variant} placer={POLAR_PLACER} {...props}>
       {children ?? <DefaultPolarTooltip />}
     </ChartTooltipBody>
   );

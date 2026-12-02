@@ -38,8 +38,6 @@ import type { ChartLayerProps } from "./chart-types";
 export type ChartTooltipBodyProps = ChartLayerProps & {
   /** The popup's surface. */
   readonly variant: "default" | "frosted";
-  /** The cartesian anchor's placement preference, from `Chart.Tooltip`'s `anchor` prop. */
-  readonly placement: "point" | "top";
   /** The family's anchor. */
   readonly placer: TooltipPlacer;
   /** The popup's content. */
@@ -76,7 +74,6 @@ function laneProps(figure: HTMLElement | null) {
  */
 export function ChartTooltipBody({
   variant,
-  placement,
   placer,
   className,
   style,
@@ -129,7 +126,6 @@ export function ChartTooltipBody({
     placer.useAnchor({
       active,
       positioner,
-      placement,
       measures,
     });
   const pick = readout.usePick();
