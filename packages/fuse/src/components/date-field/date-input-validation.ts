@@ -1,8 +1,9 @@
 // Why a date input's value fails, and the words a form shows for it. Bounds and unavailable dates
 // follow React Aria's `getValidationResult` (`@react-stately/datepicker`), whose comparison the core's
-// `checkBounds` reproduces across kinds. React Aria leaves an empty required field to the browser
-// and lets an incomplete one through as empty; this input reports both itself, since a field that
-// shows half a date while it submits nothing, or an older value, misleads.
+// `checkBounds` reproduces across kinds. React Aria lets an incomplete field through as empty; this
+// input reports it itself, since a field that shows half a date while it submits nothing, or an older
+// value, misleads. An empty required field is the hidden input's own `valueMissing`, which a
+// `Field.Error` words as it words any other required field; see `date-input-field.ts`.
 
 import type { LocalizedStringDictionary, LocalizedStringFormatter } from "@internationalized/string";
 
@@ -84,6 +85,9 @@ export function entryError(
   }
 }
 
+/** An error the input words itself, as the hidden input's custom validity. */
+type DateInputCustomError = Exclude<DateInputValidationError, "valueMissing">;
+
 /**
  * The message for an error, in the field's locale, with the bound written as React Aria writes it.
  *
@@ -94,14 +98,12 @@ export function entryError(
  * @returns The message, such as "Value must be 10/31/2026 or earlier."
  */
 export function errorMessage(
-  error: DateInputValidationError,
+  error: DateInputCustomError,
   strings: DateFieldStrings,
   format: FieldFormat,
   bounds: Bounds
 ): string {
   switch (error) {
-    case "valueMissing":
-      return strings.format("valueMissing");
     case "incomplete":
       return strings.format("incomplete");
     case "unavailable":

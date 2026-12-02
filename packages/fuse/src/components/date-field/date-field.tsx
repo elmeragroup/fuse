@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { definedProps } from "../../internal/defined-props";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { DateInputRoot } from "./date-input";
 import type { DateInputValue } from "./date-input";
 import type { KindFromValue, KindProps, PropsMadeValue } from "./date-kind-props";
@@ -14,7 +15,7 @@ import type { KindFromValue, KindProps, PropsMadeValue } from "./date-kind-props
  *   `ZonedDateTime`. Rendered, DateField reads it from its `value` or `defaultValue`, and without
  *   either from `granularity` and `timeZone`, so `onChange` receives the kind the field emits.
  */
-export type DateFieldProps<T extends DateInputValue = Temporal.PlainDate> = {
+export type DateFieldProps<T extends DateInputValue = Temporal.PlainDate> = RequiredMessageProps & {
   /**
    * The visible label, rendered as `Field.Label`. It names the segment group, and each segment's
    * name is its unit and the label, such as "month, Moving date". Each segment is a
@@ -130,9 +131,10 @@ export type DateFieldProps<T extends DateInputValue = Temporal.PlainDate> = {
   /**
    * Whether the field needs a value. It reports an empty field missing, and a half-typed one
    * incomplete. Its messages come from Fuse's dictionary in the `LocaleProvider` locale, such as
-   * "Please fill out this field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`.
-   * `errorMessage` without `isInvalid` replaces every message the field shows while it has an
-   * error: the incomplete and out-of-range ones, and one from `Form`'s `errors`.
+   * "Fill out this field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`. To word the missing
+   * one, pass `requiredMessage`. `errorMessage` without `isInvalid` replaces every message the field
+   * shows while it has an error: the incomplete and out-of-range ones, and one from `Form`'s
+   * `errors`.
    */
   isRequired?: boolean;
   /** Whether the field shows as invalid, with `errorMessage` under the box. */
@@ -159,6 +161,7 @@ export function DateField<P = object, T extends DateInputValue = PropsMadeValue<
   label,
   description,
   errorMessage,
+  requiredMessage,
   value,
   defaultValue,
   onChange,
@@ -187,6 +190,7 @@ export function DateField<P = object, T extends DateInputValue = PropsMadeValue<
       disabled={isDisabled}
       label={label}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}
       // Without `isInvalid`, `errorMessage` shows only once the field's own validation fails.
       isErrorMessageAlwaysShown={isInvalid}>

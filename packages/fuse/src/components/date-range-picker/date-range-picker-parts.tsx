@@ -5,8 +5,8 @@
 // Field's validity to the Root), the separator and the range calendar. They read only the Root's
 // private context (`date-range-picker-context.ts`).
 
-import { useCallback, useLayoutEffect, useRef } from "react";
-import type { ReactElement } from "react";
+import { Fragment, useCallback, useLayoutEffect, useRef } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { useFieldRootContext } from "@base-ui/react/internals/field-root-context";
@@ -26,11 +26,17 @@ import { PickerDateInput } from "../date-picker/picker-input";
 import type { PickerInputPartProps, PickerOwnedCalendarProp } from "../date-picker/picker-root";
 import { DefaultCalendarChildren, NO_STATE, usePickerShellContext } from "../date-picker/picker-shell";
 import { PickerTimeInput } from "../date-picker/picker-time-input";
+import { firstFailedConstraint } from "../field/constraint-message";
 import { fieldVariants } from "../field/field-variants";
+import { fieldStrings } from "../field/intl";
 import { RangeCalendarRoot } from "../range-calendar/range-calendar";
 import type { RangeCalendarRootProps } from "../range-calendar/range-calendar";
-import { NO_MESSAGES, useRangeRootContext } from "./date-range-picker-context";
-import type { DateRangePickerRootContextValue, Endpoint } from "./date-range-picker-context";
+import { NO_MESSAGES, VALUE_MISSING, useRangeRootContext } from "./date-range-picker-context";
+import type {
+  DateRangePickerRootContextValue,
+  Endpoint,
+  EndpointMessages,
+} from "./date-range-picker-context";
 
 const styles = datePickerVariants({ range: true });
 const fieldSlots = fieldVariants();
@@ -123,7 +129,9 @@ export type DateRangePickerErrorProps = ErrorElementProps & {
   /**
    * Replaces the merged messages, once each: each end's own message, for a missing, incomplete, out
    * of bounds or unavailable end or an end before its start, and the errors a `Form` holds under
-   * `startName` and `endName`. `null`, `false` and `""` keep them. The error renders nothing while the
+   * `startName` and `endName`. A missing end shows the Root's `requiredMessage`, or Fuse's message
+   * in the `LocaleProvider` locale. An error a `Form` holds under that end's name shows in its
+   * place. `null`, `false` and `""` keep the merged messages. The error renders nothing while the
    * picker is valid, and while it renders its text describes the group and both inputs.
    */
   children?: ErrorElementProps["children"];
@@ -140,8 +148,32 @@ export function DateRangePickerError({
   ...props
 }: DateRangePickerErrorProps): ReactElement | null {
   const root = useRangeRootContext("DateRangePicker.Error");
+  const strings = useLocalizedStrings(fieldStrings);
   const own = isRenderableNode(children) ? children : null;
-  const content = own ?? (root.messages.length > 0 ? root.messages.join(" ") : null);
+  // Each end's marker resolves to its words first, so a `Form` error under the other end's name
+  // that says the same sentence shows once. Each message keeps a key that follows it, so a rich
+  // `requiredMessage`, and focus in it, stays mounted while another message shows before it.
+  const words = (messages: EndpointMessages): readonly (readonly [ReactNode, string])[] => {
+    if (messages !== VALUE_MISSING) {
+      return messages.map((message) => [message, `text:${message}`]);
+    }
+    if (isRenderableNode(root.requiredMessage)) {
+      return [[root.requiredMessage, "required-message"]];
+    }
+    const missing = strings.format("valueMissing");
+    return [[missing, `text:${missing}`]];
+  };
+  const merged = [...new Map([...words(root.messages.start), ...words(root.messages.end)])];
+  const content =
+    own ??
+    (merged.length > 0
+      ? merged.map(([message, key], index) => (
+          <Fragment key={key}>
+            {index > 0 ? " " : null}
+            {message}
+          </Fragment>
+        ))
+      : null);
   const shown = root.invalid && content !== null;
   const { registerPart } = root;
   // The Root tracks mounted parts through registration. The Error registers only while shown.
@@ -213,14 +245,25 @@ function EndpointMessagesReport({
   const name = field.name;
   const formError = name !== undefined && Object.hasOwn(errors, name) ? errors[name] : undefined;
   const formMessages = formError === undefined ? [] : Array.isArray(formError) ? formError : [formError];
-  const messages =
-    formMessages.length > 0 ? formMessages : field.state.valid === false ? field.validityData.errors : [];
-  const key = messages.join("\n");
+  const messages = formMessages.length > 0 ? formMessages : fieldMessages(field);
+  // The Root keeps its report while a new array holds the same messages.
   useLayoutEffect(() => {
-    report(endpoint, key === "" ? NO_MESSAGES : key.split("\n"));
-  }, [report, endpoint, key]);
+    report(endpoint, messages);
+  }, [report, endpoint, messages]);
   useLayoutEffect(() => () => report(endpoint, NO_MESSAGES), [report, endpoint]);
   return null;
+}
+
+/**
+ * An end's own messages while its Field is invalid. An empty required end is the hidden input's
+ * lone `valueMissing`, whose browser message is in the browser's language, so the end reports it
+ * for the Error to word, as `Field.Error` words it.
+ */
+function fieldMessages(field: ReturnType<typeof useFieldRootContext>): EndpointMessages {
+  const { state, errors } = field.validityData;
+  if (field.state.valid !== false) return NO_MESSAGES;
+  if (!state.customError && firstFailedConstraint(state) === "valueMissing") return VALUE_MISSING;
+  return errors;
 }
 
 function DateRangePickerEndpoint({

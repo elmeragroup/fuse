@@ -5,9 +5,10 @@ import type { Variables } from "@internationalized/string";
  * description and the bound and unavailable messages copy React Aria's `@react-aria/datepicker`,
  * `@react-aria/spinbutton` and `@react-stately/datepicker` strings, so a screen reader and a form
  * read the words React Aria's fields use. The segment names back up
- * `Intl.DisplayNames`, which writes the same words where the engine has it. React Aria leaves a
- * missing or incomplete value to the browser's own constraint message, so `valueMissing` and
- * `incomplete` take Chromium's English words for a required field and an incomplete date input.
+ * `Intl.DisplayNames`, which writes the same words where the engine has it. React Aria leaves an
+ * incomplete value to the browser's own constraint message, so `incomplete` takes Chromium's
+ * English words for an incomplete date input. A missing value takes the `field.*` dictionary's
+ * words, as any other required field does.
  */
 export const enUS = {
   year: "year",
@@ -24,6 +25,5 @@ export const enUS = {
   rangeUnderflow: (vars: Variables) => `Value must be ${String(vars?.minValue)} or later.`,
   rangeOverflow: (vars: Variables) => `Value must be ${String(vars?.maxValue)} or earlier.`,
   unavailableDate: "Selected date unavailable.",
-  valueMissing: "Please fill out this field.",
   incomplete: "Please enter a valid value. The field is incomplete or has an invalid date.",
 };

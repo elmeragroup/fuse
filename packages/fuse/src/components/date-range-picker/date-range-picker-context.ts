@@ -2,6 +2,7 @@
 // constants they share.
 
 import { createContext, use } from "react";
+import type { ReactNode } from "react";
 
 import type { TemporalValue } from "../../temporal/temporal-value";
 import type { CalendarViewFollow } from "../calendar/use-view-follows-value";
@@ -24,8 +25,28 @@ export type RangeHeldReason = "day-press" | "keyboard" | "outside-press" | "focu
 export type Ends = { readonly start: TemporalValue | null; readonly end: TemporalValue | null };
 /** One end of the range. */
 export type Endpoint = keyof Ends;
-/** One end's shown messages: its Field's, or the `Form` errors under its name. */
-export type EndpointMessages = readonly string[];
+/**
+ * An empty required end. `DateRangePicker.Error` words it as the Root's `requiredMessage` or the
+ * `field.*` dictionary's missing-value message.
+ */
+export const VALUE_MISSING = "valueMissing";
+
+/** One end's shown messages: its Field's or the `Form` errors under its name, or an empty required end. */
+export type EndpointMessages = readonly string[] | typeof VALUE_MISSING;
+
+/**
+ * Whether an end reports the messages it reported before.
+ *
+ * @param a - One report.
+ * @param b - The other.
+ * @returns Whether both are the marker, or both hold the same messages in order.
+ */
+export function sameMessages(a: EndpointMessages, b: EndpointMessages): boolean {
+  if (a === VALUE_MISSING || b === VALUE_MISSING) {
+    return a === b;
+  }
+  return a.length === b.length && a.every((message, index) => message === b[index]);
+}
 
 /** An end with no message. */
 export const NO_MESSAGES: EndpointMessages = [];
@@ -65,7 +86,10 @@ export type DateRangePickerRootContextValue = {
   readonly labelId: string;
   readonly descriptionId: string;
   readonly errorId: string;
-  readonly messages: readonly string[];
+  /** Each end's messages, which `DateRangePicker.Error` words and merges. */
+  readonly messages: Readonly<Record<Endpoint, EndpointMessages>>;
+  /** The Root's `requiredMessage`. */
+  readonly requiredMessage: ReactNode;
   readonly describedBy: string | undefined;
   readonly hasPresets: boolean;
   /**

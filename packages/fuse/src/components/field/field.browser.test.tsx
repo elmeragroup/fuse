@@ -10,6 +10,7 @@ import { renderInHost, surfaceHostsNamed } from "../../../test/surface-hosts";
 import { THEMED, restoreDocumentThemeAroundEach, srgb } from "../../../test/surface-paint";
 import {
   LABEL,
+  alertTexts,
   computedContrast,
   cssVarColor,
   fieldRootFrom,
@@ -42,14 +43,6 @@ import { Field } from "./index";
 
 /** The `requiredMessage` the cases below give, worded by the consumer. */
 const REQUIRED = "Skriv inn navnet ditt.";
-
-/** The text of every alert on the page, in document order. */
-function alertTexts(): (string | null)[] {
-  return page
-    .getByRole("alert")
-    .elements()
-    .map((element) => element.textContent);
-}
 
 /**
  * Starts a paused animation on the alert. Base UI keeps an exiting part mounted until its

@@ -25,11 +25,20 @@ browser's message shows, as before.
 
 To word the message for a required field left empty, pass the new `requiredMessage` prop to
 `Field.Root` or to `TextField`, `TextareaField`, `NumberField`, `PhoneNumberField`, `SearchField`,
-`AutocompleteField`, `SelectField`, `ComboboxField`, `RadioGroup` or `CheckboxGroup`. The field
-shows it when validation reports a missing required value, and on `Field.Root` also without a
-`LocaleProvider`. Other constraints keep their usual messages, the browser's without a
-`LocaleProvider`. An error from `Form`'s `errors`, a `validate` result and `errorMessage` show in
-its place. A `Field.Error` that names a validity state with `match` shows the `requiredMessage`
-over a `Form` error under the field's name. A `CheckboxGroup` shows it only for a `required`
-member. On submit it needs a `name` too, while on change or blur a member's own validation can show
-it without one. A field built from parts no longer needs a `validate` to word that message.
+`AutocompleteField`, `SelectField`, `ComboboxField`, `RadioGroup`, `CheckboxGroup`, `DateField`,
+`DatePickerField`, `DateRangePickerField` or `DateRangePicker.Root`. The field shows it when
+validation reports a missing required value, and on `Field.Root` also without a `LocaleProvider`.
+Other constraints keep their usual messages, the browser's without a `LocaleProvider`. An error
+from `Form`'s `errors`, a `validate` result and `errorMessage` show in its place. A `Field.Error`
+that names a validity state with `match` shows the `requiredMessage` over a `Form` error under the
+field's name. A `CheckboxGroup` shows it only for a `required` member. On submit it needs a `name`
+too, while on change or blur a member's own validation can show it without one. A field built from
+parts no longer needs a `validate` to word that message.
+
+An empty required `DateField`, `DatePickerField` or `DateRangePickerField`, and a `DateInput.Root`
+inside a `Field.Root`, now shows the message of any other required field. In `en-US` that is "Fill
+out this field.", where it showed "Please fill out this field."; the other locales keep their
+words. The `dateField.valueMissing` string is gone. An incomplete, out-of-range or unavailable date
+keeps its own message, and `requiredMessage` does not replace it. In a native `<form>` without
+Fuse's `Form`, an empty required date now blocks the submit with the browser's own message, where
+it showed DateField's.

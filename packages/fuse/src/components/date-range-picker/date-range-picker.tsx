@@ -42,7 +42,13 @@ import type {
   RangeCalendarRootValueChangeEventDetails,
   RangeCalendarValue,
 } from "../range-calendar/range-calendar";
-import { DateRangePickerRootContext, EMPTY_ENDS, NO_MESSAGES, rangeKey } from "./date-range-picker-context";
+import {
+  DateRangePickerRootContext,
+  EMPTY_ENDS,
+  NO_MESSAGES,
+  rangeKey,
+  sameMessages,
+} from "./date-range-picker-context";
 import type {
   DateRangePickerRootContextValue,
   Endpoint,
@@ -210,6 +216,13 @@ export type DateRangePickerRootProps<T extends DateInputValue = Temporal.PlainDa
   readOnly?: boolean;
   /** Whether an empty or incomplete end is invalid. */
   required?: boolean;
+  /**
+   * The message `DateRangePicker.Error` shows for an empty required end, in place of Fuse's, such as
+   * "Fill out this field." in `en-US`. It shows only once the end's check finds every segment
+   * empty. An incomplete, out-of-range or reversed end keeps its own message. An error `Form` holds
+   * under `startName` or `endName` shows in place of that end's required message.
+   */
+  requiredMessage?: ReactNode;
   /** Whether the picker shows as invalid whatever its value. */
   invalid?: boolean;
   /**
@@ -284,6 +297,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
   disabled: disabledProp = false,
   readOnly = false,
   required = false,
+  requiredMessage,
   invalid: invalidProp = false,
   startName,
   endName,
@@ -399,7 +413,6 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
   const { hasPresets, registerPresets } = presetPanes;
 
   const invalid = invalidProp || inputInvalid.start || inputInvalid.end;
-  const messages = useMemo(() => [...new Set([...messagesOf.start, ...messagesOf.end])], [messagesOf]);
   const hasLabel = registered.has("label");
 
   const baseId = useId();
@@ -576,7 +589,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
   const reportMessages = useCallback(
     (endpoint: Endpoint, next: EndpointMessages) => {
       setMessagesOf((current) =>
-        current[endpoint].join("\n") === next.join("\n") ? current : { ...current, [endpoint]: next }
+        sameMessages(current[endpoint], next) ? current : { ...current, [endpoint]: next }
       );
     },
     [setMessagesOf]
@@ -615,7 +628,8 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
       labelId,
       descriptionId,
       errorId,
-      messages,
+      messages: messagesOf,
+      requiredMessage,
       describedBy,
       hasPresets,
       registerPart,
@@ -642,7 +656,8 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
       labelId,
       descriptionId,
       errorId,
-      messages,
+      messagesOf,
+      requiredMessage,
       describedBy,
       hasPresets,
       registerPart,

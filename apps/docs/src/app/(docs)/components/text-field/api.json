@@ -179,7 +179,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. An error `Form` holds under the field's `name` and `errorMessage` show in its place.",
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. A `Form` error for the same field takes precedence, and `errorMessage` shows in place of every message.",
           "required": false
         },
         {

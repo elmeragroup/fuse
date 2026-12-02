@@ -278,6 +278,17 @@ export function overlayBackdropOf(popup: HTMLElement): HTMLElement {
   throw new Error("expected a backdrop before the popup");
 }
 
+/**
+ * The text of every `alert` the page shows, in document order. A suite that expects one message
+ * compares the whole list, so a second alert beside it fails.
+ */
+export function alertTexts(): (string | null)[] {
+  return page
+    .getByRole("alert")
+    .elements()
+    .map((element) => element.textContent);
+}
+
 export function textboxNamed(name: string): HTMLElement {
   return roleNamed("textbox", name);
 }

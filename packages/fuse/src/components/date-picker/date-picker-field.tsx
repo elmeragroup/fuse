@@ -7,6 +7,7 @@ import type { CalendarFirstDayOfWeek } from "../calendar/calendar-input";
 import type { DateInputValue } from "../date-field/date-input";
 import type { KindFromValue, KindProps, PropsMadeValue } from "../date-field/date-kind-props";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
 import { DatePickerFieldCalendar, DatePickerInput, DatePickerRoot } from "./date-picker";
 import { DatePickerGroup, DatePickerPopup, DatePickerTrigger, PickerPopupPane } from "./picker-shell";
@@ -18,7 +19,7 @@ import { DatePickerGroup, DatePickerPopup, DatePickerTrigger, PickerPopupPane } 
  *   `ZonedDateTime`. Rendered, the field reads it from its `value` or `defaultValue`, and without
  *   either from `granularity` and `timeZone`, so `onChange` receives the kind the picker emits.
  */
-export type DatePickerFieldProps<T extends DateInputValue = Temporal.PlainDate> = {
+export type DatePickerFieldProps<T extends DateInputValue = Temporal.PlainDate> = RequiredMessageProps & {
   /**
    * The visible label, rendered as `Field.Label`. It names the field box's `group` and the
    * segments, as DateField's label does, and the trigger and the popup, a `dialog`: "Calendar
@@ -129,7 +130,10 @@ export type DatePickerFieldProps<T extends DateInputValue = Temporal.PlainDate> 
    * and the trigger is disabled.
    */
   isReadOnly?: boolean;
-  /** Whether the picker reports an empty value as missing and a half-typed one as incomplete. */
+  /**
+   * Whether the picker reports an empty value as missing and a half-typed one as incomplete. To word
+   * the missing one, pass `requiredMessage`.
+   */
   isRequired?: boolean;
   /** Whether the picker shows as invalid, with `errorMessage` under the box. */
   isInvalid?: boolean;
@@ -158,6 +162,7 @@ export function DatePickerField<P = object, T extends DateInputValue = PropsMade
   label,
   description,
   errorMessage,
+  requiredMessage,
   onChange,
   presetGroup,
   triggerPlacement = "end",
@@ -186,6 +191,7 @@ export function DatePickerField<P = object, T extends DateInputValue = PropsMade
       disabled={isDisabled}
       label={label}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}
       // Without `isInvalid`, `errorMessage` shows only once the field's own validation fails.
       isErrorMessageAlwaysShown={isInvalid}>

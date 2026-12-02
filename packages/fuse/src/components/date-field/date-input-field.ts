@@ -3,10 +3,17 @@
 // A date input as a Base UI Field control. Base UI's slot controls (OTPField, Select) work this way:
 // the first editable segment registers as the control a Form focuses, its `getValue` is the ISO
 // text, and a visually hidden text input carries the name, the value and the validity. The input
-// installs its own message on that input with `setCustomValidity`, which Base UI's validation reads
-// as the native error on blur, on submit and after a change, so it shows in `Field.Error` and blocks
-// a submit. Outside any Field, Base UI's default context is a shared object of no-ops whose ref no
-// input may take, so the hook leaves it alone and keeps the shown error itself.
+// installs its own message for an incomplete, out-of-range or unavailable value on that input with
+// `setCustomValidity`, which Base UI's validation reads as the native error on blur, on submit and
+// after a change, so it shows in `Field.Error` and blocks a submit. An empty required input installs
+// none: the hidden input is `required`, so the browser reports `valueMissing`, which `Field.Error`
+// words as it words any other required field, in the locale or as the Field's `requiredMessage`.
+// Base UI counts a lone `valueMissing` only once a change or an explicit check marks the Field for
+// it, so an edited blur runs the Field's registered `validate` action, the check behind
+// `actionsRef.validate`, even when the edit left the value empty. That check leaves the Field's
+// `dirty` state to the committed value, and works when the host controls `dirty`. Outside any
+// Field, Base UI's default context is a shared object of no-ops whose ref no input may take, so the
+// hook leaves it alone and keeps the shown error itself.
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -33,7 +40,10 @@ export type DateInputFieldOptions = {
   readonly iso: string;
   /** The input's current error. */
   readonly error: DateInputValidationError | null;
-  /** The message for the current error, `""` when valid. */
+  /**
+   * The custom validity text the hidden input carries: the message for an incomplete, out-of-range
+   * or unavailable value, or `""` when valid or when a required value is missing.
+   */
   readonly message: string;
   /** The first editable segment, read when a Form or the hidden input focuses it. */
   readonly firstSegment: RefObject<HTMLElement | null>;
@@ -83,7 +93,7 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   const { iso, error, message, firstSegment } = options;
   const field = useFieldRootContext();
   const labelable = useLabelableContext();
-  const { clearErrors } = useFormContext();
+  const { clearErrors, formRef } = useFormContext();
   const inField = field.setValidityData !== NOOP;
   const disabled = options.disabled || field.disabled === true;
   const name = field.name ?? options.name;
@@ -132,7 +142,18 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
       return;
     }
     setDirty(iso !== initialValue);
-    validation.change(iso);
+    // A host that controls `dirty` keeps `setDirty` from marking the Field, so a clear that leaves a
+    // required value missing runs the registered check an edited blur runs, when changes validate.
+    // That check is the change's only validation. A disabled input registers none.
+    const missingCheck =
+      field.shouldValidateOnChange() && hiddenInput.current?.validity.valueMissing === true
+        ? formRef.current.fields.get(hiddenInputId)?.validate
+        : undefined;
+    if (missingCheck === undefined) {
+      validation.change(iso);
+    } else {
+      missingCheck();
+    }
     setShownError((shown) => (shown === null ? null : error));
   });
   // A reset counts only in the commit that renders it.
@@ -143,20 +164,31 @@ export function useDateInputField(options: DateInputFieldOptions, fallbackId: st
   // Blur commits validation once the blur's own commit has rendered and installed its message.
   const [validationRequest, setValidationRequest] = useState(0);
   const handledRequest = useRef(0);
+  // Whether the pending request comes from an edited blur, which also checks a missing value.
+  const checkMissing = useRef(false);
   useLayoutEffect(() => {
     if (handledRequest.current === validationRequest) {
       return;
     }
     handledRequest.current = validationRequest;
     setShownError(error);
-    void validation.commit(iso);
-  }, [validationRequest, error, iso, validation]);
+    // The registered action validates the value this render registered, which is `iso`. A disabled
+    // input registers none.
+    const check = checkMissing.current ? formRef.current.fields.get(hiddenInputId)?.validate : undefined;
+    checkMissing.current = false;
+    if (check === undefined) {
+      void validation.commit(iso);
+    } else {
+      check();
+    }
+  }, [validationRequest, error, iso, validation, formRef, hiddenInputId]);
 
   const blurred = useCallback(
     (edited: boolean) => {
       setFocused(false);
       setTouched(true);
       if (edited) {
+        checkMissing.current = true;
         setValidationRequest((request) => request + 1);
       }
     },

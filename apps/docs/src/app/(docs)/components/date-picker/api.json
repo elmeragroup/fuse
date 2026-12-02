@@ -1097,7 +1097,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the picker reports an empty value as missing and a half-typed one as incomplete.",
+          "description": "Whether the picker reports an empty value as missing and a half-typed one as incomplete. To word the missing one, pass `requiredMessage`.",
           "required": false
         },
         {
@@ -1183,6 +1183,15 @@
           "shortType": null,
           "defaultValue": null,
           "description": "The preset pane beside the calendar, normally `DatePicker.Presets`. A falsy node, such as `false` from a `&&` guard, `null` or `\"\"`, keeps the calendar alone.",
+          "required": false
+        },
+        {
+          "name": "requiredMessage",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The message for a required value left empty. The field shows it in place of its own message when validation reports a missing required value. Other constraints keep their usual messages. A `Form` error for the same field takes precedence, and `errorMessage` shows in place of every message.",
           "required": false
         },
         {

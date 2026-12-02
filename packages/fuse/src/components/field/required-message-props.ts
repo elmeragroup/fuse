@@ -9,8 +9,8 @@ export type RequiredMessageProps = {
   /**
    * The message for a required value left empty. The field shows it in place of its own message
    * when validation reports a missing required value. Other constraints keep their usual
-   * messages. An error `Form` holds under the field's `name` and `errorMessage` show
-   * in its place.
+   * messages. A `Form` error for the same field takes precedence, and `errorMessage` shows in
+   * place of every message.
    */
   requiredMessage?: ReactNode;
 };

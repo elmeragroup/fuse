@@ -174,7 +174,10 @@ export type DateInputRootProps<T extends DateInputValue = Temporal.PlainDate> = 
   disabled?: boolean;
   /** Whether the value cannot change. The segments stay focusable. */
   readOnly?: boolean;
-  /** Whether an empty or incomplete input is invalid, with "Please fill out this field." */
+  /**
+   * Whether an empty input is invalid. A `Field.Error` with no children words it as any required
+   * field, such as "Fill out this field.", or shows the `requiredMessage` of its `Field.Root`.
+   */
   required?: boolean;
   /** Whether the input shows as invalid whatever its value. */
   invalid?: boolean;
