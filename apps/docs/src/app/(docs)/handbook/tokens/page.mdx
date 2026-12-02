@@ -7,14 +7,14 @@ export const metadata = pageMetadata("/handbook/tokens");
 <DocsPage href="/handbook/tokens">
 
 A token is a CSS custom property with a semantic name. Components are written against tokens and never
-against literal colours, so the same component markup paints correctly under all twenty-four themes.
+against literal colors, so the same component markup paints correctly under all twenty-four themes.
 The swatches below show live values for whichever theme the header picker is on.
 
-Most role tokens are colours. The rest hold a length, such as `--radius` or the paragraph line height
+Most role tokens are colors. The rest hold a length, such as `--radius` or the paragraph line height
 `--paragraph-leading-base`, or a font weight, such as `--selection-title-weight` or
 `--heading-1-weight`, and the [theming page](/handbook/theming) says what each identity sets them to.
 
-<h2 id="colour-tokens">Colour tokens</h2>
+<h2 id="color-tokens">Color tokens</h2>
 
 This list is generated from the library's own `@theme` block — the map that decides which token a
 utility such as `bg-primary` actually reads — so it cannot fall out of step with the stylesheet.
@@ -38,7 +38,7 @@ rather than typed out by hand.
 <h2 id="density">Density</h2>
 
 Density has two settings, `dense` and `comfortable`, resolved once on the document root. It is not a
-theme axis: the theme cascade decides colour, the root decides sizing, and no scope nests a second
+theme axis: the theme cascade decides color, the root decides sizing, and no scope nests a second
 density. Both settings are stamped explicitly, including `dense`.
 
 Every part declares a density role, which names the metrics it reads. A **control** is an interactive

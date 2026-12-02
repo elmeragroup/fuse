@@ -264,7 +264,7 @@ function ThemePanel({ currentTile }: { currentTile: RefObject<HTMLButtonElement 
       <PanelRow label="Brand">{(id) => <BrandTiles labelledBy={id} currentTile={currentTile} />}</PanelRow>
       <PanelRow label="Segment">{(id) => <SegmentToggle labelledBy={id} />}</PanelRow>
       <PanelRow label="Identity">{(id) => <IdentityToggle labelledBy={id} />}</PanelRow>
-      <PanelRow label="Colour scheme">{(id) => <SchemeToggle labelledBy={id} />}</PanelRow>
+      <PanelRow label="Color scheme">{(id) => <SchemeToggle labelledBy={id} />}</PanelRow>
     </div>
   );
 }

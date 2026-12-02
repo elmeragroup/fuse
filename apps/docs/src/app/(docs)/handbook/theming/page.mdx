@@ -10,7 +10,7 @@ export const metadata = pageMetadata("/handbook/theming");
 A theme is exactly three coordinates, and nothing else:
 
 - **Identity** — `neutral` or `branded`. Neutral is the grayscale system look, with the brand only in
-  accents and logos; branded is the brand's full look and feel: its colours, surfaces, type and
+  accents and logos; branded is the brand's full look and feel: its colors, surfaces, type and
   corners. Identity says nothing about density, so a branded customer dashboard can be dense and a
   neutral page comfortable.
 - **Brand** — one of seven four-character codes. See
@@ -26,12 +26,12 @@ combinations unrepresentable in typed code — they are a compile error, not a r
 Themes are pure CSS. Three data attributes on one element — `data-theme-identity`, `data-theme-brand`,
 `data-theme-segment` — and the stylesheet's layers resolve the token values beneath them: shared
 defaults, then brand pointers, then the neutral reset or the branded brand palette, then the one segment
-delta that genuinely differs, and last the identity's corner set, which no colour scheme restates.
+delta that genuinely differs, and last the identity's corner set, which no color scheme restates.
 
 Dark rules restate only the roles a dark palette changes. The corners, the outline button's border, the
 card edge and shadow, the selection row edges, the pressed toggle, the paragraph leading and the heading
 scale keep their light values, so an override of one on the element that carries the theme attributes
-holds in both colour schemes.
+holds in both color schemes.
 
 Because it is attributes plus cascade, brand is correct at first paint with JavaScript disabled, and
 re-theming a subtree costs one wrapper element rather than a second stylesheet.
@@ -39,45 +39,45 @@ re-theming a subtree costs one wrapper element rather than a second stylesheet.
 <h3 id="brand-neutral-ramp">Brand neutral ramp</h3>
 
 Each brand rule also declares the brand neutral ramp, `--brand-neutral-50` to `--brand-neutral-950`, 50
-the lightest: a grey at the hue of the brand's `--feature` colour, with chroma 0.01. Fjordkraft's
-company segment takes the teal of its own feature colour. The ramp holds the same values in light and
+the lightest: a gray at the hue of the brand's `--feature` color, with chroma 0.01. Fjordkraft's
+company segment takes the teal of its own feature color. The ramp holds the same values in light and
 dark and in both identities, because it holds raw tones, not roles. Every ramp shares one lightness per
 step, so a step lines up roughly across brands. Equal lightness is not equal contrast, because luminance
 also depends on hue and chroma, so measure the real text and surface pair you use, as Fuse's contrast
-gates do. `:root` declares an untinted grey at the same lightness, and utilities such as
+gates do. `:root` declares an untinted gray at the same lightness, and utilities such as
 `bg-brand-neutral-100` read it.
 
 Branded light themes point their neutral roles at the ramp, so fills and lines share the page's tint:
 `--sidebar` and `--right-panel` at step 50, `--muted` and `--accent` at 100, `--input`,
 `--sidebar-accent` and `--sidebar-border` at 200, and the `--border` hairline at 300. A role declares
 the alias, such as `var(--brand-neutral-100)`, so overriding a step on the element that carries the
-theme attributes moves every role that points at it. Neutral themes keep their untinted system greys,
+theme attributes moves every role that points at it. Neutral themes keep their untinted system grays,
 and branded dark themes keep the neutrals they mix from each brand's dark card.
 
 <h3 id="brand-palettes">Brand palettes</h3>
 
 Each brand rule also declares two brand palettes on the same recipe, `--brand-1-50` to `--brand-1-950`
-and `--brand-2-50` to `--brand-2-950`. A palette is built from a seed colour, a curated brand tone, and
+and `--brand-2-50` to `--brand-2-950`. A palette is built from a seed color, a curated brand tone, and
 passes through it: the step whose lightness is nearest the seed's holds the seed itself, unchanged.
 Every other step sits on the ramp's shared lightness at the seed's hue and chroma, with the chroma
-lowered only where sRGB cannot hold it at that lightness. Palette 1 is the brand colour, the brand's
-`--feature` tone, so Fjordkraft's company segment is teal. Palette 2 is a second brand colour where the
-brand curates one: Telinet's green and Gudbrandsdal Energi's orange. Every other brand has one colour,
+lowered only where sRGB cannot hold it at that lightness. Palette 1 is the brand color, the brand's
+`--feature` tone, so Fjordkraft's company segment is teal. Palette 2 is a second brand color where the
+brand curates one: Telinet's green and Gudbrandsdal Energi's orange. Every other brand has one color,
 so its `--brand-2-*` steps point at `--brand-1-*` step for step, and a role that points at palette 2
-shows the brand colour. Like the neutral ramp, the palettes hold one value per brand and segment in
-both schemes and identities, `:root` declares untinted greys, and utilities such as `bg-brand-1-800`
+shows the brand color. Like the neutral ramp, the palettes hold one value per brand and segment in
+both schemes and identities, `:root` declares untinted grays, and utilities such as `bg-brand-1-800`
 read them.
 
-A role points at a palette and a step, not at a colour. Telinet's `--feature-foreground` is
+A role points at a palette and a step, not at a color. Telinet's `--feature-foreground` is
 `var(--brand-2-400)`, the step that holds its green. The brand's other tones, such as `--primary` and
-the soft forms, stay curated colours, because they are hand-tuned. A product that needs a tone the
-roles do not name takes a step instead of computing one. A selected sidebar row in the brand colour,
+the soft forms, stay curated colors, because they are hand-tuned. A product that needs a tone the
+roles do not name takes a step instead of computing one. A selected sidebar row in the brand color,
 for example, takes a mid step and a light step rather than mixing `--primary` toward black:
 
 {/* prettier-ignore */}
 ```css
 /* After the Fuse stylesheet, on the element that carries the theme attributes.
-   A step of the brand colour, not a mix computed from --primary. The palettes
+   A step of the brand color, not a mix computed from --primary. The palettes
    hold the same steps in light and dark, so one rule serves both schemes. Its
    four qualifiers match the weight of the most specific branded dark rule, and
    coming later in the cascade, it wins in every branded theme and scheme. */
@@ -122,18 +122,18 @@ button group are unchanged, and neutral themes and comfortable density, whose la
 of 0px, so it does not inherit the branded one.
 
 The outline button's border is part of the theme too. It reads `--button-outline` at
-`--button-outline-width`. Branded themes draw a 2px ring in the text colour, so `--button-outline` is
+`--button-outline-width`. Branded themes draw a 2px ring in the text color, so `--button-outline` is
 `var(--foreground)`, and the button casts no shadow. The neutral identity keeps a 1px `var(--border)`
 hairline with a small shadow, which only a 1px border casts.
 
 A `Card` and a `card` Accordion item draw their 1px edge in `--card-border`. Neutral themes draw it in
-`var(--border)`. Branded themes draw no edge: `--card-border` is a zero-alpha colour. A `Card` casts a
+`var(--border)`. Branded themes draw no edge: `--card-border` is a zero-alpha color. A `Card` casts a
 small shadow in `--card-shadow`, black at 5% in neutral themes and zero alpha in branded ones, so a
 branded white card stands on the page tint by its fill alone. The border keeps its width and the
 shadow its geometry, so the cards' inner corners and layout stay as they are. Without an edge or
-shadow, a card on a `card`-coloured surface, such as a nested `Card`, has no outline. A `CheckboxCard`
+shadow, a card on a `card`-colored surface, such as a nested `Card`, has no outline. A `CheckboxCard`
 is a control and the TextField `card` box is a field, so both keep their `var(--border)` edge and small
-shadow. To change the card edge or shadow colour, override `--card-border` or `--card-shadow` on the
+shadow. To change the card edge or shadow color, override `--card-border` or `--card-shadow` on the
 element that carries the theme attributes, which is `<html>` or a `ThemeScope`, where the theme rules
 resolve them, or on any element around the cards. On a plain wrapper a `--border` override does not
 reach cards.
@@ -146,11 +146,11 @@ A `RadioItem` or `CheckboxItem` row draws its 1px edge in `--selection-border`, 
 it in `--selection-checked-border`. The line between the stacked rows of a vertical group is
 `--selection-divider`, and above and below a checked row `--selection-checked-divider`. Neutral themes
 draw the edge and the divider in `var(--border)` and box the checked row in `var(--primary)`. Branded
-themes draw no outer edge: `--selection-border` is a zero-alpha colour and
+themes draw no outer edge: `--selection-border` is a zero-alpha color and
 `--selection-checked-border` is `var(--selection-border)`, so the control alone shows the selection, as
-the customer-facing radio card does. Stacked rows keep a grey separator: both dividers are
+the customer-facing radio card does. Stacked rows keep a gray separator: both dividers are
 `var(--border)`, checked or not. The border keeps its width, so rows join and inset as they do in
-neutral themes. Without an outer edge, a row on a `card`-coloured surface, such as inside a white
+neutral themes. Without an outer edge, a row on a `card`-colored surface, such as inside a white
 `Card`, has no outline, and the checked row's `bg-muted` tint barely shows on the row's card fill. The
 edge and the dividers are theme roles of their own, so changing them leaves `--border`, and the tables
 and `CheckboxCard` it draws, as they are. To change the row edge or the dividers, override the
@@ -162,10 +162,10 @@ A disabled `RadioItem` or `CheckboxItem` row, whether the row or its group is di
 `--selection-disabled-background` under a 45° hatch striped in `--selection-disabled-hatch`. Neutral
 themes fill it with `var(--muted)` and stripe it in black at 2% alpha, which shows in light schemes.
 Branded themes keep the card fill of an enabled row, `var(--card)`, and make the stripe a zero-alpha
-colour, so a disabled row is not a grey panel among white rows; instead its title and other label row
-text grey to `--selection-disabled-foreground`, `var(--muted-foreground)`. Neutral themes set that
-role to `var(--foreground)`, so their titles keep their colour. A description keeps its own muted text,
-a SubSection keeps its colours, and the control dims to 50% in every theme. The role is not text-grade,
+color, so a disabled row is not a gray panel among white rows; instead its title and other label row
+text gray to `--selection-disabled-foreground`, `var(--muted-foreground)`. Neutral themes set that
+role to `var(--foreground)`, so their titles keep their color. A description keeps its own muted text,
+a SubSection keeps its colors, and the control dims to 50% in every theme. The role is not text-grade,
 so it has no contrast floor: WCAG exempts an inactive control. The disabled fill replaces a checked
 row's `bg-muted` tint and a background class on the row; the checked edge stays. Neutral themes
 resolve the fill's `var(--muted)` on the element that carries the theme attributes, so override
@@ -688,7 +688,7 @@ tokens the components you use read.
 }
 
 :root {
-  /* The role tokens the components you use read: whole colours, not channel triplets. */
+  /* The role tokens the components you use read: whole colors, not channel triplets. */
   --primary: var(--your-brand);
   --primary-foreground: #fff;
   --radius: 0.5rem;
@@ -697,7 +697,7 @@ tokens the components you use read.
 ```
 
 Each component page lists those tokens under "Tokens consumed"; map that list, and add the next
-component's when you adopt it. Role tokens are whole colours in any notation, never channel triplets.
+component's when you adopt it. Role tokens are whole colors in any notation, never channel triplets.
 Three things in `fuse/css` reach your own utilities as well, and the package README lists them in
 full: the `neutral-*` palette is remapped onto `--neutral-*`, which only `themes.css` defines; the
 `rounded-*` rungs become `--radius-step` multiples from `--radius`, with a 0px step fallback so your
@@ -708,12 +708,12 @@ variants are redeclared at one-class specificity.
 
 `data-theme="dark"` activates dark palettes on both the document and nested theme scopes. Neutral
 themes use neutral colors; branded themes use their brand palettes. The
-[theme matrix](/handbook/theme-matrix) has light, dark, and system controls for comparing them. Colour
+[theme matrix](/handbook/theme-matrix) has light, dark, and system controls for comparing them. Color
 scheme does not change theme slugs, density or brand primitives.
 
 This site is a worked example of the split. Its own document theme is fixed at `neutral-elma-private`
 and the chrome you are reading consumes that theme's light and dark tokens. The header's theme settings
-menu writes docs-local preview state from its labelled radio groups (Appearance, Identity, Brand,
+menu writes docs-local preview state from its labeled radio groups (Appearance, Identity, Brand,
 Segment). Identity, Brand and Segment feed demo stages and theme scopes only, so every demo can be
 viewed in all twenty-four permutations while the page keeps its Elmera identity. Appearance changes the
 whole document through the library's color-scheme API, offers light, dark and system, and remembers

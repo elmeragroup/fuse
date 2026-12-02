@@ -115,8 +115,8 @@ const TWINS = new Map<string, StudioTwin>(
           holds: "which roles keep their light value in dark",
         },
         {
-          label: "Colour tokens",
-          href: "/handbook/tokens#colour-tokens",
+          label: "Color tokens",
+          href: "/handbook/tokens#color-tokens",
           holds: "what each color token is for",
         },
       ],

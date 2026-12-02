@@ -222,7 +222,7 @@ function tokenSections(component: DocsComponent): CatalogSection[] {
     catalogSection(TOKENS_SECTION_ID, 2, [
       "## Tokens consumed",
       "",
-      ...component.tokens.map((token) => `- \`${token.name}\`${token.isColor ? " (colour)" : ""}`),
+      ...component.tokens.map((token) => `- \`${token.name}\`${token.isColor ? " (color)" : ""}`),
     ]),
   ];
 }
