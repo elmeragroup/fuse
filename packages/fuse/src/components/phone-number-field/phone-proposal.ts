@@ -4,6 +4,7 @@ import {
   carryValue,
   catalogReplaced,
   hasOwnPrefix,
+  keptAsEntered,
   offeredCountry,
   readAsNumber,
   readInternationalIn,
@@ -286,9 +287,12 @@ function keepsNumber(proposal: Snapshot, carried: Snapshot): boolean {
  * A catalog replacement may read the proposal again. `kept` is the proposal carried without a
  * controlled value. This function returns it when `value` is `undefined`. For a
  * controlled value, it returns that snapshot when the digits and number stay the same and either
- * the output format changes or the output stays the same. Otherwise it carries the proposal with
- * `value`, as {@link carryValue} does from `kept`. The returned snapshot uses the new
- * configuration's output format.
+ * the output stays the same or the output format changes. A new output format does not keep a
+ * national draft kept as entered under a replaced catalog (see {@link keptAsEntered}): `value`
+ * decides it, as it does when the props carry the shown number. Otherwise it carries the proposal
+ * with `value`, as {@link carryValue} does from `kept`. The returned snapshot uses the new
+ * configuration's output format. An echo that arrives after two format changes compares with the
+ * proposal as the current format shows it, so it can lose a `+` (#1320).
  *
  * @param from - The configuration the proposal was read in.
  * @param to - The new props' configuration.
@@ -305,7 +309,8 @@ function carryAdopted(
   value: string | undefined
 ): Snapshot {
   const keepsOutput =
-    from.outputFormat !== to.outputFormat || kept.values.outputValue === proposal.values.outputValue;
+    kept.values.outputValue === proposal.values.outputValue ||
+    (from.outputFormat !== to.outputFormat && !keptAsEntered(from, to, proposal, kept));
   return value === undefined || (keepsNumber(proposal, kept) && keepsOutput)
     ? kept
     : carryValue(from, to, proposal, kept, value);

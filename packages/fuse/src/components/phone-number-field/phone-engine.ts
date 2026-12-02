@@ -139,6 +139,13 @@ type ParsedPhoneInput = {
   readonly phoneNumber: PhoneNumber | undefined;
   /** What `AsYouType#input` returned: the entry formatted as far as its digits allow. */
   readonly formatted: string;
+  /**
+   * Whether the parser read the entry as international, as `AsYouType#isInternational` reports. An
+   * entry that starts with `+` counts. So do entries with no `+`: one dialed with the default
+   * country's exit code, such as `011 52…` from the US, even before a calling code follows, and
+   * one that starts with the calling code itself, such as `46701234567` from Sweden.
+   */
+  readonly international: boolean;
 };
 
 /** An input and the default country to parse it in, as {@link PhoneParser.parse} takes them. */
@@ -149,11 +156,11 @@ export type ParseRead = {
   readonly country: CountryCode | undefined;
 };
 
-/** One libphonenumber parse. Callers read both results from it rather than parse twice. */
+/** One libphonenumber parse. Callers read every result from it rather than parse twice. */
 function parsePhoneInput({ input, country }: ParseRead, metadata: MetadataJson): ParsedPhoneInput {
   const asYouType = new AsYouType(country, metadata);
   const formatted = asYouType.input(input);
-  return { phoneNumber: asYouType.getNumber(), formatted };
+  return { phoneNumber: asYouType.getNumber(), formatted, international: asYouType.isInternational() };
 }
 
 /**
