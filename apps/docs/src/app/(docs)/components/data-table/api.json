@@ -1232,7 +1232,7 @@
       "forwardedFrom": [
         "typescript"
       ],
-      "forwardedCount": 19,
+      "forwardedCount": 3,
       "props": [
         {
           "name": "className",
@@ -1241,6 +1241,197 @@
           "shortType": null,
           "defaultValue": null,
           "description": "Extra classes, merged last through `cn`.",
+          "required": false
+        },
+        {
+          "name": "compactDisplay",
+          "origin": "declared",
+          "type": "\"long\" | \"short\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Whether a compact number writes its magnitude as a short or a long word, such as \"1,2 mill.\" or \"1,2 millioner\" in `nb-NO`. A `DataTable.Currency` cell takes the long word only where the locale's pattern has one, such as with `currencyDisplay: \"name\"`. Applies only with `notation: \"compact\"`. Defaults to `\"short\"`.",
+          "required": false,
+          "values": [
+            "long",
+            "short"
+          ]
+        },
+        {
+          "name": "currencyDisplay",
+          "origin": "declared",
+          "type": "keyof NumberFormatOptionsCurrencyDisplayRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How a `DataTable.Currency` cell names the currency, such as `\"code\"` for \"5,00 NOK\" and `\"name\"` for \"5,00 norske kroner\" in `nb-NO`. A `DataTable.Number` cell ignores it. Defaults to `\"symbol\"`.",
+          "required": false,
+          "values": [
+            "code",
+            "name",
+            "narrowSymbol",
+            "symbol"
+          ]
+        },
+        {
+          "name": "currencySign",
+          "origin": "declared",
+          "type": "\"accounting\" | \"standard\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How a `DataTable.Currency` cell writes a negative amount. `\"accounting\"` takes the locale's accounting pattern, such as \"($5.00)\" in `en-US`. Whether a negative amount gets parentheses depends on the pattern the locale picks for it: some locales keep the minus sign, and an `en-US` compact cell writes -5 as \"($5)\" but -5,000 as \"-$5K\". A `DataTable.Number` cell ignores it. Defaults to `\"standard\"`, a minus sign.",
+          "required": false,
+          "values": [
+            "accounting",
+            "standard"
+          ]
+        },
+        {
+          "name": "maximumFractionDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The most digits after the decimal separator. `Intl` rounds the rest away. In standard notation without other digit options, defaults to `3` in a `DataTable.Number` cell and to the currency's minor-unit digits in a `DataTable.Currency` cell.",
+          "required": false
+        },
+        {
+          "name": "maximumSignificantDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The most significant digits, such as \"123,000\" for 123,456 with `3` in `en-US`. Setting a significant-digit option makes the cell round by significant digits instead of fraction digits, unless `roundingPriority` weighs the two.",
+          "required": false
+        },
+        {
+          "name": "minimumFractionDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest digits after the decimal separator. In standard notation without other digit options, defaults to `0` in a `DataTable.Number` cell and to the currency's minor-unit digits in a `DataTable.Currency` cell, such as `2` for `\"NOK\"`. A value above the default maximum raises the maximum to match. `notation` gives the defaults of the other notations.",
+          "required": false
+        },
+        {
+          "name": "minimumIntegerDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest digits before the decimal separator, padded with leading zeros. Defaults to `1`.",
+          "required": false
+        },
+        {
+          "name": "minimumSignificantDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest significant digits, padded with trailing zeros, such as \"1.50\" for 1.5 with `3`. Setting a significant-digit option makes the cell round by significant digits instead of fraction digits, unless `roundingPriority` weighs the two.",
+          "required": false
+        },
+        {
+          "name": "notation",
+          "origin": "declared",
+          "type": "\"compact\" | \"engineering\" | \"scientific\" | \"standard\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How the cell writes the number. `\"compact\"` writes a magnitude word, such as \"123k\" for 123,456 and \"1,2 mill.\" for 1,234,567 in `nb-NO`. Without digit options it keeps every integer digit of the compact number and rounds a smaller one to 2 significant digits, in both cells. `\"scientific\"` and `\"engineering\"` write an exponent, such as \"1.235E5\", with 0 to 3 fraction digits by default in both cells. Defaults to `\"standard\"`.",
+          "required": false,
+          "values": [
+            "compact",
+            "engineering",
+            "scientific",
+            "standard"
+          ]
+        },
+        {
+          "name": "numberingSystem",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The digits the cell writes, such as `\"arab\"` for \"١٢٬٣٤٥٫٦\" from 12,345.6 in `en-US`. Defaults to the locale's digits, `\"latn\"` in every supported locale.",
+          "required": false
+        },
+        {
+          "name": "roundingIncrement",
+          "origin": "declared",
+          "type": "1 | 2 | 5 | 10 | 20 | 25 | 50 | 100 | 200 | 250 | 500 | 1000 | 2000 | 2500 | 5000 | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The step the last shown digit rounds to, such as `5` for \"$1.25\" from 1.23 in a USD `DataTable.Currency` cell, or for \"¥125\" from 123 in a JPY one. A step above `1` needs rounding by fraction digits alone, with equal minimum and maximum fraction digits, set or defaulted. Significant digits, compact notation without digit options, or a `roundingPriority` other than `\"auto\"` make the cell throw. Defaults to `1`.",
+          "required": false
+        },
+        {
+          "name": "roundingMode",
+          "origin": "declared",
+          "type": "\"ceil\" | \"expand\" | \"floor\" | \"halfCeil\" | \"halfEven\" | \"halfExpand\" | \"halfFloor\" | \"halfTrunc\" | \"trunc\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How the cell rounds the digits it drops. With `maximumFractionDigits: 0`, `\"floor\"` writes 1.7 as \"1\" and `\"halfEven\"` writes 2.5 as \"2\". Defaults to `\"halfExpand\"`, which rounds a half away from zero.",
+          "required": false,
+          "values": [
+            "ceil",
+            "expand",
+            "floor",
+            "halfCeil",
+            "halfEven",
+            "halfExpand",
+            "halfFloor",
+            "halfTrunc",
+            "trunc"
+          ]
+        },
+        {
+          "name": "roundingPriority",
+          "origin": "declared",
+          "type": "\"auto\" | \"lessPrecision\" | \"morePrecision\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Which rounding wins when the cell has both fraction and significant digits, set or defaulted. `\"morePrecision\"` takes the finer rounding step and `\"lessPrecision\"` the coarser one: with two fraction and two significant digits, 1.2345 renders as \"1.23\" or as \"1.2\". Defaults to `\"auto\"`, where significant digits a cell sets win. In compact notation without digit options, `\"auto\"` takes the finer step, as `\"morePrecision\"` does.",
+          "required": false,
+          "values": [
+            "auto",
+            "lessPrecision",
+            "morePrecision"
+          ]
+        },
+        {
+          "name": "signDisplay",
+          "origin": "declared",
+          "type": "keyof NumberFormatOptionsSignDisplayRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "When the cell writes a sign, judged on the rounded number. `\"exceptZero\"` writes `+` before a positive number and no sign on zero, which suits a change column. `\"negative\"` signs negative numbers but not negative zero. Defaults to `\"auto\"`, which signs negative numbers, negative zero included. The sign follows the locale's pattern; `currencySign` tells where an accounting `DataTable.Currency` cell writes parentheses instead.",
+          "required": false,
+          "values": [
+            "always",
+            "auto",
+            "exceptZero",
+            "negative",
+            "never"
+          ]
+        },
+        {
+          "name": "trailingZeroDisplay",
+          "origin": "declared",
+          "type": "\"auto\" | \"stripIfInteger\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Whether a number whose shown value rounds to a whole number drops its fraction zeros. The shown value comes before any compact suffix or exponent, so \"1.20K\" keeps its zeros. `\"stripIfInteger\"` writes 5 and 4.999 as \"$5\" in a USD `DataTable.Currency` cell in `en-US`, and 5.5 still as \"$5.50\". Defaults to `\"auto\"`.",
+          "required": false,
+          "values": [
+            "auto",
+            "stripIfInteger"
+          ]
+        },
+        {
+          "name": "useGrouping",
+          "origin": "declared",
+          "type": "\"false\" | \"true\" | boolean | keyof NumberFormatOptionsUseGroupingRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The digit grouping rule. `\"always\"` or `true` writes a separator wherever one fits, `\"min2\"` groups from five integer digits, such as \"1234\" and \"12,345\" in `en-US`, and `false` writes no separators. Defaults to `\"auto\"`, the locale's rule, and to `\"min2\"` with `notation: \"compact\"`. The strings `\"true\"` and `\"false\"` also select the default.",
           "required": false
         },
         {
@@ -1258,10 +1449,8 @@
       "name": "DataTable.Date",
       "rsc": "client",
       "sourcePath": "packages/fuse/src/components/data-table/data-table-cells.tsx",
-      "forwardedFrom": [
-        "typescript"
-      ],
-      "forwardedCount": 1,
+      "forwardedFrom": [],
+      "forwardedCount": 0,
       "props": [
         {
           "name": "className",
@@ -1271,6 +1460,21 @@
           "defaultValue": null,
           "description": "Extra classes, merged last through `cn`.",
           "required": false
+        },
+        {
+          "name": "dateStyle",
+          "origin": "declared",
+          "type": "\"full\" | \"long\" | \"medium\" | \"short\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"medium\"",
+          "description": "How much of the date the cell writes, from `\"short\"` for \"04.03.2026\" to `\"full\"` for \"onsdag 4. mars 2026\" in `nb-NO`.",
+          "required": false,
+          "values": [
+            "full",
+            "long",
+            "medium",
+            "short"
+          ]
         },
         {
           "name": "timeZone",
@@ -1296,10 +1500,8 @@
       "name": "DataTable.DateTime",
       "rsc": "client",
       "sourcePath": "packages/fuse/src/components/data-table/data-table-cells.tsx",
-      "forwardedFrom": [
-        "typescript"
-      ],
-      "forwardedCount": 2,
+      "forwardedFrom": [],
+      "forwardedCount": 0,
       "props": [
         {
           "name": "className",
@@ -1309,6 +1511,36 @@
           "defaultValue": null,
           "description": "Extra classes, merged last through `cn`.",
           "required": false
+        },
+        {
+          "name": "dateStyle",
+          "origin": "declared",
+          "type": "\"full\" | \"long\" | \"medium\" | \"short\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"medium\"",
+          "description": "How much of the date the cell writes, from `\"short\"` for \"04.03.2026\" to `\"full\"` for \"onsdag 4. mars 2026\" in `nb-NO`.",
+          "required": false,
+          "values": [
+            "full",
+            "long",
+            "medium",
+            "short"
+          ]
+        },
+        {
+          "name": "timeStyle",
+          "origin": "declared",
+          "type": "\"full\" | \"long\" | \"medium\" | \"short\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"short\"",
+          "description": "How much of the time the cell writes, from `\"short\"` for \"14:05\" in `nb-NO` to `\"full\"`, which adds the seconds and a long time zone label.",
+          "required": false,
+          "values": [
+            "full",
+            "long",
+            "medium",
+            "short"
+          ]
         },
         {
           "name": "timeZone",
@@ -1337,7 +1569,7 @@
       "forwardedFrom": [
         "typescript"
       ],
-      "forwardedCount": 19,
+      "forwardedCount": 3,
       "props": [
         {
           "name": "className",
@@ -1349,6 +1581,19 @@
           "required": false
         },
         {
+          "name": "compactDisplay",
+          "origin": "declared",
+          "type": "\"long\" | \"short\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Whether a compact number writes its magnitude as a short or a long word, such as \"1,2 mill.\" or \"1,2 millioner\" in `nb-NO`. A `DataTable.Currency` cell takes the long word only where the locale's pattern has one, such as with `currencyDisplay: \"name\"`. Applies only with `notation: \"compact\"`. Defaults to `\"short\"`.",
+          "required": false,
+          "values": [
+            "long",
+            "short"
+          ]
+        },
+        {
           "name": "currency",
           "origin": "declared",
           "type": "string",
@@ -1356,6 +1601,184 @@
           "defaultValue": null,
           "description": "The ISO 4217 currency code, such as `\"NOK\"`. It is required, since no default fits every amount.",
           "required": true
+        },
+        {
+          "name": "currencyDisplay",
+          "origin": "declared",
+          "type": "keyof NumberFormatOptionsCurrencyDisplayRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How a `DataTable.Currency` cell names the currency, such as `\"code\"` for \"5,00 NOK\" and `\"name\"` for \"5,00 norske kroner\" in `nb-NO`. A `DataTable.Number` cell ignores it. Defaults to `\"symbol\"`.",
+          "required": false,
+          "values": [
+            "code",
+            "name",
+            "narrowSymbol",
+            "symbol"
+          ]
+        },
+        {
+          "name": "currencySign",
+          "origin": "declared",
+          "type": "\"accounting\" | \"standard\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How a `DataTable.Currency` cell writes a negative amount. `\"accounting\"` takes the locale's accounting pattern, such as \"($5.00)\" in `en-US`. Whether a negative amount gets parentheses depends on the pattern the locale picks for it: some locales keep the minus sign, and an `en-US` compact cell writes -5 as \"($5)\" but -5,000 as \"-$5K\". A `DataTable.Number` cell ignores it. Defaults to `\"standard\"`, a minus sign.",
+          "required": false,
+          "values": [
+            "accounting",
+            "standard"
+          ]
+        },
+        {
+          "name": "maximumFractionDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The most digits after the decimal separator. `Intl` rounds the rest away. In standard notation without other digit options, defaults to `3` in a `DataTable.Number` cell and to the currency's minor-unit digits in a `DataTable.Currency` cell.",
+          "required": false
+        },
+        {
+          "name": "maximumSignificantDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The most significant digits, such as \"123,000\" for 123,456 with `3` in `en-US`. Setting a significant-digit option makes the cell round by significant digits instead of fraction digits, unless `roundingPriority` weighs the two.",
+          "required": false
+        },
+        {
+          "name": "minimumFractionDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest digits after the decimal separator. In standard notation without other digit options, defaults to `0` in a `DataTable.Number` cell and to the currency's minor-unit digits in a `DataTable.Currency` cell, such as `2` for `\"NOK\"`. A value above the default maximum raises the maximum to match. `notation` gives the defaults of the other notations.",
+          "required": false
+        },
+        {
+          "name": "minimumIntegerDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest digits before the decimal separator, padded with leading zeros. Defaults to `1`.",
+          "required": false
+        },
+        {
+          "name": "minimumSignificantDigits",
+          "origin": "declared",
+          "type": "number | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The fewest significant digits, padded with trailing zeros, such as \"1.50\" for 1.5 with `3`. Setting a significant-digit option makes the cell round by significant digits instead of fraction digits, unless `roundingPriority` weighs the two.",
+          "required": false
+        },
+        {
+          "name": "notation",
+          "origin": "declared",
+          "type": "\"compact\" | \"engineering\" | \"scientific\" | \"standard\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How the cell writes the number. `\"compact\"` writes a magnitude word, such as \"123k\" for 123,456 and \"1,2 mill.\" for 1,234,567 in `nb-NO`. Without digit options it keeps every integer digit of the compact number and rounds a smaller one to 2 significant digits, in both cells. `\"scientific\"` and `\"engineering\"` write an exponent, such as \"1.235E5\", with 0 to 3 fraction digits by default in both cells. Defaults to `\"standard\"`.",
+          "required": false,
+          "values": [
+            "compact",
+            "engineering",
+            "scientific",
+            "standard"
+          ]
+        },
+        {
+          "name": "numberingSystem",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The digits the cell writes, such as `\"arab\"` for \"١٢٬٣٤٥٫٦\" from 12,345.6 in `en-US`. Defaults to the locale's digits, `\"latn\"` in every supported locale.",
+          "required": false
+        },
+        {
+          "name": "roundingIncrement",
+          "origin": "declared",
+          "type": "1 | 2 | 5 | 10 | 20 | 25 | 50 | 100 | 200 | 250 | 500 | 1000 | 2000 | 2500 | 5000 | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The step the last shown digit rounds to, such as `5` for \"$1.25\" from 1.23 in a USD `DataTable.Currency` cell, or for \"¥125\" from 123 in a JPY one. A step above `1` needs rounding by fraction digits alone, with equal minimum and maximum fraction digits, set or defaulted. Significant digits, compact notation without digit options, or a `roundingPriority` other than `\"auto\"` make the cell throw. Defaults to `1`.",
+          "required": false
+        },
+        {
+          "name": "roundingMode",
+          "origin": "declared",
+          "type": "\"ceil\" | \"expand\" | \"floor\" | \"halfCeil\" | \"halfEven\" | \"halfExpand\" | \"halfFloor\" | \"halfTrunc\" | \"trunc\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "How the cell rounds the digits it drops. With `maximumFractionDigits: 0`, `\"floor\"` writes 1.7 as \"1\" and `\"halfEven\"` writes 2.5 as \"2\". Defaults to `\"halfExpand\"`, which rounds a half away from zero.",
+          "required": false,
+          "values": [
+            "ceil",
+            "expand",
+            "floor",
+            "halfCeil",
+            "halfEven",
+            "halfExpand",
+            "halfFloor",
+            "halfTrunc",
+            "trunc"
+          ]
+        },
+        {
+          "name": "roundingPriority",
+          "origin": "declared",
+          "type": "\"auto\" | \"lessPrecision\" | \"morePrecision\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Which rounding wins when the cell has both fraction and significant digits, set or defaulted. `\"morePrecision\"` takes the finer rounding step and `\"lessPrecision\"` the coarser one: with two fraction and two significant digits, 1.2345 renders as \"1.23\" or as \"1.2\". Defaults to `\"auto\"`, where significant digits a cell sets win. In compact notation without digit options, `\"auto\"` takes the finer step, as `\"morePrecision\"` does.",
+          "required": false,
+          "values": [
+            "auto",
+            "lessPrecision",
+            "morePrecision"
+          ]
+        },
+        {
+          "name": "signDisplay",
+          "origin": "declared",
+          "type": "keyof NumberFormatOptionsSignDisplayRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "When the cell writes a sign, judged on the rounded number. `\"exceptZero\"` writes `+` before a positive number and no sign on zero, which suits a change column. `\"negative\"` signs negative numbers but not negative zero. Defaults to `\"auto\"`, which signs negative numbers, negative zero included. The sign follows the locale's pattern; `currencySign` tells where an accounting `DataTable.Currency` cell writes parentheses instead.",
+          "required": false,
+          "values": [
+            "always",
+            "auto",
+            "exceptZero",
+            "negative",
+            "never"
+          ]
+        },
+        {
+          "name": "trailingZeroDisplay",
+          "origin": "declared",
+          "type": "\"auto\" | \"stripIfInteger\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Whether a number whose shown value rounds to a whole number drops its fraction zeros. The shown value comes before any compact suffix or exponent, so \"1.20K\" keeps its zeros. `\"stripIfInteger\"` writes 5 and 4.999 as \"$5\" in a USD `DataTable.Currency` cell in `en-US`, and 5.5 still as \"$5.50\". Defaults to `\"auto\"`.",
+          "required": false,
+          "values": [
+            "auto",
+            "stripIfInteger"
+          ]
+        },
+        {
+          "name": "useGrouping",
+          "origin": "declared",
+          "type": "\"false\" | \"true\" | boolean | keyof NumberFormatOptionsUseGroupingRegistry | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The digit grouping rule. `\"always\"` or `true` writes a separator wherever one fits, `\"min2\"` groups from five integer digits, such as \"1234\" and \"12,345\" in `en-US`, and `false` writes no separators. Defaults to `\"auto\"`, the locale's rule, and to `\"min2\"` with `notation: \"compact\"`. The strings `\"true\"` and `\"false\"` also select the default.",
+          "required": false
         },
         {
           "name": "value",
