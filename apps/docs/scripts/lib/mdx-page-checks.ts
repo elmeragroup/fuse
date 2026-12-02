@@ -91,6 +91,95 @@ const MARKDOWN_NODES: ReadonlySet<string> = new Set([
 /** A name the MDX compiler reads as a JavaScript identifier. */
 const IDENTIFIER = /^[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*$/u;
 
+/**
+ * The US form of each UK spelling page prose may not use, by the whole word in lowercase. A word
+ * missing from the list passes, so "Greyhound", "discoloured" and the US "cancellation" are left
+ * alone.
+ */
+const US_SPELLINGS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    colour: "color",
+    colours: "colors",
+    coloured: "colored",
+    colouring: "coloring",
+    colourful: "colorful",
+    colourless: "colorless",
+    colourable: "colorable",
+    behaviour: "behavior",
+    behaviours: "behaviors",
+    behavioural: "behavioral",
+    neighbour: "neighbor",
+    neighbours: "neighbors",
+    neighbouring: "neighboring",
+    neighbourhood: "neighborhood",
+    favour: "favor",
+    favours: "favors",
+    favoured: "favored",
+    favouring: "favoring",
+    favourite: "favorite",
+    favourites: "favorites",
+    favourable: "favorable",
+    grey: "gray",
+    greys: "grays",
+    greyed: "grayed",
+    greyer: "grayer",
+    greyest: "grayest",
+    greying: "graying",
+    greyish: "grayish",
+    greyscale: "grayscale",
+    licence: "license",
+    licences: "licenses",
+    centre: "center",
+    centres: "centers",
+    centred: "centered",
+    centring: "centering",
+    cancelled: "canceled",
+    cancelling: "canceling",
+    labelled: "labeled",
+    labelling: "labeling",
+  })
+);
+
+/**
+ * A word as the spelling check reads it. Digits and underscores belong to the word, so an
+ * identifier such as `grey_600` is one word that is not on the list. A hyphen ends a word, so the
+ * "centre" of "off-centre" is checked.
+ */
+const WORD = /[\p{L}\p{N}_]+/gu;
+
+/** The US form written in the case of the UK word: all capitals, a capital first letter, or lowercase. */
+function inCaseOf(written: string, us: string): string {
+  if (written === written.toUpperCase()) return us.toUpperCase();
+  return /^\p{Lu}/u.test(written) ? `${us.charAt(0).toUpperCase()}${us.slice(1)}` : us;
+}
+
+/** Each UK spelling in a prose text node, at the line it sits on, with its US form. */
+function ukSpellings(
+  value: string,
+  firstLine: number
+): ReadonlyArray<{ readonly line: number; readonly written: string; readonly us: string }> {
+  return Array.from(value.matchAll(WORD)).flatMap((match) => {
+    const [written] = match;
+    const us = US_SPELLINGS.get(written.toLowerCase());
+    if (us === undefined) return [];
+    const line = firstLine + (value.slice(0, match.index).match(/\n/gu)?.length ?? 0);
+    return [{ line, written, us: inCaseOf(written, us) }];
+  });
+}
+
+/**
+ * Whether a link is a bare URL that GFM turned into a link, such as `https://example.com/colour`.
+ * Its text is its destination, which the spelling check must leave alone. A written label, as in
+ * `[Grey](/grey)`, starts one character after its link, past the `[`. GFM gives a bare URL's text
+ * the link's own start, or no position at all.
+ */
+function isBareUrl(node: Extract<Nodes, { type: "link" }>): boolean {
+  const [only, ...rest] = node.children;
+  if (only?.type !== "text" || rest.length > 0) return false;
+  const label = only.position?.start.offset;
+  return label === undefined || label === node.position?.start.offset;
+}
+
 /** The one export a page writes. */
 const METADATA_EXPORT = "metadata";
 
@@ -357,8 +446,9 @@ function textOf(node: Nodes): string {
   return "children" in node ? node.children.map((child) => textOf(child)).join("") : "";
 }
 
-function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts): void {
-  const line = node.position?.start.line ?? 0;
+function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts, parentLine = 0): void {
+  // GFM gives the text it splits around a bare URL no position, so that text reports its parent's line.
+  const line = node.position?.start.line ?? parentLine;
   const fail = (rule: string, text: string): void => {
     facts.problems.push({ line, rule, text });
   };
@@ -385,6 +475,17 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
       break;
     case "link":
       if (node.url === "#") fail("link-href", "links to # alone; link to the heading's id, such as #install");
+      // A bare URL's text is its destination, not prose.
+      if (isBareUrl(node)) return;
+      break;
+    case "text":
+      for (const { line: at, written, us } of ukSpellings(node.value, line)) {
+        facts.problems.push({
+          line: at,
+          rule: "us-spelling",
+          text: `writes "${written}", a UK spelling; use the US spelling "${us}"`,
+        });
+      }
       break;
     case "table":
       fail("markdown", `holds a markdown table; print a table through an element in ${DATA_ELEMENT_HOME}`);
@@ -399,7 +500,7 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts)
       }
       break;
   }
-  if ("children" in node) for (const child of node.children) walk(child, page, context, facts);
+  if ("children" in node) for (const child of node.children) walk(child, page, context, facts, line);
 }
 
 /**
