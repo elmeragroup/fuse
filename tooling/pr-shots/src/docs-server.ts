@@ -23,18 +23,20 @@
  * is not a build output, and neither suite reads it.
  */
 
-import * as Clock from "effect/Clock";
+import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -85,14 +87,23 @@ export type DocsServerConfig = {
   readonly lockFile: string;
 };
 
+/** Where a started server answers first and where its output goes. */
+type ServerStart = {
+  /** The route the server must serve without a server error before the start succeeds. */
+  readonly route: string;
+  /** The file the server's output goes to as it arrives, replaced on each start. */
+  readonly log: string;
+};
+
 /** The checkout's local docs server, held by this run until its scope closes. */
 export type ReservedDocsServer = {
   /**
-   * Start the server and wait until it serves `route` without a server error. Closing the
-   * scope stops the server's whole process group, then restores the rewritten file, whether the
-   * run succeeded, failed or was interrupted.
+   * Start the server and wait until it serves the route without a server error. Its output goes
+   * to the log for as long as it runs, so a run that fails after the start still leaves it.
+   * Closing the scope stops the server's whole process group, then restores the rewritten file,
+   * whether the run succeeded, failed or was interrupted.
    */
-  readonly start: (route: string) => Effect.Effect<URL, DocsServerFailed, Scope.Scope>;
+  readonly start: (start: ServerStart) => Effect.Effect<URL, DocsServerFailed, Scope.Scope>;
 };
 
 /** A local docs server that lives as long as the scope that started it. */
@@ -119,7 +130,11 @@ export class DocsServer extends Context.Service<
     Layer.effect(
       DocsServer,
       Effect.gen(function* () {
-        return makeDocsServer(config, yield* ChildProcessSpawner.ChildProcessSpawner);
+        return makeDocsServer(
+          config,
+          yield* ChildProcessSpawner.ChildProcessSpawner,
+          yield* FileSystem.FileSystem
+        );
       })
     );
 
@@ -169,30 +184,11 @@ function nextDevConfig(repoRoot: string): DocsServerConfig {
 
 function makeDocsServer(
   config: DocsServerConfig,
-  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]
+  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
+  fs: FileSystem.FileSystem
 ): DocsServer["Service"] {
-  // The lock is taken in the reserving scope, before the start's scope opens, so it is freed
-  // after the start's finalizers: the process group is gone and the file is back before another
-  // run can snapshot it.
-  //
-  // A run killed with SIGKILL skips its finalizers, so its detached server lives on and
-  // next-env.d.ts stays rewritten. The crash record it left says which process group to look
-  // for and what the file held. `recover` runs before a stale lock is reclaimed, and again once
-  // the lock is held, for a record whose lock was deleted by hand.
   const recordFile = crashRecordFile(config);
-  const reserve = holdLock(config.lockFile, "the local docs server of this checkout", {
-    beforeReclaim: recover(recordFile),
-  }).pipe(
-    Effect.catchTags({
-      LockHeld: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
-      LockNeedsRecovery: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
-      LockFailed: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
-    }),
-    Effect.andThen(recover(recordFile)),
-    Effect.as<ReservedDocsServer>({ start: (route) => start(route) })
-  );
-
-  const start = Effect.fn("DocsServer.start")(function* (route: string) {
+  const start = Effect.fn("DocsServer.start")(function* ({ route, log }: ServerStart) {
     yield* prepare(config.prepare, spawner);
     // Finalizers run in reverse: the process group is gone before the file comes back. The
     // crash record goes only once the file is back; when it cannot come back, the record keeps
@@ -200,6 +196,8 @@ function makeDocsServer(
     const before = yield* Effect.acquireRelease(snapshot(config.restoredFile), (taken) =>
       putBack(taken, recordFile).pipe(Effect.catch((failure) => Console.error(failure.message)))
     );
+    // Opened before the spawn, so it closes after the drain below has stopped.
+    const output = yield* Effect.acquireRelease(openServerLog(fs, log), (opened) => opened.close);
     const port = yield* freePort;
     const origin = new URL(`http://localhost:${String(port)}`);
     yield* Effect.annotateCurrentSpan({ port, route });
@@ -221,32 +219,47 @@ function makeDocsServer(
         )
       );
 
-    // The spawner escalates to SIGKILL only while the launcher still runs: after a non-zero
-    // exit it sends the group SIGTERM alone, after a signal exit nothing, so a worker that holds
-    // the port can outlive it. This finalizer runs first and empties the whole group whatever
-    // the launcher's state, so the file is restored and the lock freed only once it is gone.
-    yield* Effect.addFinalizer(() => terminateGroup(handle.pid, config));
-    yield* writeCrashRecord(recordFile, { group: handle.pid, snapshot: before });
-
-    // Draining the output also keeps a full pipe from blocking the server.
-    const output: string[] = [];
-    yield* handle.all.pipe(
-      Stream.decodeText(),
-      Stream.runForEach((chunk) => Effect.sync(() => output.push(chunk))),
-      Effect.ignore,
+    // Draining the output also keeps a full pipe from blocking the server, so the drain goes on
+    // after the log stops taking it.
+    const drain = yield* handle.all.pipe(
+      Stream.runForEach(output.write),
+      Effect.catch((cause) => output.cutShort(`reading the server's output failed: ${cause.message}`)),
       Effect.forkScoped
     );
-    const failed = (reason: string) => {
-      const tail = output.join("").split("\n").slice(-30).join("\n");
-      return new DocsServerFailed({ message: tail === "" ? reason : `${reason}\n${tail}` });
-    };
+    // The kill signals the whole process group and waits while any of it lives, after the launcher
+    // exited too, so a worker that holds the port is gone before the file is restored and the lock
+    // freed. A kill fails when the group is already gone, so only a group that is still there is
+    // reported. This finalizer is added after the drain's fork, so the group stops while the drain
+    // still reads, and what it prints as it stops reaches the log before the scope interrupts the
+    // drain.
+    yield* Effect.addFinalizer(() =>
+      handle.kill({ forceKillAfter: config.forceKillAfter }).pipe(
+        Effect.exit,
+        Effect.andThen(
+          Effect.suspend(() =>
+            groupAlive(handle.pid)
+              ? Console.error(
+                  `${config.name}'s process group ${String(handle.pid)} survived SIGKILL; stop it by hand.`
+                )
+              : Effect.void
+          )
+        ),
+        Effect.andThen(Fiber.join(drain).pipe(Effect.timeoutOption(DRAIN_WAIT))),
+        Effect.flatMap((drained) =>
+          Option.isSome(drained)
+            ? Effect.void
+            : output.cutShort(`its output did not end within ${Duration.format(DRAIN_WAIT)} of the stop`)
+        )
+      )
+    );
+    yield* writeCrashRecord(recordFile, { group: handle.pid, snapshot: before });
 
     const progress = { last: "no response" };
     const exited = handle.exitCode.pipe(
       Effect.flatMap((code) =>
-        Effect.fail(failed(`${config.name} exited with code ${String(code)} before serving ${route}`))
+        Effect.fail(output.failed(`${config.name} exited with code ${String(code)} before serving ${route}`))
       ),
-      Effect.catchTag("PlatformError", (cause) => Effect.fail(failed(cause.message)))
+      Effect.catchTag("PlatformError", (cause) => Effect.fail(output.failed(cause.message)))
     );
     // The timeout covers the whole wait, so it also aborts a request that never completes.
     yield* Effect.raceFirst(pollRoute(new URL(route, origin), progress), exited).pipe(
@@ -254,7 +267,7 @@ function makeDocsServer(
         duration: config.readyTimeout,
         orElse: () =>
           Effect.fail(
-            failed(
+            output.failed(
               `${config.name} did not serve ${route} within ${Duration.format(config.readyTimeout)} (${progress.last})`
             )
           ),
@@ -262,7 +275,111 @@ function makeDocsServer(
     );
     return origin;
   });
+
+  // The lock is taken in the reserving scope, before the start's scope opens, so it is freed
+  // after the start's finalizers: the process group is gone and the file is back before another
+  // run can snapshot it.
+  //
+  // A run killed with SIGKILL skips its finalizers, so its detached server lives on and
+  // next-env.d.ts stays rewritten. The crash record it left says which process group to look
+  // for and what the file held. `recover` runs before a stale lock is reclaimed, and again once
+  // the lock is held, for a record whose lock was deleted by hand.
+  const reserve = holdLock(config.lockFile, "the local docs server of this checkout", {
+    beforeReclaim: recover(recordFile),
+  }).pipe(
+    Effect.catchTags({
+      LockHeld: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
+      LockNeedsRecovery: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
+      LockFailed: (cause) => Effect.fail(new DocsServerFailed({ message: cause.message })),
+    }),
+    Effect.andThen(recover(recordFile)),
+    Effect.as<ReservedDocsServer>({ start })
+  );
   return { reserve };
+}
+
+/** How long a stop waits for the drain to read what the stopped group printed last. */
+const DRAIN_WAIT = Duration.seconds(1);
+
+/** How many of the server's last output lines a failed start shows. */
+const TAIL_LINES = 30;
+
+/** The most characters of output kept for those lines, so one long line cannot keep it all. */
+const TAIL_CHARS = 16_384;
+
+/** The server's output on its way to its log file. */
+type ServerLog = {
+  /** Writes a chunk to the file and keeps the end of the output. Never fails. */
+  readonly write: (chunk: Uint8Array) => Effect.Effect<void>;
+  /** Stops writing to the file for the reason given, unless an earlier reason stopped it. */
+  readonly cutShort: (reason: string) => Effect.Effect<void>;
+  /** A failed start, with the last lines of the output and where the rest of it is. */
+  readonly failed: (reason: string) => DocsServerFailed;
+  /** Closes the file and reports, with its path, why it may not hold all of the output. */
+  readonly close: Effect.Effect<void>;
+};
+
+/** The end of the server's output, and why the log file stopped, once it has. */
+type ServerLogState = { tail: string; broken: string | null };
+
+/**
+ * Opens, or replaces, the file the server's output goes to. Once a write fails or the reading is
+ * cut short, it writes nothing more, so the file never holds output with a gap in it, and closing
+ * it reports why the file may be incomplete. Only the end of the output stays in memory.
+ */
+const openServerLog = Effect.fnUntraced(function* (fs: FileSystem.FileSystem, file: string) {
+  const scope = yield* Scope.make();
+  const handle = yield* fs.open(file, { flag: "w" }).pipe(
+    Scope.provide(scope),
+    Effect.mapError((cause) => new DocsServerFailed({ message: `Could not open ${file}: ${cause.message}` }))
+  );
+  const decoder = new TextDecoder();
+  const state: ServerLogState = { tail: "", broken: null };
+  const cutShort = (reason: string) => {
+    state.broken ??= reason;
+  };
+  return {
+    write: (chunk) =>
+      Effect.suspend(() => {
+        state.tail = keepTail(state.tail + decoder.decode(chunk, { stream: true }));
+        return state.broken === null
+          ? handle
+              .writeAll(chunk)
+              .pipe(
+                Effect.catch((cause) => Effect.sync(() => cutShort(`writing to it failed: ${cause.message}`)))
+              )
+          : Effect.void;
+      }),
+    cutShort: (reason) => Effect.sync(() => cutShort(reason)),
+    failed: (reason) => {
+      const tail = state.tail.trimEnd().split("\n").slice(-TAIL_LINES).join("\n");
+      const where =
+        state.broken === null
+          ? `Its output goes to ${file}.`
+          : `${file} may not hold all of its output: ${state.broken}.`;
+      return new DocsServerFailed({
+        message: [reason, tail, where].filter((part) => part !== "").join("\n"),
+      });
+    },
+    close: Scope.close(scope, Exit.void).pipe(
+      Effect.exit,
+      Effect.flatMap((closed) => {
+        if (Exit.isFailure(closed)) {
+          cutShort(`closing it failed: ${messageOf(Cause.squash(closed.cause))}`);
+        }
+        return state.broken === null
+          ? Effect.void
+          : Console.error(`${file} may not hold all of the docs server's output: ${state.broken}.`);
+      })
+    ),
+  } satisfies ServerLog;
+});
+
+/** The text's last {@link TAIL_LINES} lines, at most {@link TAIL_CHARS} characters of them. */
+function keepTail(text: string): string {
+  const lines = text.split("\n");
+  const kept = lines.length > TAIL_LINES + 1 ? lines.slice(-(TAIL_LINES + 1)).join("\n") : text;
+  return kept.slice(-TAIL_CHARS);
 }
 
 /**
@@ -497,50 +614,6 @@ const freePort = Effect.callback<number, DocsServerFailed>((resume) => {
     server.close();
   });
 });
-
-/** How long a group may take to go after SIGKILL before the run reports it and moves on. */
-const KILLED_GROUP_WAIT = Duration.seconds(5);
-
-/**
- * Sends SIGTERM to the process group, waits up to `forceKillAfter` for it to empty, sends
- * SIGKILL to whatever is left, and waits until the group is empty.
- */
-const terminateGroup = Effect.fn("DocsServer.terminateGroup")(function* (
-  group: number,
-  { name, forceKillAfter }: DocsServerConfig
-) {
-  signalGroup(group, "SIGTERM");
-  if (yield* groupEmptied(group, forceKillAfter)) {
-    return;
-  }
-  signalGroup(group, "SIGKILL");
-  if (!(yield* groupEmptied(group, KILLED_GROUP_WAIT))) {
-    yield* Console.error(`${name}'s process group ${String(group)} survived SIGKILL; stop it by hand.`);
-  }
-});
-
-/** Signals every process in the group; a group that is already empty is fine. */
-function signalGroup(group: number, signal: "SIGTERM" | "SIGKILL"): void {
-  try {
-    process.kill(-group, signal);
-  } catch {
-    // ESRCH: nothing left to signal.
-  }
-}
-
-/** Polls until the group has no process left, or the wait runs out. Returns whether it emptied. */
-function groupEmptied(group: number, wait: Duration.Duration) {
-  return Effect.gen(function* () {
-    const deadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(wait);
-    while (groupAlive(group)) {
-      if ((yield* Clock.currentTimeMillis) >= deadline) {
-        return false;
-      }
-      yield* Effect.sleep(Duration.millis(20));
-    }
-    return true;
-  });
-}
 
 /** Whether any process of the group exists; `EPERM` means one exists under another user. */
 function groupAlive(group: number): boolean {

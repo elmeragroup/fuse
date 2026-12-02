@@ -1,8 +1,10 @@
-import { Activity, createElement } from "react";
+import { Activity, createElement, Suspense } from "react";
 
+import { NodeServices } from "@effect/platform-node";
 import { afterAll, assert, beforeAll, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import * as Layer from "effect/Layer";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
@@ -15,13 +17,34 @@ import { Capture } from "../src/capture.ts";
 import { planShots } from "../src/shot-plan.ts";
 import { shotOptions } from "./parse-argv.ts";
 
+const captureLayer = Capture.layer.pipe(Layer.provide(NodeServices.layer));
+
+/** The page and its demo variant, which the fixture tells apart by path. */
+const errorBoundaryPage = Buffer.from(
+  (await readFile(path.join(import.meta.dirname, "fixture/error-boundary.html"), "utf8")).replace(
+    "<!--server-->",
+    renderToString(
+      createElement(Suspense, {
+        fallback: null,
+        children: createElement(() => {
+          throw new Error("The content renders only in the browser");
+        }),
+      })
+    )
+  )
+);
+
 /**
  * The fixture pages: a demo stage holding a textbox, a 2000px page with no demo stage, a page
  * whose target needs a theme, controls that open popups outside their own box, and React pages: one
  * whose buttons mount a part whose code loads on demand, a page that frames it, a server-rendered
  * Activity that never hydrates, a Next page whose React never reports, a page that frames it, a
- * framed preview whose reload never arrives, a renderer the reading does not know, and a target
- * taller than the window whose rows skip painting offscreen, with a fixed badge inside it.
+ * framed preview whose reload never arrives, a renderer the reading does not know, a page that
+ * hydrates into the docs error boundary, one that does so while a request stays open, demos that
+ * fall into their frame's fallback as they hydrate or on a click, a framed demo that mounts its
+ * fallback once an animation finishes, a page that keeps a request open and then blocks its main
+ * thread, and a target taller than the window whose rows skip
+ * painting offscreen, with a fixed badge inside it.
  */
 const pages = new Map([
   ["/demo", await readFile(path.join(import.meta.dirname, "fixture/demo.html"))],
@@ -44,6 +67,13 @@ const pages = new Map([
       )
     ),
   ],
+  ["/error-boundary", errorBoundaryPage],
+  ["/demo-error-boundary", errorBoundaryPage],
+  ["/click-error-boundary", errorBoundaryPage],
+  ["/animation-error-boundary", errorBoundaryPage],
+  ["/held-error-boundary", errorBoundaryPage],
+  ["/stuck", await readFile(path.join(import.meta.dirname, "fixture/stuck.html"))],
+  ["/animation-fallback", await readFile(path.join(import.meta.dirname, "fixture/animation-fallback.html"))],
   ["/foreign-renderer", await readFile(path.join(import.meta.dirname, "fixture/foreign-renderer.html"))],
   ["/tall", await readFile(path.join(import.meta.dirname, "fixture/tall.html"))],
 ]);
@@ -105,6 +135,10 @@ beforeAll(async () => {
       response.writeHead(200).end();
       return;
     }
+    // A request the held error boundary page starts, which never ends.
+    if (request.url === "/held") {
+      return;
+    }
     // The reloading fixture's preview: answered once, then held, so its reload never commits.
     if (request.url === "/preview") {
       previewRequests += 1;
@@ -130,7 +164,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // The held preview reload keeps its connection open.
+  // The held preview reload and the held request keep their connections open.
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
   await rm(outRoot, { recursive: true, force: true });
@@ -190,8 +224,11 @@ const shoot = Effect.fnUntraced(function* (argv: readonly string[]) {
   return { frame, file: row.after.file, png };
 });
 
-/** The failure of an after shot on the fixture server, with the frame given on the command line. */
-const failedShot = Effect.fnUntraced(function* (
+/**
+ * The failure of an after shot on the fixture server, with the frame given on the command line,
+ * and the directory the shot was to be written into.
+ */
+const failedShotIn = Effect.fnUntraced(function* (
   argv: readonly string[],
   frame: "stage" | "target" | "viewport"
 ) {
@@ -202,14 +239,99 @@ const failedShot = Effect.fnUntraced(function* (
     return yield* Effect.die("The run planned no shots");
   }
   const outDir = yield* Effect.promise(() => mkdtemp(path.join(outRoot, "shot-")));
-  return yield* Effect.flip(
+  const failure = yield* Effect.flip(
     capture.capture({ origin, sourceLabel: "fixture", options, shots: [row.after], outDir })
   );
+  return { failure, outDir };
 });
 
+/** The failure of an after shot on the fixture server, with the frame given on the command line. */
+const failedShot = (argv: readonly string[], frame: "stage" | "target" | "viewport") =>
+  failedShotIn(argv, frame).pipe(Effect.map(({ failure }) => failure));
+
 describe.concurrent("Capture", () => {
-  // These two wait out a 15 s timeout, the click step's and the settle's, so they start first and
-  // the other shots run beside them.
+  // These wait out a 15 s timeout, a click step's, the target lookup's or the settle's, so they
+  // start first and the other shots run beside them.
+
+  // Unit under test: which failure the capture reports when a wait fails on a page that fell into
+  // a fallback. Oracle: the fixture's demo, which throws into its frame's `RetryBoundary` on the
+  // click, so the popup the click step waits for and the target after it never show.
+  it.live(
+    "names the failed part, not the wait it broke, when a click step's control falls into a fallback",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* failedShot(
+          [
+            "fixture",
+            "--route",
+            "/click-error-boundary",
+            "--click",
+            "button:Open",
+            "--target",
+            "heading:Checkbox",
+          ],
+          "target"
+        );
+        assert.strictEqual(failure._tag, "CaptureFailed");
+        assert.include(failure.message, 'The page shows a part that failed, "This demo could not load."');
+        assert.notInclude(failure.message, "did not open");
+      }).pipe(Effect.provide(captureLayer))
+  );
+
+  it.live("names the failed part, not the missing target, when resolving --frame auto after a click", () =>
+    Effect.gen(function* () {
+      const capture = yield* Capture;
+      const failure = yield* Effect.flip(
+        capture.resolveFrame({
+          origin,
+          sourceLabel: "fixture",
+          options: shotOptions([
+            "fixture",
+            "--route",
+            "/click-error-boundary",
+            "--click",
+            "button:Break",
+            "--target",
+            "button:Target",
+          ]),
+        })
+      );
+      assert.strictEqual(failure._tag, "CaptureFailed");
+      assert.include(failure.message, 'The page shows a part that failed, "This demo could not load."');
+      assert.include(failure.message, "(/click-error-boundary on fixture)");
+      assert.notInclude(failure.message, "nothing matched");
+    }).pipe(Effect.provide(captureLayer))
+  );
+
+  // Unit under test: which failure the capture reports when the network never goes idle. Oracle:
+  // the fixture's page, which answers 200, hydrates into the docs error boundary and keeps a
+  // request open, so the wait for network idle runs out.
+  it.live("names the error boundary, not the network wait, on a page that keeps a request open", () =>
+    Effect.gen(function* () {
+      const failure = yield* failedShot(
+        ["fixture", "--route", "/held-error-boundary", "--target", "heading:Checkbox"],
+        "target"
+      );
+      assert.strictEqual(failure._tag, "CaptureFailed");
+      assert.include(failure.message, 'The page shows its error boundary, "This page could not load"');
+    }).pipe(Effect.provide(captureLayer))
+  );
+
+  // Unit under test: explaining a failed wait on a page that never answers. Oracle: the fixture's
+  // page, which keeps a request open, so the wait for network idle runs out after Playwright's 30 s,
+  // and has blocked its main thread by then, so nothing evaluated in it ever answers. An unbounded
+  // explanation would hang past the test's limit.
+  it.live(
+    "reports the network wait's own timeout when the page's main thread is stuck",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* failedShot(["fixture", "--route", "/stuck"], "viewport");
+        assert.strictEqual(failure._tag, "CaptureFailed");
+        assert.include(failure.message, "Timeout 30000ms exceeded");
+      }).pipe(Effect.provide(captureLayer)),
+    50_000
+  );
+
   it.live("names the click step whose control never opens what it claims to", () =>
     Effect.gen(function* () {
       const failure = yield* failedShot(
@@ -221,7 +343,7 @@ describe.concurrent("Capture", () => {
         failure.message,
         '--click step 1 of 1: button "Stuck" did not open: no popup it holds open shows (/popup on fixture)'
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   // Unit under test: the capture's wait on React. Oracle: each fixture's part, whose code never
@@ -243,7 +365,7 @@ describe.concurrent("Capture", () => {
         failure.message,
         `React still had a part loading${where.replace("{origin}", origin.origin)} after 15 s (${route} on fixture)`
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("resolves auto to stage for a target in a demo stage, and clips the stage plus padding", () =>
@@ -265,7 +387,7 @@ describe.concurrent("Capture", () => {
       assert.isTrue(file.endsWith("-1280x900-stage.png"));
       // The fixture stage is 300 × 120 CSS px; 12 px of padding on each side, at scale 2.
       assert.deepStrictEqual(pngSize(png), { width: (300 + 2 * 12) * 2, height: (120 + 2 * 12) * 2 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("resolves auto to target for a target outside any demo stage, and clips it plus padding", () =>
@@ -284,7 +406,7 @@ describe.concurrent("Capture", () => {
       assert.strictEqual(frame, "target");
       // The search field is 200 × 30 CSS px; 8 px of padding on each side, at scale 1.
       assert.deepStrictEqual(pngSize(png), { width: 200 + 2 * 8, height: 30 + 2 * 8 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("resolves auto after picking the theme, for a target that only the picked theme renders", () =>
@@ -305,7 +427,7 @@ describe.concurrent("Capture", () => {
       ]);
       assert.strictEqual(frame, "target");
       assert.deepStrictEqual(pngSize(png), { width: 320, height: 160 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   // Unit under test: a region capture of content the browser skips offscreen. Oracle: the
@@ -333,7 +455,7 @@ describe.concurrent("Capture", () => {
         pixelsAt(png, { firstRow: [200, 30], lastRow: [200, 2370], badge: [390, 2390] }),
         { firstRow: [...GREEN], lastRow: [...GREEN], badge: [...BLUE] }
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("shoots the whole page at the document's height times the scale", () =>
@@ -352,7 +474,7 @@ describe.concurrent("Capture", () => {
       assert.strictEqual(frame, "page");
       // The fixture's document is 2000 CSS px tall, taller than the 480 px window.
       assert.deepStrictEqual(pngSize(png), { width: 640, height: 2000 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   // Unit under test: a full-page capture of content the browser skips offscreen. Oracle: the
@@ -376,7 +498,7 @@ describe.concurrent("Capture", () => {
         pixelsAt(png, { firstRow: [200, 3030], lastRow: [200, 5370], badge: [390, 5390] }),
         { firstRow: [...GREEN], lastRow: [...GREEN], badge: [...BLUE] }
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("refuses --themes on a page without a theme picker, naming the flag and the route", () =>
@@ -390,7 +512,7 @@ describe.concurrent("Capture", () => {
         failure.message,
         "--themes needs a theme picker on the page, and /page on fixture has none"
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live.each([{ extra: [] }, { extra: ["--densities", "dense"] }])(
@@ -406,7 +528,7 @@ describe.concurrent("Capture", () => {
           failure.message,
           '--frame stage found nothing to clip on /page on fixture: the searchbox "Search" is not inside a [data-demo-stage]'
         );
-      }).pipe(Effect.provide(Capture.layer))
+      }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("refuses --frame target without a target, naming the frame and the route", () =>
@@ -414,7 +536,7 @@ describe.concurrent("Capture", () => {
       const failure = yield* failedShot(["fixture", "--route", "/page", "--frame", "target"], "target");
       assert.strictEqual(failure._tag, "FrameNotFound");
       assert.include(failure.message, "--frame target found nothing to clip on /page on fixture");
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("names the role, the name and the route when the target is missing", () =>
@@ -429,7 +551,7 @@ describe.concurrent("Capture", () => {
       );
       assert.strictEqual(failure._tag, "CaptureFailed");
       assert.match(failure.message, /No textbox named "Email".*\/demo on fixture/);
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("finds a target that the modal dialog its click opened hides from the accessibility tree", () =>
@@ -451,7 +573,7 @@ describe.concurrent("Capture", () => {
       ]);
       // The trigger spans (900, 40) to (1100, 70) and the dialog (860, 120) to (1160, 320).
       assert.deepStrictEqual(pngSize(png), { width: 300, height: 280 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("waits on the trigger that replaced the one a step clicked", () =>
@@ -473,7 +595,7 @@ describe.concurrent("Capture", () => {
       ]);
       // The new trigger spans (40, 700) to (240, 730) and its menu (40, 740) to (240, 800).
       assert.deepStrictEqual(pngSize(png), { width: 200, height: 100 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("waits for the popup of a control that reports itself expanded before the popup mounts", () =>
@@ -496,7 +618,7 @@ describe.concurrent("Capture", () => {
       // The trigger spans (40, 850) to (240, 880) and the menu it mounts a second after the
       // click (60, 900) to (300, 1020).
       assert.deepStrictEqual(pngSize(png), { width: 260, height: 170 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("finds a modal-hidden target behind an earlier, boxless match of the same name", () =>
@@ -518,7 +640,7 @@ describe.concurrent("Capture", () => {
       ]);
       // The trigger spans (900, 800) to (1100, 830) and its dialog (860, 860) to (1160, 960).
       assert.deepStrictEqual(pngSize(png), { width: 300, height: 160 });
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("keeps the scroll position the clicks left for a window shot", () =>
@@ -538,7 +660,7 @@ describe.concurrent("Capture", () => {
       // The list opens at y 1640, below the first 480px window, so it shows only if the shot
       // stays where clicking Far scrolled the page.
       assert.isTrue(hasPixel(png, RED));
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   // The stalled parts above show the shot waits; these show what does not hold it. A part that has
@@ -562,7 +684,7 @@ describe.concurrent("Capture", () => {
       ]);
       // The part is the only blue on the page.
       assert.strictEqual(hasPixel(png, BLUE), shown);
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("fails a page whose React renderer the reading was not checked against, naming it", () =>
@@ -573,7 +695,7 @@ describe.concurrent("Capture", () => {
         failure.message,
         "The page runs react-dom 20.0.0, which the run cannot read; it reads react-dom 19 (/foreign-renderer on fixture)"
       );
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live(
@@ -589,7 +711,7 @@ describe.concurrent("Capture", () => {
           failure.message,
           `The page in the frame at ${origin.origin}/preview was still loading ${origin.origin}/preview after 15 s (/reloading on fixture)`
         );
-      }).pipe(Effect.provide(Capture.layer))
+      }).pipe(Effect.provide(captureLayer))
   );
 
   // Each case waits out the 15 s settle timeout for React to register.
@@ -610,7 +732,53 @@ describe.concurrent("Capture", () => {
           failure.message,
           `The page's React never reported its commits${where.replace("{origin}", origin.origin)}, so the run cannot tell when what it loads has rendered (${route} on fixture)`
         );
-      }).pipe(Effect.provide(Capture.layer))
+      }).pipe(Effect.provide(captureLayer))
+  );
+
+  // Unit under test: the capture's check for the docs error boundaries. Oracle: the fixture's
+  // content, which the server left to the client and which throws there, into a boundary shaped
+  // like `(docs)/error.tsx` or into a demo frame's `RetryBoundary`, so either shows only after
+  // hydration.
+  it.live.each([
+    {
+      case: "the docs error boundary",
+      route: "/error-boundary",
+      target: "heading:Checkbox",
+      shown: 'The page shows its error boundary, "This page could not load"',
+    },
+    {
+      case: "a demo's fallback",
+      route: "/demo-error-boundary",
+      target: "button:Reload",
+      shown: 'The page shows a part that failed, "This demo could not load."',
+    },
+  ])("fails a shot of a page that hydrates into $case, naming the error", ({ route, target, shown }) =>
+    Effect.gen(function* () {
+      const failure = yield* failedShot(["fixture", "--route", route, "--target", target], "target");
+      assert.strictEqual(failure._tag, "CaptureFailed");
+      assert.include(failure.message, shown);
+      assert.include(failure.message, "The checkbox demo broke");
+      assert.include(failure.message, `(${route} on fixture)`);
+    }).pipe(Effect.provide(captureLayer))
+  );
+
+  // Unit under test: the check of what the screenshot shows. Oracle: the fixture's framed demo,
+  // which mounts its fallback once its animation finishes. Only the screenshot's
+  // `animations: "disabled"` finishes an animation in a frame. The window shot includes the frame.
+  it.live("fails a shot whose framed part mounts its fallback as the screenshot finishes animations", () =>
+    Effect.gen(function* () {
+      const { failure, outDir } = yield* failedShotIn(
+        ["fixture", "--route", "/animation-error-boundary"],
+        "viewport"
+      );
+      assert.strictEqual(failure._tag, "CaptureFailed");
+      assert.include(failure.message, 'The page shows a part that failed, "This demo could not load."');
+      const written = yield* Effect.promise(() => readdir(outDir));
+      assert.deepStrictEqual(
+        written.filter((name) => name.endsWith(".png")),
+        []
+      );
+    }).pipe(Effect.provide(captureLayer))
   );
 
   it.live("reports the status a source answers for a route", () =>
@@ -618,6 +786,6 @@ describe.concurrent("Capture", () => {
       const capture = yield* Capture;
       assert.strictEqual(yield* capture.probe(origin, "/demo"), 200);
       assert.strictEqual(yield* capture.probe(origin, "/not-deployed"), 404);
-    }).pipe(Effect.provide(Capture.layer))
+    }).pipe(Effect.provide(captureLayer))
   );
 });

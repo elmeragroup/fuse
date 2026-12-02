@@ -1,5 +1,5 @@
-import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { NodeFileSystem, NodeServices } from "@effect/platform-node";
+import { afterAll, assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -22,12 +22,16 @@ const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
 const ORIGINAL = '/// <reference types="next" />\n// the checked-in original\n';
 const REWRITTEN = "// rewritten by the fake server\n";
 const ROUTE = "/components/button";
+/** Where every start in this file sends its output. The tests run one at a time. */
+const SERVER_LOG = path.join(tmpdir(), `pr-shots-docs-server-${String(process.pid)}.log`);
+
+afterAll(() => rm(SERVER_LOG, { force: true }));
 
 /** A docs server whose process is the fake in `fixture/fake-docs-server.mjs`, run in `cwd`. */
 function fakeServer(
   cwd: string,
   overrides: Partial<DocsServerConfig> & {
-    readonly mode?: "serve" | "hang" | "exit-code" | "exit-signal";
+    readonly mode?: "serve" | "cooperative" | "hang" | "exit-code" | "exit-signal";
   } = {}
 ) {
   const { mode = "serve", ...config } = overrides;
@@ -121,7 +125,10 @@ const startAndHold = Effect.fnUntraced(function* (layer: ReturnType<typeof fakeS
     Effect.scoped(
       Effect.gen(function* () {
         const docs = yield* DocsServer;
-        yield* Deferred.succeed(serving, yield* (yield* docs.reserve).start(ROUTE));
+        yield* Deferred.succeed(
+          serving,
+          yield* (yield* docs.reserve).start({ route: ROUTE, log: SERVER_LOG })
+        );
         return yield* Effect.never;
       })
     ).pipe(Effect.provide(layer))
@@ -134,7 +141,7 @@ function startOnce(layer: ReturnType<typeof fakeServer>) {
   return Effect.scoped(
     Effect.gen(function* () {
       const docs = yield* DocsServer;
-      return yield* (yield* docs.reserve).start(ROUTE);
+      return yield* (yield* docs.reserve).start({ route: ROUTE, log: SERVER_LOG });
     })
   ).pipe(Effect.provide(layer));
 }
@@ -167,6 +174,22 @@ describe("DocsServer", () => {
         assert.strictEqual(yield* readText(path.join(cwd, "next-env.d.ts")), ORIGINAL);
         assert.isFalse(yield* exists(recordFile));
       }).pipe(Effect.scoped)
+  );
+
+  it.live("writes the server's output to the log, including what it prints as it stops", () =>
+    Effect.gen(function* () {
+      const cwd = yield* checkout;
+      // The launcher exits on SIGTERM, so the stop never reaches its SIGKILL.
+      const { fiber, origin } = yield* startAndHold(
+        fakeServer(cwd, { mode: "cooperative", forceKillAfter: Duration.minutes(1) })
+      );
+
+      yield* Fiber.interrupt(fiber);
+
+      const log = yield* readText(SERVER_LOG);
+      assert.include(log, `worker listening on ${origin.port}\n`);
+      assert.include(log, "launcher stopping on SIGTERM\n");
+    }).pipe(Effect.scoped)
   );
 
   for (const mode of ["exit-code", "exit-signal"] as const) {
@@ -409,7 +432,11 @@ describe("DocsServer.layerNextDev", () => {
         const root = yield* repoRoot;
         const events: Event[] = [];
         const failure = yield* Effect.flip(
-          startOnce(DocsServer.layerNextDev(root).pipe(Layer.provide(stubSpawner(events))))
+          startOnce(
+            DocsServer.layerNextDev(root).pipe(
+              Layer.provide(Layer.merge(stubSpawner(events), NodeFileSystem.layer))
+            )
+          )
         );
 
         const [turbo, exited, server, ...rest] = events;

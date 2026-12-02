@@ -67,6 +67,16 @@ Each shot prepares the page in one order: theme, click steps, density override, 
 opens the route and waits for network idle, and on a Next page for hydration, as the landing tests
 do. After a theme picker closes it waits for the page's scroll lock to be released. After loading
 and again before each shot it waits for React to settle, as below, then for `document.fonts.ready`.
+The run fails when it finds a docs, studio or global error boundary mounted on the page, and names
+the boundary's title. It fails the same way on a part that fell into its `RetryBoundary` fallback,
+such as a demo's "This demo could not load.", and names the fallback's text. The page can still have
+answered HTTP 200, because a fallback mounts after hydration, after a click step, or when an
+animation finishes, the screenshot's own finishing included. So the run looks for a fallback again
+after each screenshot and writes the file only when it finds none. When any step fails on a page
+with a fallback mounted, such as the wait for network idle or for a target the fallback replaced,
+the run reports the fallback instead. The message adds the first error the page logged, which may
+come from elsewhere on the page. Against prod, the run finds the global error screen or a fallback
+only once prod serves a docs app that marks them.
 It finishes running animations and takes the shot with reduced
 motion, animations stopped and the caret hidden. Stopping cancels a scroll-linked animation, such as
 a scroll fade, so the run first commits the styles it shows onto its element and the shot keeps them. A
@@ -353,6 +363,11 @@ One write into `apps/docs/.next` remains. Next's launcher learns the output dire
 server is ready, so a Ctrl-C in the first seconds of a start can leave a telemetry file,
 `.next/cache/_events_<pid>_<hex>.json`. Telemetry being off does not stop it, and no setting moves
 it. It is not a build output, and `docs#test:e2e` ignores it. `src/docs-server.ts` has the details.
+
+The server's output goes to `docs-server.log` in the run's output directory as it arrives, so a run
+that fails after the server came up still leaves it. Each run with a `local` side replaces it. When a
+write to it fails, reading the output fails, or the output does not end within a second of the stop,
+the run writes nothing more to it and says, with the file's path, that it may be incomplete.
 
 `next dev` serves the source as it is on disk, so it shows uncommitted changes. Next compiles the
 Fuse components from source. The theme CSS the docs stylesheet imports from `packages/fuse/dist`
