@@ -22,8 +22,7 @@ const itemClass = cn(
 
 /**
  * The module-private recipe for the menu's parts. It is not exported from
- * `@elmeragroup/fuse/dropdown-menu`, and the workspace-only recipe catalog re-exports it for the
- * Figma component sync. Geometry, the disabled face and icon sizing come from `menuItemClass`; the
+ * `@elmeragroup/fuse/dropdown-menu`. Geometry, the disabled face and icon sizing come from `menuItemClass`; the
  * highlight face is this family's, because Base UI spells it `focus:` on menu items.
  *
  * - `positioner` is the shared positioner, which never shows an outline.

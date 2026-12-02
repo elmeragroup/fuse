@@ -4,7 +4,7 @@ import { overlayPopupMotionClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Tooltip popup and its arrow. `@elmeragroup/fuse/tooltip` does
- * not export it, and the workspace-only recipe catalog re-exports it for the Figma component sync.
+ * not export it.
  *
  * - `popup` takes the shared motion set but not the composed popup surface or the timing rung.
  *   It inverts the fill and has no ring, and `ring-0` could not remove the surface's

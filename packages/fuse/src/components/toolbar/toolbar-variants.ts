@@ -4,9 +4,8 @@ import { overlayPopupFillClass } from "../overlay/overlay-classes";
 import { separatorClass } from "../separator/separator-class";
 
 /**
- * The module-private recipe for the Toolbar parts that carry a look. It is not exported from
- * `@elmeragroup/fuse/toolbar`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync. Buttons, links and inputs take the look of the control they render.
+ * The recipe for the Toolbar parts that carry a look. This recipe is package-private. Buttons,
+ * links and inputs take the look of the control they render.
  *
  * - `root` is the bar, the Toolbar shell, which rounds, pads and publishes `--inner-corner`, on a
  *   bordered popover fill, with its items 4px apart in a row, or a column when vertical.

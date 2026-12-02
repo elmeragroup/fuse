@@ -1,7 +1,6 @@
 /**
  * Module-private recipes. The public entry does not export them, since there is no proven
- * recipe-borrowing use. The workspace-only recipe catalog re-exports them for the Figma component
- * sync.
+ * recipe-borrowing use.
  *
  * `emptyVariants` has a slot for every part except Media. Its `variant` is Root's frame, and
  * `empty.tsx` resolves the other slots once at module scope. `emptyMediaVariants` is Media's own recipe, whose

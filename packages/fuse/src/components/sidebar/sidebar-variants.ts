@@ -160,8 +160,7 @@ export const sidebarMenuSubButtonVariants = tv({
 
 /**
  * `Sidebar.Provider`'s wrapper: the row that holds the panel and the inset, on the sidebar fill
- * behind an `inset` panel, so the inset reads as a card on it. It is package-private, and the
- * workspace-only recipe catalog re-exports it for the Figma component sync.
+ * behind an `inset` panel, so the inset reads as a card on it. It is package-private.
  * - `page`: the full-height page row, at least the viewport's height.
  * - `container`: it fills its container's height instead of the viewport's and is the rail's
  *   containing block. It clips at its edges, so the collapsed offcanvas rail, which slides past the
@@ -189,8 +188,7 @@ const sidebarPaddedRailWidthClass = cn(
 );
 
 /**
- * The desktop panel's parts. They are package-private, and the workspace-only recipe catalog
- * re-exports them for the Figma component sync.
+ * The desktop panel's parts. They are package-private.
  * - `root`: the `group peer` anchor that carries `data-state`, `data-collapsible`, `data-variant`
  *   and `data-side`. It shows from `md:`; below it the mobile Sheet stands in.
  * - `staticRoot`: the `collapsible="none"` panel, a full-height column at `--sidebar-width`.

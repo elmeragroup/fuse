@@ -15,8 +15,7 @@ import {
 
 /**
  * The module-private recipe for the Dialog popup, with its width axis. It is not exported from
- * `@elmeragroup/fuse/dialog`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync. Dialog's modal fill and inner-corner shell come after the modal face, so the
+ * `@elmeragroup/fuse/dialog`. Dialog's modal fill and inner-corner shell come after the modal face, so the
  * fill replaces the face's popover fill and the shell's `rounded-xl` overrides the face's
  * `rounded-md`. The shell publishes the corner inside its padding.
  */
@@ -38,8 +37,7 @@ export const dialogContentVariants = tv({
 
 /**
  * The module-private recipe for the Dialog parts around the popup. It is not exported from
- * `@elmeragroup/fuse/dialog`, and the workspace-only recipe catalog re-exports it for the Figma
- * component sync.
+ * `@elmeragroup/fuse/dialog`.
  *
  * - `overlay` is the scrim over the viewport on the overlay layer. It fades in and out with the
  *   popup's fade and timing, and reverses with it when the dialog is opened or closed mid-fade.
