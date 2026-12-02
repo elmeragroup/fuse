@@ -1,4 +1,5 @@
 import { cn } from "../../styles/cn";
+import { controlHitArea } from "../../styles/control-hit-area";
 import { dataStateFaceClass } from "../../styles/state-face";
 import { tv } from "../../styles/tv";
 import { selfFocusRingClass } from "../../styles/utils";
@@ -15,8 +16,8 @@ import { selfFocusRingClass } from "../../styles/utils";
  *   so `root` sets `justify-start` itself: a parent's zero-weight child rule, such as the docs
  *   stage's `[:where(&>*)]:justify-center`, cannot center the thumb and push it past the end.
  * - `control` is what the Switch control adds to the track: the `peer` marker for a sibling's
- *   `peer-*` styles, the native outline reset, a 24px hit area around the track drawn by its
- *   `after:` pseudo-element, the focus ring and the state face.
+ *   `peer-*` styles, the native outline reset, the hit area of `controlHitArea`, at least
+ *   24px square, drawn by its `after:` pseudo-element, the focus ring and the state face.
  *
  * The checked face reads `data-checked` and `data-unchecked` on each part, so any element that
  * carries those attributes draws the same switch from `root` and `thumb`. The data table filter's
@@ -37,7 +38,8 @@ export const switchVariants = tv({
       // The track is a <span>, so the state face keys off Base UI's `data-disabled` and
       // `data-invalid` attributes, plus a consumer's `aria-invalid`.
       // oxlint-disable-next-line elmera/no-local-focus-ring -- native outline off; ring comes from the shared adapter
-      "peer outline-none after:absolute after:-inset-x-3 after:-inset-y-3 after:content-['']",
+      "peer outline-none",
+      controlHitArea({ block: 3 }),
       selfFocusRingClass,
       dataStateFaceClass
     ),
