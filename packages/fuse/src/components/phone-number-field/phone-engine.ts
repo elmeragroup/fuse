@@ -3,6 +3,7 @@ import {
   AsYouType,
   getCountries as getMetadataCountries,
   getCountryCallingCode,
+  Metadata,
 } from "libphonenumber-js/core";
 
 import { flagAssets } from "../../flags";
@@ -141,11 +142,13 @@ type ParsedPhoneInput = {
   readonly formatted: string;
   /**
    * Whether the parser read the entry as international, as `AsYouType#isInternational` reports. An
-   * entry that starts with `+` counts. So do entries with no `+`: one dialed with the default
+   * entry that starts with `+` counts. So can entries with no `+`: one dialed with the default
    * country's exit code, such as `011 52…` from the US, even before a calling code follows, and
    * one that starts with the calling code itself, such as `46701234567` from Sweden.
    */
   readonly international: boolean;
+  /** The characters the parser read, as `AsYouType#getChars` returns them. */
+  readonly chars: string;
 };
 
 /** An input and the default country to parse it in, as {@link PhoneParser.parse} takes them. */
@@ -160,7 +163,12 @@ export type ParseRead = {
 function parsePhoneInput({ input, country }: ParseRead, metadata: MetadataJson): ParsedPhoneInput {
   const asYouType = new AsYouType(country, metadata);
   const formatted = asYouType.input(input);
-  return { phoneNumber: asYouType.getNumber(), formatted, international: asYouType.isInternational() };
+  return {
+    phoneNumber: asYouType.getNumber(),
+    formatted,
+    international: asYouType.isInternational(),
+    chars: asYouType.getChars(),
+  };
 }
 
 /**
@@ -301,6 +309,29 @@ function hasInternationalDigits(digits: string): boolean {
  */
 export function toE164Digits(digits: string): string {
   return digits.replace(E164_NOISE_REGEX, "");
+}
+
+/**
+ * Whether an entry's digits start with an exit code of `country`, such as `011` in the US, as the
+ * numbering plan's exit-code pattern in `metadata` reads them. The parser reads such an entry as an
+ * international number, and it can read digits that start with the country's calling code the same
+ * way, as it does `46701234567` in Sweden, so only the exit code tells the two apart. The parser
+ * rejects an exit code followed by `0`, since no calling code starts with `0`, and so does this.
+ *
+ * @param digits - The characters the parser read of the entry, as `AsYouType#getChars` returns
+ *   them. Anything but digits, such as a leading `+`, is dropped before matching.
+ * @param country - The country the entry was typed in, a row of `metadata`.
+ * @param metadata - The catalog the entry was read under.
+ * @returns Whether the digits start with one of the country's exit codes.
+ */
+export function startsWithExitCode(digits: string, country: CountryCode, metadata: MetadataJson): boolean {
+  const catalog = new Metadata(metadata);
+  catalog.selectNumberingPlan(country);
+  const exitCode = catalog.numberingPlan?.IDDPrefix();
+  if (exitCode === undefined) return false;
+  const national = toNationalDigits(digits);
+  const dialed = new RegExp(`^(?:${exitCode})`).exec(national)?.[0];
+  return dialed !== undefined && dialed !== "" && national.charAt(dialed.length) !== "0";
 }
 
 /** National digits without the separators `cleanPhoneInput` lets through. */

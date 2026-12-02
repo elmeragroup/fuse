@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import * as BaseEditor from "../../../test/phone-base/phone-editor";
 import { phoneEditorFixtures } from "../../../test/phone-editor-fixtures";
-import { TRACE_CODES } from "../../../test/phone-number-oracle";
+import { CALLING_CODES, TRACE_CODES } from "../../../test/phone-number-oracle";
 import type { TraceCode } from "../../../test/phone-number-oracle";
 import {
   NATIONAL_NUMBERS,
@@ -531,8 +531,8 @@ describe("PhoneEditor without countryCode, against the base editor", () => {
  * field shows a national entry the user typed, perhaps after a change of format flags, and the
  * metadata changes between the min and max documents with the entry's country still offered. The
  * field must then show and submit what typing the same entry under the new props gives. The entry
- * is a trace country's national number, typed with or without its trunk prefix, or a lone trunk
- * `0`. It runs uncontrolled and controlled, under `defaultCountryCode` or `countryCode`.
+ * is a trace country's national number, typed with or without its trunk prefix or behind its
+ * calling code with no `+` (#1307), or a lone trunk `0`. It runs uncontrolled and controlled, under `defaultCountryCode` or `countryCode`.
  */
 describe("PhoneEditor, a typed national entry under new metadata", () => {
   const { fill, shown } = phoneEditorFixtures(PhoneEditor);
@@ -551,13 +551,14 @@ describe("PhoneEditor, a typed national entry under new metadata", () => {
     fc.record({ outputFormat: formats, international: fc.boolean(), formatOnType: fc.boolean() });
 
   /**
-   * National entries of `country`: its number, with its trunk prefix where it writes one, and
-   * that prefix alone.
+   * National entries of `country`: its number, behind its calling code with no `+`, with its
+   * trunk prefix where it writes one, and that prefix alone.
    */
   function entriesOf(country: TraceCode): readonly string[] {
     const trunked = pasteText(country, "national");
     const number = NATIONAL_NUMBERS[country];
-    return trunked === number ? [number] : [number, trunked, trunked.slice(0, 1)];
+    const dialed = [number, CALLING_CODES[country] + number];
+    return trunked === number ? dialed : [...dialed, trunked, trunked.slice(0, 1)];
   }
 
   /**

@@ -2,7 +2,7 @@ import type { MetadataJson } from "libphonenumber-js/core";
 import maxMetadata from "libphonenumber-js/metadata.max.json";
 import { describe, expect, it } from "vitest";
 
-import { phoneEditorFixtures } from "../../../test/phone-editor-fixtures";
+import { phoneEditorFixtures, seWithoutTrunkPrefix } from "../../../test/phone-editor-fixtures";
 import * as PhoneEditor from "./phone-editor";
 import type { PhoneEditorProps } from "./phone-editor";
 import { defaultMetadata } from "./phone-engine";
@@ -270,42 +270,93 @@ describe("PhoneEditor.reconcile, a national draft under new metadata", () => {
     }
   );
 
-  /** Fuse's metadata with Canada's exit code changed from `011` to `010`. */
-  const canadaExitCode010: MetadataJson = {
-    ...defaultMetadata,
-    countries: { ...defaultMetadata.countries, CA: defaultMetadata.countries.CA?.with(1, "010") },
-  };
+  /** Fuse's metadata with `country`'s exit code changed to `exitCode`. */
+  function withExitCode(country: "CA" | "SE", exitCode: string): MetadataJson {
+    const countries = defaultMetadata.countries;
+    return {
+      ...defaultMetadata,
+      countries: { ...countries, [country]: countries[country]?.with(1, exitCode) },
+    };
+  }
 
-  // The field read each entry as dialed with an exit code, so new metadata reads it again by its
-  // international form, as before #1256, even before a whole calling code follows. That form names
-  // no number yet, so the field empties.
+  // The field read each entry as dialed with an exit code under the old metadata, so new metadata
+  // reads it again by its international form, as before #1256, even before a whole calling code
+  // follows. That form names no number yet, so the field empties.
   it.each([
     // `011`, the US exit code, reads as one from its third digit, before a calling code.
-    { entry: "011", via: "fill", country: "US", countries: ["US", "CA"], metadata: maxMetadata },
-    { entry: "011 1", via: "fill", country: "US", countries: ["US", "CA"], metadata: maxMetadata },
+    {
+      entry: "011",
+      via: "fill",
+      country: "US",
+      countries: ["US", "CA"],
+      from: defaultMetadata,
+      to: maxMetadata,
+    },
+    {
+      entry: "011 1",
+      via: "fill",
+      country: "US",
+      countries: ["US", "CA"],
+      from: defaultMetadata,
+      to: maxMetadata,
+    },
     // The reader stops at the tab, after Bolivia's exit code `00` and the calling code `1`. All the
-    // digits, `001555`, would instead start with its longer exit code `0015`.
-    { entry: "0 0 1\t555", via: "paste", country: "BO", countries: ["BO", "US"], metadata: maxMetadata },
+    // digits, `00150`, would instead start with its longer exit code `0015` followed by `0`, which
+    // the parser reads as no exit code.
+    {
+      entry: "0 0 1\t50",
+      via: "paste",
+      country: "BO",
+      countries: ["BO", "US"],
+      from: defaultMetadata,
+      to: maxMetadata,
+    },
     // Under the new metadata `011` is no Canadian exit code, so typing `011 9` there submits
     // `+10119`.
-    { entry: "011 9", via: "fill", country: "CA", countries: ["CA", "US"], metadata: canadaExitCode010 },
+    {
+      entry: "011 9",
+      via: "fill",
+      country: "CA",
+      countries: ["CA", "US"],
+      from: defaultMetadata,
+      to: withExitCode("CA", "010"),
+    },
+    // `119`, Canada's exit code under the old metadata, also starts with its calling code `1`.
+    {
+      entry: "119 9",
+      via: "fill",
+      country: "CA",
+      countries: ["CA", "US"],
+      from: withExitCode("CA", "119"),
+      to: maxMetadata,
+    },
   ] as const)(
     "reads $entry, dialed with an exit code from $country, by its international form",
-    ({ entry, via, country, countries, metadata }) => {
+    ({ entry, via, country, countries, from, to }) => {
       const props = { countries, defaultCountryCode: country, outputFormat: "e164" } as const;
-      const empty = PhoneEditor.create(props);
+      const empty = PhoneEditor.create({ ...props, metadata: from });
       const entered = via === "paste" ? PhoneEditor.paste(empty, entry) : fill(empty, entry);
-      const next = PhoneEditor.reconcile(entered, { ...props, metadata });
+      const next = PhoneEditor.reconcile(entered, { ...props, metadata: to });
       expect(shown(next)).toEqual({ display: "", output: "", country });
     }
   );
 
-  // The reader reads digits that start with the calling code as an international number with no
-  // `+`, so new metadata reads them by their international form, as before #1256. Typing them
-  // under the new metadata keeps `46701234567` instead (#1307).
-  it("reads digits typed with their calling code and no + by their international form", () => {
+  // Typed in Sweden, these digits start with its calling code `46` and no `+`. New metadata shows
+  // and submits what typing them under it gives, also where it reads another number in them, as
+  // Sweden without its trunk prefix does in `460701234567`. The parser reads no exit code in `46`
+  // followed by `0`, since no calling code starts with `0`, so the last row starts with its calling
+  // code too.
+  it.each([
+    { typed: "46701234567", from: defaultMetadata, to: maxMetadata, output: "46701234567" },
+    { typed: "460701234567", from: defaultMetadata, to: seWithoutTrunkPrefix, output: "460701234567" },
+    { typed: "460701234567", from: withExitCode("SE", "46"), to: maxMetadata, output: "460701234567" },
+  ])("keeps $typed, typed with its calling code and no +, as typed", ({ typed, from, to, output }) => {
     const props = { defaultCountryCode: "SE", outputFormat: "raw" } as const;
-    const next = PhoneEditor.reconcile(typedUnder(props, "46701234567"), { ...props, metadata: maxMetadata });
-    expect(shown(next)).toEqual({ display: "701234567", output: "701234567", country: "SE" });
+    const next = PhoneEditor.reconcile(typedUnder({ ...props, metadata: from }, typed), {
+      ...props,
+      metadata: to,
+    });
+    expect(shown(next)).toEqual(shown(typedUnder({ ...props, metadata: to }, typed)));
+    expect(shown(next)).toMatchObject({ output, country: "SE" });
   });
 });

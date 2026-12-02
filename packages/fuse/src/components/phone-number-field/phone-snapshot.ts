@@ -11,6 +11,7 @@ import {
   requirePickerCountries,
   resolvePhoneFieldValues,
   resolveSelectedCountry,
+  startsWithExitCode,
   toE164Digits,
   valuesRead,
 } from "./phone-engine";
@@ -400,9 +401,11 @@ export function keptAsEntered(
  * digits again in the same country. The draft keeps its digits as entered when it stays in its
  * country and the digits still name the same number, or no number yet, such as `0`. Read by its
  * international form, the draft would lose its trunk prefix from the output, and a lone `0` has no
- * international form. A draft the parser read as an international number with no `+` keeps its
- * international form: one dialed with an exit code, such as `011 52…` from the US, even before a
- * whole calling code follows, and one that starts with its calling code, such as `46701234567`.
+ * international form. A draft dialed with an exit code, such as `011 52…` from the US, keeps its
+ * international form, even before a whole calling code follows, as the previous catalog's exit
+ * codes tell. The parser can also read a draft that starts with its own country's calling code as an
+ * international number with no `+`, as it does `46701234567` in Sweden. That draft is read again as
+ * typed under the new catalog, even when the catalog reads another number in its digits.
  *
  * @param previous - The number shown under `from`.
  * @param country - The country it stays in, a row of `to`.
@@ -420,8 +423,11 @@ function retypedDraft(
   if (digits === "" || digits.startsWith("+") || parsedNational === true) return null;
   if (previous.country.code !== country.code) return null;
   // The parse the previous values came from, which the parser keeps.
-  if (from.parser.parse(entryRead(previous, from)).international) return null;
+  const { international, chars } = from.parser.parse(entryRead(previous, from));
+  if (international && startsWithExitCode(chars, previous.country.code, from.parser.metadata)) return null;
   const typed = snapshot({ digits, country }, to);
+  // Digits behind their calling code name the number the new catalog reads in them, as typing does.
+  if (international) return typed;
   return values.number === undefined || typed.values.number === values.number ? typed : null;
 }
 
