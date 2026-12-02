@@ -2,12 +2,12 @@
 // committed Elhub rows.
 import type { ReactElement } from "react";
 
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { nextFrames, recordFrames } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, recordFrames } from "../../../test/animation-frames";
 import { S06Chart } from "../../../test/chart/bar-charts";
 import {
   bars as drawnBars,
@@ -442,6 +442,258 @@ describe("the anchor prop on a vertical chart", () => {
     rerender(view("point"));
     await expect.poll(bottom).toBeCloseTo(bar.top - 8, 0);
     expect(popup()).toBe(open);
+  });
+});
+
+// Where the popup rests as it steps, closes and reopens, and as its marks move. The oracle is
+// `Chart.Tooltip`'s documented rest. The popup rests 8 px above the highest mark under it. On a
+// step that would lower it by 16 px or less, it keeps the height it had before the step. Closing
+// forgets that kept height, so a reopened popup rests 8 px above its own mark again. A mark that
+// draws somewhere new moves the popup with it. Each band is a third of the plot and wider than the popup, so
+// only the active slot's bar lies under it.
+describe("the resting popup", () => {
+  beforeEach(async () => {
+    await page.viewport(1024, 768);
+  });
+
+  /**
+   * Bar a is tall, b is 4% lower, which is under 16 px on the default plot, and c is short. The
+   * chart sits in a scroller with room to scroll below it, and beside it when `width` passes the
+   * viewport's.
+   */
+  function restChart(width = 840) {
+    return renderThemed(
+      <div data-testid="scroller" style={{ height: 600, overflow: "auto" }}>
+        <div style={{ padding: "160px 24px 300px", width, boxSizing: "border-box" }}>
+          <LocaleProvider locale="en-US">
+            <Chart.Root
+              data={[
+                { name: "a", v: 100 },
+                { name: "b", v: 96 },
+                { name: "c", v: 20 },
+              ]}
+              config={{ v: { label: "V", color: "chart-1" } }}
+              xKey="name"
+              data-intro="none"
+              aria-label="Rest">
+              <Chart.Bar dataKey="v" />
+              <Chart.Tooltip />
+            </Chart.Root>
+          </LocaleProvider>
+        </div>
+      </div>
+    );
+  }
+
+  function scrollerOf(host: HTMLElement): HTMLElement {
+    const scroller = host.querySelector<HTMLElement>('[data-testid="scroller"]');
+    if (scroller === null) throw new Error("no scroller");
+    return scroller;
+  }
+
+  /** The popup's positioner, which Base UI places and the glide moves. */
+  function positioner(): HTMLElement {
+    const node = mountedPopup()?.parentElement;
+    if (node == null) throw new Error("no popup");
+    return node;
+  }
+
+  /** Where the popup shows on this frame, from its positioner's box. */
+  type Placed = {
+    readonly left: number;
+    readonly center: number;
+    readonly right: number;
+    readonly bottom: number;
+  };
+
+  function placed(): Placed {
+    const box = positioner().getBoundingClientRect();
+    return { left: box.left, center: (box.left + box.right) / 2, right: box.right, bottom: box.bottom };
+  }
+
+  function barBox(host: HTMLElement, index: number): DOMRect {
+    const bar = drawnBars(host)[index];
+    if (bar === undefined) throw new Error(`no bar ${String(index)}`);
+    return bar.getBoundingClientRect();
+  }
+
+  function barTop(host: HTMLElement, index: number): number {
+    return barBox(host, index).top;
+  }
+
+  function barCenter(host: HTMLElement, index: number): number {
+    const box = barBox(host, index);
+    return (box.left + box.right) / 2;
+  }
+
+  /** The pointer over a slot, low in its column, where every bar reaches. */
+  function slotPoint(host: HTMLElement, index: number): [number, number] {
+    const plot = surfaceBox(host);
+    return [plot.left + (plot.width * (index + 0.5)) / 3, plot.bottom - 2];
+  }
+
+  /**
+   * Every glide the positioner starts from now on, paused where it starts. A glide is the script
+   * animation the glider starts as Base UI writes the positioner's style, so CSS transitions and
+   * animations on the positioner stay out. The glider's observer was made when the positioner
+   * mounted, and this observer, made later, runs after it in the same microtask checkpoint, so it
+   * pauses the glide before any frame of it plays, however long the renderer stalls.
+   */
+  function pauseGlides(node: HTMLElement): Animation[] {
+    const paused: Animation[] = [];
+    const observer = new MutationObserver(() => {
+      for (const animation of node.getAnimations()) {
+        if (animation instanceof CSSTransition || animation instanceof CSSAnimation) continue;
+        if (paused.includes(animation)) continue;
+        animation.pause();
+        paused.push(animation);
+      }
+    });
+    observer.observe(node, { attributes: true, attributeFilter: ["style"] });
+    onTestFinished(() => {
+      observer.disconnect();
+    });
+    return paused;
+  }
+
+  it("glides from a to the slightly lower b at the height it rested at over a", async () => {
+    const { host } = restChart();
+    const [aTop, bTop] = [barTop(host, 0), barTop(host, 1)];
+    const [aCenter, bCenter] = [barCenter(host, 0), barCenter(host, 1)];
+    // The fixture's precondition: b is lower than a, by no more than the 16 px a step keeps.
+    expect(bTop - aTop).toBeGreaterThan(1);
+    expect(bTop - aTop).toBeLessThanOrEqual(16);
+    await pointerTo(...slotPoint(host, 0));
+    expect(label()).toBe("a");
+    const node = positioner();
+    expect(node.getAnimations()).toEqual([]);
+    const start = placed();
+    expect(start.center).toBeCloseTo(aCenter, 0);
+    expect(start.bottom).toBeCloseTo(aTop - 8, 0);
+    const glides = pauseGlides(node);
+    await pointerAt(...slotPoint(host, 1));
+    await pollFrames(() => glides.length > 0, true, 120);
+    // Two more frames, in which a second place Base UI wrote would start a second glide.
+    await nextFrames(2);
+    expect(label()).toBe("b");
+    expect(glides).toHaveLength(1);
+    const [glide] = glides;
+    if (glide === undefined) throw new Error("no glide");
+    const duration = Number(glide.effect?.getTiming().duration);
+    expect(duration).toBeGreaterThan(0);
+    // The glide's spring is critically damped, so it never passes b, and at these points of its
+    // run it is still short of b by more than a pixel.
+    for (const share of [0.2, 0.4, 0.6]) {
+      glide.currentTime = duration * share;
+      const frame = placed();
+      expect(frame.bottom, `the bottom at ${String(share)} of the glide`).toBeCloseTo(aTop - 8, 0);
+      expect(frame.center, `the center at ${String(share)} of the glide`).toBeGreaterThan(aCenter + 1);
+      expect(frame.center, `the center at ${String(share)} of the glide`).toBeLessThan(bCenter - 1);
+    }
+    glide.finish();
+    await glide.finished;
+    // The glide lands over b, still at a's height, where Base UI placed the popup, and lets go of
+    // the positioner, so it holds no place over the ones Base UI writes next.
+    expect(node.getAnimations()).not.toContain(glide);
+    const landed = placed();
+    expect(landed.center).toBeCloseTo(bCenter, 0);
+    expect(landed.bottom).toBeCloseTo(aTop - 8, 0);
+  });
+
+  // Closing over b after the step from a leaves a's height as the place b's step started from, and
+  // closing over a leaves it as the place b's step would start from. Either one kept past the close
+  // reopens the popup at a's height.
+  it.each([
+    ["over b after the step from a", [0, 1]],
+    ["over a", [0]],
+  ])(
+    "forgets a's height once it closes %s, and paints its first frame reopened 8 px above b",
+    async (_, path) => {
+      const { host } = restChart();
+      const [aTop, bTop] = [barTop(host, 0), barTop(host, 1)];
+      expect(bTop - aTop).toBeGreaterThan(1);
+      for (const slot of path) await pointerTo(...slotPoint(host, slot));
+      expect(placed().bottom).toBeCloseTo(aTop - 8, 0);
+      const open = openPopup();
+      await pointerTo(4, 4);
+      await expect.poll(() => visible(open)).toBe(false);
+      expect(popup()).toBeNull();
+      // Every frame from before the pointer moves back until the first frame the popup paints, which
+      // is the only one whose place the reader sees.
+      const frames = recordFrames(
+        () => (popupPaints() ? { label: label(), bottom: placed().bottom } : null),
+        popupPaints
+      );
+      await pointerAt(...slotPoint(host, 1));
+      const first = (await frames).at(-1);
+      expect(first?.label).toBe("b");
+      expect(first?.bottom, "the first painted frame").toBeCloseTo(bTop - 8, 0);
+    }
+  );
+
+  it("follows c's bar on the first frame after each scroll under a popup a key opened", async () => {
+    // Wider than the viewport, so c's column passes its right edge until the scroller scrolls right.
+    const { host } = restChart(1200);
+    // Off the plot, so the scroll moves no slot under the pointer.
+    await pointerAt(4, 4);
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect.poll(label).toBe("c");
+    await expect.poll(() => positioner().getAnimations().length).toBe(0);
+    const scroller = scrollerOf(host);
+    expect(scroller.scrollLeft).toBe(0);
+    // The fixture's precondition: the popup over c stops 8 px inside the viewport's right edge,
+    // left of c's center, and inside c's third of the plot, so c's bar is the only one under it.
+    const viewport = document.documentElement.clientWidth;
+    const plot = surfaceBox(host);
+    const clamped = placed();
+    expect(clamped.right).toBeCloseTo(viewport - 8, 0);
+    expect(clamped.center).toBeLessThan(barCenter(host, 2) - 4);
+    expect(clamped.left).toBeGreaterThan(plot.left + (plot.width * 2) / 3);
+    expect(clamped.bottom).toBeCloseTo(barTop(host, 2) - 8, 0);
+    const before = barTop(host, 2);
+    // The scroll keeps the slot and the measures, so the popup's anchor is the one it already has.
+    const down = recordFrames(
+      () => ({ bar: barTop(host, 2), placed: placed() }),
+      () => true
+    );
+    scroller.scrollTop = 40;
+    const [afterDown] = await down;
+    expect(afterDown?.bar).toBeCloseTo(before - 40, 0);
+    expect(afterDown?.placed.right).toBeCloseTo(viewport - 8, 0);
+    expect(afterDown?.placed.bottom).toBeCloseTo((afterDown?.bar ?? 0) - 8, 0);
+    // A scroll right brings c's column into the viewport, where the popup centers on it again.
+    const right = recordFrames(
+      () => ({ bar: barTop(host, 2), center: barCenter(host, 2), placed: placed() }),
+      () => true
+    );
+    scroller.scrollLeft = 200;
+    const [afterRight] = await right;
+    expect(label()).toBe("c");
+    expect(afterRight?.placed.right).toBeLessThan(viewport - 9);
+    expect(afterRight?.placed.center).toBeCloseTo(afterRight?.center ?? 0, 0);
+    expect(afterRight?.placed.bottom).toBeCloseTo((afterRight?.bar ?? 0) - 8, 0);
+  });
+
+  it("rests 8 px above c's bar on the first frame after a transform raises the bar while the popup is open", async () => {
+    const { host } = restChart();
+    await pointerTo(...slotPoint(host, 2));
+    expect(label()).toBe("c");
+    const before = barTop(host, 2);
+    expect(placed().bottom).toBeCloseTo(before - 8, 0);
+    const bar = drawnBars(host)[2];
+    if (bar === undefined) throw new Error("no bar c");
+    // The roof's watch sees the transform as new geometry and places the popup again before the
+    // next frame, so the first frame that draws the raised bar draws the popup over it.
+    const frames = recordFrames(
+      () => ({ bar: barTop(host, 2), bottom: placed().bottom }),
+      () => barTop(host, 2) < before - 1
+    );
+    // A consumer's transform raises the bar 60 px.
+    bar.setAttribute("transform", "translate(0 -60)");
+    const first = (await frames).at(-1);
+    expect(first?.bar).toBeCloseTo(before - 60, 0);
+    expect(first?.bottom, "the first frame with the raised bar").toBeCloseTo((first?.bar ?? 0) - 8, 0);
   });
 });
 
