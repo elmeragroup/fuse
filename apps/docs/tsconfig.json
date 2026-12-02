@@ -20,5 +20,8 @@
     "next-env.d.ts",
     "mdx-components.tsx"
   ],
-  "exclude": ["node_modules"]
+  // The program reaches the MDX prop checks through src/generated/mdx-type-checks.ts, which imports
+  // the current set. A turbo cache hit can leave an older run's check in the folder, so the folder
+  // itself is no root.
+  "exclude": ["node_modules", "src/generated/mdx-type-checks"]
 }
