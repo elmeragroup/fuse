@@ -28,7 +28,12 @@ function lengthOf(value: string): number {
  * The box a target's pointer events reach: its border box, grown by an absolutely positioned
  * pseudo-element that extends it, as the `hit-area-*` utility's `::before` does for a chip's remove
  * button. The pseudo-element's box comes from its computed insets, which are negative where it
- * reaches past the target, so the visible glyph's size never counts as the target's.
+ * reaches past the target, so the visible glyph's size never counts as the target's. The insets
+ * place it against the target's padding box, inside the border, as CSS 2 §10.1 places an
+ * absolutely positioned box in a positioned parent. So the target must be the pseudo-element's
+ * containing block, unscrolled, and not scaled by its own or an ancestor's transform, with insets
+ * that resolve to px: an unpositioned target's pseudo-element is placed against a positioned
+ * ancestor instead, and this measures it wrongly.
  *
  * @param target - The control.
  * @param pseudo - The pseudo-element that draws the hit area.
@@ -40,10 +45,14 @@ export function hitAreaOf(target: Element, pseudo: "::before" | "::after" = "::b
   if (area.content === "none" || area.position !== "absolute") {
     return rect;
   }
-  const left = Math.min(rect.left, rect.left + lengthOf(area.left));
-  const top = Math.min(rect.top, rect.top + lengthOf(area.top));
-  const right = Math.max(rect.right, rect.right - lengthOf(area.right));
-  const bottom = Math.max(rect.bottom, rect.bottom - lengthOf(area.bottom));
+  const border = getComputedStyle(target);
+  const left = Math.min(rect.left, rect.left + lengthOf(border.borderLeftWidth) + lengthOf(area.left));
+  const top = Math.min(rect.top, rect.top + lengthOf(border.borderTopWidth) + lengthOf(area.top));
+  const right = Math.max(rect.right, rect.right - lengthOf(border.borderRightWidth) - lengthOf(area.right));
+  const bottom = Math.max(
+    rect.bottom,
+    rect.bottom - lengthOf(border.borderBottomWidth) - lengthOf(area.bottom)
+  );
   return new DOMRect(left, top, right - left, bottom - top);
 }
 

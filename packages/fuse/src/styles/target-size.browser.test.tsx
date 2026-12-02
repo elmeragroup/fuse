@@ -676,3 +676,48 @@ describe("the 24px target floor", () => {
     });
   });
 });
+
+/**
+ * Unit under test: `hitAreaOf`.
+ * Oracle: CSS 2's placement of an absolutely positioned box against its positioned parent's padding
+ * edge, worked by hand for a box with a different border width on each side and a pseudo-element
+ * that reaches past it by a different inset on each side.
+ */
+describe("a target's hit area", () => {
+  it("grows the border box by a pseudo-element placed against the padding box", () => {
+    renderThemed(
+      <>
+        <style>{`.hit-area-probe::after { content: ""; position: absolute; inset: -5px -6px -7px -8px; }`}</style>
+        <span
+          data-testid="probe"
+          className="hit-area-probe"
+          style={{
+            position: "absolute",
+            top: 40,
+            left: 40,
+            boxSizing: "border-box",
+            width: 20,
+            height: 10,
+            borderStyle: "solid",
+            borderWidth: "2px 1px 4px 3px",
+            padding: "1px 2px",
+          }}
+        />
+        {/* The probe's padding box starts inside its 3px left and 2px top borders, at (43, 42),
+            and spans 20 - 3 - 1 = 16px by 10 - 2 - 4 = 4px; the padding sits inside it, so a
+            content-box reading would be off. The insets reach 8px left, 5px up, 6px right and
+            7px down from it, which puts the hit area at (35, 37), 30px by 16px. */}
+        <span
+          data-testid="expected"
+          style={{ position: "absolute", top: 37, left: 35, width: 30, height: 16 }}
+        />
+      </>
+    );
+    const area = hitAreaOf(page.getByTestId("probe").element(), "::after");
+    const expected = page.getByTestId("expected").element().getBoundingClientRect();
+    expect(area.left, "left").toBe(expected.left);
+    expect(area.top, "top").toBe(expected.top);
+    expect(area.width, "width").toBe(expected.width);
+    expect(area.height, "height").toBe(expected.height);
+  });
+});
