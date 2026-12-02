@@ -19,10 +19,14 @@ function checkboxNamed(name: string, checked?: boolean): HTMLElement {
   return element;
 }
 
-function groupNamed(name: string): HTMLElement {
-  const element = page.getByRole("group", { name, exact: true }).element();
-  if (!(element instanceof HTMLElement)) {
-    throw new Error(`expected group named ${name}`);
+/** The `<fieldset>` named `name`. A CheckboxGroup's options group inside it carries the same name. */
+function fieldsetNamed(name: string): HTMLFieldSetElement {
+  const element = page
+    .getByRole("group", { name, exact: true })
+    .elements()
+    .find((group) => group instanceof HTMLFieldSetElement);
+  if (!(element instanceof HTMLFieldSetElement)) {
+    throw new Error(`expected fieldset named ${name}`);
   }
   return element;
 }
@@ -178,7 +182,7 @@ describe("CheckboxGroup", () => {
       </CheckboxGroup>
     );
 
-    expect(groupNamed("Toppings")).toBeTruthy();
+    expect(fieldsetNamed("Toppings")).toBeTruthy();
     expect(checkboxNamed("Pepperoni", false).getAttribute("aria-checked")).toBe("false");
     await userEvent.click(page.getByRole("checkbox", { name: "Pepperoni", exact: true }));
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -249,6 +253,33 @@ describe("CheckboxGroup", () => {
     expect(getComputedStyle(checkboxNamed("Mushroom", false)).borderTopColor).toBe(
       cssVarColor(pepperoni, "--error")
     );
+  });
+
+  it("names the options group by its legend and describes it by the error after a failed submit", async () => {
+    renderThemed(
+      <Form aria-label="Order">
+        <CheckboxGroup name="terms" label="Vilkår">
+          <Field.Item>
+            <Field.Label>
+              <Checkbox value="accept" required />
+              Jeg godtar
+            </Field.Label>
+          </Field.Item>
+        </CheckboxGroup>
+        <button type="submit">Send</button>
+      </Form>
+    );
+
+    await userEvent.click(page.getByRole("button", { name: "Send", exact: true }));
+    await expect.element(page.getByRole("alert")).toBeInTheDocument();
+    const error = page.getByRole("alert").element().textContent;
+    expect(error).not.toBe("");
+    const options = fieldsetNamed("Vilkår").querySelector('[role="group"]');
+    if (!(options instanceof HTMLElement)) {
+      throw new Error("expected a group inside the fieldset");
+    }
+    await expect.element(options).toHaveAccessibleName("Vilkår");
+    await expect.element(options).toHaveAccessibleDescription(error);
   });
 
   it("threads the Field name onto member hidden inputs", async () => {

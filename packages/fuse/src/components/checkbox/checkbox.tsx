@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { useId } from "react";
 
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
@@ -152,10 +153,16 @@ export function CheckboxGroup({
   className,
   children,
 }: CheckboxGroupProps): ReactElement {
+  // Base UI's CheckboxGroup takes `aria-labelledby` only from a `Field.Label`, so under a legend the
+  // options group, which carries the error as its description, has no name. Base UI's RadioGroup
+  // falls back to the fieldset legend. Until CheckboxGroup does too (#504), point it at the legend.
+  const legendId = useId();
+  const labelledBy = label ? legendId : undefined;
   return (
     <FieldFrame
       heading="legend"
       label={label}
+      legendId={legendId}
       isLabelHidden={isLabelHidden}
       description={description}
       errorMessage={errorMessage}
@@ -168,6 +175,7 @@ export function CheckboxGroup({
         // The layout axis, as Card writes it: a vertical stack of selection shells is connected.
         data-direction={orientation}
         {...definedProps({
+          "aria-labelledby": labelledBy,
           id,
           value,
           defaultValue,
