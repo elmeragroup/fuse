@@ -5,12 +5,18 @@
  * `icon-sm` and `sm`, and Checkbox inflates its hit area.
  *
  * A table with `columnSizingFeature` lays out from its `<colgroup>` under `table-layout: fixed`.
- * Its width is 0, and a fixed table is never narrower than its columns together, so it is exactly
- * as wide as they are and a column's width change moves no other column. Each `<col>` reads the
- * width a resize drag previews, `--_data-table-column-preview`, ahead of the one React renders,
- * `--_data-table-column`, so the drag never writes a value React owns. The `<colgroup>`, which only
- * a sized table has, makes each body cell clip content wider than its column with an ellipsis, so
- * a table from the plain parts clips too.
+ * A pixel table's width is 0, and a fixed table is never narrower than its columns together, so it
+ * is exactly as wide as they are and a column's width change moves no other column. A weighted
+ * table, one with a percentage `<col>` from `data-table-layout.ts`, keeps the full width and takes
+ * its bounds from `--_data-table-min-width` and `--_data-table-max-width`, which `DataTable.Root`
+ * always sets both of, so a nested table never inherits an outer table's. Custom properties, not
+ * inline `min-width` and `max-width`, let `data-resizing` override them: a resize drag sets it on the
+ * `<table>` and writes every column's measured width as a preview, which turns the table into a
+ * pixel table for the drag. Each `<col>` reads the width a resize drag previews,
+ * `--_data-table-column-preview`, ahead of the one React renders, `--_data-table-column`, so the
+ * drag never writes a value React owns. The `<colgroup>`, which only a sized table has, makes each
+ * body cell clip content wider than its column with an ellipsis, so a table from the plain parts
+ * clips too.
  *
  * Header cells are the positioning context for the resize handle. The handle floors its hit width
  * at 24px, as `control-size.ts` floors the xs control, so a host root under 16px keeps the target
@@ -40,7 +46,7 @@ export const dataTableVariants = tv({
     pageStatus: "font-medium whitespace-nowrap tabular-nums",
     pageControls: "flex items-center gap-1",
     cellNumber: "tabular-nums",
-    sizedTable: "w-0 table-fixed",
+    sizedTable: "table-fixed",
     // On the `<colgroup>`, which only a sized table has, so a plain-parts table clips its body cells too.
     sizedColgroup: "[&~tbody>tr>td]:overflow-hidden [&~tbody>tr>td]:text-ellipsis",
     sizedColumn: "w-[var(--_data-table-column-preview,var(--_data-table-column))]",
@@ -55,6 +61,15 @@ export const dataTableVariants = tv({
     pressable: {
       true: { row: "cursor-pointer" },
     },
+    layout: {
+      pixels: { sizedTable: "w-0" },
+      weighted: {
+        sizedTable: [
+          "max-w-(--_data-table-max-width) min-w-(--_data-table-min-width)",
+          "data-resizing:w-0 data-resizing:max-w-none data-resizing:min-w-0",
+        ],
+      },
+    },
     sized: {
       true: {
         head: [
@@ -67,5 +82,6 @@ export const dataTableVariants = tv({
   },
   defaultVariants: {
     pressable: false,
+    layout: "pixels",
   },
 });

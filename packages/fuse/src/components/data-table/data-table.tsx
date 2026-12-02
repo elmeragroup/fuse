@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment } from "react";
-import type { ComponentProps, MouseEvent, ReactElement, ReactNode } from "react";
+import { Fragment, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import type { ComponentProps, CSSProperties, MouseEvent, ReactElement, ReactNode } from "react";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
@@ -9,7 +9,17 @@ import { pressesRegion } from "../../internal/own-click";
 import { cn } from "../../styles/cn";
 import { Skeleton } from "../skeleton/skeleton";
 import { Table } from "../table/table";
-import { SizedHead } from "./data-table-head-name";
+import type { TableRootProps } from "../table/table";
+import {
+  ColumnOrderContext,
+  rootLayout,
+  rootLayoutOf,
+  SizedHead,
+  TableLayoutContext,
+  tableIdentity,
+} from "./data-table-head-name";
+import { createLayoutCache, tableLayoutOf } from "./data-table-layout";
+import type { ColumnWeights, PixelTrack, ShareTrack, TableLayout } from "./data-table-layout";
 import type {
   CellRenderSource,
   CellSource,
@@ -20,6 +30,7 @@ import type {
   HeaderSource,
   RowSource,
   RowsSource,
+  SizingStateSource,
 } from "./data-table-source";
 import { dataTableVariants } from "./data-table-variants";
 import { dataTableStrings } from "./intl";
@@ -45,48 +56,30 @@ function ariaSort(column: HeaderSource["column"]): "ascending" | "descending" | 
   return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none";
 }
 
-/** One column of a sized table, its id and its width in px. */
-type ColumnWidth = { readonly id: string; readonly size: number };
-
-/**
- * The column widths of a table with `columnSizingFeature`, or `undefined` without it or without a
- * visible column. The last header group holds one header per visible leaf column, in display
- * order, and only a header says whether the table is sized, so a table that shows no column keeps
- * the normal layout.
- */
-function columnLayout(
-  headerGroups: ReadonlyArray<HeaderGroupSource>
-): ReadonlyArray<ColumnWidth> | undefined {
-  const leaves = headerGroups.at(-1)?.headers;
-  if (leaves === undefined || leaves.length === 0) {
-    return undefined;
-  }
-  const columns: ColumnWidth[] = [];
-  for (const header of leaves) {
-    if (header.getSize === undefined) {
-      return undefined;
-    }
-    columns.push({ id: header.column.id, size: header.getSize() });
-  }
-  return columns;
+/** A `<col>`'s width: px, or a percentage share of the space the px columns leave. */
+function trackWidth(track: PixelTrack | ShareTrack): string {
+  return track._tag === "pixels" ? `${String(track.px)}px` : `${String(track.percent)}%`;
 }
 
 /**
- * Header rows over any header renderer, after the `<colgroup>` of a sized table. `layout` is the
- * table's `columnLayout`.
+ * Header rows over any header renderer, after the `<colgroup>` of a sized table. The layout comes
+ * from the `DataTable.Root` around them for the same table, or from the table alone, without
+ * weights, outside one.
  */
 function HeaderRows<TGroup extends HeaderGroupSource>({
-  headerGroups,
-  layout,
+  table,
   renderHeader,
   ...props
 }: ComponentProps<"thead"> & {
-  headerGroups: ReadonlyArray<TGroup>;
-  layout: ReadonlyArray<ColumnWidth> | undefined;
+  table: HeaderGroupsSource<TGroup> & SizingStateSource;
   renderHeader: (header: HeaderOf<TGroup>) => ReactNode;
 }): ReactElement {
+  const root = rootLayoutOf(useContext(TableLayoutContext), table);
+  const layout = root === undefined ? tableLayoutOf(table, undefined) : root.layout;
+  const headerGroups = table.getHeaderGroups();
   const Head = layout === undefined ? Table.Head : SizedHead;
   const headClass = head({ sized: layout !== undefined });
+  const leafGroup = headerGroups.at(-1);
   const thead = (
     <Table.Header data-slot="data-table-header" {...props}>
       {headerGroups.map((group) => (
@@ -96,7 +89,11 @@ function HeaderRows<TGroup extends HeaderGroupSource>({
               key={header.id}
               colSpan={header.colSpan}
               className={headClass}
-              {...definedProps({ "aria-sort": ariaSort(header.column) })}>
+              {...definedProps({
+                "aria-sort": ariaSort(header.column),
+                // `DataTable.ResizeHandle` measures a sized table's leaf header cells by column id.
+                "data-column-id": layout !== undefined && group === leafGroup ? header.column.id : undefined,
+              })}>
               {header.isPlaceholder ? null : renderHeader(header)}
             </Head>
           ))}
@@ -111,13 +108,13 @@ function HeaderRows<TGroup extends HeaderGroupSource>({
   return (
     <>
       <colgroup className={sizedColgroup()}>
-        {layout.map((column) => (
+        {layout.tracks.map((track) => (
           // `DataTable.ResizeHandle` finds its column's `<col>` by `data-column-id` to preview a drag.
           <col
-            key={column.id}
-            data-column-id={column.id}
+            key={track.id}
+            data-column-id={track.id}
             className={sizedColumn()}
-            style={{ "--_data-table-column": `${String(column.size)}px` }}
+            style={{ "--_data-table-column": trackWidth(track) }}
           />
         ))}
       </colgroup>
@@ -179,6 +176,10 @@ function BodyRows<TRow extends { readonly id: string }>({
     renderRow: (row: TRow) => ReactNode;
   }): ReactElement {
   const strings = useLocalizedStrings(dataTableStrings);
+  // The body renders again whenever the `DataTable.Root` around it lays the table out anew, as the
+  // header does. The empty and loading rows then span the columns the header shows, and the app's
+  // `children` renders each row again, also a row not built on `DataTable.Row`.
+  useContext(TableLayoutContext);
   const { rows } = table.getRowModel();
   const columnCount = visibleColumnCount(table);
   let content: ReactNode;
@@ -219,6 +220,10 @@ export function RowCells<TCell extends CellSource>({
   className,
   ...props
 }: Omit<DataTableRowProps<TCell>, "table"> & { renderCell: (cell: TCell) => ReactNode }): ReactElement {
+  // Each row renders again whenever the `DataTable.Root` around it shows other columns, also when
+  // an app memoizes its rows, so a hidden or shown column leaves no cell under another column's
+  // header. A width change renders no row.
+  useContext(ColumnOrderContext);
   const cells = row.getVisibleCells?.() ?? row.getAllCells();
   return (
     <Table.Row
@@ -254,24 +259,114 @@ export function ContentTable<TGroup extends HeaderGroupSource, TRow extends { re
   empty,
   renderHeader,
   renderRow,
-  className,
   ...props
-}: Omit<ComponentProps<"table">, "children"> &
-  BodyState & {
-    table: HeaderGroupsSource<TGroup> & RowsSource<TRow>;
+}: Omit<TableRootProps, "children"> &
+  BodyState &
+  Pick<DataTableRootProps<TGroup>, "columnWeights"> & {
+    table: HeaderGroupsSource<TGroup> & SizingStateSource & RowsSource<TRow>;
     renderHeader: (header: HeaderOf<TGroup>) => ReactNode;
     renderRow: (row: TRow) => ReactNode;
   }): ReactElement {
-  const headerGroups = table.getHeaderGroups();
-  const layout = columnLayout(headerGroups);
   return (
-    <Table.Root
-      {...definedProps({ "aria-busy": loading === true || undefined })}
-      className={cn(layout !== undefined && sizedTable(), className)}
-      {...props}>
-      <HeaderRows headerGroups={headerGroups} layout={layout} renderHeader={renderHeader} />
+    <DataTableRoot table={table} {...definedProps({ "aria-busy": loading === true || undefined })} {...props}>
+      <HeaderRows table={table} renderHeader={renderHeader} />
       <BodyRows table={table} loading={loading} empty={empty} renderRow={renderRow} />
-    </Table.Root>
+    </DataTableRoot>
+  );
+}
+
+/** The table-level layout class of a sized table. */
+function layoutClass(layout: TableLayout | undefined): string | undefined {
+  return layout === undefined ? undefined : sizedTable({ layout: layout._tag });
+}
+
+/** The bounds a weighted table reads, both always set so a nested table inherits neither. */
+function layoutStyle(layout: TableLayout | undefined): CSSProperties | undefined {
+  if (layout?._tag !== "weighted") {
+    return undefined;
+  }
+  return {
+    "--_data-table-min-width": `${String(layout.minWidth)}px`,
+    "--_data-table-max-width": layout.maxWidth === undefined ? "none" : `${String(layout.maxWidth)}px`,
+  };
+}
+
+/** Props for `DataTable.Root`. */
+export type DataTableRootProps<TGroup extends HeaderGroupSource> = TableRootProps & {
+  /**
+   * The table whose columns the root lays out, typically from `useTable`. With
+   * `columnSizingFeature` the root lays the table out from its column widths for the
+   * `DataTable.Header` and `DataTable.ResizeHandle` inside it. Without a weighted column the table
+   * is exactly as wide as its columns, so a resize drag changes only the dragged column. A table
+   * wider than its container scrolls sideways.
+   */
+  table: HeaderGroupsSource<TGroup> & SizingStateSource;
+  /**
+   * The weight of each column in proportional units, by column id, such as
+   * `{ subject: 12, channel: 3 }` for CSS `12fr` and `3fr`. It needs `columnSizingFeature`. A visible
+   * column with a weight and no `columnSizing` entry takes its weight's share of the width the px
+   * columns leave, so the table fills its container within its width bounds. The table stops
+   * shrinking when a weighted column would go below its lower bound, and a narrower container
+   * scrolls sideways. A resizable weighted column uses the greater of `minSize` and 32px. The table
+   * stops growing when a weighted column reaches a `maxSize`. When one column's minimum needs more
+   * width than another column's maximum allows, the minimum wins, and the other column renders wider
+   * than its `maxSize` until the first resize. Bounds that hold per column without widening the
+   * table are #1315. The table ignores a weight that is not a positive
+   * finite number. A `columnSizing` entry is in px and wins over a weight. The first resize that
+   * changes a width saves px widths for all visible columns, each within its bounds, so a column that
+   * rendered wider than its `maxSize` takes its `maxSize`. A double-click or Enter on the column's `DataTable.ResizeHandle` drops its
+   * entry and gives it back its weight. To restore saved widths that mix px and `fr`, pass the `fr`
+   * columns here and leave them out of `columnSizing`.
+   */
+  columnWeights?: ColumnWeights;
+};
+
+/**
+ * A Fuse `Table.Root` laid out for a table's column widths, the root for `DataTable.Header` and
+ * `DataTable.Body`. A table with `columnSizingFeature` gets `table-layout: fixed`. Without a weighted
+ * column its width is 0, so it is exactly as wide as its columns. With one it fills its container.
+ *
+ * @template TGroup - The header group type of the table's `getHeaderGroups()`.
+ */
+export function DataTableRoot<TGroup extends HeaderGroupSource>({
+  table,
+  columnWeights,
+  className,
+  style,
+  ...props
+}: DataTableRootProps<TGroup>): ReactElement {
+  const { store } = table;
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const subscription = store?.subscribe(listener);
+      return () => {
+        subscription?.unsubscribe();
+      };
+    },
+    [store]
+  );
+  // The root, its header and its body render again when a state change moves the layout, such as a
+  // commit of widths or a hidden column, also when the app's `useTable` selector leaves that state
+  // out. Any other change, such as a row selection, keeps the cached layout and renders nothing.
+  const [layoutOf] = useState(createLayoutCache);
+  const snapshot = () => layoutOf(table, columnWeights);
+  const layout = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const identity = tableIdentity(table);
+  const value = useMemo(() => rootLayout(identity, layout), [identity, layout]);
+  const columnOrder =
+    layout === undefined ? undefined : JSON.stringify(layout.tracks.map((track) => track.id));
+  return (
+    <TableLayoutContext.Provider value={value}>
+      <ColumnOrderContext.Provider value={columnOrder}>
+        <Table.Root
+          className={cn(layoutClass(layout), className)}
+          {...definedProps({
+            style: style === undefined ? layoutStyle(layout) : { ...layoutStyle(layout), ...style },
+          })}
+          {...props}
+        />
+      </ColumnOrderContext.Provider>
+    </TableLayoutContext.Provider>
   );
 }
 
@@ -279,13 +374,13 @@ export function ContentTable<TGroup extends HeaderGroupSource, TRow extends { re
 export type DataTableHeaderProps<TGroup extends HeaderGroupSource> = ComponentProps<"thead"> & {
   /**
    * The table whose header groups render, typically from `useTable`. With `columnSizingFeature`
-   * the header renders a `<colgroup>` of the column widths before the `<thead>`. Give the
-   * `Table.Root` around it `className="w-0 table-fixed"`, as `DataTable.Content` does, so the table
-   * is as wide as its columns and a resize drag changes only the dragged column. The `<colgroup>`
-   * also makes the cells of any `<tbody>` after it, such as `DataTable.Body`'s, clip content wider
-   * than their column with an ellipsis.
+   * the header renders a `<colgroup>` of the column widths before the `<thead>`. Render it inside a
+   * `DataTable.Root` for the same table, as `DataTable.Content` does, which sizes the table for its
+   * columns and passes its `columnWeights` to the header. The `<colgroup>` also makes the cells of
+   * any `<tbody>` after it, such as `DataTable.Body`'s, clip content wider than their column with an
+   * ellipsis.
    */
-  table: HeaderGroupsSource<TGroup> & HeaderRenderSource<HeaderOf<TGroup>>;
+  table: HeaderGroupsSource<TGroup> & SizingStateSource & HeaderRenderSource<HeaderOf<TGroup>>;
 };
 
 /**
@@ -300,14 +395,8 @@ export function DataTableHeader<TGroup extends HeaderGroupSource>({
   table,
   ...props
 }: DataTableHeaderProps<TGroup>): ReactElement {
-  const headerGroups = table.getHeaderGroups();
   return (
-    <HeaderRows
-      headerGroups={headerGroups}
-      layout={columnLayout(headerGroups)}
-      renderHeader={(header) => <table.FlexRender header={header} />}
-      {...props}
-    />
+    <HeaderRows table={table} renderHeader={(header) => <table.FlexRender header={header} />} {...props} />
   );
 }
 
@@ -347,14 +436,15 @@ export type DataTableContentProps<
   TGroup extends HeaderGroupSource,
   TRow extends RowSource<TCell>,
   TCell extends CellSource = CellOf<TRow>,
-> = Omit<ComponentProps<"table">, "children"> &
+> = Omit<DataTableRootProps<TGroup>, "children" | "table"> &
   BodyState & {
     /**
      * The table to render, typically from `useTable`. With `columnSizingFeature` each column is
-     * as wide as its `size` in px, the table is as wide as its columns together, and a cell clips
-     * content wider than its column. A table wider than its container scrolls sideways.
+     * as wide as its `size` in px unless `columnWeights` weights it, and a cell clips content wider
+     * than its column. A table wider than its container scrolls sideways.
      */
     table: HeaderGroupsSource<TGroup> &
+      SizingStateSource &
       HeaderRenderSource<HeaderOf<TGroup>> &
       RowsSource<TRow> &
       CellRenderSource<TCell>;
@@ -415,6 +505,7 @@ export function DataTableRow<TCell extends CellSource>({
   return <RowCells renderCell={(cell) => <table.FlexRender cell={cell} />} {...props} />;
 }
 
+DataTableRoot.displayName = "DataTable.Root";
 DataTableContent.displayName = "DataTable.Content";
 DataTableHeader.displayName = "DataTable.Header";
 DataTableBody.displayName = "DataTable.Body";

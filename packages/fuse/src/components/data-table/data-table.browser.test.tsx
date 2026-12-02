@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { CSSProperties, ReactElement } from "react";
 
 /**
  * Browser project. Real TanStack v9 tables drive the plain and registered parts; every query is by
@@ -14,6 +14,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import type { ColumnDef, ColumnSizingState, Row, SortingState } from "@tanstack/react-table";
+import { createPortal } from "react-dom";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -32,17 +33,29 @@ import {
   registeredColumns,
   renderInEnglish,
   PlainResizableTicketTable,
+  BatchedPairTable,
+  CountingPairTable,
+  HidingPairTable,
+  NestedTables,
+  PixelPairTable,
+  PlainWeightedTicketTable,
   ResizableAssignmentTable,
   ResizableTicketTable,
+  SharedPairViews,
   subjectCellRenders,
   TICKET_COLUMN_SIZE,
   useFuseTable,
+  WeightedPairTable,
+  WeightedTicketTable,
 } from "../../../test/data-table-fixtures";
-import type { Order } from "../../../test/data-table-fixtures";
+import type { Order, SizingBatch } from "../../../test/data-table-fixtures";
 import { withLocale } from "../../../test/locale-matrix";
+import { adoptPageStyles, navigableFrame, SAME_ORIGIN } from "../../../test/navigable-frame";
 import { whilePointerPressed } from "../../../test/pointer-press";
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
+import { withTouchscreen } from "../../../test/touch-input";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
+import { isHTMLElement } from "../../internal/dom-node";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Button } from "../button/button";
 import { DropdownMenu } from "../dropdown-menu";
@@ -1042,11 +1055,11 @@ describe("DataTable column resizing", () => {
    * with the button held, then releases.
    */
   async function dragHandle(
-    name: string,
+    name: string | HTMLElement,
     moves: number | readonly number[],
     during?: () => void | Promise<void>
   ): Promise<void> {
-    const separator = handle(name);
+    const separator = name instanceof HTMLElement ? name : handle(name);
     const start = separator.getBoundingClientRect();
     const container = separator.closest("[data-slot=table-container]");
     if (!(container instanceof HTMLElement)) {
@@ -1512,5 +1525,590 @@ describe("DataTable column resizing", () => {
     const end = new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true });
     handle("Status").dispatchEvent(end);
     expect(end.defaultPrevented).toBe(true);
+  });
+
+  // Oracle: the bounds by hand, as on a column with a whole-pixel width. A column saved at 32.4px
+  // reaches the 32px floor, and one saved at 63.75px its 64px `maxSize`, by key and by drag; a
+  // rounded start width would make each of these a no-op.
+  it.each([
+    ["Home", "A", { initialSizing: { a: 32.4 } }, { a: 32 }],
+    ["End", "B", { initialSizing: { b: 63.75 }, bMaxSize: 64 }, { b: 64 }],
+    [-10, "A", { initialSizing: { a: 32.4 } }, { a: 32 }],
+    [20, "B", { initialSizing: { b: 63.75 }, bMaxSize: 64 }, { b: 64 }],
+  ] as const)("moves a fractional saved width to its bound on %s", async (input, name, props, expected) => {
+    const { sizings, onSizing } = recordSizings();
+    renderInEnglish(<PixelPairTable onSizing={onSizing} {...props} />);
+    await expect.element(page.getByRole("separator", { name: `Resize ${name} column` })).toBeInTheDocument();
+    if (input === "Home" || input === "End") {
+      handle(name).focus();
+      await userEvent.keyboard(`{${input}}`);
+    } else {
+      await dragHandle(name, input);
+    }
+    expect(sizings).toEqual([expected]);
+  });
+
+  // Oracle: origin/main's pixel behavior by hand. During a drag of A, Arrow Right on B commits 10px
+  // onto B's 100px, and A's release, 20px onto A's 100px, keeps B's width.
+  it("lets another handle of a pixel table resize during a drag", async () => {
+    const { sizings, onSizing } = recordSizings();
+    renderInEnglish(<PixelPairTable onSizing={onSizing} />);
+    await expect.element(page.getByRole("separator", { name: "Resize B column" })).toBeInTheDocument();
+
+    await dragHandle("A", 20, async () => {
+      handle("B").focus();
+      await userEvent.keyboard("{ArrowRight}");
+    });
+
+    expect(sizings).toEqual([{ b: 110 }, { a: 120, b: 110 }]);
+  });
+
+  // Oracle: the pair's 100px columns by hand. A finger drags B 20px wider and holds it there while
+  // a mouse drags A 30px wider and releases, so B still previews 120px, and the finger's release
+  // commits it beside A's 130px.
+  it("keeps one pointer's drag preview when another pointer's drag of a pixel table ends", async () => {
+    const { sizings, onSizing } = recordSizings();
+    renderInEnglish(<PixelPairTable onSizing={onSizing} />);
+    // A handle names its header cell once it has mounted, so wait for the name before measuring.
+    await expect.element(page.getByRole("columnheader", { name: "B", exact: true })).toBeInTheDocument();
+    const b = handle("B").getBoundingClientRect();
+    const finger = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    const resting = widthOf("B");
+
+    await withTouchscreen(async (screen) => {
+      await screen.place([finger]);
+      await screen.move([{ ...finger, x: finger.x + 20 }]);
+      const previewed = widthOf("B");
+      expect(previewed).toBeGreaterThan(resting);
+
+      await dragHandle("A", 30);
+
+      expect(sizings).toEqual([{ a: 130 }]);
+      expect(widthOf("B")).toBe(previewed);
+      await screen.lift();
+    });
+
+    expect(sizings).toEqual([{ a: 130 }, { a: 130, b: 120 }]);
+  });
+
+  // Oracle: the ticket rows by hand. A shows each ticket's subject and B its status, so every body
+  // cell must sit under the header of its own column, before and after A is hidden, also when the
+  // app memoizes its rows.
+  it.each(["default", "memoized"] as const)(
+    "keeps the body under its headers when a column is hidden behind a narrow selector, with %s rows",
+    async (rows) => {
+      renderInEnglish(<HidingPairTable rows={rows} />);
+      await expect.element(page.getByRole("columnheader", { name: "B", exact: true })).toBeInTheDocument();
+      const byColumn = new Map([
+        ["A", ["Invoice copy", "Change of address"]],
+        ["B", ["Open", "Waiting"]],
+      ]);
+      const expectCellsUnderTheirHeaders = () => {
+        const table = roleNamed("table", "Pair");
+        const headers = [...table.querySelectorAll("thead th")].map((cell) => cell.textContent);
+        const rows = [...table.querySelectorAll("tbody tr")].map((row) =>
+          [...row.querySelectorAll("td")].map((cell) => cell.textContent)
+        );
+        expect(rows).toEqual([0, 1].map((index) => headers.map((name) => byColumn.get(name)?.[index])));
+      };
+      expectCellsUnderTheirHeaders();
+
+      await userEvent.click(roleNamed("button", "Hide A"));
+
+      expectCellsUnderTheirHeaders();
+    }
+  );
+
+  // Oracle: the 10px key step on A's 100px default. A resize changes a width and no column, so a
+  // row the app memoizes has nothing new to show. The table keeps its widths out of the selector,
+  // so A's new width also shows that `DataTable.Content` lays out again after the commit.
+  it("renders no memoized row's cells again when a key resizes a pixel table", async () => {
+    const { sizings, onSizing } = recordSizings();
+    let cellRenders = 0;
+    renderInEnglish(
+      <CountingPairTable
+        onSizing={onSizing}
+        onCellRender={() => {
+          cellRenders += 1;
+        }}
+      />
+    );
+    await expect.element(page.getByRole("columnheader", { name: "B", exact: true })).toBeInTheDocument();
+    const before = cellRenders;
+    const restingWidth = widthOf("A");
+    handle("A").focus();
+
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(sizings).toEqual([{ a: 110 }]);
+    expect(widthOf("A")).toBeGreaterThan(restingWidth);
+    expect(cellRenders).toBe(before);
+  });
+
+  describe("with column weights", () => {
+    /**
+     * Renders `table` in a box `width` px wide and waits for its last header.
+     *
+     * @param options - The last header's name, Status by default, and a `transform` on the box.
+     * @returns The box, a `div` the table's scroll container fills, and a function that renders
+     * another table in the same box.
+     */
+    async function renderInBox(
+      table: ReactElement,
+      width: number,
+      { last = "Status", transform }: { readonly last?: string; readonly transform?: string } = {}
+    ): Promise<{ readonly box: Element; readonly rerenderInBox: (next: ReactElement) => void }> {
+      const style: CSSProperties = { width };
+      if (transform !== undefined) {
+        style.transform = transform;
+      }
+      const inBox = (content: ReactElement) => (
+        <div data-testid="box" style={style}>
+          {content}
+        </div>
+      );
+      const { rerender } = renderInEnglish(inBox(table));
+      await expect
+        .element(page.getByRole("columnheader", { name: last, exact: true }).first())
+        .toBeInTheDocument();
+      return {
+        box: page.getByTestId("box").element(),
+        rerenderInBox: (next) => {
+          rerender(inBox(next));
+        },
+      };
+    }
+
+    /** The A and B header widths of a pair table. */
+    function pairWidths(): number[] {
+      return ["A", "B"].map(widthOf);
+    }
+
+    /** The Ticket, Subject and Status header widths. */
+    function widths(): number[] {
+      return ["Ticket", "Subject", "Status"].map(widthOf);
+    }
+
+    // A box of 401.875px leaves 321.875px beside the 80px Ticket column, which splits 12:3 into
+    // 257.5px and 64.375px, both whole 64ths of a pixel, so the browser lays them out exactly and
+    // neither is a whole pixel.
+    const BOX = 401.875;
+    const SPLIT = [80, 257.5, 64.375];
+
+    /** A column's width in the split. */
+    function widthOfSplit(name: "Ticket" | "Subject" | "Status"): number {
+      return SPLIT[["Ticket", "Subject", "Status"].indexOf(name)] ?? Number.NaN;
+    }
+
+    // Oracle: CSS `fr` arithmetic by hand. Beside the 80px Ticket column, the rest of the box splits
+    // 12:3 between Subject and Status.
+    it.each([
+      ["table.Content", 800, [80, 576, 144]],
+      ["table.Content", 1200, [80, 896, 224]],
+      ["DataTable.Root", 800, [80, 576, 144]],
+    ] as const)("fills a %s box of %ipx by weight", async (part, width, expected) => {
+      const { box } = await renderInBox(
+        part === "table.Content" ? <WeightedTicketTable /> : <PlainWeightedTicketTable />,
+        width
+      );
+      expect(widths()).toEqual(expected);
+      expect(box.scrollWidth).toBe(width);
+    });
+
+    // Oracle: the 240px minimum by hand. Subject reaches its 120px `minSize` at 150px of share space
+    // and Status the handle's 32px floor at 160px, so below 80 + 160px the table stops shrinking.
+    it("overflows a box narrower than its minimum instead of shrinking a weighted column below its bound", async () => {
+      await renderInBox(<WeightedTicketTable />, 200);
+      expect(widths()).toEqual([80, 128, 32]);
+      const scroller = roleNamed("table", "Weighted tickets").closest("[data-slot=table-viewport]");
+      if (!(scroller instanceof HTMLElement)) {
+        throw new Error("expected the table container");
+      }
+      // The table is as wide as its columns, wider than the box, so the box scrolls.
+      expect(scroller.scrollWidth).toBe(widths().reduce((sum, width) => sum + width, 0));
+      expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+    });
+
+    // Oracle: the bounds by hand. While the columns can resize, Status's 32px floor at 3 of 15 parts
+    // holds the share space at 160px. Once they cannot, Status's minimum is TanStack's 20px, and
+    // Subject's 120px `minSize` at 12 of 15 parts holds it at 150px.
+    it("lays the minimum out anew when the columns stop resizing", async () => {
+      const { rerenderInBox } = await renderInBox(<WeightedTicketTable />, 200);
+      expect(widths()).toEqual([80, 128, 32]);
+
+      rerenderInBox(<WeightedTicketTable canResize={false} />);
+
+      await expect.poll(widths).toEqual([80, 120, 30]);
+    });
+
+    // Oracle: the same bounds by hand, 32px and then 20px for Status, when the app turns resizing off
+    // through `table.setOptions`, which leaves the options of the object `useTable` returned as they
+    // were.
+    it("lays the minimum out anew when table.setOptions stops the columns resizing", async () => {
+      await renderInBox(<PlainWeightedTicketTable />, 200);
+      expect(widths()).toEqual([80, 128, 32]);
+
+      await userEvent.click(roleNamed("button", "Stop resizing"));
+
+      await expect.poll(widths).toEqual([80, 120, 30]);
+    });
+
+    // Oracle: the split by hand, and Subject's 160px `size`, which the handle announces while it
+    // cannot measure the header cell. jsdom, which apps run unit tests in, has no `ResizeObserver`.
+    it("renders and announces TanStack's width in a window without ResizeObserver", async () => {
+      const { ResizeObserver } = window;
+      Reflect.deleteProperty(window, "ResizeObserver");
+      try {
+        await renderInBox(<WeightedTicketTable />, BOX);
+        expect(widths()).toEqual(SPLIT);
+        expect(handle("Subject").getAttribute("aria-valuenow")).toBe("160");
+      } finally {
+        window.ResizeObserver = ResizeObserver;
+      }
+    });
+
+    // Oracle: the cap by hand. Status reaches its 100px `maxSize` at 500px of share space, so the
+    // table stops at 80 + 500px, short of the box, and keeps the 12:3 split.
+    it("stops filling the box where a weighted column reaches its maxSize", async () => {
+      const { box } = await renderInBox(<WeightedTicketTable capped />, 800);
+      expect(widths()).toEqual([80, 400, 100]);
+      expect(roleNamed("table", "Weighted tickets").getBoundingClientRect().width).toBeLessThan(
+        box.getBoundingClientRect().width
+      );
+    });
+
+    // Oracle: the split by hand, which a click and a canceled drag leave as it was, and the app's
+    // `columnSizing`, which neither changes.
+    it("keeps the proportions after a click and a canceled drag", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedTicketTable onSizing={onSizing} />, BOX);
+      expect(widths()).toEqual(SPLIT);
+
+      await userEvent.click(handle("Subject"));
+      expect(widths()).toEqual(SPLIT);
+
+      const subject = handle("Subject");
+      const pointerId = nextPointerId(subject);
+      await dragHandle("Subject", -30, () => {
+        // The drag previews 30px off Subject's rounded start.
+        expect(widthOf("Subject")).toBe(Math.round(widthOfSplit("Subject")) - 30);
+        subject.dispatchEvent(new PointerEvent("pointercancel", { pointerId: pointerId(), bubbles: true }));
+      });
+      expect(widths()).toEqual(SPLIT);
+      expect(sizings).toEqual([]);
+    });
+
+    // Oracle: the split by hand. The drag starts from Subject's rendered 257.5px, and only its target
+    // rounds, 227.5px to 228px. The release writes every visible column's rendered width, so no
+    // column moves.
+    it("turns the visible columns into px on the first drag without moving an untouched column", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedTicketTable onSizing={onSizing} />, BOX);
+      const subject = handle("Subject");
+      // The handle announces the width it measures once its header cell has laid out.
+      await expect.poll(() => subject.getAttribute("aria-valuenow")).toBe("257.5");
+
+      await dragHandle("Subject", -30, () => {
+        expect(widths()).toEqual([80, 228, 64.375]);
+        expect(sizings).toEqual([]);
+      });
+
+      expect(sizings).toEqual([{ id: 80, subject: 228, status: 64.375 }]);
+      expect(widths()).toEqual([80, 228, 64.375]);
+      expect(subject.getAttribute("aria-valuenow")).toBe("228");
+    });
+
+    // Oracle: the split by hand. Arrow Right adds 10px to Status's rendered 64.375px, not to its 100px
+    // `size`, and rounds to 74px. Enter drops the entry, so Status takes the rest of the box again.
+    it("resizes a weighted column from its rendered width, and gives it back its weight on Enter", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedTicketTable onSizing={onSizing} />, BOX);
+      const status = handle("Status");
+      await expect.poll(() => status.getAttribute("aria-valuenow")).toBe("64.375");
+      status.focus();
+
+      await userEvent.keyboard("{ArrowRight}");
+      expect(sizings).toEqual([{ id: 80, subject: 257.5, status: 74 }]);
+      expect(widths()).toEqual([80, 257.5, 74]);
+      expect(status.getAttribute("aria-valuenow")).toBe("74");
+
+      await userEvent.keyboard("{Enter}");
+      expect(sizings.at(-1)).toEqual({ id: 80, subject: 257.5 });
+      expect(widths()).toEqual(SPLIT);
+      await expect.poll(() => status.getAttribute("aria-valuenow")).toBe("64.375");
+    });
+
+    // Oracle: the release commits the drag's own widths, Subject 30px wider than its 257.5px and
+    // rounded, and the other columns as the press measured them. A canceled drag commits nothing.
+    // Status's Arrow Right during the drag commits nothing in either case.
+    it.each([
+      ["release", [{ id: 80, subject: 288, status: 64.375 }]],
+      ["cancel", []],
+    ] as const)("lets one handle resize the table at a time, through a drag's %s", async (end, expected) => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedTicketTable onSizing={onSizing} />, BOX);
+      const subject = handle("Subject");
+      const pointerId = nextPointerId(subject);
+
+      await dragHandle("Subject", 30, async () => {
+        handle("Status").focus();
+        await userEvent.keyboard("{ArrowRight}");
+        expect(sizings).toEqual([]);
+        if (end === "cancel") {
+          subject.dispatchEvent(new PointerEvent("pointercancel", { pointerId: pointerId(), bubbles: true }));
+        }
+      });
+
+      expect(sizings).toEqual(expected);
+    });
+
+    // Oracle: the inner table's own column sizes, 70px and 90px, which the outer table's weights and
+    // column ids must not reach.
+    it("lays out a table nested in a weighted table's cell from its own columns", async () => {
+      await renderInBox(<NestedTables />, 800, { last: "Y" });
+      expect(["X", "Y"].map(widthOf)).toEqual([70, 90]);
+    });
+
+    // Oracle: the commit by hand, 10px onto A's 400px half of the box, and B's 400px kept. The
+    // component that made the table never renders again, so only `DataTable.Root`'s own
+    // subscription can lay the table out anew.
+    it("lays out a composed root anew when a commit changes the widths", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable onSizing={onSizing} />, 800, { last: "B" });
+      expect(pairWidths()).toEqual([400, 400]);
+
+      handle("A").focus();
+      await userEvent.keyboard("{ArrowRight}");
+
+      expect(sizings).toEqual([{ a: 410, b: 400 }]);
+      await expect.poll(pairWidths).toEqual([410, 400]);
+    });
+
+    // Oracle: the bounds by hand. A's 300px minimum at 1:1 holds the table at 600px, so B renders
+    // 300px, past its 100px maximum. B announces a value within its bounds and the width it shows. A
+    // drag previews B at 100px from its first move and the release saves what the preview showed,
+    // so no column moves on release.
+    it("takes a column past its maximum to its bound from a drag's first move, and keeps it there", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable aMinSize={300} bMaxSize={100} onSizing={onSizing} />, 800, {
+        last: "B",
+      });
+      expect(pairWidths()).toEqual([300, 300]);
+      const b = handle("B");
+      await expect.poll(() => b.getAttribute("aria-valuetext")).toBe("300 pixels");
+      expect(b.getAttribute("aria-valuenow")).toBe("100");
+      expect(b.getAttribute("aria-valuemax")).toBe("100");
+
+      await dragHandle("A", 10, () => {
+        expect(pairWidths()).toEqual([310, 100]);
+      });
+
+      expect(sizings).toEqual([{ a: 310, b: 100 }]);
+      expect(pairWidths()).toEqual([310, 100]);
+    });
+
+    // Oracle: the bounds by hand. In a 400px box the 1:1 pair is 200px a column. B's `maxSize` drops to
+    // 100px during a drag of A, which ends the drag without a commit, so the pair stops at B's 100px.
+    it("ends a drag without a commit when another column's bound changes", async () => {
+      const { sizings, onSizing } = recordSizings();
+      const { rerenderInBox } = await renderInBox(<WeightedPairTable onSizing={onSizing} />, 400, {
+        last: "B",
+      });
+      await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("200");
+
+      await dragHandle("A", 40, () => {
+        expect(pairWidths()).toEqual([240, 200]);
+        rerenderInBox(<WeightedPairTable onSizing={onSizing} bMaxSize={100} />);
+      });
+
+      expect(sizings).toEqual([]);
+      await expect.poll(pairWidths).toEqual([100, 100]);
+    });
+
+    // Oracle: the widths by hand. B's saved 150px renders at its 100px maximum, beside A's 700px. The
+    // app saves 180px for B during a drag of A, which renders B as before, and the release commits
+    // nothing over it.
+    it("commits nothing when the app changes a saved width during a drag", async () => {
+      const { sizings, onSizing } = recordSizings();
+      let setSizing: ((update: (old: ColumnSizingState) => ColumnSizingState) => void) | undefined;
+      await renderInBox(
+        <WeightedPairTable
+          bMaxSize={100}
+          initialSizing={{ b: 150 }}
+          onSizing={onSizing}
+          onSetSizing={(set) => {
+            setSizing = set;
+          }}
+        />,
+        800,
+        { last: "B" }
+      );
+      await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("700");
+
+      await dragHandle("A", 10, () => {
+        expect(pairWidths()).toEqual([710, 100]);
+        setSizing?.((old) => ({ ...old, b: 180 }));
+      });
+
+      expect(sizings).toEqual([{ b: 180 }]);
+      expect(pairWidths()).toEqual([700, 100]);
+    });
+
+    // Oracle: the widths by hand, as in the case above. The app batches its updates, so B's 180px
+    // waits during the drag of A and the release still sees 150px. Applied in order, the release's
+    // write meets 180px and leaves it.
+    it("commits nothing over a width the app batched during a drag", async () => {
+      const { sizings, onSizing } = recordSizings();
+      let batch: SizingBatch | undefined;
+      await renderInBox(
+        <BatchedPairTable
+          onSizing={onSizing}
+          onBatch={(next) => {
+            batch = next;
+          }}
+        />,
+        800,
+        { last: "B" }
+      );
+      await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("700");
+
+      await dragHandle("A", 10, () => {
+        batch?.queue((old) => ({ ...old, b: 180 }));
+      });
+      batch?.flush();
+
+      await expect.poll(() => sizings).toEqual([{ b: 180 }]);
+    });
+
+    // Oracle: the bounds by hand. B renders 300px, past its 100px maximum, beside A's 300px minimum.
+    // End and Left Arrow start from the 300px B shows and stop at that maximum.
+    it.each(["End", "ArrowLeft"])("brings a column past its maximum down to it on %s", async (key) => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable aMinSize={300} bMaxSize={100} onSizing={onSizing} />, 800, {
+        last: "B",
+      });
+      const b = handle("B");
+      await expect.poll(() => b.getAttribute("aria-valuetext")).toBe("300 pixels");
+
+      b.focus();
+      await userEvent.keyboard(`{${key}}`);
+
+      expect(sizings).toEqual([{ a: 300, b: 100 }]);
+    });
+
+    // Oracle: the drag's own commit by hand, 10px onto A's 400px half of the box beside B's 400px.
+    // Arrow Right on B in a second view of the same table commits nothing during the drag, so the
+    // release overwrites nothing.
+    it("lets one handle resize a table shown twice at a time", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<SharedPairViews onSizing={onSizing} />, 800, { last: "B" });
+      const inView = (label: string, name: string) => {
+        const element = page.getByRole("table", { name: label }).getByRole("separator", { name }).element();
+        if (!(element instanceof HTMLElement)) {
+          throw new Error(`expected ${name} in ${label}`);
+        }
+        return element;
+      };
+      await expect.poll(() => inView("Pair", "Resize A column").getAttribute("aria-valuenow")).toBe("400");
+
+      await dragHandle(inView("Pair", "Resize A column"), 10, async () => {
+        inView("Pair copy", "Resize B column").focus();
+        await userEvent.keyboard("{ArrowRight}");
+        expect(sizings).toEqual([]);
+      });
+
+      expect(sizings).toEqual([{ a: 410, b: 400 }]);
+    });
+
+    // Oracle: the drag's own commit by hand, 10px onto A's 500px beside B's saved 300px. A
+    // double-click on B's handle during the drag resets nothing, so the release overwrites nothing.
+    it("resets no other column on a double-click during a drag", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable initialSizing={{ b: 300 }} onSizing={onSizing} />, 800, {
+        last: "B",
+      });
+      await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("500");
+
+      await dragHandle("A", 10, () => {
+        handle("B").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        expect(sizings).toEqual([]);
+      });
+
+      expect(sizings).toEqual([{ a: 510, b: 300 }]);
+    });
+
+    // Oracle: A's rendered 200.75px, half of a 401.5px box. A press that moves less than 1px, and a
+    // drag that comes back to where it pressed, change no width, so neither commits.
+    it.each([[[0.125]], [[30, 0]]] as const)(
+      "commits nothing for a drag through %j px that ends where it started",
+      async (moves) => {
+        const { sizings, onSizing } = recordSizings();
+        await renderInBox(<WeightedPairTable onSizing={onSizing} />, 401.5, { last: "B" });
+        await expect.poll(() => handle("A").getAttribute("aria-valuenow")).toBe("200.75");
+
+        await dragHandle("A", moves);
+
+        expect(sizings).toEqual([]);
+        expect(pairWidths()).toEqual([200.75, 200.75]);
+      }
+    );
+
+    // Oracle: the layout by hand. Each column of the pair is 400px wide in the 800px box, though a
+    // `scale(0.8)` on the box draws it 320px wide, and Arrow Right adds 10px to the layout width.
+    it("saves layout widths, not drawn widths, under a scaled ancestor", async () => {
+      const { sizings, onSizing } = recordSizings();
+      await renderInBox(<WeightedPairTable onSizing={onSizing} />, 800, {
+        last: "B",
+        transform: "scale(0.8)",
+      });
+      const a = handle("A");
+      await expect.poll(() => a.getAttribute("aria-valuenow")).toBe("400");
+
+      a.focus();
+      await userEvent.keyboard("{ArrowRight}");
+
+      expect(sizings).toEqual([{ a: 410, b: 400 }]);
+    });
+
+    // Oracle: the layout by hand, as in the 800px box above. The frame's nodes and computed styles
+    // come from its own realm, and the first resize still saves B's 400px beside A's 410px.
+    it("saves every visible column's width for a table in a same-origin frame", async () => {
+      const view = await navigableFrame()(SAME_ORIGIN);
+      await adoptPageStyles(view);
+      const { sizings, onSizing } = recordSizings();
+      renderInEnglish(
+        createPortal(
+          <div style={{ width: 800 }}>
+            <WeightedPairTable onSizing={onSizing} />
+          </div>,
+          view.document.body
+        )
+      );
+      // The frame's nodes are out of the page locator's reach, so these find them by role and
+      // accessible name: a header cell's name is its `aria-label`, or its text before the handle
+      // names it.
+      const headerInFrame = (name: string): Element => {
+        const header = [...view.document.querySelectorAll("th")].find(
+          (cell) => (cell.getAttribute("aria-label") ?? cell.textContent) === name
+        );
+        if (header === undefined) throw new Error(`expected the ${name} column header in the frame`);
+        return header;
+      };
+      const framePairWidths = (): number[] =>
+        ["A", "B"].map((name) => headerInFrame(name).getBoundingClientRect().width);
+      await expect.poll(framePairWidths).toEqual([400, 400]);
+      const a = view.document.querySelector('[role="separator"][aria-label="Resize A column"]');
+      if (!isHTMLElement(a)) throw new Error("expected the A column's handle in the frame");
+      // The premise: the frame's nodes are not this window's elements.
+      expect(a instanceof HTMLElement).toBe(false);
+      // The frame's own `ResizeObserver` announces the rendered width.
+      await expect.poll(() => a.getAttribute("aria-valuenow")).toBe("400");
+
+      a.focus();
+      await userEvent.keyboard("{ArrowRight}");
+
+      expect(sizings).toEqual([{ a: 410, b: 400 }]);
+      await expect.poll(framePairWidths).toEqual([410, 400]);
+    });
   });
 });

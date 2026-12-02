@@ -17,6 +17,7 @@ import type {
   Column_ColumnVisibility,
   ColumnDef_ColumnSizing,
   Column_RowSorting,
+  ColumnSizingState,
   PaginationState,
   Row_RowSelection,
   RowData,
@@ -25,6 +26,13 @@ import type {
   Table_RowSelection,
   TableFeatures,
 } from "@tanstack/react-table";
+
+/**
+ * A slice whose members are all optional, which still accepts an object that has none of them.
+ * TypeScript rejects an object with no member in common with an all-optional type, a weak type, so
+ * a table without the feature would not fit. Intersecting with `object` makes the type not weak.
+ */
+type OptionalMembers<T> = object & T;
 
 /** An empty component registry, the default when an app registers no components of a kind. */
 export type NoComponents = Record<never, never>;
@@ -45,14 +53,22 @@ export type SortColumnSource = Pick<
 
 /**
  * The header members `DataTable.Header` reads. Sorting is optional, and it drives `aria-sort`.
- * `getSize` is present with `columnSizingFeature`, and it sizes the columns.
+ * `getSize` is present with `columnSizingFeature`, and it sizes the columns. The column's
+ * `minSize`, `maxSize` and `getCanResize` bound a weighted column. The column's `table` holds the
+ * live options `getCanResize` reads, which `table.setOptions` changes without a new header.
  */
 export type HeaderSource = {
   readonly id: string;
   readonly colSpan: number;
   readonly isPlaceholder: boolean;
   readonly getSize?: () => number;
-  readonly column: { readonly id: string } & Partial<Pick<SortColumnSource, "getCanSort" | "getIsSorted">>;
+  readonly column: { readonly id: string } & Partial<Pick<SortColumnSource, "getCanSort" | "getIsSorted">> &
+    Partial<Pick<Column_ColumnResizing, "getCanResize">> & {
+      readonly columnDef?: OptionalMembers<Pick<ColumnDef_ColumnSizing, "minSize" | "maxSize">>;
+      readonly table?: OptionalMembers<{
+        readonly options?: OptionalMembers<{ readonly enableColumnResizing?: boolean | undefined }>;
+      }>;
+    };
 };
 
 /**
@@ -66,7 +82,7 @@ export type ResizeColumnSource = { readonly id: string } & Pick<
 > &
   Pick<Column_ColumnResizing, "getCanResize"> & {
     readonly columnDef: Pick<ColumnDef_ColumnSizing, "minSize" | "maxSize">;
-    readonly table: Pick<Table_ColumnSizing, "setColumnSizing">;
+    readonly table: Pick<Table_ColumnSizing, "setColumnSizing"> & Pick<SizingStateSource, "atoms" | "store">;
   };
 
 /** The header members `DataTable.ResizeHandle` reads. A header with sub-headers groups columns. */
@@ -118,6 +134,21 @@ export type HeaderGroupSource = {
  */
 export type HeaderGroupsSource<TGroup extends HeaderGroupSource> = {
   readonly getHeaderGroups: () => ReadonlyArray<TGroup>;
+};
+
+/** A TanStack table's state store, which `useTable` creates once per table. */
+export type TableStoreSource = {
+  readonly subscribe: (listener: () => void) => { readonly unsubscribe: () => void };
+};
+
+/**
+ * The table members the column layout reads beside the header groups: the stored column widths,
+ * present with `columnSizingFeature`, and the state store, whose subscription keeps
+ * `DataTable.Root` current when the app's `useTable` selector leaves the widths out.
+ */
+export type SizingStateSource = {
+  readonly atoms?: OptionalMembers<{ readonly columnSizing?: { readonly get: () => ColumnSizingState } }>;
+  readonly store?: TableStoreSource;
 };
 
 /** The header type a header group holds. */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 
 /**
@@ -21,7 +21,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import type { ColumnSizingState, SortingState } from "@tanstack/react-table";
+import type { Cell, ColumnSizingState, SortingState, Updater } from "@tanstack/react-table";
 
 import { actionsColumn } from "../src/components/data-table/actions-column";
 import { createFuseTableHook } from "../src/components/data-table/create-fuse-table-hook";
@@ -283,6 +283,7 @@ export function CompactTicketTable({
 const plainResizeFeatures = tableFeatures({
   columnSizingFeature,
   columnResizingFeature,
+  columnVisibilityFeature,
   rowPaginationFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -319,8 +320,9 @@ const plainResizableColumns = plainTicketColumns.columns([
 ]);
 
 /**
- * The ticket table from the plain parts, `DataTable.Header` and `DataTable.Body` in a
- * `Table.Root` set up as the `DataTable.Header` JSDoc says, with sorting kept by the table.
+ * The ticket table from the plain parts, `DataTable.Header` and `DataTable.Body` in a plain
+ * `Table.Root` with `w-0 table-fixed`, the pixel layout `DataTable.Root` sets, with sorting kept by
+ * the table.
  *
  * @param props - `onSorting`, called with every sorting state the table commits.
  * @returns The table.
@@ -412,4 +414,483 @@ export function ResizableAssignmentTable(): ReactElement {
       <table.Content aria-label="Assignments" />
     </table.AppTable>
   );
+}
+
+/**
+ * A Ticket column of 80px that cannot be resized, and two resizable columns the weighted ticket
+ * tables weight 12 to 3: Subject, 160px by default with a `minSize` of 120, and Status, 100px by
+ * default with TanStack's default minimum, which the handle raises to 32px, and `statusMaxSize`.
+ */
+function weightedTicketColumnsOf(statusMaxSize: number) {
+  return ticketColumns.columns([
+    ticketColumns.accessor("id", {
+      header: "Ticket",
+      size: 80,
+      enableResizing: false,
+      cell: ({ cell }) => <cell.NumberCell useGrouping={false} />,
+    }),
+    ticketColumns.accessor("subject", {
+      header: ({ header }) => (
+        <>
+          Subject
+          <header.ResizeHandle columnName="Subject" />
+        </>
+      ),
+      size: 160,
+      minSize: 120,
+      cell: ({ cell }) => <cell.TextCell />,
+    }),
+    ticketColumns.accessor("status", {
+      header: ({ header }) => (
+        <>
+          Status
+          <header.ResizeHandle columnName="Status" />
+        </>
+      ),
+      size: 100,
+      maxSize: statusMaxSize,
+      cell: ({ cell }) => <cell.TextCell />,
+    }),
+  ]);
+}
+
+// TanStack's default `maxSize`, which reads as no maximum.
+const weightedTicketColumns = weightedTicketColumnsOf(Number.MAX_SAFE_INTEGER);
+
+/** The weighted ticket columns with a Status `maxSize` of 100px. */
+const cappedWeightedTicketColumns = weightedTicketColumnsOf(100);
+
+/** The weights of the weighted ticket tables, CSS `12fr` and `3fr`. */
+export const TICKET_WEIGHTS = { subject: 12, status: 3 } as const;
+
+/** Props for the weighted ticket tables. */
+type WeightedTicketTableProps = {
+  /** Called with every `columnSizing` state the table commits. */
+  readonly onSizing?: (sizing: ColumnSizingState) => void;
+  /** Whether the app refuses every commit, as an app that refuses a resize does. */
+  readonly locked?: boolean;
+  /** Whether Status stops at a `maxSize` of 100px. */
+  readonly capped?: boolean;
+  /** The table's `enableColumnResizing`. */
+  readonly canResize?: boolean;
+};
+
+/**
+ * The weighted ticket table through `table.Content`, keeping `columnSizing` as an app does.
+ *
+ * @param props - The table's recorder, whether it refuses commits, its Status bound and whether its
+ * columns can resize.
+ * @returns The table.
+ */
+export function WeightedTicketTable({
+  onSizing,
+  locked = false,
+  capped = false,
+  canResize = true,
+}: WeightedTicketTableProps): ReactElement {
+  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
+  const table = resizable.useAppTable({
+    columns: capped ? cappedWeightedTicketColumns : weightedTicketColumns,
+    data: TICKETS,
+    enableColumnResizing: canResize,
+    state: { columnSizing },
+    onColumnSizingChange: (updater) => {
+      const next = functionalUpdate(updater, columnSizing);
+      onSizing?.(next);
+      if (!locked) {
+        setColumnSizing(next);
+      }
+    },
+  });
+  return (
+    <table.AppTable>
+      <table.Content aria-label="Weighted tickets" columnWeights={TICKET_WEIGHTS} />
+    </table.AppTable>
+  );
+}
+
+const plainWeightedColumns = plainTicketColumns.columns([
+  plainTicketColumns.accessor("id", { header: "Ticket", size: 80, enableResizing: false }),
+  plainTicketColumns.accessor("subject", {
+    header: ({ header }) => (
+      <>
+        Subject
+        <DataTable.ResizeHandle header={header} columnName="Subject" />
+      </>
+    ),
+    size: 160,
+    minSize: 120,
+  }),
+  plainTicketColumns.accessor("status", {
+    header: ({ header }) => (
+      <>
+        Status
+        <DataTable.ResizeHandle header={header} columnName="Status" />
+      </>
+    ),
+    size: 100,
+  }),
+]);
+
+/**
+ * The weighted ticket table from the plain parts, `DataTable.Header` and `DataTable.Body` in a
+ * `DataTable.Root` that takes the weights, after a Stop resizing button. The button turns
+ * `enableColumnResizing` off through `table.setOptions`, as an app may, and renders the component
+ * again.
+ *
+ * @returns The button and the table.
+ */
+export function PlainWeightedTicketTable(): ReactElement {
+  const table = useTable({ features: plainResizeFeatures, columns: plainWeightedColumns, data: TICKETS });
+  const [, setRenders] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          table.setOptions((options) => ({ ...options, enableColumnResizing: false }));
+          setRenders((count) => count + 1);
+        }}>
+        Stop resizing
+      </button>
+      <DataTable.Root table={table} columnWeights={TICKET_WEIGHTS} aria-label="Plain weighted tickets">
+        <DataTable.Header table={table} />
+        <DataTable.Body table={table} />
+      </DataTable.Root>
+    </>
+  );
+}
+
+/** A two-column pair table's column bounds and starting widths. */
+type PairColumns = {
+  /** A's `minSize`. */
+  readonly aMinSize?: number;
+  /** B's `maxSize`. */
+  readonly bMaxSize?: number;
+};
+
+/** Two resizable plain-parts columns, A and B, of 100px, over the ticket rows. */
+const pairColumnTemplate = plainTicketColumns.columns([
+  plainTicketColumns.accessor("subject", {
+    id: "a",
+    header: ({ header }) => (
+      <>
+        A
+        <DataTable.ResizeHandle header={header} columnName="A" />
+      </>
+    ),
+    size: 100,
+  }),
+  plainTicketColumns.accessor("status", {
+    id: "b",
+    header: ({ header }) => (
+      <>
+        B
+        <DataTable.ResizeHandle header={header} columnName="B" />
+      </>
+    ),
+    size: 100,
+  }),
+]);
+
+/**
+ * The pair's columns with A's `minSize` and B's `maxSize`. Each keeps the template's header
+ * renderer, so new bounds reach the handles a table has mounted instead of mounting new ones.
+ */
+function pairColumnsOf({ aMinSize, bMaxSize }: PairColumns) {
+  return pairColumnTemplate.map((column) => {
+    if (column.id === "a") {
+      return aMinSize === undefined ? column : { ...column, minSize: aMinSize };
+    }
+    return bMaxSize === undefined ? column : { ...column, maxSize: bMaxSize };
+  });
+}
+
+/** Props for the pair tables. */
+type PairTableProps = PairColumns & {
+  /** Called with every `columnSizing` state the table's state takes after the first render. */
+  readonly onSizing?: (sizing: ColumnSizingState) => void;
+  /** The `columnSizing` state the table starts with. */
+  readonly initialSizing?: ColumnSizingState;
+};
+
+/**
+ * Records every `columnSizing` state the table takes, from its atom, so the table keeps its own state
+ * and nothing re-renders the component that made it.
+ */
+function useSizingRecorder(
+  atom: {
+    readonly subscribe: (listener: (sizing: ColumnSizingState) => void) => { unsubscribe: () => void };
+  },
+  onSizing: ((sizing: ColumnSizingState) => void) | undefined
+): void {
+  useEffect(() => {
+    if (onSizing === undefined) {
+      return undefined;
+    }
+    const subscription = atom.subscribe(onSizing);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [atom, onSizing]);
+}
+
+/**
+ * The pair weighted 1 to 1 in a `DataTable.Root`, composed as an app with a narrow `useTable`
+ * selector does: the table keeps its own column widths, the component never renders again, and only
+ * `DataTable.Header`, inside `table.Subscribe`, follows the widths.
+ *
+ * @param props - The columns' bounds, the recorder, the starting widths and the hook to save widths.
+ * @returns The table.
+ */
+export function WeightedPairTable({
+  aMinSize,
+  bMaxSize,
+  onSizing,
+  initialSizing,
+  onSetSizing,
+}: PairTableProps & {
+  /** Called once with the table's `setColumnSizing`, so a test can save widths as the app. */
+  readonly onSetSizing?: (setSizing: (update: (old: ColumnSizingState) => ColumnSizingState) => void) => void;
+}): ReactElement {
+  const columns = useMemo(() => pairColumnsOf({ aMinSize, bMaxSize }), [aMinSize, bMaxSize]);
+  const table = useTable(
+    {
+      features: plainResizeFeatures,
+      columns,
+      data: TICKETS,
+      initialState: { columnSizing: initialSizing ?? {} },
+    },
+    () => ({})
+  );
+  useSizingRecorder(table.atoms.columnSizing, onSizing);
+  useEffect(() => {
+    onSetSizing?.((update) => {
+      table.setColumnSizing(update);
+    });
+  }, [table, onSetSizing]);
+  return (
+    <DataTable.Root table={table} columnWeights={{ a: 1, b: 1 }} aria-label="Pair">
+      <table.Subscribe source={table.atoms.columnSizing}>
+        {() => <DataTable.Header table={table} />}
+      </table.Subscribe>
+      <DataTable.Body table={table} />
+    </DataTable.Root>
+  );
+}
+
+/** The batch of `columnSizing` updates a `BatchedPairTable` app holds until it flushes them. */
+export type SizingBatch = {
+  /** Holds an update of the app's own after the ones the table sent so far. */
+  readonly queue: (update: (old: ColumnSizingState) => ColumnSizingState) => void;
+  /** Applies the held updates in order to the app's state. */
+  readonly flush: () => void;
+};
+
+/**
+ * The pair weighted 1 to 1 with B's `maxSize` at 100px, behind an app that controls `columnSizing`,
+ * starting from B's saved 150px, and batches its updates: the table's updates and the app's own wait
+ * until the test flushes them.
+ *
+ * @param props - The recorder of each `columnSizing` state the app applies, and `onBatch`, called
+ * once with the batch.
+ * @returns The table.
+ */
+export function BatchedPairTable({
+  onSizing,
+  onBatch,
+}: Pick<PairTableProps, "onSizing"> & { readonly onBatch: (batch: SizingBatch) => void }): ReactElement {
+  const [columns] = useState(() => pairColumnsOf({ bMaxSize: 100 }));
+  const [initial] = useState<ColumnSizingState>(() => ({ b: 150 }));
+  const [columnSizing, setColumnSizing] = useState(initial);
+  const [pending] = useState<Array<Updater<ColumnSizingState>>>(() => []);
+  const table = useTable({
+    features: plainResizeFeatures,
+    columns,
+    data: TICKETS,
+    state: { columnSizing },
+    onColumnSizingChange: (updater) => {
+      pending.push(updater);
+    },
+  });
+  useEffect(() => {
+    onBatch({
+      queue: (update) => {
+        pending.push(update);
+      },
+      flush: () => {
+        const updates = pending.splice(0);
+        setColumnSizing((old) =>
+          updates.reduce<ColumnSizingState>((state, update) => functionalUpdate(update, state), old)
+        );
+      },
+    });
+  }, [onBatch, pending]);
+  useEffect(() => {
+    if (columnSizing !== initial) {
+      onSizing?.(columnSizing);
+    }
+  }, [columnSizing, initial, onSizing]);
+  return (
+    <DataTable.Root table={table} columnWeights={{ a: 1, b: 1 }} aria-label="Pair">
+      <DataTable.Header table={table} />
+      <DataTable.Body table={table} />
+    </DataTable.Root>
+  );
+}
+
+/**
+ * Two `DataTable.Root` views of one pair table weighted 1 to 1, Pair and Pair copy, as an app that
+ * shows the same table twice does. The table keeps its own column widths.
+ *
+ * @param props - The recorder.
+ * @returns The two tables.
+ */
+export function SharedPairViews({ onSizing }: Pick<PairTableProps, "onSizing">): ReactElement {
+  const [columns] = useState(() => pairColumnsOf({}));
+  const table = useTable({ features: plainResizeFeatures, columns, data: TICKETS });
+  useSizingRecorder(table.atoms.columnSizing, onSizing);
+  return (
+    <>
+      {["Pair", "Pair copy"].map((label) => (
+        <DataTable.Root key={label} table={table} columnWeights={{ a: 1, b: 1 }} aria-label={label}>
+          <DataTable.Header table={table} />
+          <DataTable.Body table={table} />
+        </DataTable.Root>
+      ))}
+    </>
+  );
+}
+
+/** `DataTable.Row` memoized, as an app may memoize the rows it renders through `children`. */
+const MemoizedRow = memo(DataTable.Row<Cell<typeof plainResizeFeatures, Ticket, unknown>>);
+
+/**
+ * The pair as a pixel `DataTable.Content`, composed as an app with a narrow `useTable` selector
+ * does, so the component never renders again, beside a Hide A button that hides column A.
+ *
+ * @param props - The rows, `"memoized"` to render each through a memoized `DataTable.Row`.
+ * @returns The button and the table.
+ */
+export function HidingPairTable({
+  rows = "default",
+}: {
+  readonly rows?: "default" | "memoized";
+}): ReactElement {
+  const [columns] = useState(() => pairColumnsOf({}));
+  const table = useTable({ features: plainResizeFeatures, columns, data: TICKETS }, () => ({}));
+  const content =
+    rows === "memoized" ? (
+      <DataTable.Content table={table} aria-label="Pair">
+        {(row) => <MemoizedRow table={table} row={row} />}
+      </DataTable.Content>
+    ) : (
+      <DataTable.Content table={table} aria-label="Pair" />
+    );
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          table.setColumnVisibility({ a: false });
+        }}>
+        Hide A
+      </button>
+      {content}
+    </>
+  );
+}
+
+/**
+ * The pair as a pixel `DataTable.Content` behind a narrow `useTable` selector, each row a memoized
+ * `DataTable.Row`, whose A cells call `onCellRender` each time their template renders.
+ *
+ * @param props - `onCellRender`, read once at the first render, and the sizing recorder.
+ * @returns The table.
+ */
+export function CountingPairTable({
+  onCellRender,
+  onSizing,
+}: Pick<PairTableProps, "onSizing"> & { readonly onCellRender: () => void }): ReactElement {
+  const [columns] = useState(() =>
+    pairColumnsOf({}).map((column) =>
+      column.id === "a"
+        ? {
+            ...column,
+            cell: ({ row }: { readonly row: { readonly original: Ticket } }) => {
+              onCellRender();
+              return row.original.subject;
+            },
+          }
+        : column
+    )
+  );
+  const table = useTable({ features: plainResizeFeatures, columns, data: TICKETS }, () => ({}));
+  useSizingRecorder(table.atoms.columnSizing, onSizing);
+  return (
+    <DataTable.Content table={table} aria-label="Pair">
+      {(row) => <MemoizedRow table={table} row={row} />}
+    </DataTable.Content>
+  );
+}
+
+/**
+ * The pair as a pixel table in a plain `Table.Root` with `w-0 table-fixed`, which needs no
+ * `DataTable.Root`.
+ *
+ * @param props - The columns' bounds, the recorder and the starting widths.
+ * @returns The table.
+ */
+export function PixelPairTable({
+  aMinSize,
+  bMaxSize,
+  onSizing,
+  initialSizing,
+}: PairTableProps): ReactElement {
+  const [columns] = useState(() => pairColumnsOf({ aMinSize, bMaxSize }));
+  const table = useTable({
+    features: plainResizeFeatures,
+    columns,
+    data: TICKETS,
+    initialState: { columnSizing: initialSizing ?? {} },
+  });
+  useSizingRecorder(table.atoms.columnSizing, onSizing);
+  return (
+    <Table.Root aria-label="Pair" className="w-0 table-fixed">
+      <DataTable.Header table={table} />
+      <DataTable.Body table={table} />
+    </Table.Root>
+  );
+}
+
+const innerColumns = plainTicketColumns.columns([
+  plainTicketColumns.accessor("subject", { id: "x", header: "X", size: 70 }),
+  plainTicketColumns.accessor("status", { id: "y", header: "Y", size: 90 }),
+]);
+
+/** A pixel table of two columns, X of 70px and Y of 90px, in a plain `Table.Root`. */
+function InnerTable(): ReactElement {
+  const table = useTable({ features: plainResizeFeatures, columns: innerColumns, data: TICKETS });
+  return (
+    <Table.Root aria-label="Inner" className="w-0 table-fixed">
+      <DataTable.Header table={table} />
+      <DataTable.Body table={table} />
+    </Table.Root>
+  );
+}
+
+const outerColumns = plainTicketColumns.columns([
+  plainTicketColumns.accessor("subject", { id: "a", header: "A", cell: () => <InnerTable /> }),
+  plainTicketColumns.accessor("status", { id: "b", header: "B" }),
+]);
+
+/**
+ * A weighted `DataTable.Content` of one row whose first cell holds `InnerTable`, a table of its own
+ * with its own `DataTable.Header`.
+ *
+ * @returns The outer table.
+ */
+export function NestedTables(): ReactElement {
+  const table = useTable({ features: plainResizeFeatures, columns: outerColumns, data: TICKETS.slice(0, 1) });
+  return <DataTable.Content table={table} columnWeights={{ a: 1, b: 1 }} aria-label="Outer" />;
 }

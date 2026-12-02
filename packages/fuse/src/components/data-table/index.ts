@@ -3,7 +3,7 @@
  * The implementations stay client modules; this file has no directive,
  * so a server component can read each part instead of dotting into a client reference.
  */
-import { DataTableBody, DataTableContent, DataTableHeader, DataTableRow } from "./data-table";
+import { DataTableBody, DataTableContent, DataTableHeader, DataTableRoot, DataTableRow } from "./data-table";
 import {
   DataTableCurrency,
   DataTableDate,
@@ -20,6 +20,7 @@ import { DataTableSortButton } from "./data-table-sort-button";
 
 export const DataTable = {
   Content: DataTableContent,
+  Root: DataTableRoot,
   Header: DataTableHeader,
   Body: DataTableBody,
   Row: DataTableRow,

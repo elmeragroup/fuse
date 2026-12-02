@@ -4,14 +4,19 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { ComponentProps, MouseEvent, PointerEvent, ReactElement } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
+import type { ColumnSizingState } from "@tanstack/react-table";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
+import { isHTMLElement, windowOf } from "../../internal/dom-node";
 import { isComposing } from "../../internal/is-composing";
 import { useLocale } from "../../intl/locale-context";
 import { cn } from "../../styles/cn";
 import { formatNumberCell } from "./data-table-format";
-import { HeadNameContext } from "./data-table-head-name";
+import { HeadNameContext, rootLayoutOf, TableLayoutContext, tableIdentity } from "./data-table-head-name";
+import { DEFAULT_MAX_SIZE, HANDLE_MIN_SIZE } from "./data-table-layout";
+import type { TableLayout } from "./data-table-layout";
 import type { ResizeColumnSource, ResizeHeaderSource } from "./data-table-source";
 import { dataTableVariants } from "./data-table-variants";
 import { dataTableStrings } from "./intl";
@@ -27,21 +32,24 @@ const PREVIEW_WIDTH = "--_data-table-column-preview";
 /** The width in px that one arrow key press adds or removes. */
 const KEYBOARD_STEP = 10;
 
-/** TanStack's `maxSize` for a column definition that sets none. */
-const DEFAULT_MAX_SIZE = Number.MAX_SAFE_INTEGER;
+/**
+ * How far in px the pointer moves from the press before a drag on a weighted table changes a width.
+ * Freezing the table saves every visible column in px, so a press whose pointer jitters by a
+ * fraction of a pixel, as a touch contact or a zoomed or high-resolution pointer may, must not do it.
+ * 1px is the smallest change a whole-pixel target makes.
+ */
+const DRAG_THRESHOLD = 1;
 
 /**
- * The handle's floor for a column's lower bound. The handle is at least 24px wide and stands 2px
- * inside the header cell's end, so a narrower column would push it past the cell's start, into the
- * neighbor's handle or out of the table. 32px holds that footprint up to a 20px host root, where the
- * handle is 1.5rem, 30px, wide. TanStack's default `minSize` of 20 is below it. A column already
- * narrower than 32px takes its current width as its lower bound instead; see `boundsOf`.
+ * The attribute a drag sets on a weighted table, which lays it out as a pixel table for the drag;
+ * see `data-table-variants.ts`.
  */
-const HANDLE_MIN_SIZE = 32;
+const FROZEN = "data-resizing";
 
 /**
  * A column's width bounds in px, as TanStack resolves them. The minimum is raised to the handle's
- * minimum, but never above the column's current width, so the range contains the width.
+ * minimum, `HANDLE_MIN_SIZE`, but never above the column's current width, so the range contains the
+ * width.
  */
 type Bounds = { readonly min: number; readonly max: number };
 
@@ -65,50 +73,216 @@ function clampSize(size: number, bounds: Bounds): number {
 
 /** `1` when a larger clientX widens the column, and `-1` in a right-to-left layout. */
 function directionOf(element: Element): 1 | -1 {
-  return getComputedStyle(element).direction === "rtl" ? -1 : 1;
+  return windowOf(element).getComputedStyle(element).direction === "rtl" ? -1 : 1;
 }
 
 /**
- * The `<col>` of the column inside the handle's table, which `DataTable.Header` renders for a
- * sized table. Column ids may hold any character, so the lookup compares the attribute in script
- * instead of building a selector from the id.
+ * The `<col>` elements of the handle's table, which `DataTable.Header` renders for a sized table, by
+ * column id. Column ids may hold any character, so the lookup reads the attribute in script instead
+ * of building a selector from the id.
  */
-function colOf(handle: Element, columnId: string): HTMLTableColElement | undefined {
-  for (const col of handle.closest("table")?.querySelectorAll(":scope > colgroup > col") ?? []) {
-    if (col instanceof HTMLTableColElement && col.dataset.columnId === columnId) {
-      return col;
+function colsOf(table: HTMLTableElement | null): ReadonlyMap<string, HTMLElement> {
+  const cols = new Map<string, HTMLElement>();
+  for (const col of table?.querySelectorAll(":scope > colgroup > col") ?? []) {
+    if (isHTMLElement(col) && col.dataset.columnId !== undefined) {
+      cols.set(col.dataset.columnId, col);
     }
   }
-  return undefined;
+  return cols;
 }
+
+/**
+ * The border-box width of a header cell in px with its fraction, as the layout sets it. Unlike
+ * `getBoundingClientRect`, it ignores a transform on an ancestor, such as `scale()`.
+ */
+function borderBoxWidth(cell: HTMLElement): number {
+  const style = windowOf(cell).getComputedStyle(cell);
+  const width = Number.parseFloat(style.width);
+  if (style.boxSizing === "border-box") {
+    return width;
+  }
+  return [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce(
+    (sum, length) => sum + Number.parseFloat(length),
+    width
+  );
+}
+
+/**
+ * The rendered width in px of each visible leaf column of the table, from the header cells
+ * `DataTable.Header` marks with `data-column-id`. The widths keep their fractions, so together they
+ * are as wide as the table.
+ */
+function measureColumns(table: HTMLTableElement): ColumnWidths {
+  const widths = new Map<string, number>();
+  for (const cell of table.querySelectorAll(":scope > thead > tr > th[data-column-id]")) {
+    if (isHTMLElement(cell) && cell.dataset.columnId !== undefined) {
+      widths.set(cell.dataset.columnId, borderBoxWidth(cell));
+    }
+  }
+  return widths;
+}
+
+/** Column widths in px, by column id. */
+type ColumnWidths = ReadonlyMap<string, number>;
+
+/**
+ * The px widths a weighted table writes to `columnSizing` on its first resize: each visible
+ * column's measured width within its own bounds, and its px width for a column the layout already
+ * gives px. A weighted column renders outside its bounds only when the table's minimum width wins
+ * over another column's maximum, and that column takes its bound here, in the drag's preview and in
+ * the commit alike, so the commit moves no column the preview did not.
+ *
+ * @param layout - The table's layout now. A column it no longer shows gets no entry.
+ * @param measured - The header cell widths the input measured.
+ * @returns The widths to write, by column id.
+ */
+function boundedSnapshot(layout: TableLayout, measured: ColumnWidths): ColumnWidths {
+  const widths = new Map<string, number>();
+  for (const track of layout.tracks) {
+    if (track._tag === "pixels") {
+      widths.set(track.id, track.px);
+      continue;
+    }
+    const width = measured.get(track.id);
+    if (width !== undefined) {
+      widths.set(track.id, Math.min(Math.max(width, track.minSize), track.maxSize));
+    }
+  }
+  return widths;
+}
+
+/**
+ * Where an input starts: the column's width, its bounds, and on a weighted table the px widths the
+ * input writes for the other visible columns, measured once so the preview and the commit agree.
+ */
+type InputStart = {
+  readonly size: number;
+  readonly bounds: Bounds;
+  /** The bounded widths of a weighted table's visible columns, `undefined` for a pixel table. */
+  readonly snapshot: ColumnWidths | undefined;
+};
 
 /** One pointer drag, from press to release. */
 type DragSession = {
   readonly pointerId: number;
+  /** The dragged column's id, whose `<col>` a drag on a pixel table previews alone. */
+  readonly columnId: string;
   readonly startX: number;
   readonly startSize: number;
+  readonly bounds: Bounds;
   readonly direction: 1 | -1;
-  readonly col: HTMLTableColElement | undefined;
+  readonly table: HTMLTableElement | null;
+  readonly cols: ReadonlyMap<string, HTMLElement>;
+  /** The widths a weighted table freezes at, which the drag previews and commits. */
+  readonly snapshot: ColumnWidths | undefined;
+  /** The layout at the press. A weighted drag ends without a commit when it changes. */
+  readonly layout: TableLayout | undefined;
+  /** The column's `minSize` and `maxSize` at the press. Any drag ends when they change. */
+  readonly minSize: number | undefined;
+  readonly maxSize: number | undefined;
+  /** The table the drag holds, from `tableIdentity`, while it is a weighted drag. */
+  readonly lock: WeakKey | undefined;
+  /**
+   * A weighted drag's `columnSizing` entries at the press for the columns of its snapshot,
+   * `undefined` for a column without one. The release commits nothing when an entry has changed.
+   */
+  readonly saved: ReadonlyMap<string, number | undefined> | undefined;
   size: number;
+  /** Whether the drag has changed the width yet, which writes its previews. */
+  moved: boolean;
 };
 
-/** Removes a drag's preview, so its `<col>` shows the width React renders. */
-function clearPreview(session: DragSession): void {
-  session.col?.style.removeProperty(PREVIEW_WIDTH);
+/**
+ * A column's own `columnSizing` entry. An inherited member, such as `constructor`, is no entry.
+ *
+ * @param sizing - The table's `columnSizing`, or `undefined` without one.
+ * @param id - The column's id.
+ * @returns The entry, or `undefined` when the column has none.
+ */
+function ownEntry(sizing: ColumnSizingState | undefined, id: string): number | undefined {
+  return sizing !== undefined && Object.hasOwn(sizing, id) ? sizing[id] : undefined;
 }
 
 /**
- * The width a key moves the column to, `"reset"` for Enter, or `undefined` for a key the handle does
- * not handle. Enter resets the column to its default width, as a double-click does. End moves only
- * to a maximum the column sets, since TanStack's default is out of reach. Without one it keeps the
- * width, and the key stays with the handle instead of scrolling the page.
+ * Whether `columnSizing` still holds the entries a drag recorded at its press.
+ *
+ * @param saved - The recorded entries by column id, `undefined` for a column without one.
+ * @param sizing - The table's `columnSizing` now.
+ * @returns `true` when every recorded entry is unchanged.
  */
-function keyTarget(
-  key: string,
-  size: number,
-  bounds: Bounds,
-  direction: 1 | -1
-): number | "reset" | undefined {
+function sameEntries(
+  saved: ReadonlyMap<string, number | undefined>,
+  sizing: ColumnSizingState | undefined
+): boolean {
+  return [...saved].every(([id, entry]) => ownEntry(sizing, id) === entry);
+}
+
+/**
+ * The weighted drag in progress in each table, by `tableIdentity`, so every view of a table shares
+ * it. Such a drag writes every visible column's width on release, so from its press to its release
+ * or cancel no other handle of the table commits or resets a width, which the release would
+ * overwrite. A drag on a pixel table writes only its own column and holds nothing.
+ */
+const tableDrags = new WeakMap<WeakKey, DragSession>();
+
+/**
+ * Removes a drag's previews, so each `<col>` shows the width React renders. A drag on a pixel table
+ * previews only its own column, and another pointer may be dragging another column of the table at
+ * the same time, so it removes only its own preview. A weighted drag froze the table and previewed
+ * every column, so it removes every preview and the freeze, and frees the table for another handle.
+ */
+function clearPreview(session: DragSession): void {
+  if (session.lock === undefined) {
+    session.cols.get(session.columnId)?.style.removeProperty(PREVIEW_WIDTH);
+    return;
+  }
+  for (const col of session.cols.values()) {
+    col.style.removeProperty(PREVIEW_WIDTH);
+  }
+  session.table?.removeAttribute(FROZEN);
+  if (tableDrags.get(session.lock) === session) {
+    tableDrags.delete(session.lock);
+  }
+}
+
+/**
+ * Freezes a weighted table at its bounded widths for the drag: it lays out as a pixel table, and
+ * every visible `<col>` previews the width the drag would commit for it.
+ */
+function freeze(session: DragSession): void {
+  if (session.snapshot === undefined) {
+    return;
+  }
+  session.table?.setAttribute(FROZEN, "");
+  for (const [id, width] of session.snapshot) {
+    session.cols.get(id)?.style.setProperty(PREVIEW_WIDTH, `${String(width)}px`);
+  }
+}
+
+/** A key the handle handles. */
+type ResizeKey = "Enter" | "ArrowRight" | "ArrowLeft" | "Home" | "End";
+
+/** The key as a `ResizeKey`, or `undefined` for a key the handle leaves alone. */
+function resizeKeyOf(key: string): ResizeKey | undefined {
+  switch (key) {
+    case "Enter":
+    case "ArrowRight":
+    case "ArrowLeft":
+    case "Home":
+    case "End":
+      return key;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The width a key moves the column to, or `"reset"` for Enter. Enter resets the column to its
+ * default width, as a double-click does. End moves only to a maximum the column sets, since
+ * TanStack's default is out of reach. Without one it keeps the width, and the key stays with the
+ * handle instead of scrolling the page.
+ */
+function keyTarget(key: ResizeKey, size: number, bounds: Bounds, direction: 1 | -1): number | "reset" {
   switch (key) {
     case "Enter":
       return "reset";
@@ -120,8 +294,6 @@ function keyTarget(
       return bounds.min;
     case "End":
       return bounds.max < DEFAULT_MAX_SIZE ? bounds.max : size;
-    default:
-      return undefined;
   }
 }
 
@@ -173,15 +345,46 @@ function ResizeHandleControl({
   column,
   columnName,
   className,
+  ref,
   ...props
 }: Omit<DataTableResizeHandleProps, "header"> & { column: ResizeColumnSource }): ReactElement {
   const strings = useLocalizedStrings(dataTableStrings);
   const { locale } = useLocale();
   const nameHead = useContext(HeadNameContext);
+  const root = rootLayoutOf(useContext(TableLayoutContext), column.table);
+  const layout = root?.layout;
   // The width a pointer drag previews, which the handle announces until the drag ends. Only the
   // handle renders on a move.
   const [previewSize, setPreviewSize] = useState<number | undefined>(undefined);
+  // The rendered width of a weighted column's header cell, which follows the container.
+  const [measured, setMeasured] = useState<number | undefined>(undefined);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const handleRef = useMergedRefs(ref, setElement);
   const drag = useRef<DragSession | undefined>(undefined);
+  const weighted = root?.tracks.get(column.id)?._tag === "share";
+  const { minSize, maxSize } = column.columnDef;
+
+  useEffect(() => {
+    const cell = element?.closest("th");
+    if (!weighted || cell === null || cell === undefined) {
+      return undefined;
+    }
+    // A window without `ResizeObserver`, such as jsdom's in an app's unit tests, keeps announcing
+    // TanStack's width.
+    const view: { readonly ResizeObserver?: typeof ResizeObserver } = windowOf(cell);
+    const Observer = view.ResizeObserver;
+    if (Observer === undefined) {
+      return undefined;
+    }
+    const observer = new Observer(([entry]) => {
+      // The border box ignores a transform on an ancestor, as the press's measurement does.
+      setMeasured(entry?.borderBoxSize[0]?.inlineSize);
+    });
+    observer.observe(cell, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+    };
+  }, [weighted, element]);
 
   useEffect(() => {
     if (nameHead === undefined) {
@@ -204,14 +407,85 @@ function ResizeHandleControl({
     []
   );
 
-  const size = column.getSize();
-  const bounds = boundsOf(column, size);
-  const announced = previewSize ?? size;
-
-  const commit = (next: number, from: number): void => {
-    if (next !== from) {
-      column.table.setColumnSizing((old) => ({ ...old, [column.id]: next }));
+  // A drag bounded the column when it started, and a weighted drag measured every visible column.
+  // When the column's bounds change, or a weighted drag's layout does, through its columns, a bound,
+  // a weight or a saved width, the drag ends without a commit instead of writing stale widths.
+  useEffect(() => {
+    const session = drag.current;
+    if (
+      session !== undefined &&
+      ((session.snapshot !== undefined && session.layout !== layout) ||
+        session.minSize !== minSize ||
+        session.maxSize !== maxSize)
+    ) {
+      drag.current = undefined;
+      clearPreview(session);
+      setPreviewSize(undefined);
     }
+  }, [layout, minSize, maxSize]);
+
+  // A weighted column announces TanStack's width until its cell has been measured, as on the server.
+  // The bounds and the keys use the exact width, and only the announced text rounds.
+  const rendered = weighted ? (measured ?? column.getSize()) : column.getSize();
+  const bounds = boundsOf(column, rendered);
+  // A weighted column may render wider than its maximum when the table's minimum width wins. The
+  // value stays within the bounds, and the text names the width the user sees.
+  const valueNow = Math.min(previewSize ?? rendered, bounds.max);
+  const valueText = previewSize ?? rendered;
+
+  /**
+   * Where an input starts. A weighted table's header cells are measured now, since the container
+   * may have changed since the last measurement. A weighted column starts from the width it shows,
+   * which may be past its maximum, so the input's target, clamped to the bounds, still changes it.
+   */
+  const startOf = (handle: Element): InputStart => {
+    const table = handle.closest("table");
+    if (layout?._tag !== "weighted" || table === null) {
+      const size = column.getSize();
+      return { size, bounds: boundsOf(column, size), snapshot: undefined };
+    }
+    const measuredWidths = measureColumns(table);
+    const size = (weighted ? measuredWidths.get(column.id) : undefined) ?? column.getSize();
+    return { size, bounds: boundsOf(column, size), snapshot: boundedSnapshot(layout, measuredWidths) };
+  };
+
+  /**
+   * Writes the column's new width. A weighted table also writes the other visible columns' widths
+   * from the input's snapshot, which its preview showed. A drag passes the entries it recorded at
+   * the press, and the write keeps `columnSizing` as it is when one differs there, such as an app's
+   * width that a batched update queued during the drag.
+   */
+  const commit = (
+    next: number,
+    from: number,
+    snapshot: ColumnWidths | undefined,
+    saved: ReadonlyMap<string, number | undefined> | undefined
+  ): void => {
+    if (next === from) {
+      return;
+    }
+    const widths = snapshot === undefined ? undefined : Object.fromEntries(snapshot);
+    column.table.setColumnSizing((old) =>
+      saved !== undefined && !sameEntries(saved, old) ? old : { ...old, ...widths, [column.id]: next }
+    );
+  };
+
+  /** Whether a weighted drag, this handle's or another's, holds the table. */
+  const isTableHeld = (): boolean => tableDrags.has(tableIdentity(column.table));
+
+  /**
+   * Whether a weighted drag's widths are stale at its release: the handle now resizes another
+   * table, or the app changed a `columnSizing` entry the drag would write, such as a saved width
+   * that TanStack clamps to a bound the layout already showed.
+   */
+  const changedSincePress = (session: DragSession): boolean => {
+    if (session.lock === undefined || session.saved === undefined) {
+      return false;
+    }
+    if (tableIdentity(column.table) !== session.lock) {
+      return true;
+    }
+    return !sameEntries(session.saved, column.table.atoms?.columnSizing?.get());
   };
 
   const endDrag = (event: PointerEvent<HTMLDivElement>, outcome: "commit" | "cancel"): void => {
@@ -222,8 +496,8 @@ function ResizeHandleControl({
     drag.current = undefined;
     clearPreview(session);
     setPreviewSize(undefined);
-    if (outcome === "commit") {
-      commit(session.size, session.startSize);
+    if (outcome === "commit" && session.moved && !changedSincePress(session)) {
+      commit(session.size, session.startSize, session.snapshot, session.saved);
     }
   };
 
@@ -232,14 +506,15 @@ function ResizeHandleControl({
       role="separator"
       aria-orientation="vertical"
       aria-label={strings.format("resizeColumn", { name: columnName })}
-      aria-valuenow={announced}
+      aria-valuenow={valueNow}
       aria-valuemin={bounds.min}
       // Always set: ARIA reads an omitted maximum as 100.
       aria-valuemax={bounds.max}
       aria-valuetext={strings.format("columnWidth", {
-        width: formatNumberCell(locale, announced, { maximumFractionDigits: 0 }),
+        width: formatNumberCell(locale, valueText, { maximumFractionDigits: 0 }),
       })}
       tabIndex={0}
+      ref={handleRef}
       data-slot="data-table-resize-handle"
       {...definedProps({ "data-resizing": previewSize === undefined ? undefined : "" })}
       className={cn(resizeHandle(), className)}
@@ -250,29 +525,65 @@ function ResizeHandleControl({
         // No text selection starts, and the press never reaches the sort button or the row.
         event.preventDefault();
         const handle = event.currentTarget;
+        // Another handle's weighted drag holds the table until it ends.
+        if (isTableHeld()) {
+          return;
+        }
         handle.setPointerCapture(event.pointerId);
         // `preventDefault` also cancels the press's focus, which the arrow keys need.
         handle.focus({ preventScroll: true });
-        drag.current = {
+        // The press measures, and writes nothing, so a click leaves a weighted table as it is.
+        const start = startOf(handle);
+        const table = handle.closest("table");
+        const sizing = column.table.atoms?.columnSizing?.get();
+        const session: DragSession = {
           pointerId: event.pointerId,
+          columnId: column.id,
           startX: event.clientX,
-          startSize: size,
+          startSize: start.size,
+          bounds: start.bounds,
           direction: directionOf(handle),
-          col: colOf(handle, column.id),
-          size,
+          table,
+          cols: colsOf(table),
+          snapshot: start.snapshot,
+          layout,
+          minSize,
+          maxSize,
+          lock: start.snapshot === undefined ? undefined : tableIdentity(column.table),
+          saved:
+            start.snapshot === undefined
+              ? undefined
+              : new Map([...start.snapshot.keys()].map((id) => [id, ownEntry(sizing, id)])),
+          size: start.size,
+          moved: false,
         };
-        setPreviewSize(size);
+        drag.current = session;
+        if (session.lock !== undefined) {
+          tableDrags.set(session.lock, session);
+        }
+        setPreviewSize(start.size);
       }}
       onPointerMove={(event) => {
         const session = drag.current;
         if (session === undefined || event.pointerId !== session.pointerId) {
           return;
         }
-        session.size = clampSize(
-          session.startSize + (event.clientX - session.startX) * session.direction,
-          bounds
-        );
-        session.col?.style.setProperty(PREVIEW_WIDTH, `${String(session.size)}px`);
+        const delta = (event.clientX - session.startX) * session.direction;
+        // At the press the column keeps its exact start width, so a click on a fractional width
+        // writes nothing. A weighted drag stays at the press within `DRAG_THRESHOLD`, also when it
+        // comes back. Elsewhere the rounded target compares with the exact width.
+        const atPress =
+          session.snapshot === undefined ? !session.moved && delta === 0 : Math.abs(delta) < DRAG_THRESHOLD;
+        const size = atPress ? session.startSize : clampSize(session.startSize + delta, session.bounds);
+        if (!session.moved) {
+          if (size === session.startSize) {
+            return;
+          }
+          session.moved = true;
+          freeze(session);
+        }
+        session.size = size;
+        session.cols.get(column.id)?.style.setProperty(PREVIEW_WIDTH, `${String(session.size)}px`);
         setPreviewSize(session.size);
       }}
       onPointerUp={(event) => {
@@ -290,24 +601,27 @@ function ResizeHandleControl({
         if (event.altKey || event.ctrlKey || event.metaKey || isComposing(event)) {
           return;
         }
-        const next = keyTarget(event.key, size, bounds, directionOf(event.currentTarget));
-        if (next === undefined) {
+        const key = resizeKeyOf(event.key);
+        if (key === undefined) {
           return;
         }
-        // Without a chord or a composition, a key that `keyTarget` handles stops here, so an
+        // Without a chord or a composition, a key that the handle handles stops here, so an
         // enclosing React `onKeyDown` handler, such as a form's Enter-to-submit or a header's sort
         // key, does not also act on it. A native listener on an element between the handle and the
         // React root has already run.
         event.preventDefault();
         event.stopPropagation();
-        // A drag's release commits its preview, which would overwrite a width the key commits.
-        if (drag.current !== undefined) {
+        // The handle's own drag, or another handle's weighted drag, commits on release, which would
+        // overwrite a width the key commits.
+        if (drag.current !== undefined || isTableHeld()) {
           return;
         }
+        const start = startOf(event.currentTarget);
+        const next = keyTarget(key, start.size, start.bounds, directionOf(event.currentTarget));
         if (next === "reset") {
           column.resetSize();
         } else {
-          commit(next, size);
+          commit(next, start.size, start.snapshot, undefined);
         }
       }}
       {...mergeProps<"div">(
@@ -315,7 +629,10 @@ function ResizeHandleControl({
           onClick: stopAtHandle,
           onDoubleClick: (event) => {
             stopAtHandle(event);
-            column.resetSize();
+            // A weighted drag's release would restore the width, as for a key.
+            if (!isTableHeld()) {
+              column.resetSize();
+            }
           },
         },
         props
@@ -334,10 +651,16 @@ function ResizeHandleControl({
  * lower bound.
  * End moves it to `maxSize` when `maxSize` is below `Number.MAX_SAFE_INTEGER`, TanStack's default,
  * and leaves it unchanged otherwise. Enter and a double-click reset the column to its default width,
- * which may be narrower than 32px. Enter, Left Arrow, Right Arrow, Home and End do nothing during a
- * drag, and do not reach enclosing React `onKeyDown` handlers. A chord with Alt, Control or Meta,
- * or a key that an input method is composing, leaves the width alone and reaches those handlers. Its
- * clicks do not reach the header around it. A column that cannot resize renders nothing.
+ * which may be narrower than 32px. Enter, Left Arrow, Right Arrow, Home and End do not reach
+ * enclosing React `onKeyDown` handlers, and do nothing during the handle's own drag. A chord with
+ * Alt, Control or Meta, or a key that an input method is composing, leaves the width alone and
+ * reaches those handlers. Its clicks do not reach the header around it. A column that cannot resize
+ * renders nothing. In a `DataTable.Root` with `columnWeights`, a weighted column announces and
+ * resizes from its rendered width, and the first resize that changes a width saves px widths for all
+ * visible columns to `columnSizing`, each within its bounds. A drag there changes nothing until the
+ * pointer moves 1px from the press. While it is in progress, the table's other handles, in every view
+ * of the table, ignore presses, keys and double-clicks. Its release writes nothing when the app has
+ * changed a visible column's saved width since the press, or the handle now resizes another table.
  */
 export function DataTableResizeHandle({ header, ...props }: DataTableResizeHandleProps): ReactElement | null {
   if (header.subHeaders.length > 0 || !header.column.getCanResize()) {
