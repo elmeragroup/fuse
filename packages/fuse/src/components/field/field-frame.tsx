@@ -63,6 +63,11 @@ export type FieldFrameProps = RequiredMessageProps & {
   /** The visible heading. A falsy value renders no label or legend element. */
   label?: string;
   /**
+   * The `id` of the `Field.Legend` that `heading="legend"` renders, so a control in the body can
+   * point `aria-labelledby` at it. Without it, Base UI generates one.
+   */
+  legendId?: string;
+  /**
    * Whether the label or legend is visually hidden and kept as the accessible name. Without a
    * status face the whole heading row is `sr-only` too, so the body starts at the top. With one,
    * the row stays for the status.
@@ -141,6 +146,7 @@ export type FieldFrameProps = RequiredMessageProps & {
 export function FieldFrame({
   heading = "label",
   label,
+  legendId,
   isLabelHidden = false,
   status,
   isPending = false,
@@ -213,7 +219,7 @@ export function FieldFrame({
         )}>
         {label ? (
           heading === "legend" ? (
-            <FieldLegend variant="label" className={headingClass}>
+            <FieldLegend variant="label" className={headingClass} {...definedProps({ id: legendId })}>
               {label}
             </FieldLegend>
           ) : (
