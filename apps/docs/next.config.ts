@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
    * `pnpm shots` serves this checkout with `next dev` beside `docs#test:e2e`, so Next, which has no
    * CLI flag or environment variable of its own for the output directory, reads one here. The
    * e2e build writes to `.cache/next-e2e`, so `.next` stays the build the container ships and
-   * the unit suite reads; `next start` with `DOCS_E2E_BUILD=1` serves the e2e build.
+   * the `server` test project reads; `next start` with `DOCS_E2E_BUILD=1` serves the e2e build.
    */
   // oxlint-disable-next-line turbo/no-undeclared-env-vars -- only `pnpm shots` sets it, outside turbo; strict env mode keeps it out of turbo builds
   distDir: process.env.DOCS_DIST_DIR ?? (e2eBuild ? ".cache/next-e2e" : ".next"),

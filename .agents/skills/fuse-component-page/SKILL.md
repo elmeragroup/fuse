@@ -92,9 +92,11 @@ These follow from how it works:
 
 Run one heavy command at a time.
 
-- `pnpm --filter docs exec vitest run --project unit test/live-code-transparency.test.ts test/generated-output.test.ts test/component-page.test.ts`.
+- `pnpm --filter docs exec vitest run --project unit test/live-code-transparency.test.ts`.
   Transparency demands identical HTML with and without Live code. A diff usually means a shifted
   `useId` or an identity-compared part.
+- `pnpm exec turbo run build --filter=docs`, then
+  `pnpm --filter docs exec vitest run --project server test/generated-output.server.test.ts test/component-page.server.test.ts`.
 - `pnpm --filter docs live-code:sweep` renders every demo once per offered value. Read new
   entries in `.scratch/live-code-sweep/results.json`; a run that never finishes is a hang.
 - `pnpm exec turbo run build:e2e --filter=docs`, then

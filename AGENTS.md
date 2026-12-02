@@ -124,11 +124,14 @@ Each test lands in one project; reach for the cheapest that can go red:
 - `browser-engines` (`*.engines.browser.test.*`, Chromium and WebKit): only formatted text and hydration.
 - `browser-clipboard` (`*.clipboard.browser.test.tsx`): real-clipboard files, one at a time.
 - `*.test-d.tsx` (`test:types`): public type constraints.
+- Docs `server` (against the production build): name a docs test that makes requests to the docs app or reads its production build `*.server.test.ts`. Docs `unit` runs without a Next.js build.
 - Docs `browser` (against the e2e build): `test/routes.browser.test.ts` renders every route error-free and axe-clean in Chromium; one file each covers the landing, studio, theme picker and ⌘K flows.
 
 Write a mechanical source contract, a test shape included, as a rule in
 `tooling/oxlint-plugin-fuse`, with a valid/invalid rule test. While editing, run
-`vitest related <files> --run --project unit` in the owning package. Lint through
+`vitest related <files> --run --project unit` in the owning package. In `apps/docs`, run
+`pnpm exec turbo run generate --filter=docs` first, because unrelated suites import generated
+output; `vitest run --project unit <file>` runs a pure test before generation. Lint through
 `pnpm lint`, which first builds what the type-aware rules read, then runs two passes: the main
 oxlint pass and `lint:effect`, the `@effect/tsgo` rules that `tooling/typescript/effect.json`
 decides. A direct `oxlint` needs those outputs and `OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint`.

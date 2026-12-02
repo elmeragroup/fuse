@@ -58,7 +58,7 @@
     },
     // The build the e2e suite serves: `build` prerendered in New York, without the standalone bundle.
     // Its script sets DOCS_E2E_BUILD, which moves its output to .cache/next-e2e (next.config.ts), so `.next`
-    // stays the production build the unit suite asserts on. Only this task declares the variable:
+    // stays the production build the `server` project asserts on. Only this task declares the variable:
     // strict env mode hides it from `build`, which the container image runs.
     "build:e2e": {
       "dependsOn": ["generate", "reconcile-markdown"],
@@ -72,6 +72,8 @@
     "type-check": {
       "dependsOn": ["generate", "build"]
     },
+    // The script runs the `unit` and `server` projects together. `server` serves the `.next` build,
+    // and some `unit` files read `generate` output and Fuse's `dist`, which `build` also orders first.
     "test": {
       "dependsOn": ["build"]
     },

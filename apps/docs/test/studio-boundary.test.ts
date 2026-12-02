@@ -34,8 +34,8 @@ const SEAMS = [
   "src/components/header.tsx",
   "test/docs-pipeline.test.ts",
   "test/og-fit.test.ts",
-  "test/search-index.test.ts",
-  "test/site-inventory.test.ts",
+  "test/search-index.server.test.ts",
+  "test/site-inventory.server.test.ts",
 ];
 
 const EXTENSIONS = [".ts", ".tsx", ".mts", ".mjs", ".js", ".jsx", ".mdx"];

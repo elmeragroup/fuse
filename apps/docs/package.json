@@ -10,7 +10,7 @@
     "generate": "node --import ../../packages/fuse/scripts/ts-resolve.mjs scripts/generate.ts",
     "reconcile-markdown": "node --import ../../packages/fuse/scripts/ts-resolve.mjs scripts/reconcile-markdown.ts",
     "start": "pnpm run reconcile-markdown && next start --port 3000",
-    "test": "vitest run --project unit",
+    "test": "vitest run --project unit --project server",
     "test:e2e": "vitest run --project browser",
     "type-check": "next typegen && tsrs --noEmit && tsrs --noEmit -p tsconfig.node.json",
     "live-code:sweep": "vitest run --config scripts/live-code-sweep/vitest.config.ts"
