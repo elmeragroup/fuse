@@ -1,16 +1,32 @@
 /**
  * When a page is ready for its shot, as far as what it loads is concerned: every frame the shot can
- * show has finished navigating, and React in it has painted everything it is loading. The page is
- * watched from before its first navigation, so the state lives with it; `react-commits.ts` is the
- * reader that runs inside each frame.
+ * show has finished navigating, React in it has painted everything it is loading, and no error
+ * boundary or failed part shows in place of its content. The page is watched from before its first
+ * navigation, so the state lives with it; `react-commits.ts` is the reader that runs inside each
+ * frame.
  */
 
-import type { BrowserContext, Frame as PageFrame, Page, Request } from "playwright";
+import type { BrowserContext, ConsoleMessage, Frame as PageFrame, Page, Request } from "playwright";
 
 import { COMMIT_READING, installCommitHook, reactRegistered, readReact } from "./react-commits.ts";
 
 /** How long the readiness waits may take, and how often a wait Playwright cannot express polls. */
 export type ReadinessTiming = { readonly timeoutMs: number; readonly pollMs: number };
+
+/**
+ * What the docs app shows in place of content that threw, each found by the element whose text
+ * names it. The route error boundaries, `(docs)/error.tsx` and `(studio)/error.tsx`, are found by
+ * their titles' ids, which prod already carries, and the before source is often prod.
+ * `global-error.tsx`'s title and a `RetryBoundary` fallback's message, such as a demo's "This demo
+ * could not load.", carry a hook that prod carries only once the docs app that adds it deploys.
+ */
+const FAILED_CONTENT = [
+  {
+    textOf: "#docs-error-title, #studio-error-title, #global-error-title",
+    shows: "its error boundary",
+  },
+  { textOf: "[data-retry-fallback]", shows: "a part that failed" },
+] as const;
 
 /** A page's readiness, bound to the page it watches. */
 export type PageReadiness = {
@@ -24,11 +40,25 @@ export type PageReadiness = {
    * A frame that is navigating still holds its old document, so the reading waits for the new one
    * to load first (`watchNavigations`).
    *
+   * A frame that shows failed content once React has settled fails, as `failedContent` reports it.
+   *
    * The reading takes a frame without a registered renderer for one without React, so a Next
    * frame, which always runs React, must register first. Otherwise a frame whose client code failed
    * to load, or whose React never reached the hook, would pass as its server HTML, never hydrated.
    */
   readonly settled: () => Promise<void>;
+
+  /**
+   * Finds a docs error boundary or a part's failure fallback mounted in a painted frame, however
+   * it is styled. Such a page can answer 200: the server leaves the throwing part to the client,
+   * and the fallback mounts after hydration, after a click or when an animation finishes. A wait
+   * for content the fallback replaced fails for that reason, so a caller asks this to explain a
+   * failed wait. It never rejects: a frame it cannot read counts as showing nothing.
+   *
+   * @returns The fallback's text and frame, with the first error the page logged as context, or
+   *   `null` when no painted frame has a fallback mounted.
+   */
+  readonly failedContent: () => Promise<string | null>;
 };
 
 /**
@@ -50,14 +80,30 @@ export async function installReadiness(context: BrowserContext): Promise<void> {
  */
 export function watchReadiness(page: Page, timing: ReadinessTiming): PageReadiness {
   const navigations = watchNavigations(page, timing);
+  const errors = watchErrors(page);
+  const failedContent = async () => {
+    for (const frame of page.frames()) {
+      // A frame that detached or navigated since `frames()` listed it shows nothing to read.
+      const shown = await findFailedContent(frame).catch(() => null);
+      if (shown !== null) {
+        // The page's first error need not be the fallback's cause, such as a hydration mismatch.
+        const [first] = errors;
+        const context =
+          first === undefined ? "" : `. The first error the page logged was: ${await describeError(first)}`;
+        return `The page shows ${shown}${whereIs(page, frame)}${context}`;
+      }
+    }
+    return null;
+  };
   return {
+    failedContent,
     settled: async () => {
       const { timeoutMs } = timing;
       for (const frame of page.frames()) {
         if (!(await framePainted(frame))) {
           continue;
         }
-        const where = frame === page.mainFrame() ? "" : ` in the frame at ${frame.url()}`;
+        const where = whereIs(page, frame);
         const loading = await navigations.loaded(frame);
         if (loading !== null) {
           throw new Error(
@@ -84,8 +130,80 @@ export function watchReadiness(page: Page, timing: ReadinessTiming): PageReadine
           );
         }
       }
+      const failed = await failedContent();
+      if (failed !== null) {
+        throw new Error(failed);
+      }
     },
   };
+}
+
+/**
+ * Finds a fallback mounted in a painted frame, such as `its error boundary, "…"`, or `null`. One
+ * read finds the element and takes its text, so a fallback that changes between two reads cannot
+ * slip through.
+ */
+async function findFailedContent(frame: PageFrame): Promise<string | null> {
+  if (!(await framePainted(frame))) {
+    return null;
+  }
+  return frame.evaluate((fallbacks) => {
+    for (const { textOf, shows } of fallbacks) {
+      const element = document.querySelector(textOf);
+      if (element !== null) {
+        return `${shows}, "${element.textContent.trim()}"`;
+      }
+    }
+    return null;
+  }, FAILED_CONTENT);
+}
+
+/** How a message names the frame: nothing for the page, the frame's URL for a frame in it. */
+function whereIs(page: Page, frame: PageFrame): string {
+  return frame === page.mainFrame() ? "" : ` in the frame at ${frame.url()}`;
+}
+
+/** An error the page reported: uncaught, or logged with `console.error`. */
+type PageError =
+  | { readonly _tag: "uncaught"; readonly message: string }
+  | { readonly _tag: "logged"; readonly message: ConsoleMessage };
+
+/**
+ * Collects the page's uncaught errors and console errors, in order, from now on. React logs an
+ * error that a boundary caught to the console rather than throwing it.
+ */
+function watchErrors(page: Page): readonly PageError[] {
+  const errors: PageError[] = [];
+  page.on("pageerror", (error) => errors.push({ _tag: "uncaught", message: error.message }));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push({ _tag: "logged", message });
+    }
+  });
+  return errors;
+}
+
+/**
+ * An error's first line. A logged one names the first `Error` it logged: React logs a caught error
+ * through a format string, `%o` and the error, whose text says nothing.
+ */
+async function describeError(error: PageError): Promise<string> {
+  if (error._tag === "uncaught") {
+    return firstLine(error.message);
+  }
+  for (const arg of error.message.args()) {
+    const logged = await arg
+      .evaluate((value) => (value instanceof Error ? value.message : null))
+      .catch(() => null);
+    if (logged !== null) {
+      return firstLine(logged);
+    }
+  }
+  return firstLine(error.message.text());
+}
+
+function firstLine(text: string): string {
+  return text.split("\n", 1)[0] ?? "";
 }
 
 /** The navigations of a page's frames that have started and not yet committed. */

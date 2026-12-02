@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pr-shots fixture: a framed demo that mounts its fallback once its animation finishes</title>
+  </head>
+  <body>
+    <div id="demo">Animating</div>
+    <script>
+      // The settle finishes the animations of the main document only, so this minute-long one
+      // finishes when the screenshot's `animations: "disabled"` does. The fallback mounts in the
+      // same task, without React, so it is there before the screenshot returns.
+      const demo = document.getElementById("demo");
+      demo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60_000 }).finished.then(
+        () => {
+          demo.outerHTML = '<p data-retry-fallback="">This demo could not load.</p>';
+        },
+        () => {}
+      );
+    </script>
+  </body>
+</html>

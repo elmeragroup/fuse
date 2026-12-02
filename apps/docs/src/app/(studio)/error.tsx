@@ -18,6 +18,7 @@ export type StudioErrorProps = {
  * session" discards both before it tries again.
  */
 export default function StudioError({ retry }: StudioErrorProps): ReactElement {
+  // `tooling/pr-shots` fails a shot that shows this boundary, found by its title's id.
   return (
     <main className="grid min-h-dvh place-items-center p-6">
       <section aria-labelledby="studio-error-title" className="max-w-md flex flex-col items-start gap-4">

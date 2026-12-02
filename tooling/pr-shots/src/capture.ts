@@ -7,7 +7,9 @@
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import path from "node:path";
 import { chromium, webkit } from "playwright";
@@ -47,6 +49,12 @@ const POLL_MS = 50;
 
 /** How long hydration and a released scroll lock may take. */
 const SETTLE_TIMEOUT_MS = 15_000;
+
+/**
+ * How long reading a page for a failed part may take. A renderer stuck in JavaScript never answers
+ * what the read evaluates in it.
+ */
+const DIAGNOSIS_TIMEOUT_MS = 3_000;
 
 /** The docs side nav's scroll viewport, which every docs page renders. */
 const SIDE_NAV_VIEWPORT = 'nav[aria-label="Main navigation"] [data-slot="scroll-area-viewport"]';
@@ -134,9 +142,17 @@ export class Capture extends Context.Service<
     ) => Effect.Effect<void, CaptureFailed | FrameNotFound | ThemesUnsupported>;
   }
 >()("@elmeragroup/pr-shots/Capture") {
-  /** Playwright's bundled browsers. */
-  static readonly layer = Layer.sync(Capture, () =>
-    Capture.of({ probe: probeRoute, resolveFrame, capture: captureShots })
+  /** Playwright's bundled browsers, writing the PNGs through the file system. */
+  static readonly layer = Layer.effect(
+    Capture,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      return Capture.of({
+        probe: probeRoute,
+        resolveFrame,
+        capture: (request) => captureShots(request).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
+      });
+    })
   );
 }
 
@@ -170,7 +186,9 @@ const resolveFrame = Effect.fn("Capture.resolveFrame")(function* (probe: FramePr
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const browser = yield* launch(first.engine, label);
-      const { frame } = yield* preparePage(browser, probe, first, "auto", fail);
+      const { frame } = yield* onPage(browser, probe, first.viewport, fail, (page, readiness) =>
+        preparePage(page, readiness, probe, first, "auto", fail)
+      );
       return frame;
     })
   );
@@ -223,46 +241,70 @@ function attempt<A>(run: () => Promise<A>, fail: (reason: string) => CaptureFail
 }
 
 /**
- * Opens the route in a fresh context of `viewport`'s size, with React's commit hook installed and
- * its readiness watched, and waits until the page has loaded, on a Next page hydrated, and React
- * has settled. The context closes with the scope.
+ * Reads the page for a failed part, as `failedContent` reports it, giving up after
+ * {@link DIAGNOSIS_TIMEOUT_MS}.
+ *
+ * @returns `None` when the page did not answer in time, otherwise what `failedContent` found.
  */
-const openPage = Effect.fnUntraced(function* (
+function readFailedContent(readiness: PageReadiness) {
+  return Effect.promise(() => readiness.failedContent()).pipe(Effect.timeoutOption(DIAGNOSIS_TIMEOUT_MS));
+}
+
+/**
+ * Opens the route in a fresh context of `viewport`'s size, with React's commit hook installed and
+ * its readiness watched, fails when the route answers an error status, and runs `use` on the page.
+ * The context closes with the scope.
+ *
+ * Content that threw on the client answers 200 and mounts a fallback in place of what `use` waits
+ * for, such as network idle, a target, a popup or a hydration signal. So when `use` fails on a page
+ * with a mounted fallback, the failure names the fallback instead. A page that does not answer the
+ * read in time keeps `use`'s own failure.
+ */
+function onPage<A, E>(
   browser: Browser,
-  origin: URL,
-  options: ShotOptions,
+  { origin, options }: FrameProbe,
   viewport: Viewport,
-  fail: (reason: string) => CaptureFailed
+  fail: (reason: string) => CaptureFailed,
+  use: (page: Page, readiness: PageReadiness) => Effect.Effect<A, E>
 ) {
-  const context = yield* Effect.acquireRelease(
-    attempt(
-      () =>
-        browser.newContext({
-          viewport,
-          deviceScaleFactor: options.scale,
-          colorScheme: options.colorScheme,
-          reducedMotion: "reduce",
-        }),
+  return Effect.gen(function* () {
+    const context = yield* Effect.acquireRelease(
+      attempt(
+        () =>
+          browser.newContext({
+            viewport,
+            deviceScaleFactor: options.scale,
+            colorScheme: options.colorScheme,
+            reducedMotion: "reduce",
+          }),
+        fail
+      ),
+      (context) => Effect.promise(() => context.close())
+    );
+    yield* attempt(() => installReadiness(context), fail);
+    const page = yield* attempt(() => context.newPage(), fail);
+    const readiness = watchReadiness(page, { timeoutMs: SETTLE_TIMEOUT_MS, pollMs: POLL_MS });
+    // The status is known once the navigation commits, before a request the page keeps open can
+    // hold up the network idle that `use` waits for.
+    const response = yield* attempt(
+      () => page.goto(new URL(options.route, origin).href, { waitUntil: "commit" }),
       fail
-    ),
-    (context) => Effect.promise(() => context.close())
-  );
-  yield* attempt(() => installReadiness(context), fail);
-  const page = yield* attempt(() => context.newPage(), fail);
-  const readiness = watchReadiness(page, { timeoutMs: SETTLE_TIMEOUT_MS, pollMs: POLL_MS });
-  const response = yield* attempt(
-    () => page.goto(new URL(options.route, origin).href, { waitUntil: "networkidle" }),
-    fail
-  );
-  if (response !== null && !response.ok()) {
-    return yield* fail(`The route answered ${String(response.status())}`);
-  }
-  // The Next dev overlay's badge can sit over a stage near the bottom of the window.
-  yield* attempt(() => page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }), fail);
-  yield* attempt(() => waitForHydration(page), fail);
-  yield* attempt(() => readiness.settled(), fail);
-  return { page, readiness };
-});
+    );
+    if (response !== null && !response.ok()) {
+      return yield* fail(`The route answered ${String(response.status())}`);
+    }
+    return yield* use(page, readiness).pipe(
+      Effect.catch((failure) =>
+        readFailedContent(readiness).pipe(
+          Effect.flatMap((read) => {
+            const failed = Option.getOrNull(read);
+            return Effect.fail(failed === null ? failure : fail(failed));
+          })
+        )
+      )
+    );
+  });
+}
 
 /**
  * Which elements a role and name lookup sees. `accessible` takes the accessibility tree as it
@@ -380,38 +422,26 @@ type Prepared = {
 };
 
 /**
- * Brings a page to the state a shot shows, the same way for resolving `auto` and for every
- * shot: open the route at the coordinate's window size and wait for hydration, pick the theme,
- * wait for the picker's scroll lock to go, run the click steps, find the target and the frame's
- * element, stamp a density override on it, type the fill, and settle. The frame is checked before
- * anything is stamped or typed, so a frame with nothing to clip fails as `FrameNotFound` at once.
- * The clicks run before the target is looked up, because a step may be what renders it.
+ * Brings an open page to the state a shot shows, the same way for resolving `auto` and for every
+ * shot: wait for network idle, on a Next page for hydration, and for React to settle, pick the
+ * theme, wait for the picker's scroll lock to go, run the click steps, find the target and the
+ * frame's element, stamp a density override on it, type the fill, and settle. The frame is checked
+ * before anything is stamped or typed, so a frame with nothing to clip fails as `FrameNotFound` at
+ * once. The clicks run before the target is looked up, because a step may be what renders it.
  */
 const preparePage = Effect.fnUntraced(function* (
-  browser: Browser,
-  { origin, sourceLabel, options }: FrameProbe,
+  page: Page,
+  readiness: PageReadiness,
+  { sourceLabel, options }: FrameProbe,
   at: Coordinate,
   wanted: Frame,
   fail: (reason: string) => CaptureFailed
 ) {
-  const frameNotFound = (frame: "stage" | "target", reason: string) =>
-    new FrameNotFound({
-      message: `--frame ${frame} found nothing to clip on ${options.route} on ${sourceLabel}: ${reason}`,
-      frame,
-      route: options.route,
-    });
-  // A stage or target frame without a target has nothing to clip whatever the page shows, so it
-  // fails before the page opens.
-  if (options.target === null && (wanted === "stage" || wanted === "target")) {
-    return yield* frameNotFound(
-      wanted,
-      wanted === "stage"
-        ? "it needs --target, an element inside a [data-demo-stage]"
-        : "it needs --target, the element to clip"
-    );
-  }
-
-  const { page, readiness } = yield* openPage(browser, origin, options, at.viewport, fail);
+  yield* attempt(() => page.waitForLoadState("networkidle"), fail);
+  // The Next dev overlay's badge can sit over a stage near the bottom of the window.
+  yield* attempt(() => page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }), fail);
+  yield* attempt(() => waitForHydration(page), fail);
+  yield* attempt(() => readiness.settled(), fail);
   // Read before any picker opens: a modal's scroll lock writes these, and the shot waits for
   // them to come back.
   const unlocked = yield* attempt(() => documentStyles(page), fail);
@@ -451,7 +481,11 @@ const preparePage = Effect.fnUntraced(function* (
     if (stage === null || !inStage) {
       const subject =
         options.target === null ? "the target" : `${options.target.role} "${options.target.name}"`;
-      return yield* frameNotFound("stage", `the ${subject} is not inside a [data-demo-stage]`);
+      return yield* frameNotFound(
+        { sourceLabel, options },
+        "stage",
+        `the ${subject} is not inside a [data-demo-stage]`
+      );
     }
     element = stage;
   } else if (frame === "target") {
@@ -486,6 +520,19 @@ const preparePage = Effect.fnUntraced(function* (
   return { page, readiness, frame, element } satisfies Prepared;
 });
 
+/** A stage or target frame that found nothing to clip, and why. */
+function frameNotFound(
+  { sourceLabel, options }: Pick<FrameProbe, "sourceLabel" | "options">,
+  frame: "stage" | "target",
+  reason: string
+) {
+  return new FrameNotFound({
+    message: `--frame ${frame} found nothing to clip on ${options.route} on ${sourceLabel}: ${reason}`,
+    frame,
+    route: options.route,
+  });
+}
+
 const takeShot = Effect.fn("Capture.takeShot")(function* (
   browser: Browser,
   { origin, sourceLabel, options, outDir }: CaptureRequest,
@@ -497,21 +544,60 @@ const takeShot = Effect.fn("Capture.takeShot")(function* (
       message: `${shot.file}: ${reason} (${options.route} on ${sourceLabel})`,
       file: shot.file,
     });
-
-  const { page, readiness, element } = yield* preparePage(
-    browser,
-    { origin, sourceLabel, options },
-    shot,
-    shot.frame,
-    fail
+  const probe = { origin, sourceLabel, options };
+  // A stage or target frame without a target has nothing to clip whatever the page shows, so it
+  // fails before the page opens.
+  if (options.target === null && (shot.frame === "stage" || shot.frame === "target")) {
+    return yield* frameNotFound(
+      probe,
+      shot.frame,
+      shot.frame === "stage"
+        ? "it needs --target, an element inside a [data-demo-stage]"
+        : "it needs --target, the element to clip"
+    );
+  }
+  const png = yield* onPage(browser, probe, shot.viewport, fail, (page, readiness) =>
+    preparePage(page, readiness, probe, shot, shot.frame, fail).pipe(
+      Effect.flatMap((prepared) => frameShot(prepared, options, shot, fail))
+    )
   );
+  // Written outside `onPage`, so a disk error is reported as itself, never as a failed part.
+  const fs = yield* FileSystem.FileSystem;
   const file = path.join(outDir, shot.file);
+  yield* fs
+    .writeFile(file, png)
+    .pipe(Effect.mapError((error) => fail(`Could not write ${file}: ${error.message}`)));
+}, Effect.scoped);
+
+/**
+ * Frames a prepared page as the shot asks and returns the screenshot, unless the page mounted a
+ * fallback while the screenshot was taken, or did not answer whether it had in time:
+ * `animations: "disabled"` finishes animations, in frames too, and code that runs when one
+ * finishes can throw.
+ */
+const frameShot = Effect.fnUntraced(function* (
+  { page, readiness, element }: Prepared,
+  options: ShotOptions,
+  shot: Shot,
+  fail: (reason: string) => CaptureFailed
+) {
   // Pins the scroll-linked styles, which `animations: "disabled"` would drop, then shoots.
-  const shoot = (framing: PageScreenshotOptions) =>
-    attempt(async () => {
+  const shoot = Effect.fnUntraced(function* (framing: PageScreenshotOptions) {
+    const png = yield* attempt(async () => {
       await pinScrollLinkedStyles(page);
-      await page.screenshot({ path: file, animations: "disabled", caret: "hide", ...framing });
+      return page.screenshot({ animations: "disabled", caret: "hide", ...framing });
     }, fail);
+    const read = yield* readFailedContent(readiness);
+    if (Option.isNone(read)) {
+      return yield* fail(
+        `The page could not be checked for a failed part within ${String(DIAGNOSIS_TIMEOUT_MS / 1000)} s of its screenshot`
+      );
+    }
+    if (read.value !== null) {
+      return yield* fail(read.value);
+    }
+    return png;
+  });
   if (element === null) {
     // The window at the top of the page, whatever typing into the target scrolled. After click
     // steps the window stays where they and the fill left it: clicking scrolls each element into
@@ -527,16 +613,15 @@ const takeShot = Effect.fn("Capture.takeShot")(function* (
     if (shot.frame === "page") {
       yield* attempt(() => paintSkippedContent(page, readiness), fail);
     }
-    yield* shoot({ fullPage: shot.frame === "page" });
-    return;
+    return yield* shoot({ fullPage: shot.frame === "page" });
   }
   yield* attempt(() => paintSkippedContent(page, readiness), fail);
   const clip = yield* attempt(() => paddedClip(page, element, options.pad), fail);
   if (clip === null) {
     return yield* fail("The frame has no layout box");
   }
-  yield* shoot({ clip, fullPage: true });
-}, Effect.scoped);
+  return yield* shoot({ clip, fullPage: true });
+});
 
 /** The most passes {@link paintSkippedContent} makes over the document. */
 const PAINT_PASSES = 3;

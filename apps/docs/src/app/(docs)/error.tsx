@@ -14,6 +14,7 @@ export type DocsErrorProps = {
 
 /** A docs page that failed to render. The docs shell, its nav and search, stay around it. */
 export default function DocsError({ retry }: DocsErrorProps): ReactElement {
+  // `tooling/pr-shots` fails a shot that shows this boundary, found by its title's id.
   return (
     <section aria-labelledby="docs-error-title" className="flex flex-col items-start gap-4">
       <DocsPageTitle id="docs-error-title">This page could not load</DocsPageTitle>

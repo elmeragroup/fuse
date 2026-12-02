@@ -4,13 +4,14 @@
 //
 // - `serve`: the worker answers 200. The launcher ignores SIGTERM, standing in for a launcher
 //   that stops without passing the signal on, so only a signal to the whole process group
-//   reaches the worker.
+//   reaches the worker. The worker prints a line once it listens.
+// - `cooperative`: as `serve`, but the launcher stops on SIGTERM: it prints a line, then exits.
 // - `hang`: as `serve`, but the worker accepts requests and never answers them.
 // - `exit-code` and `exit-signal`: once the worker is up, the launcher exits with code 1, or is
 //   killed by SIGKILL. The worker ignores SIGTERM, keeps the port and rewrites next-env.d.ts
 //   every 20 ms for as long as it lives, so a restore that runs before it is gone gets undone.
 import { spawn } from "node:child_process";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 
 const REWRITTEN = "// rewritten by the fake server\n";
@@ -37,7 +38,15 @@ function ignoreSigterm() {
 
 if (role === "launcher") {
   writeFileSync("next-env.d.ts", REWRITTEN);
-  ignoreSigterm();
+  if (mode === "cooperative") {
+    process.on("SIGTERM", () => {
+      // A synchronous write is in the pipe before the process exits.
+      writeSync(1, `${role} stopping on SIGTERM\n`);
+      process.exit(0);
+    });
+  } else {
+    ignoreSigterm();
+  }
   const worker = spawn(process.execPath, [import.meta.filename, "worker", port, mode], {
     stdio: ["ignore", "inherit", "inherit", "ipc"],
   });
@@ -59,6 +68,7 @@ if (role === "launcher") {
       response.writeHead(200).end("ok");
     }
   }).listen(Number(port), "127.0.0.1", () => {
+    writeSync(1, `${role} listening on ${port}\n`);
     process.send?.("listening");
     if (outlivesLauncher) {
       process.disconnect?.();

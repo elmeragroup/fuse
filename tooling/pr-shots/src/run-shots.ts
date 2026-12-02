@@ -111,6 +111,9 @@ export class FillNeedsTarget extends Schema.TaggedError<FillNeedsTarget>()("Fill
 /** The PR body the run writes for `gh pr edit --body-file`, beside the images. */
 const BODY_FILE = "pr-body.md";
 
+/** The local docs server's output, which the run writes beside the images while the server runs. */
+const SERVER_LOG = "docs-server.log";
+
 /**
  * Take a run's shots and write them under `.scratch/shots/<name>/` in `repoRoot`.
  *
@@ -149,10 +152,12 @@ export const runShots = Effect.fn("runShots")(function* (options: ShotOptions, r
   const local = yield* Effect.cached(
     Option.match(localServer, {
       onNone: () => Effect.die("a local source without a reserved docs server"),
-      onSome: (reserved) =>
-        Console.log("Starting the docs app from this checkout (next dev)…").pipe(
-          Effect.andThen(reserved.start(options.route))
-        ),
+      onSome: (reserved) => {
+        const log = path.join(outDir, SERVER_LOG);
+        return Console.log(
+          `Starting the docs app from this checkout (next dev), with its output in ${shown(log)}…`
+        ).pipe(Effect.andThen(reserved.start({ route: options.route, log })));
+      },
     })
   );
   const resolve = (source: Source) => (source._tag === "remote" ? Effect.succeed(source.origin) : local);
@@ -279,7 +284,9 @@ const prepareOutDir = Effect.fn("runShots.prepareOutDir")(function* (outDir: str
   const fs = yield* FileSystem.FileSystem;
   yield* fs.makeDirectory(outDir, { recursive: true }).pipe(Effect.mapError(outputFailed("create", outDir)));
   const files = yield* fs.readDirectory(outDir).pipe(Effect.mapError(outputFailed("read", outDir)));
-  const stale = files.filter((file) => file.endsWith(".png") || file === "table.md" || file === BODY_FILE);
+  const stale = files.filter(
+    (file) => file.endsWith(".png") || file === "table.md" || file === BODY_FILE || file === SERVER_LOG
+  );
   yield* Effect.forEach(
     stale,
     (file) => {

@@ -41,9 +41,12 @@ export class RetryBoundary extends Component<RetryBoundaryProps, RetryBoundarySt
     if (!this.state.failed) {
       return this.props.children;
     }
+    // `tooling/pr-shots` fails a shot that shows this fallback, found by its message's `data-retry-fallback`.
     return (
       <div role="alert" className={root()}>
-        <p className={message()}>{this.props.subject} could not load.</p>
+        <p data-retry-fallback="" className={message()}>
+          {this.props.subject} could not load.
+        </p>
         <Button
           variant="outline"
           size="sm"

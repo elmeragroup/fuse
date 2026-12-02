@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pr-shots fixture: a page that keeps a request open and then never yields its main thread</title>
+  </head>
+  <body>
+    <p>Stuck</p>
+    <script>
+      // The open request keeps the network from going idle, so the wait for it runs out. By then
+      // the loop holds the main thread, and nothing evaluated in the page can answer.
+      fetch("/held");
+      addEventListener("load", () => {
+        setTimeout(() => {
+          for (;;) {}
+        }, 500);
+      });
+    </script>
+  </body>
+</html>

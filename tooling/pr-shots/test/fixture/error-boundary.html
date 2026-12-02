@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pr-shots fixture: a page that hydrates into a docs error boundary</title>
+    <script src="/react.js"></script>
+  </head>
+  <body>
+    <!-- The test puts the server's HTML for <Suspense><Content /></Suspense> here. -->
+    <div id="root"><!--server--></div>
+    <script>
+      // As a docs page whose client component throws: the server bailed out of the Suspense
+      // boundary and sent only its client-rendering marker, and the client renders the content.
+      // At `/error-boundary` it throws into the boundary that `(docs)/error.tsx` renders, and its
+      // heading never appears. At `/demo-error-boundary` a demo throws into the fallback that
+      // `RetryBoundary` renders in its demo frame, and the page around it stays. The other paths
+      // hydrate their demo, which throws into the same fallback later: at `/click-error-boundary`
+      // once either of its buttons is clicked, taking the stage's "Target" button with it. At
+      // `/held-error-boundary` the page also starts a request the server never answers. At
+      // `/animation-error-boundary` the demo is a frame of `animation-fallback.html`.
+      const { createElement: h, Component, Suspense } = React;
+      class DocsError extends Component {
+        state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        render() {
+          return this.state.failed
+            ? h(
+                "section",
+                { "aria-labelledby": "docs-error-title" },
+                h("h1", { id: "docs-error-title" }, "This page could not load")
+              )
+            : this.props.children;
+        }
+      }
+      class RetryBoundary extends Component {
+        state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        render() {
+          return this.state.failed
+            ? h(
+                "div",
+                { role: "alert" },
+                h("p", { "data-retry-fallback": "" }, "This demo could not load."),
+                h("button", { type: "button" }, "Reload")
+              )
+            : this.props.children;
+        }
+      }
+      const { useState } = React;
+      function Content() {
+        throw new Error("The checkbox demo broke");
+      }
+      function ClickDemo() {
+        const [broken, setBroken] = useState(false);
+        if (broken) {
+          throw new Error("The checkbox demo broke");
+        }
+        const breakIt = () => setBroken(true);
+        return h(
+          "div",
+          { "data-demo-stage": "" },
+          h("button", { type: "button", onClick: breakIt }, "Break"),
+          h("button", { type: "button", "aria-expanded": "false", onClick: breakIt }, "Open"),
+          h("button", { type: "button" }, "Target")
+        );
+      }
+      function AnimationDemo() {
+        return h("iframe", { src: "/animation-fallback", title: "Demo" });
+      }
+      if (location.pathname === "/held-error-boundary") {
+        fetch("/held");
+      }
+      const demo = {
+        "/demo-error-boundary": Content,
+        "/click-error-boundary": ClickDemo,
+        "/animation-error-boundary": AnimationDemo,
+      }[location.pathname];
+      const content =
+        demo === undefined
+          ? h(Content)
+          : h(
+              "main",
+              null,
+              h("h1", null, "Checkbox"),
+              h("section", { "data-demo-frame": "" }, h(RetryBoundary, null, h(demo)))
+            );
+      ReactDOMClient.hydrateRoot(
+        document.getElementById("root"),
+        h(DocsError, null, h(Suspense, { fallback: null }, content))
+      );
+    </script>
+  </body>
+</html>
