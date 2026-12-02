@@ -1,10 +1,10 @@
 import { tv } from "../../styles/tv";
 
 /**
- * Package-private FieldFrame layout. The frame has one layout, so the recipe has no axes.
- * TextField's public recipe composes these slots under its own names, and `field-frame.tsx`
- * resolves the same slots once. It lives apart from the frame, which imports icons, so TextField's
- * recipe stays runtime-free.
+ * Package-private FieldFrame layout. Its one axis, `legendDescription`, reduces the space between a
+ * visible legend and its description. TextField's public recipe composes these slots under its own
+ * names, and `field-frame.tsx` creates both sets of slots at module scope. It lives apart from the
+ * frame, which imports icons, so TextField's recipe stays runtime-free.
  */
 export const fieldFrameVariants = tv({
   slots: {

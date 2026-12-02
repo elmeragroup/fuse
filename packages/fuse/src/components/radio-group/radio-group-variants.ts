@@ -77,7 +77,8 @@ export const radioVariants = tv({
  * `@elmeragroup/fuse/radio-group`.
  *
  * - `root` is the row's `Field.Item`.
- * - `label` is the `Field.Label` around the circle and the content, the whole row's click target.
+ * - `label` styles Base UI's `Field.Label`, which wraps the circle and the content and renders
+ *   without a Fuse `data-slot`. A click on it selects the option.
  * - `content` keeps the label's flex row for its children, so text and a badge stay 8px apart and
  *   centered. It dims from the circle's `data-disabled` through `peer`, so the circle, which dims
  *   itself, is not dimmed twice.
