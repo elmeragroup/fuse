@@ -99,7 +99,7 @@ describe("mdxFileProblems", () => {
       'export const answer = <p className="bg-red-500" style={{}} />;',
       "```",
     ].join("\n");
-    expect(problems(source)).toEqual([]);
+    expect(problems(source, "app/(docs)/components/widget/page.mdx")).toEqual([]);
   });
 
   it("accepts the frontmatter the component reader accepts: a byte-order mark and spaces after the closing fence", () => {
@@ -140,7 +140,7 @@ describe("mdxFileProblems", () => {
       `${LABEL}:5 [esm-statement] ${instead}`,
       `${LABEL}:6 [esm-statement] ${instead}`,
     ]);
-    expect(problems(prosePage(['export const metadata = pageMetadata("/again");'], []))).toEqual([
+    expect(problems(prosePage(['export const metadata = pageMetadata("/handbook/widgets");'], []))).toEqual([
       `${LABEL}:4 [esm-statement] exports metadata a second time; keep one metadata export`,
     ]);
   });
@@ -190,6 +190,54 @@ describe("mdxFileProblems", () => {
     ].join("\n");
     expect(problems(twoArguments)).toEqual([
       `${LABEL}:3 [metadata] passes pageMetadata something other than one string; call it with one, as pageMetadata("/href") or componentMetadata("slug")`,
+    ]);
+  });
+
+  it("rejects stale metadata on a copied page whose DocsPage href names its new route", () => {
+    const copied = prosePage([], []).replace(
+      '<DocsPage href="/handbook/widgets">',
+      '<DocsPage href="/handbook/gadgets">'
+    );
+    const gadgets = "app/(docs)/handbook/gadgets/page.mdx";
+    expect(problems(copied, gadgets)).toEqual([
+      `apps/docs/src/${gadgets}:3 [metadata-href] calls pageMetadata("/handbook/widgets") on the /handbook/gadgets page; call pageMetadata("/handbook/gadgets")`,
+    ]);
+    // A parallel-route slot adds no segment; a private folder is no route, so nothing is compared.
+    expect(problems(copied, "app/@modal/handbook/gadgets/page.mdx")).toEqual([
+      `apps/docs/src/app/@modal/handbook/gadgets/page.mdx:3 [metadata-href] calls pageMetadata("/handbook/widgets") on the /handbook/gadgets page; call pageMetadata("/handbook/gadgets")`,
+    ]);
+    expect(problems(copied, "app/(docs)/_drafts/gadgets/page.mdx")).toEqual([]);
+  });
+
+  it("tells a component page to call componentMetadata with its slug, whichever metadata call it makes", () => {
+    const button = "app/(docs)/components/button/page.mdx";
+    const pageCall = [
+      'import { pageMetadata } from "../../../../components/docs-page";',
+      "",
+      'export const metadata = pageMetadata("button");',
+    ].join("\n");
+    // The slug is right, so only the helper is wrong: pageMetadata throws for a component route.
+    expect(problems(pageCall, button)).toEqual([
+      `apps/docs/src/${button}:3 [metadata-href] calls pageMetadata("button") on the /components/button page; call componentMetadata("button"), imported from src/lib/component-page`,
+    ]);
+    const componentCall = (slug: string, local = "componentMetadata"): string =>
+      [
+        `import { ${local === "componentMetadata" ? local : `componentMetadata as ${local}`} } from "../../../../lib/component-page";`,
+        "",
+        `export const metadata = ${local}("${slug}");`,
+        "",
+        "<ComponentIntro />",
+      ].join("\n");
+    expect(problems(componentCall("button"), button)).toEqual([]);
+    expect(problems(componentCall("badge"), button)).toEqual([
+      `apps/docs/src/${button}:3 [metadata-href] calls componentMetadata("badge") on the /components/button page; call componentMetadata("button")`,
+    ]);
+    // An aliased import keeps its local name in the advice, so following it passes the import check.
+    expect(problems(componentCall("badge", "metadataFor"), button)).toEqual([
+      `apps/docs/src/${button}:3 [metadata-href] calls metadataFor("badge") on the /components/button page; call metadataFor("button")`,
+    ]);
+    expect(problems(componentCall("widgets"))).toEqual([
+      `${LABEL}:3 [metadata-href] calls componentMetadata("widgets") on the /handbook/widgets page; call pageMetadata("/handbook/widgets"), imported from src/components/docs-page`,
     ]);
   });
 
