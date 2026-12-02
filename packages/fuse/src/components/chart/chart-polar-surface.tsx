@@ -166,7 +166,12 @@ export function PolarSurface(): ReactElement | null {
   const move = (patch: Partial<OptionState>): void => {
     const next: OptionState = { index: current.index, focus: current.focus, order: current.order, ...patch };
     handoff.step(next);
-    store.set({ active: next.index, source: "keyboard", near: next.focus === -1 ? null : next.focus });
+    store.set({
+      active: next.index,
+      source: "keyboard",
+      near: next.focus === -1 ? null : next.focus,
+      keySteps: store.get().keySteps + 1,
+    });
   };
 
   /** A press on an option: it selects under a LegendToggleGroup, and otherwise toggles the pin. */

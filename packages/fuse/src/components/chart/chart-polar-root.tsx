@@ -35,6 +35,7 @@ import { paintedOf } from "./chart-polar-painted";
 import { PolarSurface } from "./chart-polar-surface";
 import { ChartReadoutContext, ChartSelectionContext } from "./chart-readout-port";
 import { leapSpring, stepSpring } from "./chart-spring";
+import { paintStep } from "./chart-step-snap";
 import { applyDefault, useChartStore } from "./chart-store";
 import type { ChartSnapshot, ChartStore, PaintedStep } from "./chart-store";
 import type { ChartChangeEventDetails, ChartFigureProps, ChartSelectionChangeReason } from "./chart-types";
@@ -317,22 +318,27 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
     follow.retarget(rayAngle(model, active), "commit");
     followers.paint(active, "commit");
   }, [model, store, followers, follow, rootRef, defaultActive]);
-  useLayoutEffect(
-    () =>
-      store.subscribe(() => {
-        const snapshot = store.get();
-        const active = activeOf(snapshot, countRef.current);
-        if (rootRef.current) markActive(rootRef.current, snapshot, active);
-        const [was, near, source] = paintedRef.current;
-        if (snapshot.active === was && snapshot.near === near && snapshot.source === source) return;
-        paintedRef.current = [snapshot.active, snapshot.near, snapshot.source];
-        // A pointer step turns the follower, and a key step lands it at once.
-        const cause = stepCause(snapshot.source);
+  useLayoutEffect(() => {
+    let keySteps = store.get().keySteps;
+    return store.subscribe(() => {
+      const snapshot = store.get();
+      // Only the write a key's move makes counts, so focus, a clamp or new data does not snap.
+      const keyed = snapshot.keySteps !== keySteps;
+      keySteps = snapshot.keySteps;
+      const active = activeOf(snapshot, countRef.current);
+      if (rootRef.current) markActive(rootRef.current, snapshot, active);
+      const [was, near, source] = paintedRef.current;
+      if (snapshot.active === was && snapshot.near === near && snapshot.source === source) return;
+      paintedRef.current = [snapshot.active, snapshot.near, snapshot.source];
+      // A pointer step turns the follower, and a keyboard step lands it at once. A key's move also
+      // lands every transition it sets off.
+      const cause = stepCause(snapshot.source);
+      paintStep(rootRef.current, keyed ? "snap" : "glide", () => {
         follow.retarget(rayAngle(latestModel.current, active), cause);
         followers.paint(active, cause);
-      }),
-    [store, followers, follow, rootRef]
-  );
+      });
+    });
+  }, [store, followers, follow, rootRef]);
 
   // A chart that leaves its empty state grows its grid and tracks, as nothing painted them before.
   const wasEmpty = useRef(model.empty);

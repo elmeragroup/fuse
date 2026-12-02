@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { useLocale } from "../../intl/locale-context";
 import { ChartDigitRoll } from "./chart-digit-roll";
 import { shareDigits, shareText } from "./chart-readout";
+import type { ActiveSource } from "./chart-store";
 import type { ChartFractionDigits, ChartLayerProps, ValueFormat } from "./chart-types";
 import { ChartValueRun } from "./chart-value-run";
 import { CHART_STRINGS } from "./format/chart-strings";
@@ -61,8 +62,23 @@ export type PieChartCenterMaxProps = ChartLayerProps & {
 };
 
 /** A value as its number, whose digits roll, and the unit text around it. */
-function RollingValue({ run, step }: { readonly run: ValueRun; readonly step: number | null }): ReactElement {
-  return <ChartValueRun run={run} number={<ChartDigitRoll text={run.number} step={step} />} />;
+function RollingValue({
+  run,
+  step,
+  keySteps,
+  source,
+}: {
+  readonly run: ValueRun;
+  readonly step: number | null;
+  readonly keySteps: number;
+  readonly source: ActiveSource | null;
+}): ReactElement {
+  return (
+    <ChartValueRun
+      run={run}
+      number={<ChartDigitRoll text={run.number} step={step} keySteps={keySteps} source={source} />}
+    />
+  );
 }
 
 /**
@@ -73,7 +89,7 @@ function RollingValue({ run, step }: { readonly run: ValueRun; readonly step: nu
  * @beta
  */
 export function PieChartCenterValue({ format, className, style }: PieChartCenterValueProps): ReactElement {
-  const { center, active } = useCenterItem("PieChart.CenterValue");
+  const { center, active, keySteps, source } = useCenterItem("PieChart.CenterValue");
   const { locale } = useLocale();
   let run: ValueRun | null = null;
   if (center !== null && active !== null) {
@@ -87,7 +103,7 @@ export function PieChartCenterValue({ format, className, style }: PieChartCenter
   }
   return (
     <span data-slot="pie-chart-center-value" className={className} style={style}>
-      {run === null ? null : <RollingValue run={run} step={active} />}
+      {run === null ? null : <RollingValue run={run} step={active} keySteps={keySteps} source={source} />}
     </span>
   );
 }
@@ -102,7 +118,7 @@ export function PieChartCenterValue({ format, className, style }: PieChartCenter
  * @beta
  */
 export function PieChartCenterShare({ format, className, style }: PieChartCenterShareProps): ReactElement {
-  const { center, active } = useCenterItem("PieChart.CenterShare");
+  const { center, active, keySteps, source } = useCenterItem("PieChart.CenterShare");
   const { locale } = useLocale();
   const digits = shareDigits(format);
   const share =
@@ -113,7 +129,14 @@ export function PieChartCenterShare({ format, className, style }: PieChartCenter
         : center.share(active, digits);
   return (
     <span data-slot="pie-chart-center-share" className={className} style={style}>
-      {share === undefined ? null : <ChartDigitRoll text={shareText(locale, share, format)} step={active} />}
+      {share === undefined ? null : (
+        <ChartDigitRoll
+          text={shareText(locale, share, format)}
+          step={active}
+          keySteps={keySteps}
+          source={source}
+        />
+      )}
     </span>
   );
 }
@@ -128,7 +151,7 @@ export function PieChartCenterShare({ format, className, style }: PieChartCenter
  * @beta
  */
 export function PieChartCenterMax({ format, className, style }: PieChartCenterMaxProps): ReactElement {
-  const { center, active } = useCenterItem("PieChart.CenterMax");
+  const { center, active, keySteps, source } = useCenterItem("PieChart.CenterMax");
   const { locale } = useLocale();
   const max = center === null ? null : active === null ? center.totalMax : center.max(active);
   const shown =
@@ -140,7 +163,14 @@ export function PieChartCenterMax({ format, className, style }: PieChartCenterMa
         : center.format(active));
   return (
     <span data-slot="pie-chart-center-max" className={className} style={style}>
-      {max === null ? null : <RollingValue run={formatValueRun(locale, max, shown, "full")} step={active} />}
+      {max === null ? null : (
+        <RollingValue
+          run={formatValueRun(locale, max, shown, "full")}
+          step={active}
+          keySteps={keySteps}
+          source={source}
+        />
+      )}
     </span>
   );
 }

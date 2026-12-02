@@ -4,7 +4,7 @@
  */
 import { userEvent } from "vitest/browser";
 
-import { recordFrames } from "../animation-frames";
+import { nextFrames, recordFrames } from "../animation-frames";
 
 /**
  * The bars a chart draws, in page order, of one series or of all.
@@ -308,4 +308,72 @@ export async function keyOpen(action: () => Promise<void>): Promise<KeyOpen> {
     motion: [...new Set(recorded.flatMap((frame) => frame.motion))].sort(),
     firstOpacity: recorded.find((frame) => frame.opacity !== null)?.opacity ?? Number.NaN,
   };
+}
+
+/**
+ * A transition's name: its element's slot, or the slot it sits in and its part, and the property,
+ * such as `pie-chart-sector translate` or `pie-chart-center-value reel translate`.
+ */
+function transitionName(target: Element | null, property: string): string {
+  const slot = target?.getAttribute("data-slot");
+  if (slot !== null && slot !== undefined) return `${slot} ${property}`;
+  const within = target?.closest("[data-slot]")?.getAttribute("data-slot") ?? "unnamed";
+  const part = target?.getAttribute("data-part");
+  return part === null || part === undefined ? `${within} ${property}` : `${within} ${part} ${property}`;
+}
+
+/**
+ * The CSS transitions running in a chart now, each named as `transitionName` names it.
+ *
+ * @param host - The rendered chart's host.
+ * @returns Each name once, sorted.
+ */
+export function runningTransitions(host: Element): string[] {
+  const names = host.getAnimations({ subtree: true }).flatMap((animation) => {
+    if (!(animation instanceof CSSTransition) || animation.playState !== "running") return [];
+    const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+    return [transitionName(target, animation.transitionProperty)];
+  });
+  return [...new Set(names)].sort();
+}
+
+/**
+ * The CSS transitions that start in a chart while `action` runs and over the next `frames` frames,
+ * each named as `transitionName` names it. A `transitionrun` event fires for every transition the
+ * style pass creates, so one that finishes or is cancelled before anything samples it still counts.
+ *
+ * @param host - The rendered chart's host.
+ * @param action - What the test does, such as a key press.
+ * @param frames - How many frames to listen after the action.
+ * @returns Each name once, sorted.
+ */
+export async function transitionStarts(
+  host: HTMLElement,
+  action: () => void | Promise<void>,
+  frames = 3
+): Promise<string[]> {
+  const names = new Set<string>();
+  const listen = (event: TransitionEvent): void => {
+    names.add(transitionName(event.target instanceof Element ? event.target : null, event.propertyName));
+  };
+  host.addEventListener("transitionrun", listen, true);
+  try {
+    await action();
+    await nextFrames(frames);
+  } finally {
+    host.removeEventListener("transitionrun", listen, true);
+  }
+  return [...names].sort();
+}
+
+/**
+ * Sends a key to the focused option, in the page, at once and with no style read of its own, as a
+ * reader's key does.
+ *
+ * @param key - The key, such as `ArrowRight`.
+ */
+export function pressOnOption(key: string): void {
+  const option = document.activeElement;
+  if (option?.getAttribute("role") !== "option") throw new Error("no focused option");
+  option.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
 }

@@ -40,6 +40,7 @@ import {
 import { PlotLoader } from "./chart-skeleton";
 import { discardStackFloors, flushStackFloors } from "./chart-stack-floors";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
+import { paintStep } from "./chart-step-snap";
 import { applyDefault, createChartStore } from "./chart-store";
 import type { ChartSnapshot, EmphasisEntry, PaintedStep } from "./chart-store";
 import { ChartStatus, ChartSurface } from "./chart-surface";
@@ -666,8 +667,12 @@ export function ChartRoot<
         const [active, near, source] = paintedRef.current;
         if (snapshot.active === active && snapshot.near === near && snapshot.source === source) return;
         paintedRef.current = [snapshot.active, snapshot.near, snapshot.source];
-        // A pointer step may glide its followers, and a key step lands them at once.
-        followers.paint(slot, stepCause(snapshot.source));
+        // A pointer step may glide its followers, and a key step lands them, and the tick fades it
+        // sets off, at once.
+        const cause = stepCause(snapshot.source);
+        paintStep(rootRef.current, cause === "snap-step" ? "snap" : "glide", () => {
+          followers.paint(slot, cause);
+        });
       }),
     [store, followers]
   );
