@@ -27,12 +27,12 @@
  *    `test/docs-tailwind.test.ts`.
  * 7. Clean these inventory tests, which fail until their seam is gone:
  *    - `test/docs-pipeline.test.ts`: the studio route case.
- *    - `test/search-index.test.ts`: `STUDIO_PAGES` and the two theme studio queries.
+ *    - `test/search-index.server.test.ts`: `STUDIO_PAGES` and the two theme studio queries.
  *    - `test/og-fit.test.ts`: the studio titles.
- *    - `test/site-inventory.test.ts`: the Studio section of `llms.txt`.
+ *    - `test/site-inventory.server.test.ts`: the Studio section of `llms.txt`.
  *    - `../mcp/test/search.catalog.test.ts`: the role color case, which reads the color twin; expect `/handbook/palettes` there instead.
  *    - `test/og-images.test.ts`: the `(studio)` route group.
- *    - `test/document-html.test.ts`: the light studio document.
+ *    - `test/document-html.server.test.ts`: the light studio document.
  * 8. Search the open GitHub issues for `apps/docs/src/studio`, rewrite or remove each item that
  *    references a studio file, and keep the unresolved Fuse work it describes. The light-alias item in #507 names
  *    `apps/docs/src/studio/lib/artboard-style.ts`.

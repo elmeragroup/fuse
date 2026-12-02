@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+import type { TestProjectInlineConfiguration } from "vitest/config";
 import { BaseSequencer } from "vitest/node";
 import type { TestSpecification } from "vitest/node";
 
@@ -31,30 +32,44 @@ class RouteSweepFirst extends BaseSequencer {
  */
 const SITE_TESTS = ["test/studio/**/*.browser.test.ts", "test/landing*.browser.test.ts"];
 
+/**
+ * The Node files that fetch pages off the production docs server, which `test/global-setup.ts`
+ * starts from the `.next` build. Every other Node file runs in `unit`, which starts no server and
+ * reads no `.next` build, so `vitest related <file> --project unit` needs no `next build`.
+ */
+const SERVER_TESTS = "test/**/*.server.test.ts";
+
+/** A project that runs `test` in Node, with the Vite setup and options both Node projects share. */
+function nodeProject(test: TestProjectInlineConfiguration["test"]): TestProjectInlineConfiguration {
+  return {
+    // The app's tsconfig leaves `jsx: "preserve"` for Next to compile; the Node projects
+    // import server view modules that render JSX (`api-view.tsx`), so
+    // Oxc transforms it here instead of handing preserved JSX to Vite.
+    oxc: { jsx: { runtime: "automatic" } },
+    // The Live code loader's rewrite, applied to component demos as the docs build applies it,
+    // so the transparency test renders what the site renders (`?original` opts a module out).
+    plugins: [liveCodeLens()],
+    test: {
+      ...shared,
+      testTimeout: 30_000,
+      // Projects with different worker limits need groups of their own for one unfiltered run.
+      sequence: { groupOrder: 0 },
+      ...test,
+    },
+  };
+}
+
 export default defineConfig({
   test: {
-    // Vitest reads the sequencer from the root config only; it sorts both projects' files.
+    // Vitest reads the sequencer from the root config only; it sorts every project's files.
     sequence: { sequencer: RouteSweepFirst },
     projects: [
-      {
-        // The app's tsconfig leaves `jsx: "preserve"` for Next to compile; the unit
-        // project imports server view modules that render JSX (`api-view.tsx`), so
-        // esbuild transforms it here instead of handing preserved JSX to Vite.
-        oxc: { jsx: { runtime: "automatic" } },
-        // The Live code loader's rewrite, applied to component demos as the docs build applies it,
-        // so the transparency test renders what the site renders (`?original` opts a module out).
-        plugins: [liveCodeLens()],
-        test: {
-          name: "unit",
-          include: ["test/**/*.test.ts"],
-          exclude: ["**/*.browser.test.*"],
-          globalSetup: ["test/global-setup.ts"],
-          ...shared,
-          testTimeout: 30_000,
-          // Projects with different worker limits need groups of their own for one unfiltered run.
-          sequence: { groupOrder: 0 },
-        },
-      },
+      nodeProject({
+        name: "unit",
+        include: ["test/**/*.test.ts"],
+        exclude: ["**/*.browser.test.*", SERVER_TESTS],
+      }),
+      nodeProject({ name: "server", include: [SERVER_TESTS], globalSetup: ["test/global-setup.ts"] }),
       {
         test: {
           name: "browser",

@@ -13,11 +13,12 @@ const docsRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nextBin = path.join(docsRoot, "node_modules/next/dist/bin/next");
 
 /**
- * The build the suite's server serves: `docs#build:e2e` with `e2eBuild`, else the production
+ * The build a globalSetup's server serves: `docs#build:e2e` with `e2eBuild`, else the production
  * build. `next start` inherits this process's environment, so it reads `distDir` from
- * `next.config.ts` the same way.
+ * `next.config.ts` the same way. Tests read the directory through {@link servedDocs}, which names
+ * the build the running project's server serves.
  */
-export function docsBuildDir(e2eBuild = false): string {
+function docsBuildDir(e2eBuild = false): string {
   // oxlint-disable-next-line turbo/no-undeclared-env-vars -- mirrors `distDir` in `next.config.ts`; only `pnpm shots` sets it, outside turbo
   return path.join(docsRoot, process.env.DOCS_DIST_DIR ?? (e2eBuild ? ".cache/next-e2e" : ".next"));
 }
@@ -31,14 +32,14 @@ export type PrerenderedRoute = {
 };
 
 /**
- * The build's record of each path it prerendered, keyed by path: `prerender-manifest.json` in the
- * build directory {@link docsBuildDir} picks.
+ * The served build's record of each path it prerendered, keyed by path: its
+ * `prerender-manifest.json`. Throws in a project that starts no server, as {@link docsBaseUrl} does.
  */
-export function prerenderManifest(e2eBuild = false): Partial<Record<string, PrerenderedRoute>> {
+export function prerenderManifest(): Partial<Record<string, PrerenderedRoute>> {
   // SAFETY: `next build` writes this manifest, and every reader compares each field it reads
   // against an expected value, so a shape that disagrees with the type fails the reader.
   return (
-    JSON.parse(readFileSync(path.join(docsBuildDir(e2eBuild), "prerender-manifest.json"), "utf8")) as {
+    JSON.parse(readFileSync(path.join(servedDocs().buildDir, "prerender-manifest.json"), "utf8")) as {
       readonly routes: Partial<Record<string, PrerenderedRoute>>;
     }
   ).routes;
@@ -48,8 +49,8 @@ export function prerenderManifest(e2eBuild = false): Partial<Record<string, Prer
  * The HTML pages the build prerendered, sorted: every `page` route but Next's own (`/_…`) and
  * `/private`, an empty noindex page. API, Open Graph image and text routes are `route`s.
  */
-export function prerenderedRoutes(e2eBuild = false): string[] {
-  return Object.entries(prerenderManifest(e2eBuild))
+export function prerenderedRoutes(): string[] {
+  return Object.entries(prerenderManifest())
     .filter(
       ([route, record]) => record?.routeType === "page" && !route.startsWith("/_") && route !== "/private"
     )
@@ -72,6 +73,8 @@ export const TEST_RUNTIME_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
 export type DocsServer = {
   url: string;
+  /** The build directory the server serves. */
+  buildDir: string;
   close: () => Promise<void>;
 };
 
@@ -120,7 +123,8 @@ export async function startDocsProductionServer({ e2eBuild = false } = {}): Prom
   // `next start` writes request-time route cache entries into the build. A turbo cache hit
   // restores a build over the directory and keeps the entries the last server wrote, which would
   // then serve the previous build's pages.
-  await rm(path.join(docsBuildDir(e2eBuild), "server/route-cache"), { recursive: true, force: true });
+  const buildDir = docsBuildDir(e2eBuild);
+  await rm(path.join(buildDir, "server/route-cache"), { recursive: true, force: true });
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NODE_ENV: "production",
@@ -165,6 +169,7 @@ export async function startDocsProductionServer({ e2eBuild = false } = {}): Prom
 
   return {
     url,
+    buildDir,
     // `next start` exits on SIGTERM once its cleanup has run. Global teardown has no hook timeout,
     // and `vitest run` awaits it without a bound, so a server stalled in shutdown would hang the
     // run. One still running after the grace period is killed and the close throws, failing the run.
@@ -192,9 +197,35 @@ export async function startDocsProductionServer({ e2eBuild = false } = {}): Prom
   };
 }
 
-/** The origin of the server the running project's globalSetup started. */
+/** The docs server a project's globalSetup started, with the build directory it serves. */
+export type ServedDocs = {
+  /** The server's origin. */
+  readonly origin: string;
+  /** The build directory the server serves, which tests read prerender records from. */
+  readonly buildDir: string;
+};
+
+/**
+ * The server the running project's globalSetup started and the build it serves. Throws in a
+ * project that starts none, such as `unit`, so a file that needs either says how to rename itself.
+ * A `unit` file would otherwise read whatever build the last `next build` left.
+ */
+function servedDocs(): ServedDocs {
+  const served = inject("servedDocs");
+  if (served === undefined) {
+    throw new Error(
+      "This file needs the docs server or its build, which only the `server` project (`*.server.test.ts`, production build) and the `browser` project (`*.browser.test.ts`, e2e build) start. Rename it to match the one it needs."
+    );
+  }
+  return served;
+}
+
+/**
+ * The origin of the server the running project's globalSetup started. Throws in a project that
+ * starts none, such as `unit`.
+ */
 export function docsBaseUrl(): string {
-  return inject("docsBaseUrl");
+  return servedDocs().origin;
 }
 
 /**

@@ -42,7 +42,7 @@ const AXE_EXCLUSIONS_BY_RULE = {
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-const ROUTES = prerenderedRoutes(true);
+const ROUTES = prerenderedRoutes();
 
 /** The landing and the shared addresses that render it in one theme. */
 const LANDING = /^\/(?:themed\/.+)?$/u;

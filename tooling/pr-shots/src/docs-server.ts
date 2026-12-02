@@ -3,7 +3,7 @@
  *
  * The server writes to its own output directory, named through `DOCS_DIST_DIR` in
  * `apps/docs/next.config.ts`, so it leaves both builds the docs suites serve untouched:
- * `apps/docs/.next`, the production build the unit suite serves, and `apps/docs/.cache/next-e2e`,
+ * `apps/docs/.next`, the production build the `server` suite serves, and `apps/docs/.cache/next-e2e`,
  * the build `docs#test:e2e` serves. It lives under `apps/docs/node_modules/.cache`, which git and
  * the dev watcher ignore, and persists between runs so Turbopack's cache keeps later starts fast.
  *
