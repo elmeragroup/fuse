@@ -112,12 +112,17 @@ function expectTargetSquare(target: Element, square: DOMRect, label: string): vo
  *
  * @param targets - Neighboring controls, in the viewport.
  * @param label - The assertion label.
+ * @param pseudo - The pseudo-element that draws each target's hit area, as for {@link hitAreaOf}.
  * @returns Each target's 24px square, in order.
  */
-export function expectTargets(targets: readonly Element[], label: string): DOMRect[] {
+export function expectTargets(
+  targets: readonly Element[],
+  label: string,
+  pseudo: "::before" | "::after" = "::before"
+): DOMRect[] {
   const named = targets.map((target) => {
     const name = target.getAttribute("aria-label") ?? target.textContent;
-    const area = hitAreaOf(target);
+    const area = hitAreaOf(target, pseudo);
     const square = squareOf(area);
     expectTargetSize(area, `${label} ${name}`);
     expectTargetSquare(target, square, `${label} ${name}`);

@@ -1,4 +1,5 @@
 import { cn } from "../../styles/cn";
+import { controlHitArea } from "../../styles/control-hit-area";
 import { controlSize } from "../../styles/control-size";
 import { dataStateFaceClass } from "../../styles/state-face";
 import { tv } from "../../styles/tv";
@@ -47,8 +48,8 @@ export const radioIconButtonVariants = tv({
  * it for the Figma component sync.
  *
  * - `root` is the 16px circle. It carries the `peer` marker for a sibling's `peer-*` styles, the
- *   native outline reset and a hit area of 12px beside and 8px above and below the circle, drawn
- *   by its `after:` pseudo-element.
+ *   native outline reset and the hit area of `controlHitArea`, at least 24px square,
+ *   drawn by its `after:` pseudo-element.
  * - `indicator` is a 16px box that centers the dot. Base UI mounts it only while checked.
  * - `dot` is the 8px `primary-foreground` dot, centered on the circle.
  */
@@ -61,7 +62,8 @@ export const radioVariants = tv({
       // The unchecked edge is the circle's only boundary, so it takes `muted-foreground`, as
       // Checkbox does.
       // oxlint-disable-next-line elmera/no-local-focus-ring, fuse/forced-state-arm -- the native outline is off; the ring comes from the shared adapter; the dot shows the checked state
-      "group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-muted-foreground transition-[color,box-shadow] outline-none after:absolute after:-inset-x-3 after:-inset-y-2 after:content-[''] data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground",
+      "group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-muted-foreground transition-[color,box-shadow] outline-none data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground",
+      controlHitArea({ block: 2 }),
       selfFocusRingClass,
       dataStateFaceClass,
       "aria-invalid:aria-checked:border-primary data-invalid:aria-checked:border-primary"

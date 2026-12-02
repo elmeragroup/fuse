@@ -14,14 +14,16 @@ import { renderThemed, roleNamed, stampDensity } from "../../test/themed-browser
 import { wrappedSegment } from "../../test/wrapped-date-segment";
 import { Button } from "../components/button/button";
 import { Carousel } from "../components/carousel/index";
+import { Checkbox } from "../components/checkbox/checkbox";
 import { Combobox } from "../components/combobox";
 import { DateInput } from "../components/date-field";
 import { DateField } from "../components/date-field/date-field";
 import { DropdownMenu } from "../components/dropdown-menu";
 import { NumberField } from "../components/number-field/number-field";
 import { PhoneNumberField } from "../components/phone-number-field/phone-number-field";
-import { RadioGroup, RadioIconButton } from "../components/radio-group/radio-group";
+import { Radio, RadioGroup, RadioIconButton } from "../components/radio-group/radio-group";
 import { Sidebar } from "../components/sidebar";
+import { Switch } from "../components/switch/switch";
 import { Toggle } from "../components/toggle/toggle";
 import "../temporal-polyfill";
 import { DENSITIES } from "../theme/density";
@@ -47,10 +49,10 @@ afterAll(() => {
 const LAYOUT_EPSILON = 0.02;
 
 /**
- * A stylesheet a host draws the Sidebar with, and the host roots a case runs at under it: the
- * standalone sheet, or a Tailwind-source build of `fuse.css` under the host's own `--spacing`.
+ * A stylesheet a host draws Fuse with, and the host roots a case runs at under it: the standalone
+ * sheet, or a Tailwind-source build of `fuse.css` under the host's own `--spacing`.
  */
-type SidebarStylesheet =
+type HostStylesheet =
   | { readonly name: string; readonly roots: readonly number[]; readonly source: "standalone" }
   | {
       readonly name: string;
@@ -63,9 +65,24 @@ type SidebarStylesheet =
  * The Sidebar's stylesheets. A host's `--spacing` in px leaves the rail rows' lengths at that step
  * whatever the root, so the Tailwind-source builds run at the 16px root alone.
  */
-const SIDEBAR_STYLESHEETS: readonly SidebarStylesheet[] = [
+const SIDEBAR_STYLESHEETS: readonly HostStylesheet[] = [
   { name: "the standalone sheet", roots: [16, 14, 12], source: "standalone" },
-  ...["2px", "2.5px", "3.5px"].map((spacing): SidebarStylesheet => ({
+  ...["2px", "2.5px", "3.5px"].map((spacing): HostStylesheet => ({
+    name: `Tailwind source at a ${spacing} spacing step`,
+    roots: [16],
+    source: "tailwind",
+    spacing,
+  })),
+];
+
+/**
+ * The stylesheets of the Checkbox, Radio and Switch case. The standalone sheet runs at host roots
+ * down to 6px, where its `0.25rem` step is 1.5px, and Tailwind source runs at a 2px step, under
+ * which the old insets fell short of 24px, and at a 5px step, over the 4px default.
+ */
+const CONTROL_STYLESHEETS: readonly HostStylesheet[] = [
+  { name: "the standalone sheet", roots: [16, 12, 10, 6], source: "standalone" },
+  ...["2px", "5px"].map((spacing): HostStylesheet => ({
     name: `Tailwind source at a ${spacing} spacing step`,
     roots: [16],
     source: "tailwind",
@@ -87,7 +104,7 @@ function documentCandidates(): string[] {
  * @param check - The check, given the root and the density stamped on the document.
  */
 async function inStylesheet(
-  stylesheet: SidebarStylesheet,
+  stylesheet: HostStylesheet,
   check: (root: number, density: Density) => void
 ): Promise<void> {
   const atRootsAndDensities = () => {
@@ -159,6 +176,12 @@ function expectHeightsAtLeast(targets: readonly Element[], size: number, label: 
  * label draw as tall outside a `Sidebar.MenuItem` or `Sidebar.Group`, wrapped, or rendered through
  * a `DropdownMenu.Trigger` as straight inside one, as the docs demos render them; and in the collapsed
  * icon rail a press anywhere on a row belongs to its menu button, under the next group's label.
+ * Checkbox, Radio and Switch draw their target as an `::after` box around the control. It holds
+ * the floor at host roots down to 6px and under a Tailwind host's 2px spacing step, and a press
+ * near each corner of its 24px square reaches the control. Wherever it is wider or taller than
+ * 24px it reaches the spacing steps it reached before the floor, 3 beside the control and 2 above
+ * and below Checkbox and Radio or 3 above and below Switch, under the standalone sheet's `0.25rem`
+ * step and a Tailwind host's 2px and 5px steps.
  */
 describe("the 24px target floor", () => {
   it("holds for the smallest targets at both densities and both host roots", async () => {
@@ -284,6 +307,72 @@ describe("the 24px target floor", () => {
       for (const density of DENSITIES) {
         stampDensity(density);
         expectHeightsAtLeast([...dots, ...thumbnails], 36, `${density} 24px`);
+      }
+    });
+  });
+
+  it.each(CONTROL_STYLESHEETS)("holds for Checkbox, Radio and Switch from $name", async (stylesheet) => {
+    renderThemed(
+      withLocale(
+        "en-US",
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: 32,
+            padding: 32,
+          }}>
+          <Checkbox aria-label="Terms" />
+          <RadioGroup label="Plan">
+            <Radio value="basic">Basic</Radio>
+          </RadioGroup>
+          <Switch aria-label="Alerts" />
+          <Switch aria-label="Small alerts" size="sm" />
+        </div>
+      )
+    );
+    // Each control with the spacing steps its target reached past it before the floor.
+    const controls = [
+      { name: "Terms", control: roleNamed("checkbox", "Terms"), across: 3, down: 2 },
+      { name: "Basic", control: roleNamed("radio", "Basic"), across: 3, down: 2 },
+      { name: "Alerts", control: roleNamed("switch", "Alerts"), across: 3, down: 3 },
+      { name: "Small alerts", control: roleNamed("switch", "Small alerts"), across: 3, down: 3 },
+    ];
+    await inStylesheet(stylesheet, (root, density) => {
+      // The pointer reaches each control near every corner of its 24px square: the box below
+      // measures where the target is drawn, and this hit-test that it takes the press.
+      expectTargets(
+        controls.map(({ control }) => control),
+        `${stylesheet.name} ${density} ${String(root)}px`,
+        "::after"
+      );
+      const step = stylesheet.source === "standalone" ? root / 4 : Number.parseFloat(stylesheet.spacing);
+      for (const { name, control, across, down } of controls) {
+        const label = `${stylesheet.name} ${density} ${String(root)}px ${name}`;
+        // The `::after` box is the target. Its insets are lengths past the control's padding box,
+        // its containing block, so equal opposite insets center it on the control.
+        const area = getComputedStyle(control, "::after");
+        expect(area.position, `${label} position`).toBe("absolute");
+        expect.soft(area.left, `${label} centered across`).toBe(area.right);
+        expect.soft(area.top, `${label} centered down`).toBe(area.bottom);
+        for (const axis of [
+          { name: "width", size: area.width, inset: area.left, steps: across },
+          { name: "height", size: area.height, inset: area.top, steps: down },
+        ]) {
+          const size = Number.parseFloat(axis.size);
+          const reach = -Number.parseFloat(axis.inset);
+          expect.soft(size, `${label} ${axis.name}`).toBeGreaterThanOrEqual(24 - LAYOUT_EPSILON);
+          expect
+            .soft(reach, `${label} ${axis.name} reach`)
+            .toBeGreaterThanOrEqual(axis.steps * step - LAYOUT_EPSILON);
+          // Past 24px the floor adds nothing, so the target is the size its spacing steps drew.
+          if (size > 24 + LAYOUT_EPSILON) {
+            expect
+              .soft(Math.abs(reach - axis.steps * step), `${label} ${axis.name} reach past 24px`)
+              .toBeLessThanOrEqual(LAYOUT_EPSILON);
+          }
+        }
       }
     });
   });
