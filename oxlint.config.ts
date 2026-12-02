@@ -1014,6 +1014,14 @@ export default defineConfig({
       },
     },
     {
+      // Vite's native config loader, which it plans to make the default, resolves a relative import only
+      // with its file extension.
+      files: ["**/vitest.*", "**/vite.config.*"],
+      rules: {
+        "import/extensions": ["error", "always", { ignorePackages: true }],
+      },
+    },
+    {
       files: ["packages/fuse/src/components/**/*.test.{ts,tsx}"],
       rules: {
         "fuse/no-ring-shadow-read": "error",
