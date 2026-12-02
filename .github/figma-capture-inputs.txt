@@ -44,9 +44,6 @@ turbo.json
 .github/scripts/figma-compare-affected.sh
 .github/figma-capture-inputs.txt
 
-# The API references whose placement defaults the anchored manifests name
-:(glob)apps/docs/src/app/(docs)/components/*/api.json
-
 # The docs pages whose ledes the kit build reads, and their frontmatter reader
 :(glob)apps/docs/src/app/(docs)/components/*/page.mdx
 apps/docs/scripts/lib/page-frontmatter.ts

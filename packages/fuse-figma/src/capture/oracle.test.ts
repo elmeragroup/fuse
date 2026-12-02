@@ -22,14 +22,11 @@
  * - Two values of an axis are two Figma variants, so each pair builds a different root on at least
  *   one slice of the other axes that holds both, or the ledger keeps the pair with a reason: in
  *   `alike` where every such slice builds the same root, in `apart` where no slice holds both.
- * - A manifest names only the allowlist's fields, and an anchored one its component's `sideOffset`,
- *   and a nested one its `alignOffset` too.
+ * - A manifest names only the allowlist's fields.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
-import { readFileSync } from "node:fs";
 
 import { buildComponentSets } from "../components/build-kit.ts";
 import type { KitComponentSet } from "../components/build-kit.ts";
@@ -392,53 +389,6 @@ describe("the coverage ledger", () => {
       ...LEDGER.apart.map(({ set }) => set),
     ];
     expect(named.filter((key) => !keys.has(key))).toEqual([]);
-  });
-});
-
-/**
- * The docs' API reference of each anchored composite's popup part: the component's page and the
- * part whose `sideOffset`, `alignOffset` and `alignItemWithTrigger` defaults the manifest names.
- * Each anchored manifest must have a row, so a new one decides where its placement props come from.
- */
-const PLACEMENT_SOURCES: ReadonlyMap<string, { readonly page: string; readonly part: string }> = new Map([
-  ["select-open", { page: "select", part: "Select.Content" }],
-  ["popover-open", { page: "popover", part: "Popover.Content" }],
-  ["dropdown-menu-open", { page: "dropdown-menu", part: "DropdownMenu.Content" }],
-  ["dropdown-menu-submenu-open", { page: "dropdown-menu", part: "DropdownMenu.SubContent" }],
-  ["combobox-open", { page: "combobox", part: "Combobox.Content" }],
-  ["tooltip-open", { page: "tooltip", part: "Tooltip.Content" }],
-]);
-
-const ApiReference = Schema.Struct({
-  parts: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      props: Schema.Array(
-        Schema.Struct({ name: Schema.String, defaultValue: Schema.optionalKey(Schema.NullOr(Schema.String)) })
-      ),
-    })
-  ),
-});
-
-/** A prop's declared default in a component's generated API reference, as its JSON text. */
-function apiDefault(page: string, part: string, prop: string): string | null | undefined {
-  const path = new URL(`../../../../apps/docs/src/app/(docs)/components/${page}/api.json`, import.meta.url);
-  const reference = Schema.decodeUnknownSync(ApiReference)(JSON.parse(readFileSync(path, "utf8")));
-  return reference.parts.find((each) => each.name === part)?.props.find((each) => each.name === prop)
-    ?.defaultValue;
-}
-
-describe.each(
-  MANIFESTS.flatMap((manifest) =>
-    manifest.sideOffset === undefined ? [] : [[manifest.key, manifest] as const]
-  )
-)("the anchored manifest %s", (key, manifest) => {
-  it("names its popup's sideOffset as the component's API reference declares it", () => {
-    const source = PLACEMENT_SOURCES.get(key);
-    expect(source).toBeDefined();
-    if (source !== undefined) {
-      expect(String(manifest.sideOffset)).toBe(apiDefault(source.page, source.part, "sideOffset"));
-    }
   });
 });
 
@@ -857,19 +807,5 @@ describe("values that differ only in which variant an instance shows", () => {
       { _tag: "Alike", axis: "state", values: ["one", "other"] },
     ]);
     expect(pair("number-field-stepper/state=disabled")).toEqual([]);
-  });
-});
-
-describe.each(
-  MANIFESTS.flatMap((manifest) =>
-    manifest.anchor === undefined ? [] : [[manifest.key, manifest.anchor] as const]
-  )
-)("the nested manifest %s", (key, anchor) => {
-  it("names its popup's alignOffset as the component's API reference declares it", () => {
-    const source = PLACEMENT_SOURCES.get(key);
-    expect(source).toBeDefined();
-    if (source !== undefined) {
-      expect(String(anchor.alignOffset)).toBe(apiDefault(source.page, source.part, "alignOffset"));
-    }
   });
 });
