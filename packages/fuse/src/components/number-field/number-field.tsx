@@ -14,11 +14,12 @@ import { definedProps } from "../../internal/defined-props";
 import { fieldActionName } from "../../internal/field-action-name";
 import { useLocale } from "../../intl/locale-context";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { numberFieldStrings } from "./intl";
 import { numberFieldVariants } from "./number-field-variants";
 
 /** Props for {@link NumberField}. */
-export type NumberFieldProps = {
+export type NumberFieldProps = RequiredMessageProps & {
   /** The visible label, rendered as `Field.Label`. Without it, name the field with `aria-label`. */
   label?: string;
   /** Supporting text, rendered as `Field.Description`. */
@@ -127,6 +128,7 @@ export function NumberField({
   label,
   description,
   errorMessage,
+  requiredMessage,
   isPending = false,
   isSuccess = false,
   isInvalid = false,
@@ -169,6 +171,7 @@ export function NumberField({
       isPending={isPending}
       isSuccess={isSuccess}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
       <NumberFieldPrimitive.Root
         key={reset.key}

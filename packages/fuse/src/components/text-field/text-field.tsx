@@ -4,12 +4,13 @@ import type { ChangeEvent, ComponentProps, ReactElement, ReactNode } from "react
 
 import { cn } from "../../styles/cn";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { Input } from "../input/input";
 import type { InputProps } from "../input/input";
 import { textFieldVariants } from "./text-field-variants";
 
 /** Props for {@link TextField}. */
-export type TextFieldProps = {
+export type TextFieldProps = RequiredMessageProps & {
   /** The visible label, rendered as `Field.Label`. Without it, name the field with `aria-label`. */
   label?: string;
   /** Supporting text, rendered as `Field.Description`. */
@@ -46,10 +47,7 @@ export type TextFieldProps = {
   /**
    * Whether the input is required, so the browser's constraint check blocks an empty submit. With a
    * `LocaleProvider`, the message is Fuse's for a missing value in its locale, "Fill out this
-   * field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`. `TextField` takes no `validate`, and its `errorMessage` shows whenever it is given, so the message cannot be
-   * reworded on it. To word it, build the field from parts, as `/components/field#required-message`
-   * does. The parts have none of the `card` and `inline` variants, the `icon`, or the `isPending`
-   * and `isSuccess` indicators.
+   * field." in `en-US` and "Fyll ut dette feltet." in `nb-NO`. To word it, pass `requiredMessage`.
    */
   isRequired?: boolean;
   /** Whether a spinner shows at the end of the label row. The row shows even without `label`. */
@@ -84,19 +82,19 @@ export type TextFieldProps = {
   /** Extra classes for the field's root. */
   className?: string;
 } & Omit<
-  ComponentProps<"input">,
-  | "value"
-  | "defaultValue"
-  | "onChange"
-  | "name"
-  | "type"
-  | "autoComplete"
-  | "className"
-  | "disabled"
-  | "readOnly"
-  | "required"
-  | "size"
->;
+    ComponentProps<"input">,
+    | "value"
+    | "defaultValue"
+    | "onChange"
+    | "name"
+    | "type"
+    | "autoComplete"
+    | "className"
+    | "disabled"
+    | "readOnly"
+    | "required"
+    | "size"
+  >;
 
 /**
  * A labeled single-line text field: a `Field.Root` with its label, an `Input`, and the
@@ -106,6 +104,7 @@ export function TextField({
   label,
   description,
   errorMessage,
+  requiredMessage,
   value,
   defaultValue,
   onChange,
@@ -159,6 +158,7 @@ export function TextField({
       isPending={isPending}
       isSuccess={isSuccess}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
       <div className={inputContainer()}>
         <Input

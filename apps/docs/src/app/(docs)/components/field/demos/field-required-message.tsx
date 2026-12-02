@@ -16,14 +16,9 @@ export function FieldRequiredMessage() {
         setStatus(`Receipts go to ${String(values.email)}.`);
       }}>
       <div className="flex flex-col gap-4">
-        {/* `onSubmit` keeps this message on submit when the `Form` validates on blur. */}
-        <Field.Root
-          name="email"
-          validationMode="onSubmit"
-          validate={(value) => (value === "" ? "Enter the email for your receipts." : null)}>
+        <Field.Root name="email" requiredMessage="Enter the email for your receipts.">
           <Field.Label>Email</Field.Label>
           <Input type="email" required />
-          {/* No `match`, so Fuse's message for an invalid email still shows. */}
           <Field.Error />
         </Field.Root>
         <Button type="submit" className="self-start">

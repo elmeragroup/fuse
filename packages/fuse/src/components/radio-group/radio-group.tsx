@@ -15,6 +15,7 @@ import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldItem } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectionGroupLayout, SelectionItemGroup } from "../selection-item/selection-item";
 import { selectionGroupOrientationVariants } from "../selection-item/selection-item-variants";
 import { radioIconButtonVariants, radioRowVariants, radioVariants } from "./radio-group-variants";
@@ -49,7 +50,7 @@ export function RadioGroupItem({
   );
 }
 
-export type RadioGroupProps = {
+export type RadioGroupProps = RequiredMessageProps & {
   /** The group's visible name, rendered as `Field.Legend variant="label"` in the header row. */
   label?: string;
   /**
@@ -115,6 +116,7 @@ export function RadioGroup({
   isLabelHidden = false,
   description,
   errorMessage,
+  requiredMessage,
   isPending,
   orientation = "vertical",
   value,
@@ -135,6 +137,7 @@ export function RadioGroup({
       label={label}
       isLabelHidden={isLabelHidden}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}
       invalid={isInvalid}
       disabled={isDisabled}

@@ -7,6 +7,7 @@ import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { FieldControl } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { Textarea } from "../textarea/textarea";
 import type { TextareaProps } from "../textarea/textarea";
 import { textareaFieldVariants } from "./textarea-field-variants";
@@ -14,7 +15,7 @@ import { textareaFieldVariants } from "./textarea-field-variants";
 const slots = textareaFieldVariants();
 
 /** Props for {@link TextareaField}. */
-export type TextareaFieldProps = {
+export type TextareaFieldProps = RequiredMessageProps & {
   /** The visible label, rendered as `Field.Label`. Without it, name the field with `aria-label`. */
   label?: string;
   /** The textarea's accessible name when there is no `label`. */
@@ -62,19 +63,19 @@ export type TextareaFieldProps = {
   /** The textarea's control size. `default` is the md control size, and `sm` the sm one. */
   size?: TextareaProps["size"];
 } & Omit<
-  ComponentProps<typeof Textarea>,
-  | "value"
-  | "defaultValue"
-  | "onChange"
-  | "name"
-  | "rows"
-  | "autoComplete"
-  | "disabled"
-  | "required"
-  | "className"
-  | "size"
-  | "aria-label"
->;
+    ComponentProps<typeof Textarea>,
+    | "value"
+    | "defaultValue"
+    | "onChange"
+    | "name"
+    | "rows"
+    | "autoComplete"
+    | "disabled"
+    | "required"
+    | "className"
+    | "size"
+    | "aria-label"
+  >;
 
 /**
  * A labeled multiline text field with an optional character counter. It is a client component,
@@ -84,6 +85,7 @@ export function TextareaField({
   label,
   description,
   errorMessage,
+  requiredMessage,
   value,
   defaultValue,
   onChange,
@@ -148,6 +150,7 @@ export function TextareaField({
         )
       }
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}>
       {/* State goes on the part: render-element props would beat a disabled Field.Set. */}
       <FieldControl

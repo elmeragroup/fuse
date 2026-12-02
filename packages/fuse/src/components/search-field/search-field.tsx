@@ -15,6 +15,7 @@ import { X } from "../../icons/generated/x";
 import { definedProps } from "../../internal/defined-props";
 import { isComposing } from "../../internal/is-composing";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import {
   InputGroupAddon,
   InputGroupButton,
@@ -27,7 +28,7 @@ import { searchFieldStrings } from "./intl";
  * Props for {@link SearchField}: the labeled-composite face TextField takes, the search
  * callbacks, and the remaining native input attributes, which reach the `<input>`.
  */
-export type SearchFieldProps = {
+export type SearchFieldProps = RequiredMessageProps & {
   /**
    * The visible label, rendered as `Field.Label`, which names the searchbox. Without it, name the
    * field with `aria-label`.
@@ -98,23 +99,23 @@ export type SearchFieldProps = {
   /** Extra classes for the field's root. */
   className?: string;
 } & Omit<
-  ComponentProps<"input">,
-  | "value"
-  | "defaultValue"
-  | "onChange"
-  | "onSubmit"
-  | "name"
-  | "placeholder"
-  | "autoComplete"
-  | "maxLength"
-  | "className"
-  | "disabled"
-  | "readOnly"
-  | "required"
-  | "size"
-  | "type"
-  | "children"
->;
+    ComponentProps<"input">,
+    | "value"
+    | "defaultValue"
+    | "onChange"
+    | "onSubmit"
+    | "name"
+    | "placeholder"
+    | "autoComplete"
+    | "maxLength"
+    | "className"
+    | "disabled"
+    | "readOnly"
+    | "required"
+    | "size"
+    | "type"
+    | "children"
+  >;
 
 type SearchFieldClearProps = {
   /** The button's accessible name. */
@@ -169,6 +170,7 @@ export function SearchField({
   label,
   description,
   errorMessage,
+  requiredMessage,
   value,
   defaultValue,
   onChange,
@@ -274,6 +276,7 @@ export function SearchField({
       disabled={isDisabled}
       label={label}
       description={description}
+      requiredMessage={requiredMessage}
       errorMessage={errorMessage}
       // The copy shows only while the field is invalid.
       isErrorMessageAlwaysShown={isInvalid}>

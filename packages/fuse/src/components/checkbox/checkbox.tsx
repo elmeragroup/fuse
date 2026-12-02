@@ -14,6 +14,7 @@ import { cn } from "../../styles/cn";
 import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldFrame } from "../field/field-frame";
+import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectionGroupLayout, SelectionItemGroup } from "../selection-item/selection-item";
 import { selectionGroupOrientationVariants } from "../selection-item/selection-item-variants";
 import { checkboxVariants } from "./checkbox-variants";
@@ -31,9 +32,8 @@ type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
    * `Field.Error` beside it. Label it as
    * `/components/checkbox#usage` does. With a `LocaleProvider`, the message is Fuse's for an
    * unchecked box in its locale, "Check this box to continue." in `en-US` and "Kryss av i denne
-   * boksen for å fortsette." in `nb-NO`. To word it, give the `Field.Root` a `validate` as
-   * `/components/field#required-message` does, where `validate` gets `false` while the box is
-   * unchecked.
+   * boksen for å fortsette." in `nb-NO`. To word it, pass `requiredMessage` to
+   * the `Field.Root`.
    */
   required?: CheckboxPrimitiveProps["required"];
 };
@@ -67,7 +67,7 @@ export function Checkbox({ className, inputRef, required = false, ...props }: Ch
   );
 }
 
-export type CheckboxGroupProps = {
+export type CheckboxGroupProps = RequiredMessageProps & {
   /** The group's visible name, rendered as `Field.Legend variant="label"`. Leave it out to drop the legend row. */
   label?: string;
   /**
@@ -111,7 +111,12 @@ export type CheckboxGroupProps = {
   isDisabled?: boolean;
   /** Whether the field is invalid, so the options show the invalid face. */
   isInvalid?: boolean;
-  /** The form field name every checked option submits its `value` under. */
+  /**
+   * The form field name every checked option submits its `value` under. On submit, Base UI checks
+   * the group's validity only when it has a `name`, so `requiredMessage` shows on submit only with
+   * one. On change or blur, a member's own validation can show it without a `name`. Mark at least
+   * one member `required` too, because only a required member reports a missing value.
+   */
   name?: string;
   /** The `id` of the element that holds the options. */
   id?: string;
@@ -134,6 +139,7 @@ export function CheckboxGroup({
   isLabelHidden = false,
   description,
   errorMessage,
+  requiredMessage,
   orientation = "vertical",
   value,
   defaultValue,
@@ -153,6 +159,7 @@ export function CheckboxGroup({
       isLabelHidden={isLabelHidden}
       description={description}
       errorMessage={errorMessage}
+      requiredMessage={requiredMessage}
       name={name}
       invalid={isInvalid}
       disabled={isDisabled}>
