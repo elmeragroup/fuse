@@ -2925,7 +2925,9 @@
     "tour-popup/content=tip",
     "tour-step/content=step"
   ],
-  "iconLibraries": ["icons"],
+  "iconLibraries": [
+    "icons"
+  ],
   "icons": [
     "icon/ArrowLeft",
     "icon/ArrowRight",
