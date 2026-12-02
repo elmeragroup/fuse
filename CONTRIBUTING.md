@@ -53,7 +53,9 @@ on its own. Count the underlying problems, not the linked issues.
 
 Include the source, tests, demos, documentation and generated artifacts the problem
 requires. Follow the [contribution flow](README.md#contribution-flow) for changesets
-and PR labels. Put unrelated cleanup and other fixes in separate PRs.
+and PR labels, and the [release runbook](scripts/RELEASE.md#changesets-and-channels)
+for the bump a breaking change takes. Put unrelated cleanup and other fixes in
+separate PRs.
 
 <a id="pr-title"></a>
 

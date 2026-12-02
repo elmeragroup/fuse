@@ -34,7 +34,10 @@ Record completed account setup and any deviations in the team's shared tracker.
 ## Changesets and channels
 
 Add a changeset for published behavior, API, styles, tokens, types or shipped doc
-strings. Use patch for fixes, minor for compatible additions and major for breaks.
+strings. A breaking change takes major from 1.0. While the package version is 0.x it
+takes minor, with a **Breaking:** note that tells consumers what to change, because a
+major changeset on 0.x would set the next stable version to 1.0.0. A compatible fix
+takes patch and a compatible addition takes minor.
 Internal-only changes use the `no-changeset` PR label. Generate changelogs through
 the versioning flow; fix their source notes rather than editing generated history.
 
