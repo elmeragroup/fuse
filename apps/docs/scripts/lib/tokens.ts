@@ -168,7 +168,10 @@ export function extractTokens(input: TokenScanInput): readonly TokenRef[] {
   };
 
   const scanForVars = (text: string): void => {
-    const varPattern = /var\(\s*(--[a-z0-9-]+)/gi;
+    // A name counts only when it ends at a fallback comma or the closing parenthesis. Chart fills in
+    // the series key of `var(--chart-color-${key})` at runtime, and its JSDoc writes the same
+    // `var(--chart-color-<key>)`, so a partial match would publish `--chart-color-` as a token.
+    const varPattern = /var\(\s*(--[a-z0-9-]+)\s*[,)]/gi;
     let match = varPattern.exec(text);
     while (match !== null) {
       const token = match[1];
