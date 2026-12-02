@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --configLoader native",
-    "dev": "vite --configLoader native",
+    "build": "vite build",
+    "dev": "vite",
     "preview": "vite preview",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",

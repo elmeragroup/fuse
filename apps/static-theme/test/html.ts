@@ -1,6 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-
 import { BOOTSTRAP_MANIFEST_KEY, INJECTED_BOOTSTRAP_SOURCE_KEY, inlineScripts } from "../../docs/test/html";
 
 // The tag readers, document constants and canvas classifier are the docs suite's; only the
@@ -43,67 +40,6 @@ export function bootstrapScripts(html: string): Array<{ start: number; attrs: st
 export function moduleScriptIndex(html: string): number {
   const match = /<script\b[^>]*\btype=(["'])module\1[^>]*>/i.exec(html);
   return match?.index ?? -1;
-}
-
-export function stylesheetLinks(html: string): Array<{ start: number; href: string | null }> {
-  const links: Array<{ start: number; href: string | null }> = [];
-  const pattern = /<link\b[^>]*\brel=(["'])stylesheet\1[^>]*>/gi;
-  let match = pattern.exec(html);
-  while (match) {
-    links.push({
-      start: match.index,
-      href: /\shref=(["'])([^"']*)\1/i.exec(match[0])?.[2] ?? null,
-    });
-    match = pattern.exec(html);
-  }
-  return links;
-}
-
-export function definesCssCustomProperty(cssText: string, propertyName: string): boolean {
-  const escaped = propertyName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`${escaped}\\s*:`).test(cssText);
-}
-
-export function resolveDocumentHref(documentPath: string, href: string): string {
-  const pathname = href.split("?")[0] ?? href;
-  if (pathname.startsWith("/")) {
-    return path.join(path.dirname(documentPath), pathname.slice(1));
-  }
-  return path.resolve(path.dirname(documentPath), pathname);
-}
-
-export function tokenBackgroundDefinitionIndex(html: string, documentPath: string): number {
-  let earliest = -1;
-
-  const stylePattern = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
-  let styleMatch = stylePattern.exec(html);
-  while (styleMatch) {
-    if (definesCssCustomProperty(styleMatch[1] ?? "", "--background")) {
-      if (earliest === -1 || styleMatch.index < earliest) {
-        earliest = styleMatch.index;
-      }
-    }
-    styleMatch = stylePattern.exec(html);
-  }
-
-  for (const link of stylesheetLinks(html)) {
-    if (link.href === null) {
-      continue;
-    }
-    const cssPath = resolveDocumentHref(documentPath, link.href);
-    if (!existsSync(cssPath)) {
-      continue;
-    }
-    const css = readFileSync(cssPath, "utf8");
-    if (!definesCssCustomProperty(css, "--background")) {
-      continue;
-    }
-    if (earliest === -1 || link.start < earliest) {
-      earliest = link.start;
-    }
-  }
-
-  return earliest;
 }
 
 export function isClassicScript(attrs: string): boolean {
