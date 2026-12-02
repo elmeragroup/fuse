@@ -4,7 +4,8 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { nextFrames, useFakeFrames } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, useFakeFrames } from "../../../test/animation-frames";
+import { pressOnOption, runningTransitions, transitionStarts } from "../../../test/chart/marks";
 import {
   activeSlice,
   centerText,
@@ -742,5 +743,262 @@ describe("a default active category and the fold", () => {
 
   it("starts on the slice when the default names a kept category", () => {
     expect(centerName("vann")).toBe("Varmtvann");
+  });
+});
+
+describe("a key step on a pie", () => {
+  /**
+   * October's bill, strøm active unless `first` is "none", with its center and the glow of nettleie,
+   * the slice ArrowRight lands on, entering unless `intro` turns the entrance off.
+   */
+  function Bill({
+    data = BILL,
+    intro,
+    first = "strom",
+  }: {
+    readonly data?: readonly { readonly part: string; readonly kr: number }[];
+    readonly intro?: "none";
+    readonly first?: "strom" | "none";
+  }) {
+    const root = {
+      data,
+      config: HALVES_CONFIG,
+      nameKey: "part",
+      valueKey: "kr",
+      valueFormat: NOK,
+      innerRadius: 0.62,
+      "aria-label": "Regning",
+      defaultActiveKey: first === "none" ? undefined : first,
+      "data-intro": intro,
+    } as const;
+    return (
+      <LocaleProvider locale="nb-NO">
+        <div style={{ width: 320 }}>
+          <PieChart.Root {...root}>
+            <PieChart.Glow dataKey="nettleie" />
+            <PieChart.Pie />
+            <PieChart.Center>
+              <PieChart.CenterValue />
+              <PieChart.CenterShare />
+            </PieChart.Center>
+          </PieChart.Root>
+        </div>
+      </LocaleProvider>
+    );
+  }
+
+  /** The bill with nettleie raised from 438 to 539 kr. */
+  const RAISED = BILL.map((row) => (row.part === "nettleie" ? { ...row, kr: 539 } : row));
+
+  /** Three slices of one digit shape, 170, 260 and 310 kr, and the same without the last. */
+  const THREE = [
+    { part: "strom", kr: 170 },
+    { part: "nettleie", kr: 260 },
+    { part: "avgifter", kr: 310 },
+  ];
+  const TWO = THREE.slice(0, 2);
+
+  /** Focuses the tabbable option, the listbox's focus target, with no key. */
+  function focusOption(host: HTMLElement): void {
+    const option = [...host.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (candidate) => candidate.tabIndex === 0
+    );
+    if (option === undefined) throw new Error("no tabbable option");
+    option.focus({ preventScroll: true });
+  }
+
+  /** The digit reels of a center part, in reading order. */
+  function reels(host: HTMLElement, part: string): HTMLElement[] {
+    // The center is aria-hidden plot output, read by its slot.
+    return [...host.querySelectorAll<HTMLElement>(`[data-slot="${part}"] [data-part="reel"]`)];
+  }
+
+  /** Pauses every transition the reels run now, and returns those transitions. */
+  function pauseReels(...parts: readonly HTMLElement[]): Animation[] {
+    const paused = parts.flatMap((reel) => reel.getAnimations());
+    for (const animation of paused) animation.pause();
+    return paused;
+  }
+
+  /** Whether each paused transition still runs on its reel, held where the test paused it. */
+  function stillPaused(paused: readonly Animation[]): boolean[] {
+    return paused.map((animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      return animation.playState === "paused" && (target?.getAnimations().includes(animation) ?? false);
+    });
+  }
+
+  /** Each slice's and glow's pop and opacity, in page order. */
+  function slices(host: HTMLElement): string[] {
+    // Slices and glows are aria-hidden plot output, read by their slots.
+    return [...host.querySelectorAll('[data-slot="pie-chart-sector"], [data-slot="pie-chart-glow"]')].map(
+      (node) => `${getComputedStyle(node).translate} ${getComputedStyle(node).opacity}`
+    );
+  }
+
+  /** Waits for the entrance's count-up of the center value to run. */
+  async function countingUp(host: HTMLElement): Promise<void> {
+    await pollFrames(() => runningTransitions(host).includes("pie-chart-center-value reel translate"), true);
+  }
+
+  it("pops the next slice and its glow, dims the rest and swaps the center's digits at once, to where a pointer settles", async () => {
+    const { host } = renderThemed(<Bill intro="none" />);
+    await userEvent.tab();
+    await nextFrames(2);
+    settle(host);
+    expect(await transitionStarts(host, () => pressOnOption("ArrowRight"))).toEqual([]);
+    expect(activeSlice(host)).toBe(1);
+    expect(centerText(host, "pie-chart-center-value")).toBe("438 kr");
+    const keyed = slices(host);
+    // The pointer's step to the same slice runs the pop and the dims, and settles where the key landed.
+    pressOnOption("ArrowLeft");
+    await nextFrames(2);
+    settle(host);
+    // Nettleie spans 159° to 273° of the dial.
+    const point = dialPoint(215, 0.8);
+    const started = await transitionStarts(host, () =>
+      hoverAt(...clientPoint(pieSvg(host), point.x, point.y))
+    );
+    expect(activeSlice(host)).toBe(1);
+    expect(started).toEqual(
+      expect.arrayContaining([
+        "pie-chart-glow translate",
+        "pie-chart-sector opacity",
+        "pie-chart-sector translate",
+      ])
+    );
+    settle(host);
+    expect(slices(host)).toEqual(keyed);
+  });
+
+  it("rolls the center's digits on a data update in the frame after a key step", async () => {
+    const { host, rerender } = renderThemed(<Bill intro="none" />);
+    await userEvent.tab();
+    await nextFrames(2);
+    settle(host);
+    // The data commits in the next frame's callbacks, before that frame styles the key step.
+    const started = await transitionStarts(host, async () => {
+      pressOnOption("ArrowRight");
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          rerender(<Bill intro="none" data={RAISED} />);
+          resolve();
+        });
+      });
+    });
+    expect(centerText(host, "pie-chart-center-value")).toBe("539 kr");
+    expect(started).toContain("pie-chart-center-value reel translate");
+    expect(started).toContain("pie-chart-center-share reel translate");
+  });
+
+  it("fades the slices and rolls the center's digits when the focused slice leaves in the frame after a key step", async () => {
+    const { host, rerender } = renderThemed(<Bill intro="none" data={THREE} />);
+    await userEvent.tab();
+    await nextFrames(2);
+    settle(host);
+    const started = await transitionStarts(host, async () => {
+      pressOnOption("End");
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          rerender(<Bill intro="none" data={TWO} />);
+          resolve();
+        });
+      });
+    });
+    expect(activeSlice(host)).toBe(1);
+    expect(centerText(host, "pie-chart-center-value")).toBe("260 kr");
+    expect(started).toEqual(
+      expect.arrayContaining([
+        "pie-chart-center-value reel translate",
+        "pie-chart-sector opacity",
+        "pie-chart-sector translate",
+      ])
+    );
+  });
+
+  it("cancels a running roll whose digit the key step keeps", async () => {
+    const rows = [
+      { part: "strom", kr: 171 },
+      { part: "nettleie", kr: 282 },
+    ];
+    const { host, rerender } = renderThemed(<Bill intro="none" data={rows} />);
+    await userEvent.tab();
+    await nextFrames(2);
+    settle(host);
+    // New data rolls strøm's 171 to 181, whose tens reel turns from 7 to 8.
+    rerender(
+      <Bill intro="none" data={rows.map((row) => (row.part === "strom" ? { ...row, kr: 181 } : row))} />
+    );
+    const tens = reels(host, "pie-chart-center-value")[1];
+    if (tens === undefined) throw new Error("no tens reel");
+    await pollFrames(() => tens.getAnimations().length, 1);
+    const rolling = pauseReels(tens);
+    // Nettleie's 282 keeps the 8.
+    pressOnOption("ArrowRight");
+    await nextFrames(2);
+    expect(centerText(host, "pie-chart-center-value")).toBe("282 kr");
+    expect(stillPaused(rolling)).toEqual([false]);
+    expect(tens.getAnimations()).toEqual([]);
+  });
+
+  it("keeps counting the center up when a tab lands on its first slice and on a key step to the same number", async () => {
+    const twins = BILL.map((row) => (row.part === "nettleie" ? { ...row, kr: 612 } : row));
+    const { host } = renderThemed(<Bill data={twins} />);
+    await countingUp(host);
+    const counting = pauseReels(
+      ...reels(host, "pie-chart-center-value"),
+      ...reels(host, "pie-chart-center-share")
+    );
+    expect(counting.length).toBeGreaterThan(0);
+    focusOption(host);
+    await nextFrames(2);
+    expect(document.activeElement?.getAttribute("role")).toBe("option");
+    expect(stillPaused(counting)).toEqual(counting.map(() => true));
+    pressOnOption("ArrowRight");
+    await nextFrames(2);
+    expect(activeSlice(host)).toBe(1);
+    expect(stillPaused(counting)).toEqual(counting.map(() => true));
+  });
+
+  it("keeps counting up from the total to the first slice when a tab lands during the entrance", async () => {
+    // 745 kr in all and 175 kr of strøm share a shape and their last digit.
+    const rows = [
+      { part: "strom", kr: 175 },
+      { part: "nettleie", kr: 260 },
+      { part: "avgifter", kr: 310 },
+    ];
+    const { host } = renderThemed(<Bill data={rows} first="none" />);
+    await countingUp(host);
+    const ones = reels(host, "pie-chart-center-value")[2];
+    if (ones === undefined) throw new Error("no ones reel");
+    const counting = pauseReels(ones);
+    expect(counting).toHaveLength(1);
+    const started = await transitionStarts(host, () => focusOption(host), 2);
+    expect(activeSlice(host)).toBe(0);
+    expect(centerText(host, "pie-chart-center-value")).toBe("175 kr");
+    expect(stillPaused(counting)).toEqual([true]);
+    expect(started).toContain("pie-chart-center-value reel translate");
+  });
+
+  it("counts the center up over the entrance after a key step while a slice holds focus", async () => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "3000px";
+    document.body.prepend(spacer);
+    try {
+      const { host } = renderThemed(<Bill />);
+      // The chart waits off screen while a key steps to nettleie.
+      focusOption(host);
+      pressOnOption("ArrowRight");
+      await nextFrames(3);
+      expect(document.activeElement?.getAttribute("role")).toBe("option");
+      expect(centerText(host, "pie-chart-center-value")).toBe("438 kr");
+      // The entrance waits for the chart to come into view, so it starts after the focus.
+      expect(host.querySelector("[data-polar]")?.hasAttribute("data-drawn")).toBe(false);
+      host.scrollIntoView();
+      await countingUp(host);
+    } finally {
+      spacer.remove();
+      window.scrollTo(0, 0);
+    }
   });
 });

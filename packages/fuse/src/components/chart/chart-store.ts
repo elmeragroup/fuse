@@ -87,6 +87,11 @@ export type ChartSnapshot = {
    * plot from the first touch, even one on the slot a mouse already shows.
    */
   readonly input: string | null;
+  /**
+   * How many option moves a key has made. The key handler counts its move in the same write, so a
+   * reader tells a key step from focus, a clamp for new data or any other write by a change of it.
+   */
+  readonly keySteps: number;
 };
 
 /** A write to the store. The store derives `defaultPending` itself. */
@@ -137,6 +142,7 @@ const INITIAL: ChartSnapshot = {
   announcement: { text: "", count: 0 },
   emphasis: {},
   input: null,
+  keySteps: 0,
 };
 
 /**

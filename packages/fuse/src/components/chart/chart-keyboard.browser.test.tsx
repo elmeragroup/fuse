@@ -280,10 +280,14 @@ describe("keys per task", () => {
 });
 
 describe("a key step lands at once", () => {
-  /** S06's household line with every part that follows the active slot, the crosshair a line. */
+  /**
+   * S06's household line with every part that follows the active slot, the crosshair a line, and the
+   * x axis whose ticks the slot label covers.
+   */
   function Followers(): ReactNode {
     return (
       <S06Chart>
+        <Chart.XAxis />
         <Chart.Line dataKey="household" />
         <Chart.ActiveDot dataKey="household" />
         <Chart.Crosshair variant="line">
@@ -303,6 +307,8 @@ describe("a key step lands at once", () => {
       "active dot": host.querySelector('[data-slot="chart-active-dot"]'),
       "slot label": host.querySelector('[data-slot="chart-slot-label"]'),
       tooltip: document.querySelector('[data-slot="chart-tooltip"]')?.parentElement,
+      // The slot label hides the ticks it covers, and a tick fades as the label moves off or onto it.
+      "x ticks": host.querySelector('[data-slot="chart-x-axis"]'),
     });
   }
 
@@ -366,7 +372,7 @@ describe("a key step lands at once", () => {
     );
   }
 
-  it("moves the crosshair, active dot, slot label and tooltip with no glide on Arrow, Home and End", async () => {
+  it("moves the crosshair, active dot, slot label and tooltip, and fades no x tick, with no glide on Arrow, Home and End", async () => {
     const { host } = renderThemed(<Followers />);
     await enterChart(host);
     await rest(host);
@@ -398,7 +404,7 @@ describe("a key step lands at once", () => {
       () => pointerAt(plot.left + hour * 8.5, plot.top + plot.height / 2),
       () => label() === "08–09"
     );
-    expect(seen).toEqual(["active dot", "crosshair", "slot label", "tooltip"]);
+    expect(seen).toEqual(["active dot", "crosshair", "slot label", "tooltip", "x ticks"]);
   });
 
   it("cancels the pointer's glides when a key takes over the slot they glide to", async () => {

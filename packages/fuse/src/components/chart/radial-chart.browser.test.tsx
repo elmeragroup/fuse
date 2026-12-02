@@ -11,6 +11,7 @@ import { userEvent } from "vitest/browser";
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames } from "../../../test/animation-frames";
+import { pressOnOption, transitionStarts } from "../../../test/chart/marks";
 import {
   activeSlice,
   centerText,
@@ -56,11 +57,16 @@ function Budgets({
   data = BUDGETS,
   config = BUDGET_CONFIG,
   variant,
+  defaultActiveKey,
+  size,
   children,
 }: {
   readonly data?: readonly BudgetRow[];
   readonly config?: ChartConfig;
   readonly variant?: "default" | "dotted";
+  readonly defaultActiveKey?: string;
+  /** The dial's `--chart-polar-size`, as a consumer sets it. */
+  readonly size?: string;
   readonly children?: React.ReactNode;
 }) {
   return (
@@ -73,6 +79,8 @@ function Budgets({
           valueKey="kwh"
           maxKey="limit"
           qualityKey="q"
+          defaultActiveKey={defaultActiveKey}
+          style={size === undefined ? undefined : { "--chart-polar-size": size }}
           data-intro="none"
           aria-label="Budsjett">
           <RadialChart.Bar variant={variant} />
@@ -154,5 +162,56 @@ describe("the radial center", () => {
     expect(centerText(host, "pie-chart-center-value")).toBe("168 kWh");
     expect(centerText(host, "pie-chart-center-share")).toBe("84 %");
     expect(centerText(host, "pie-chart-center-max")).toBe("200 kWh");
+  });
+});
+
+describe("a key step on the rings", () => {
+  /** Each value ring's scale and opacity, outermost first. */
+  function ringLooks(host: HTMLElement): string[] {
+    // Ring groups are aria-hidden plot output, read by their data attribute.
+    return [...host.querySelectorAll("[data-chart-ring]:not([data-chart-ring-track])")].map(
+      (ring) => `${getComputedStyle(ring).scale} ${getComputedStyle(ring).opacity}`
+    );
+  }
+
+  it("scales the next ring, dims the rest and swaps the center's value and maximum at once on ArrowRight, to where a pointer settles", async () => {
+    const { host } = renderThemed(
+      // Heating starts active, so the tab leaves the center as it is and only the key step changes it.
+      // The default dial's hole fits only the value, so this dial is large enough to show the maximum.
+      <Budgets defaultActiveKey="heating" size="20rem">
+        <RadialChart.Center>
+          <RadialChart.CenterValue />
+          <RadialChart.CenterMax />
+        </RadialChart.Center>
+      </Budgets>
+    );
+    const settle = (): void => {
+      for (const animation of host.getAnimations({ subtree: true })) animation.finish();
+    };
+    await userEvent.tab();
+    await nextFrames(2);
+    settle();
+    expect(await transitionStarts(host, () => pressOnOption("ArrowRight"))).toEqual([]);
+    expect(activeSlice(host)).toBe(1);
+    expect(centerText(host, "pie-chart-center-max")).toBe("200\u00a0kWh");
+    const keyed = ringLooks(host);
+    // The pointer's step to the same ring runs the scale and the dims, and settles where the key landed.
+    pressOnOption("ArrowLeft");
+    await nextFrames(2);
+    settle();
+    const point = dialPoint(151, RADII[1] ?? 0);
+    const started = await transitionStarts(host, () =>
+      hoverAt(...clientPoint(radialSvg(host), point.x, point.y))
+    );
+    expect(activeSlice(host)).toBe(1);
+    expect(started).toEqual(
+      expect.arrayContaining([
+        "pie-chart-center-max reel translate",
+        "radial-chart-bar opacity",
+        "radial-chart-bar scale",
+      ])
+    );
+    settle();
+    expect(ringLooks(host)).toEqual(keyed);
   });
 });

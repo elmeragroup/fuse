@@ -8,11 +8,13 @@ import { useAxisFormat, useAxisTicks } from "./chart-axis-format";
 import { useChartRoot, usePlotLayout } from "./chart-context";
 import { clientScale, writeAttribute, writeStyle } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
+import type { FollowerCause } from "./chart-followers";
 import { partSelector } from "./chart-part-marker";
 import { useChartFrame } from "./chart-plot";
 import { ChartCrosshairContext } from "./chart-scope-contexts";
 import { springTiming } from "./chart-spring";
 import { sameShallow, useSteady } from "./chart-steady";
+import { paintStep } from "./chart-step-snap";
 import type { ChartLayerProps, XFormat } from "./chart-types";
 import { CHART_SPRINGS } from "./layout/motion";
 import { alongLength, centerOf } from "./layout/plot-frame";
@@ -135,6 +137,9 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
   const compactWidth = useRef(0);
   // Where the pill shows, so a compact pill that resizes places itself again; null while hidden.
   const placedAt = useRef<number | null>(null);
+  // The cause of the step that placed the pill, which its resize carries to the ticks it covers. The
+  // compact observer consumes it, and a commit repaint leaves it.
+  const placedBy = useRef<FollowerCause>("commit");
   // Measures again in the task after the next frame, once a measurement found no layout scale.
   const retry = useRef<() => void>(() => undefined);
   const deferred = useRef<() => void>(() => undefined);
@@ -178,6 +183,9 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     writeAttribute(node, "data-snap", placedAt.current !== null && cause === "glide-step" ? null : "");
     writeAttribute(node, "data-shown", "");
     placedAt.current = position;
+    // The step's new text resizes the stack span too, whose observer repaints as a commit before the
+    // compact observer applies the new width, so a commit keeps the step's cause for that width.
+    if (cause !== "commit") placedBy.current = cause;
     if (compact) {
       // The pill's text changes here, and its resize observer reports the new width before the
       // frame paints, so this paint places it at the width it had.
@@ -255,8 +263,14 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
       const node = root.current;
       const known = measured.current;
       const position = placedAt.current;
-      if (node !== null && known !== null && drawn !== null && position !== null)
+      if (node === null || known === null || drawn === null || position === null) return;
+      // A key step's new text resizes the pill after the step painted, and the ticks it then covers
+      // or leaves land at once with it.
+      const snap = placedBy.current === "snap-step" ? "snap" : "glide";
+      placedBy.current = "commit";
+      paintStep(context.root(), snap, () => {
         place(node, known, drawn.frame, position, width);
+      });
     });
     observer.observe(pill);
     return () => observer.disconnect();

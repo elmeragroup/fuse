@@ -163,8 +163,10 @@
     Those rules list depths 0 to 3, so a Root inside more than three others shows no such hover.
     A number flag is 0 or 1 for arithmetic. A switch, named --_if-root-…, is empty while on, so
     `var(--_if-root-x) value` reads the value, and `initial` while off, so the declaration drops
-    out, or `var(--_x, rest)` reads the rest. The state variables a Root writes reset here too, and
-    the Root writes its own over them.
+    out, or `var(--_x, rest)` reads the rest. --_root-snap-transition is `none` for the frame a key
+    step paints, while the Root carries data-snap, and `initial` otherwise, so a transition written as
+    `var(--_root-snap-transition, rest)` lands that step at once and runs the rest on every other
+    change. The state variables a Root writes reset here too, and the Root writes its own over them.
   */
   :is([data-slot="chart"], [data-polar]) {
     --chart-active: initial;
@@ -183,6 +185,11 @@
     --_if-root-entering: initial;
     --_if-root-grow: initial;
     --_if-root-entrance: initial;
+    --_root-snap-transition: initial;
+  }
+
+  :is([data-slot="chart"], [data-polar])[data-snap] {
+    --_root-snap-transition: none;
   }
 
   [data-polar][data-active] {
@@ -1030,7 +1037,8 @@
     A slice paints its own color, or its role list's gradient, with the surface's seam along its
     edges. It pops along its bisector by the frame's --_px and --_py, its pop's CSS pixels in
     the dial's units, and dims to --chart-hover-dim while another slice is active. A selected
-    or highlighted category dims the rest the same way, and every dim fades over 150 ms.
+    or highlighted category dims the rest the same way, and every dim fades over 150 ms, except on
+    a key step, which dims at once.
   */
   [data-slot="pie-chart-sector"],
   [data-slot="pie-chart-glow"] {
@@ -1046,7 +1054,7 @@
     stroke-width: var(--chart-slice-seam);
     stroke-linejoin: round;
     opacity: calc(1 - (1 - var(--chart-hover-dim)) * max(var(--_dim-active, 0), var(--_dim-series, 0)));
-    transition: opacity 150ms ease-out;
+    transition: var(--_root-snap-transition, opacity 150ms ease-out);
   }
 
   [data-slot="pie-chart-sector"],
@@ -1160,8 +1168,8 @@
     --_outside: clamp(0, var(--chart-active, -2) - var(--chart-slot), 1);
     transform-box: view-box;
     transform-origin: 0 0;
-    /* A ring's dim fades under reduced motion too, as a slice's does. */
-    transition: opacity 150ms ease-out;
+    /* A ring's dim fades under reduced motion too, as a slice's does, and a key step dims at once. */
+    transition: var(--_root-snap-transition, opacity 150ms ease-out);
   }
 
   [data-chart-ring]:not([data-chart-ring-track]) {
@@ -4534,15 +4542,18 @@
       transition-timing-function: var(--_spring-easing);
     }
 
+    /* A tick the slot label covers or leaves fades, except on a key step, as the label lands. */
     [data-slot="chart-x-tick"] {
-      transition: opacity 150ms var(--chart-ease);
+      transition: var(--_root-snap-transition, opacity 150ms var(--chart-ease));
     }
 
-    /* The active slice pops on its spring, and its glow with it. */
+    /* The active slice pops on its spring, and its glow with it, except on a key step. */
     :is([data-slot="pie-chart-sector"], [data-slot="pie-chart-glow"]) {
-      transition:
+      transition: var(
+        --_root-snap-transition,
         opacity 150ms ease-out,
-        translate var(--_spring-duration) var(--_spring-easing);
+        translate var(--_spring-duration) var(--_spring-easing)
+      );
     }
 
     /* A number's digits roll on their spring, except while data-snap swaps them. */
@@ -4554,7 +4565,8 @@
 
     /*
       While the entrance plays, a pie or gauge center's digits count up over it, and afterwards roll
-      on their spring, except while data-snap swaps them on a hover step that came fast.
+      on their spring, except while data-snap swaps them on a key step or a hover step that came
+      fast.
     */
     :is([data-slot="pie-chart-center"], [data-slot="gauge-chart-center"])
       [data-part="digits"]:not([data-snap])
@@ -4564,11 +4576,26 @@
       transition: var(--_reel-entering, translate var(--_spring-duration) var(--_spring-easing));
     }
 
-    /* A ring scales on its spring, and dims over 150 ms as the base rule's fade does. */
+    /*
+      A swap cancels a running roll. The explicit declaration drops the reel's transition, which
+      cancels a roll in flight even when the swap leaves the reel's target digit the same.
+    */
+    :is([data-slot="pie-chart-center"], [data-slot="gauge-chart-center"], [data-slot="live-line-chart-badge"])
+      [data-part="digits"][data-snap]
+      [data-part="reel"] {
+      transition: none;
+    }
+
+    /*
+      A ring scales on its spring, and dims over 150 ms as the base rule's fade does, except on a
+      key step.
+    */
     [data-chart-ring] {
-      transition:
+      transition: var(
+        --_root-snap-transition,
         opacity 150ms ease-out,
-        scale var(--_spring-duration) var(--_spring-easing);
+        scale var(--_spring-duration) var(--_spring-easing)
+      );
     }
 
     /*

@@ -15,6 +15,8 @@ import { useActiveIndex } from "./chart-active-point";
 import { useCenterFit } from "./chart-center-fit";
 import { centerOf, pieDrawingOf, radialDrawingOf, usePolarContext } from "./chart-polar-context";
 import type { CenterModel } from "./chart-polar-context";
+import { useChartStore } from "./chart-store";
+import type { ActiveSource } from "./chart-store";
 import type { ChartLayerProps } from "./chart-types";
 
 /**
@@ -57,15 +59,24 @@ export type PieChartCenterNameProps = ChartLayerProps & {
   children?: ReactNode;
 };
 
-/** The center's numbers, null under a family with no center, and the active item. */
-type CenterItem = { readonly center: CenterModel | null; readonly active: number | null };
+/**
+ * The center's numbers, null under a family with no center, the active item, the store's count of
+ * key moves, and the source of the last step.
+ */
+type CenterItem = {
+  readonly center: CenterModel | null;
+  readonly active: number | null;
+  readonly keySteps: number;
+  readonly source: ActiveSource | null;
+};
 
 /**
  * The center's numbers and the active slice's or ring's index, or null while nothing is active. Inside
- * a closing tooltip the index is the one the popup held.
+ * a closing tooltip the index is the one the popup held. A key move changes the count of key moves
+ * with the index, so the numbers it changes swap at once.
  *
  * @param part - The part, which a misplaced use names.
- * @returns The center and the active index.
+ * @returns The center, the active index, the count of key moves and the step's source.
  */
 export function useCenterItem(part: string): CenterItem {
   const { model, kernel } = usePolarContext(part, ["pie", "radial"]);
@@ -75,7 +86,9 @@ export function useCenterItem(part: string): CenterItem {
     { store: kernel.store, window: model.count > 0 ? { first: 0, last: model.count - 1 } : null },
     true
   );
-  return { center, active };
+  const keySteps = useChartStore(kernel.store, (snapshot) => snapshot.keySteps);
+  const source = useChartStore(kernel.store, (snapshot) => snapshot.source);
+  return { center, active, keySteps, source };
 }
 
 /**
