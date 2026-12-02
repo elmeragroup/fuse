@@ -259,7 +259,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Supporting text under the options, rendered as `Field.Description`.",
+          "description": "Supporting text above the options, rendered as `Field.Description`.",
           "required": false
         },
         {
@@ -304,7 +304,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the legend is visually hidden. It stays the group's accessible name. Use it for a group under a heading that already names it. The first option moves up into the legend's place.",
+          "description": "Whether the legend is visually hidden. It stays the group's accessible name. Use it for a group under a heading that already names it. The description, or the first option without one, moves up into the legend's place.",
           "required": false
         },
         {
@@ -544,7 +544,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Supporting text under the options, rendered as `Field.Description`.",
+          "description": "Supporting text above the options, rendered as `Field.Description`.",
           "required": false
         },
         {
@@ -589,7 +589,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Whether the legend is visually hidden. It stays the group's accessible name. Use it for a group under a heading that already names it. The first option moves up into the legend's place.",
+          "description": "Whether the legend is visually hidden. It stays the group's accessible name. Use it for a group under a heading that already names it. The description, or the first option without one, moves up into the legend's place.",
           "required": false
         },
         {

@@ -55,11 +55,11 @@ export type RadioGroupProps = RequiredMessageProps & {
   label?: string;
   /**
    * Hides the legend visually and keeps it as the group's accessible name. Use it for a group
-   * under a heading that already names it. The first option moves up into the legend's place.
-   * While `isPending`, the spinner row stays visible.
+   * under a heading that already names it. The description, or the first option without one,
+   * moves up into the legend's place. While `isPending`, the spinner row stays visible.
    */
   isLabelHidden?: boolean;
-  /** Supporting text under the options, rendered as `Field.Description`. */
+  /** Supporting text above the options, rendered as `Field.Description`. */
   description?: string;
   /**
    * The error text, rendered as `Field.Error` when truthy. While it is falsy, the field shows
