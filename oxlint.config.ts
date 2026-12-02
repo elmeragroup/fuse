@@ -165,9 +165,16 @@ const APP_DEEP_IMPORT: RestrictedModule = {
  * `replaceState`, which discards a client navigation still loading its route (#1046).
  */
 const LANDING_NEXT_LINK: RestrictedModule = {
-  pattern: "^next/link$",
+  pattern: "^next/link(?:\\.js)?$",
   message:
     "every landing link is a plain anchor, because a theme pick discards a client navigation still loading its route (#1046).",
+};
+
+const LANDING_ROUTER: RestrictedModule = {
+  pattern: "^next/navigation(?:\\.js)?$",
+  names: ["useRouter"],
+  message:
+    "landing files never import useRouter. Every landing link is a plain anchor, because a theme pick discards a client navigation still loading its route (#1046). To open another page, call window.location.assign(), or window.location.replace() to replace the current history entry.",
 };
 
 const DOCS_CHROME_SIDEBAR_MESSAGE =
@@ -214,6 +221,17 @@ const TAILWIND_VARIANTS_ORACLE: RestrictedModule = {
   message:
     "tailwind-variants-3 is the dev-only oracle of one test (#1260); the published package does not depend on it, and no app installs it.",
 };
+
+/**
+ * Restrictions for every landing file. The broad landing override and the app-shell override both
+ * use this list, because a later override replaces the rule's options rather than adding to them.
+ */
+const LANDING_IMPORTS: ReadonlyArray<RestrictedModule> = [
+  APP_DEEP_IMPORT,
+  LANDING_NEXT_LINK,
+  LANDING_ROUTER,
+  TAILWIND_VARIANTS_ORACLE,
+];
 
 /** The curated icons import Phosphor's per-icon SSR modules only. */
 const PHOSPHOR_SSR_ONLY: ReadonlyArray<RestrictedModule> = [
@@ -936,10 +954,7 @@ export default defineConfig({
     {
       files: ["apps/docs/src/app/(landing)/**"],
       rules: {
-        "fuse/restricted-imports": restrictModules(
-          [...DOCS_CHROME_SIDEBAR, APP_DEEP_IMPORT, LANDING_NEXT_LINK, TAILWIND_VARIANTS_ORACLE],
-          "check"
-        ),
+        "fuse/restricted-imports": restrictModules([...DOCS_CHROME_SIDEBAR, ...LANDING_IMPORTS], "check"),
       },
     },
     {
@@ -951,10 +966,7 @@ export default defineConfig({
     {
       files: ["apps/docs/src/app/(landing)/landing/app-shell/**"],
       rules: {
-        "fuse/restricted-imports": restrictModules(
-          [APP_DEEP_IMPORT, LANDING_NEXT_LINK, TAILWIND_VARIANTS_ORACLE],
-          "check"
-        ),
+        "fuse/restricted-imports": restrictModules(LANDING_IMPORTS, "check"),
       },
     },
     {
