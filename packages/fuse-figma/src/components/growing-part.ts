@@ -78,9 +78,11 @@ function noFlex(written: string): string {
  * Read the `flex` of the parts in a flex box's flow. A box that hugs its length along its direction,
  * with no limit there that can change that length, is as long as its layers, so it leaves no free
  * space (CSS Flexbox 1 §9.7), and the one part that grows keeps its own length, as `flex: 1` does
- * from its zero basis. In a box of definite length along its direction the one part that grows takes
- * the room the others leave, which Figma's fill takes, where it sets no length of its own along the
- * direction, since its zero basis ignores one. Any other `flex` stays unread, so it lands unmapped: a
+ * from its zero basis. CSS stretches a column of `auto` height to a taller line of the row that holds
+ * it, which leaves the part room to grow, but the kit draws no such stretch yet (#1281). In a box of
+ * definite length along its direction the one part that grows takes the room the others leave, which
+ * Figma's fill takes, where it sets no length of its own along the direction, since its zero basis
+ * ignores one. Any other `flex` stays unread, so it lands unmapped: a
  * minimum can leave room past the layers and a maximum can take room away, and two parts that grow
  * share the free space by their grow, except where the capture measured each at its own content
  * width, as `content-shares.ts` reads them.
@@ -159,7 +161,9 @@ function readGrowth(
         detail:
           style.has(axis.max) && underMaxHeight !== undefined
             ? `the ${axis.flow} hugs its layers under its max-height, ${underMaxHeight}, so the one layer that grows has no room to grow into`
-            : `the ${axis.flow} hugs its layers, so the one layer that grows has no room to grow into`,
+            : axis === HEIGHT
+              ? "the column hugs its layers, and the kit does not stretch it to the line of a row that holds it (#1281), so the one layer that grows has no room to grow into"
+              : "the row hugs its layers, so the one layer that grows has no room to grow into",
       }),
       []
     );

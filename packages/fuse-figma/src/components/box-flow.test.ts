@@ -95,6 +95,7 @@ function stacksInlineChild(sample: {
         },
       ],
       others: [],
+      icons: [],
       last: child.style,
       labelBeforeLast: false,
     },

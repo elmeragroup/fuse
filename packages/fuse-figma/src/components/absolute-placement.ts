@@ -105,6 +105,23 @@ const POSITIONED: ReadonlySet<string> = new Set(["relative", "absolute", "fixed"
 /** The properties that move a box from where its offsets put it. */
 const MOVES = ["translate", "rotate", "scale", "transform"] as const;
 
+/**
+ * Whether a box is the containing block of its absolute descendants: it is positioned (CSS 2.1
+ * §10.1), the definition names what positions it, or a transform other than `none` moves it, through
+ * `transform` (CSS Transforms 1 §5) or `translate`, `rotate` and `scale` (CSS Transforms 2).
+ *
+ * @param style - The box's style.
+ * @param positionedBy - What positions the box where its classes leave it static, or undefined.
+ * @returns True where the box holds its absolute descendants.
+ */
+export function holdsAbsolutes(style: LayerStyle, positionedBy: string | undefined): boolean {
+  return (
+    positionedBy !== undefined ||
+    POSITIONED.has(normalizeCss(style.resolved("position") ?? "static")) ||
+    MOVES.some((property) => !["", "none"].includes(normalizeCss(style.resolved(property) ?? "")))
+  );
+}
+
 /** What the place of an absolute part rests on in its parent. */
 export type PlacementContext = {
   /** The style of the box that holds the part. */

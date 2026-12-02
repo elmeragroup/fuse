@@ -123,6 +123,11 @@ export type Layout = {
    * reads it once they map, through `readSpaceBetween` in `box-flow.ts`. Absent elsewhere.
    */
   readonly spaceBetweenUnread?: true;
+  /**
+   * True for a flex row whose `counterAlign` is MIN because it sets no `align-items` and its line
+   * starts at its content box's start, as `startsAcross` in `box-flow.ts` reads it. Absent elsewhere.
+   */
+  readonly startsLine?: true;
 };
 
 /** The lengths of a row that place a part along it. The width is undefined where the row hugs it. */
@@ -185,6 +190,11 @@ export type Placement<Part extends PlacedPart> = {
   readonly primaryAlign: PrimaryAlignSpec;
   /** Each part with the layer that places it, in the order of the parts. */
   readonly placed: readonly PlacedLayer<Part>[];
+  /**
+   * Whether the box's auto layout centers its one layer, an absolute part that CSS centers on its
+   * containing block, in place of that block, as {@link readPosition} draws it.
+   */
+  readonly centersAbsoluteInParent: boolean;
 };
 
 /**
@@ -211,6 +221,7 @@ export function placeParts<Part extends PlacedPart>(
   plans: ReadonlyMap<LayerStyle, PartPlan> = new Map()
 ): Placement<Part> {
   const centering = centersAlone(parent, parts) ? "centers-its-one-layer" : "other";
+  let centersAbsoluteInParent = false;
   // A copy of a part's layer with its place draws the part's border box where the layer did, and a
   // placement wrapper holds a copy of the instance that does.
   const placed = parts.map((source): PlacedLayer<Part> => {
@@ -280,10 +291,10 @@ export function placeParts<Part extends PlacedPart>(
     if (read?.kind === "placed") {
       return copied({ ...layer, placement: read.placement });
     }
-    readPosition(style, centering, anchoredConstraints(layer.children));
+    centersAbsoluteInParent = readPosition(style, centering, anchoredConstraints(layer.children));
     return kept;
   });
-  return { primaryAlign: alignAlongRow(parent, parts), placed };
+  return { primaryAlign: alignAlongRow(parent, parts), placed, centersAbsoluteInParent };
 }
 
 /**
@@ -612,15 +623,17 @@ export function translateShares(style: LayerStyle): readonly (number | undefined
  * table says so, since Figma places that instance against the frame without it. `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2` puts
  * the box's center on its containing block's center. Inside a parent whose auto layout centers it
  * as its one layer, that is where Figma draws it too, assuming the parent sits centered in the
- * containing block, as Radio's indicator does in its root. Every other position, offset or
- * translate stays unmapped.
+ * containing block, as Radio's indicator does in its root, which `keepsCenteredForBlock` in
+ * `box-flow.ts` keeps centered for it until the kit places the box against that block (#1282). Every
+ * other position, offset or translate stays unmapped.
  *
  * @param reader - The box's style.
  * @param parent - How the box's parent lays it out. The root passes `other`.
  * @param anchors - The constraints of the instance the box holds and places by them, or undefined
  *   for none. An instance part passes none, since its own layers are its set's.
+ * @returns Whether the parent's auto layout centers the box in place of its containing block.
  */
-function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string | undefined): void {
+function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string | undefined): boolean {
   const translate = translateShares(reader);
   const centered =
     parent === "centers-its-one-layer" &&
@@ -640,7 +653,7 @@ function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string 
         reader.feed("placement")
       );
     }
-    return;
+    return true;
   }
   reader.read(
     "position",
@@ -654,6 +667,7 @@ function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string 
     }),
     []
   );
+  return false;
 }
 
 /** How the coverage table names the place of an absolute part {@link endsInFlow} draws in flow. */
