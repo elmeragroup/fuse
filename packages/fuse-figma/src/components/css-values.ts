@@ -1307,7 +1307,7 @@ function settledMaxima(value: string, index: VariableIndex): string {
  * undefined where the pick changes by mode or the arguments are no such pair.
  */
 function settledPick(argumentsText: string, index: VariableIndex): string | undefined {
-  const [first, second, ...rest] = splitTopLevel(argumentsText, ",");
+  const [first, second, ...rest] = mathArguments(argumentsText) ?? [];
   if (first === undefined || second === undefined || rest.length > 0) {
     return undefined;
   }

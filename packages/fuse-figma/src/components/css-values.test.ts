@@ -238,6 +238,17 @@ describe("readNumber with a target floor", () => {
   it("leaves a percentage floor unmapped", () => {
     expect(readNumber("max(var(--control-h-xs), 100%)", indexWithMinimum(24))).toBeUndefined();
   });
+
+  // Oracle: CSS Values 4, where an empty argument makes a math function invalid, so the browser
+  // drops the whole declaration however the variable's extremes settle the max().
+  it("leaves a max() with an empty argument unmapped", () => {
+    const index = makeVariableIndex([{ ref: controlHXs, webSyntax: "var(--control-h-xs)", maximum: 4 }]);
+    expect(readNumber("round(max(var(--control-h-xs), 5px), 2px)", index)).toEqual({
+      kind: "literal",
+      value: 6,
+    });
+    expect(readNumber("round(max(var(--control-h-xs), 5px,), 2px)", index)).toBeUndefined();
+  });
 });
 
 // Oracle: CSS Values 4 "mixing percentages", under which a sum, product, `min()` or `max()` with a
