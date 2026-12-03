@@ -16,10 +16,14 @@ import { repoRoot } from "./repo-tree.mjs";
 const SCRIPT = join(repoRoot, ".github/scripts/docs-container-app.sh");
 const APP = "t-fuse-docs-ca";
 
-// A deploy runs the real script, which starts a stub `az` and a stub `sleep` for each of up to 30
-// label attempts, so its time grows with how fast the machine starts processes. The deploy gives
-// up at DEPLOY_TIMEOUT_MS, and each case allows more than that, so a slow runner fails on the
-// deploy's own limit rather than on Vitest's 5 s default.
+// Each attempt starts a stub `az` and a stub `sleep`, so a deploy's time grows with its attempts.
+// The script reads its retry budgets from CHANGE_APP_ATTEMPTS and CHANGE_APP_RETRY_ATTEMPTS, and
+// every deploy here runs with BUSY_ATTEMPTS and ATTEMPTS, so no case makes more than ATTEMPTS
+// label requests. The two differ, so a label that counted against the busy budget would stop at
+// BUSY_ATTEMPTS. The last test pins the defaults the workflows get. DEPLOY_TIMEOUT_MS is a hang guard,
+// and each case allows more than that, so a hung deploy fails on its own limit.
+const ATTEMPTS = 3;
+const BUSY_ATTEMPTS = 2;
 const DEPLOY_TIMEOUT_MS = 10_000;
 const TEST_TIMEOUT_MS = 2 * DEPLOY_TIMEOUT_MS;
 const PR = "1363";
@@ -134,6 +138,8 @@ function deployPreview({ appearsAt, labelFailure }) {
       SUFFIX,
       APPEARS_AT: String(appearsAt),
       LABEL_FAILURE: labelFailure ?? "",
+      CHANGE_APP_ATTEMPTS: String(BUSY_ATTEMPTS),
+      CHANGE_APP_RETRY_ATTEMPTS: String(ATTEMPTS),
       GITHUB_OUTPUT: output,
     },
     encoding: "utf8",
@@ -160,9 +166,10 @@ const LABELED = {
 it(
   "waits between label attempts until Azure can read the new revision by name",
   () => {
-    const deploy = deployPreview({ appearsAt: 60 });
+    // Each wait is 5 to 15 s, so the revision appears after one or two waits, within ATTEMPTS.
+    const deploy = deployPreview({ appearsAt: 10 });
     expect(deploy).toMatchObject(LABELED);
-    expect(deploy.clock).toBeGreaterThanOrEqual(60);
+    expect(deploy.clock).toBeGreaterThanOrEqual(10);
     expect(deploy.labelRequests.length).toBeGreaterThan(1);
     expect(new Set(deploy.labelRequests)).toEqual(new Set([`${REVISION} pr-${PR}`]));
   },
@@ -175,10 +182,10 @@ it(
     const deploy = deployPreview({ appearsAt: "never", labelFailure: "busy" });
     expect(deploy.signal).toBeNull();
     expect(deploy.status).toBe(1);
-    expect(deploy.labelRequests).toHaveLength(30);
+    expect(deploy.labelRequests).toHaveLength(ATTEMPTS);
     expect(deploy.stderr.trimEnd().split("\n").slice(-2)).toEqual([
-      `ERROR: Revision '${REVISION}' is not a valid revision name. (label request 30)`,
-      `Revision ${REVISION} from the update was not found for labeling after 30 attempts.`,
+      `ERROR: Revision '${REVISION}' is not a valid revision name. (label request ${ATTEMPTS})`,
+      `Revision ${REVISION} from the update was not found for labeling after ${ATTEMPTS} attempts.`,
     ]);
     expect(deploy.labels).toEqual([]);
     expect(deploy.output).toEqual([]);
@@ -211,3 +218,11 @@ it(
   },
   TEST_TIMEOUT_MS
 );
+
+// The workflows set neither override, so a preview label waits up to 30 attempts for its revision
+// and every other change up to 24 for a busy app: about five and four minutes of jittered waits.
+it("gives the workflows 30 label attempts and 24 busy-app attempts by default", () => {
+  const script = readFileSync(SCRIPT, "utf8");
+  expect(script).toContain('attempts="${CHANGE_APP_RETRY_ATTEMPTS:-30}"');
+  expect(script).toContain('attempts="${CHANGE_APP_ATTEMPTS:-24}"');
+});
