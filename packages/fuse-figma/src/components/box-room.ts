@@ -14,6 +14,7 @@
  */
 
 import { bordersOn, literalPixels, SIDES } from "./box-insets";
+import { movedAcross, selfAlignment, stretchesItems } from "./cross-alignment";
 import { evaluateLength, normalizeCss } from "./css-values";
 import { keepsOwnWidth } from "./flex-item-width";
 import { cellRoom } from "./grid-layout";
@@ -27,6 +28,7 @@ import { subgridCellRoom } from "./subgrid-row";
 import type { SubgridCell } from "./subgrid-row";
 import { hugsUncapped, lessShares, NO_CAP, UNREAD_CAP, widthCapInside } from "./width-cap";
 import type { WidthCap } from "./width-cap";
+import { longhandValue, markWinning, readWinning } from "./winning-longhand";
 
 /** What a box's parent gives it on one axis. */
 export type AxisRoom = {
@@ -225,18 +227,64 @@ export function lessMargins(room: Room, style: LayerStyle): Room {
 const SELF_STRETCH =
   "the item stretches across the counter axis to the flex line less its margins, as a layer that fills that axis does";
 
+/** Why a row's stretch of an item with a margin across stays unmapped. */
+const SPACED_STRETCH =
+  "the row stretches the item across its height less its margins, which a fill does not leave out, so the item keeps its own height";
+
+/** Why a part's own stretch stays unmapped in a column that hugs its width where every layer stretches itself. */
+const UNKEPT_WIDTH =
+  "the item stretches across the column, which hugs its width and holds no layer that keeps its own, so the widest item's content sets the column's width, and a fill would follow no layer that sets it";
+
 /**
- * The room of a flex item that stretches across its parent's direction: by its own `align-self:
- * stretch`, as Toolbar's separator stretches across the bar, or, in a row of a fixed height, by an
- * `align-self` and an `align-items` that neither the item nor the row sets, whose `auto` and `normal`
- * stretch it (CSS Box Alignment 3 §6.1), as List detail's root stretches its list and its pane down.
- * In a row that hugs its height, this room keeps each item's own height, since Figma's fill sizes
- * against the row's other layers, and the kit check refuses a layer that fills a hugging parent
- * beside none that sets its height, as Radio row's label would. `lineTake` in `box-mapping.ts`
- * decides which items the row fills to its line once its layers map. Where the item's length across is unset or `auto`
- * and no margin across is `auto`, it is as long as the flex line
- * less its margins (CSS Flexbox 1 §9.4 step 11), which a layer that fills the axis draws, its margin
- * box carrying the margins. That holds where the box's one line is its content length across: a
+ * How a flex item stretches across its parent's direction, as {@link selfStretchedRoom} draws it: by
+ * its own alignment, by a row of a fixed height whose alignment stretches it, or not at all, which
+ * that row's stretch of an item with a margin across is (`spaced`).
+ */
+function stretchAcross(
+  holder: Holder,
+  style: LayerStyle,
+  lines: "one" | "several"
+): "own" | "row" | "spaced" | "none" {
+  const across = holder.layout.direction === "HORIZONTAL" ? "vertical" : "horizontal";
+  const length = across === "vertical" ? "height" : "width";
+  const margins = across === "vertical" ? ["margin-top", "margin-bottom"] : ["margin-left", "margin-right"];
+  const self = selfAlignment(style);
+  const own = self === "stretches";
+  const unset =
+    across === "vertical" &&
+    holder.sizing.vertical.kind === "fixed" &&
+    self === "defers" &&
+    stretchesItems(holder.style);
+  // A row's stretch fills an item only where a fill draws it: one with no margin across, which the
+  // stretch leaves out and the fill would not.
+  const spaced = unset && margins.some((margin) => evaluateLength(style.resolved(margin) ?? "0px") !== 0);
+  const stretches =
+    holder.layout.flex &&
+    lines === "one" &&
+    (own || unset) &&
+    normalizeCss(style.resolved(style.winnerOf(length) ?? length) ?? "auto") === "auto" &&
+    !movedAcross(style, holder.layout.direction);
+  return !stretches ? "none" : spaced ? "spaced" : own ? "own" : "row";
+}
+
+/**
+ * The room of a flex item that stretches across its parent's direction: by its own `align-self` of
+ * `stretch` or `normal`, which behaves as `stretch` on a flex item (CSS Box Alignment 3 §6.2.4), as
+ * Toolbar's separator stretches across the bar, or, in a row of a fixed height, by an `align-self`
+ * that defers to the row, unset or `auto`, and an `align-items` that stretches, unset, `normal` or
+ * `stretch` (§6.1), as List detail's root stretches its list and its pane down. Each reads in either
+ * spelling, the longhand or `place-self` and `place-items`.
+ * In a row that hugs its height, this room keeps the own height of each item the row's alignment
+ * stretches, since Figma's fill sizes against the row's other layers, and the kit check refuses a
+ * layer that fills a hugging parent beside none that sets its height, as Radio row's label would.
+ * `lineTake` in `box-mapping.ts` decides which items the row fills to its line once its layers map,
+ * and the row passes this room only to an item that stretches itself beside a layer that keeps its
+ * height. For the same reason a column that hugs its width, where every layer stretches itself, keeps
+ * each layer's own width, and its `align-self` stays unmapped. Where the item's length across, in its physical or its logical
+ * name, is unset or `auto` and no margin across is `auto`, it is as long as the flex line less its
+ * margins (CSS Flexbox 1 §9.4 step 11), which a layer that fills the axis draws, its margin box
+ * carrying the margins. A row that stretches through its `align-items`, set or unset, keeps the height
+ * of an item with a margin across, which the stretch leaves out and the fill does not. That holds where the box's one line is its content length across: a
  * single-line flex box's line is (§9.4 step 15), and so is the one line of a wrapping row that
  * `wrapsOnOneLine` in `box-mapping.ts` reads. A column's unset `align-items` stretches its layers
  * through `roomInside`. Every other room stays as it was, and an `align-self` stays unread.
@@ -246,34 +294,46 @@ const SELF_STRETCH =
  * @param room - The room the parent gives the item.
  * @param lines - Whether the parent lays its items out on one line as long as its content box across,
  *   or may break them into several.
+ * @param ownNote - Whether the room reads the item's own stretch as literal now, or leaves it to the
+ *   row that hugs its height, which notes it once its line settles.
  * @returns The room, filling across where the item stretches.
  */
 export function selfStretchedRoom(
   holder: Holder,
   style: LayerStyle,
   room: Room,
-  lines: "one" | "several"
+  lines: "one" | "several",
+  ownNote: "now" | "after-line"
 ): Room {
   const across = holder.layout.direction === "HORIZONTAL" ? "vertical" : "horizontal";
-  const length = across === "vertical" ? "height" : "width";
-  const margins = across === "vertical" ? ["margin-top", "margin-bottom"] : ["margin-left", "margin-right"];
-  const own = normalizeCss(style.resolved("align-self") ?? "auto") === "stretch";
-  const unset =
-    across === "vertical" &&
-    holder.sizing.vertical.kind === "fixed" &&
-    !style.has("align-self") &&
-    !holder.style.has("align-items");
-  const stretches =
-    holder.layout.flex &&
-    lines === "one" &&
-    (own || unset) &&
-    normalizeCss(style.resolved(length) ?? "auto") === "auto" &&
-    margins.every((margin) => normalizeCss(style.resolved(margin) ?? "0px") !== "auto");
-  if (!stretches) {
+  const stretch = stretchAcross(holder, style, lines);
+  // A row whose unset `align-items` stretches the item notes the refusal on its `display`, and the
+  // mapping notes it on a set `align-items` once the item maps at its own height.
+  if (stretch === "spaced" && longhandValue(holder.style, "align-items") === undefined) {
+    holder.style.missing("align-items", "display", SPACED_STRETCH);
+  }
+  if (stretch === "none" || stretch === "spaced") {
     return room;
   }
-  if (own) {
-    style.read(
+  const own = stretch === "own";
+  // A column that hugs its width is as wide as the widest layer's content. A fill across it follows
+  // only the layers that keep their width, so where every layer stretches itself, none sets it.
+  if (
+    across === "horizontal" &&
+    holder.sizing.horizontal.kind === "hug" &&
+    holder.layers.every(
+      (layer) =>
+        layer.kind === "part" &&
+        layer.style !== undefined &&
+        stretchAcross(holder, layer.style, lines) === "own"
+    )
+  ) {
+    markWinning(style, "align-self", "unmapped", UNKEPT_WIDTH);
+    return room;
+  }
+  if (own && ownNote === "now") {
+    readWinning(
+      style,
       "align-self",
       (read) => read,
       () => ({ outcome: "literal", detail: SELF_STRETCH }),
@@ -368,24 +428,37 @@ export function absoluteRoom(holder: Holder): Room {
 }
 
 /**
- * Whether a box is a column whose unset `align-items` stretches its layers across it, as CSS's
- * `normal` does for flex items, or a grid in one column, whose items its unset `justify-items`
- * stretches across (CSS Box Alignment 3 §6.1), since a grid's `align-items` places them down.
+ * Whether a box stretches a layer across it: a grid in one column, whose items its unset
+ * `justify-items` stretches across (CSS Box Alignment 3 §6.1), since a grid's `align-items` places them
+ * down, or a column where the layer's own `align-self` stretches it, or defers to an `align-items` that
+ * does, unset, `normal` or `stretch`, each in either spelling, as `cross-alignment.ts` reads them. A
+ * part's own `align-self` overrides the column's `align-items`; the label and an icon set none.
  */
-function stretches({ style, layout }: Pick<Holder, "style" | "layout">): boolean {
+function stretchesLayer(
+  { style, layout }: Pick<Holder, "style" | "layout">,
+  layer: LayerStyle | undefined
+): boolean {
+  if (layout.oneColumnGrid === true) {
+    return true;
+  }
+  if (layer !== undefined && movedAcross(layer, "VERTICAL")) {
+    return false;
+  }
+  const self = layer === undefined ? "defers" : selfAlignment(layer);
   return (
-    layout.oneColumnGrid === true ||
-    (layout.flex && layout.direction === "VERTICAL" && !style.has("align-items"))
+    layout.flex &&
+    layout.direction === "VERTICAL" &&
+    (self === "stretches" || (self === "defers" && stretchesItems(style)))
   );
 }
 
 /**
  * Where a part sits in its box, for an instance part as `settleInstanceRoot` in `hugging-rows.ts`
  * reads it: `column-start` where the box stretches the part across, as {@link roomInside} gives it
- * a filling width, a column whose unset `align-items` stretches it, a grid in one column or a box
- * that stacks blocks, and the box's Figma layout places a layer that hugs at its start, where CSS
- * starts a part narrower than the stretch (CSS Box Alignment 3 §6.1, CSS 2.1 §10.3.3). The part
- * sets no auto margin across, which would move it, and no `align-self` but `stretch`. A part that
+ * a filling width, a column whose alignment stretches the part, as {@link stretchesLayer} reads it, a
+ * grid in one column or a box that stacks blocks, and the box's Figma layout places a layer that hugs
+ * at its start, where CSS starts a part narrower than the stretch (CSS Box Alignment 3 §6.1, CSS 2.1
+ * §10.3.3). The part sets no auto margin across, which would move it. A part that
  * grows along a row, or that an `align-self` stretches in a column that ends its layers, sits
  * `elsewhere`, as does every other part.
  *
@@ -400,17 +473,12 @@ export function instancePlace(
   room: Room
 ): InstancePlace {
   const { layout } = box;
-  const unmoved = ["margin-left", "margin-right"].every(
-    (property) => normalizeCss(part.resolved(property) ?? "0px") !== "auto"
-  );
-  const self = normalizeCss(part.resolved("align-self") ?? "auto");
   return room.horizontal.auto.kind === "fill" &&
     room.horizontal.zeroBasis !== true &&
     layout.direction === "VERTICAL" &&
-    (stretches(box) || layout.blocks) &&
+    (stretchesLayer(box, part) || (layout.blocks && selfAlignment(part) !== "placed")) &&
     layout.counterAlign === "MIN" &&
-    unmoved &&
-    ["auto", "normal", "stretch"].includes(self)
+    !movedAcross(part, "VERTICAL")
     ? "column-start"
     : "elsewhere";
 }
@@ -474,7 +542,10 @@ export function roomInside(holder: Holder, index: number): Room {
   return {
     horizontal: {
       percent: percent(sizing.horizontal, "horizontal"),
-      auto: (stretches(holder) || layout.blocks) && definite(holder, sizing.horizontal) ? FILL : HUG,
+      auto:
+        (stretchesLayer(holder, layers[index]?.style) || layout.blocks) && definite(holder, sizing.horizontal)
+          ? FILL
+          : HUG,
       siblings: along("HORIZONTAL"),
       length: innerLength(holder, "horizontal", "content"),
     },
@@ -592,10 +663,14 @@ export function unstretched(holder: Holder, parts: readonly LayerStyle[]): Missi
     holder.layers.length === 1 &&
     holder.limits.minWidth === undefined &&
     holder.limits.maxWidth === undefined;
-  return stretches(holder) &&
-    !alone &&
+  return !alone &&
     !definite(holder, holder.sizing.horizontal) &&
-    parts.some((style) => !style.has("width"))
+    parts.some(
+      (style) =>
+        (holder.layout.oneColumnGrid === true || selfAlignment(style) === "defers") &&
+        stretchesLayer(holder, style) &&
+        !style.has("width")
+    )
     ? {
         property: "align-items",
         neededBy: "flex-direction",

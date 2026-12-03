@@ -113,25 +113,48 @@ describe("a grid of two columns", () => {
     );
   });
 
-  it("sits an item of no height of its own at its cell's start where it aligns itself there", async () => {
-    // `b` has no height of its own, which the grid's stretch would fill, until `self-start` sets it at
-    // the start at its own height (CSS Box Alignment 3 §6.1).
-    const items = { ...ITEMS, b: "w-[20px] self-start" };
-    const { variant, coverage } = await buildCaptured(
-      chip({ parts: SLOTS.map((slot) => part({ key: slot, slot })) }),
-      rest({
-        slot: "chip",
-        classes: TWO_COLUMNS,
-        measured: MEASURED,
-        children: SLOTS.map((slot, index) => ({ slot, classes: items[slot], measured: { gridItem: index } })),
-      })
-    );
-    const [, second] = variant?.root.children ?? [];
-    expect([
-      second?.kind === "icon" ? undefined : second?.sizing.vertical,
-      notesOf(coverage, "self-start").map(([property, outcome]) => [property, outcome]),
-    ]).toEqual([{ kind: "hug" }, [["align-self", "literal"]]]);
-  });
+  it.each([
+    ["self-start", "align-self"],
+    ["place-self-start", "place-self"],
+  ])(
+    "sits an item of no height of its own at its cell's start where %s aligns it there",
+    async (spelling, property) => {
+      // `b` has no height of its own, which the grid's stretch would fill, until its own `start`, in
+      // either spelling, sets it at the start at its own height (CSS Box Alignment 3 §6.1, §6.3).
+      const items = { ...ITEMS, b: `w-[20px] ${spelling}` };
+      const { variant, coverage } = await buildCaptured(
+        chip({ parts: SLOTS.map((slot) => part({ key: slot, slot })) }),
+        rest({
+          slot: "chip",
+          classes: TWO_COLUMNS,
+          measured: MEASURED,
+          children: SLOTS.map((slot, index) => ({
+            slot,
+            classes: items[slot],
+            measured: { gridItem: index },
+          })),
+        })
+      );
+      const [, second] = variant?.root.children ?? [];
+      expect([
+        second?.kind === "icon" ? undefined : second?.sizing.vertical,
+        notesOf(coverage, spelling).map(([noted, outcome]) => [noted, outcome]),
+      ]).toEqual([{ kind: "hug" }, [[property, "literal"]]]);
+    }
+  );
+
+  // `place-items-center` sets `align-items` and `justify-items` to `center`, which centers each item in
+  // its cell. The build draws no centered cell, so the grid stays unmapped, as `items-center` leaves it.
+  it.each(["items-center", "place-items-center"])(
+    "draws no grid whose %s centers its items",
+    async (spelling) => {
+      const { variant, coverage } = await buildGrid(`${TWO_COLUMNS} ${spelling}`, MEASURED);
+      expect(variant?.root.grid).toBeUndefined();
+      expect(notesOf(coverage, "grid").map(([property, outcome]) => [property, outcome])).toEqual([
+        ["display", "unmapped"],
+      ]);
+    }
+  );
 
   it("drops the flex-wrap it sets nothing on", async () => {
     const { coverage } = await buildGrid(`${TWO_COLUMNS} flex-wrap`, MEASURED);

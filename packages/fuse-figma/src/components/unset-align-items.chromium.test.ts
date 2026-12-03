@@ -1,6 +1,7 @@
 /**
  * Unit under test: the counter alignment the build gives a flex row that sets no `align-items`, as
- * `readFlow` in `box-flow.ts` reads it through `startsAcross`, and where the build places Radio's dot
+ * `readFlow` in `box-flow.ts` reads it through `startsAcross`, and one whose row or parts set it in
+ * any spelling, through the shared reader in `winning-longhand.ts`, and where the build places Radio's dot
  * against its containing block in such a row (`planCentring` in `absolute-placement.ts`), on
  * hand-built captures of one-cell `chip` sets (`test/capture-fixtures.ts`).
  * Oracle: Chromium's layout of the same row, each element styled inline with the declarations its
@@ -15,18 +16,13 @@
 import { describe, expect, it } from "vitest";
 
 import { ICON, notesOf } from "../../test/capture-fixtures.ts";
-import { downOf, FREE, layerOf, rowLayout, THREE, three } from "../../test/laid-out-row.ts";
+import { downOf, FREE, layerOf, one, outcomesOf, rowLayout, THREE, three } from "../../test/laid-out-row.ts";
 import type { RowElement } from "../../test/laid-out-row.ts";
 import type { MeasuredFacts } from "../capture/capture-format.ts";
 import { strokeRoom } from "./kit-spec.ts";
 import type { BoxSpec, ChildLayerSpec, NumberSpec } from "./kit-spec.ts";
 
 const layOut = rowLayout();
-
-/** One part, `a`, of the given classes. */
-function one(a: string): readonly RowElement[] {
-  return [{ slot: "a", classes: a }];
-}
 
 describe("a flex row that sets no align-items", () => {
   // The row in #1093: it hugs its height, so its line is as tall as its tallest part, 80px, and
@@ -62,6 +58,30 @@ describe("a flex row that sets no align-items", () => {
     ]);
     expect(row.root.counterAlign).toBe("MIN");
     expect(THREE.map((key) => downOf(row.root, key))).toEqual(["fixed", "fill", "fixed"]);
+  });
+
+  // The part stretches itself down the 100px row in either spelling, which a fill draws, and the 20px
+  // part sits at the line's start, where the row's unset `align-items` puts it, as MIN draws.
+  it.each([
+    ["self-stretch", "align-self"],
+    ["place-self-stretch", "place-self"],
+  ])("sets a part at the top beside one that %s stretches", async (spelling, property) => {
+    const row = await layOut(
+      "flex w-[100px] h-[100px] gap-[8px]",
+      [
+        { slot: "a", classes: `w-[20px] ${spelling}` },
+        { slot: "b", classes: "size-[20px]" },
+      ],
+      {},
+      ["a", "b"]
+    );
+    expect(row.browser).toEqual([
+      [0, 100],
+      [0, 20],
+    ]);
+    expect(row.root.counterAlign).toBe("MIN");
+    expect(downOf(row.root, "a")).toBe("fill");
+    expect(outcomesOf(row.coverage, spelling, property)).toEqual(["literal"]);
   });
 });
 
@@ -521,22 +541,6 @@ describe("a flex row that keeps the centered default", () => {
     expect(row.root.counterAlign).toBe("CENTER");
   });
 
-  // The same row with the `self-center` box as the row's icon.
-  it("keeps CENTER where an icon sets align-self beside a part that sets none", async () => {
-    const row = await layOut(
-      "flex w-[100px] h-[100px] gap-[8px]",
-      [{ slot: "b", classes: "w-[20px] h-[80px]" }],
-      {},
-      [ICON.key, "b"],
-      "size-[20px] self-center text-[#000000]"
-    );
-    expect(row.browser).toEqual([
-      [40, 20],
-      [0, 80],
-    ]);
-    expect(row.root.counterAlign).toBe("CENTER");
-  });
-
   // An auto margin across takes the room the line leaves (CSS Flexbox 1 §8.1), so `my-auto` centers
   // the part in the 80px line.
   it("keeps CENTER where a part sets auto margins across", async () => {
@@ -573,5 +577,292 @@ describe("a flex row that keeps the centered default", () => {
     );
     expect(row.browser).toEqual([[30, 20]]);
     expect(row.root.counterAlign).toBe("CENTER");
+  });
+});
+
+// The shorthands `place-items` and `place-self` set `align-items` and `align-self` as the longhands do
+// (CSS Box Alignment 3 §5.3, §6.3), and `start` and `end` place a row's layers as `flex-start` and
+// `flex-end` do on a left-to-right page. Each spelling of a row's alignment draws the same.
+describe("a flex row that places its layers by an alignment in any spelling", () => {
+  // The 20px part sits at the top, the middle or the bottom of the 80px line.
+  it.each([
+    ["items-start", "align-items", 0, "MIN"],
+    ["place-items-start", "place-items", 0, "MIN"],
+    ["[align-items:start]", "align-items", 0, "MIN"],
+    ["items-center", "align-items", 30, "CENTER"],
+    ["place-items-center", "place-items", 30, "CENTER"],
+    ["items-end", "align-items", 60, "MAX"],
+    ["place-items-end", "place-items", 60, "MAX"],
+    ["[align-items:end]", "align-items", 60, "MAX"],
+  ] as const)("places the row's layers by %s", async (spelling, property, top, align) => {
+    const row = await layOut(`flex w-[100px] h-[80px] ${spelling}`, one("size-[20px]"), {}, ["a"]);
+    expect(row.browser).toEqual([[top, 20]]);
+    expect(row.root.counterAlign).toBe(align);
+    expect(outcomesOf(row.coverage, spelling, property)).toEqual(["literal"]);
+  });
+
+  // Every part of the `items-center` row sets its own alignment at the line's start, so both 20px
+  // parts sit at the top of the 80px line, which MIN draws. `place-self: flex-start center` sets
+  // `align-self: flex-start` and `justify-self: center`, which a flex item ignores.
+  it.each([
+    ["self-start", "align-self"],
+    ["place-self-start", "place-self"],
+    ["[place-self:flex-start_center]", "place-self"],
+  ] as const)("takes the start its parts set through %s", async (spelling, property) => {
+    const row = await layOut(
+      "flex w-[100px] h-[80px] gap-[8px] items-center",
+      [
+        { slot: "a", classes: `size-[20px] ${spelling}` },
+        { slot: "b", classes: `size-[20px] ${spelling}` },
+      ],
+      {},
+      ["a", "b"]
+    );
+    expect(row.browser).toEqual([
+      [0, 20],
+      [0, 20],
+    ]);
+    expect(row.root.counterAlign).toBe("MIN");
+    expect(outcomesOf(row.coverage, spelling, property)).toEqual(["literal", "literal"]);
+  });
+
+  // Two spellings of one alignment place their parts alike on a row that does not wrap in reverse,
+  // `flex-start` as `start` and `flex-end` as `end`, so both 20px parts sit together in the 80px line,
+  // which one Figma alignment draws.
+  it.each([
+    ["self-start", "align-self", "place-self-start", "place-self", 0, "MIN"],
+    ["[align-self:flex-start]", "align-self", "[place-self:start]", "place-self", 0, "MIN"],
+    ["self-end", "align-self", "place-self-end", "place-self", 60, "MAX"],
+    ["[align-self:flex-end]", "align-self", "[place-self:end]", "place-self", 60, "MAX"],
+  ] as const)(
+    "takes the alignment its parts set as %s and %s",
+    async (first, firstProperty, second, secondProperty, top, align) => {
+      const row = await layOut(
+        "flex w-[100px] h-[80px] gap-[8px] items-center",
+        [
+          { slot: "a", classes: `size-[20px] ${first}` },
+          { slot: "b", classes: `size-[20px] ${second}` },
+        ],
+        {},
+        ["a", "b"]
+      );
+      expect(row.browser).toEqual([
+        [top, 20],
+        [top, 20],
+      ]);
+      expect(row.root.counterAlign).toBe(align);
+      expect([
+        ...outcomesOf(row.coverage, first, firstProperty),
+        ...outcomesOf(row.coverage, second, secondProperty),
+      ]).toEqual(["literal", "literal"]);
+    }
+  );
+
+  // The first part's `mt-auto` takes the free space above it, so it sits at the bottom of the 80px
+  // line whatever its `self-start` asks (CSS Flexbox 1 §8.1), while the second sits at the top. The
+  // row takes the start the second part sets, which MIN draws, and the first part's alignment, which
+  // places nothing, stays unmapped.
+  it("leaves out a part whose auto margin across overrides its alignment", async () => {
+    const row = await layOut(
+      "flex w-[200px] h-[80px] gap-[8px]",
+      [
+        { slot: "a", classes: "size-[20px] self-start mt-auto" },
+        { slot: "b", classes: "size-[20px] place-self-start" },
+      ],
+      {},
+      ["a", "b"]
+    );
+    expect(row.browser).toEqual([
+      [60, 20],
+      [0, 20],
+    ]);
+    expect(row.root.counterAlign).toBe("MIN");
+    expect(outcomesOf(row.coverage, "self-start", "align-self")).toEqual(["unmapped"]);
+    expect(outcomesOf(row.coverage, "place-self-start", "place-self")).toEqual(["literal"]);
+  });
+
+  // The first part's `mt-auto` sets it at the bottom of the 80px line, where the row's `items-end`
+  // draws it. The 80px part's `self-center` asks for a center that would move the first part 30px
+  // down, so the row keeps its own end, and the centered part's alignment, which places it at the
+  // top of a line as tall as itself, stays unmapped. In the `items-stretch` row, whose stretch the row
+  // draws as its centered default, `my-auto` centers the 20px part 30px down, where the 80px part's
+  // `self-start` would move it to the top, so the row keeps its center.
+  it.each([
+    [
+      "items-end",
+      "size-[20px] self-start mt-auto",
+      "w-[20px] h-[80px] self-center",
+      60,
+      "MAX",
+      "self-center",
+    ],
+    ["items-stretch", "size-[20px] my-auto", "w-[20px] h-[80px] self-start", 30, "CENTER", "self-start"],
+  ] as const)(
+    "keeps the row's %s where the parts' alignment would move a part of %s its auto margin places",
+    async (items, a, b, top, align, spelling) => {
+      const row = await layOut(
+        `flex w-[200px] h-[80px] gap-[8px] ${items}`,
+        [
+          { slot: "a", classes: a },
+          { slot: "b", classes: b },
+        ],
+        {},
+        ["a", "b"]
+      );
+      expect(row.browser).toEqual([
+        [top, 20],
+        [0, 80],
+      ]);
+      expect(row.root.counterAlign).toBe(align);
+      expect(outcomesOf(row.coverage, spelling, "align-self")).toEqual(["unmapped"]);
+    }
+  );
+
+  // In a row that wraps in reverse, its cross start is the line's bottom (CSS Flexbox 1 §5.2), so
+  // `flex-start` sets the part there and `start` at the top. No one alignment draws both, so the row
+  // keeps its own `center` and each part's alignment stays unmapped.
+  it("keeps the row's alignment where `flex-start` and `start` part in a row that wraps in reverse", async () => {
+    const row = await layOut(
+      "flex flex-wrap-reverse w-[100px] h-[80px] gap-[8px] items-center",
+      [
+        { slot: "a", classes: "size-[20px] self-start" },
+        { slot: "b", classes: "size-[20px] place-self-start" },
+      ],
+      { oneFlexLine: true },
+      ["a", "b"]
+    );
+    expect(row.browser).toEqual([
+      [60, 20],
+      [0, 20],
+    ]);
+    expect(row.root.counterAlign).toBe("CENTER");
+    expect([
+      ...outcomesOf(row.coverage, "self-start", "align-self"),
+      ...outcomesOf(row.coverage, "place-self-start", "place-self"),
+    ]).toEqual(["unmapped", "unmapped"]);
+  });
+
+  // The part sets itself at the top of the 100px line, and the icon keeps the row's `center`, 40px
+  // down, so no one Figma alignment draws both. The row keeps its own, and the part's stays unmapped.
+  // In the 40px row, in the 40px row whose 4px padding above and below leaves a 32px line, and in a
+  // row that hugs its height, the icon fills the line, so `center` and the part's start both set it at
+  // the line's top, and the row takes the start, which MIN draws. Beside the part whose 80px least
+  // height, or whose 15px padding above and below its 20px height, sets the hugging row's line, the
+  // 40px icon centers below the line's top, so the row keeps its own.
+  it.each([
+    [
+      "self-start",
+      "align-self",
+      "h-[100px]",
+      "size-[20px]",
+      "size-[20px]",
+      [0, 20],
+      [40, 20],
+      "CENTER",
+      "unmapped",
+    ],
+    [
+      "place-self-start",
+      "place-self",
+      "h-[100px]",
+      "size-[20px]",
+      "size-[20px]",
+      [0, 20],
+      [40, 20],
+      "CENTER",
+      "unmapped",
+    ],
+    [
+      "self-start",
+      "align-self",
+      "h-[40px]",
+      "size-[20px]",
+      "size-[40px]",
+      [0, 20],
+      [0, 40],
+      "MIN",
+      "literal",
+    ],
+    [
+      "place-self-start",
+      "place-self",
+      "h-[40px]",
+      "size-[20px]",
+      "size-[40px]",
+      [0, 20],
+      [0, 40],
+      "MIN",
+      "literal",
+    ],
+    ["self-start", "align-self", "h-auto", "size-[20px]", "size-[40px]", [0, 20], [0, 40], "MIN", "literal"],
+    [
+      "self-start",
+      "align-self",
+      "box-border h-[40px] py-[4px]",
+      "size-[20px]",
+      "size-[32px]",
+      [4, 20],
+      [4, 32],
+      "MIN",
+      "literal",
+    ],
+    [
+      "self-start",
+      "align-self",
+      "h-auto",
+      "size-[20px] min-h-[80px]",
+      "size-[40px]",
+      [0, 80],
+      [20, 40],
+      "CENTER",
+      "unmapped",
+    ],
+    [
+      "self-start",
+      "align-self",
+      "h-auto",
+      "size-[20px] py-[15px]",
+      "size-[40px]",
+      [0, 50],
+      [5, 40],
+      "CENTER",
+      "unmapped",
+    ],
+  ] as const)(
+    "takes the alignment where a part sets %s (%s) beside an icon in a %s row",
+    async (spelling, property, height, part, icon, partAt, iconAt, align, outcome) => {
+      const row = await layOut(
+        `flex w-[100px] ${height} gap-[8px] place-items-center`,
+        one(`${part} ${spelling}`),
+        {},
+        ["a", ICON.key],
+        `${icon} text-[#000000]`
+      );
+      expect(row.browser).toEqual([partAt, iconAt]);
+      expect(row.root.counterAlign).toBe(align);
+      expect(outcomesOf(row.coverage, spelling, property)).toEqual([outcome]);
+    }
+  );
+
+  // In the 100px row the icon centers itself 40px down and the 80px part sits at the line's start,
+  // which no one Figma alignment draws. The row keeps its centered default, and the icon's alignment
+  // stays unmapped.
+  it.each([
+    ["self-center", "align-self"],
+    ["place-self-center", "place-self"],
+  ])("leaves an icon's %s unmapped beside a part that sets none", async (spelling, property) => {
+    const row = await layOut(
+      "flex w-[100px] h-[100px] gap-[8px]",
+      [{ slot: "b", classes: "w-[20px] h-[80px]" }],
+      {},
+      [ICON.key, "b"],
+      `size-[20px] ${spelling} text-[#000000]`
+    );
+    expect(row.browser).toEqual([
+      [40, 20],
+      [0, 80],
+    ]);
+    expect(row.root.counterAlign).toBe("CENTER");
+    expect(outcomesOf(row.coverage, spelling, property)).toEqual(["unmapped"]);
   });
 });

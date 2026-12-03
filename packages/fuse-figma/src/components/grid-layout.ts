@@ -64,7 +64,7 @@ import type {
 } from "./kit-spec";
 import type { CoverageNote, LayerStyle } from "./layer-style";
 import type { WidthCap } from "./width-cap";
-import { readLonghand, winningLonghand } from "./winning-longhand";
+import { longhandValue, readLonghand, readWinning, winningLonghand } from "./winning-longhand";
 
 /** How an item sits in its cell on one axis: filling it, or at its start at its own length. */
 export type CellFit = "fill" | "start";
@@ -222,8 +222,9 @@ function fit(
   items: string,
   length: string
 ): CellFit | undefined {
-  const own = normalizeCss(item.resolved(self) ?? "auto");
-  const align = own === "auto" ? normalizeCss(grid.resolved(items) ?? "normal") : own;
+  // Each alignment reads in either spelling, the longhand or the `place-*` shorthand that sets it.
+  const own = longhandValue(item, self) ?? "auto";
+  const align = own === "auto" ? (longhandValue(grid, items) ?? "normal") : own;
   if (["start", "flex-start", "self-start"].includes(align)) {
     return "start";
   }
@@ -456,7 +457,7 @@ export function readGrid(
     grid.read(property, (value) => value, literal(AUTO_PLACED), feed);
   }
   for (const property of ["justify-items", "align-items"]) {
-    grid.read(property, (value) => value, literal(CELL_FIT), feed);
+    readWinning(grid, property, (value) => value, literal(CELL_FIT), feed);
   }
   // `flex-wrap` sets how a flex container breaks its lines, and sets nothing on a grid (CSS Flexbox 1
   // §5.2), as Item's `flex-wrap` does on Selection item's shell.
@@ -471,7 +472,7 @@ export function readGrid(
   );
   for (const item of items) {
     for (const property of ["justify-self", "align-self"]) {
-      item.read(property, (value) => value, literal(CELL_FIT), item.feed("sizing"));
+      readWinning(item, property, (value) => value, literal(CELL_FIT), item.feed("sizing"));
     }
   }
   // Each axis takes its gap from the declaration that wins its longhand, `gap` or its own.

@@ -1128,7 +1128,7 @@ describe("a row's unset align-items", () => {
 // Figma row that does not wrap. Without the fact the row may break a line, and with `align-content:
 // center` the 20px line sits in the middle of the 36px row, where the stretched item would be 20px
 // tall, so the wrap and the stretch stay unmapped. A row that hugs its height is as tall as its one
-// line, which the rule does not read.
+// line, 20px, the square's height, to which the item stretches, as a fill beside the square draws.
 describe("a wrapping row the capture measured on one line", () => {
   const build = (row: string, measured: MeasuredFacts) =>
     buildCaptured(
@@ -1162,12 +1162,27 @@ describe("a wrapping row the capture measured on one line", () => {
   it.each([
     ["without the measurement", "flex flex-wrap w-[200px] h-[36px]", {}],
     ["that centres its lines", "flex flex-wrap content-center w-[200px] h-[36px]", { oneFlexLine: true }],
-    ["that hugs its height", "flex flex-wrap w-[200px]", { oneFlexLine: true }],
   ] as const)("leaves the wrap and the stretch unmapped in a row %s", async (_case, row, measured) => {
     const { coverage } = await build(row, measured);
     expect(coverage.filter((note) => note.outcome === "unmapped").map(({ property }) => property)).toEqual(
       expect.arrayContaining(["flex-wrap", "align-self"])
     );
+  });
+
+  it("stretches the item to the one line of a row that hugs its height", async () => {
+    const { variant, coverage } = await build("flex flex-wrap w-[200px]", { oneFlexLine: true });
+    expect(
+      variant?.root.children.map((child) => [
+        child.key,
+        child.kind === "frame" ? child.sizing.vertical : child.kind,
+      ])
+    ).toEqual([
+      ["a", FILL],
+      ["b", fixed(literal(20))],
+    ]);
+    expect(notesOf(coverage, "self-stretch").map(([property, outcome]) => [property, outcome])).toEqual([
+      ["align-self", "literal"],
+    ]);
   });
 });
 

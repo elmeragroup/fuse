@@ -12,10 +12,11 @@ import { afterAll, beforeAll } from "vitest";
 import type { MeasuredFacts } from "../src/capture/capture-format.ts";
 import type { IconManifest, InstanceManifest, PartManifest, SetManifest } from "../src/capture/manifest.ts";
 import type { CoverageRow } from "../src/components/coverage.ts";
+import { makeVariableIndex, pinnedIndex } from "../src/components/css-values.ts";
 import { checkKitSpec } from "../src/components/kit-check.ts";
 import type { BoxSpec, ChildLayerSpec, ComponentSetSpec } from "../src/components/kit-spec.ts";
 import { buildCaptured, chip, ICON, instanceOf, kitAround, part, rest } from "./capture-fixtures.ts";
-import type { FixtureElement, Written } from "./capture-fixtures.ts";
+import type { FixtureElement, FixtureOptions, Written } from "./capture-fixtures.ts";
 import { compileUtilityRules } from "./utility-rules.ts";
 
 /**
@@ -63,10 +64,27 @@ function iconsOf({ slot, icons = [] }: RowElement): readonly IconManifest[] {
   }));
 }
 
+/**
+ * A length a row binds to a synced variable of the Density collection, `var(--<name>)`, and its value
+ * in pixels in each of the collection's two modes.
+ */
+export type DensityLength = {
+  readonly name: string;
+  readonly values: readonly [number, number];
+};
+
+/** The top of each layer below a row's top, and its height, in Chromium. */
+type Tops = readonly (readonly [number, number] | undefined)[];
+
 /** A row as the build draws it and as Chromium lays it out. */
 export type LaidOutRow = {
   /** The top of each layer the keys name below the row's top, and its height, in Chromium. */
-  readonly browser: readonly (readonly [number, number] | undefined)[];
+  readonly browser: Tops;
+  /**
+   * {@link browser} in each mode of the row's Density length, the variable set to its value there,
+   * or in one mode where the row binds none.
+   */
+  readonly browserInModes: readonly Tops[];
   /** The left and top of each layer the keys name in the row, and its width and height, in Chromium. */
   readonly boxes: readonly (readonly [number, number, number, number] | undefined)[];
   /** The key of the element Chromium hits at a point of the row, the one it paints on top there. */
@@ -87,13 +105,15 @@ export type LaidOutRow = {
  * @param measured - What the capture measured of the row.
  * @param keys - The layers whose top and height Chromium gives back.
  * @param icon - The classes of the row's icon, after its parts, or undefined for none.
+ * @param density - The length the row's classes bind as `var(--<name>)`, or undefined for none.
  */
 export type LayOutRow = (
   row: string,
   parts: readonly RowElement[],
   measured: MeasuredFacts,
   keys: readonly string[],
-  icon?: string
+  icon?: string,
+  density?: DensityLength
 ) => Promise<LaidOutRow>;
 
 /**
@@ -112,11 +132,11 @@ export function rowLayout(): LayOutRow {
   afterAll(async () => {
     await browser?.close();
   });
-  return (row, parts, measured, keys, icon) => {
+  return (row, parts, measured, keys, icon, density) => {
     if (page === undefined) {
       throw new Error("the suite's page is not open");
     }
-    return layOut(page, row, parts, measured, keys, icon);
+    return layOut(page, row, parts, measured, keys, icon, density);
   };
 }
 
@@ -185,7 +205,8 @@ async function layOut(
   parts: readonly RowElement[],
   measured: MeasuredFacts,
   keys: readonly string[],
-  icon: string | undefined
+  icon: string | undefined,
+  density: DensityLength | undefined
 ): Promise<LaidOutRow> {
   const { componentSet, variant, coverage } = await buildCaptured(
     chip({ parts: partsOf(parts), iconsFor: () => (icon === undefined ? [] : [ICON]) }),
@@ -199,6 +220,7 @@ async function layOut(
       inner: parts
         .filter((element) => element.instance === true)
         .map((element) => ({ manifest: setOf(element), cells: rest(fixtureOf(element)) })),
+      ...densityModes(density),
     }
   );
   if (variant === undefined) {
@@ -230,22 +252,32 @@ async function layOut(
     return `<div data-key="${slot}" style="${style(classes)}${fromParent}">${held.join("")}</div>`;
   };
   const svg = icon === undefined ? "" : `<svg data-key="${ICON.key}" style="${style(icon)}"></svg>`;
-  await page.setContent(
-    `<body style="margin:0"><div id="row" style="${style(row)}">${parts.map(markup).join("")}${svg}</div></body>`
-  );
-  const laidOut = await page.evaluate((wanted) => {
-    const box = document.querySelector("#row");
-    if (box === null) {
-      throw new Error("the page holds no row");
-    }
-    const { top, left } = box.getBoundingClientRect();
-    return wanted.map((key) => {
-      const layer = box.querySelector(`[data-key="${key}"]`)?.getBoundingClientRect();
-      return layer === undefined
-        ? undefined
-        : ([layer.left - left, layer.top - top, layer.width, layer.height] as const);
-    });
-  }, keys);
+  const laidOutIn = async (setting: string): Promise<LaidOutBoxes> => {
+    await page.setContent(
+      `<body style="margin:0"><div id="row" style="${style(row)}${setting}">${parts.map(markup).join("")}${svg}</div></body>`
+    );
+    return page.evaluate((wanted) => {
+      const box = document.querySelector("#row");
+      if (box === null) {
+        throw new Error("the page holds no row");
+      }
+      const { top, left } = box.getBoundingClientRect();
+      return wanted.map((key) => {
+        const layer = box.querySelector(`[data-key="${key}"]`)?.getBoundingClientRect();
+        return layer === undefined
+          ? undefined
+          : ([layer.left - left, layer.top - top, layer.width, layer.height] as const);
+      });
+    }, keys);
+  };
+  const settings =
+    density === undefined ? [""] : density.values.map((value) => `;--${density.name}:${String(value)}px`);
+  // The page lays the modes out last to first, so it ends in the first, where `keyAt` hits.
+  const inModes: LaidOutBoxes[] = [];
+  for (const setting of settings.toReversed()) {
+    inModes.unshift(await laidOutIn(setting));
+  }
+  const [laidOut = []] = inModes;
   const keyAt = (x: number, y: number) =>
     page.evaluate(
       ([across, down]) => {
@@ -256,13 +288,47 @@ async function layOut(
       [x, y] as const
     );
   return {
-    browser: laidOut.map((layer) => (layer === undefined ? undefined : ([layer[1], layer[3]] as const))),
+    browser: topsOf(laidOut),
+    browserInModes: inModes.map(topsOf),
     boxes: laidOut,
     keyAt,
     root: variant.root,
     coverage,
     componentSet,
   };
+}
+
+/** The left and top of each layer in a row, and its width and height, in Chromium. */
+type LaidOutBoxes = readonly (readonly [number, number, number, number] | undefined)[];
+
+/** The top and height of each laid-out layer. */
+function topsOf(boxes: LaidOutBoxes): Tops {
+  return boxes.map((layer) => (layer === undefined ? undefined : ([layer[1], layer[3]] as const)));
+}
+
+/** The synced Density variable and its two modes that a row's length binds, or none. */
+function densityModes(density: DensityLength | undefined): Pick<FixtureOptions, "variables" | "modes"> {
+  if (density === undefined) {
+    return {};
+  }
+  const ref = { collection: "Density", name: density.name };
+  const variables = makeVariableIndex([
+    {
+      ref,
+      webSyntax: `var(--${density.name})`,
+      minimum: Math.min(...density.values),
+      maximum: Math.max(...density.values),
+    },
+  ]);
+  const modes = (["Regular", "Compact"] as const).map((mode, index) => ({
+    name: `Density / ${mode}`,
+    collection: "Density",
+    variables: pinnedIndex(variables, (at) => {
+      const value = at.name === density.name ? density.values[index] : undefined;
+      return value === undefined ? undefined : { minimum: value, maximum: value };
+    }),
+  }));
+  return { variables, modes };
 }
 
 /**
@@ -304,6 +370,33 @@ export function layerOf(box: BoxSpec, key: string): ChildLayerSpec | undefined {
 export function downOf(root: BoxSpec, key: string): string | undefined {
   const layer = layerOf(root, key);
   return layer?.kind === "frame" ? layer.sizing.vertical.kind : undefined;
+}
+
+/**
+ * One part, `a`, of the given classes.
+ *
+ * @returns The part.
+ */
+export function one(a: string): readonly RowElement[] {
+  return [{ slot: "a", classes: a }];
+}
+
+/**
+ * The outcomes of the rows the coverage gives the declaration a class writes.
+ *
+ * @param coverage - The built set's coverage.
+ * @param className - The class.
+ * @param property - The declaration's property, a longhand or a shorthand.
+ * @returns The outcomes, one per row.
+ */
+export function outcomesOf(
+  coverage: readonly CoverageRow[],
+  className: string,
+  property: string
+): readonly string[] {
+  return coverage
+    .filter((row) => row.className === className && row.property === property)
+    .map(({ outcome }) => outcome);
 }
 
 /**

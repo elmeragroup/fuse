@@ -6,10 +6,11 @@
 import { readAutoMargins } from "./auto-margins";
 import type { FlexDirection } from "./auto-margins";
 import type { ChildSpacing } from "./box-cascade";
+import { usedLength } from "./box-limits";
 import { listNames } from "./coverage";
-import { crossAlignment } from "./cross-alignment";
+import { movedAcross, selfAlignment, stretchesItems } from "./cross-alignment";
 import { describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
-import type { VariableIndex } from "./css-values";
+import type { ModeView, VariableIndex } from "./css-values";
 import { gapReach, makesColumns } from "./gap-reach";
 import { planGrid } from "./grid-layout";
 import type { GridMeasure } from "./grid-layout";
@@ -29,13 +30,32 @@ import type { Layout } from "./placement";
 import { BLOCK_LEVEL } from "./root-room";
 import { readSubgridFlow } from "./subgrid-row";
 import { readTableFlow } from "./table-layout";
-import { readLonghand, winningLonghand } from "./winning-longhand";
+import { longhandValue, markWinning, readLonghand, readWinning, winningLonghand } from "./winning-longhand";
 
-/** Where `align-items` places a box's children across its direction, by the value Tailwind compiles. */
+/**
+ * Where `align-items` places a box's children across its direction, by the value Tailwind compiles:
+ * `start` and `end` place them as `flex-start` and `flex-end` do on a left-to-right page, as
+ * `place-items-start` and `place-items-end` compile to them.
+ */
 const ALIGNMENTS = new Map<string, { readonly align: CounterAlignSpec; readonly where: string }>([
   ["flex-start", { align: "MIN", where: "at the start of" }],
+  ["start", { align: "MIN", where: "at the start of" }],
   ["center", { align: "CENTER", where: "centered on" }],
   ["flex-end", { align: "MAX", where: "at the end of" }],
+  ["end", { align: "MAX", where: "at the end of" }],
+]);
+
+/**
+ * Where `align-items` places the children of a column that does not hug its width across it: as
+ * {@link ALIGNMENTS} places them, and at `stretch` or `normal` across the column, as its unset
+ * `align-items` does, which `roomInside` in `box-room.ts` draws as a fill for each part of `auto`
+ * width that defers to it (CSS Box Alignment 3 §6.1).
+ */
+const COLUMN_ALIGNMENTS = new Map<string, { readonly align: CounterAlignSpec; readonly where: string }>([
+  ...ALIGNMENTS,
+  ...["stretch", "normal"].map(
+    (value) => [value, { align: "MIN" as const, where: "stretched across, from the start of" }] as const
+  ),
 ]);
 
 /**
@@ -83,9 +103,10 @@ const SPACE_BETWEEN_DETAILS = {
  * @param unspaced - Why the box spaces nothing out, or undefined where it spaces its layers out.
  */
 export function readSpaceBetween(reader: LayerStyle, unspaced: UnspacedReason | undefined): void {
-  reader.read(
+  readWinning(
+    reader,
     "justify-content",
-    (value) => (normalizeCss(value) === "space-between" ? value : undefined),
+    (value) => (value === "space-between" ? value : undefined),
     () => ({ outcome: "literal", detail: SPACE_BETWEEN_DETAILS[unspaced ?? "spaced"] }),
     reader.feed("primaryAlign")
   );
@@ -93,18 +114,19 @@ export function readSpaceBetween(reader: LayerStyle, unspaced: UnspacedReason | 
 
 /**
  * Read an alignment along one axis, `justify-content` along the box's direction or `align-items`
- * across it, filling the fields `feed` names.
+ * across it, whichever declaration spells it, filling the fields `feed` names.
  */
 function readAlign<Align extends PrimaryAlignSpec>(
   reader: LayerStyle,
-  property: string,
+  longhand: string,
   axis: string,
   alignments: ReadonlyMap<string, { readonly align: Align; readonly where: string }>,
   feed: Feed
 ): Align | undefined {
-  return reader.read(
-    property,
-    (value) => alignments.get(normalizeCss(value)),
+  return readWinning(
+    reader,
+    longhand,
+    (value) => alignments.get(value),
     ({ where }) => ({ outcome: "literal", detail: `${where} the ${axis} axis` }),
     feed
   )?.align;
@@ -227,25 +249,38 @@ export function readFlow(
   }
   const flex = display === "flex" || display === "inline-flex";
   const direction = flex
-    ? (reader.read(
+    ? (readWinning(
+        reader,
         "flex-direction",
-        (value) => DIRECTIONS.get(normalizeCss(value)),
+        (value) => DIRECTIONS.get(value),
         ({ detail }) => ({ outcome: "literal", detail }),
         reader.feed("direction")
       )?.direction ?? "HORIZONTAL")
     : "HORIZONTAL";
   const unset = direction === "VERTICAL" ? "MIN" : "CENTER";
-  const self = flex && direction === "HORIZONTAL" ? readSelfAlignment(reader, flow) : undefined;
+  const self = flex && direction === "HORIZONTAL" ? readSelfAlignment(reader, flow, box) : undefined;
   const column = direction === "VERTICAL";
   const atStart = flex && !column && startsAcross(reader, flow);
-  // A set `align-items` stops a column stretching its layers, as `roomInside` reads it.
+  // A row that starts its layers across sets no `align-items` but one that stretches them, which the
+  // box mapping reads once its layers map. A set `align-items` stops a column stretching its layers,
+  // as `roomInside` reads it.
+  // A column that hugs its width stretches each layer of `auto` width to its widest, which no fill
+  // draws, so its stretch stays unread there, as `unstretched` in `box-room.ts` notes it, unless every
+  // layer sets its own width or its own alignment, as the vertical Button group's members do.
+  const stretchable =
+    column &&
+    (box.sizing.horizontal.kind !== "hug" ||
+      (flow.others.length === 0 &&
+        flow.parts.every(({ style }) => selfAlignment(style) !== "defers" || style.has("width"))));
   const counterAlign =
     self?.align ??
-    readAlign(reader, "align-items", "counter", ALIGNMENTS, [
-      ...reader.feed("counterAlign"),
-      ...(column ? box.inside : []),
-    ]) ??
-    (atStart ? "MIN" : unset);
+    (atStart
+      ? "MIN"
+      : (readAlign(reader, "align-items", "counter", stretchable ? COLUMN_ALIGNMENTS : ALIGNMENTS, [
+          ...reader.feed("counterAlign"),
+          ...(column ? box.inside : []),
+        ]) ?? unset));
+  const stretchUnread = atStart && self === undefined && longhandValue(reader, "align-items") !== undefined;
   const hugged =
     flex &&
     (column ? box.sizing.vertical : box.sizing.horizontal).kind === "hug" &&
@@ -281,7 +316,7 @@ export function readFlow(
     flex &&
     !hugged &&
     autoMargins === undefined &&
-    normalizeCss(reader.resolved("justify-content") ?? "") === "space-between";
+    longhandValue(reader, "justify-content") === "space-between";
   // A label that fills before the margin leaves no free space, so the row packs at its start, and so
   // does a row whose layers on one side of a margin fill the rest of it in a frame of their own.
   const restAt = autoMargins?.kind === "rest" ? autoMargins.restAt : undefined;
@@ -305,7 +340,7 @@ export function readFlow(
         ? "MIN"
         : autoMargins !== undefined
           ? "SPACE_BETWEEN"
-          : reader.has("justify-content")
+          : longhandValue(reader, "justify-content") !== undefined
             ? primaryAlign
             : "unset",
   };
@@ -319,13 +354,30 @@ export function readFlow(
       []
     );
   }
+  // An `align-self: auto` defers to the box's `align-items` (CSS Box Alignment 3 §6.1), as an unset
+  // one does, so the box's alignment draws the item.
+  for (const style of flex ? [...flow.parts.map((part) => part.style), ...flow.icons] : []) {
+    if (longhandValue(style, "align-self") === "auto") {
+      readWinning(
+        style,
+        "align-self",
+        (value) => value,
+        () => ({
+          outcome: "dropped",
+          detail: "`auto` defers to the box's `align-items`, as an unset `align-self` does",
+        }),
+        []
+      );
+    }
+  }
+  const settled = stretchUnread ? { ...layout, stretchUnread: true as const } : layout;
   if (autoMargins?.kind === "label-fills") {
-    return { layout: { ...layout, labelFills: true }, self };
+    return { layout: { ...settled, labelFills: true }, self };
   }
   if (restAt !== undefined) {
-    return { layout: { ...layout, restAt }, self };
+    return { layout: { ...settled, restAt }, self };
   }
-  return { layout: spaceBetweenUnread ? { ...layout, spaceBetweenUnread: true } : layout, self };
+  return { layout: spaceBetweenUnread ? { ...settled, spaceBetweenUnread: true } : settled, self };
 }
 
 /**
@@ -693,8 +745,8 @@ type SelfAlignment = {
  */
 function stretchesAlike(style: LayerStyle, own: CounterAlignSpec): boolean {
   const display = normalizeCss(style.raw("display") ?? "");
-  const direction = normalizeCss(style.resolved("flex-direction") ?? "row");
-  const placed = ALIGNMENTS.get(normalizeCss(style.resolved("align-items") ?? ""))?.align;
+  const direction = longhandValue(style, "flex-direction") ?? "row";
+  const placed = ALIGNMENTS.get(longhandValue(style, "align-items") ?? "")?.align;
   const unset = (properties: readonly string[]) => properties.every((property) => !style.has(property));
   return (
     (display === "flex" || display === "inline-flex") &&
@@ -721,23 +773,58 @@ function stretchesAlike(style: LayerStyle, own: CounterAlignSpec): boolean {
  * layout aligns all its layers one way, so the row takes the alignment its parts ask for, where they
  * all ask for one, and each part's `align-self` reads as literal. What becomes of the row's own
  * `align-items` waits for the parts to map, as {@link settleFlow} says. Two alignments, one Figma has
- * no form for, or a row that leaves a layer to an unset `align-items` leave `align-self` unread, so
- * unmapped.
+ * no form for, a row that leaves a layer to an unset `align-items`, or an icon that sits elsewhere
+ * leave `align-self` unread, so unmapped. An icon as tall as the line sits at its top under any
+ * alignment, so it never sits elsewhere. A part whose `auto` margin across places it counts for
+ * neither the setters nor the loose layers, and its `align-self` stays unread. Where the row's own
+ * alignment draws such a part where its margins place it, the parts' alignment may not move it, and
+ * leaves `align-self` unread too.
  *
  * @returns The alignment, or undefined where no part sets one, where it is the row's own, or where the
  *   row cannot draw it, which leaves the row's own `align-items` to decide.
  */
-function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): SelfAlignment | undefined {
-  const selfOf = (style: LayerStyle) => normalizeCss(style.resolved("align-self") ?? "auto");
-  // A stretch sizes the part across the row, which `selfStretchedRoom` in `box-room.ts` reads.
-  const setters = parts.filter((part) => !["auto", "stretch"].includes(selfOf(part.style)));
-  const values = new Set(setters.map((part) => selfOf(part.style)));
-  const [value] = values;
-  const self = values.size === 1 && value !== undefined ? ALIGNMENTS.get(value) : undefined;
-  const looseParts = parts.filter((part) => !setters.includes(part));
+function readSelfAlignment(reader: LayerStyle, flow: FlowLayers, box: RowBox): SelfAlignment | undefined {
+  const { parts, others, icons } = flow;
+  const selfOf = (style: LayerStyle) => longhandValue(style, "align-self") ?? "auto";
+  // Parts agree where their values place them alike, as `start` and `flex-start` do. A row that wraps
+  // in reverse sets `flex-start` at its line's end and `start` at its start (CSS Flexbox 1 §5.2), so
+  // there they agree only where they are the same value.
+  const reversed = longhandValue(reader, "flex-wrap") === "wrap-reverse";
+  const alignOf = (value: string) => (reversed ? value : (ALIGNMENTS.get(value)?.align ?? value));
+  // A part's `auto` margin across places it in place of its alignment (CSS Flexbox 1 §8.1), so the
+  // row's alignment draws it neither way, and its own `align-self` stays unread. A stretch sizes the
+  // part across the row, which `selfStretchedRoom` in `box-room.ts` reads.
+  const aligned = parts.filter((part) => !movedAcross(part.style, "HORIZONTAL"));
+  const setters = aligned.filter((part) => selfAlignment(part.style) === "placed");
+  const values = new Set(setters.map((part) => alignOf(selfOf(part.style))));
+  const [first] = setters;
+  const self = values.size === 1 && first !== undefined ? ALIGNMENTS.get(selfOf(first.style)) : undefined;
+  const looseParts = aligned.filter((part) => !setters.includes(part));
   const loose = [...looseParts, ...others];
-  const own = ALIGNMENTS.get(normalizeCss(reader.resolved("align-items") ?? ""));
-  if (self === undefined || (loose.length > 0 && own === undefined)) {
+  const own = ALIGNMENTS.get(longhandValue(reader, "align-items") ?? "");
+  // An icon keeps its own height, so it sits where its own alignment places it, or the row's, a
+  // stretch at the line's start. The row's one alignment draws it only where that is the parts'.
+  const iconAt = (style: LayerStyle): CounterAlignSpec | undefined => {
+    const placing = selfAlignment(style);
+    if (placing === "placed") {
+      return ALIGNMENTS.get(selfOf(style))?.align;
+    }
+    return placing === "stretches" || (own === undefined && stretchesItems(reader)) ? "MIN" : own?.align;
+  };
+  // The row's alignment draws a part its auto margins place where they place it: at the end below an
+  // `auto` top margin, at the start above an `auto` bottom one, and centered between two. The parts'
+  // alignment may not move such a part from where the row's own draws it, its `align-items`, or the
+  // center a row draws where that is a stretch or unset, since a part sets its own alignment here.
+  const moved = parts
+    .filter((part) => movedAcross(part.style, "HORIZONTAL"))
+    .map((part) => marginPlace(part.style));
+  const fallback = own?.align ?? "CENTER";
+  if (
+    self === undefined ||
+    (loose.length > 0 && own === undefined) ||
+    icons.some((style) => iconAt(style) !== self.align && !fillsLine(reader, box, flow, style)) ||
+    moved.some((place) => place === fallback && place !== self.align)
+  ) {
     return undefined;
   }
   for (const part of setters) {
@@ -759,6 +846,18 @@ function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): S
       reader
     );
   }
+  for (const style of icons.filter((icon) => selfAlignment(icon) === "placed")) {
+    readWinning(
+      style,
+      "align-self",
+      (read) => read,
+      () => ({
+        outcome: "literal",
+        detail: `${self.where} the counter axis, where the row places its layers`,
+      }),
+      reader.feed("counterAlign")
+    );
+  }
   if (own?.align === self.align) {
     return undefined;
   }
@@ -776,8 +875,102 @@ function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): S
   };
 }
 
-/** The longhands `flex-flow` sets, which the row's start reads only as longhands. */
-const FLOW_LONGHANDS = ["flex-direction", "flex-wrap"] as const;
+/** A row's sizing and limits, which set its line's height. */
+type RowBox = { readonly sizing: SizingSpec; readonly limits: LimitsSpec };
+
+/**
+ * Whether a layer is as tall as a row's line, so every alignment sets it at the line's top. The row
+ * lays its layers out on one line, and the layer sets no margin down and a used height in pixels, its
+ * `height` within its `min-height` and `max-height` with its padding and border down, which is the
+ * line's: in a row of a fixed height, the row's content height, its height less its padding and border
+ * down (CSS Flexbox 1 §9.4 step 15), and in a row that hugs its height and sets no height but `auto`
+ * and no limit of its own, where every other layer in its flow sets a used height and margins down in
+ * pixels no taller than the layer, so the layer is the tallest (§9.4 step 8). The row's own label sets
+ * an unknown height.
+ */
+function fillsLine(
+  reader: LayerStyle,
+  { sizing, limits }: RowBox,
+  { parts, others, icons }: FlowLayers,
+  style: LayerStyle
+): boolean {
+  const valueOf = (layer: LayerStyle, property: string, initial: string) =>
+    normalizeCss(layer.resolved(layer.winnerOf(property) ?? property) ?? initial);
+  const pixels = (layer: LayerStyle, property: string, initial: string) =>
+    evaluateLength(valueOf(layer, property, initial));
+  // A limit left at its initial value sets no bound; one that is no length in pixels leaves the used
+  // height unknown. A row's cross axis has no automatic least size (CSS Flexbox 1 §4.5).
+  const limit = (layer: LayerStyle, property: string, initial: string, none: number) =>
+    valueOf(layer, property, initial) === initial ? none : pixels(layer, property, initial);
+  const insetsDown = (layer: LayerStyle) => {
+    const insets = INSETS_DOWN.map((property) => pixels(layer, property, "0px"));
+    return insets.every((inset) => inset !== undefined)
+      ? insets.reduce((total, inset) => total + inset, 0)
+      : undefined;
+  };
+  // The border-box height: the `height` within its limits, which the padding and border floor under
+  // `border-box` and add to under `content-box` (CSS Sizing 3 §5.2).
+  const used = (layer: LayerStyle) => {
+    const height = pixels(layer, "height", "auto");
+    const least = limit(layer, "min-height", "auto", 0);
+    const most = limit(layer, "max-height", "none", Number.POSITIVE_INFINITY);
+    const insets = insetsDown(layer);
+    if (height === undefined || least === undefined || most === undefined || insets === undefined) {
+      return undefined;
+    }
+    const length = usedLength(height, least, most);
+    return valueOf(layer, "box-sizing", "content-box") === "border-box"
+      ? Math.max(length, insets)
+      : length + insets;
+  };
+  const outer = (layer: LayerStyle) => {
+    const height = used(layer);
+    const margins = [pixels(layer, "margin-top", "0px"), pixels(layer, "margin-bottom", "0px")];
+    return height === undefined || margins.some((length) => length === undefined)
+      ? undefined
+      : margins.reduce<number>((total, length) => total + (length ?? 0), height);
+  };
+  const own = used(style);
+  if (
+    own === undefined ||
+    outer(style) !== own ||
+    (longhandValue(reader, "flex-wrap") ?? "nowrap") !== "nowrap"
+  ) {
+    return false;
+  }
+  const { vertical } = sizing;
+  if (vertical.kind === "fixed") {
+    const insets = insetsDown(reader);
+    return (
+      vertical.length.kind === "literal" && insets !== undefined && vertical.length.value - insets === own
+    );
+  }
+  return (
+    vertical.kind === "hug" &&
+    limits.minHeight === undefined &&
+    limits.maxHeight === undefined &&
+    valueOf(reader, "height", "auto") === "auto" &&
+    ["min-height", "max-height"].every(
+      (property) => !reader.has(property) && reader.winnerOf(property) === undefined
+    ) &&
+    // The row's other layers are its icons and its label, which holds no height in pixels.
+    others.length === icons.length &&
+    [...parts.map((part) => part.style), ...icons].every(
+      (layer) => layer === style || (outer(layer) ?? Number.POSITIVE_INFINITY) <= own
+    )
+  );
+}
+
+/** The padding and border of a box down a row. */
+const INSETS_DOWN = ["padding-top", "padding-bottom", "border-top-width", "border-bottom-width"] as const;
+
+/** Where a row's `auto` margins across set a layer down its line (CSS Flexbox 1 §8.1). */
+function marginPlace(style: LayerStyle): CounterAlignSpec {
+  const auto = (margin: string) => normalizeCss(style.resolved(margin) ?? "") === "auto";
+  const top = auto("margin-top");
+  const bottom = auto("margin-bottom");
+  return top && bottom ? "CENTER" : top ? "MAX" : "MIN";
+}
 
 /** The `align-content` values that leave a wrapping row's first line at its content box's start. */
 const LINE_AT_START: ReadonlySet<string> = new Set([
@@ -789,57 +982,37 @@ const LINE_AT_START: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a flex row puts its layers at the start across, where it sets no `align-items` in either
- * spelling and runs left to right, as `flex-direction: row` does. Its `normal` then leaves a layer of definite height at its line's start and stretches a
- * layer of `auto` height from there (CSS Flexbox 1 §9.4 step 11). The line starts at the content
- * box's start in a `nowrap` row, whose one line spans the content box (§9.4 step 15), and in a `wrap`
- * row whose `align-content`, in either spelling, packs or stretches its lines from the start or puts
- * its first line there with `space-between` (CSS Box Alignment 3 §5.1). Every other row keeps the
- * centered default, as it drew before: a row that sets its direction or wrap through `flex-flow`, a
- * reversed row or column, which `readFlow` takes for a row,
- * one that holds no layer in its flow, one where a part or an
- * icon sets `align-self` in either spelling, and one where a part or an icon sets an `auto` margin
- * across, which takes the room the line leaves (CSS Flexbox 1 §8.1). The label is the box's own text,
- * an anonymous flex item, which sets neither.
+ * Whether a flex row puts its layers at the start across, where its `align-items` is unset or
+ * stretches, at `normal` or `stretch` in either spelling, and it runs left to right, as
+ * `flex-direction: row` does, in either spelling. A layer of definite height then sits at its line's
+ * start, and a layer of `auto` height stretches from there (CSS Flexbox 1 §9.4 step 11). The line
+ * starts at the content box's start in a `nowrap` row, whose one line spans the content box (§9.4
+ * step 15), and in a `wrap` row whose `align-content`, in either spelling, packs or stretches its
+ * lines from the start or puts its first line there with `space-between` (CSS Box Alignment 3 §5.1).
+ * Every other row keeps the centered default, as it drew before: a reversed row or column, which
+ * `readFlow` takes for a row, one that holds no layer in its flow, one where a part or an icon sets
+ * an `align-self` that neither defers to the row nor stretches as the row does, in either spelling,
+ * and one where a part or an icon sets an `auto` margin across, which takes the room the line leaves
+ * (CSS Flexbox 1 §8.1). The label is the box's own text, an anonymous flex item, which sets neither.
  *
  * @param reader - The row's style.
  * @param flow - The row's layers in flow.
  * @returns Whether the row's layers start at its content box's start across.
  */
 function startsAcross(reader: LayerStyle, { parts, others, icons }: FlowLayers): boolean {
-  if (flowsThroughShorthand(reader)) {
-    return false;
-  }
-  const direction = normalizeCss(reader.resolved("flex-direction") ?? "row");
-  const wrap = normalizeCss(reader.resolved("flex-wrap") ?? "nowrap");
+  const direction = longhandValue(reader, "flex-direction") ?? "row";
+  const wrap = longhandValue(reader, "flex-wrap") ?? "nowrap";
   const line =
     wrap === "nowrap" ||
-    (wrap === "wrap" && LINE_AT_START.has(crossAlignment(reader, "align-content") ?? "normal"));
+    (wrap === "wrap" && LINE_AT_START.has(longhandValue(reader, "align-content") ?? "normal"));
   const items = [...parts.map(({ style }) => style), ...icons];
   return (
     direction === "row" &&
     parts.length + others.length > 0 &&
-    crossAlignment(reader, "align-items") === undefined &&
+    stretchesItems(reader) &&
     line &&
-    !items.some(
-      (style) =>
-        crossAlignment(style, "align-self") !== undefined ||
-        ["margin-top", "margin-bottom"].some(
-          (margin) => normalizeCss(style.resolved(margin) ?? "") === "auto"
-        )
-    )
+    !items.some((style) => selfAlignment(style) === "placed" || movedAcross(style, "HORIZONTAL"))
   );
-}
-
-/**
- * Whether a flex box sets its direction or its wrap through `flex-flow` (CSS Flexbox 1 §5.3), which
- * the build reads only as longhands, so it cannot tell how the box lays its layers out across.
- *
- * @param reader - The box's style.
- * @returns True for such a box.
- */
-export function flowsThroughShorthand(reader: LayerStyle): boolean {
-  return FLOW_LONGHANDS.some((longhand) => (reader.winnerOf(longhand) ?? longhand) !== longhand);
 }
 
 /**
@@ -900,7 +1073,8 @@ const HUG_SIZE: SizeSpec = { kind: "hug" };
  * tall as the row's tallest layer and stretches each part of `auto` height to (CSS Flexbox 1 §9.4
  * steps 8, 11 and 15), as `lineTake` in `box-mapping.ts` decides for each part:
  *
- * - `keeps`: CSS keeps the layer's own height, or it fills already, by its own `align-self: stretch`.
+ * - `keeps`: CSS keeps the layer's own height, or the layer fills by its own stretch in a row whose
+ *   gate refuses its line, which checks no fill.
  * - `fills`: CSS stretches the part, and its layer draws the same filled down, once the row's line
  *   settles.
  * - `held`: CSS stretches the part, and the kit keeps its own height, which draws the same only where
@@ -950,10 +1124,14 @@ export type LineStretch =
  * The line's setter is the layer that does not fill with the greatest least height, a layer that
  * keeps its height before one CSS stretches, and one that may set the line before one that may not,
  * where two tie. Where the setter may set the line, as `setsLine` says, each `fills` layer other than
- * the setter fills where it is no taller than the setter's least height in every mode, and where it may
- * not, none does. The row then draws the line CSS draws where:
+ * the setter fills where it is no taller than the setter in every mode, and where it may not, none
+ * does. A layer is no taller than the setter where its greatest height across all modes is no
+ * greater than the setter's least, or, where those bounds cannot tell, in each mode of one
+ * collection, as a Density mode sets both heights. The row then draws the line CSS draws where:
  *
- * - every layer that fills is no taller than the line in any mode;
+ * - every layer that fills is no taller than the setter in every mode, except that a layer that fills
+ *   already, by its own stretch, and whose greatest height the spec does not hold, as Toolbar's
+ *   separator holds a Separator instance, is at its least height no taller than the line;
  * - every part CSS stretches that keeps its height is the line itself, no shorter in any mode than
  *   the tallest of the other layers that keep theirs.
  *
@@ -962,9 +1140,14 @@ export type LineStretch =
  * @param layers - The layers of the row's parts, icons and label in its flow, as mapped, and how each
  *   takes the line.
  * @param variables - The synced variables, whose values across their modes bound the layers' heights.
+ * @param modes - Each mode of the synced collections, with the variables as it resolves them.
  * @returns The layers that fill, or the layers that refuse.
  */
-export function settleLine(layers: readonly LineLayer[], variables: VariableIndex): LineStretch {
+export function settleLine(
+  layers: readonly LineLayer[],
+  variables: VariableIndex,
+  modes: readonly ModeView[]
+): LineStretch {
   const stretching = layers.filter(({ take }) => take !== "keeps");
   if (stretching.length === 0) {
     return { kind: "settled", stretched: new Set() };
@@ -973,13 +1156,12 @@ export function settleLine(layers: readonly LineLayer[], variables: VariableInde
   const bounded = layers.map((each) => {
     const { layer, drawn } = each;
     const fills = layer.kind !== "icon" && layer.sizing.vertical.kind === "fill";
+    const bounding = fills && layer.kind === "frame" ? huggingDown(layer) : (drawn ?? layer);
     return {
       ...each,
       fills,
-      bounds: heightBounds(
-        fills && layer.kind === "frame" ? huggingDown(layer) : (drawn ?? layer),
-        variables
-      ),
+      boundsIn: (measure: VariableIndex) => heightBounds(bounding, measure),
+      bounds: heightBounds(bounding, variables),
     };
   });
   const fits = (max: number | undefined, line: number) => max !== undefined && max <= line;
@@ -992,14 +1174,23 @@ export function settleLine(layers: readonly LineLayer[], variables: VariableInde
     return refused;
   }
   const line = setter.bounds.min;
+  const collections = new Set(modes.map((mode) => mode.collection));
+  const fitsLine = (each: (typeof bounded)[number]) =>
+    fits(each.bounds.max, line) ||
+    [...collections].some((collection) =>
+      modes.every(
+        ({ collection: of, variables: measure }) =>
+          of !== collection || fits(each.boundsIn(measure).max, setter.boundsIn(measure).min)
+      )
+    );
   const filled = bounded.filter(
-    (each) =>
-      each.fills ||
-      (setter.setsLine && each.take === "fills" && each !== setter && fits(each.bounds.max, line))
+    (each) => each.fills || (setter.setsLine && each.take === "fills" && each !== setter && fitsLine(each))
   );
   const kept = bounded.filter((each) => !filled.includes(each));
   const drawsLine =
-    filled.every(({ bounds }) => fits(bounds.max, line)) &&
+    filled.every((each) =>
+      each.fills && each.bounds.max === undefined ? each.bounds.min <= line : fitsLine(each)
+    ) &&
     kept.every(
       (each) =>
         each.take === "keeps" ||
@@ -1042,7 +1233,8 @@ function settleSelfAlignment(
   const { own, setters, loose, stretchable, stretching } = self;
   const names = loose.map(({ name }) => name);
   if (loose.length === 0 || own === undefined) {
-    reader.read(
+    readWinning(
+      reader,
       "align-items",
       (read) => read,
       () => ({ outcome: "dropped", detail: "every layer of the row sets its own `align-self`" }),
@@ -1062,17 +1254,18 @@ function settleSelfAlignment(
   };
   const stretch = loose.every(({ key }) => stretchable.has(key) && fits(key));
   if (!stretch) {
-    reader.mark(
+    markWinning(
+      reader,
       "align-items",
       "unmapped",
-      `Figma aligns a row's layers one way, so ${listNames(names)} can sit ${own.where} the counter axis only by stretching across it, which draws what CSS draws only for a layer that paints nothing, places its own layers so and is no taller than the layers that set \`align-self\``,
-      []
+      `Figma aligns a row's layers one way, so ${listNames(names)} can sit ${own.where} the counter axis only by stretching across it, which draws what CSS draws only for a layer that paints nothing, places its own layers so and is no taller than the layers that set \`align-self\``
     );
     return new Set();
   }
   const [it, places, stretches] =
     loose.length === 1 ? ["it", "places its", "stretches"] : ["them", "place their", "stretch"];
-  reader.read(
+  readWinning(
+    reader,
     "align-items",
     (read) => read,
     () => ({
@@ -1121,7 +1314,7 @@ export function orderModified<Part extends { readonly cascade: { readonly style:
   ) {
     return parts;
   }
-  const flow = normalizeCss(box.resolved("flex-direction") ?? "").startsWith("column") ? "column" : "row";
+  const flow = (longhandValue(box, "flex-direction") ?? "").startsWith("column") ? "column" : "row";
   const sorted = parts
     .map((part, index) => ({ part, index, value: values[index] ?? 0 }))
     .toSorted((one, other) => one.value - other.value || one.index - other.index);
