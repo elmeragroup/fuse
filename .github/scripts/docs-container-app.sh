@@ -54,14 +54,20 @@ find_app() {
 # A caller that passes `--also-retry TEXT MESSAGE` before the `az` arguments also waits out an
 # error containing TEXT. Both kinds of error then share 30 attempts instead of 24: 29 waits of 5
 # to 15 seconds, about five minutes on average. When TEXT is still the error after the last
-# attempt, `change_app` prints MESSAGE followed by the attempt count.
+# attempt, `change_app` prints MESSAGE followed by the attempt count. CHANGE_APP_ATTEMPTS and
+# CHANGE_APP_RETRY_ATTEMPTS override the two budgets; the deploy workflows set neither, and the
+# script's test sets them so an exhausted budget costs a few attempts.
 change_app() {
-  local also_retry="" give_up="" attempts=24 attempt error status exhausted
+  local also_retry="" give_up="" attempts="${CHANGE_APP_ATTEMPTS:-24}" attempt error status exhausted
   if [[ "$1" == --also-retry ]]; then
     also_retry="$2"
     give_up="$3"
-    attempts=30
+    attempts="${CHANGE_APP_RETRY_ATTEMPTS:-30}"
     shift 3
+  fi
+  if [[ ! "$attempts" =~ ^[1-9][0-9]*$ ]]; then
+    echo "A retry budget must be a positive whole number, not '$attempts'." >&2
+    return 2
   fi
   for ((attempt = 1; ; attempt++)); do
     if error=$(az "$@" 2>&1); then
