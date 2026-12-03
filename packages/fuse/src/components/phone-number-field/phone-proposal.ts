@@ -266,15 +266,15 @@ function waitsOn(
  */
 function carryProposal(
   from: Configuration,
-  to: Configuration,
+  stored: ProposalProps,
+  next: ProposalProps,
   proposal: Snapshot,
-  kept: Snapshot,
-  value: string | undefined
+  kept: Snapshot
 ): WaitingCarry {
-  const adoption = carryAdopted(from, to, proposal, kept, value);
+  const adoption = carryAdopted(from, stored, next, proposal, kept);
   return adoption.country.code === proposal.country.code
     ? { proposal: adoption, adoption, kept }
-    : { proposal: readInternationalIn(proposal, proposal.country, to), adoption, kept };
+    : { proposal: readInternationalIn(proposal, proposal.country, next.configuration), adoption, kept };
 }
 
 /** Whether `carried`, a proposal carried into new props, keeps the proposal's digits and number. */
@@ -283,34 +283,46 @@ function keepsNumber(proposal: Snapshot, carried: Snapshot): boolean {
 }
 
 /**
- * A proposal the new props show, carried into their configuration to become the accepted number.
- * A catalog replacement may read the proposal again. `kept` is the proposal carried without a
+ * Whether the props on either side of a render set `countryCode`. A render that takes or releases
+ * it counts.
+ */
+function controlsCountry(stored: ProposalProps, next: ProposalProps): boolean {
+  return stored.countryCode !== undefined || next.countryCode !== undefined;
+}
+
+/**
+ * The snapshot the field would adopt for a waiting proposal, carried into the new props'
+ * configuration. A catalog replacement may read the proposal again. `kept` is the proposal carried without a
  * controlled value. This function returns it when `value` is `undefined`. For a
  * controlled value, it returns that snapshot when the digits and number stay the same and either
- * the output stays the same or the output format changes. A new output format does not keep a
- * national draft kept as entered under a replaced catalog (see {@link keptAsEntered}): `value`
- * decides it, as it does when the props carry the shown number. Otherwise a `value` equal to the
- * proposal's output, in the configuration it was last read in, carries the proposal as
- * {@link carryHeld} does from `kept`, and any other `value` leaves `kept`. The returned snapshot
- * uses the new configuration's output format. A new `value` that writes the proposal's number with
- * its own `+` also holds it; {@link adoptedNumber} reads that echo before this carry.
+ * the output stays the same or, in a render that {@link controlsCountry}, the output format
+ * changes. A national draft kept as entered under a replaced catalog (see {@link keptAsEntered})
+ * goes through {@link carryHeld} instead, where the submitted `value` decides, as it does when the
+ * props carry the shown number. Otherwise a `value` equal to the proposal's output, in the configuration it was
+ * last read in, carries the proposal as {@link carryHeld} does from `kept`, and any other `value`
+ * leaves `kept`. So without `countryCode` on either side, a render that changes the output format
+ * and replaces the catalog reads a held `value` again when `kept` does not submit it, as the field
+ * did before controlled country (#1321). The returned snapshot uses the new configuration's output
+ * format.
  *
  * @param from - The configuration the proposal was read in.
- * @param to - The new props' configuration.
- * @param proposal - The proposal the new props show.
- * @param kept - `proposal` carried into `to` without a controlled value.
- * @param value - The new props' controlled value, or `undefined`.
- * @returns The proposal read in `to`.
+ * @param stored - The props the proposal waits under.
+ * @param next - The new props.
+ * @param proposal - The waiting proposal.
+ * @param kept - `proposal` carried into the new configuration without a controlled value.
+ * @returns The proposal read in the new configuration.
  */
 function carryAdopted(
   from: Configuration,
-  to: Configuration,
+  stored: ProposalProps,
+  next: ProposalProps,
   proposal: Snapshot,
-  kept: Snapshot,
-  value: string | undefined
+  kept: Snapshot
 ): Snapshot {
+  const { value, configuration: to } = next;
   if (value === undefined || value !== proposal.values.outputValue) return kept;
   return keepsNumber(proposal, kept) &&
+    controlsCountry(stored, next) &&
     from.outputFormat !== to.outputFormat &&
     !keptAsEntered(from, to, proposal, kept)
     ? kept
@@ -352,7 +364,7 @@ function carryWaiting(stored: ProposalRecord, next: ProposalProps, waiting: Wait
   const { proposal, configuration } = waiting.reading;
   return carriesNothing(stored, next)
     ? waiting
-    : carryProposal(configuration, next.configuration, proposal, keptIn(stored, next, waiting), next.value);
+    : carryProposal(configuration, stored, next, proposal, keptIn(stored, next, waiting));
 }
 
 /**
@@ -378,7 +390,7 @@ export function adoptedNumber(
   const kept = keptIn(stored, next, waiting);
   const { value } = next;
   if (value === undefined || value === stored.value || !value.startsWith("+")) {
-    return carryAdopted(configuration, next.configuration, proposal, kept, value);
+    return carryAdopted(configuration, stored, next, proposal, kept);
   }
   return carryHeld(configuration, next.configuration, proposal, kept, value);
 }
