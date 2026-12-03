@@ -23,12 +23,14 @@
  *     `prose-page.ts` reads;
  *   • `llms.txt`, the site-root AI index;
  *   • the ⌘K search index;
+ *   • `src/generated/mdx-type-checks/`, a typed TSX copy of each `page.mdx`'s elements, and the
+ *     `mdx-type-checks.ts` entry that imports them, so `tsrs` checks the props each page passes;
  *   • `catalog.json`, the docs catalog: every page the search index lists, each component page as
  *     the sections its markdown endpoint joins, and the `llms.txt` text;
  *   • and it verifies that every authored nav destination is a real route.
  *
- * Nothing is copied or compiled here: a demo is one file, imported by the page and read
- * both by the frame at render time and by this pass for the markdown it embeds. Any
+ * Demos are not copied or compiled here. A page imports each demo from its source file, and this
+ * pass reads that file for the markdown it embeds. Any
  * unresolvable type or undocumented public prop fails this pass, and therefore the docs
  * build.
  */
@@ -75,6 +77,7 @@ import {
   docsApiInventory,
   inspectComponentDemos,
   inspectGlobalDocs,
+  registeredMdxComponents,
 } from "./lib/docs-inspection.ts";
 import type { ComponentInspection, DocsApiComponent } from "./lib/docs-inspection.ts";
 import { identityComparedParts } from "./lib/element-type-comparisons.ts";
@@ -87,6 +90,7 @@ import { LIVE_CODE_IDENTITY_PARTS } from "./lib/live-code-schemas.ts";
 import { renderLlmsTxt } from "./lib/llms.ts";
 import { markdownTwinFiles, pruneUnwrittenMarkdown } from "./lib/markdown-pruning.ts";
 import { componentPropAnchors, componentSections, joinSections } from "./lib/markdown.ts";
+import { mdxTypeChecks } from "./lib/mdx-type-check.ts";
 import { renderOgCardColors } from "./lib/og-card-colors.ts";
 import type { CatalogPageData } from "./lib/page-data-markdown.ts";
 import {
@@ -99,6 +103,7 @@ import { buildPaletteCatalog, renderPaletteCatalog } from "./lib/palette-catalog
 import { partIdentities } from "./lib/part-identity.ts";
 import {
   catalogFile,
+  docsRoot,
   generatedDir,
   llmsTxtFile,
   markdownEndpointFile,
@@ -610,6 +615,19 @@ function emitLiveCodeIdentityParts(parts: readonly string[]): void {
   writeFile(path.join(generatedDir, LIVE_CODE_IDENTITY_PARTS), `${JSON.stringify(parts, null, 2)}\n`);
 }
 
+/**
+ * The MDX prop checks: a typed copy of each MDX page's elements, and the entry module that imports
+ * them, which the docs `type-check` reads to check the props each page passes. Pruning removes the
+ * check of a deleted page.
+ */
+function emitMdxTypeChecks(): void {
+  const src = path.join(docsRoot, "src");
+  const { entry, checks } = mdxTypeChecks(src, registeredMdxComponents());
+  for (const generated of [...checks, entry]) {
+    writeFile(path.join(src, generated.file), generated.source);
+  }
+}
+
 /** The ⌘K palette index. */
 function emitSearchIndex(entries: readonly SearchEntry[]): void {
   writeFile(path.join(generatedDir, "search-index.ts"), `${BANNER}${renderSearchIndex(entries)}`);
@@ -758,6 +776,7 @@ async function main(): Promise<void> {
     await emitStudio(catalog, inspections, components);
     emitMarkdownEndpoints(docsCatalog);
     emitSearchIndex(entries);
+    emitMdxTypeChecks();
     emitLlmsTxt(docsCatalog.index);
     emitCatalog(encoded.success);
     pruneStale(generatedDir);

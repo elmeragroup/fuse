@@ -401,7 +401,7 @@ function metadataRouteMismatch(
 }
 
 /** A file's tree, or why it has none. */
-type ParsedFile =
+export type ParsedFile =
   | { readonly _tag: "Parsed"; readonly root: Root }
   | { readonly _tag: "Unparsable"; readonly line: number; readonly reason: string };
 
@@ -411,7 +411,7 @@ type ParsedFile =
  * that reader and `remark-frontmatter` accept is accepted here. The block is blanked to its newlines,
  * so every line number stays the file's own.
  */
-function parseFile(text: string): ParsedFile {
+export function parseFile(text: string): ParsedFile {
   const source = text.startsWith("﻿") ? text.slice(1) : text;
   let body = source;
   if (source.startsWith("---\n")) {

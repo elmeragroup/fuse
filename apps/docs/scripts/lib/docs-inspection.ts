@@ -189,7 +189,7 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   }
   const context = {
     fuseEntries: fuseEntrySpecifiers(),
-    registered: mdxProviderComponents(readFileSync(MDX_PROVIDER, "utf8"), repoRelative(MDX_PROVIDER)),
+    registered: registeredMdxComponents(),
   };
   for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), context)) {
     problems.add(problem);
@@ -198,6 +198,16 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
 
 /** The file whose `useMDXComponents` registers the components every MDX file renders without an import. */
 const MDX_PROVIDER = path.join(docsRoot, "mdx-components.tsx");
+
+/**
+ * The names `apps/docs/mdx-components.tsx` registers, which every MDX file renders without an import.
+ *
+ * @returns The registered names, host element overrides such as `a` among them.
+ * @throws When the provider's object is one the MDX check cannot read.
+ */
+export function registeredMdxComponents(): ReadonlySet<string> {
+  return mdxProviderComponents(readFileSync(MDX_PROVIDER, "utf8"), repoRelative(MDX_PROVIDER));
+}
 
 /** The part of the library's `package.json` that names its entries. */
 const FuseManifest = Schema.fromJsonString(

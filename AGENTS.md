@@ -91,7 +91,9 @@ from `src/components/docs-page`, or `componentMetadata("slug")` imported from `s
 `class`, `className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
 expression only as a number or boolean such as `level={3}`, and braces only around a comment.
 Its prose uses US spelling.
-`pnpm --filter docs generate` checks each `.mdx` under `src` against these rules.
+`pnpm --filter docs generate` checks each `.mdx` under `src` against these rules. Generation writes
+TSX files to `src/generated/mdx-type-checks/`, and the docs `type-check` uses them to check the
+props on each MDX page.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.
 Each example stages one instance of the page's component, with its own parts and plain HTML.
