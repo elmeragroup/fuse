@@ -253,8 +253,9 @@ const FLEX_LONGHANDS = ["flex-grow", "flex-shrink", "flex-basis"] as const;
 /**
  * The longhands each of these shorthands sets, as Chromium lists them and the capture records them:
  * each `place-*`, block axis first (CSS Box Alignment 3 §5.3, §6.3), so `place-items-center` wins
- * `align-items`; `flex-flow` (CSS Flexbox 1 §5.3); and `overflow` (CSS Overflow 3 §3), so a later
- * `overflow-x-visible` takes `overflow-x` from an `overflow-hidden` before it.
+ * `align-items`; `flex-flow` (CSS Flexbox 1 §5.3); `overflow` (CSS Overflow 3 §3), so a later
+ * `overflow-x-visible` takes `overflow-x` from an `overflow-hidden` before it; and `gap` (CSS Box
+ * Alignment 3 §8.3), so a later `gap-y-0` takes `row-gap` from a `gap-2` before it.
  */
 const SHORTHAND_LONGHANDS = new Map<string, readonly string[]>([
   ["place-content", ["align-content", "justify-content"]],
@@ -262,6 +263,7 @@ const SHORTHAND_LONGHANDS = new Map<string, readonly string[]>([
   ["place-self", ["align-self", "justify-self"]],
   ["flex-flow", ["flex-direction", "flex-wrap"]],
   ["overflow", ["overflow-x", "overflow-y"]],
+  ["gap", ["row-gap", "column-gap"]],
 ]);
 
 /** The capture of a hand-built set, with the declarations each element wins from its classes. */

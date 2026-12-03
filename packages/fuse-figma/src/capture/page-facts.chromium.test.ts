@@ -426,16 +426,22 @@ describe("the elements the capture finds lying exactly behind a root", () => {
 });
 
 /**
- * Unit under test: `measuredFacts`'s `ellipsisFits`, for a `truncate` span holding `Dashboard` in 14px
- * Arial. Oracle: Chromium's rendering of the same span, read on 2026-11-17 for U3.5: in an 8px box it
- * draws part of the `D`, in 16px `D` and part of the ellipsis, and in 40px `Dash…`, so only the
- * widest box draws a whole ellipsis after its first character, where a Figma text's ellipsis sits.
+ * Unit under test: `measuredFacts`'s `ellipsisFits`, for a span holding `Dashboard` in 14px Arial that
+ * keeps its text on one line and ends it in an ellipsis. Oracle: Chromium's rendering of the same
+ * span, read on 2026-11-17 for U3.5: under `overflow: hidden`, in an 8px box it draws part of the
+ * `D`, in 16px `D` and part of the ellipsis, and in 40px `Dash…`, so only the widest box draws a
+ * whole ellipsis after its first character, where a Figma text's ellipsis sits. Chromium draws the
+ * ellipsis where either axis computes to anything but `visible`, as
+ * `components/overflow-truncation.chromium.test.ts` checks, so the 40px box draws `Dash…` under
+ * `overflow-y: clip` beside a `visible` `overflow-x` too, and draws its whole text past its edge
+ * under `overflow: visible`. Under `white-space: pre` a line break in the text sets a second line,
+ * which Chromium paints whole below the first, so a box holding one ends no one line in an ellipsis.
  */
 describe("a one-line ellipsis the capture measures with room", () => {
   /** Whether the page function records `ellipsisFits` on the span in a box of the width given. */
-  async function fits(width: number) {
+  async function fits(width: number, overflow: string, whiteSpace = "nowrap", text = "Dashboard") {
     await page.setContent(
-      `<main data-compare-cell><div id="root" style="font:14px/20px Arial"><span style="display:block;width:${String(width)}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Dashboard</span></div></main>`
+      `<main data-compare-cell><div id="root" style="font:14px/20px Arial"><span style="display:block;width:${String(width)}px;overflow:${overflow};text-overflow:ellipsis;white-space:${whiteSpace}">${text}</span></div></main>`
     );
     const cdp = await page.context().newCDPSession(page);
     const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
@@ -446,11 +452,26 @@ describe("a one-line ellipsis the capture measures with room", () => {
   }
 
   it.each([
-    [8, false],
-    [16, false],
-    [40, true],
-  ])("holds in a %ipx box: %s", async (width, held) => {
-    expect(await fits(width)).toBe(held);
+    [8, "hidden", false],
+    [16, "hidden", false],
+    [40, "hidden", true],
+    [40, "visible clip", true],
+    [40, "visible", false],
+  ])("holds in a %ipx box under overflow: %s: %s", async (width, overflow, held) => {
+    expect(await fits(width, overflow)).toBe(held);
+  });
+
+  // A line break that ends the text starts no line, and one inside an absolutely positioned or
+  // hidden descendant is no part of the label's text, so Chromium still ends the box's one line of
+  // the label in an ellipsis.
+  it.each([
+    ["Dashboard", true],
+    ["Dash\nboard", false],
+    ["Dashboard\n", true],
+    ['Dashboard<i style="position:absolute">\nx</i>', true],
+    ['Dashboard<i style="visibility:hidden">\nx</i>', true],
+  ])("holds in a 40px box under white-space: pre for %j: %s", async (text, held) => {
+    expect(await fits(40, "hidden", "pre", text)).toBe(held);
   });
 });
 

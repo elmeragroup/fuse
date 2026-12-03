@@ -8,6 +8,7 @@ import type { Holder } from "./box-room";
 import type { LabelDefinition } from "./component-spec";
 import { evaluateNumber, normalizeCss } from "./css-values";
 import type { LayerStyle } from "./layer-style";
+import { boxOverflow } from "./overflow-axes";
 
 /**
  * Whether the wrapping longhands let a text wrap: `text-wrap-mode` unset or `wrap`, which `white-space`
@@ -19,8 +20,13 @@ export function wraps(mode: string): boolean {
 
 /**
  * Decide whether a box clamps its label, as `line-clamp-*` makes it: a vertical `-webkit-box` that
- * hides its overflow and holds only its label, whose text wraps, at a `-webkit-line-clamp` of a
- * whole number of lines.
+ * holds only its label, whose text wraps, at a `-webkit-line-clamp` of a whole number of lines, and
+ * clips along both axes. Lines past the clamp overflow the box down, so it hides them only where
+ * `overflow-y` computes to `hidden`, `clip`, `auto` or `scroll` (CSS Overflow 3 §3). A word too long
+ * for a line runs past the box's right edge where `overflow-x` computes to `visible`, which a Figma
+ * frame that clips cuts, so the clamp maps only where `overflow-x` clips too. Headless Chromium gives
+ * an `auto` or `scroll` box no scrollbar, so each draws the cut as `hidden` does, as
+ * `overflow-truncation.chromium.test.ts` checks.
  *
  * @param holder - The box.
  * @param label - The label the box shows in the cell, or undefined for none.
@@ -30,12 +36,14 @@ export function wraps(mode: string): boolean {
  */
 export function readLineClamp(holder: Holder, label: LabelDefinition | undefined): number | undefined {
   const value = (property: string): string => normalizeCss(holder.style.resolved(property) ?? "");
+  const { clips } = boxOverflow(holder.style);
   const holds =
     value("display") === "-webkit-box" &&
     label !== undefined &&
     holder.layers.length === 1 &&
     value("-webkit-box-orient") === "vertical" &&
-    value("overflow") === "hidden" &&
+    clips["overflow-x"] &&
+    clips["overflow-y"] &&
     ["", "collapse"].includes(value("white-space-collapse")) &&
     wraps(value("text-wrap-mode"));
   return holds ? lineCount(value("-webkit-line-clamp")) : undefined;

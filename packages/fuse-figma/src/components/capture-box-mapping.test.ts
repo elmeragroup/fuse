@@ -26,7 +26,7 @@ import {
   rest,
   UNLIMITED,
 } from "../../test/capture-fixtures";
-import type { FixtureElement, FixtureOptions } from "../../test/capture-fixtures";
+import type { FixtureElement, FixtureOptions, Written } from "../../test/capture-fixtures";
 import type { MeasuredFacts } from "../capture/capture-format";
 import type { PartManifest } from "../capture/manifest";
 import type { CoverageRow } from "./coverage";
@@ -889,10 +889,21 @@ describe("a box's limits", () => {
 // Oracle: CSS Overflow 3, where `overflow: hidden` clips a box's content at its padding box, as a
 // Figma frame's `clipsContent` does.
 describe("a box that hides its overflow", () => {
-  it("reads overflow-hidden on the root, which clips anyway", async () => {
-    const { variant, coverage } = await buildChip("overflow-hidden");
+  // CSS Overflow 3 §3: beside a `hidden` axis, a `visible` one computes to `auto`, which clips too, so
+  // `overflow-x-visible` after `overflow-hidden` leaves the box clipping both axes.
+  it.each([
+    ["overflow-hidden", [["overflow-hidden", "literal"]]],
+    [
+      "overflow-hidden overflow-x-visible",
+      [
+        ["overflow-hidden", "literal"],
+        ["overflow-x-visible", "literal"],
+      ],
+    ],
+  ])("reads %s on the root, which clips anyway", async (classes, rows) => {
+    const { variant, coverage } = await buildChip(classes);
     expect(variant?.root.clips).toBe(true);
-    expect(coverage.map((row) => [row.className, row.outcome])).toEqual([["overflow-hidden", "literal"]]);
+    expect(coverage.map((row) => [row.className, row.outcome])).toEqual(rows);
   });
 
   // CSS Overflow 3 §3: the shorthand's first value sets `overflow-x` and its second `overflow-y`, and
@@ -1836,4 +1847,249 @@ describe("a Label instance around its variant's one word", () => {
       );
     }
   );
+});
+
+// Oracle: CSS Box Alignment 3 §8 and CSS Flexbox 1 §4.2. A flex column spaces its rows by `row-gap`,
+// which a later `gap-y-0` takes from a `gap-2` before it, and a row's margin adds to that gap. Under
+// `gap-2`, the second row's `-mt-2` cancels the 0.5rem gap, so the row sits flush under the first and
+// the kit joins both in a frame with no gap. Under `gap-2 gap-y-0` the gap is 0, so the margin pulls
+// the row 0.5rem over the first, and no frame with no gap draws that.
+describe("a row whose top margin cancels its column's gap", () => {
+  it.each([
+    ["joins the row to the one before it in a frame with no gap", "gap-2", ["dot-flush"]],
+    ["leaves the row apart where a later row-gap took the gap's rows", "gap-2 gap-y-0", ["dot", "mark"]],
+  ])("%s", async (_case, gap, keys) => {
+    const { variant } = await buildChip(
+      `flex flex-col ${gap}`,
+      [
+        { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+        { slot: "chip-mark", classes: "size-[8px] bg-[#000000] -mt-2" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect(variant?.root.children.map((child) => child.key)).toEqual(keys);
+  });
+
+  // `gap: 8px 2px` sets `row-gap` to 8px (CSS Box Alignment 3 §8.3), which `-mt-[8px]` cancels, so
+  // `mark` sits flush under `dot`. A part of the column's own already holds the key the frame around
+  // them would take, and each layer under a frame needs a key of its own.
+  it("keys the frame apart from a part that holds its default key", async () => {
+    const { variant } = await buildChip(
+      "flex flex-col [gap:8px_2px]",
+      [
+        { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+        { slot: "chip-mark", classes: "size-[8px] bg-[#000000] -mt-[8px]" },
+        { slot: "chip-flush", classes: "size-[8px] bg-[#000000]" },
+      ],
+      {
+        parts: [
+          part(),
+          part({ key: "mark", slot: "chip-mark" }),
+          part({ key: "dot-flush", slot: "chip-flush" }),
+        ],
+      }
+    );
+    const [frame, flush, ...after] = variant?.root.children ?? [];
+    const keys = variant?.root.children.map((child) => child.key) ?? [];
+    expect([
+      frame?.kind === "frame" ? frame.children.map((child) => child.key) : frame?.kind,
+      flush?.key,
+      after.length,
+      new Set(keys).size,
+    ]).toEqual([["dot", "mark"], "dot-flush", 0, 2]);
+  });
+});
+
+// Oracle: CSS Box Alignment 3 §8. A flex column spaces its items by `row-gap` and a flex row by
+// `column-gap`. `gap` sets `row-gap` to its first value and `column-gap` to its second, or both to its
+// one value (§8.3), and a later longhand takes its axis from a `gap` before it (CSS Cascade 5 §6).
+describe("the gap between a flex box's layers", () => {
+  it.each([
+    ["flex flex-col gap-[8px]", 8],
+    ["flex flex-col gap-[8px] gap-y-[0px]", 0],
+    ["flex flex-col gap-y-[8px]", 8],
+    ["flex flex-col gap-x-[8px]", 0],
+    ["flex flex-col [gap:2px_6px]", 2],
+    ["flex gap-[8px]", 8],
+    ["flex gap-[8px] gap-x-[0px]", 0],
+    ["flex gap-y-[8px]", 0],
+    ["flex [gap:2px_6px]", 6],
+  ])("spaces the layers of %s %ipx apart", async (classes, spacing) => {
+    const { variant } = await buildChip(
+      classes,
+      [
+        { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+        { slot: "chip-mark", classes: "size-[8px] bg-[#000000]" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect(variant?.root.itemSpacing).toEqual(literal(spacing));
+  });
+
+  // Oracle: Chromium, read on 2026-12-02, and CSS Box Alignment 3 §8.3. `-space-x-1` pulls each child
+  // but the last 4px over the next by a negative end margin, and `-space-x-2` 8px, which a column gap
+  // adds to. A later `gap-x-[0px]` or `gap-x-0` takes the column gap from the `gap` before it, so the
+  // children overlap by the margin alone, as Chromium drew two 8px squares 4px and 8px over each other.
+  // The zero column gap adds nothing, so it drops. The fixtures compile no `space-x-*` rule, so the
+  // cases write the declarations Tailwind 4 compiles it to, with the margin as a literal length in
+  // place of its `--spacing` multiple.
+  it.each([
+    ["flex", "-space-x-1", -4, []],
+    ["flex gap-[8px] gap-x-[0px]", "-space-x-1", -4, ["gap-x-[0px]"]],
+    ["flex gap-2 gap-x-0", "-space-x-2", -8, ["gap-x-0"]],
+  ])("overlaps the layers of %s %s by %ipx", async (classes, space, spacing, zeroGaps) => {
+    const margin = `${String(spacing)}px`;
+    const spaced = (property: string, value: string): Written => ({
+      className: space,
+      property,
+      value,
+      selector: `:where(.${space} > :not(:last-child))`,
+      specificity: [0, 0, 0],
+    });
+    const { variant, coverage } = await buildCaptured(
+      chip({ parts: [part(), part({ key: "mark", slot: "chip-mark" })] }),
+      rest({
+        slot: "chip",
+        classes,
+        carried: space,
+        children: [
+          {
+            slot: "chip-dot",
+            classes: "size-[8px] bg-[#000000]",
+            writtenFromParent: [
+              spaced("--tw-space-x-reverse", "0"),
+              spaced("margin-inline-start", `calc(${margin} * var(--tw-space-x-reverse))`),
+              spaced("margin-inline-end", `calc(${margin} * calc(1 - var(--tw-space-x-reverse)))`),
+            ],
+          },
+          { slot: "chip-mark", classes: "size-[8px] bg-[#000000]" },
+        ],
+      })
+    );
+    expect([
+      variant?.root.itemSpacing,
+      notesOf(coverage, space).find(([property]) => property === "margin-inline-end")?.[1],
+      zeroGaps.flatMap((className) => notesOf(coverage, className)),
+    ]).toEqual([
+      literal(spacing),
+      "literal",
+      zeroGaps.map(() => [
+        "column-gap",
+        "dropped",
+        "the gap is 0, which adds nothing to the margins between the children that the item spacing draws",
+      ]),
+    ]);
+  });
+
+  // Oracle: CSS Box Alignment 3 §8.1 and CSS Flexbox 1 §6. A row on one line has no gap between
+  // lines, so a `gap` that a later `gap-x-0` leaves only `row-gap` spaces nothing there: a row that
+  // does not wrap is single-line, and a wrapping row that hugs its layers with nothing bounding its
+  // width never breaks.
+  // A `flex-flow` that wins `flex-wrap` gives it a value the build does not read, so its row may
+  // break, and the `gap` stays unmapped.
+  it.each([
+    ["flex", "dropped"],
+    ["flex flex-wrap", "dropped"],
+    ["flex [flex-flow:row_wrap]", "unmapped"],
+  ])(
+    "notes the gap a later gap-x takes the row's spacing from, on a `%s` row, as %s",
+    async (row, outcome) => {
+      const { coverage } = await buildChip(`${row} gap-[8px] gap-x-[0px]`, [
+        { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+        { slot: "chip-mark", classes: "size-[8px] bg-[#000000]" },
+      ]);
+      expect(notesOf(coverage, "gap-[8px]").map(([property, outcome]) => [property, outcome])).toEqual([
+        ["gap", outcome],
+      ]);
+    }
+  );
+
+  // A column that does not wrap is single-line too, so its `column-gap`, which spaces its lines
+  // side by side, has none to space, and a `gap` that a later `gap-y-0` leaves only that spaces
+  // nothing.
+  it("drops the gap a later gap-y takes a single-line column's spacing from", async () => {
+    const { coverage } = await buildChip("flex flex-col gap-[8px] gap-y-[0px]", [
+      { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+      { slot: "chip-mark", classes: "size-[8px] bg-[#000000]" },
+    ]);
+    expect(notesOf(coverage, "gap-[8px]").map(([property, outcome]) => [property, outcome])).toEqual([
+      ["gap", "dropped"],
+    ]);
+  });
+});
+
+// Oracle: CSS Box Alignment 3 §8, under which a gap separates the items of a flex or grid container
+// and the columns of a multi-column one, and nothing else. Chromium stacks two 8px blocks in a
+// `block gap-x-[12px]` box flush, one under the other, as it does without the gap.
+describe("a gap on a block box", () => {
+  it("stacks the box's blocks flush and drops the gap", async () => {
+    const { variant, coverage } = await buildChip(
+      "block w-[100px] gap-x-[12px]",
+      [
+        { slot: "chip-dot", classes: "block h-[8px]" },
+        { slot: "chip-mark", classes: "block h-[8px]" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect([
+      variant?.root.direction,
+      variant?.root.itemSpacing,
+      notesOf(coverage, "gap-x-[12px]").map(([property, outcome]) => [property, outcome]),
+    ]).toEqual(["VERTICAL", literal(0), [["column-gap", "dropped"]]]);
+  });
+
+  // `columns-auto` leaves both `column-count` and `column-width` `auto`, which makes no multi-column
+  // container (CSS Multi-column 1 §3), so Chromium stacks the blocks flush as it does in a plain block.
+  it("stacks the blocks of a `columns-auto` box flush and drops the gap", async () => {
+    const { variant, coverage } = await buildChip(
+      "block w-[100px] columns-auto gap-x-[12px]",
+      [
+        { slot: "chip-dot", classes: "block h-[8px]" },
+        { slot: "chip-mark", classes: "block h-[8px]" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect([
+      variant?.root.direction,
+      variant?.root.itemSpacing,
+      notesOf(coverage, "gap-x-[12px]").map(([property, outcome]) => [property, outcome]),
+    ]).toEqual(["VERTICAL", literal(0), [["column-gap", "dropped"]]]);
+  });
+
+  // A multi-column block's `column-gap` separates its columns, as Chromium set the second of two 8px
+  // blocks at x=56 in a 100px `columns-2 gap-x-[12px]` box. The kit draws no columns, so the gap stays
+  // unmapped.
+  it("leaves the gap of a multi-column block unmapped", async () => {
+    const { coverage } = await buildChip(
+      "block w-[100px] columns-2 gap-x-[12px]",
+      [
+        { slot: "chip-dot", classes: "block h-[8px]" },
+        { slot: "chip-mark", classes: "block h-[8px]" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect(notesOf(coverage, "gap-x-[12px]").map(([property, outcome]) => [property, outcome])).toEqual([
+      ["column-gap", "unmapped"],
+    ]);
+  });
+});
+
+// Oracle: the coverage contract. The build reads `display` as declared, so one that takes `flex`
+// through a custom property is no flex column to it, and it cannot tell what the `column-gap` beside
+// it separates, so the gap stays unmapped and spaces nothing.
+describe("a gap on a box whose display comes through a variable", () => {
+  it("leaves the gap unmapped", async () => {
+    const { variant, coverage } = await buildChip(
+      "[--layout:flex] [display:var(--layout)] flex-col gap-x-[8px]",
+      [
+        { slot: "chip-dot", classes: "size-[8px] bg-[#000000]" },
+        { slot: "chip-mark", classes: "size-[8px] bg-[#000000]" },
+      ],
+      { parts: [part(), part({ key: "mark", slot: "chip-mark" })] }
+    );
+    expect([
+      variant?.root.itemSpacing,
+      notesOf(coverage, "gap-x-[8px]").map(([property, outcome]) => [property, outcome]),
+    ]).toEqual([literal(0), [["column-gap", "unmapped"]]]);
+  });
 });

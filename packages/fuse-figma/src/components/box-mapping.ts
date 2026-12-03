@@ -93,6 +93,7 @@ import { DECLARED_WIDTH } from "./flex-item-width";
 import type { DrawnWidth } from "./flex-item-width";
 import { joinFlushLayers } from "./flush-layers";
 import { readBleed, sectioned } from "./full-bleed";
+import { gapReach, makesColumns } from "./gap-reach";
 import { holdsEditableText, keyedCells, readGrid } from "./grid-layout";
 import { growthDown, readItemSizing, readLineGrowth } from "./growing-part";
 import { heldSizing, literalInsets } from "./held-size";
@@ -138,7 +139,7 @@ import {
   wrapInstanceMargins,
 } from "./margin-box";
 import type { FoldingBox, IconMarginBox } from "./margin-box";
-import { isScrollContainer } from "./overflow-axes";
+import { boxOverflow } from "./overflow-axes";
 import { drawPaddingBoxFill, ownFill } from "./padding-box-fill";
 import { arrangePaint, inPaintOrder, readRaisedLevels } from "./paint-order";
 import type { PaintedLayer } from "./paint-order";
@@ -161,6 +162,19 @@ import { tableDisplayDetail } from "./table-layout";
 import { foldTranslate, sharedTranslate } from "./translate-fold";
 import type { CarriedTranslates } from "./translate-fold";
 import { hugsUncapped } from "./width-cap";
+import { gapPixels, readLonghand, winningLonghand } from "./winning-longhand";
+
+/** Why the gap between a flex box's lines drops where the box does not wrap. */
+const SINGLE_LINE_GAP =
+  "the box does not wrap, so it sets its layers on one line, and no gap between lines shows";
+
+/** Why a gap drops on a box that is neither a flex, a grid nor a multi-column container. */
+const INERT_GAP =
+  "the box is neither a flex, a grid nor a multi-column container, and a gap separates nothing else (CSS Box Alignment 3 §8)";
+
+/** Why a row's zero column gap drops where the margins between its children draw its item spacing. */
+const ZERO_GAP_BESIDE_MARGINS =
+  "the gap is 0, which adds nothing to the margins between the children that the item spacing draws";
 
 function literalLayout(expected: readonly string[], detail: string) {
   return {
@@ -260,7 +274,10 @@ function readDisplay(
       () => ({ outcome: "literal", detail: "a vertical auto layout, its items in the grid's one column" }),
       lays
     );
-    reader.mark("column-gap", "dropped", ONE_COLUMN_GAP, []);
+    const columns = winningLonghand(reader, "column-gap");
+    if (columns !== undefined) {
+      reader.mark(columns.declaration, "dropped", ONE_COLUMN_GAP, []);
+    }
     reader.mark("grid-template-columns", "dropped", FULL_WIDTH_COLUMN_DETAIL, []);
     // `readFlow` took the grid as one column only where these leave each row its item's height.
     reader.mark("grid-auto-rows", "dropped", HUGGING_ROWS_DETAIL, []);
@@ -809,18 +826,22 @@ function mapBoxBeforeClip(
   const end = drawIcons("end");
   // A class that spaces every child but the last draws as the item spacing only where each element
   // child is a part in the row's flow with no margin of its own, which would beat the class's
-  // `:where()`, beside no icon or text, and no gap adds to it.
+  // `:where()`, beside no icon or text, and the column gap that wins adds nothing to it.
+  const columnGap = winningLonghand(reader, "column-gap");
   const spacedRow =
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
     elementChildren === flowing.length &&
     others.length === 0 &&
-    !["gap", "column-gap"].some((property) => reader.has(property)) &&
+    gapPixels(columnGap) === 0 &&
     flowing.every(({ cascade: { style } }) => !style.has("margin-left") && !style.has("margin-right"));
   const spaced = cascade.spaceChildren(
     elementChildren,
     spacedRow ? negativeRowSpacing(context.variables) : undefined
   );
+  if (spaced !== undefined && columnGap !== undefined) {
+    reader.mark(columnGap.declaration, "dropped", ZERO_GAP_BESIDE_MARGINS, []);
+  }
   const partLayer = ({ name, cascade: { style, elementTag } }: ShownPart): RowLayer => ({
     kind: "part",
     name,
@@ -1209,7 +1230,7 @@ function mapBoxBeforeClip(
     reader.missing(missing.property, missing.neededBy, missing.detail);
   }
   const clamp = readLineClamp(holder, label);
-  const labelSource = labelBox(holder, cascade, label, growing, clips);
+  const labelSource = labelBox(holder, cascade, label, cell, growing, clips);
   const labelHolder = labelSource.holder;
   const labelScope = (shown: LabelDefinition): LabelScope => {
     const own: LabelScope = {
@@ -1224,6 +1245,7 @@ function mapBoxBeforeClip(
       ellipsisFits: labelSource.ellipsisFits,
       drawnWidths,
       captured: cascade.capturedText(shown.textAttribute?.(cell)),
+      textStyle: labelSource.textStyle,
       runs: shown.textAttribute?.(cell) === undefined ? cascade.textRuns(shown.key) : undefined,
     };
     // A TEXT value gave the label other characters in place, so its layout follows its variant's.
@@ -1414,16 +1436,38 @@ function mapBoxBeforeClip(
           flowing.map((part) => part.cascade.style),
           context.variables
         );
-  // A grid in one column spaces its rows by `row-gap`, which `gap` sets too.
+  // A row spaces its layers by `column-gap` and a column, a grid in one column included, by `row-gap`
+  // (CSS Box Alignment 3 §8.1), each from the declaration that wins it, a `gap` or the longhand. A box
+  // whose gaps separate nothing, as a block or a table row, spaces its layers by none.
+  const reach = gapReach(reader);
+  const separates = reach === "items";
+  // A multi-column box's gap separates its columns, which the kit does not draw, so it stays unmapped,
+  // and so does a gap beside a `display` the build does not read.
+  if (reach === "nothing" && !makesColumns(reader)) {
+    for (const longhand of ["row-gap", "column-gap"]) {
+      const inert = winningLonghand(reader, longhand);
+      if (inert !== undefined) {
+        reader.mark(inert.declaration, "dropped", INERT_GAP, []);
+      }
+    }
+  }
+  const spacing = separates
+    ? winningLonghand(reader, layout.direction === "HORIZONTAL" ? "column-gap" : "row-gap")
+    : undefined;
   const itemSpacing =
     (grid === undefined ? undefined : ZERO) ??
     (centred === undefined ? undefined : foldGap(reader)) ??
     space ??
     spaced ??
-    (layout.oneColumnGrid === true ? number("row-gap", "itemSpacing") : undefined) ??
-    number("gap", "itemSpacing") ??
-    // A row spaces its layers by `column-gap` (CSS Box Alignment 3 §8.1), as `gap-x-4` does.
-    (layout.flex && layout.direction === "HORIZONTAL" ? number("column-gap", "itemSpacing") : undefined) ??
+    (spacing === undefined
+      ? undefined
+      : readLonghand(
+          reader,
+          spacing,
+          (value) => readNumber(value, context.variables),
+          describeNumber,
+          reader.feed("itemSpacing")
+        )) ??
     ZERO;
   const counterAlign =
     placed?.counterAlign ??
@@ -1738,7 +1782,24 @@ function readWraps(
   fitsOneLine: string | undefined
 ): void {
   const { style, layout } = holder;
-  if (!layout.flex || layout.direction !== "HORIZONTAL") {
+  if (!layout.flex) {
+    return;
+  }
+  // A flex box that does not wrap is single-line (CSS Flexbox 1 §6), so the gap that spaces its lines,
+  // `row-gap` in a row and `column-gap` in a column (CSS Box Alignment 3 §8.1), has none to space. A
+  // `flex-flow` that wins `flex-wrap` gives it no value the build reads, so its box may wrap. A
+  // declaration that wins the other gap too, as a whole `gap`, keeps what the box's spacing makes of it.
+  const horizontal = layout.direction === "HORIZONTAL";
+  const lines = winningLonghand(style, horizontal ? "row-gap" : "column-gap");
+  const wrap = winningLonghand(style, "flex-wrap");
+  if (
+    lines !== undefined &&
+    lines.declaration !== winningLonghand(style, horizontal ? "column-gap" : "row-gap")?.declaration &&
+    (wrap === undefined || wrap.value === "nowrap")
+  ) {
+    style.mark(lines.declaration, "dropped", SINGLE_LINE_GAP, []);
+  }
+  if (!horizontal) {
     return;
   }
   const detail =
@@ -1767,14 +1828,11 @@ function readWraps(
   );
   // `row-gap` spaces the lines a wrapping row breaks into (CSS Box Alignment 3 §8.1), so a row on one
   // line leaves it nothing to space.
-  if (wraps && detail !== undefined) {
-    style.read(
-      "row-gap",
-      (value) => value,
-      () => ({
-        outcome: "dropped",
-        detail: `the row sets its layers on one line, as ${detail}, so no gap between lines shows`,
-      }),
+  if (wraps && detail !== undefined && lines !== undefined) {
+    style.mark(
+      lines.declaration,
+      "dropped",
+      `the row sets its layers on one line, as ${detail}, so no gap between lines shows`,
       []
     );
   }
@@ -1794,7 +1852,7 @@ function breaksBeside(grower: { readonly name: string; readonly style: LayerStyl
   const minimum =
     written !== undefined && normalizeCss(written) !== "auto"
       ? `keeps a min-width of ${written}`
-      : isScrollContainer(grower.style)
+      : boxOverflow(grower.style).scrollContainer
         ? "keeps a min-width of auto, which is zero on a scroll container (CSS Flexbox 1 §4.5)"
         : "keeps its content-based minimum size (CSS Flexbox 1 §4.5)";
   return `the layer that grows, ${grower.name}, ${minimum}, and CSS collects items into a line until the next one's outer hypothetical main size, its flex base size clamped by its minimum, would not fit the row's inner width (CSS Flexbox 1 §9.3 step 1), so the row breaks a line where its other layers leave less than that, and a Figma row never wraps`;
@@ -2275,14 +2333,12 @@ function lineStretch(holder: Holder, style: LayerStyle): "own" | "unset" | "none
 }
 
 /**
- * Whether a flex column sets a gap between its rows, as `gap` or `row-gap`, which the build may not
- * draw as the column's spacing in a column that hugs its height. A gap of `normal` or 0 sets none.
+ * Whether a flex column sets a gap between its rows, from the declaration that wins `row-gap`, a `gap`
+ * or the longhand, which the build may not draw as the column's spacing in a column that hugs its
+ * height. A gap of `normal` or 0 sets none, and one the build cannot read in pixels may set one.
  */
 function spacesRows(style: LayerStyle): boolean {
-  return ["gap", "row-gap"].some((property) => {
-    const gap = style.resolved(property);
-    return gap !== undefined && normalizeCss(gap) !== "normal" && evaluateLength(gap) !== 0;
-  });
+  return gapPixels(winningLonghand(style, "row-gap")) !== 0;
 }
 
 /**
@@ -2613,19 +2669,21 @@ function sizingInside(
  * @param holder - The box.
  * @param cascade - The box's cascade, which cascades the label's element.
  * @param label - The label the box shows in the cell, or undefined for none.
+ * @param cell - The cell.
  * @param growing - The index of the box's layer that grows, or undefined for none.
  * @param clips - Whether the box clips what overflows it.
- * @returns The holder whose style and layout the label maps from, and whether the capture measured
- *   room there for the label's first character and an ellipsis.
+ * @returns The holder whose style and layout the label maps from, whether the capture measured
+ *   room there for the label's first character and an ellipsis, and the style its text renders by.
  */
 function labelBox(
   holder: Holder,
   cascade: BoxCascade,
   label: LabelDefinition | undefined,
+  cell: Cell,
   growing: number | undefined,
   clips: boolean
 ) {
-  const box = { holder, ellipsisFits: cascade.measured?.ellipsisFits === true };
+  const box = { holder, ellipsisFits: cascade.measured?.ellipsisFits === true, textStyle: holder.style };
   if (label === undefined) {
     return box;
   }
@@ -2635,8 +2693,13 @@ function labelBox(
   }
   // The measurement is the element's whose style the label maps from.
   const { ellipsisFits } = element.measured;
-  const own = labelElementHolder(holder, element.style, label, growing, { ellipsisFits, rowClips: clips });
-  return own === undefined ? box : { holder: own, ellipsisFits };
+  const own = labelElementHolder(holder, element.style, label, labelCharacters(label, cell), growing, {
+    ellipsisFits,
+    rowClips: clips,
+  });
+  return own._tag === "Own"
+    ? { holder: own.holder, ellipsisFits, textStyle: own.holder.style }
+    : { ...box, textStyle: own.textStyle };
 }
 
 /** An icon the box shows, as it maps before the box's layout: its side, its style and its layer. */

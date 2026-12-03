@@ -25,17 +25,17 @@ import type {
   ShadowSpec,
 } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
-import { clippingDeclarations } from "./overflow-axes";
+import { boxOverflow } from "./overflow-axes";
 
 /**
- * Whether a box clips its content in CSS, on either axis, as {@link clippingDeclarations} reads each
- * axis from the declaration that wins it.
+ * Whether a box clips its content in CSS, on either axis, as {@link boxOverflow} reads each axis
+ * from the declaration that wins it.
  *
  * @param style - The box's style.
  * @returns True where it clips.
  */
 export function clipsInCss(style: LayerStyle): boolean {
-  return clippingDeclarations(style).length > 0;
+  return boxOverflow(style).clipping.length > 0;
 }
 
 /** Whether a placement on one axis puts the layer past an edge of its parent. */

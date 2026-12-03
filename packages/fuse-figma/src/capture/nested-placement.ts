@@ -380,7 +380,7 @@ export function nestedLayout(
       nestedDeclaration("display", "flex"),
       nestedDeclaration("flex-direction", "column"),
       nestedDeclaration("align-items", "flex-start"),
-      nestedDeclaration("gap", `${String(open.alignOffset)}px`),
+      nestedDeclaration("row-gap", `${String(open.alignOffset)}px`),
       nestedDeclaration("padding-top", padding("top")),
     ]),
     [offset, popup.root]
@@ -392,7 +392,7 @@ export function nestedLayout(
       { property: "display", value: "flex" },
       { property: "flex-direction", value: "row" },
       { property: "align-items", value: "flex-start" },
-      { property: "gap", value: `${String(open.sideOffset - endPadding)}px` },
+      { property: "column-gap", value: `${String(open.sideOffset - endPadding)}px` },
     ],
   };
 }

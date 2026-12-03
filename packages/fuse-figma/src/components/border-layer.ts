@@ -26,7 +26,7 @@ import type { VariableIndex } from "./css-values";
 import { edgeLayer, fixedLength, outOfLayout, strokeRoom } from "./kit-spec";
 import type { BoxSpec, FrameLayerSpec, NumberSpec, SizeSpec, StrokeSide, StrokeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
-import { clippingDeclarations } from "./overflow-axes";
+import { boxOverflow } from "./overflow-axes";
 import { isPaddingBoxLayer } from "./padding-box-fill";
 
 /** The key and name of the layer that draws a box's border under its other layers. */
@@ -304,7 +304,7 @@ export function drawBorderUnderLayers(
   if (reaches.length === 0) {
     return box;
   }
-  const [clipping] = clippingDeclarations(reader);
+  const [clipping] = boxOverflow(reader).clipping;
   if (clipping !== undefined) {
     leaveUnmapped(reader, [clipping], (value) => value !== "", CLIPS);
     return box;

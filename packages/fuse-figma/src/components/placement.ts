@@ -55,6 +55,7 @@ import { applyPivot } from "./pivot-part";
 import type { PivotPlan } from "./pivot-part";
 import { wrapPlaced } from "./placement-wrapper";
 import type { SubgridLayout } from "./subgrid-row";
+import { winningLonghand } from "./winning-longhand";
 
 /**
  * The side of the frame `end-frame.ts` draws where a row's layers pack: `end` for the layers after
@@ -711,13 +712,15 @@ function endsAt(row: EndRow, part: LayerStyle, width: string): boolean {
   const { style, layout } = row;
   const keyword = (reader: LayerStyle, property: string): string =>
     normalizeCss(reader.resolved(property) ?? "");
+  // The row spaces its layers by `column-gap`, from a `gap` or its own declaration.
+  const columns = winningLonghand(style, "column-gap");
+  const gap = columns === undefined ? "0px" : columns.value;
   const holds =
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
     keyword(style, "align-items") === "center" &&
     !["", "static"].includes(keyword(style, "position")) &&
     (!style.has("border-width") || evaluateLength(style.resolved("border-width") ?? "") === 0) &&
-    !style.has("column-gap") &&
     row.layers > 0 &&
     row.endsFlush &&
     keyword(part, "position") === "absolute" &&
@@ -725,11 +728,8 @@ function endsAt(row: EndRow, part: LayerStyle, width: string): boolean {
     STATIC_ACROSS.every((property) => !part.has(property));
   return (
     holds &&
-    sumsTo(style.resolved("padding-right") ?? "0px", [
-      part.resolved("right") ?? "",
-      style.resolved("gap") ?? "0px",
-      width,
-    ])
+    gap !== undefined &&
+    sumsTo(style.resolved("padding-right") ?? "0px", [part.resolved("right") ?? "", gap, width])
   );
 }
 

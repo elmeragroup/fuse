@@ -20,7 +20,7 @@ import type { VariableIndex } from "./css-values";
 import { fixedLength } from "./kit-spec";
 import type { BoxSpec, NumberSpec, SizeSpec } from "./kit-spec";
 import type { CoverageNote, Feed, LayerStyle } from "./layer-style";
-import { clippingDeclarations, OVERFLOW_PROPERTIES } from "./overflow-axes";
+import { boxOverflow, OVERFLOW_PROPERTIES } from "./overflow-axes";
 import { roomyMaximum, withRoom } from "./popup-room";
 import { readContainment } from "./size-containment";
 import type { PercentBasis } from "./sizing-value";
@@ -105,7 +105,7 @@ export function readSizing(
     reader.feed("sizing")
   );
   readContainment(reader, room, horizontal.size);
-  const clipping = clippingDeclarations(reader);
+  const { clipping } = boxOverflow(reader);
   for (const property of OVERFLOW_PROPERTIES) {
     reader.read(
       property,

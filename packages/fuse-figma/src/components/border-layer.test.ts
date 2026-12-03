@@ -177,6 +177,15 @@ describe("a placed layer's shadow on a box that clips", () => {
     ],
     // `hidden` beside an unset `overflow-y` makes that axis `auto`, which clips too.
     ["`overflow-x: hidden`", "border overflow-x-hidden", "0_1px", "overflow-x-hidden", "overflow-x"],
+    // The `visible` across computes to `auto` beside the `hidden` down, and the `hidden` is what
+    // makes the box clip.
+    [
+      "the `overflow-y: hidden` beside an `overflow-x: visible`",
+      "border overflow-x-visible overflow-y-hidden",
+      "0_1px",
+      "overflow-y-hidden",
+      "overflow-y",
+    ],
     // Chromium paints (20,22), 2px below the box, which clips across only.
     [
       "`overflow-x: clip` beside a shadow past the box",
