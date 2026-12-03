@@ -1447,6 +1447,6 @@ describe("a part the build leaves out below a flex row that hugs its height", ()
       throw new Error("the build drew no variant");
     }
     expect(["a", "b", "ghost"].map((key) => downOf(root, key))).toEqual(["fill", "hug", undefined]);
-    expect(kitCheckOf({ ...built, browser: [], root })).toBe("accepted");
+    expect(kitCheckOf(built)).toBe("accepted");
   });
 });

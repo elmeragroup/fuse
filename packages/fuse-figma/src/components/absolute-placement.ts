@@ -39,62 +39,34 @@
  * mode (`oneLength`), keeps its place only in a placement wrapper (`placement-wrapper.ts`), as
  * `wrapIfVarying` says, so the plan names the wrapper it needs.
  *
+ * A frame that centres itself on a containing block one step above its parent, by `top-1/2 left-1/2`
+ * and a -50% translate, is the exception to the translate and the containing block: it takes a
+ * `centre` place on both axes from that block. The block plans where its frame lays the parent out,
+ * by the alignments and paddings that frame reads (`centringBlock`), and the parent plans the part's
+ * offset from that plan (`planCentring`). Every shape that rule cannot prove right leaves the
+ * place unmapped with the reason.
+ *
  * `box-mapping.ts` plans the place, and every length it sets, before the part maps, so the sizing
  * gives a `stretch` axis the length the parent leaves it and a refused place leaves it none, and
  * `placement.ts` reads it once the part maps.
  */
+import { sameNumber } from "./box-paint";
 import type { Room } from "./box-room";
-import {
-  affineLength,
-  constantOf,
-  evaluatePercentage,
-  normalizeCss,
-  scaleAffine,
-  sumAffine,
-} from "./css-values";
-import type { AffineLength } from "./css-values";
-import type { AxisPlacementSpec, EdgePlacementSpec, InstanceAxisPlacementSpec } from "./kit-spec";
+import { transformsAboutBorderBox } from "./box-transform";
+import { evaluateLength, evaluatePercentage, normalizeCss, splitTopLevel } from "./css-values";
+import { border, HORIZONTAL, limits, planAxis, refused, sets, VERTICAL } from "./edge-axis";
+import type { Axis, PlacedLayer, PlacementContext, PlannedAxis, Refused } from "./edge-axis";
+import { keepsOwnWidth } from "./flex-item-width";
+import { fixedLength, strokeRoom } from "./kit-spec";
+import type {
+  AxisPlacementSpec,
+  BoxSpec,
+  EdgePlacementSpec,
+  InstanceAxisPlacementSpec,
+  NumberSpec,
+} from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
-
-/** The properties that place a part on one axis, and its parent's borders and paddings there. */
-type Axis = {
-  readonly name: "horizontal" | "vertical";
-  readonly start: string;
-  readonly end: string;
-  readonly length: string;
-  readonly min: string;
-  readonly max: string;
-  readonly startBorder: string;
-  readonly endBorder: string;
-  readonly startPadding: string;
-  readonly endPadding: string;
-};
-
-const HORIZONTAL: Axis = {
-  name: "horizontal",
-  start: "left",
-  end: "right",
-  length: "width",
-  min: "min-width",
-  max: "max-width",
-  startBorder: "border-left-width",
-  endBorder: "border-right-width",
-  startPadding: "padding-left",
-  endPadding: "padding-right",
-};
-
-const VERTICAL: Axis = {
-  name: "vertical",
-  start: "top",
-  end: "bottom",
-  length: "height",
-  min: "min-height",
-  max: "max-height",
-  startBorder: "border-top-width",
-  endBorder: "border-bottom-width",
-  startPadding: "padding-top",
-  endPadding: "padding-bottom",
-};
+import { MARGINS } from "./margin-box";
 
 /** The offsets of an absolute box. */
 const OFFSETS = ["top", "right", "bottom", "left"] as const;
@@ -122,44 +94,6 @@ export function holdsAbsolutes(style: LayerStyle, positionedBy: string | undefin
   );
 }
 
-/** What the place of an absolute part rests on in its parent. */
-export type PlacementContext = {
-  /** The style of the box that holds the part. */
-  readonly parent: LayerStyle;
-  /** The positioned element around the box with its border box, where the definition names one. */
-  readonly positionedBy: string | undefined;
-  /**
-   * Whether the capture measured the parent's border box as the padding box of the part's
-   * containing block, an element above the parent, in every mode (`parentSpansBlock`).
-   */
-  readonly parentSpansBlock: boolean;
-  /**
-   * The axes along which the capture measured the part one length in every mode (`oneLength`),
-   * empty where it measured none.
-   */
-  readonly oneLength: ReadonlySet<"horizontal" | "vertical">;
-  /** The styles of the parts in the parent's flow, which a centre offset's parent height reads. */
-  readonly flow: readonly LayerStyle[];
-  /** How many layers sit in the parent's flow: its parts, icons and label. */
-  readonly layers: number;
-  /**
-   * The parent's padding box on each axis in pixels, where its lengths are literals, as the room an
-   * absolute part has says: what the part's percentages take.
-   */
-  readonly paddingBox: { readonly horizontal: number | undefined; readonly vertical: number | undefined };
-};
-
-/** An axis as planned: its place, and the length a stretch leaves the part where the room knows it. */
-type PlannedAxis = {
-  readonly kind: "axis";
-  readonly at: AxisPlacementSpec;
-  /** The stretched length in pixels, where the parent's padding box is a literal. */
-  readonly length: number | undefined;
-};
-
-/** Why a part has no place. */
-type Refused = { readonly kind: "refused"; readonly why: string };
-
 /**
  * An instance placed at its parent's end across, at a width a mode can change, which the build draws
  * in a placement wrapper (`placement-wrapper.ts`): `outer` is the parent's outer width where the room
@@ -184,23 +118,11 @@ export type PlacementPlan =
     }
   | Refused;
 
-/** The kind of layer a part draws as, which decides the places it can take. */
-export type PlacedLayer = "frame" | "instance";
-
-/** A refusal with its reason. */
-const refused = (why: string): Refused => ({ kind: "refused", why });
-
 const NOT_POSITIONED =
   "the absolute part's containing block lies above its parent, which the set does not draw";
 const BORDERED_SPAN =
   "the absolute part's containing block lies above its parent, which spans it but draws a border inside the block's padding box";
 const MOVED = "a turn, a translate or a scale moves the absolute part off its offsets";
-const UNPLACED = refused(
-  "the absolute part's offsets and lengths place it neither by its parent's edges nor its centre in every mode"
-);
-const NO_ROOM = refused(
-  "the absolute part's offsets leave it no length between its parent's edges, where CSS draws it empty"
-);
 /**
  * Why an absolute part has no place where CSS paints it between in-flow layers whose flow order
  * Figma keeps, as `paint-order.ts` decides.
@@ -218,40 +140,6 @@ export const PAINTED_OVER = refused(
 const UNWRAPPED = refused(
   "a mode can change the absolute instance's length at its parent's bottom, at a centre, or across beside a place other than the top, and only a wrapper for an instance at its parent's right and top is known to keep such a place (PG16)"
 );
-const BOUNDED = (property: string): Refused =>
-  refused(
-    `\`${property}\` bounds a length the parent's edges set, which Figma's constraints would carry past the bound as the parent resizes`
-  );
-
-/** A property's value as one length in pixels in every mode, or undefined. */
-function constant(style: LayerStyle, property: string): number | undefined {
-  const value = style.resolved(property);
-  const length = value === undefined ? undefined : affineLength(value);
-  return length === undefined ? undefined : constantOf(length);
-}
-
-/** Whether a box sets an offset or length, one other than `auto`. */
-function sets(style: LayerStyle, property: string): boolean {
-  return normalizeCss(style.resolved(property) ?? "auto") !== "auto";
-}
-
-/**
- * Whether a box sets a `min-*` or `max-*` that can change a length (CSS 2.1 §10.4, §10.7): a minimum
- * other than its initial `auto` or zero, or a maximum other than its initial `none`, zero included.
- */
-function limits(style: LayerStyle, property: string, kind: "minimum" | "maximum"): boolean {
-  const value = normalizeCss(style.resolved(property) ?? "");
-  return kind === "minimum" ? !["", "auto", "0", "0px"].includes(value) : !["", "none"].includes(value);
-}
-
-/** The parent's border on a side: the side's own width, else `border-width`'s, else none. */
-function border(parent: LayerStyle, side: string): number | undefined {
-  if (parent.has(side)) {
-    return constant(parent, side);
-  }
-  return parent.has("border-width") ? constant(parent, "border-width") : 0;
-}
-
 /**
  * Whether a box draws no border on any side, so a static parent the capture measured as spanning its
  * child's containing block (`parentSpansBlock`) has its outer edge on the block's padding edge, and
@@ -264,172 +152,6 @@ export function bordersNothing(parent: LayerStyle): boolean {
   return [HORIZONTAL, VERTICAL].every((axis) =>
     [axis.startBorder, axis.endBorder].every((side) => border(parent, side) === 0)
   );
-}
-
-/** A length on one side as an affine length, 0 where the box sets none. */
-const lengthOf = (style: LayerStyle, property: string): AffineLength | undefined =>
-  affineLength(style.resolved(property) ?? "0px");
-
-/**
- * The height of a parent's border box where its one layer in flow sets it: the parent sets no height
- * or height limit, and the layer sets its own height and no margin down, so the parent is as tall as
- * the layer and its own padding and borders (CSS 2.1 §10.6.3).
- */
-function parentHeight(context: PlacementContext): AffineLength | undefined {
-  const { parent, flow, layers } = context;
-  const [only] = flow;
-  const free = ["height", "min-height", "max-height"].every((property) =>
-    ["auto", "none", "0px", "0"].includes(normalizeCss(parent.resolved(property) ?? "auto"))
-  );
-  if (only === undefined || flow.length !== 1 || layers !== 1 || !free) {
-    return undefined;
-  }
-  const margins = ["margin-top", "margin-bottom"].map((property) => lengthOf(only, property));
-  if (margins.some((margin) => margin?.constant !== 0 || margin.coefficients.size > 0)) {
-    return undefined;
-  }
-  const parts = [
-    lengthOf(parent, "padding-top"),
-    lengthOf(parent, "padding-bottom"),
-    lengthOf(parent, parent.has("border-top-width") ? "border-top-width" : "border-width"),
-    lengthOf(parent, parent.has("border-bottom-width") ? "border-bottom-width" : "border-width"),
-    affineLength(only.resolved("height") ?? ""),
-  ];
-  return parts.every((part) => part !== undefined) ? sumAffine(parts) : undefined;
-}
-
-/**
- * The offset of an instance's centre from its parent's centre, down, where it is one length in every
- * mode: the parent's top border, the instance's `top` and half its height, less half the parent's
- * height, with no `bottom` beside it.
- */
-function centreOffset(style: LayerStyle, context: PlacementContext): number | undefined {
-  const top = affineLength(style.resolved("top") ?? "");
-  const height = affineLength(style.resolved("height") ?? "");
-  const outer = parentHeight(context);
-  const topBorder = lengthOf(
-    context.parent,
-    context.parent.has("border-top-width") ? "border-top-width" : "border-width"
-  );
-  if (
-    top === undefined ||
-    height === undefined ||
-    outer === undefined ||
-    topBorder === undefined ||
-    sets(style, "bottom")
-  ) {
-    return undefined;
-  }
-  return constantOf(sumAffine([topBorder, top, scaleAffine(height, 0.5), scaleAffine(outer, -0.5)]));
-}
-
-/** Where a part sits on one axis, as the module comment says, or the reason it has no place there. */
-function planAxis(
-  style: LayerStyle,
-  layer: PlacedLayer,
-  axis: Axis,
-  context: PlacementContext
-): PlannedAxis | Refused {
-  const { parent } = context;
-  const startBorder = border(parent, axis.startBorder);
-  const endBorder = border(parent, axis.endBorder);
-  const start = sets(style, axis.start) ? constant(style, axis.start) : undefined;
-  const end = sets(style, axis.end) ? constant(style, axis.end) : undefined;
-  const offsetsRead =
-    startBorder !== undefined &&
-    endBorder !== undefined &&
-    (!sets(style, axis.start) || start !== undefined) &&
-    (!sets(style, axis.end) || end !== undefined);
-  if (
-    layer === "instance" &&
-    axis.name === "vertical" &&
-    startBorder !== undefined &&
-    start === undefined &&
-    end === undefined
-  ) {
-    const offset = centreOffset(style, context);
-    if (offset !== undefined) {
-      return { kind: "axis", at: { kind: "centre", offset }, length: undefined };
-    }
-  }
-  if (!offsetsRead) {
-    return UNPLACED;
-  }
-  if (layer === "instance") {
-    if (start !== undefined && end === undefined) {
-      return { kind: "axis", at: { kind: "start", start: startBorder + start }, length: undefined };
-    }
-    if (end !== undefined && start === undefined) {
-      return { kind: "axis", at: { kind: "end", end: endBorder + end }, length: undefined };
-    }
-    return UNPLACED;
-  }
-  const length = normalizeCss(style.resolved(axis.length) ?? "auto");
-  const share = evaluatePercentage(length);
-  const flush =
-    startBorder + endBorder === 0 &&
-    [axis.startPadding, axis.endPadding].every(
-      (property) => !parent.has(property) || constant(parent, property) === 0
-    );
-  // `inherit` takes the parent's computed length, which is its padding box only where nothing else
-  // sizes the parent on the axis: no limit of its own, and no border or padding inside the length.
-  const inheritsWhole =
-    style.inherits(axis.length) &&
-    flush &&
-    !limits(parent, axis.min, "minimum") &&
-    !limits(parent, axis.max, "maximum");
-  const full = share === 1 || inheritsWhole;
-  const bound = limits(style, axis.min, "minimum")
-    ? axis.min
-    : limits(style, axis.max, "maximum")
-      ? axis.max
-      : undefined;
-  const paddingBox = context.paddingBox[axis.name];
-  // The parent's outer length, which the distances measure from, where the room knows it.
-  const outer = paddingBox === undefined ? undefined : paddingBox + startBorder + endBorder;
-  const stretch = (startDistance: number, endDistance: number): PlannedAxis | Refused => {
-    if (bound !== undefined) {
-      return BOUNDED(bound);
-    }
-    const spans = outer === undefined ? undefined : outer - startDistance - endDistance;
-    return spans !== undefined && spans <= 0
-      ? NO_ROOM
-      : { kind: "axis", at: { kind: "stretch", start: startDistance, end: endDistance }, length: spans };
-  };
-  const own =
-    length !== "auto" && share === undefined && !style.inherits(axis.length)
-      ? constant(style, axis.length)
-      : undefined;
-  // An inherited length that is not the parent's whole one is the length the parent declares.
-  const inherited = style.inherits(axis.length) && !full ? constant(style, axis.length) : undefined;
-  const fixed = own ?? inherited;
-  if (start !== undefined && end !== undefined) {
-    return length === "auto" ? stretch(startBorder + start, endBorder + end) : UNPLACED;
-  }
-  if (start !== undefined) {
-    // A share from a zero start in a parent with no border or padding on the axis, whose length the
-    // room knows, keeps both of its ends a share of the parent's outer length, which SCALE keeps.
-    if (share !== undefined && start === 0 && flush && paddingBox !== undefined) {
-      return bound === undefined
-        ? { kind: "axis", at: { kind: "scale", start }, length: undefined }
-        : BOUNDED(bound);
-    }
-    if (full) {
-      return stretch(startBorder + start, endBorder - start);
-    }
-    return fixed === undefined
-      ? UNPLACED
-      : { kind: "axis", at: { kind: "start", start: startBorder + start }, length: undefined };
-  }
-  if (end !== undefined) {
-    if (full) {
-      return stretch(startBorder - end, endBorder + end);
-    }
-    return fixed === undefined
-      ? UNPLACED
-      : { kind: "axis", at: { kind: "end", end: endBorder + end }, length: undefined };
-  }
-  return UNPLACED;
 }
 
 /**
@@ -652,4 +374,498 @@ export function instancePlacement(
   }
   const { horizontal, vertical } = placement;
   return own(horizontal) && own(vertical) ? { ...placement, horizontal, vertical } : undefined;
+}
+
+/**
+ * A box's `translate` as shares of its own size, as `-translate-x-1/2` moves it back by half its
+ * width: one per axis it names, each undefined where it is no percentage.
+ *
+ * @param style - The box's style.
+ * @returns The shares across, then down.
+ */
+export function translateShares(style: LayerStyle): readonly (number | undefined)[] {
+  return splitTopLevel(normalizeCss(style.resolved("translate") ?? ""), " ").map(evaluatePercentage);
+}
+
+/**
+ * Whether a box sets the offsets of the centring pattern, `absolute top-1/2 left-1/2 -translate-x-1/2
+ * -translate-y-1/2`: offsets that put its corner on its containing block's padding box centre and a
+ * -50% translate that moves it back by half its size (CSS 2.1 §10.3.7, §10.6.4). It says nothing of
+ * where the box lands, which an end inset, a margin or a motion path can still move.
+ *
+ * @param style - The box's style.
+ * @returns True where the box sets those offsets and that translate.
+ */
+export function setsCentringOffsets(style: LayerStyle): boolean {
+  const translate = translateShares(style);
+  return (
+    normalizeCss(style.raw("position") ?? "") === "absolute" &&
+    ["top", "left"].every((property) => evaluatePercentage(style.resolved(property) ?? "") === 0.5) &&
+    translate.length === 2 &&
+    translate.every((share) => share === -0.5)
+  );
+}
+
+/**
+ * The facts of a frame that a part centred on it reads: its direction, alignments, sizing, stroke
+ * and paddings, the ones its frame lays its layer out by (`centringBlock`).
+ */
+export type BlockFrame = Pick<
+  BoxSpec,
+  | "direction"
+  | "primaryAlign"
+  | "counterAlign"
+  | "sizing"
+  | "stroke"
+  | "paddingTop"
+  | "paddingRight"
+  | "paddingBottom"
+  | "paddingLeft"
+>;
+
+/** Where a containing block's auto layout puts its one layer along one axis, and its centre. */
+type BlockAxis = {
+  /** The block's outer length. */
+  readonly length: number;
+  /** The room before the layer: the block's padding and its stroke's room. */
+  readonly before: number;
+  /** The room after the layer. */
+  readonly after: number;
+  /** How the block aligns the layer along the axis. */
+  readonly align: "MIN" | "CENTER" | "MAX";
+  /** The centre of the block's padding box, from its outer start edge, inside its border. */
+  readonly centre: number;
+};
+
+/**
+ * A containing block that lays out a part's parent as its one drawn layer, where a part that centres
+ * itself on the block takes its offset from (`planCentring`). The block's frame lays the parent out
+ * by the alignments and paddings the plan reads, so the parent sits where the plan puts it.
+ */
+export type CentringBlock = {
+  readonly kind: "block";
+  /** How many elements lie above the block's element in the capture. */
+  readonly depth: number;
+  readonly horizontal: BlockAxis;
+  readonly vertical: BlockAxis;
+};
+
+/** A layer a block draws, as {@link centringBlock} reads it. */
+export type BlockLayer = {
+  readonly style: LayerStyle;
+  /** What positions the layer's box where its classes leave it static, or undefined. */
+  readonly positionedBy: string | undefined;
+  /** Whether the layer is a frame part of the block's own element tree, no pseudo-element. */
+  readonly framePart: boolean;
+};
+
+/** A box that may be the containing block a part centres itself on, as {@link centringBlock} reads it. */
+export type BlockFacts = {
+  readonly style: LayerStyle;
+  /** What positions the box where its classes leave it static, or undefined. */
+  readonly positionedBy: string | undefined;
+  /** How many elements lie above the box's element in the capture, undefined for none. */
+  readonly depth: number | undefined;
+  /**
+   * Whether the box is a root, which the kit draws at the lengths its CSS declares, or a part, which
+   * a flex row around it can shrink or grow past them.
+   */
+  readonly drawnAs: "root" | "part";
+  /** Whether the box lays its layers out by flexbox. */
+  readonly flex: boolean;
+  readonly frame: BlockFrame;
+  /** The box's CSS border width on each side, which its padding box lies inside. */
+  readonly borders: Readonly<Record<"top" | "right" | "bottom" | "left", number | undefined>>;
+  /** How many layers sit in the box's flow: its parts, icons and label. */
+  readonly inFlow: number;
+  /** How many icons the box places out of its flow. */
+  readonly placedIcons: number;
+  /** Every part the box draws, in flow or not. */
+  readonly drawn: readonly BlockLayer[];
+  /**
+   * Whether the part that centres itself on the box is the only child of the box's layer: that
+   * layer's element holds no other element, and its frame no label, icon, pseudo-element or other part.
+   */
+  readonly centredAlone: boolean;
+};
+
+const NO_BLOCK = refused(
+  "the absolute part centres on a containing block above its parent, and the kit places such a part only where that block is a positioned flex row, a border box at fixed literal lengths, paddings and borders, whose one drawn layer is the parent, static and untransformed, at the start, centre or end of each axis"
+);
+const PART_BLOCK = refused(
+  "the absolute part centres on a containing block above its parent, and that block is a part, or a root without `flex: none` or `shrink-0`, which a flex row around it can shrink or grow past the lengths the kit draws it at"
+);
+const NOT_ONLY_CHILD = refused(
+  "the absolute part centres on a containing block above its parent, and the kit places such a part only as its parent's only child, since CSS paints a sibling that holds a stacking context of its own in tree order, over the part where it follows it"
+);
+const NOT_CHILD = refused(
+  "the absolute part centres on a containing block above its parent, and the part's element is not a child of its parent's element, or that element not a child of the block's, so a box between them that the kit does not draw can move it"
+);
+const UNSIZED_PARENT = refused(
+  "the absolute part centres on a containing block above its parent, and the parent's frame is not a border box at fixed literal lengths with no margin, which the part's offset from its centre reads"
+);
+const LIMITED = refused(
+  "the absolute part centres on a containing block above its parent, and the kit places such a part only where the block, the parent and the part set no `min-*` or `max-*`, which can change a length the offset reads in some mode"
+);
+const CLIPPED = refused(
+  "the absolute part centres on a containing block above its parent, whose frame clips where its `overflow` clips: CSS paints the part past the parent, where the frame would cut it"
+);
+const SHADOWED = refused(
+  "the absolute part centres on a containing block above its parent, and this placement rule takes only a parent that casts no shadow"
+);
+const PARENT_HOLDS = refused(
+  "the absolute part's parent may be its containing block through a declaration other than `position`, as a filter, a perspective, `will-change` or containment make it, which the kit does not place a centred part against"
+);
+const OWN_MOVE = refused(
+  "the absolute part centres itself by its offsets and a -50% translate, and a margin, a turn, a scale or a translate that takes another box than its border box moves it off that centre"
+);
+const END_INSET = refused(
+  "the absolute part centres itself by its `top` and `left`, and this placement rule takes no part that sets a `right` or `bottom` beside them, as a `right` that wins over `left` in a right-to-left block"
+);
+const MOTION = refused(
+  "the absolute part centres itself by its offsets, and an `offset-path` moves it along a path from there"
+);
+const VARYING_PART = refused(
+  "the absolute part centres on a containing block above its parent, and it is not at a literal width and height that the capture measured one length in every mode, where an instance keeps the origin its main's length gives the layer"
+);
+const PADS_ONE_SIDE = refused(
+  "the absolute part centres itself on its parent, which pads one side more than the other on an axis: CSS centres the part on the parent's padding box, where Figma's auto layout centres it in the content box"
+);
+
+/**
+ * The declarations other than a position or a transform that make a box the containing block of its
+ * absolute descendants, each with the values that do not: a filter or a backdrop filter (Filter
+ * Effects 1 §5, Filter Effects 2 §3), a perspective (CSS Transforms 2 §6.1), a `will-change` that names
+ * any of those (CSS Will Change 1 §2), paint or layout containment, directly or through
+ * `container-type` or `content-visibility` (CSS Containment 2 §3.2, §4), a 3D transform style (CSS
+ * Transforms 2 §6.1) and an offset path (Motion Path 1 §2).
+ */
+const HOLDS_WHERE_SET: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["filter", new Set(["none"])],
+  ["backdrop-filter", new Set(["none"])],
+  ["-webkit-backdrop-filter", new Set(["none"])],
+  ["perspective", new Set(["none"])],
+  ["will-change", new Set(["auto"])],
+  ["contain", new Set(["none", "size", "inline-size", "style"])],
+  ["container-type", new Set(["normal"])],
+  ["content-visibility", new Set(["visible"])],
+  ["transform-style", new Set(["flat"])],
+  ["offset-path", new Set(["none"])],
+]);
+
+/** The properties that move or turn a box past the -50% translate that centres it. */
+const BEYOND_TRANSLATE = ["transform", "rotate", "scale"] as const;
+
+/** A literal number, or undefined for a bound one. */
+const literalOf = (value: NumberSpec | undefined): number | undefined =>
+  value?.kind === "literal" ? value.value : undefined;
+
+/** A fixed literal length, or undefined for any other size. */
+function literalOfSize(size: BoxSpec["sizing"]["horizontal"]): number | undefined {
+  return literalOf(fixedLength(size));
+}
+
+/** Whether a box sets a `min-*` or `max-*` on either axis that can change a length. */
+function limitsAny(style: LayerStyle): boolean {
+  return [HORIZONTAL, VERTICAL].some(
+    (axis) => limits(style, axis.min, "minimum") || limits(style, axis.max, "maximum")
+  );
+}
+
+/** Whether a box sets a margin other than zero on any side. */
+function hasMargin(style: LayerStyle): boolean {
+  return MARGINS.some((property) => evaluateLength(style.resolved(property) ?? "0px") !== 0);
+}
+
+/** Whether a box sets a value other than `none` on any of the properties. */
+function setsAny(style: LayerStyle, properties: readonly string[]): boolean {
+  return properties.some((property) => !["", "none"].includes(normalizeCss(style.resolved(property) ?? "")));
+}
+
+/**
+ * Where a frame's auto layout puts its one layer on one axis, where every length it reads is a
+ * literal, its stroke draws its border, and it aligns that layer at the start, centre or end.
+ */
+function blockAxis(
+  frame: BlockFrame,
+  borders: BlockFacts["borders"],
+  axis: "horizontal" | "vertical"
+): BlockAxis | undefined {
+  const [startSide, endSide] =
+    axis === "horizontal" ? (["left", "right"] as const) : (["top", "bottom"] as const);
+  const length = literalOfSize(frame.sizing[axis]);
+  const startPadding = literalOf(frame[axis === "horizontal" ? "paddingLeft" : "paddingTop"]);
+  const endPadding = literalOf(frame[axis === "horizontal" ? "paddingRight" : "paddingBottom"]);
+  const startStroke = literalOf(strokeRoom(frame.stroke, startSide));
+  const endStroke = literalOf(strokeRoom(frame.stroke, endSide));
+  const align =
+    (frame.direction === "HORIZONTAL") === (axis === "horizontal") ? frame.primaryAlign : frame.counterAlign;
+  if (
+    length === undefined ||
+    startPadding === undefined ||
+    endPadding === undefined ||
+    startStroke === undefined ||
+    endStroke === undefined ||
+    // The stroke draws the border, so Figma's layout leaves the room CSS's border box does.
+    startStroke !== borders[startSide] ||
+    endStroke !== borders[endSide] ||
+    (align !== "MIN" && align !== "CENTER" && align !== "MAX")
+  ) {
+    return undefined;
+  }
+  return {
+    length,
+    before: startPadding + startStroke,
+    after: endPadding + endStroke,
+    align,
+    centre: (startStroke + length - endStroke) / 2,
+  };
+}
+
+/**
+ * Plan a box as the containing block a part below it centres itself on, before its parts map. The
+ * plan holds only where Figma's auto layout provably puts the box's one layer, the part's parent,
+ * where the plan reads: a positioned flex row and a root, a border box at fixed literal lengths,
+ * paddings and borders drawn by its stroke, at the start, centre or end of each axis, with no
+ * `min-*` or `max-*`, whose one drawn layer is a frame part, static and untransformed, with no
+ * margin, that holds the centred part as its only child.
+ *
+ * The frame then lays its layer out by the alignments and paddings the plan reads
+ * ({@link BlockFacts.frame}). Each rule that moves them in `box-mapping.ts` needs a label, an
+ * icon, a second layer, a column, a layer that is not fixed, a translate, `space-between`, or a root
+ * in a flex row, which the plan or `planCentring` refuses.
+ *
+ * @param block - The box's facts.
+ * @returns The plan, or why the box has none.
+ */
+export function centringBlock(block: BlockFacts): CentringBlock | Refused {
+  const { style, frame } = block;
+  const [lone, ...others] = block.drawn;
+  if (
+    !holdsAbsolutes(style, block.positionedBy) ||
+    !block.flex ||
+    frame.direction !== "HORIZONTAL" ||
+    !["", "row"].includes(normalizeCss(style.resolved("flex-direction") ?? "")) ||
+    normalizeCss(style.resolved("box-sizing") ?? "") === "content-box" ||
+    block.depth === undefined ||
+    block.inFlow !== 1 ||
+    block.placedIcons > 0 ||
+    lone === undefined ||
+    others.length > 0 ||
+    !lone.framePart ||
+    holdsAbsolutes(lone.style, lone.positionedBy)
+  ) {
+    return NO_BLOCK;
+  }
+  // An instance's inner root also maps as a root, and its holder's flex row can resize it.
+  if (block.drawnAs === "part" || !keepsOwnWidth(style)) {
+    return PART_BLOCK;
+  }
+  if (!block.centredAlone) {
+    return NOT_ONLY_CHILD;
+  }
+  if (hasMargin(lone.style)) {
+    return UNSIZED_PARENT;
+  }
+  if (limitsAny(style)) {
+    return LIMITED;
+  }
+  const horizontal = blockAxis(frame, block.borders, "horizontal");
+  const vertical = blockAxis(frame, block.borders, "vertical");
+  return horizontal === undefined || vertical === undefined
+    ? NO_BLOCK
+    : { kind: "block", depth: block.depth, horizontal, vertical };
+}
+
+/** A `centre` place on both axes, as a part centred on a block above its parent takes. */
+export type CentredPlacement = EdgePlacementSpec<Extract<AxisPlacementSpec, { readonly kind: "centre" }>>;
+
+/** A part that may centre itself on its containing block, as {@link planCentring} reads it. */
+export type CentringPart = {
+  readonly style: LayerStyle;
+  /** How many elements lie above the part's element in the capture, undefined for none. */
+  readonly depth: number | undefined;
+  /** The axes along which the capture measured the part one length in every mode (`oneLength`). */
+  readonly oneLength: ReadonlySet<"horizontal" | "vertical">;
+};
+
+/** The part's parent, as {@link planCentring} reads it. */
+export type CentringParent = {
+  readonly style: LayerStyle;
+  /** What positions the parent's box where its classes leave it static, or undefined. */
+  readonly positionedBy: string | undefined;
+  /** How many elements lie above the parent's element in the capture, undefined for none. */
+  readonly depth: number | undefined;
+  readonly sizing: BoxSpec["sizing"];
+  /** Whether the parent's frame clips its layers. */
+  readonly clips: boolean;
+  /** The parent's padding on each side as its frame reads it, undefined where it reads none. */
+  readonly paddings: Readonly<Record<"top" | "right" | "bottom" | "left", NumberSpec | undefined>>;
+};
+
+/**
+ * A frame part's place where it sets the centring offsets ({@link setsCentringOffsets}): by its
+ * centre in its parent's frame, or why it has none. `placement.ts` reads it through
+ * {@link readCentred}.
+ */
+export type CentredPlan = {
+  readonly kind: "centred";
+  readonly place: CentredPlacement | Refused;
+};
+
+/**
+ * Plan the place of a part that sets the centring offsets, before it maps.
+ *
+ * Where its parent is its containing block, its parent's auto layout centres it as its one layer, as
+ * `readPosition` in `placement.ts` reads it, except where the parent's frame pads one side of an axis
+ * more than the other, comparing the lengths it reads: CSS centres the part on the parent's padding
+ * box, and Figma's auto layout in its content box.
+ *
+ * Where its containing block is the frame one step above its parent, as Radio's `relative` root holds
+ * its static indicator around the dot, CSS puts the part's centre on the block's padding box centre
+ * (CSS 2.1 §10.3.7, §10.6.4) wherever the parent sits in the block. Figma places a layer against its
+ * parent only, so the part takes a `centre` place on both axes in its parent's frame, at the offset
+ * from the parent's centre to the block's padding box centre, where the block's auto layout puts the
+ * parent as the block planned it ({@link centringBlock}). CENTER keeps the place as the parent
+ * resizes. The place also needs:
+ *
+ * - the part's element a child of the parent's, and the parent's a child of the block's, so no box
+ *   between them that the kit does not draw moves either;
+ * - a part with no `right` or `bottom` beside its centring offsets, no motion path, no margin and no
+ *   transform past the centring translate, which takes its border box;
+ * - a part at a literal width and height that the capture measured one length in every mode, since
+ *   an instance keeps the origin its main's length gives the layer, and a part and a parent with no
+ *   `min-*` or `max-*`;
+ * - a parent drawn as a border box at fixed literal lengths, whose frame clips nothing, since CSS
+ *   paints the part past it, and casts no shadow, and that is no containing block itself through a
+ *   filter, a perspective, `will-change`, containment, a 3D transform style or an offset path.
+ *
+ * @param part - The part.
+ * @param parent - The part's parent.
+ * @param block - The plan of the frame above the parent where it planned one for this parent, or why
+ *   it did not; undefined where it holds the parent beside other layers or is no frame.
+ * @returns The part's place in its parent, or why it has none; undefined where the part does not set
+ *   the centring offsets or its parent centres it by its auto layout.
+ */
+export function planCentring(
+  part: CentringPart,
+  parent: CentringParent,
+  block: CentringBlock | Refused | undefined
+): CentredPlacement | Refused | undefined {
+  const { style } = part;
+  if (!setsCentringOffsets(style)) {
+    return undefined;
+  }
+  if (holdsAbsolutes(parent.style, parent.positionedBy)) {
+    const { top, right, bottom, left } = parent.paddings;
+    return sameNumber(left, right) && sameNumber(top, bottom) ? undefined : PADS_ONE_SIDE;
+  }
+  if (part.depth === undefined || parent.depth === undefined || part.depth !== parent.depth + 1) {
+    return NOT_CHILD;
+  }
+  if (sets(style, "right") || sets(style, "bottom")) {
+    return END_INSET;
+  }
+  if (setsAny(style, ["offset-path"])) {
+    return MOTION;
+  }
+  if (!transformsAboutBorderBox(style) || setsAny(style, BEYOND_TRANSLATE) || hasMargin(style)) {
+    return OWN_MOVE;
+  }
+  if (
+    !part.oneLength.has("horizontal") ||
+    !part.oneLength.has("vertical") ||
+    // The kit draws the part at the literal lengths it declares, which its main gives every instance.
+    [HORIZONTAL, VERTICAL].some((axis) => evaluateLength(style.resolved(axis.length) ?? "") === undefined)
+  ) {
+    return VARYING_PART;
+  }
+  if (limitsAny(style)) {
+    return LIMITED;
+  }
+  if (block === undefined) {
+    return NO_BLOCK;
+  }
+  if (block.kind === "refused") {
+    return block;
+  }
+  if (parent.depth !== block.depth + 1) {
+    return NOT_CHILD;
+  }
+  if (parent.clips) {
+    return CLIPPED;
+  }
+  if (setsAny(parent.style, ["box-shadow"])) {
+    return SHADOWED;
+  }
+  const holds = [...HOLDS_WHERE_SET].some(([property, idle]) => {
+    const value = normalizeCss(parent.style.resolved(property) ?? "");
+    return value !== "" && !idle.has(value);
+  });
+  if (holds) {
+    return PARENT_HOLDS;
+  }
+  const own = {
+    horizontal: literalOfSize(parent.sizing.horizontal),
+    vertical: literalOfSize(parent.sizing.vertical),
+  };
+  if (
+    own.horizontal === undefined ||
+    own.vertical === undefined ||
+    normalizeCss(parent.style.resolved("box-sizing") ?? "") === "content-box"
+  ) {
+    return UNSIZED_PARENT;
+  }
+  if (limitsAny(parent.style)) {
+    return LIMITED;
+  }
+  const along = (axis: "horizontal" | "vertical", length: number) => {
+    const { length: outer, before, after, align, centre } = block[axis];
+    const start =
+      align === "MIN"
+        ? before
+        : align === "CENTER"
+          ? before + (outer - before - after - length) / 2
+          : outer - after - length;
+    return { kind: "centre", offset: centre - (start + length / 2) } as const;
+  };
+  return {
+    kind: "edges",
+    within: "parent",
+    horizontal: along("horizontal", own.horizontal),
+    vertical: along("vertical", own.vertical),
+  };
+}
+
+/**
+ * Read the place {@link planCentring} planned for a part: its `position`, offsets and translate land
+ * as literals where it has a place, and stay unmapped with the reason where it has none.
+ *
+ * @param style - The part's style.
+ * @param place - The part's place, or why it has none.
+ * @returns The place, or undefined where it has none.
+ */
+export function readCentred(
+  style: LayerStyle,
+  place: CentredPlacement | Refused
+): CentredPlacement | undefined {
+  const properties = ["position", ...OFFSETS.filter((offset) => sets(style, offset)), "translate"];
+  if (place.kind === "refused") {
+    for (const property of properties) {
+      style.mark(property, "unmapped", place.why, []);
+    }
+    return undefined;
+  }
+  const offset = ({ offset: value }: { readonly offset: number }, toward: string, away: string) =>
+    `${String(Math.abs(value))}px ${value < 0 ? away : toward}`;
+  const detail = `centered on its containing block, the frame above its parent: its centre ${offset(place.horizontal, "right", "left")} and ${offset(place.vertical, "down", "up")} from its parent's centre, which CENTER keeps`;
+  for (const property of properties) {
+    style.read(
+      property,
+      (value) => value,
+      () => ({ outcome: "literal", detail }),
+      style.feed("placement")
+    );
+  }
+  return place;
 }

@@ -1129,8 +1129,14 @@ function sameWidthAndStyle(variables: VariableIndex, one: SideBorder, other: Sid
   );
 }
 
-/** Whether two numbers are one literal, or bind one variable. */
-function sameNumber(left: NumberSpec | undefined, right: NumberSpec | undefined): boolean {
+/**
+ * Whether two numbers are one literal, or bind one variable.
+ *
+ * @param left - One number, or undefined.
+ * @param right - The other number, or undefined.
+ * @returns True where both are the same literal or bind the same variable.
+ */
+export function sameNumber(left: NumberSpec | undefined, right: NumberSpec | undefined): boolean {
   return left?.kind === "literal"
     ? right?.kind === "literal" && left.value === right.value
     : left !== undefined && right?.kind === "variable" && sameVariable(left.variable, right.variable);

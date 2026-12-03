@@ -14,9 +14,9 @@ import * as Effect from "effect/Effect";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { planPlacement, readPlacement } from "./absolute-placement.ts";
-import type { PlacementContext } from "./absolute-placement.ts";
 import type { BuildContext } from "./component-spec.ts";
 import { makeVariableIndex } from "./css-values.ts";
+import type { PlacementContext } from "./edge-axis.ts";
 import type { EdgePlacementSpec, InstanceAxisPlacementSpec, InstanceLayerSpec } from "./kit-spec.ts";
 import { CellLedger, LayerStyle, inheritance } from "./layer-style.ts";
 import type { Layer } from "./layer-style.ts";

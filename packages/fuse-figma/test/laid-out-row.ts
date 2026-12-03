@@ -38,6 +38,8 @@ export type RowElement = {
   readonly carried?: string;
   /** Declarations a parent's rule puts on the element, as `space-y-2` puts its margins on each child but the last. */
   readonly writtenFromParent?: readonly Written[];
+  /** False for a wrapper the manifest names no part for, which carries no `data-slot`. */
+  readonly manifested?: false;
 };
 
 /**
@@ -65,6 +67,10 @@ function iconsOf({ slot, icons = [] }: RowElement): readonly IconManifest[] {
 export type LaidOutRow = {
   /** The top of each layer the keys name below the row's top, and its height, in Chromium. */
   readonly browser: readonly (readonly [number, number] | undefined)[];
+  /** The left and top of each layer the keys name in the row, and its width and height, in Chromium. */
+  readonly boxes: readonly (readonly [number, number, number, number] | undefined)[];
+  /** The key of the element Chromium hits at a point of the row, the one it paints on top there. */
+  readonly keyAt: (x: number, y: number) => Promise<string | undefined>;
   /** The built variant's root. */
   readonly root: BoxSpec;
   /** The built set's coverage. */
@@ -117,7 +123,14 @@ export function rowLayout(): LayOutRow {
 /** The one-cell set an instance element roots, named by its slot. */
 function setOf({ slot, children }: RowElement): SetManifest {
   const set = chip({ key: slot, name: `Set ${slot}`, api: { page: slot, parts: [slot] }, slot });
-  return children === undefined ? set : { ...set, parts: children.map(partOf) };
+  return children === undefined ? set : { ...set, parts: partsOf(children) };
+}
+
+/** The parts the manifest names among elements: an unnamed wrapper's children stand in its place. */
+function partsOf(elements: readonly RowElement[]): readonly (PartManifest | InstanceManifest)[] {
+  return elements.flatMap((element) =>
+    element.manifested === false ? partsOf(element.children ?? []) : [partOf(element)]
+  );
 }
 
 /** An element's part in the set's manifest. */
@@ -128,15 +141,24 @@ function partOf(element: RowElement): PartManifest | InstanceManifest {
   }
   const icons = iconsOf(element);
   const fields = { key: slot, slot, iconsFor: () => icons };
-  return part(children === undefined ? fields : { ...fields, parts: children.map(partOf) });
+  return part(children === undefined ? fields : { ...fields, parts: partsOf(children) });
 }
 
 /** An element in the fixture's capture. */
 function fixtureOf(element: RowElement): FixtureElement {
-  const { slot, classes, children = [], measured, icons = [], carried, writtenFromParent } = element;
+  const {
+    slot,
+    classes,
+    children = [],
+    measured,
+    icons = [],
+    carried,
+    writtenFromParent,
+    manifested,
+  } = element;
   const svgs = icons.map((each): FixtureElement => ({ tag: "svg", classes: each }));
   const held = [...svgs.slice(0, 1), ...children.map(fixtureOf), ...svgs.slice(1)];
-  let fixture: FixtureElement = { slot, classes };
+  let fixture: FixtureElement = manifested === false ? { classes } : { slot, classes };
   if (held.length > 0) {
     fixture = { ...fixture, children: held };
   }
@@ -166,7 +188,7 @@ async function layOut(
   icon: string | undefined
 ): Promise<LaidOutRow> {
   const { componentSet, variant, coverage } = await buildCaptured(
-    chip({ parts: parts.map(partOf), iconsFor: () => (icon === undefined ? [] : [ICON]) }),
+    chip({ parts: partsOf(parts), iconsFor: () => (icon === undefined ? [] : [ICON]) }),
     rest({
       slot: "chip",
       classes: row,
@@ -216,13 +238,31 @@ async function layOut(
     if (box === null) {
       throw new Error("the page holds no row");
     }
-    const { top } = box.getBoundingClientRect();
+    const { top, left } = box.getBoundingClientRect();
     return wanted.map((key) => {
       const layer = box.querySelector(`[data-key="${key}"]`)?.getBoundingClientRect();
-      return layer === undefined ? undefined : ([layer.top - top, layer.height] as const);
+      return layer === undefined
+        ? undefined
+        : ([layer.left - left, layer.top - top, layer.width, layer.height] as const);
     });
   }, keys);
-  return { browser: laidOut, root: variant.root, coverage, componentSet };
+  const keyAt = (x: number, y: number) =>
+    page.evaluate(
+      ([across, down]) => {
+        const box = document.querySelector("#row")?.getBoundingClientRect();
+        const hit = box === undefined ? null : document.elementFromPoint(box.left + across, box.top + down);
+        return hit?.getAttribute("data-key") ?? undefined;
+      },
+      [x, y] as const
+    );
+  return {
+    browser: laidOut.map((layer) => (layer === undefined ? undefined : ([layer[1], layer[3]] as const))),
+    boxes: laidOut,
+    keyAt,
+    root: variant.root,
+    coverage,
+    componentSet,
+  };
 }
 
 /**
@@ -232,7 +272,7 @@ async function layOut(
  * @param row - The row.
  * @returns The check's verdict.
  */
-export function kitCheckOf({ componentSet }: LaidOutRow): string {
+export function kitCheckOf({ componentSet }: Pick<LaidOutRow, "componentSet">): string {
   const checked = checkKitSpec(kitAround(componentSet), (text) => Buffer.from(text, "base64"));
   return Result.isSuccess(checked) ? "accepted" : checked.failure.message;
 }

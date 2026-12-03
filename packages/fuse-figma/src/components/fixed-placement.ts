@@ -1,3 +1,4 @@
+import { translateShares } from "./absolute-placement";
 import type { Room } from "./box-room";
 import { evaluateLength, evaluateLengthOf, evaluatePercentage, inViewport, normalizeCss } from "./css-values";
 import type { Viewport } from "./css-values";
@@ -9,7 +10,6 @@ import type { Viewport } from "./css-values";
  * `box-mapping.ts` calls the first while it maps the part and the second once the part has mapped.
  */
 import type { LayerStyle } from "./layer-style";
-import { translateShares } from "./placement";
 import type { Layout } from "./placement";
 import { viewportRoom } from "./root-room";
 
