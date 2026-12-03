@@ -425,6 +425,79 @@ describe("mdxFileProblems", () => {
       `${LABEL}:7 [link-href] links to # alone; link to the heading's id, such as #install`,
     ]);
   });
+
+  it("fails a UK spelling in prose, in any case or inflection, at its own line", () => {
+    const source = prosePage(
+      [],
+      [
+        "## Colour and greys",
+        "",
+        "The Colours are greyed out, and the behaviours of a neighbouring row are labelled",
+        "beside a centred icon, the centres, centring, a favourite, two licences, a cancelled",
+        "and a labelling step.",
+        "",
+        "See [Grey](/tokens) and the *behaviour* part.",
+        "",
+        '<h2 id="colour-tokens">COLOUR</h2>',
+        "",
+        'A greyer fill, the greyest edge, the [grey](http://grey) label and "www.example.com/x" for the grey palette.',
+      ]
+    );
+    const uk = (line: number, written: string, us: string): string =>
+      `${LABEL}:${String(line)} [us-spelling] writes "${written}", a UK spelling; use the US spelling "${us}"`;
+    expect(problems(source)).toEqual([
+      uk(7, "Colour", "Color"),
+      uk(7, "greys", "grays"),
+      uk(9, "Colours", "Colors"),
+      uk(9, "greyed", "grayed"),
+      uk(9, "behaviours", "behaviors"),
+      uk(9, "neighbouring", "neighboring"),
+      uk(9, "labelled", "labeled"),
+      uk(10, "centred", "centered"),
+      uk(10, "centres", "centers"),
+      uk(10, "centring", "centering"),
+      uk(10, "favourite", "favorite"),
+      uk(10, "licences", "licenses"),
+      uk(10, "cancelled", "canceled"),
+      uk(11, "labelling", "labeling"),
+      uk(13, "Grey", "Gray"),
+      uk(13, "behaviour", "behavior"),
+      uk(15, "COLOUR", "COLOR"),
+      uk(17, "greyer", "grayer"),
+      uk(17, "greyest", "grayest"),
+      uk(17, "grey", "gray"),
+      uk(17, "grey", "gray"),
+    ]);
+  });
+
+  it("checks whole prose words and skips code, attributes and link destinations", () => {
+    const source = prosePage(
+      ['import { Swatch } from "./demos/swatch";'],
+      [
+        "Set `colour` or `--grey-3` in [the tokens](/colour#centre).",
+        "",
+        "```css",
+        ".labelled { colour: grey; }",
+        "```",
+        "",
+        '<Swatch labelledBy="colour-grey" />',
+        "",
+        '<h2 id="colour-tokens">Tokens</h2>',
+        "",
+        "A cancellation, discoloured edges and an off-centre label.",
+        "",
+        "A Greyhound, colourScheme, grey600, background_colour and GREY_6.",
+        "",
+        "Read https://example.com/colour#centre.",
+      ]
+    );
+    // The check reports the "centre" of the prose word "off-centre". "Cancellation" is US spelling
+    // too, and "discoloured" and "Greyhound" are not on the list. A word with letters, digits or
+    // underscores joined to a UK spelling is a different word, and a bare URL is a link target.
+    expect(problems(source)).toEqual([
+      `${LABEL}:18 [us-spelling] writes "centre", a UK spelling; use the US spelling "center"`,
+    ]);
+  });
 });
 
 describe("mdxSourceProblems", () => {

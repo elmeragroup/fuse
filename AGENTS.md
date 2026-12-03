@@ -90,6 +90,7 @@ Its one export is `export const metadata = pageMetadata("/href")`, with `pageMet
 from `src/components/docs-page`, or `componentMetadata("slug")` imported from `src/lib/component-page`. It writes no
 `class`, `className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
 expression only as a number or boolean such as `level={3}`, and braces only around a comment.
+Its prose uses US spelling.
 `pnpm --filter docs generate` checks each `.mdx` under `src` against these rules.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.
