@@ -22,8 +22,12 @@ import "../../../dist/styles.css";
 import { nextFrames } from "../../../test/animation-frames";
 import { axNodes, axProperty } from "../../../test/ax-tree";
 import {
+  AppHeaderTicketTable,
   appColumns,
   CompactTicketTable,
+  InsetHandleTicketTable,
+  NarrowNeighborTable,
+  OverhangHeaderTable,
   features,
   NO_ORDERS,
   ORDERS,
@@ -50,8 +54,10 @@ import {
 } from "../../../test/data-table-fixtures";
 import type { Order, SizingBatch } from "../../../test/data-table-fixtures";
 import { withLocale } from "../../../test/locale-matrix";
+import { withForcedColors } from "../../../test/media-emulation";
 import { adoptPageStyles, navigableFrame, SAME_ORIGIN } from "../../../test/navigable-frame";
 import { whilePointerPressed } from "../../../test/pointer-press";
+import { expectTargets, expectUnclipped, hitAreaOf } from "../../../test/target-size";
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
 import { withTouchscreen } from "../../../test/touch-input";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
@@ -80,6 +86,22 @@ function RegisteredTable({ data = ORDERS }: { readonly data?: Order[] }): ReactE
 
 function columnHeader(name: string): HTMLElement {
   return roleNamed("columnheader", name);
+}
+
+/** The outer edge of the shared 2px focus ring around an element's border box. */
+function ringBoxOf(element: Element): DOMRect {
+  const box = element.getBoundingClientRect();
+  return new DOMRect(box.left - 2, box.top - 2, box.width + 4, box.height + 4);
+}
+
+/** The nearest box, the element itself included, whose `overflow-x` clips the element's content. */
+function clippingBoxOf(element: Element): Element {
+  for (let box: Element | null = element; box !== null; box = box.parentElement) {
+    if (getComputedStyle(box).overflowX !== "visible") {
+      return box;
+    }
+  }
+  throw new Error("expected a box that clips the element");
 }
 
 /**
@@ -1257,14 +1279,26 @@ describe("DataTable column resizing", () => {
     const label = page.getByText("Assigned support queue", { exact: true }).element();
     expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
     expect(getComputedStyle(label).textOverflow).toBe("ellipsis");
-    expect(sortButton.getBoundingClientRect().right).toBeLessThanOrEqual(
-      handle("Queue").getBoundingClientRect().left
-    );
+    expect(sortButton.getBoundingClientRect().right).toBeLessThanOrEqual(hitAreaOf(handle("Queue")).left);
+    // The clip leaves the sort button's 2px focus ring whole.
+    expectUnclipped(sortButton, ringBoxOf(sortButton), "Queue sort button's focus ring");
 
-    // A plain-text header cuts its text at the cell, too.
+    // A plain-text label wider than its column stops inside the cell, before the handle. Its text
+    // ends at the content edge of the nearest box that clips it, where the ellipsis goes.
     const channel = columnHeader("Channel");
-    expect(getComputedStyle(channel).overflowX).toBe("hidden");
-    expect(getComputedStyle(channel).textOverflow).toBe("ellipsis");
+    const text = page.getByText("Preferred reply channel", { exact: true }).element();
+    expect(channel.contains(text)).toBe(true);
+    const clip = clippingBoxOf(text);
+    const clipStyle = getComputedStyle(clip);
+    const clipBox = clip.getBoundingClientRect();
+    const cell = channel.getBoundingClientRect();
+    expect(clipBox.left).toBeGreaterThanOrEqual(cell.left);
+    expect(
+      clipBox.right -
+        Number.parseFloat(clipStyle.borderRightWidth) -
+        Number.parseFloat(clipStyle.paddingRight)
+    ).toBeLessThanOrEqual(hitAreaOf(handle("Channel")).left);
+    expect(clipBox.right).toBeLessThanOrEqual(cell.right);
   });
 
   it("previews a plain-parts drag on the dragged column alone", async () => {
@@ -1354,6 +1388,9 @@ describe("DataTable column resizing", () => {
     await expect.element(page.getByRole("columnheader", { name: "Ticket", exact: true })).toBeInTheDocument();
     const ticket = handle("Ticket");
     const before = widthOf("Ticket");
+    // The fixture's 24px `size`, which the cell keeps.
+    expect(ticket.getAttribute("aria-valuenow")).toBe("24");
+    expect(before).toBe(announced(ticket));
     expect(Number(ticket.getAttribute("aria-valuemin"))).toBeLessThanOrEqual(announced(ticket));
 
     ticket.focus();
@@ -1362,6 +1399,142 @@ describe("DataTable column resizing", () => {
     await dragHandle("Ticket", -10);
     expect(widthOf("Ticket")).toBeLessThanOrEqual(before);
     expect(sizings).toEqual([]);
+  });
+
+  // Oracle: WCAG 2.5.8's 24px square, through the shared target-size check, the column boundary,
+  // each fixture's column `size`, and the hit area's 2px overhang past the handle's end inset. A
+  // screen with a pixel ratio of 2 sends presses at half pixels, and Chromium hit-tests such a point
+  // against a box that starts within the next pixel, too, so a press half a pixel inside the
+  // handle's end also lands on the next header cell, which comes later. DataTable's own header
+  // raises the handle above that cell, so the hit area ends on the boundary, and a 24px column is as
+  // wide as the target. An app's own header does not, so there the hit area ends 2px inside the
+  // cell. A `className` inset on the handle holds in DataTable's header too.
+  it.each([
+    ["a 24px column in a header from DataTable.Content", <CompactTicketTable key="table" />, "Ticket", 24, 0],
+    [
+      "an ordinary column in the app's own header cells",
+      <AppHeaderTicketTable key="table" />,
+      "Subject",
+      160,
+      2,
+    ],
+    [
+      "a column whose handle sets end-[6px] in a header from DataTable.Content",
+      <InsetHandleTicketTable key="table" />,
+      "Subject",
+      160,
+      4,
+    ],
+  ] as const)(
+    "takes presses across the handle's whole 24px square on %s",
+    async (_column, table, name, size, inset) => {
+      renderInEnglish(table);
+      await expect.element(page.getByRole("columnheader", { name, exact: true })).toBeInTheDocument();
+      const target = handle(name);
+      expect(target.getAttribute("aria-valuenow")).toBe(String(size));
+
+      const [square] = expectTargets([target], `${name} resize handle`);
+      expect(square?.right).toBeCloseTo(columnHeader(name).getBoundingClientRect().right - inset, 1);
+      const box = hitAreaOf(target);
+      const y = box.top + box.height / 2;
+      const missed = [box.left + 0.25, box.left + 0.5, box.right - 0.5, box.right - 0.25].filter(
+        (x) => !target.contains(document.elementFromPoint(x, y))
+      );
+      expect(missed.map((x) => x - box.left)).toEqual([]);
+    }
+  );
+
+  // Oracle: each handle's hit area, which ends at its column's end. Ticket's column is 20px wide, so
+  // a 24px handle at its end would reach 4px into Subject's column, over the end of Subject's handle.
+  // A screen with a pixel ratio of 2 sends presses at half pixels, and Chromium hit-tests such a
+  // point against a box that starts within the next pixel, too, so a press a fraction of a pixel
+  // before the shared edge also lands on Ticket's handle, which comes later.
+  it("keeps a handle inside a column narrower than the handle", async () => {
+    renderInEnglish(<NarrowNeighborTable />);
+    await expect.element(page.getByRole("columnheader", { name: "Ticket", exact: true })).toBeInTheDocument();
+    // The fixture's 20px `size`, which the cell keeps.
+    expect(handle("Ticket").getAttribute("aria-valuenow")).toBe("20");
+    expect(widthOf("Ticket")).toBe(announced(handle("Ticket")));
+
+    const subject = handle("Subject");
+    const ticket = handle("Ticket");
+    const edge = hitAreaOf(subject).right;
+    expect(hitAreaOf(ticket).left).toBeCloseTo(edge, 1);
+    const area = hitAreaOf(subject);
+    const y = area.top + area.height / 2;
+    const owners = [-4, -3, -2, -1, -0.5, -0.25, 0.25, 0.5, 1].map((offset) => {
+      const hit = document.elementFromPoint(edge + offset, y);
+      return [offset, subject.contains(hit) ? "Subject" : ticket.contains(hit) ? "Ticket" : "neither"];
+    });
+    expect(owners).toEqual([
+      [-4, "Subject"],
+      [-3, "Subject"],
+      [-2, "Subject"],
+      [-1, "Subject"],
+      [-0.5, "Subject"],
+      [-0.25, "Subject"],
+      [0.25, "Ticket"],
+      [0.5, "Ticket"],
+      [1, "Ticket"],
+    ]);
+  });
+
+  // Oracle: the header cell's own box and the table container's own width. The 120px box is as wide
+  // as the two columns, and a header cell's start padding and the handle's width together exceed the
+  // last column's 20px.
+  it("keeps a header cell's content inside a column narrower than its padding", async () => {
+    stampDensity("dense");
+    renderInEnglish(
+      <div style={{ width: 120 }}>
+        <NarrowNeighborTable />
+      </div>
+    );
+    await expect.element(page.getByRole("columnheader", { name: "Ticket", exact: true })).toBeInTheDocument();
+
+    const table = roleNamed("table", "Narrow tickets");
+    const viewport = table.closest("[data-slot=table-viewport]");
+    if (viewport === null) {
+      throw new Error("expected the table's viewport");
+    }
+    expect(viewport.clientWidth).toBe(table.getBoundingClientRect().width);
+    expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+    const cell = columnHeader("Ticket").getBoundingClientRect();
+    const label = page.getByText("Ticket", { exact: true }).element().getBoundingClientRect();
+    expect(label.left).toBeGreaterThanOrEqual(cell.left);
+    expect(label.right).toBeLessThanOrEqual(cell.right);
+  });
+
+  // Oracle: the header cell's own box and the table container's own width. The Status header's
+  // absolutely positioned button starts 40px before the column and ends 60px past the 200px table.
+  it("clips a header's absolutely positioned content to its column", async () => {
+    renderInEnglish(
+      <div style={{ width: 200 }}>
+        <OverhangHeaderTable />
+      </div>
+    );
+    await expect.element(page.getByRole("columnheader", { name: "Status", exact: true })).toBeInTheDocument();
+
+    const table = roleNamed("table", "Overhang tickets");
+    const viewport = table.closest("[data-slot=table-viewport]");
+    if (viewport === null) {
+      throw new Error("expected the table's viewport");
+    }
+    expect(table.getBoundingClientRect().width).toBe(viewport.clientWidth);
+    expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+    const subject = columnHeader("Subject");
+    const cell = subject.getBoundingClientRect();
+    const hit = document.elementFromPoint(cell.right - 20, cell.top + cell.height / 2);
+    expect(hit !== null && subject.contains(hit), "a press 20px before the Subject header's end").toBe(true);
+  });
+
+  // Oracle: WCAG 2.5.8's 24px square, through the shared target-size check. The header cell's
+  // content block clips its content sideways, and the checkbox's hit area reaches past it above and
+  // below.
+  it("keeps the select-all checkbox's 24px target whole in a sized header", async () => {
+    renderInEnglish(<ResizableTicketTable />);
+    await expect.element(page.getByRole("columnheader", { name: "Status", exact: true })).toBeInTheDocument();
+
+    expectTargets([roleNamed("checkbox", "Select all rows on this page")], "Select-all checkbox", "::after");
   });
 
   // Oracle: the cell's own box. A Frame pads a table's first and last cell with its text inset, 25px at
@@ -1391,13 +1564,17 @@ describe("DataTable column resizing", () => {
     }
   });
 
-  // Oracle: stacking order, which `elementFromPoint` reports. A bar at `z-index: 10`, the usual value
-  // for a sticky bar, stays above a table that scrolls beneath it.
-  it("stays beneath a host's sticky bar that its table scrolls under", async () => {
+  // Oracle: CSS 2's painting order, which `elementFromPoint` reports. A host's sticky bar with a
+  // `z-index` of 1 that comes before the table stays above the table that scrolls beneath it,
+  // whether Fuse or the app renders the header cells.
+  it.each([
+    ["DataTable.Content", <ResizableTicketTable key="table" />],
+    ["the app's own header cells", <AppHeaderTicketTable key="table" />],
+  ] as const)("keeps the handle beneath a host's sticky bar, in a header from %s", async (_header, table) => {
     renderInEnglish(
       <div>
-        <header data-testid="bar" style={{ position: "sticky", top: 0, zIndex: 10, height: 80 }} />
-        <ResizableTicketTable />
+        <header data-testid="bar" style={{ position: "sticky", top: 0, zIndex: 1, height: 80 }} />
+        {table}
         <div style={{ height: 2000 }} />
       </div>
     );
@@ -1408,6 +1585,43 @@ describe("DataTable column resizing", () => {
     const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
     expect(at.bottom).toBeLessThan(bar.getBoundingClientRect().bottom);
     expect(hit).toBe(bar);
+  });
+
+  // Oracle: the table's viewport, which clips at its padding edge, the shared 2px focus ring, and in
+  // forced-colors mode, which drops box-shadow, CSS UI 4's outline, drawn outside the border box at
+  // its offset. A weighted table fills its viewport, so the Status column ends where the viewport does.
+  it("keeps the last handle's keyboard focus ring whole in a table that fills its viewport", async () => {
+    renderInEnglish(<WeightedTicketTable />);
+    await expect.element(page.getByRole("columnheader", { name: "Status", exact: true })).toBeInTheDocument();
+    const status = handle("Status");
+    const viewport = status.closest("[data-slot=table-viewport]");
+    if (viewport === null) {
+      throw new Error("expected the table's viewport");
+    }
+    const viewportEnd =
+      viewport.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(viewport).borderRightWidth);
+    expect(hitAreaOf(status).right).toBeCloseTo(viewportEnd, 1);
+
+    handle("Subject").focus();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(status);
+    expect(status.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(status).boxShadow).not.toBe("none");
+    expectUnclipped(status, ringBoxOf(status), "Status handle's focus ring");
+
+    await withForcedColors("active", async () => {
+      const style = getComputedStyle(status);
+      await expect.poll(() => style.outlineStyle).not.toBe("none");
+      const reach = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+      const box = status.getBoundingClientRect();
+      const outline = new DOMRect(
+        box.left - reach,
+        box.top - reach,
+        box.width + 2 * reach,
+        box.height + 2 * reach
+      );
+      expectUnclipped(status, outline, "Status handle's forced-colors outline");
+    });
   });
 
   // Oracle: a press focuses a focusable element, so the arrow keys can follow a drag.

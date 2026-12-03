@@ -43,6 +43,7 @@ const {
   row: rowClass,
   sizedColgroup,
   sizedColumn,
+  sizedHeader,
   sizedTable,
 } = dataTableVariants();
 
@@ -70,6 +71,7 @@ function trackWidth(track: PixelTrack | ShareTrack): string {
 function HeaderRows<TGroup extends HeaderGroupSource>({
   table,
   renderHeader,
+  className,
   ...props
 }: ComponentProps<"thead"> & {
   table: HeaderGroupsSource<TGroup> & SizingStateSource;
@@ -82,7 +84,10 @@ function HeaderRows<TGroup extends HeaderGroupSource>({
   const headClass = head({ sized: layout !== undefined });
   const leafGroup = headerGroups.at(-1);
   const thead = (
-    <Table.Header data-slot="data-table-header" {...props}>
+    <Table.Header
+      data-slot="data-table-header"
+      {...definedProps({ className: layout === undefined ? className : cn(sizedHeader(), className) })}
+      {...props}>
       {headerGroups.map((group) => (
         <Table.Row key={group.id}>
           {group.headers.map((header) => (

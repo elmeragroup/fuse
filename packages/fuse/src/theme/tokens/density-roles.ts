@@ -404,6 +404,8 @@ export const PART_DENSITY = {
   "command-hint": "fixed",
 
   "data-table-header": "layout",
+  "data-table-head-content": "layout",
+  "data-table-head-label": "row",
   "data-table-body": "layout",
   "data-table-row": "layout",
   "data-table-skeleton-row": "layout",

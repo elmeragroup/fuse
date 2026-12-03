@@ -279,6 +279,131 @@ export function CompactTicketTable({
   );
 }
 
+/** A resizable Subject column of 160px whose handle sets its own 6px end inset, then a Status column. */
+const insetHandleColumns = ticketColumns.columns([
+  ticketColumns.accessor("subject", {
+    header: ({ header }) => (
+      <>
+        Subject
+        <header.ResizeHandle columnName="Subject" className="end-[6px]" />
+      </>
+    ),
+    size: 160,
+    cell: ({ cell }) => <cell.TextCell />,
+  }),
+  ticketColumns.accessor("status", {
+    header: "Status",
+    size: 100,
+    enableResizing: false,
+    cell: ({ cell }) => <cell.TextCell />,
+  }),
+]);
+
+/**
+ * A sized ticket table whose Subject handle moves its inset with a `className`, in the header that
+ * `table.Content` renders. The built styles hold only the library's own classes, so the table brings
+ * the rule a consumer's Tailwind build writes for `end-[6px]`. The rule sits in a cascade layer, below
+ * the unlayered built utilities, so it applies only when `cn` drops the handle's default inset.
+ *
+ * @returns The table.
+ */
+export function InsetHandleTicketTable(): ReactElement {
+  const table = resizable.useAppTable({ columns: insetHandleColumns, data: TICKETS });
+  return (
+    <>
+      <style>{"@layer utilities { .end-\\[6px\\] { inset-inline-end: 6px; } }"}</style>
+      <table.AppTable>
+        <table.Content aria-label="Inset tickets" />
+      </table.AppTable>
+    </>
+  );
+}
+
+/**
+ * A resizable Subject column of 100px and, last, a resizable Ticket column of 20px, TanStack's
+ * default `minSize`, narrower than the handle's 24px target, as a saved width below the handle's
+ * floor leaves a column.
+ */
+const narrowNeighborColumns = ticketColumns.columns([
+  ticketColumns.accessor("subject", {
+    header: ({ header }) => (
+      <>
+        Subject
+        <header.ResizeHandle columnName="Subject" />
+      </>
+    ),
+    size: 100,
+    cell: ({ cell }) => <cell.TextCell />,
+  }),
+  ticketColumns.accessor("id", {
+    header: ({ header }) => (
+      <>
+        Ticket
+        <header.ResizeHandle columnName="Ticket" />
+      </>
+    ),
+    size: 20,
+    cell: ({ cell }) => <cell.NumberCell useGrouping={false} />,
+  }),
+]);
+
+/**
+ * A sized ticket table whose last column, 20px wide, is narrower than the handle's target, beside
+ * a column of 100px.
+ *
+ * @returns The table.
+ */
+export function NarrowNeighborTable(): ReactElement {
+  const table = resizable.useAppTable({ columns: narrowNeighborColumns, data: TICKETS });
+  return (
+    <table.AppTable>
+      <table.Content aria-label="Narrow tickets" />
+    </table.AppTable>
+  );
+}
+
+/**
+ * A Subject column of 100px and, last, a resizable Status column of 100px whose header holds an
+ * absolutely positioned 200px button that starts 40px before the column, over the end of Subject's
+ * header, and ends 60px past the table.
+ */
+const overhangColumns = ticketColumns.columns([
+  ticketColumns.accessor("subject", {
+    header: "Subject",
+    size: 100,
+    enableResizing: false,
+    cell: ({ cell }) => <cell.TextCell />,
+  }),
+  ticketColumns.accessor("status", {
+    header: ({ header }) => (
+      <>
+        Status
+        <button type="button" style={{ position: "absolute", insetInlineStart: -40, top: 0, width: 200 }}>
+          Filter
+        </button>
+        <header.ResizeHandle columnName="Status" />
+      </>
+    ),
+    size: 100,
+    cell: ({ cell }) => <cell.TextCell />,
+  }),
+]);
+
+/**
+ * A sized ticket table whose last header holds an absolutely positioned button wider than its
+ * column, reaching past both of the column's edges.
+ *
+ * @returns The table.
+ */
+export function OverhangHeaderTable(): ReactElement {
+  const table = resizable.useAppTable({ columns: overhangColumns, data: TICKETS });
+  return (
+    <table.AppTable>
+      <table.Content aria-label="Overhang tickets" />
+    </table.AppTable>
+  );
+}
+
 // `DataTable.Body` reads the page size, so its table slice needs `rowPaginationFeature`.
 const plainResizeFeatures = tableFeatures({
   columnSizingFeature,
@@ -352,6 +477,35 @@ export function PlainResizableTicketTable({
   );
 }
 
+/**
+ * The ticket table with header cells the app renders itself, as `DataTable.ResizeHandle`'s
+ * `columnName` allows: a `Table.Head` positioned for the handle, named with `aria-label`, around
+ * each column's name and handle, in a `Table.Header` of the app's own, above `DataTable.Body`.
+ *
+ * @returns The table.
+ */
+export function AppHeaderTicketTable(): ReactElement {
+  const table = useTable({ features: plainResizeFeatures, columns: plainResizableColumns, data: TICKETS });
+  return (
+    <Table.Root aria-label="App header tickets">
+      <Table.Header>
+        <Table.Row>
+          {table.getFlatHeaders().map((header) => {
+            const name = header.column.id === "subject" ? "Subject" : "Status";
+            return (
+              <Table.Head key={header.id} aria-label={name} className="relative">
+                {name}
+                <DataTable.ResizeHandle header={header} columnName={name} />
+              </Table.Head>
+            );
+          })}
+        </Table.Row>
+      </Table.Header>
+      <DataTable.Body table={table} />
+    </Table.Root>
+  );
+}
+
 /** One queue assignment row. */
 type Assignment = { readonly id: number; readonly queue: string; readonly channel: string };
 
@@ -374,8 +528,9 @@ const assignmentColumns = assignmentTable.createAppColumnHelper<Assignment>();
 
 /**
  * Two resizable columns, the first in the table: a sortable Queue column of 100px with TanStack's
- * default bounds, whose label is wider than that, and a Channel column of 150px whose `maxSize` is
- * `Infinity`, which TanStack reads as no maximum.
+ * default bounds, whose label is wider than that, and a Channel column of 150px whose plain-text
+ * label is wider than that too, and whose `maxSize` is `Infinity`, which TanStack reads as no
+ * maximum.
  */
 const resizableAssignmentColumns = assignmentColumns.columns([
   assignmentColumns.accessor("queue", {
@@ -391,7 +546,7 @@ const resizableAssignmentColumns = assignmentColumns.columns([
   assignmentColumns.accessor("channel", {
     header: ({ header }) => (
       <>
-        Channel
+        Preferred reply channel
         <header.ResizeHandle columnName="Channel" />
       </>
     ),
