@@ -11,12 +11,14 @@
  * across, a percentage of a width that hugs stays unread too (CSS Sizing 3 §5.2.1).
  */
 import type { PreviewLength } from "./component-spec";
+import { selfAlignment, stretchesItems } from "./cross-alignment";
 import { affineLength, evaluateLength, normalizeCss } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import type { SizeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
 import type { Layout } from "./placement";
 import type { PercentBasis } from "./sizing-value";
+import { longhandValue } from "./winning-longhand";
 
 /** Why a percentage height in a parent that hugs its height draws as a hug. */
 export const AUTO_HEIGHT =
@@ -85,7 +87,7 @@ function keepsChildHeight(container: LayerStyle, child: LayerStyle): boolean {
   if (display !== "flex" && display !== "inline-flex") {
     return false;
   }
-  if (normalizeCss(container.resolved("flex-direction") ?? "row").startsWith("row")) {
+  if ((longhandValue(container, "flex-direction") ?? "row").startsWith("row")) {
     return true;
   }
   const factor = (property: string, initial: string) =>
@@ -246,9 +248,6 @@ export function percentHeightBasis(
   return undefined;
 }
 
-/** The `align-items` and `align-self` values that stretch a flex item across its line. */
-const STRETCHING: ReadonlySet<string> = new Set(["normal", "stretch"]);
-
 /** Whether a box's vertical padding and borders are all zero, so its content height is its height. */
 function noVerticalEdges(style: LayerStyle): boolean {
   return VERTICAL_EDGES.every(([edge, side]) => evaluateLength(edgeValue(style, edge, side)) === 0);
@@ -257,24 +256,28 @@ function noVerticalEdges(style: LayerStyle): boolean {
 /**
  * Whether a container stretches its in-flow child down to the container's content height: a flex
  * row on one line, whose line is then as tall as the container's content box where that is definite
- * (CSS Flexbox 1 §9.4 step 15), placing the child by `stretch` (step 11). The child sets no height,
- * minimum or maximum of its own, no `align-self` but `auto` or `stretch`, and no vertical margin,
- * which the stretch would leave out. The container sets no height, padding or border down, so its
+ * (CSS Flexbox 1 §9.4 step 15), placing the child by `stretch` (step 11): the child's own `stretch`
+ * or `normal`, or, where the child defers, the container's `align-items` that stretches, as
+ * `cross-alignment.ts` reads them in either spelling. The child sets no height, minimum or maximum of
+ * its own, and no vertical margin, which the stretch would leave out. The container sets no height, padding or border down, so its
  * content height is the height it takes from the row around it.
  */
 function stretchesChild(container: LayerStyle, child: LayerStyle): boolean {
   const display = normalizeCss(container.resolved("display") ?? "inline");
   const value = (style: LayerStyle, property: string, initial: string) =>
     normalizeCss(style.resolved(property) ?? initial);
+  // The flow reads in either spelling, the longhand or a shorthand that sets it.
+  const own = (style: LayerStyle, longhand: string, initial: string) =>
+    longhandValue(style, longhand) ?? initial;
   return (
     (display === "flex" || display === "inline-flex") &&
-    value(container, "flex-direction", "row") === "row" &&
-    value(container, "flex-wrap", "nowrap") === "nowrap" &&
-    STRETCHING.has(value(container, "align-items", "normal")) &&
+    own(container, "flex-direction", "row") === "row" &&
+    own(container, "flex-wrap", "nowrap") === "nowrap" &&
     value(container, "height", "auto") === "auto" &&
     !constrainsHeight(container) &&
     noVerticalEdges(container) &&
-    ["auto", ...STRETCHING].includes(value(child, "align-self", "auto")) &&
+    (selfAlignment(child) === "stretches" ||
+      (selfAlignment(child) === "defers" && stretchesItems(container))) &&
     value(child, "height", "auto") === "auto" &&
     !constrainsHeight(child) &&
     ["margin-top", "margin-bottom"].every((margin) => evaluateLength(value(child, margin, "0")) === 0) &&

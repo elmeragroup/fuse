@@ -67,6 +67,7 @@ import type {
 } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
 import { MARGINS } from "./margin-box";
+import { longhandValue } from "./winning-longhand";
 
 /** The offsets of an absolute box. */
 const OFFSETS = ["top", "right", "bottom", "left"] as const;
@@ -645,7 +646,7 @@ export function centringBlock(block: BlockFacts): CentringBlock | Refused {
     !holdsAbsolutes(style, block.positionedBy) ||
     !block.flex ||
     frame.direction !== "HORIZONTAL" ||
-    !["", "row"].includes(normalizeCss(style.resolved("flex-direction") ?? "")) ||
+    (longhandValue(style, "flex-direction") ?? "row") !== "row" ||
     normalizeCss(style.resolved("box-sizing") ?? "") === "content-box" ||
     block.depth === undefined ||
     block.inFlow !== 1 ||

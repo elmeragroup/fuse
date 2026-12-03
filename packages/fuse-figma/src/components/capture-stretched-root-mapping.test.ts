@@ -40,9 +40,23 @@ describe("a root of auto height in flex rows that stretch it", () => {
     expect(variant?.root.sizing.vertical).toEqual(fixed(literal(320)));
   });
 
+  // A root's own `stretch` or `normal`, in either spelling, stretches it whatever the wrapper's
+  // `align-items` (CSS Box Alignment 3 §6.1, §6.2.4). Chromium draws the root 320px tall.
+  it.each(["self-stretch", "[place-self:normal]"])(
+    "is as tall as the host where the root stretches itself by %s in a wrapper that aligns its items",
+    async (spelling) => {
+      const { variant } = await build({
+        wrapper: "flex flex-1 items-center",
+        root: `flex flex-col w-[352px] ${spelling}`,
+      });
+      expect(variant?.root.sizing.vertical).toEqual(fixed(literal(320)));
+    }
+  );
+
   it.each([
     ["without the measurement", { measured: {} }],
     ["in a wrapper that aligns its items", { wrapper: "flex flex-1 items-start" }],
+    ["in a wrapper whose place-items aligns them", { wrapper: "flex flex-1 place-items-start" }],
     ["in a wrapper that wraps", { wrapper: "flex flex-1 flex-wrap" }],
     ["in a wrapper that pads its content", { wrapper: "flex flex-1 py-[8px]" }],
     ["in a wrapper that sets a height", { wrapper: "flex flex-1 h-[200px]" }],

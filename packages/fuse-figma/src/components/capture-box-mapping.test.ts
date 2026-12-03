@@ -1984,13 +1984,11 @@ describe("the gap between a flex box's layers", () => {
   // Oracle: CSS Box Alignment 3 §8.1 and CSS Flexbox 1 §6. A row on one line has no gap between
   // lines, so a `gap` that a later `gap-x-0` leaves only `row-gap` spaces nothing there: a row that
   // does not wrap is single-line, and a wrapping row that hugs its layers with nothing bounding its
-  // width never breaks.
-  // A `flex-flow` that wins `flex-wrap` gives it a value the build does not read, so its row may
-  // break, and the `gap` stays unmapped.
+  // width never breaks. A `flex-flow` sets `flex-wrap` as the longhand does (CSS Flexbox 1 §5.3).
   it.each([
     ["flex", "dropped"],
     ["flex flex-wrap", "dropped"],
-    ["flex [flex-flow:row_wrap]", "unmapped"],
+    ["flex [flex-flow:row_wrap]", "dropped"],
   ])(
     "notes the gap a later gap-x takes the row's spacing from, on a `%s` row, as %s",
     async (row, outcome) => {

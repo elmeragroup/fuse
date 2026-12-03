@@ -18,7 +18,7 @@ import { ZERO } from "./kit-spec";
 import type { ChildLayerSpec, FrameLayerSpec, InstanceLayerSpec, NumberSpec, SizeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
 import type { Layout } from "./placement";
-import { gapPixels, readLonghand, winningLonghand } from "./winning-longhand";
+import { gapPixels, longhandValue, readLonghand, winningLonghand } from "./winning-longhand";
 
 /**
  * The middle layer of a row that {@link readCentredGrowth} reads: its place among the parts in the
@@ -102,7 +102,7 @@ export function readCentredGrowth(
     !keepsWidth(last) ||
     labelOnly[1] !== true ||
     !paintsNothing(middle) ||
-    normalizeCss(style.resolved("flex-wrap") ?? "nowrap") !== "nowrap" ||
+    (longhandValue(style, "flex-wrap") ?? "nowrap") !== "nowrap" ||
     normalizeCss(middle.resolved("flex") ?? "") !== "1" ||
     normalizeCss(middle.resolved("text-align") ?? "") !== "center" ||
     ["width", "min-width", "max-width", "flex-basis", "flex-grow", "flex-shrink"].some((property) =>

@@ -7,10 +7,12 @@
  */
 import type { FlowLayers } from "./box-flow";
 import { setsMinimumWidth } from "./box-room";
+import { selfAlignment } from "./cross-alignment";
 import { evaluateNumber, normalizeCss } from "./css-values";
 import type { DirectionSpec } from "./kit-spec";
 import type { CoverageNote, Feed, LayerStyle } from "./layer-style";
 import type { RestSide } from "./placement";
+import { longhandValue, readWinning } from "./winning-longhand";
 
 /**
  * How a flex box's auto margins place its layers: `spaced` and `label-fills` as {@link readAutoStart}
@@ -91,6 +93,10 @@ const REST_JUSTIFY = {
     "the last layer's auto margin takes the row's free space before `justify-content` places the layers (CSS Flexbox 1 §8.1), so it has none to place",
 } as const;
 
+/** Why a box's `justify-content` drops beside an auto margin {@link readAutoStart} reads. */
+const AUTO_START_JUSTIFY =
+  "the auto margin takes the box's free space before `justify-content` places the layers (CSS Flexbox 1 §8.1), so it has none to place";
+
 /** The `text-align` values that set a label's text from its left, where a filling label draws as one at its own width. */
 const FROM_LEFT: ReadonlySet<string> = new Set(["", "start", "left"]);
 
@@ -107,8 +113,8 @@ export type FlexDirection = Exclude<DirectionSpec, "GRID">;
  * Read an auto margin between the layers of a flex box along its direction, as a menu row's shortcut
  * or caret ends the row and a Sheet's `mt-auto` footer ends its column. Auto margins take the box's
  * free space before `justify-content` distributes it (CSS Flexbox 1 §8.1), so the margin ends the
- * box with the layers after it and packs the others at the start. The box must leave
- * `justify-content` unset, so nothing else places them.
+ * box with the layers after it and packs the others at the start, and a `justify-content` the box
+ * sets, in either spelling, has no free space to place them in, so it drops.
  *
  * - Between two layers, an auto start margin on the last that sets no end margin reads as spaced
  *   between the box's ends, as `space-between` places two layers: `spaced`. So does an auto end
@@ -182,7 +188,7 @@ function readAutoStart(
         : undefined;
   const placing =
     count === 2 ? "spaced" : between?.property === start && labelFills ? "label-fills" : undefined;
-  if (between?.style === undefined || placing === undefined || reader.has("justify-content")) {
+  if (between?.style === undefined || placing === undefined) {
     return undefined;
   }
   readMargin(reader, between.style, between.property, reader.feed("primaryAlign"), {
@@ -194,6 +200,13 @@ function readAutoStart(
           ? AUTO_START_DOWN
           : AUTO_START,
   });
+  readWinning(
+    reader,
+    "justify-content",
+    (value) => value,
+    () => ({ outcome: "dropped", detail: AUTO_START_JUSTIFY }),
+    []
+  );
   return placing;
 }
 
@@ -262,7 +275,7 @@ function readRest(
     flow.parts.every(
       ({ style }) => style === side.margined.style || (!style.has(start) && !style.has(end))
     ) &&
-    (!line.hugsHeight || flow.parts.every(({ style }) => selfAlignOf(style) === "auto"));
+    (!line.hugsHeight || flow.parts.every(({ style }) => selfAlignment(style) === "defers"));
   if (!applies) {
     return undefined;
   }
@@ -277,7 +290,8 @@ function readRest(
       detail: REST_DETAILS[side.packs],
     }
   );
-  reader.read(
+  readWinning(
+    reader,
     "justify-content",
     (value) => value,
     () => ({ outcome: "dropped", detail: REST_JUSTIFY[side.packs] }),
@@ -355,16 +369,6 @@ const CSS_WIDE: ReadonlySet<string> = new Set(["inherit", "unset", "revert", "re
 /** A unitless CSS number, as a grow or shrink factor is written. */
 const UNITLESS = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
-/**
- * A part's `align-self`, `auto` where it sets none.
- *
- * @param style - The part's style.
- * @returns The normalized value.
- */
-function selfAlignOf(style: LayerStyle): string {
-  return normalizeCss(style.resolved("align-self") ?? "auto");
-}
-
 /** The `text-wrap-mode` values that let a text wrap, unset among them, which `white-space` also sets. */
 const WRAPS: ReadonlySet<string> = new Set(["", "wrap"]);
 
@@ -413,7 +417,12 @@ function readCentredLone(reader: LayerStyle, flow: FlowLayers, free: boolean): b
     rest.length === 0 &&
     flow.others.length === 0 &&
     FOUR_MARGINS.every((property) => normalizeCss(only.style.resolved(property) ?? "") === "auto");
-  if (!free || !lone || reader.has("justify-content") || reader.has("align-items")) {
+  if (
+    !free ||
+    !lone ||
+    longhandValue(reader, "justify-content") !== undefined ||
+    longhandValue(reader, "align-items") !== undefined
+  ) {
     return false;
   }
   const bounded =

@@ -23,6 +23,7 @@ import type { CoverageNote, LayerStyle } from "./layer-style";
 import { boxOverflow } from "./overflow-axes";
 import { hugsUncapped, widthCapInside } from "./width-cap";
 import type { WidthCap } from "./width-cap";
+import { longhandValue, readWinning, winningLonghand } from "./winning-longhand";
 
 /** Where a flex box's alignment puts a layer across, named as text alignment names the place. */
 const PLACE_OF = { MIN: "LEFT", CENTER: "CENTER", MAX: "RIGHT" } as const;
@@ -146,7 +147,7 @@ function heldAfter(
   const fits =
     style !== undefined &&
     (share.kind === "pixels" || share.kind === "hugs") &&
-    ["", "nowrap"].includes(normalizeCss(row.resolved("flex-wrap") ?? "")) &&
+    (longhandValue(row, "flex-wrap") ?? "nowrap") === "nowrap" &&
     (normalizeCss(style.resolved("margin-left") ?? "") === "auto" ||
       takesNoRoom(style.resolved("margin-left"))) &&
     takesNoRoom(style.resolved("margin-right")) &&
@@ -226,7 +227,7 @@ function refuseItem(
     };
   }
   const column = layout.direction === "VERTICAL";
-  if (column && !style.has("align-items")) {
+  if (column && longhandValue(style, "align-items") === undefined) {
     return undefined;
   }
   const others = layers.flatMap((layer) => (isLabel(layer) ? [] : [layer.name]));
@@ -244,8 +245,9 @@ function refuseItem(
   // The row goes under the declaration that places the label, or under the box's own display where
   // a definition's placement sets the lines.
   const anchor = column
-    ? "align-items"
-    : (["justify-content", "text-align"].find((property) => style.has(property)) ?? "display");
+    ? (winningLonghand(style, "align-items")?.declaration ?? "align-items")
+    : (winningLonghand(style, "justify-content")?.declaration ??
+      (style.has("text-align") ? "text-align" : "display"));
   return {
     anchor,
     detail: `the ${column ? "column" : "row"} places the label at its own width ${PLACED_WHERE[place]}, where a text that fills it sets its lines ${LINES_WHERE[across]}`,
@@ -511,7 +513,8 @@ export function readLabelLayout(
     }
   }
   if (spaced) {
-    style.read(
+    readWinning(
+      style,
       "justify-content",
       (written) => written,
       () => ({ outcome: "literal", detail: SPACED_FIRST }),

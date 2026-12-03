@@ -18,7 +18,7 @@ import type { Cell, PartDefinition } from "./component-spec";
 import { evaluateLength, evaluateNumber, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import type { LayerStyle } from "./layer-style";
-import { gapPixels, winningLonghand } from "./winning-longhand";
+import { gapPixels, longhandValue, winningLonghand } from "./winning-longhand";
 
 /** Why an empty part draws in no layer. */
 export const EMPTY_PART =
@@ -95,7 +95,7 @@ function stacksWithoutGap(parent: LayerStyle): boolean {
   if (display === "block") {
     return true;
   }
-  const direction = parent.resolved("flex-direction") ?? "row";
+  const direction = longhandValue(parent, "flex-direction") ?? "row";
   return display === "flex" && direction === "column" && gapPixels(winningLonghand(parent, "row-gap")) === 0;
 }
 

@@ -14,6 +14,7 @@ import { readContentShares } from "./content-shares";
 import { evaluateLength, evaluateNumber, normalizeCss } from "./css-values";
 import { keepsOwnSize, keepsOwnWidth, readFlexFactors } from "./flex-item-width";
 import type { LayerStyle } from "./layer-style";
+import { longhandValue } from "./winning-longhand";
 
 /**
  * The part that grows along its box's direction: its place among the parts in the box's flow, and
@@ -199,8 +200,8 @@ function noRoom(axis: AxisProperties): string {
  * - `one`: one part grows, by a `flex` of `1`, from a zero basis, as Timeline's connector does, so it
  *   takes all the free space, which a fill down draws. It sets no margin, and no height or limit on
  *   it as the physical longhand or through a logical one that wins it, which would keep it from the
- *   column's end, and the column packs its layers at its top by a `justify-content` longhand, so
- *   nothing spreads the free space instead. The others keep their heights as for `none`.
+ *   column's end, and the column packs its layers at its top by its `justify-content`, in either
+ *   spelling, so nothing spreads the free space instead. The others keep their heights as for `none`.
  * - `unknown`: anything else, as two parts that share the free space or factors the build cannot read.
  *
  * @param column - The column's style.
@@ -209,10 +210,7 @@ function noRoom(axis: AxisProperties): string {
  */
 export function growthDown(column: LayerStyle, parts: readonly LayerStyle[]): DownGrowth {
   const unknown: DownGrowth = { kind: "unknown" };
-  if (
-    (column.winnerOf("justify-content") ?? "justify-content") !== "justify-content" ||
-    !PACKED_AT_TOP.has(normalizeCss(column.resolved("justify-content") ?? "normal"))
-  ) {
+  if (!PACKED_AT_TOP.has(longhandValue(column, "justify-content") ?? "normal")) {
     return unknown;
   }
   const read = parts.map((part) => ({ part, factors: readFlexFactors(part) }));

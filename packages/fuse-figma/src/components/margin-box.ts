@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { outOfFlow, UNREAD_SHARE } from "./box-room";
 import type { RowShare } from "./box-room";
+import { selfAlignment } from "./cross-alignment";
 import { describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import { NO_LIMITS, ZERO } from "./kit-spec";
@@ -282,10 +283,10 @@ function drawMargins(
 ): FrameLayerSpec | undefined {
   const zero = dropZeroMargins(style);
   const { horizontal, vertical } = layer.sizing;
-  // A flex item that its own `align-self: stretch` fills across its parent's direction.
+  // A flex item that its own `align-self`, `stretch` or `normal`, fills across its parent's direction.
   const stretched =
     parent.flex &&
-    normalizeCss(style.resolved("align-self") ?? "auto") === "stretch" &&
+    selfAlignment(style) === "stretches" &&
     layer.sizing[parent.direction === "HORIZONTAL" ? "vertical" : "horizontal"].kind === "fill" &&
     layer.sizing[parent.direction === "HORIZONTAL" ? "horizontal" : "vertical"].kind !== "fill";
   const across =

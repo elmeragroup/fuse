@@ -15,12 +15,13 @@
 import { paintsAnything } from "./box-paint";
 import { partShare } from "./box-room";
 import type { Holder, RowShare } from "./box-room";
-import { evaluateLength, evaluateNumber, normalizeCss, readNumber } from "./css-values";
+import { evaluateLength, evaluateNumber, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import { outOfLayout } from "./kit-spec";
 import type { ChildLayerSpec } from "./kit-spec";
 import { fitsRoom } from "./layer-bounds";
 import type { LayerStyle } from "./layer-style";
+import { longhandValue } from "./winning-longhand";
 
 /** The `justify-content` values that pack a row's layers from its start, its initial `normal` among them. */
 const FROM_START: ReadonlySet<string> = new Set(["", "normal", "start", "flex-start", "left"]);
@@ -213,7 +214,7 @@ export function fitsRowRoom(
 ): FitPlace | undefined {
   const { layout, sizing, style, layers } = holder;
   const part = parts[index];
-  const row = (property: string) => normalizeCss(style.resolved(property) ?? "");
+  const row = (longhand: string) => longhandValue(style, longhand) ?? "";
   const place: FitPlace | undefined =
     FROM_START.has(row("justify-content")) && index === parts.length - 1 && layer === layers.length - 1
       ? "last"

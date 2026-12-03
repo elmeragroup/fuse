@@ -55,7 +55,7 @@ import { applyPivot } from "./pivot-part";
 import type { PivotPlan } from "./pivot-part";
 import { wrapPlaced } from "./placement-wrapper";
 import type { SubgridLayout } from "./subgrid-row";
-import { winningLonghand } from "./winning-longhand";
+import { longhandValue, winningLonghand } from "./winning-longhand";
 
 /**
  * The side of the frame `end-frame.ts` draws where a row's layers pack: `end` for the layers after
@@ -130,6 +130,12 @@ export type Layout = {
    * reads it once they map, through `readSpaceBetween` in `box-flow.ts`. Absent elsewhere.
    */
   readonly spaceBetweenUnread?: true;
+  /**
+   * True for a flex row that sets its `align-items` to `stretch` or `normal`, in either spelling, and
+   * starts its layers across as an unset one does, so whether its stretch draws depends on the layers
+   * it maps. The box mapping reads it once they map. Absent elsewhere.
+   */
+  readonly stretchUnread?: true;
 };
 
 /** The lengths of a row that place a part along it. The width is undefined where the row hugs it. */
@@ -718,7 +724,7 @@ function endsAt(row: EndRow, part: LayerStyle, width: string): boolean {
   const holds =
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
-    keyword(style, "align-items") === "center" &&
+    longhandValue(style, "align-items") === "center" &&
     !["", "static"].includes(keyword(style, "position")) &&
     (!style.has("border-width") || evaluateLength(style.resolved("border-width") ?? "") === 0) &&
     row.layers > 0 &&

@@ -22,7 +22,6 @@ import type { BoxCascade } from "./box-cascade";
 import { readCorner, setsCorner } from "./box-corners";
 import type { MarkerReading } from "./box-flow";
 import {
-  flowsThroughShorthand,
   FULL_WIDTH_COLUMN_DETAIL,
   HUGGING_ROWS_DETAIL,
   isPlainBlock,
@@ -70,7 +69,7 @@ import { labelCharacters } from "./component-spec";
 import { readContentBox } from "./content-box";
 import type { ContentBoxRead } from "./content-box";
 import { listNames } from "./coverage";
-import { crossAlignment } from "./cross-alignment";
+import { movedAcross, selfAlignment, stretchesItems } from "./cross-alignment";
 import {
   describeNumber,
   evaluateLength,
@@ -162,7 +161,15 @@ import { tableDisplayDetail } from "./table-layout";
 import { foldTranslate, sharedTranslate } from "./translate-fold";
 import type { CarriedTranslates } from "./translate-fold";
 import { hugsUncapped } from "./width-cap";
-import { gapPixels, readLonghand, winningLonghand } from "./winning-longhand";
+import {
+  gapPixels,
+  longhandValue,
+  markWinning,
+  readLonghand,
+  readWinning,
+  winningLonghand,
+} from "./winning-longhand";
+import type { LonghandWinner } from "./winning-longhand";
 
 /** Why the gap between a flex box's lines drops where the box does not wrap. */
 const SINGLE_LINE_GAP =
@@ -406,7 +413,10 @@ function declaresHeight(reader: LayerStyle): boolean {
  * and in its lines by `text-align`.
  */
 function drawsAlikeWide(reader: LayerStyle, paint: BoxPaint): boolean {
-  const value = (property: string) => normalizeCss(reader.resolved(property) ?? "");
+  const value = (property: string) =>
+    ["flex-direction", "justify-content"].includes(property)
+      ? (longhandValue(reader, property) ?? "")
+      : normalizeCss(reader.resolved(property) ?? "");
   return (
     !paintsAnything(paint) &&
     ["", "collapse"].includes(value("white-space-collapse")) &&
@@ -921,8 +931,7 @@ function mapBoxBeforeClip(
     grower === undefined ? undefined : { name: grower.name, style: grower.cascade.style },
     oneLine ? ONE_FLEX_LINE : fitsOneLine
   );
-  const lines =
-    oneLine || normalizeCss(reader.resolved("flex-wrap") ?? "nowrap") === "nowrap" ? "one" : "several";
+  const lines = oneLine || (longhandValue(reader, "flex-wrap") ?? "nowrap") === "nowrap" ? "one" : "several";
   const flush = SIDE_PADDINGS.every((property) => evaluateLength(reader.resolved(property) ?? "0px") === 0);
   const { clipsAround: _parent, inFlexRow: _row, centringBlock: _block, ...own } = scope;
   const clipped: MapScope = clips && flush ? { ...own, clipsAround: true } : own;
@@ -1109,9 +1118,35 @@ function mapBoxBeforeClip(
   // A wrapping row the capture measured on one line in every mode stretches its parts to that line.
   const lineCount =
     lines === "one" ||
-    (cascade.measured?.oneFlexLine === true && normalizeCss(reader.resolved("flex-wrap") ?? "") === "wrap")
+    (cascade.measured?.oneFlexLine === true && longhandValue(reader, "flex-wrap") === "wrap")
       ? "one"
       : "several";
+  // A part that stretches itself across a row that hugs its height takes the row's line. Beside a
+  // layer that keeps its own height, an icon, the label, a part the row does not stretch or a frame
+  // the open row stretches that maps at its own height, which may set the line, it fills, as
+  // `selfStretchedRoom` in `box-room.ts` gives it, and the line checks the fill once the layers map.
+  // With no such layer the line picks its height first, as `lineTake` decides, or in a row that settles
+  // no line, as a reversed row or one whose parts set their own alignments, the part keeps its height,
+  // since a fill alone in the row would draw at no height.
+  const hugsDown = layout.flex && layout.direction === "HORIZONTAL" && sizing.vertical.kind === "hug";
+  const keepsOwnHeight = (part: ShownPart): boolean => {
+    const stretch = lineStretch(holder, part.cascade.style);
+    if (stretch !== "unset") {
+      return stretch === "none";
+    }
+    const take =
+      gate === "open" && part.kind === "frame" ? lineTake(holder, part, lineCount, gate, scope) : KEEPS;
+    return take.kind === "held" && take.setsLine;
+  };
+  const besideHeight = start.length + end.length > 0 || label !== undefined || flowing.some(keepsOwnHeight);
+  const ownTake = (part: ShownPart): OwnTake | undefined =>
+    !hugsDown || !flowing.includes(part) || lineStretch(holder, part.cascade.style) !== "own"
+      ? undefined
+      : besideHeight
+        ? "beside"
+        : gate === undefined
+          ? "unsettled"
+          : "line";
   const fitted = drawn.map((part): FittedPart => {
     const index = flowing.indexOf(part);
     const place =
@@ -1149,17 +1184,35 @@ function mapBoxBeforeClip(
       }
       return index === growing ? growingRoom(holder, layerIndex(index), room) : room;
     };
+    const own = ownTake(part);
+    // How the part takes the line of a row that hugs its height, as `lineTake` decides before it maps.
+    const take =
+      index === -1 || gate === undefined
+        ? undefined
+        : own === "beside"
+          ? KEEPS
+          : lineTake(holder, part, lineCount, gate, scope);
+    const unsettled = own === "unsettled";
+    if (unsettled) {
+      markWinning(part.cascade.style, "align-self", "unmapped", UNSETTLED_OWN_LINE);
+    }
     // A layer its auto margins centre takes them as zero in the width it may hug up to (CSS Sizing 3
-    // §2.3), which `centredRoom` in `box-room.ts` gives it.
+    // §2.3), which `centredRoom` in `box-room.ts` gives it. A part that takes the row's line by
+    // `lineTake` maps at its own height, and the line settles its stretch.
     const room =
       index === -1
         ? placedRoom(absoluteRoom(holder), part.cascade.style, edgePlanOf(plans.get(part.cascade.style)))
         : holder.layout.centresLone === true
           ? inFlow()
-          : selfStretchedRoom(holder, part.cascade.style, lessMargins(inFlow(), part.cascade.style), lines);
-    // How the part takes the line of a row that hugs its height, as `lineTake` decides before it maps.
-    const take =
-      index === -1 || gate === undefined ? undefined : lineTake(holder, part, lineCount, gate, scope);
+          : unsettled || (take !== undefined && take.kind !== "keeps")
+            ? lessMargins(inFlow(), part.cascade.style)
+            : selfStretchedRoom(
+                holder,
+                part.cascade.style,
+                lessMargins(inFlow(), part.cascade.style),
+                own === "beside" && gate === "open" ? lineCount : lines,
+                own === undefined ? "now" : "after-line"
+              );
     const styles = flowing.map((each) => each.cascade.style);
     // The one layer of a box leaves the box its size when it hides: a box fixed or filling on both
     // axes keeps it, and one that hugs is drawn at the layer's literal size with its literal insets.
@@ -1215,6 +1268,7 @@ function mapBoxBeforeClip(
           : result,
       fit,
       line: take === undefined ? undefined : mappedTake(take, part, result),
+      own,
     };
   });
   const mapped = fitted.map((each) => each.mapped);
@@ -1290,14 +1344,30 @@ function mapBoxBeforeClip(
     ...(placed === undefined ? [] : [placed.layer]),
     ...end.map(({ layer }) => layer),
   ];
+  // The line checks the fill of a part that fills beside a layer that keeps its height, in a row
+  // whose gate refuses its line too, as Toolbar's separator fills.
+  const checksFill = (own: OwnTake | undefined, layer: ChildLayerSpec) =>
+    own === "beside" && layer.kind !== "icon" && layer.sizing.vertical.kind === "fill";
+  const gateRefusal =
+    gate === "refused" ? unreadLine : gate === "unmapped-margins" ? unmappedMarginsLine : undefined;
+  // A row whose gate refuses its line refuses each part the row stretches, which then keeps its own
+  // height, so the line checks only the fill of a part that stretches itself against those heights.
+  const rowStretched = fitted.filter(
+    ({ mapped: { style, layer }, line, own }) =>
+      !outOfFlow(style) && !checksFill(own, layer) && line !== undefined && line.kind !== "keeps"
+  );
   const lineLayers = [
-    ...fitted.flatMap(({ mapped: { style, layer, stacked }, line }) =>
+    ...fitted.flatMap(({ mapped: { style, layer, stacked }, line, own }) =>
       outOfFlow(style)
         ? []
         : [
             {
               layer,
-              take: line?.kind ?? "keeps",
+              take: checksFill(own, layer)
+                ? ("fills" as const)
+                : gateRefusal === undefined
+                  ? (line?.kind ?? "keeps")
+                  : ("keeps" as const),
               drawn: layer.kind === "instance" && layer.sizing.vertical.kind === "hug" ? stacked : undefined,
               setsLine: layer.kind !== "instance" && (line?.kind !== "held" || line.setsLine),
             },
@@ -1305,15 +1375,45 @@ function mapBoxBeforeClip(
     ),
     ...after.map((layer) => ({ layer, take: "keeps" as const, drawn: undefined, setsLine: true })),
   ];
-  const stretching = lineLayers.filter(({ take }) => take !== "keeps").map(({ layer }) => layer.name);
-  const gateRefusal =
-    gate === "refused" ? unreadLine : gate === "unmapped-margins" ? unmappedMarginsLine : undefined;
-  const lined =
-    gateRefusal !== undefined && stretching.length > 0
-      ? ({ kind: "refused", names: stretching } as const)
-      : settleLine(lineLayers, context.variables);
-  if (lined.kind === "refused") {
-    reader.missing("align-items", "display", (gateRefusal ?? unsettledLine)(lined.names));
+  const lined = settleLine(lineLayers, context.variables, context.modes ?? []);
+  const lineRefusal = lined.kind === "refused" ? (gateRefusal ?? unsettledLine)(lined.names) : undefined;
+  const refusal =
+    gateRefusal !== undefined && rowStretched.length > 0
+      ? gateRefusal(rowStretched.map(({ mapped: { layer } }) => layer.name))
+      : lineRefusal;
+  // A row that sets its stretch notes it on its own declaration, which the flow left unread.
+  if (refusal !== undefined && longhandValue(reader, "align-items") === undefined) {
+    reader.missing("align-items", "display", refusal);
+  }
+  // A part that stretches itself across a row that hugs its height draws as the line settles. One
+  // that fills beside a layer that keeps its height fills to the height the row's other layers set,
+  // and keeps its own height where the line refuses it.
+  const prefilled = new Set<string>();
+  for (const { mapped, own } of fitted) {
+    if (own === "line") {
+      readOwnStretch(mapped.style, refusal);
+    } else if (own === "beside" && checksFill(own, mapped.layer) && lineRefusal !== undefined) {
+      prefilled.add(mapped.layer.key);
+      readOwnStretch(mapped.style, lineRefusal);
+    } else if (own === "beside") {
+      readOwnStretch(mapped.style, mapped.layer.sizing.vertical.kind === "fill" ? undefined : SEVERAL_LINES);
+    }
+  }
+  if (layout.stretchUnread === true) {
+    const breaks =
+      lineCount === "several" && flowing.some((part) => lineStretch(holder, part.cascade.style) === "unset");
+    // A row that settles no line, as one of a fixed height or one that fills, draws the stretch only
+    // where each part it stretches maps filling down, and where no part it may stretch sets a height
+    // the build does not read.
+    const unfilled =
+      gate === undefined &&
+      fitted.some(
+        ({ mapped: { style, layer } }) =>
+          flowing.some((part) => part.cascade.style === style) &&
+          ((lineStretch(holder, style) === "unset" && layer.sizing.vertical.kind !== "fill") ||
+            (selfAlignment(style) === "defers" && heightUnread(style)))
+      );
+    readStretch(reader, refusal ?? (breaks ? SEVERAL_LINES : unfilled ? UNFILLED_STRETCH : undefined));
   }
   const stretchedToLine = lined.kind === "settled" ? lined.stretched : new Set<string>();
   // A column whose part grows down it fills with that part where the row stretches it, and its part
@@ -1328,8 +1428,12 @@ function mapBoxBeforeClip(
       return grows ? [[layer.key, line.grower.key] as const] : [];
     })
   );
+  // The copy of each frame a refused line turns back to its own height, by the frame it replaces.
+  const unfilled = new Map<ChildLayerSpec, FrameLayerSpec | InstanceLayerSpec>();
   const linedLayer = (layer: FrameLayerSpec | InstanceLayerSpec) => {
-    const stretched = stretchedLayer(layer, stretchedToLine);
+    const stretched = prefilled.has(layer.key)
+      ? unfilledDown(layer, scope.drawn, unfilled)
+      : stretchedLayer(layer, stretchedToLine);
     const grower = growers.get(layer.key);
     return stretched.kind === "frame" && grower !== undefined
       ? { ...stretched, children: stretched.children.map((child) => grownDown(child, grower, scope.drawn)) }
@@ -1409,7 +1513,11 @@ function mapBoxBeforeClip(
       size: { width, stroke: paint.stroke, paddingLeft, paddingRight },
       positionedBy: box.positionedBy,
     },
-    parts.map((part) => withLayer(part, linedLayer(part.layer))),
+    parts.map((part) => {
+      const lined = withLayer(part, linedLayer(part.layer));
+      const border = unfilled.get(part.border);
+      return border === undefined ? lined : { ...lined, border };
+    }),
     endInFlow,
     plans
   );
@@ -1508,7 +1616,7 @@ function mapBoxBeforeClip(
   const unspaced =
     spacedFit === undefined ? spacesNothingOut(layout, placement.primaryAlign, children) : "fits";
   if (spacedFit?.drawn === false) {
-    reader.mark("justify-content", "unmapped", UNFITTED, []);
+    markWinning(reader, "justify-content", "unmapped", UNFITTED);
   } else if (layout.spaceBetweenUnread === true) {
     readSpaceBetween(reader, unspaced);
   }
@@ -1746,8 +1854,8 @@ function wrapsOnOneLine(holder: Holder, measured: boolean): boolean {
     layout.flex &&
     layout.direction === "HORIZONTAL" &&
     sizing.vertical.kind === "fixed" &&
-    normalizeCss(style.resolved("flex-wrap") ?? "") === "wrap" &&
-    STRETCHES_LINES.has(normalizeCss(style.resolved("align-content") ?? ""))
+    longhandValue(style, "flex-wrap") === "wrap" &&
+    STRETCHES_LINES.has(longhandValue(style, "align-content") ?? "")
   );
 }
 
@@ -1786,9 +1894,9 @@ function readWraps(
     return;
   }
   // A flex box that does not wrap is single-line (CSS Flexbox 1 §6), so the gap that spaces its lines,
-  // `row-gap` in a row and `column-gap` in a column (CSS Box Alignment 3 §8.1), has none to space. A
-  // `flex-flow` that wins `flex-wrap` gives it no value the build reads, so its box may wrap. A
-  // declaration that wins the other gap too, as a whole `gap`, keeps what the box's spacing makes of it.
+  // `row-gap` in a row and `column-gap` in a column (CSS Box Alignment 3 §8.1), has none to space,
+  // whichever declaration sets the wrap, `flex-wrap` or `flex-flow`. A declaration that wins the other
+  // gap too, as a whole `gap`, keeps what the box's spacing makes of it.
   const horizontal = layout.direction === "HORIZONTAL";
   const lines = winningLonghand(style, horizontal ? "row-gap" : "column-gap");
   const wrap = winningLonghand(style, "flex-wrap");
@@ -1799,7 +1907,21 @@ function readWraps(
   ) {
     style.mark(lines.declaration, "dropped", SINGLE_LINE_GAP, []);
   }
+  // A shorthand that sets the wrap or the lines' alignment of a box that may wrap notes the part the
+  // build does not read as unmapped, as the longhand left unread lands. `readFlow` reads a
+  // `flex-flow`'s direction and a `place-content`'s `justify-content`, which would note it whole.
+  const wraps = wrap !== undefined && wrap.value !== "nowrap";
+  const lineAlign = winningLonghand(style, "align-content");
+  if (wraps && lineAlign !== undefined && lineAlign.declaration !== "align-content") {
+    noteUnread(style, lineAlign);
+  }
+  const wrapUnread = () => {
+    if (wraps && wrap.declaration !== "flex-wrap") {
+      noteUnread(style, wrap);
+    }
+  };
   if (!horizontal) {
+    wrapUnread();
     return;
   }
   const detail =
@@ -1817,15 +1939,19 @@ function readWraps(
         ? undefined
         : { outcome: "unmapped", detail: breaksBeside(grower) };
   if (note === undefined) {
+    wrapUnread();
     return;
   }
-  const wraps = style.has("flex-wrap");
-  style.read(
-    "flex-wrap",
-    (value) => (normalizeCss(value) === "wrap" ? value : undefined),
-    () => note,
-    []
-  );
+  // A `flex-flow` that leaves the row unwrapped reads through its direction, as `readFlow` reads it.
+  if (wraps) {
+    readWinning(
+      style,
+      "flex-wrap",
+      (value) => (value === "wrap" ? value : undefined),
+      () => note,
+      []
+    );
+  }
   // `row-gap` spaces the lines a wrapping row breaks into (CSS Box Alignment 3 §8.1), so a row on one
   // line leaves it nothing to space.
   if (wraps && detail !== undefined && lines !== undefined) {
@@ -1836,6 +1962,22 @@ function readWraps(
       []
     );
   }
+}
+
+/**
+ * Note the part of a shorthand's value that sets a longhand the build does not read as unmapped.
+ *
+ * @param style - The box's style.
+ * @param winner - The longhand's winner, a shorthand.
+ */
+function noteUnread(style: LayerStyle, winner: LonghandWinner): void {
+  readLonghand(
+    style,
+    winner,
+    (): string | undefined => undefined,
+    () => ({ outcome: "unmapped", detail: "" }),
+    []
+  );
 }
 
 /**
@@ -2025,18 +2167,16 @@ const OVERGROWN =
   "the row's one layer grows into the row and keeps its least width, and that width may be wider than the row in a mode or is unknown, so the layer would draw wider than the fill";
 
 /**
- * Whether a flex row hugs its height and its resolved `flex-direction` is `row`, so CSS stretches each
- * part of `auto` height that asks for no other alignment to its line, as tall as its tallest layer. A
- * reversed column, which the kit lays out as a row, is not one, nor a box that sets its direction or
- * wrap through `flex-flow`, which the build cannot read, nor a row whose auto margins center its one
- * layer.
+ * Whether a flex row hugs its height and its `flex-direction` is `row`, from the declaration that wins
+ * it, the longhand or `flex-flow`, so CSS stretches each part of `auto` height that asks for no other
+ * alignment to its line, as tall as its tallest layer. A reversed row or column, which the kit lays
+ * out as a row, is not one, nor a row whose auto margins center its one layer.
  */
 function hugsToLine(holder: Holder): boolean {
   return (
     holder.layout.flex &&
     holder.layout.direction === "HORIZONTAL" &&
-    !flowsThroughShorthand(holder.style) &&
-    normalizeCss(holder.style.resolved("flex-direction") ?? "row") === "row" &&
+    (longhandValue(holder.style, "flex-direction") ?? "row") === "row" &&
     holder.sizing.vertical.kind === "hug" &&
     holder.layout.centresLone !== true
   );
@@ -2055,9 +2195,10 @@ function hugsToLine(holder: Holder): boolean {
  * - `unmapped-margins`: a part's own height leaves out margins, as {@link spacedByUnmappedMargins}
  *   finds them, so the build reads the line short or long where that part sets it. Every part keeps
  *   its height, and the row's `align-items` stays unmapped where CSS stretches any.
- * - `held`: a part or an icon in the row's flow sets an `auto` margin, which the row draws by grouping
- *   its layers in frames that hug them. Every part keeps its height, and the row says where CSS
- *   stretches one past it, as {@link settleLine} does.
+ * - `held`: the row draws a part's `auto` margin by grouping its layers in frames that hug them, as
+ *   `restAt` says. Every part keeps its height, and the row says where CSS stretches one past it, as
+ *   {@link settleLine} does. An `auto` margin the row draws without the frames, or leaves unmapped,
+ *   holds nothing.
  * - `open`: the row may stretch the parts {@link lineTake} picks.
  *
  * @param holder - The row.
@@ -2075,7 +2216,6 @@ function lineGate(
   scope: PartsScope
 ): LineGate {
   const { style } = holder;
-  const styles = [...parts.map((part) => part.cascade.style), ...icons];
   if (
     !horizontal(style) ||
     limits.minHeight !== undefined ||
@@ -2090,11 +2230,7 @@ function lineGate(
   if (parts.some((part) => spacedByUnmappedMargins(part, scope))) {
     return "unmapped-margins";
   }
-  return styles.some((each) =>
-    MARGIN_SIDES.some((margin) => normalizeCss(each.resolved(margin) ?? "0px") === "auto")
-  )
-    ? "held"
-    : "open";
+  return holder.layout.restAt === undefined ? "open" : "held";
 }
 
 /**
@@ -2185,6 +2321,69 @@ function winningValue(style: LayerStyle, longhand: string): string | undefined {
 /** The physical longhands that limit a box's height. */
 const HEIGHT_LIMITS = ["min-height", "max-height"] as const;
 
+/** Why a row's stretch stays unmapped where the row may break its layers into lines. */
+const SEVERAL_LINES =
+  "the row may break its layers into lines, each as tall as its own tallest layer, and stretches a layer of auto height to its line's height, which no fill draws";
+
+/** Why a part's own stretch stays unmapped across a row that hugs its height and settles no line. */
+const UNSETTLED_OWN_LINE =
+  "CSS stretches the item to the row's line, the height of its tallest layer, and the build settles no line for a reversed row or one whose parts set their own alignments, beside which no layer keeps its height for a fill to follow, so the item keeps its own height";
+
+/** Why a row's stretch stays unmapped where a part it stretches keeps its own height. */
+const UNFILLED_STRETCH =
+  "the row stretches a layer of auto height across its height, and the layer keeps its own height, since the row's height is not fixed";
+
+/** How the coverage table names a part's own `stretch` or `normal` across a row that hugs its height. */
+const OWN_LINE_STRETCH =
+  "the item stretches across the row's line, which a fill draws or the item's own height sets";
+
+/**
+ * Read a part's own `align-self` of `stretch` or `normal` across a row that hugs its height, once the
+ * row's line settles: literal where the line draws, and unmapped with the reason otherwise.
+ *
+ * @param style - The part's style.
+ * @param refusal - Why the row draws no stretch, or undefined where its line draws.
+ */
+function readOwnStretch(style: LayerStyle, refusal: string | undefined): void {
+  if (refusal !== undefined) {
+    markWinning(style, "align-self", "unmapped", refusal);
+    return;
+  }
+  readWinning(
+    style,
+    "align-self",
+    (value) => value,
+    () => ({ outcome: "literal", detail: OWN_LINE_STRETCH }),
+    style.feed("sizing")
+  );
+}
+
+/** How the coverage table names a row's `stretch` or `normal` that draws. */
+const ROW_STRETCH =
+  "each layer of auto height stretches across the row's line, which a fill draws, and every other layer sits at the start of the counter axis";
+
+/**
+ * Read the `align-items` of `stretch` or `normal` that `readFlow` in `box-flow.ts` leaves unread on a
+ * row that starts its layers across, once its layers map: literal where every stretch draws, and
+ * unmapped with the reason otherwise.
+ *
+ * @param reader - The row's style.
+ * @param refusal - Why the row draws no stretch, or undefined where it draws each.
+ */
+function readStretch(reader: LayerStyle, refusal: string | undefined): void {
+  if (refusal !== undefined) {
+    markWinning(reader, "align-items", "unmapped", refusal);
+    return;
+  }
+  readWinning(
+    reader,
+    "align-items",
+    (value) => value,
+    () => ({ outcome: "literal", detail: ROW_STRETCH }),
+    reader.feed("counterAlign")
+  );
+}
+
 /** Whether a row that hugs its height may stretch its parts, as {@link lineGate} decides. */
 type LineGate = "open" | "held" | "refused" | "unmapped-margins";
 
@@ -2222,9 +2421,9 @@ const MARGIN_SIDES = ["margin-top", "margin-right", "margin-bottom", "margin-lef
 /**
  * How a part takes the line of a row that hugs its height, before it maps. A part CSS does not
  * stretch, since its alignments ask for no stretch, as {@link lineStretch} reads them, `keeps` its
- * height, and so does one its own `align-self: stretch` fills already, as `selfStretchedRoom` in
- * `box-room.ts` draws it. A part CSS stretches `fills` only where the kit draws the stretch the same,
- * and is `held` at its own height otherwise. It fills only where every one of these holds:
+ * height. A part CSS stretches, by the row's alignment or by its own beside no layer that keeps its
+ * height, `fills` only where the kit draws the stretch the same, and is `held` at its own height
+ * otherwise. It fills only where every one of these holds:
  *
  * - the row is `open`, as {@link lineGate} says, and lays its parts out on one line, since each line of
  *   a wrapping row is as tall as its own tallest part;
@@ -2262,12 +2461,6 @@ function lineTake(
   const stretch = lineStretch(holder, style);
   if (stretch === "none") {
     return KEEPS;
-  }
-  if (stretch === "own") {
-    // The capture keeps a declaration only where it wins. A part that holds the longhand stretches by
-    // it, and `selfStretchedRoom` fills it. One that holds none stretches by `place-self`, which that
-    // room does not read, so the part keeps its height.
-    return style.has("align-self") ? KEEPS : HELD;
   }
   if (normalizeCss(style.resolved("aspect-ratio") ?? "auto") !== "auto") {
     return { kind: "held", setsLine: false };
@@ -2308,28 +2501,25 @@ function lineTake(
 /**
  * How CSS stretches a part of a flex row across the row, from the alignment declarations that win
  * `align-self` on the part and `align-items` on the row, as the longhand or through `place-self` and
- * `place-items` (CSS Box Alignment 3 §5.3, §6.3), as `crossAlignment` in `cross-alignment.ts` reads
- * them. A part of `auto` height with no `auto` margin down the row stretches to the row's line
- * (CSS Flexbox 1 §9.4 step 11) by its own `stretch` (`own`), or where neither declaration is set,
- * whose `auto` and `normal` stretch it (CSS Box Alignment 3 §6.1) (`unset`). Every other part keeps
- * its height (`none`) or takes an alignment the row reads elsewhere.
+ * `place-items` (CSS Box Alignment 3 §5.3, §6.3), as `cross-alignment.ts` reads them. A part of
+ * `auto` height with no `auto` margin down the row stretches to the row's line (CSS Flexbox 1 §9.4
+ * step 11) by its own `stretch` or `normal` (`own`), or where it defers to a row whose `align-items`
+ * stretches, unset, `normal` or `stretch` (CSS Box Alignment 3 §6.1) (`unset`). Every other part
+ * keeps its height (`none`) or takes an alignment the row reads elsewhere.
  *
  * @param holder - The row.
  * @param style - The part's style.
  * @returns How CSS stretches the part.
  */
 function lineStretch(holder: Holder, style: LayerStyle): "own" | "unset" | "none" {
-  if (
-    normalizeCss(winningValue(style, "height") ?? "auto") !== "auto" ||
-    ["margin-top", "margin-bottom"].some((margin) => normalizeCss(style.resolved(margin) ?? "0px") === "auto")
-  ) {
+  if (normalizeCss(winningValue(style, "height") ?? "auto") !== "auto" || movedAcross(style, "HORIZONTAL")) {
     return "none";
   }
-  const self = crossAlignment(style, "align-self");
-  if (self === "stretch") {
+  const self = selfAlignment(style);
+  if (self === "stretches") {
     return "own";
   }
-  return self === undefined && crossAlignment(holder.style, "align-items") === undefined ? "unset" : "none";
+  return self === "defers" && stretchesItems(holder.style) ? "unset" : "none";
 }
 
 /**
@@ -2348,9 +2538,8 @@ function spacesRows(style: LayerStyle): boolean {
 function flexColumn(style: LayerStyle): boolean {
   return (
     ["flex", "inline-flex"].includes(normalizeCss(style.resolved("display") ?? "")) &&
-    !flowsThroughShorthand(style) &&
-    normalizeCss(style.resolved("flex-direction") ?? "row") === "column" &&
-    normalizeCss(style.resolved("flex-wrap") ?? "nowrap") === "nowrap"
+    (longhandValue(style, "flex-direction") ?? "row") === "column" &&
+    (longhandValue(style, "flex-wrap") ?? "nowrap") === "nowrap"
   );
 }
 
@@ -2391,6 +2580,39 @@ function grownDown(layer: ChildLayerSpec, grower: string, drawn: DrawnParts | un
   const filled: FrameLayerSpec = { ...layer, sizing: { ...layer.sizing, vertical: FILL } };
   drawn?.renote(layer, filled);
   return filled;
+}
+
+/**
+ * A layer that filled down by its own stretch, at its own height where no layer of its row sets the
+ * line: it hugs, and so does each layer inside it that filled down with it, as the margin box's part
+ * does. The drawn parts follow each copy.
+ *
+ * @param layer - The layer, as mapped.
+ * @param drawn - Where the build notes the layers that draw the cell's parts.
+ * @param copies - Where each copy is kept by the layer it replaces, for the part's border box.
+ * @returns The layer, hugging down.
+ */
+function unfilledDown<Layer extends FrameLayerSpec | InstanceLayerSpec>(
+  layer: Layer,
+  drawn: DrawnParts | undefined,
+  copies: Map<ChildLayerSpec, FrameLayerSpec | InstanceLayerSpec>
+): Layer {
+  const sizing = { ...layer.sizing, vertical: { kind: "hug" } as const };
+  const copy: Layer =
+    layer.kind === "frame"
+      ? {
+          ...layer,
+          sizing,
+          children: layer.children.map((child) =>
+            (child.kind === "frame" || child.kind === "instance") && child.sizing.vertical.kind === "fill"
+              ? unfilledDown(child, drawn, copies)
+              : child
+          ),
+        }
+      : { ...layer, sizing };
+  drawn?.renote(layer, copy);
+  copies.set(layer, copy);
+  return copy;
 }
 
 /**
@@ -2599,7 +2821,16 @@ type FittedPart = {
    * {@link mappedTake} decide, or undefined in any other box or out of its flow.
    */
   readonly line: PartLine | undefined;
+  /** How the part takes the line by its own stretch, as `ownTake` decides, or undefined where it does not. */
+  readonly own: OwnTake | undefined;
 };
+
+/**
+ * How a part that stretches itself across a row that hugs its height takes the row's line: it fills
+ * `beside` a layer that keeps its own height, its fill checked once the line settles; it takes the
+ * `line` its row settles first; or it keeps its height, `unsettled`, in a row that settles no line.
+ */
+type OwnTake = "beside" | "line" | "unsettled";
 
 /**
  * How a part takes the line of a row that hugs its height, as `LineTake` in `box-flow.ts` says. A part
