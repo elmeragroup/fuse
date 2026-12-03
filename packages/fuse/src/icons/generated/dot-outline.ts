@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { DotOutline as PhosphorDotOutline } from "@phosphor-icons/react/dist/ssr/DotOutline";
+import { DotOutline as glyph } from "@elmeragroup/fuse-core/icons/phosphor/dot-outline";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const DotOutline = createElmeraIcon(PhosphorDotOutline, "DotOutline");
+export const DotOutline = createElmeraIcon(glyph, "DotOutline");

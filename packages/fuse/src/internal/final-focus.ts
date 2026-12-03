@@ -1,4 +1,4 @@
-import { activeElementFrom } from "./active-element";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
 
 /**
  * A closing overlay's `finalFocus`, unless the user moved focus out of it for somewhere else, in

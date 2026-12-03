@@ -201,7 +201,7 @@ export function checkPackedFlags(
   consumerRoot: string,
   flagsNames: readonly string[] | undefined
 ): void {
-  const flagsDir = join(extracted, "flags");
+  const flagsDir = join(extracted, "core/flags");
   if (!existsSync(flagsDir)) {
     throw new Error("Packed flags/ directory is missing");
   }
@@ -268,7 +268,7 @@ process.stdout.write(JSON.stringify(urls));`,
     if (!existsSync(resolved)) {
       throw new Error(`flagAssets URL does not resolve to a packed file: ${url}`);
     }
-    const flagsRoot = `${toPosix(realpathSync(join(extracted, "flags")))}/`;
+    const flagsRoot = `${toPosix(realpathSync(flagsDir))}/`;
     if (!toPosix(realpathSync(resolved)).startsWith(flagsRoot)) {
       throw new Error(`flagAssets URL resolved outside packed flags/: ${url}`);
     }

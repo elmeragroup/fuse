@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Monitor as PhosphorMonitor } from "@phosphor-icons/react/dist/ssr/Monitor";
+import { Monitor as glyph } from "@elmeragroup/fuse-core/icons/phosphor/monitor";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Monitor = createElmeraIcon(PhosphorMonitor, "Monitor");
+export const Monitor = createElmeraIcon(glyph, "Monitor");

@@ -20,7 +20,8 @@
  * they include every border and transform between the viewport and a slide, and a transform on a
  * slide itself, such as a hover scale, as the browser's snap areas do.
  */
-import { documentOrder } from "../../internal/dom-node";
+import { documentOrder } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { parseSnapAlign } from "./carousel-pages";
 import type { ScrollPort, SlideGeometry, SnapAxis } from "./carousel-pages";
 

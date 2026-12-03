@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 
 export const TWEMOJI_NOTICE_FILE = "THIRD_PARTY_NOTICES.md";
 export const TWEMOJI_LICENSE_FILE = "licenses/twemoji-CC-BY-4.0.txt";
+export const PHOSPHOR_LICENSE_FILE = "licenses/phosphor-MIT.txt";
 
 const NOTICE_SNIPPETS = [
   "Twemoji — Copyright 2019 Twitter, Inc and other contributors",
@@ -16,6 +17,14 @@ const NOTICE_SNIPPETS = [
   "inlined as React components",
   "accessibility/data-slot wrapper",
   "SVG path data unchanged",
+  "Phosphor Icons — Copyright (c) 2020 Phosphor Icons",
+  "https://github.com/phosphor-icons/core",
+  "licenses/phosphor-MIT.txt",
+] as const;
+
+const PHOSPHOR_LICENSE_SNIPPETS = [
+  "Copyright (c) 2020 Phosphor Icons",
+  "The above copyright notice and this permission notice shall be included in all",
 ] as const;
 
 const LICENSE_SNIPPETS = [
@@ -24,7 +33,8 @@ const LICENSE_SNIPPETS = [
 ] as const;
 
 /**
- * Package-file and packed-artifact gate for the Twemoji CC BY 4.0 notices.
+ * Package-file and packed-artifact gate for the third-party notices: Twemoji's CC BY 4.0 and
+ * Phosphor's MIT.
  * Returns a failure when either file is absent or missing required attribution.
  */
 export function twemojiNoticeFailure(root: string): string | undefined {
@@ -48,6 +58,13 @@ export function twemojiNoticeFailure(root: string): string | undefined {
       return `${TWEMOJI_LICENSE_FILE} is not the complete LICENSE-GRAPHICS text`;
     }
   }
+  if (!existsSync(join(root, PHOSPHOR_LICENSE_FILE))) {
+    return `missing ${PHOSPHOR_LICENSE_FILE}`;
+  }
+  const phosphor = readFileSync(join(root, PHOSPHOR_LICENSE_FILE), "utf8");
+  if (PHOSPHOR_LICENSE_SNIPPETS.some((snippet) => !phosphor.includes(snippet))) {
+    return `${PHOSPHOR_LICENSE_FILE} is not Phosphor's complete MIT text`;
+  }
   return undefined;
 }
 
@@ -60,4 +77,5 @@ export function copyTwemojiNotices(packageRoot: string, distRoot: string): void 
   const destLicense = join(distRoot, TWEMOJI_LICENSE_FILE);
   mkdirSync(dirname(destLicense), { recursive: true });
   copyFileSync(join(packageRoot, TWEMOJI_LICENSE_FILE), destLicense);
+  copyFileSync(join(packageRoot, PHOSPHOR_LICENSE_FILE), join(distRoot, PHOSPHOR_LICENSE_FILE));
 }

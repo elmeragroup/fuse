@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Package as PhosphorPackage } from "@phosphor-icons/react/dist/ssr/Package";
+import { Package as glyph } from "@elmeragroup/fuse-core/icons/phosphor/package";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Package = createElmeraIcon(PhosphorPackage, "Package");
+export const Package = createElmeraIcon(glyph, "Package");

@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Checks as PhosphorChecks } from "@phosphor-icons/react/dist/ssr/Checks";
+import { Checks as glyph } from "@elmeragroup/fuse-core/icons/phosphor/checks";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Checks = createElmeraIcon(PhosphorChecks, "Checks");
+export const Checks = createElmeraIcon(glyph, "Checks");

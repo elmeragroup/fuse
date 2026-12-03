@@ -5,7 +5,8 @@ import type { RefObject } from "react";
 
 import type { CountryCode } from "libphonenumber-js/core";
 
-import { hasFocus } from "../../../internal/active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+
 import type { PhoneEdit, PhoneSelection } from "../phone-caret";
 import { createCountryAnnouncer } from "../phone-country-notices";
 import * as PhoneEditor from "../phone-editor";

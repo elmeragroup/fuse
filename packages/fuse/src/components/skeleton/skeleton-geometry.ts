@@ -9,7 +9,7 @@
  * 201px, so a scale or a height read that way is off by up to half a pixel, and more under a
  * scaled ancestor.
  */
-import { windowOf } from "../../internal/dom-node";
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /** A border box in local layout pixels. */
 type LocalSize = { readonly width: number; readonly height: number };

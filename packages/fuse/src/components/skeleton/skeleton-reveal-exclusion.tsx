@@ -10,7 +10,8 @@ import { FormContext, useFormContext } from "@base-ui/react/internals/form-conte
 import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import { NOOP } from "@base-ui/react/internals/noop";
 
-import { isShadowRoot } from "../../internal/dom-node";
+import { isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { OverlayExclusionContext, useOverlayExcluded } from "../../internal/overlay-exclusion";
 import { useOwnLabelableScope } from "./skeleton-reveal-labelable";
 import type { LabelableValue } from "./skeleton-reveal-labelable";

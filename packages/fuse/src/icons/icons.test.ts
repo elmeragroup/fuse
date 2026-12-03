@@ -6,11 +6,17 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import {
+  BESPOKE_ICON_NAMES,
+  iconModuleSlug,
+  LOGO_NAMES,
+  PHOSPHOR_ICON_NAMES,
+} from "@elmeragroup/fuse-core/icons/roster";
+
 import * as Icons from "../icons";
 import { FkasMeter } from "../illustrations";
 import * as Root from "../index";
-import { generatedAdapterSource, generatedFacadeSource, iconModuleSlug } from "./generate";
-import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "./roster";
+import { generatedAdapterSource, generatedFacadeSource } from "./generate";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const generatedDir = join(packageRoot, "src/icons/generated");

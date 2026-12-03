@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@oxlint/plugins": "catalog:",
+    "@shadcn/lint": "catalog:",
     "oxc-parser": "catalog:"
   },
   "devDependencies": {

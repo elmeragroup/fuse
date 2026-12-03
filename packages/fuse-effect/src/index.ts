@@ -17,6 +17,8 @@ export type { SwitchOptions, SwitchSize } from "./switch";
 export {
   BRAND_CODES,
   BRANDS,
+  COLOR_SCHEMES,
+  colorSchemeScriptSource,
   DENSITIES,
   densityAttributes,
   documentAttributes,
@@ -29,10 +31,13 @@ export {
 } from "./theme";
 export type {
   BrandCode,
+  ColorScheme,
+  ColorSchemeOptions,
   Density,
   DensityAttributes,
   DocumentAttributes,
   DocumentAttributesInput,
+  ResolvedColorScheme,
   ThemeAttributes,
   ThemeIdentity,
   ThemeInput,

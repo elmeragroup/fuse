@@ -3,9 +3,10 @@ import type { ReactElement } from "react";
 
 import { afterEach, beforeEach, expect, onTestFinished } from "vitest";
 
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { Button } from "../src/components/button/button";
 import { SkeletonReveal } from "../src/components/skeleton/skeleton-reveal";
-import { windowOf } from "../src/internal/dom-node";
 import { renderThemed } from "./themed-browser-render";
 
 /** An invoice: a title and its lines. */

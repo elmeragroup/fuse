@@ -85,6 +85,13 @@ async function checkServerHtml(url: string): Promise<void> {
   ] as const) {
     assert.ok(html.includes(marker), `Next consumer: ${meaning}`);
   }
+  // Two server Contracts with default ids draw their defs under ids of their own, which `useId` keys.
+  const masks = [...html.matchAll(/id="(contract-mask[^"]*)"/gu)].map((match) => match[1]);
+  assert.equal(
+    new Set(masks).size,
+    2,
+    `Next consumer: each server Contract has its own mask id: ${masks.join(", ")}`
+  );
   // Root writes its orientation and scale beside the consumer's attributes, so the figure is
   // matched by its slot, id and name in any attribute order.
   assert.match(

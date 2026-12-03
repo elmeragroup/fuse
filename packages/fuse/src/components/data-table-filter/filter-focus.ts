@@ -2,7 +2,7 @@
  * The filter's DOM focus algorithms, which read and move focus by what the browser reports, in
  * shadow roots and same-origin frames too. The Root decides when they run.
  */
-import { hasFocus } from "../../internal/active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 
 const FOCUSABLE = "input:not([type=hidden]), button, [tabindex]:not([tabindex='-1'])";
 

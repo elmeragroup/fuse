@@ -5,8 +5,9 @@
 import { useEffect, useRef } from "react";
 import type { FocusEvent, RefObject } from "react";
 
-import { activeElementFrom } from "../../internal/active-element";
-import { isElement } from "../../internal/dom-node";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { isElement } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { staysInside } from "./date-input-store";
 
 /** The Root element's focus handlers. */

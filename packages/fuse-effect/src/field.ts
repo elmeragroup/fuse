@@ -20,10 +20,11 @@
  * - Focus: the kit's `Form` focuses the first invalid control after a submit.
  * - Orientation: `vertical` or `horizontal`. React Fuse's `responsive` switches by the width of its
  *   `Field.Group` container, which this package has no part for yet.
- * - Press layout hold, a decided difference: React Fuse holds a field's height while a press
- *   outside it is down, so a message that collapses on blur cannot move the target under the
- *   pointer (#1344). This Field does not. The kit's `Validation` has an `"onBlur"` mode, so the same
- *   lost click can happen here (#1373); the recipe's hold classes are inert without the hook's marker.
+ * - Press layout hold: as React Fuse's does (#1344), the root holds its height from a press outside
+ *   the focused field until that press's click lands, so a message the blur shows or removes, as
+ *   the kit's `Validation` does in its `"onBlur"` mode, cannot move the pressed target. Both run
+ *   core's `dom/press-layout-hold`; here a private headless part adds its mount to the root in a layer
+ *   of its own, so the consumer's `onMount` on the root keeps its slot.
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -32,6 +33,7 @@ import * as View from "effect/ui/View";
 
 import { fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 
+import { PressLayoutHold } from "./internal/press-layout-hold";
 import { styled } from "./internal/styled";
 
 /**
@@ -75,28 +77,33 @@ export const Field = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: Fiel
   return KitField<Msg, RV, RF>(h, {
     ...kit,
     view: (field) =>
-      view({
-        ...field,
-        root: View.wrapPart(
-          field.root,
-          <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-            field.root(styled(element, root, { "data-slot": "field", "data-orientation": orientation }))
-        ),
-        label: View.wrapPart(
-          field.label,
-          <B extends View.PartTarget<"label">>(element: B): ReturnType<B["attr"]> =>
-            field.label(
-              styled(element, slots.label(), { "data-slot": "field-label", "data-field-heading": "" })
-            )
-        ),
-        description: View.wrapPart(
-          field.description,
-          <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-            field.description(styled(element, slots.description(), { "data-slot": "field-description" }))
-        ),
-        // The kit's `error` is a plain function, not a part, so there are no requirements to carry.
-        error: <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> | undefined =>
-          field.error(styled(element, slots.error(), { "data-slot": "field-error" })),
+      PressLayoutHold(h, {
+        view: (hold) =>
+          view({
+            ...field,
+            root: View.wrapPart(
+              field.root,
+              <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+                field.root(
+                  hold.root(styled(element, root, { "data-slot": "field", "data-orientation": orientation }))
+                )
+            ),
+            label: View.wrapPart(
+              field.label,
+              <B extends View.PartTarget<"label">>(element: B): ReturnType<B["attr"]> =>
+                field.label(
+                  styled(element, slots.label(), { "data-slot": "field-label", "data-field-heading": "" })
+                )
+            ),
+            description: View.wrapPart(
+              field.description,
+              <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+                field.description(styled(element, slots.description(), { "data-slot": "field-description" }))
+            ),
+            // The kit's `error` is a plain function, not a part, so there are no requirements to carry.
+            error: <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> | undefined =>
+              field.error(styled(element, slots.error(), { "data-slot": "field-error" })),
+          }),
       }),
   });
 };

@@ -4,6 +4,7 @@ import { chartDemoTable } from "./rules/chart-demo-table.ts";
 import { containerSurface } from "./rules/container-surface.ts";
 import { declaredDensityRole } from "./rules/declared-density-role.ts";
 import { definedPropsWiring } from "./rules/defined-props-wiring.ts";
+import { effectUiClasses } from "./rules/effect-ui-classes.ts";
 import { forcedStateArm } from "./rules/forced-state-arm.ts";
 import { jsdocVoice } from "./rules/jsdoc-voice.ts";
 import { motionSafeTransform } from "./rules/motion-safe-transform.ts";
@@ -43,6 +44,7 @@ const plugin: Plugin = {
     "container-surface": containerSurface,
     "declared-density-role": declaredDensityRole,
     "defined-props-wiring": definedPropsWiring,
+    "effect-ui-classes": effectUiClasses,
     "forced-state-arm": forcedStateArm,
     "jsdoc-voice": jsdocVoice,
     "motion-safe-transform": motionSafeTransform,

@@ -304,7 +304,8 @@ describe("exports map", () => {
   });
 
   it("maps the published layout to package-root files, not nested dist/", () => {
-    expect(exportBindingTarget(publishExports, "./flags/*.svg")).toBe("./flags/*.svg");
+    expect(exportBindingTarget(publishExports, "./flags/*.svg")).toBe("./core/flags/*.svg");
+    expect(exportBindingTarget(sourceExports, "./flags/*.svg")).toBe("./flags/*.svg");
     expect(exportBindingTarget(publishExports, "./css")).toBe("./styles/fuse.css");
     expect(exportBindingTarget(publishExports, "./demo-stage-density.css")).toBeUndefined();
     expect(exportBindingTarget(publishExports, "./themes.css")).toBe("./themes.css");
