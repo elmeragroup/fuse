@@ -17,6 +17,19 @@ export async function nextFrames(count = 1): Promise<number> {
 }
 
 /**
+ * Waits for the task after the next animation frame. Work that the page scheduled the same way
+ * before this call, a frame callback and then a zero-delay timeout, has run when it resolves,
+ * as have that frame's resize observer reports.
+ */
+export async function nextTaskAfterFrame(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
+/**
  * Fakes the page's timeouts for the rest of the current test, so a delay runs out only when the
  * test moves the clock, and restores the real ones when the test finishes. Animation frames stay
  * real. Call it in a test or a `beforeEach`.
