@@ -6,12 +6,12 @@ import { tv } from "./tv";
  * text-entry field boxes size through `field-size.ts` instead, whose `"default"` size reads the
  * same md metrics. `controlMetrics` reads its md row from here, so each md literal has one owner.
  *
- * It sits in its own file, beside `control-size.ts`, because the docs token extraction
- * lists every `--control-*` variable a component's reachable sources spell. A consumer
- * that imports only this file lists no xs, sm or lg variables. The extraction is
- * file-granular, so it still lists every md part here, including ones the consumer does
- * not bind. Each slot is one metric family, so a consumer takes the parts it binds and
- * keeps its own geometry for the rest.
+ * This object sits in its own file, beside `control-size.ts`, for the docs token extraction.
+ * `tabs.tsx` imports it, and for an object a `.tsx` file imports, the extraction reads the whole
+ * module that holds it as text. This module holds only the md row, so Tabs lists every md part,
+ * including ones it does not bind, and no xs, sm or lg variables. Inside `control-size.ts`, the
+ * same read would list every size. Each slot is one metric family, so a consumer takes the parts
+ * it binds and keeps its own geometry for the rest.
  *
  * The type pair is spelled as the typed variable utilities `text-(length:--control-text)`
  * and `leading-(--control-leading)`, not as arbitrary font-size and line-height properties.

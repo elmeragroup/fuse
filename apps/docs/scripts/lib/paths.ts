@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +15,16 @@ export const fuseRoot = path.join(repoRoot, "packages/fuse");
 
 /** `packages/fuse/src`. */
 export const fuseSrc = path.join(fuseRoot, "src");
+
+/**
+ * Resolves `tailwindcss/theme.css`, the default theme whose variables Fuse's Tailwind classes read,
+ * as the library package resolves it.
+ *
+ * @returns The file's absolute path.
+ */
+export function tailwindThemeCss(): string {
+  return createRequire(path.join(fuseRoot, "package.json")).resolve("tailwindcss/theme.css");
+}
 
 /** The tsconfig the generator opens to resolve library types. */
 export const fuseTsconfig = path.join(fuseRoot, "tsconfig.json");
