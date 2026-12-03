@@ -21,7 +21,12 @@
       // The committed per-component api.json, and each extra entry's <entry>.api.json beside it,
       // are outputs too. They are tracked, unlike everything else here, but this task is what
       // writes them — so a cache hit has to restore them, or the drift check would read a file
-      // this run never produced.
+      // this run never produced. Turbo restores an output by deleting the file and writing it again,
+      // so a task that reads these files during the restore can find one missing or cut short. A
+      // reader depends on this task and names the files in a `dependencyOutputs` input. Turbo hashes
+      // the outputs that input selects beside the reader's own inputs, so a docs edit that leaves
+      // these files unchanged replays the reader, and a change to one of its own inputs, such as a
+      // component page.mdx for fuse-figma, still reruns it.
       "outputs": [
         "src/generated/**",
         "src/app/\\(docs\\)/components/*/api.json",

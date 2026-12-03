@@ -3,13 +3,21 @@
   "tasks": {
     // The unit and fake-file suites. The kit build reads each component's docs page lede, and a
     // test reads the docs origin the merge workflow publishes at, so an edit to either reruns them.
+    // The axis-vocabulary and capture-oracle suites read the docs' committed api.json files, so the
+    // suites wait for `docs#generate`. The `dependencyOutputs` input limits what they hash from that
+    // task to those files (apps/docs/turbo.json), beside the pages and reader listed here.
     "test": {
-      "dependsOn": ["@elmeragroup/fuse#build"],
+      "dependsOn": ["@elmeragroup/fuse#build", "docs#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/docs/src/app/*/components/*/page.mdx",
         "$TURBO_ROOT$/apps/docs/scripts/lib/page-frontmatter.ts",
-        "$TURBO_ROOT$/.github/workflows/merge.yml"
+        "$TURBO_ROOT$/.github/workflows/merge.yml",
+        {
+          "mode": "dependencyOutputs",
+          "from": ["docs#generate"],
+          "globs": ["src/app/\\(docs\\)/components/*/api.json"]
+        }
       ]
     },
     // The type check reads the docs frontmatter reader, which `src/components/docs-pages.ts`
