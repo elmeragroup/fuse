@@ -5,7 +5,7 @@ import { BaseSequencer } from "vitest/node";
 import type { TestSpecification } from "vitest/node";
 
 import { liveCodeLens } from "./scripts/lib/live-code-vite.ts";
-import { PAGE_WAIT_GUARD } from "./test/page-wait-guard";
+import { PAGE_WAIT_GUARD } from "./test/page-wait-guard.ts";
 
 const shared = {
   hookTimeout: 60_000,
