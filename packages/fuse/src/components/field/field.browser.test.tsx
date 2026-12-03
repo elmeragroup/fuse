@@ -1,4 +1,5 @@
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
+import type { ReactElement } from "react";
 
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -116,6 +117,119 @@ describe("Field", () => {
     expect(textboxNamed("Name").getAttribute("aria-invalid")).toBe("true");
     // Fuse's en-US wording for a failed `type="email"`, in place of the browser's own.
     await expect.element(textboxNamed("Email")).toHaveAccessibleDescription("Enter an email address.");
+  });
+
+  it("keeps a press on a button below a click when the press's blur shows the field's error", async () => {
+    let clicks = 0;
+    // The page re-renders the root, with a new ref, from the blur the press brings.
+    function Page(): ReactElement {
+      const [blurs, setBlurs] = useState(0);
+      return (
+        <>
+          <Field.Root
+            ref={(element) => void element}
+            data-blurs={blurs}
+            validationMode="onBlur"
+            validate={(value) => (String(value).length < 3 ? "Use at least 3 characters." : null)}>
+            <Field.Label>Name</Field.Label>
+            <Field.Control render={<input />} onBlur={() => setBlurs((count) => count + 1)} />
+            <Field.Error />
+          </Field.Root>
+          <Button onClick={() => (clicks += 1)}>Next</Button>
+        </>
+      );
+    }
+    renderThemed(<Page />);
+    const root = fieldRootFrom("Name");
+    await userEvent.type(textboxNamed("Name"), "Al");
+
+    // The press blurs the input, and the blur shows the error above the button before the release.
+    await userEvent.click(roleNamed("button", "Next"));
+
+    await expect.element(textboxNamed("Name")).toHaveAccessibleDescription("Use at least 3 characters.");
+    expect(root).toHaveAttribute("data-blurs", "1");
+    expect(clicks).toBe(1);
+    // Once the click has run, the field takes its own size again.
+    await expect.poll(() => root.hasAttribute("data-press-layout-hold")).toBe(false);
+    const alert = page.getByRole("alert").element().getBoundingClientRect();
+    expect(alert.bottom).toBeLessThanOrEqual(roleNamed("button", "Next").getBoundingClientRect().top);
+  });
+
+  it("keeps a block size the field's own style takes during a press", async () => {
+    let clicks = 0;
+    function Growing(): ReactElement {
+      const [tall, setTall] = useState(false);
+      return (
+        <>
+          <Field.Root style={tall ? { blockSize: "200px" } : {}}>
+            <Field.Label>Name</Field.Label>
+            <Field.Control render={<input />} />
+          </Field.Root>
+          <Button onPointerDown={() => setTall(true)} onClick={() => (clicks += 1)}>
+            Grow
+          </Button>
+        </>
+      );
+    }
+    renderThemed(<Growing />);
+    const root = fieldRootFrom("Name");
+    await userEvent.click(textboxNamed("Name"));
+
+    // The press grows the field above the button before the release.
+    await userEvent.click(roleNamed("button", "Grow"));
+
+    expect(clicks).toBe(1);
+    // Once the click has run, the field takes the block size its own inline style gives it, which
+    // the hold never writes.
+    expect(root.style.blockSize).toBe("200px");
+    await expect
+      .poll(() => root.getBoundingClientRect().height)
+      .toBe(Number.parseFloat(root.style.blockSize));
+  });
+
+  it("gives the field its own inline height back once a press's click has run", async () => {
+    renderThemed(
+      <>
+        <Field.Root style={{ blockSize: "auto", height: "200px" }}>
+          <Field.Label>Name</Field.Label>
+          <Field.Control render={<input />} />
+        </Field.Root>
+        <Button>Next</Button>
+      </>
+    );
+    const root = fieldRootFrom("Name");
+    const style = root.getAttribute("style");
+    const height = root.getBoundingClientRect().height;
+    await userEvent.click(textboxNamed("Name"));
+
+    await userEvent.click(roleNamed("button", "Next"));
+
+    await expect.poll(() => root.hasAttribute("data-press-layout-hold")).toBe(false);
+    expect(root.getBoundingClientRect().height).toBe(height);
+    expect(root.getAttribute("style")).toBe(style);
+  });
+
+  it("leaves a growing field's share of a flex column alone at the press", async () => {
+    renderThemed(
+      <div style={{ display: "flex", flexDirection: "column", blockSize: "400px" }}>
+        <Field.Root style={{ flex: "1 1 auto" }}>
+          <Field.Label>Name</Field.Label>
+          <Field.Control render={<input />} />
+        </Field.Root>
+        <div style={{ flex: "1 1 auto" }}>
+          <Button>Save</Button>
+        </div>
+      </div>
+    );
+    await userEvent.click(textboxNamed("Name"));
+    const save = roleNamed("button", "Save");
+    const before = save.getBoundingClientRect().top;
+    let atPress = Number.NaN;
+    save.addEventListener("pointerdown", () => (atPress = save.getBoundingClientRect().top));
+
+    await userEvent.click(save);
+
+    expect(atPress).toBe(before);
   });
 
   it("shows the browser's constraint message without a LocaleProvider", async () => {

@@ -1,7 +1,7 @@
 import type { MouseEvent, PointerEvent } from "react";
 
 import { activeElementFrom } from "../../internal/active-element";
-import { isHTMLElement } from "../../internal/dom-node";
+import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "../../internal/press-release";
 
 /**
  * A primary press on the strip, from its pointerdown until the pointerup or pointercancel of the
@@ -30,15 +30,6 @@ type FocusPath =
 const NO_PATH: FocusPath = { _tag: "none" };
 
 /**
- * How long the hold waits for a tap's click once its touch lifts. A browser sends a tap's compat
- * mousedown, mouseup and click after the pointerup. Chromium sent them 5ms later in this package's
- * tests, and a browser that keeps double-tap zoom first waits out its double-tap delay, which this
- * bound covers. It is a cleanup timeout, not a measured browser delay. A click later than that
- * comes after the hold ends.
- */
-const TAP_CLICK_WAIT_MS = 500;
-
-/**
  * The marker on a chip whose width a press holds, which the `chips` slot reads with the width in
  * `HELD_WIDTH`.
  */
@@ -65,40 +56,6 @@ type LayoutHold = {
     | { readonly _tag: "down" }
     | { readonly _tag: "up"; readonly timer: ReturnType<typeof setTimeout> };
 };
-
-/**
- * Whether `click` is the click that `hold`'s release brought: trusted, from a pointer, after the
- * release, and landing on the pressed path. A mouse or pen click carries the press's pointer id. A
- * touch's compat click may not, since WebKit sends a touch's pointerup with id 0 and its click with
- * id 1. A click that is no `PointerEvent`, in an engine without them, carries no id. A keyboard
- * click, with a `detail` of 0, a consumer's `click()` and another pointer's click do not end the
- * hold.
- */
-function isHoldClick(hold: LayoutHold, click: globalThis.MouseEvent): boolean {
-  if (!click.isTrusted || click.detail === 0 || hold.phase._tag !== "up" || click.target === null) {
-    return false;
-  }
-  if (!hold.elements.includes(click.target)) {
-    return false;
-  }
-  return (
-    hold.pointerType === "touch" ||
-    !(click instanceof globalThis.PointerEvent) ||
-    click.pointerId === hold.pointerId
-  );
-}
-
-/** The elements that can show another document, which a pointer moving into them enters. */
-const FRAME_HOSTS: ReadonlySet<string> = new Set(["iframe", "frame", "object", "embed"]);
-
-/**
- * Whether the pointerout `out` takes the pointer out of its document. Chromium names the iframe
- * the pointer moves into, and a pointer that leaves the window names nothing.
- */
-function leavesDocument(out: globalThis.PointerEvent): boolean {
-  const next = out.relatedTarget;
-  return next === null || (isHTMLElement(next) && FRAME_HOSTS.has(next.localName));
-}
 
 /** The child of `strip` that holds `element`, or null when `element` is outside the strip. */
 function stripChild(strip: HTMLElement, element: HTMLElement): HTMLElement | null {
@@ -331,7 +288,7 @@ export function createStripPress(): StripPress {
     },
     takeClick: (event) => {
       focusPath = NO_PATH;
-      if (hold !== null && isHoldClick(hold, event.nativeEvent)) {
+      if (hold?.phase._tag === "up" && isPressClick({ ...hold, path: hold.elements }, event.nativeEvent)) {
         releaseHold();
       }
     },

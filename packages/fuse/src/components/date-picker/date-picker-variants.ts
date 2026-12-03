@@ -8,6 +8,7 @@ import { tv } from "../../styles/tv";
 import { dateBoxFocusRingClass, withinFocusRingClass, withinFocusRingControlClass } from "../../styles/utils";
 import { buttonVariants } from "../button/button-variants";
 import { dateRowScrollClass } from "../date-field/date-input-variants";
+import { pressLayoutHoldClass } from "../field/press-layout-hold-class";
 
 /**
  * The date pickers' module-private recipe, shared by DatePicker and DateRangePicker. No entry
@@ -110,7 +111,7 @@ export const datePickerVariants = tv({
      */
     range: {
       true: {
-        root: "group/field w-full gap-1 data-invalid:text-error",
+        root: cn("group/field w-full gap-1 data-invalid:text-error", pressLayoutHoldClass),
         group: cn("h-auto min-w-[208px] flex-wrap", fieldReads.minHeight()),
         input: cn("box-border", fieldReads.besideInner(), "flex-none"),
         calendar: "p-(--surface-pad-sm)",

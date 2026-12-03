@@ -38,6 +38,7 @@ import type { PickerState } from "../date-picker/picker-shell";
 import { usePickerTimeBinding } from "../date-picker/picker-time-input";
 import { presetRange } from "../date-picker/picker-value";
 import { usePickerSession } from "../date-picker/use-picker-session";
+import { usePressLayoutHold } from "../field/use-press-layout-hold";
 import type {
   RangeCalendarRootValueChangeEventDetails,
   RangeCalendarValue,
@@ -668,6 +669,10 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
     ]
   );
 
+  // The picker's error sits under this root, not under a `Field.Root`, so the root holds its own
+  // box through a press outside it. Focus in the popup counts as focus in the root, since the
+  // popup's blur runs the inputs' deferred validation.
+  const holdRef = usePressLayoutHold(root.shell.inputBoundary.contains);
   const element = usePickerRootElement({
     root,
     slot: "date-range-picker",
@@ -684,6 +689,7 @@ export function DateRangePickerRoot<P = object, T extends DateInputValue = Props
         </span>
       ) : null,
     resetRef: session.resetRef,
+    holdRef,
   });
   return <DateRangePickerRootContext value={context}>{element}</DateRangePickerRootContext>;
 }

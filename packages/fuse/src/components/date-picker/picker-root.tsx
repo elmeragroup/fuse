@@ -6,7 +6,7 @@
 // differs: how it parses, holds and commits its value, and which values its kind resolves from.
 
 import { useCallback, useId, useMemo, useRef, useState } from "react";
-import type { FocusEvent, ReactElement, ReactNode, RefObject } from "react";
+import type { FocusEvent, ReactElement, ReactNode, RefCallback, RefObject } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
@@ -22,6 +22,7 @@ import { useTemporalProp } from "../calendar/calendar-input";
 import type { CalendarFirstDayOfWeek } from "../calendar/calendar-input";
 import type { DateInputRootProps, DateInputValue } from "../date-field/date-input";
 import type { DateInputRules } from "../date-field/date-input-validation";
+import { usePressHoldOwner } from "../field/use-press-layout-hold";
 import type { DatePickerPresetValue, PickerOpenRequest, PickerPresetReader } from "./picker-change-details";
 import { stateClassName } from "./picker-class-name";
 import type { DatePickerClassName } from "./picker-class-name";
@@ -259,6 +260,9 @@ export function usePickerRoot(options: PickerRootOptions): PickerRoot {
   const focus = usePickerFocusBoundary(elementRef, props.onFocusLeave);
   const { inputBoundary, containsInput, focusFirstSegment, attachPopup } = focus;
   const { withOpener, openerRef } = usePickerOpener(containsInput, open);
+  // Leaving the popup runs the inputs' deferred validation, so an enclosing `Field.Root` counts
+  // focus in the popup as its own.
+  usePressHoldOwner(inputBoundary.contains);
   const requestOpen = useMemo(() => withOpener(session.requestOpen), [withOpener, session.requestOpen]);
 
   const inputSettings = useMemo(
@@ -399,6 +403,8 @@ export type PickerRootElementOptions = {
   readonly extra?: ReactNode;
   /** The hidden input the session's form reset listens through. */
   readonly resetRef: RefObject<HTMLInputElement | null>;
+  /** A further ref on the Root element, such as the range Root's layout hold. */
+  readonly holdRef?: RefCallback<HTMLElement>;
 };
 
 /**
@@ -409,11 +415,12 @@ export type PickerRootElementOptions = {
  * @returns The element.
  */
 export function usePickerRootElement(options: PickerRootElementOptions): ReactElement {
-  const { root, slot, className, classes, render, elementProps, children, extra, resetRef } = options;
+  const { root, slot, className, classes, render, elementProps, children, extra, resetRef, holdRef } =
+    options;
   const element = useRender({
     defaultTagName: "div",
     render,
-    ref: root.boundary.ref,
+    ref: holdRef === undefined ? root.boundary.ref : [root.boundary.ref, holdRef],
     state: root.state,
     stateAttributesMapping: PICKER_STATE_ATTRIBUTES,
     props: {
