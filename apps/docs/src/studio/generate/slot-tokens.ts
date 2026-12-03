@@ -5,10 +5,10 @@
  * module of its own, so the studio's client bundle never carries the component-page manifest.
  */
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { writtenSlots } from "../../../../../tooling/oxlint-plugin-fuse/src/data-slot.ts";
+import { fuseSrc } from "../../../scripts/lib/paths.ts";
 import { collectRecipeSources } from "../../../scripts/lib/sources.ts";
 import type { TokenRef } from "../../lib/docs-model.ts";
 
@@ -35,9 +35,7 @@ export type SlotSourceModule = { readonly path: string; readonly text: string };
  * @param dir - The component's directory.
  */
 export function recipeModules(dir: string): readonly SlotSourceModule[] {
-  return collectRecipeSources(dir)
-    .files.filter((file) => !file.endsWith(".css"))
-    .map((file) => ({ path: file, text: readFileSync(file, "utf8") }));
+  return collectRecipeSources(dir, fuseSrc);
 }
 
 /** One documented component, as the index reads it. */

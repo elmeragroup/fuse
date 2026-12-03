@@ -9,7 +9,8 @@ import { inspectComponentDemos } from "../scripts/lib/docs-inspection.ts";
 import { ProblemLog } from "../scripts/lib/errors.ts";
 import { componentPropAnchors, componentSections, joinSections } from "../scripts/lib/markdown.ts";
 import { COMPOSITION_PAGES, parseComponentPage } from "../scripts/lib/page-source.ts";
-import { repoRelative } from "../scripts/lib/paths.ts";
+import { fuseSrc, repoRelative, tailwindThemeCss } from "../scripts/lib/paths.ts";
+import { loadModule } from "../scripts/lib/recipe-values.ts";
 import {
   missingNavRoutes,
   missingStudioRoutes,
@@ -17,8 +18,8 @@ import {
   studioRouteFile,
 } from "../scripts/lib/routes.ts";
 import { readRscStatus } from "../scripts/lib/rsc-status.ts";
-import { collectRecipeSources } from "../scripts/lib/sources.ts";
-import { extractTokens, readColorTokenMap } from "../scripts/lib/tokens.ts";
+import { collectRecipeTokenSources } from "../scripts/lib/sources.ts";
+import { extractTokens, readColorTokenMap, readUtilityTokenMap } from "../scripts/lib/tokens.ts";
 import { readComponentApi } from "../src/lib/api-source";
 import type { DocsComponent } from "../src/lib/docs-model";
 import { STATIC_PAGES } from "../src/lib/pages";
@@ -29,6 +30,7 @@ const docsRoot = join(here, "..");
 const repoRoot = join(here, "../../..");
 const fuseCss = readFileSync(join(repoRoot, "packages/fuse/src/styles/fuse.css"), "utf8");
 const colors = readColorTokenMap(fuseCss);
+const utilities = readUtilityTokenMap(fuseCss, readFileSync(tailwindThemeCss(), "utf8"));
 
 describe("docs generation ownership", () => {
   const parsed: unknown = JSON.parse(readFileSync(join(docsRoot, "package.json"), "utf8"));
@@ -492,6 +494,12 @@ describe("RSC classification", () => {
   });
 });
 
+/** The token names a component lists, as generation reads them. */
+async function componentTokens(componentDir: string, root: string): Promise<readonly string[]> {
+  const recipe = await collectRecipeTokenSources({ componentDir, root, load: loadModule });
+  return extractTokens({ ...recipe, colors, utilities }).map((token) => token.name);
+}
+
 describe("token extraction", () => {
   it("resolves colour utilities, var() and the Tailwind variable shorthand", () => {
     const tokens = extractTokens({
@@ -499,8 +507,10 @@ describe("token extraction", () => {
         'const a = "bg-primary hover:text-error/20 h-(--control-h-md) text-sm";',
         'const b = "text-(length:--control-text) leading-(--control-leading)";',
       ],
+      classes: [],
       stylesheets: [".x { color: var(--foreground); }"],
       colors,
+      utilities: readUtilityTokenMap("", ""),
     });
     expect(tokens.map((token) => token.name)).toEqual([
       "--control-h-md",
@@ -517,8 +527,10 @@ describe("token extraction", () => {
   it("reads the variable of a shorthand with a fallback", () => {
     const tokens = extractTokens({
       sources: ['const a = "text-sm leading-(--paragraph-leading-sm,1.421875rem)";'],
+      classes: [],
       stylesheets: [],
       colors,
+      utilities: readUtilityTokenMap("", ""),
     });
     expect(tokens).toEqual([{ name: "--paragraph-leading-sm", isColor: false }]);
   });
@@ -529,10 +541,29 @@ describe("token extraction", () => {
         "const paint = `var(--chart-color-${key}, var(--${role}))`;",
         "/** The paint a mark reads, `var(--chart-color-<key>, var(--<role>))`. */",
       ],
+      classes: [],
       stylesheets: [],
       colors,
+      utilities: readUtilityTokenMap("", ""),
     });
     expect(tokens).toEqual([]);
+  });
+
+  it("skips a partial variable name in a utility body and an inline theme value", () => {
+    const tokens = extractTokens({
+      sources: [],
+      classes: ["series rounded-x"],
+      stylesheets: [],
+      colors,
+      utilities: readUtilityTokenMap(
+        [
+          "@utility series { fill: var(--chart-color-_series); stroke: var(--series-stroke); }",
+          "@theme inline { --radius-x: calc(var(--radius) - var(--step-_n)); }",
+        ].join("\n"),
+        ""
+      ),
+    });
+    expect(tokens.map((token) => token.name)).toEqual(["--radius", "--series-stroke"]);
   });
 
   it("reads a theme colour named in an arbitrary value as its role", () => {
@@ -540,8 +571,10 @@ describe("token extraction", () => {
       sources: [
         'const a = "bg-[repeating-linear-gradient(45deg,transparent,--theme(--color-selection-disabled-hatch)_8px)]";',
       ],
+      classes: [],
       stylesheets: [],
       colors,
+      utilities: readUtilityTokenMap("", ""),
     });
     expect(tokens).toEqual([{ name: "--selection-disabled-hatch", isColor: true }]);
   });
@@ -578,20 +611,151 @@ describe("token extraction", () => {
         "--control-px-button-md",
       ]),
     ],
-    // The smaller set: exactly these three, nothing more. Extraction reads whole files, so
-    // `--error` arrives with the focused invalid ring that shares `styles/utils.ts` with the
-    // focus ring ScrollArea's viewport takes.
-    ["ScrollArea", "scroll-area", ["--border", "--error", "--ring"]],
+    // The smaller set: exactly these two, nothing more.
+    ["ScrollArea", "scroll-area", ["--border", "--ring"]],
     // The line paints through the `mark-fill-*` utility in fuse.css, not a Tailwind `bg-*` class.
     ["Separator", "separator", ["--border"]],
-  ] as const)("extracts the tokens consumed by %s", (_name, directory, expected) => {
-    const recipe = collectRecipeSources(join(repoRoot, "packages/fuse/src/components", directory));
-    const names = extractTokens({
-      sources: recipe.sources,
-      stylesheets: recipe.stylesheets,
+  ] as const)("extracts the tokens consumed by %s", async (_name, directory, expected) => {
+    expect(await componentTokens(join(fuseSrc, "components", directory), fuseSrc)).toEqual(expected);
+  });
+
+  const fixtureRoot = join(here, "fixtures/recipe-tokens");
+
+  const fixtureTokens = (component: string): Promise<readonly string[]> =>
+    componentTokens(join(fixtureRoot, component), fixtureRoot);
+
+  it("lists the rows of a shared recipe a component's own module selects, not the whole recipe", async () => {
+    // `styles/metrics.ts` also binds `--m-h-xs`, `--m-h-lg` and `--m-gap`, which the widget never paints.
+    expect(await fixtureTokens("widget")).toEqual(["--m-h-md", "--m-h-sm"]);
+  });
+
+  // No module here calls `metricHeight` where an export evaluates the call. Each one calls it inside
+  // a function body, aliases it, or hands it to `map` as a value. Evaluation cannot see the size it
+  // picks, so the component lists every row `styles/metrics.ts` spells. The private helper fixture
+  // renders `lg` only through an exported function, so `--m-h-lg` comes from that read alone. The
+  // extend config names the recipe outside a `tv()` call, so evaluating its module enumerates none
+  // of its rows. The private extend passes it to a `tv()` call the module does not export, which
+  // evaluation never enumerates either. The private binding and the plain object call it at module
+  // scope, but no string or `tv()` recipe the module exports holds the result, so evaluation never
+  // reads it. The bound leak's exported recipe reads one slot of a private binding that a function
+  // body also reads.
+  it.each([
+    "separate-export",
+    "namespace",
+    "private-helper",
+    "alias",
+    "passed",
+    "extend-config",
+    "private-extend",
+    "private-binding",
+    "plain-object",
+    "bound-leak",
+  ])(
+    "reads a builder's module whole when %s reaches it other than by a call an export evaluates",
+    async (component) => {
+      expect(await fixtureTokens(component)).toEqual([
+        "--m-gap",
+        "--m-h-lg",
+        "--m-h-md",
+        "--m-h-sm",
+        "--m-h-xs",
+      ]);
+    }
+  );
+
+  // `shadowed` also calls a parameter named like the import inside a function body. `bound` calls
+  // the recipe into a private binding whose slot the exported recipe reads.
+  it.each(["shadowed", "namespace-module-scope", "bound"])(
+    "lists only the row %s selects at module scope",
+    async (component) => {
+      expect(await fixtureTokens(component)).toEqual(["--m-h-md"]);
+    }
+  );
+
+  it("lists only the rows a recipe paints over the one it extends when its options are `as const`", async () => {
+    // The recipe always sets `leading`, so tailwind-merge drops the `--t-lead-sm` the size row sets.
+    expect(await fixtureTokens("as-const-extend")).toEqual(["--t-sm", "--t-snug"]);
+  });
+
+  it("lists only the rows Span's recipe paints over the Text recipe it extends", async () => {
+    // Span always sets `leading`, so tailwind-merge drops the paragraph line heights Text's sizes set.
+    const names = await componentTokens(join(fuseSrc, "components/span"), fuseSrc);
+    expect(names).toContain("--text-base");
+    expect(names).not.toContain("--paragraph-leading-base");
+  });
+
+  it("lists a recipe beside an export of callbacks that need an argument", async () => {
+    expect(await fixtureTokens("callbacks")).toEqual(["--cb-h"]);
+  });
+
+  it("lists a compound variant on the arm a boolean axis leaves out", async () => {
+    expect(await fixtureTokens("boolean")).toEqual(["--b-flush", "--b-inset"]);
+  });
+
+  it("keeps every utility of a class string split by a line break", async () => {
+    expect(await fixtureTokens("multiline")).toEqual(["--error", "--primary"]);
+  });
+
+  it("reads a text size's line height only when the class leaves the line height to the theme", () => {
+    const tokens = extractTokens({
+      sources: [],
+      classes: ["text-sm text-xs/relaxed"],
+      stylesheets: [],
       colors,
-    }).map((token) => token.name);
-    expect(names).toEqual(expected);
+      utilities,
+    });
+    expect(tokens.map((token) => token.name)).toEqual([
+      "--leading-relaxed",
+      "--text-sm",
+      "--text-sm--line-height",
+      "--text-xs",
+    ]);
+  });
+
+  it("lists Description List's base size without the line height its `text-base/6` replaces", async () => {
+    const names = await componentTokens(join(fuseSrc, "components/description-list"), fuseSrc);
+    expect(names).toContain("--text-base");
+    expect(names).not.toContain("--text-base--line-height");
+  });
+
+  it("lists the variables a theme radius rung reads, as Tooltip's corner does", async () => {
+    // `--theme(--radius-md)` inlines `calc(var(--radius) - var(--radius-step, 0px))`.
+    const names = await componentTokens(join(fuseSrc, "components/tooltip"), fuseSrc);
+    expect(names).toEqual(expect.arrayContaining(["--radius-md", "--radius", "--radius-step"]));
+  });
+
+  it("leaves out the variables a utility sets itself or through its keyframes", () => {
+    const tokens = extractTokens({
+      sources: [],
+      classes: ["fade"],
+      stylesheets: [],
+      colors,
+      utilities: readUtilityTokenMap(
+        [
+          "@keyframes grow { from { --a: 0px; } to { --a: var(--size); } }",
+          "@utility fade { --size: 1rem; animation: grow auto linear both; mask: linear-gradient(var(--a), var(--b), var(--size)); }",
+        ].join("\n"),
+        ""
+      ),
+    });
+    expect(tokens.map((token) => token.name)).toEqual(["--b"]);
+  });
+
+  it("lists the variables Tabs' `rounded-md` reads through the inline radius rung", async () => {
+    // `--radius-md` is `calc(var(--radius) - var(--radius-step, 0px))` in fuse.css's `@theme inline`.
+    const names = await componentTokens(join(fuseSrc, "components/tabs"), fuseSrc);
+    expect(names).toEqual(expect.arrayContaining(["--radius", "--radius-step"]));
+  });
+
+  it("lists the theme line height Span's default `leading-snug` reads", async () => {
+    const names = await componentTokens(join(fuseSrc, "components/span"), fuseSrc);
+    expect(names).toContain("--leading-snug");
+  });
+
+  it("lists the variables Select's item reads through fuse.css utilities and the theme's text size", async () => {
+    const names = await componentTokens(join(fuseSrc, "components/select"), fuseSrc);
+    // `rounded-inner` reads `--inner-corner`; `text-sm` reads the theme's size and line height.
+    expect(names).toEqual(expect.arrayContaining(["--inner-corner", "--text-sm", "--text-sm--line-height"]));
   });
 });
 
