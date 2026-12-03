@@ -13,7 +13,8 @@
 // and its clipping ancestors leave it. That rule is checked in a scroll panel far smaller than the
 // dial, a dial that grows or shrinks in such a panel with no scroll, a scaled panel, a panel in a
 // shadow root, and for a fixed dial whose wrapper does not clip it, including a wrapper that will
-// change `transform-origin`. Two more fixed dials sit in a wrapper whose style names the backdrop
+// change `transform-origin` and one that will change `-webkit-backdrop-filter`, which Chromium
+// lacks. Two more fixed dials sit in a wrapper whose style names the backdrop
 // filter only with its `-webkit-` prefix. One wrapper sets no filter, and the other sets one that
 // makes the wrapper clip the dial. The popup takes the bottom or top lane that `laneRest`
 // documents, and the default applies when rows that hold its hour first arrive after mount. Last, a
@@ -1032,6 +1033,18 @@ describe("the default item's popup while its dial is out of view", () => {
     // that would do so itself, such as `transform`. Neither does, so the wrapper stays out of the
     // dial's chain, and the oracle is the one above.
     await renderFixedDialBelowWrapper({ willChange: "transform-origin, --scale" });
+    await expect.poll(popup).not.toBeNull();
+    expect(label()).toBe("17–18");
+  });
+
+  it("opens the popup of a fixed dial whose wrapper below the fold will change a property this browser lacks", async () => {
+    // Chromium keeps the hint in the computed `will-change` but lacks the prefixed property, so the
+    // wrapper is no containing block and the dial lays out against the viewport. The helper checks
+    // that the whole dial is in view, so the default item's popup opens.
+    const wrapper = createRef<HTMLDivElement>();
+    await renderFixedDialBelowWrapper({ willChange: "-webkit-backdrop-filter" }, wrapper);
+    if (wrapper.current === null) throw new Error("no wrapper");
+    expect(getComputedStyle(wrapper.current).willChange).toBe("-webkit-backdrop-filter");
     await expect.poll(popup).not.toBeNull();
     expect(label()).toBe("17–18");
   });
