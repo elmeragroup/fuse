@@ -25,13 +25,29 @@
       "types": "./src/dialog.ts",
       "import": "./src/dialog.ts"
     },
+    "./emoji": {
+      "types": "./src/emoji.ts",
+      "import": "./src/emoji.ts"
+    },
     "./field": {
       "types": "./src/field.ts",
       "import": "./src/field.ts"
     },
+    "./flags": {
+      "types": "./src/flags.ts",
+      "import": "./src/flags.ts"
+    },
     "./form": {
       "types": "./src/form.ts",
       "import": "./src/form.ts"
+    },
+    "./icons": {
+      "types": "./src/icons.ts",
+      "import": "./src/icons.ts"
+    },
+    "./illustrations": {
+      "types": "./src/illustrations.ts",
+      "import": "./src/illustrations.ts"
     },
     "./input": {
       "types": "./src/input.ts",
@@ -51,7 +67,8 @@
     },
     "./css": "./src/styles/fuse.css",
     "./styles.css": "./dist/styles.css",
-    "./themes.css": "./dist/themes.css"
+    "./themes.css": "./dist/themes.css",
+    "./flags/*.svg": "./dist/core/flags/*.svg"
   },
   "scripts": {
     "build": "node --import ../fuse/scripts/ts-resolve.mjs scripts/build.ts",

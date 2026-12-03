@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Sun as PhosphorSun } from "@phosphor-icons/react/dist/ssr/Sun";
+import { Sun as glyph } from "@elmeragroup/fuse-core/icons/phosphor/sun";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Sun = createElmeraIcon(PhosphorSun, "Sun");
+export const Sun = createElmeraIcon(glyph, "Sun");

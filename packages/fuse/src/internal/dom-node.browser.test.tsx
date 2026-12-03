@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { hasFocus } from "./active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import {
   containsAcrossShadowRoots,
   isElement,
@@ -10,7 +10,7 @@ import {
   isText,
   rootNodeChain,
   windowOf,
-} from "./dom-node";
+} from "@elmeragroup/fuse-core/dom/dom-node";
 
 /** A same-origin frame's document, whose nodes belong to the frame's realm. */
 function frameDocument(): Document {

@@ -9,7 +9,6 @@ import {
 describe("published dependency ranges", () => {
   const catalog = new Map([
     ["@base-ui/react", "1.8.0"],
-    ["@phosphor-icons/react", "2.1.10"],
     ["tailwind-merge", "3.7.0"],
     ["tw-animate-css", "1.4.0"],
     ["sugar-high", "2.7.0"],
@@ -20,7 +19,6 @@ describe("published dependency ranges", () => {
     const declared = Object.fromEntries([...catalog.keys()].map((name) => [name, "catalog:"]));
     expect(publishedDependencies(declared, catalog)).toEqual({
       "@base-ui/react": "1.8.0",
-      "@phosphor-icons/react": "2.1.10",
       "tailwind-merge": "^3.7.0",
       "tw-animate-css": "^1.4.0",
       "sugar-high": "2.7.0",

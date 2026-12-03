@@ -17,8 +17,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ClipboardEvent, FocusEvent, KeyboardEvent, RefObject } from "react";
 
+import { isElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { useFormReset } from "../../hooks/use-form-reset";
-import { isElement, isNode } from "../../internal/dom-node";
 import type { TemporalValue } from "../../temporal/temporal-value";
 import { createChangeEventDetails } from "../calendar/calendar-change-details";
 import { createCalendarStore } from "../calendar/calendar-store";

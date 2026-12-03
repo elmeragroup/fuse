@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Money as PhosphorMoney } from "@phosphor-icons/react/dist/ssr/Money";
+import { Money as glyph } from "@elmeragroup/fuse-core/icons/phosphor/money";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Money = createElmeraIcon(PhosphorMoney, "Money");
+export const Money = createElmeraIcon(glyph, "Money");

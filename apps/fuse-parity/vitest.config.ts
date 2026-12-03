@@ -49,6 +49,8 @@ const optimizeDeps = {
     "effect/Layer",
     "effect/Schema",
     "effect/ui/Command",
+    "effect/ui/Component",
+    "effect/ui/Mount",
     "effect/ui/UiSchema",
     "effect/ui/View",
     "effect/ui/html/BrowserHost",

@@ -1,6 +1,7 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { copyCoreFlags } from "@elmeragroup/fuse-core/scripts/flags";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
 
 import { buildCss } from "./build-css";
@@ -32,14 +33,7 @@ export function buildPackage(packageRoot: string, release?: ReleaseStamp): void 
 
   buildCss(packageRoot);
 
-  const flagsSource = join(packageRoot, "src/flags");
-  const flagsDest = join(packageRoot, "dist/flags");
-  mkdirSync(flagsDest, { recursive: true });
-  for (const name of readdirSync(flagsSource)) {
-    if (name.endsWith(".svg") || name === "LICENSE" || name === "PROVENANCE.md") {
-      copyFileSync(join(flagsSource, name), join(flagsDest, name));
-    }
-  }
+  copyCoreFlags(packageRoot, join(packageRoot, "dist"));
 
   writePublishManifest(packageRoot, release);
 }

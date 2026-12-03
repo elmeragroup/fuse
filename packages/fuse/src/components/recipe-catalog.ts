@@ -27,4 +27,4 @@ export { sidebarMenuButtonVariants, sidebarMenuSubButtonVariants } from "./sideb
 export { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
 export { textVariants } from "./text/text-variants";
 export { toggleVariants } from "./toggle/toggle-variants";
-export { BESPOKE_ICON_NAMES, PHOSPHOR_ICON_NAMES } from "../icons/roster";
+export { BESPOKE_ICON_NAMES, PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse-core/icons/roster";

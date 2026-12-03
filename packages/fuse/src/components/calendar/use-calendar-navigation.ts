@@ -8,8 +8,9 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
-import { deepActiveElement } from "../../internal/active-element";
-import { containsAcrossShadowRoots } from "../../internal/dom-node";
+import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
+import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { temporal } from "../../temporal/temporal";
 import { today as readToday } from "../../temporal/today";
 import { createChangeEventDetails } from "./calendar-change-details";

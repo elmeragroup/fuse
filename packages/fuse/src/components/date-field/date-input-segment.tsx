@@ -6,11 +6,11 @@ import type { ComponentProps, FocusEvent, KeyboardEvent, PointerEvent, ReactElem
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { hasFocus } from "../../internal/active-element";
 import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement } from "../../internal/dom-node";
 import { fromHourCycle, segmentLimits } from "./date-draft";
 import { hourName, monthName } from "./date-field-format";
 import { useDateInputRootContext } from "./date-input-context";

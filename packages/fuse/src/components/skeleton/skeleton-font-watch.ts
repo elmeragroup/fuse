@@ -11,7 +11,7 @@
  * The watch requests no animation frame, so a skeleton that stays up does not wake the main thread
  * each frame while only the compositor runs its pulse.
  */
-import { windowOf, windowShowing } from "../../internal/dom-node";
+import { windowOf, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /**
  * How often, in milliseconds, the timer checks the set. A face added by script is rare, and a

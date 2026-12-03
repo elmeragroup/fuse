@@ -25,3 +25,17 @@ text ships at `licenses/twemoji-CC-BY-4.0.txt`.
 The graphics are inlined as React components. An accessibility/data-slot wrapper
 was added (`aria-hidden` / `focusable` decorative default, optional `label` →
 `role="img"` + `aria-label`, and `data-slot="emoji"`). SVG path data unchanged.
+
+## Phosphor Icons — Copyright (c) 2020 Phosphor Icons
+
+The curated icons in `@elmeragroup/fuse/icons` draw Phosphor's path data, in the regular, bold
+and fill weights, from `core/icons/phosphor/`. React Fuse renders them through a copy of
+Phosphor's `SSRBase`.
+
+Maintained source: https://github.com/phosphor-icons/core
+
+Licensed under the MIT License. The complete license text ships at `licenses/phosphor-MIT.txt`.
+
+### Modifications
+
+None to the path data. The `<svg>` wrapper adds Fuse's naming attributes.

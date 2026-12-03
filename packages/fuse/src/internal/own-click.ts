@@ -1,4 +1,4 @@
-import { isNode } from "./dom-node";
+import { isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /**
  * Elements that keep their own click inside a region that routes clicks elsewhere, such as a

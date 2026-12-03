@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { PlugCharging as PhosphorPlugCharging } from "@phosphor-icons/react/dist/ssr/PlugCharging";
+import { PlugCharging as glyph } from "@elmeragroup/fuse-core/icons/phosphor/plug-charging";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const PlugCharging = createElmeraIcon(PhosphorPlugCharging, "PlugCharging");
+export const PlugCharging = createElmeraIcon(glyph, "PlugCharging");

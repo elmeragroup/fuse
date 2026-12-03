@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse-core/icons/roster";
+
 import { discoverJsEntriesFromAllowlist } from "../scripts/entries";
 import { buildSourceExportMap, exportBindingTarget, renderRootBarrel } from "../scripts/generate-exports";
-import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "./icons/roster";
 
 const scratchDirs: string[] = [];
 

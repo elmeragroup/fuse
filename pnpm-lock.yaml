@@ -844,9 +844,6 @@ importers:
       '@internationalized/string':
         specifier: 'catalog:'
         version: 3.2.10
-      '@phosphor-icons/react':
-        specifier: 'catalog:'
-        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
@@ -905,6 +902,9 @@ importers:
       '@microsoft/api-extractor':
         specifier: 'catalog:'
         version: 7.59.4(@types/node@26.6.11)
+      '@phosphor-icons/react':
+        specifier: 'catalog:'
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tailwindcss/cli':
         specifier: 'catalog:'
         version: 4.3.5
@@ -1012,18 +1012,30 @@ importers:
         specifier: 'catalog:'
         version: 1.4.0
     devDependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
       '@elmeragroup/color':
         specifier: workspace:*
         version: link:../color
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
+      '@phosphor-icons/react':
+        specifier: 'catalog:'
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1269,6 +1281,9 @@ importers:
       '@oxlint/plugins':
         specifier: 'catalog:'
         version: 1.95.0
+      '@shadcn/lint':
+        specifier: 'catalog:'
+        version: 0.1.1(eslint@10.8.1(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0

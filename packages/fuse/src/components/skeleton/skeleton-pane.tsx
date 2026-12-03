@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { isHTMLElement, windowOf, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { isHTMLElement, windowOf, windowShowing } from "../../internal/dom-node";
 import { RADIUS_RUNGS } from "../../theme/corners/radius-scale";
 import { skeletonClass } from "./skeleton-class";
 import { watchFontSet } from "./skeleton-font-watch";

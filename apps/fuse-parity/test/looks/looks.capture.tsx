@@ -12,6 +12,8 @@ import tailwindCss from "../../src/tailwind.css?inline";
 import "../browser-commands";
 import {
   mountAccordion,
+  mountArtwork,
+  mountDefs,
   mountDialog,
   mountSwitch,
   mountTextField,
@@ -19,6 +21,8 @@ import {
 } from "../fixtures/effect-fixtures";
 import {
   renderAccordionOracle,
+  renderArtworkOracle,
+  renderDefsOracle,
   renderDialogOracle,
   renderSwitchOracle,
   renderTextFieldOracle,
@@ -208,6 +212,24 @@ it.each(CASES)("$sheet $slug $density", async ({ sheet, slug, density }) => {
     '[data-slot="field-error"]'
   );
 
+  // Layer 1: icons in each weight, a bespoke icon with theme fills, a logo with gradients, a brand
+  // logo, an emoji and the illustration, drawn from core's data on both sides.
+  await sideBySide(
+    `${prefix}/artwork`,
+    slug,
+    (react, effect) => {
+      const oracle = renderArtworkOracle(theme);
+      react.append(oracle.host);
+      const fixture = mountArtwork(effect);
+      return async () => {
+        oracle.unmount();
+        await fixture.stop();
+      };
+    },
+    '[data-testid="artwork"] svg',
+    '[data-testid="artwork"]'
+  );
+
   const options = { open: false, locale: "en-US", closeLabel: null, popupClass: null } as const;
   const oracle = renderDialogOracle(options, theme);
   await userEvent.click(page.getByRole("button", { name: "Open terms" }));
@@ -226,4 +248,55 @@ it.each(CASES)("$sheet $slug $density", async ({ sheet, slug, density }) => {
   await adapter.stop();
   await compare(`${prefix}/dialog`, reactShot, effectShot);
   await compare(`${prefix}/dialog-frame`, reactFrame, effectFrame);
+});
+
+// The drawings that define ids paint the same after a copy of each inside `display: none` as they
+// do alone, in each renderer: every instance has ids of its own, so no `url(#…)` reaches the hidden
+// copy's defs, which Chromium does not paint.
+it("paints a drawing that defines ids after a hidden copy of it, in each renderer", async () => {
+  const slug = "neutral-fkas-private";
+  prepare("standalone", slug, "comfortable");
+  const shots = async (name: string, draw: (parent: HTMLElement) => () => Promise<void>) => {
+    const side = column("side", slug);
+    const dispose = draw(side);
+    await vi.waitFor(() => {
+      expect(side.querySelectorAll('[data-testid="defs"] svg')).toHaveLength(3);
+    });
+    await settled();
+    const shot = await commands.shoot(
+      '#side [data-testid="defs"]',
+      `looks/shots/${server.browser}/${name}.png`
+    );
+    await dispose();
+    side.remove();
+    return shot;
+  };
+  for (const [renderer, draw] of [
+    [
+      "react",
+      (hiddenFirst: boolean) => (parent: HTMLElement) => {
+        const oracle = renderDefsOracle(hiddenFirst);
+        parent.append(oracle.host);
+        return () => {
+          oracle.unmount();
+          return Promise.resolve();
+        };
+      },
+    ],
+    [
+      "effect",
+      (hiddenFirst: boolean) => (parent: HTMLElement) => {
+        const fixture = mountDefs(hiddenFirst, parent);
+        return async () => fixture.stop();
+      },
+    ],
+  ] as const) {
+    const alone = await shots(`defs-${renderer}-alone`, draw(false));
+    const after = await shots(`defs-${renderer}-after-hidden`, draw(true));
+    const result = await commands.diffShots(alone, after, `looks/${server.browser}/defs-${renderer}.png`);
+    rows.push(
+      `| ${server.browser}/defs-${renderer} (alone against after a hidden copy) | ${result.reactSize} | ${result.effectSize} | ${String(result.differentPixels)} | ${String(result.exactPixels)} | ${result.image} |`
+    );
+    expect(result.exactPixels, `${renderer} paints its defs after a hidden copy`).toBe(0);
+  }
 });

@@ -9,12 +9,12 @@ import { NOOP } from "@base-ui/react/internals/noop";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { ariaStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement } from "../../internal/dom-node";
 import { useFileUploadContext } from "./file-upload-context";
 import { useFileUploadTriggerFocus } from "./file-upload-field";
 

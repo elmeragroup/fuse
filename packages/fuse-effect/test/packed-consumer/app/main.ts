@@ -15,8 +15,12 @@ import { documentAttributes } from "@elmeragroup/fuse-effect";
 import { Accordion } from "@elmeragroup/fuse-effect/accordion";
 import { Button } from "@elmeragroup/fuse-effect/button";
 import { Dialog } from "@elmeragroup/fuse-effect/dialog";
+import { PartyingFace } from "@elmeragroup/fuse-effect/emoji";
 import { Field } from "@elmeragroup/fuse-effect/field";
+import { flagAssets } from "@elmeragroup/fuse-effect/flags";
 import { Form } from "@elmeragroup/fuse-effect/form";
+import { Check, Contract } from "@elmeragroup/fuse-effect/icons";
+import { FkasMeter } from "@elmeragroup/fuse-effect/illustrations";
 import { Input } from "@elmeragroup/fuse-effect/input";
 import { LocaleProvider } from "@elmeragroup/fuse-effect/locale-provider";
 import { Switch } from "@elmeragroup/fuse-effect/switch";
@@ -121,6 +125,14 @@ const Page = Html.component({
           h.output.attr("aria-label", "Status").children(model.status),
           h.output.attr("aria-label", "Submits").children(String(model.submits)),
           h.output.attr("aria-label", "Payload").children(model.payload),
+          h.div.children(
+            Check(h, { title: "Done", element: h.svg.class("size-5") }),
+            Contract(h, { key: "first" }),
+            Contract(h, { key: "second" }),
+            PartyingFace(h, { label: "Party", element: h.svg.class("size-6") }),
+            FkasMeter(h, { title: "Meter" }),
+            h.img.attrs({ id: "flag", alt: "Norway", src: flagAssets.NO })
+          ),
           Accordion(h, {
             props: { value: model.faq },
             onEmit: { Toggled: ({ value }) => PageMessage.ToggledFaq({ value }) },

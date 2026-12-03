@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
+
 import "../../../dist/styles.css";
 import { withLocale } from "../../../test/locale-matrix";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
@@ -12,7 +14,6 @@ import { expectTargets } from "../../../test/target-size";
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
 import { Trash } from "../../icons/generated/trash";
 import { Tray } from "../../icons/generated/tray";
-import { deepActiveElement } from "../../internal/active-element";
 import type { SupportedLocale } from "../../intl/locale-context";
 import { DENSITIES } from "../../theme";
 import { ActionBar } from "./index";
