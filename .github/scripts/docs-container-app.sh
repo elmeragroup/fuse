@@ -51,20 +51,34 @@ find_app() {
 # change, so each change waits out that rejection, bounded to about four minutes. A rejected
 # change applied nothing, and each `az` change re-reads the app before writing it, so
 # repeating it is safe. Any other error fails at once.
+# A caller that passes `--also-retry TEXT MESSAGE` before the `az` arguments also waits out an
+# error containing TEXT. Both kinds of error then share 30 attempts instead of 24: 29 waits of 5
+# to 15 seconds, about five minutes on average. When TEXT is still the error after the last
+# attempt, `change_app` prints MESSAGE followed by the attempt count.
 change_app() {
-  local attempt error status
-  for attempt in {1..24}; do
+  local also_retry="" give_up="" attempts=24 attempt error status exhausted
+  if [[ "$1" == --also-retry ]]; then
+    also_retry="$2"
+    give_up="$3"
+    attempts=30
+    shift 3
+  fi
+  for ((attempt = 1; ; attempt++)); do
     if error=$(az "$@" 2>&1); then
       return 0
     else
       status=$?
     fi
     echo "$error" >&2
-    if [[ "$error" != *ContainerAppOperationInProgress* && "$error" != *ContainerAppLockConflict* ]]; then
+    if [[ -n "$also_retry" && "$error" == *"$also_retry"* ]]; then
+      exhausted="$give_up after $attempts attempts."
+    elif [[ "$error" == *ContainerAppOperationInProgress* || "$error" == *ContainerAppLockConflict* ]]; then
+      exhausted="Gave up after another operation kept the app busy."
+    else
       return "$status"
     fi
-    if [[ "$attempt" -eq 24 ]]; then
-      echo "Gave up after another operation kept the app busy." >&2
+    if [[ "$attempt" -eq "$attempts" ]]; then
+      echo "$exhausted" >&2
       return "$status"
     fi
     # Jitter keeps runs that waited on the same operation from colliding again.
@@ -234,7 +248,12 @@ fi
 
 if [[ "$mode" == preview ]]; then
   revision="${APP}--${SUFFIX}"
-  change_app containerapp revision label add \
+  # `update` can return before Azure serves the new revision by name, and `revision label add`
+  # fails with "is not a valid revision name" whenever its own lookup of the revision fails, so
+  # the label add waits out that error too.
+  change_app --also-retry "is not a valid revision name" \
+    "Revision $revision from the update was not found for labeling" \
+    containerapp revision label add \
     --name "$APP" --resource-group "$RESOURCE_GROUP" \
     --revision "$revision" --label "pr-${PR}" --yes --output none --only-show-errors
   retire_pr_revisions "$revision"
