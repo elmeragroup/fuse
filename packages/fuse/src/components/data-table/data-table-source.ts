@@ -81,7 +81,7 @@ export type ResizeColumnSource = { readonly id: string } & Pick<
   "getSize" | "resetSize"
 > &
   Pick<Column_ColumnResizing, "getCanResize"> & {
-    readonly columnDef: Pick<ColumnDef_ColumnSizing, "minSize" | "maxSize">;
+    readonly columnDef: OptionalMembers<Pick<ColumnDef_ColumnSizing, "minSize" | "maxSize">>;
     readonly table: Pick<Table_ColumnSizing, "setColumnSizing"> & Pick<SizingStateSource, "atoms" | "store">;
   };
 
@@ -163,7 +163,9 @@ export type RowsSource<TRow> = {
   readonly getRowModel: () => { readonly rows: ReadonlyArray<TRow> };
   readonly getAllLeafColumns: () => ReadonlyArray<unknown>;
   readonly getVisibleLeafColumns?: () => ReadonlyArray<unknown>;
-  readonly atoms: { readonly pagination?: { readonly get: () => Pick<PaginationState, "pageSize"> } };
+  readonly atoms: OptionalMembers<{
+    readonly pagination?: { readonly get: () => Pick<PaginationState, "pageSize"> };
+  }>;
 };
 
 /** The table members `DataTable.Pagination` reads. */
