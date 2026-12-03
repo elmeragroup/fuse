@@ -15,6 +15,13 @@ import { repoRoot } from "./repo-tree.mjs";
 
 const SCRIPT = join(repoRoot, ".github/scripts/docs-container-app.sh");
 const APP = "t-fuse-docs-ca";
+
+// A deploy runs the real script, which starts a stub `az` and a stub `sleep` for each of up to 30
+// label attempts, so its time grows with how fast the machine starts processes. The deploy gives
+// up at DEPLOY_TIMEOUT_MS, and each case allows more than that, so a slow runner fails on the
+// deploy's own limit rather than on Vitest's 5 s default.
+const DEPLOY_TIMEOUT_MS = 10_000;
+const TEST_TIMEOUT_MS = 2 * DEPLOY_TIMEOUT_MS;
 const PR = "1363";
 const SUFFIX = `pr-${PR}-47051937082-1`;
 const REVISION = `${APP}--${SUFFIX}`;
@@ -38,7 +45,10 @@ function writeStub(path, body) {
 // answers the first label request with a busy app (`busy`) or answers every label request with an
 // authorization failure (`denied`). Each failure names its request, so a test can tell the last
 // one from the others.
-const SLEEP = `echo $(( $(cat clock 2>/dev/null || echo 0) + $1 )) >clock`;
+// Both stubs use only shell builtins, so an attempt starts no process besides the stub itself.
+const SLEEP = `now=0
+if [[ -f clock ]]; then read -r now <clock || :; fi
+echo $((now + $1)) >clock`;
 
 const AZ = `revision=""
 label=""
@@ -65,7 +75,8 @@ case "$1 $2 \${3:-} \${4:-}" in
   "containerapp update "*) echo "$APP--$suffix" >created ;;
   "containerapp revision label add")
     echo "$revision $label" >>label-requests
-    attempt=$(wc -l <label-requests | tr -d ' ')
+    attempt=0
+    while read -r _; do attempt=$((attempt + 1)); done <label-requests
     if [[ "$LABEL_FAILURE" == denied ]]; then
       echo "ERROR: (AuthorizationFailed) The client does not have authorization. (label request $attempt)" >&2
       exit 3
@@ -74,8 +85,11 @@ case "$1 $2 \${3:-} \${4:-}" in
       echo "ERROR: (ContainerAppOperationInProgress) Another operation is in progress. (label request $attempt)" >&2
       exit 1
     fi
-    now=$(cat clock 2>/dev/null || echo 0)
-    if [[ ! -f created || "$revision" != "$(cat created)" || "$APPEARS_AT" == never || "$now" -lt "$APPEARS_AT" ]]; then
+    now=0
+    if [[ -f clock ]]; then read -r now <clock || :; fi
+    created=""
+    if [[ -f created ]]; then read -r created <created || :; fi
+    if [[ ! -f created || "$revision" != "$created" || "$APPEARS_AT" == never || "$now" -lt "$APPEARS_AT" ]]; then
       echo "ERROR: Revision '$revision' is not a valid revision name. (label request $attempt)" >&2
       exit 1
     fi
@@ -123,7 +137,7 @@ function deployPreview({ appearsAt, labelFailure }) {
       GITHUB_OUTPUT: output,
     },
     encoding: "utf8",
-    timeout: 10_000,
+    timeout: DEPLOY_TIMEOUT_MS,
   });
 
   return {
@@ -143,41 +157,57 @@ const LABELED = {
   output: [`url=https://${APP}---pr-${PR}.example.westeurope.azurecontainerapps.io`, `revision=${REVISION}`],
 };
 
-it("waits between label attempts until Azure can read the new revision by name", () => {
-  const deploy = deployPreview({ appearsAt: 60 });
-  expect(deploy).toMatchObject(LABELED);
-  expect(deploy.clock).toBeGreaterThanOrEqual(60);
-  expect(deploy.labelRequests.length).toBeGreaterThan(1);
-  expect(new Set(deploy.labelRequests)).toEqual(new Set([`${REVISION} pr-${PR}`]));
-});
+it(
+  "waits between label attempts until Azure can read the new revision by name",
+  () => {
+    const deploy = deployPreview({ appearsAt: 60 });
+    expect(deploy).toMatchObject(LABELED);
+    expect(deploy.clock).toBeGreaterThanOrEqual(60);
+    expect(deploy.labelRequests.length).toBeGreaterThan(1);
+    expect(new Set(deploy.labelRequests)).toEqual(new Set([`${REVISION} pr-${PR}`]));
+  },
+  TEST_TIMEOUT_MS
+);
 
-it("fails with the last error when the revision never appears, counting a busy app in the same attempts", () => {
-  const deploy = deployPreview({ appearsAt: "never", labelFailure: "busy" });
-  expect(deploy.signal).toBeNull();
-  expect(deploy.status).toBe(1);
-  expect(deploy.labelRequests).toHaveLength(30);
-  expect(deploy.stderr.trimEnd().split("\n").slice(-2)).toEqual([
-    `ERROR: Revision '${REVISION}' is not a valid revision name. (label request 30)`,
-    `Revision ${REVISION} from the update was not found for labeling after 30 attempts.`,
-  ]);
-  expect(deploy.labels).toEqual([]);
-  expect(deploy.output).toEqual([]);
-});
+it(
+  "fails with the last error when the revision never appears, counting a busy app in the same attempts",
+  () => {
+    const deploy = deployPreview({ appearsAt: "never", labelFailure: "busy" });
+    expect(deploy.signal).toBeNull();
+    expect(deploy.status).toBe(1);
+    expect(deploy.labelRequests).toHaveLength(30);
+    expect(deploy.stderr.trimEnd().split("\n").slice(-2)).toEqual([
+      `ERROR: Revision '${REVISION}' is not a valid revision name. (label request 30)`,
+      `Revision ${REVISION} from the update was not found for labeling after 30 attempts.`,
+    ]);
+    expect(deploy.labels).toEqual([]);
+    expect(deploy.output).toEqual([]);
+  },
+  TEST_TIMEOUT_MS
+);
 
-it("waits out a busy app on a label attempt", () => {
-  const deploy = deployPreview({ appearsAt: 0, labelFailure: "busy" });
-  expect(deploy).toMatchObject(LABELED);
-  expect(deploy.labelRequests).toHaveLength(2);
-  expect(deploy.stderr).toContain("ContainerAppOperationInProgress");
-});
+it(
+  "waits out a busy app on a label attempt",
+  () => {
+    const deploy = deployPreview({ appearsAt: 0, labelFailure: "busy" });
+    expect(deploy).toMatchObject(LABELED);
+    expect(deploy.labelRequests).toHaveLength(2);
+    expect(deploy.stderr).toContain("ContainerAppOperationInProgress");
+  },
+  TEST_TIMEOUT_MS
+);
 
-it("fails at once with az's own status and message on any other label error", () => {
-  const deploy = deployPreview({ appearsAt: 0, labelFailure: "denied" });
-  expect(deploy.status).toBe(3);
-  expect(deploy.labelRequests).toHaveLength(1);
-  expect(deploy.stderr.trimEnd()).toBe(
-    "ERROR: (AuthorizationFailed) The client does not have authorization. (label request 1)"
-  );
-  expect(deploy.labels).toEqual([]);
-  expect(deploy.output).toEqual([]);
-});
+it(
+  "fails at once with az's own status and message on any other label error",
+  () => {
+    const deploy = deployPreview({ appearsAt: 0, labelFailure: "denied" });
+    expect(deploy.status).toBe(3);
+    expect(deploy.labelRequests).toHaveLength(1);
+    expect(deploy.stderr.trimEnd()).toBe(
+      "ERROR: (AuthorizationFailed) The client does not have authorization. (label request 1)"
+    );
+    expect(deploy.labels).toEqual([]);
+    expect(deploy.output).toEqual([]);
+  },
+  TEST_TIMEOUT_MS
+);
