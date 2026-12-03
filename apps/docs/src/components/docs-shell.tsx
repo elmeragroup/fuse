@@ -16,7 +16,7 @@ const docsShell = tv({
   slots: {
     root: "min-h-dvh bg-background text-foreground",
     // The prose measure, which a wide route's page gives up (DocsColumns).
-    main: "w-full max-w-[720px] min-w-0 px-6 pt-10 pb-24 group-data-[layout=wide]/columns:max-w-none min-[45rem]:px-12",
+    main: "w-full max-w-[720px] min-w-0 px-6 pt-10 pb-24 group-data-[layout=patterns]/columns:max-w-[876px] group-data-[layout=wide]/columns:max-w-none min-[45rem]:px-12",
   },
 });
 

@@ -7,6 +7,8 @@ import { Empty } from "@elmeragroup/fuse/empty";
 import { MagnifyingGlass } from "@elmeragroup/fuse/icons";
 import { SearchField } from "@elmeragroup/fuse/search-field";
 
+import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+
 const INVOICES = [
   "Invoice 1043 · October 2026",
   "Invoice 1031 · September 2026",
@@ -33,17 +35,30 @@ export function EmptyNoResults() {
       </p>
       {matches.length === 0 ? (
         <Empty.Root variant="outline">
+          {/* The markers number the parts the page lists under the demo. */}
           <Empty.Header>
-            <Empty.Media variant="icon">
-              <MagnifyingGlass aria-hidden />
-            </Empty.Media>
-            <Empty.Title>No invoices match “{query}”</Empty.Title>
-            <Empty.Description>Try another year, or clear the filters.</Empty.Description>
+            <div className="relative">
+              <AnatomyMarker n={1} at="middle" />
+              <Empty.Media variant="icon">
+                <MagnifyingGlass aria-hidden />
+              </Empty.Media>
+            </div>
+            <div className="relative">
+              <AnatomyMarker n={2} at="middle" />
+              <Empty.Title>No invoices match “{query}”</Empty.Title>
+            </div>
+            <div className="relative">
+              <AnatomyMarker n={3} at="middle" />
+              <Empty.Description>Try another year, or clear the filters.</Empty.Description>
+            </div>
           </Empty.Header>
           <Empty.Content>
-            <Button variant="outline" onClick={clearFilters}>
-              Clear filters
-            </Button>
+            <div className="relative">
+              <AnatomyMarker n={4} at="middle" />
+              <Button variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
           </Empty.Content>
         </Empty.Root>
       ) : (

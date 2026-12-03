@@ -1,61 +1,74 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
-import Link from "next/link";
+import { Bell, Lock, Notebook, Sidebar, SpinnerGap, SquaresFour, Trash, Tray } from "@elmeragroup/fuse/icons";
 
-import { DocsPage, pageMetadata } from "../../../components/docs-page";
+import { pageMetadata } from "../../../components/docs-page";
+import {
+  CoverageList,
+  P,
+  PatternCards,
+  PatternHeading,
+  PatternPage,
+} from "../../../components/patterns/pattern-kit";
 import { staticPagesIn } from "../../../lib/pages";
 
 const HREF = "/patterns";
 
 export const metadata = pageMetadata(HREF);
 
-/** The pattern pages, from the manifest the SideNav reads, so the list cannot drift from the nav. */
-const PATTERNS = staticPagesIn("patterns").filter((page) => page.href !== HREF);
+/** Each pattern's icon on its card. */
+const ICONS = {
+  "/patterns/forms": <Notebook />,
+  "/patterns/feedback": <Bell />,
+  "/patterns/loading": <SpinnerGap />,
+  "/patterns/empty-and-error-states": <Tray />,
+  "/patterns/destructive-actions": <Trash />,
+  "/patterns/data-display": <SquaresFour />,
+  "/patterns/app-shell-and-navigation": <Sidebar />,
+  "/patterns/sign-in-and-signing": <Lock />,
+} satisfies Record<string, ReactNode>;
+
+/** The pattern pages, from the manifest the SideNav reads, so the cards cannot drift from the nav. */
+const PATTERNS = staticPagesIn("patterns")
+  .filter((page) => page.href !== HREF)
+  .map((page) => ({
+    href: page.href,
+    title: page.label,
+    description: page.description,
+    icon: Object.entries(ICONS).find(([href]) => href === page.href)?.[1],
+  }));
 
 export default function PatternsPage(): ReactElement {
   return (
-    <DocsPage href={HREF}>
-      <p>
+    <PatternPage href={HREF} source="patterns/page.tsx">
+      <P>
         A component page documents one part. Each pattern below starts from a problem and shows the parts that
         solve it, live.
-      </p>
+      </P>
 
-      <h2 id="patterns">Patterns</h2>
-      <ul>
-        {PATTERNS.map((page) => (
-          <li key={page.href}>
-            <Link href={page.href}>{page.label}</Link> — {page.description}
-          </li>
-        ))}
-      </ul>
+      <PatternHeading href={HREF} id="patterns" />
+      <PatternCards items={PATTERNS} />
 
-      <h2 id="page-anatomy">What every pattern page covers</h2>
-      <ol>
-        <li>
-          <strong>When to use</strong> — the problem it solves, and what to use instead.
-        </li>
-        <li>
-          <strong>Anatomy</strong> — a live demo built from Fuse components, with each part named.
-        </li>
-        <li>
-          <strong>Behaviour</strong> — what happens at each step, and whether Fuse or your app owns it.
-        </li>
-        <li>
-          <strong>Do and don&apos;t</strong> — paired guidance.
-        </li>
-        <li>
-          <strong>Accessibility</strong> — what Fuse handles, and what your app must still do.
-        </li>
-        <li>
-          <strong>Components used</strong> — links to each component&apos;s page and API reference.
-        </li>
-      </ol>
+      <PatternHeading href={HREF} id="page-anatomy" />
+      <CoverageList
+        items={[
+          { title: "When to use", description: "The problem it solves, and what to use instead." },
+          { title: "Anatomy", description: "A live demo built from Fuse components, with each part named." },
+          {
+            title: "Behaviour",
+            description: "What happens at each step, and whether Fuse or your app owns it.",
+          },
+          { title: "Do and don't", description: "Paired guidance." },
+          { title: "Accessibility", description: "What Fuse handles, and what your app must still do." },
+          { title: "Components used", description: "Links to each component's page and API reference." },
+        ]}
+      />
 
-      <h2 id="suggest">Suggest a pattern</h2>
-      <p>
+      <PatternHeading href={HREF} id="suggest" />
+      <P>
         Patterns are written from product work. Open an issue with a screenshot, the components the screen
         uses and the problem it solves.
-      </p>
-    </DocsPage>
+      </P>
+    </PatternPage>
   );
 }
