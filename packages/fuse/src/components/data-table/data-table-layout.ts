@@ -40,10 +40,10 @@ const TANSTACK_MIN_SIZE = 20;
 export const DEFAULT_MAX_SIZE = Number.MAX_SAFE_INTEGER;
 
 /**
- * The handle's floor for a column's lower bound. The handle is at least 24px wide and stands 2px
- * inside the header cell's end, so a narrower column would push it past the cell's start, into the
- * neighbor's handle or out of the table. 32px holds that footprint up to a 20px host root, where the
- * handle is 1.5rem, 30px, wide. TanStack's default `minSize` of 20 is below it.
+ * The handle's floor for a column's lower bound. The handle's hit area asks for at least 24px, but
+ * its cell caps it at the column's width, so a column narrower than 24px, such as one of 20px,
+ * shrinks it to that width. 32px holds the whole hit area up to a 20px host root, where it asks for
+ * 1.5rem, 30px. TanStack's default `minSize` of 20 is below it.
  */
 const HANDLE_MIN_SIZE = 32;
 
@@ -74,15 +74,15 @@ export function columnBoundsOf(column: {
   return { min: Math.min(min, max), max };
 }
 
-/** The narrowest header cell that holds the handle's 24px target 2px inside its end. */
+/** The smallest `maxSize` at which a column with a px width gets a handle. */
 const HANDLE_REACH = 26;
 
 /**
  * Whether a resizable column has a range for its handle to move it over. A weighted column's width
  * stays within `columnBoundsOf`, so it needs a minimum below its maximum. A column with a px width,
  * stored or never weighted, may sit below the handle's floor, so it has a range when its own
- * `minSize` is below its `maxSize` and its `maxSize` reaches the width that holds the handle's
- * target, 26px. A column capped at 24px has no handle that fits.
+ * `minSize` is below its `maxSize` and its `maxSize` is at least 26px. A column capped below 26px
+ * gets no handle.
  *
  * @param column - The column's `minSize` and `maxSize`, and whether it can resize.
  * @param track - `"share"` for a weighted column, `"pixels"` for a column with a px width.

@@ -16,7 +16,7 @@ first resize. `DataTable.ResizeHandle` renders nothing for a resizable column wi
 width, where before its handle was clipped below the 24px target size. A weighted column has one
 width when its `maxSize` is at most the greater of its `minSize` and 32px, such as a `maxSize` of 24.
 A column with a px width has one width when its `maxSize` is at most its `minSize`, and gets no handle
-when its `maxSize` is below 26px, the narrowest header cell that holds the handle's target.
+when its `maxSize` is below 26px.
 
 **Breaking:** a parent that sizes to its content, such as an auto-width `inline-block`, a grid
 `auto` track or a float, now takes the weighted table's minimum width, its px columns and the

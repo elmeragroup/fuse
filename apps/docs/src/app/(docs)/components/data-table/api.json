@@ -517,7 +517,7 @@
           "type": "ResizeHeaderSource",
           "shortType": null,
           "defaultValue": null,
-          "description": "The header whose column the handle resizes, from a table with `columnSizingFeature` and `columnResizingFeature`. A header that groups other headers gets no handle. Resize its leaf columns instead. A column with one possible width gets no handle either. A weighted column has one width when its `maxSize` is at most the greater of its `minSize` and 32px. A column with a px width has one width when its `maxSize` is at most its `minSize`, and gets no handle when its `maxSize` is below 26px, the narrowest header cell that holds the handle's 24px target.",
+          "description": "The header whose column the handle resizes, from a table with `columnSizingFeature` and `columnResizingFeature`. A header that groups other headers gets no handle. Resize its leaf columns instead. A column with one possible width gets no handle either. A weighted column has one width when its `maxSize` is at most the greater of its `minSize` and 32px. A column with a px width has one width when its `maxSize` is at most its `minSize`, and gets no handle when its `maxSize` is below 26px.",
           "required": true
         }
       ]

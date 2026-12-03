@@ -729,3 +729,59 @@ describe("a target's hit area", () => {
     expect(area.height, "height").toBe(expected.height);
   });
 });
+
+/**
+ * Oracle: CSS Overflow 3's clip at the padding edge, on the axes whose `overflow` is not `visible`,
+ * worked by hand for a wrapper half a pixel narrower than its 24px target, for a wrapper that clips
+ * sideways only, and for a target that clips its own content, which leaves its own border whole.
+ */
+describe("a target's clip", () => {
+  it("fails a 24px target in a wrapper that hides half a pixel of it", () => {
+    renderThemed(
+      // The wrapper's padding box is 23.5px wide, so it hides the target's last half pixel, though
+      // the pointer reaches the target at every whole-pixel offset from 0 to 23.
+      <div style={{ position: "absolute", top: 40, left: 40, width: 23.5, height: 24, overflow: "hidden" }}>
+        <div role="button" aria-label="Clipped" style={{ width: 24, height: 24 }} />
+      </div>
+    );
+    expect(() => expectTargets([roleNamed("button", "Clipped")], "Half-pixel clip")).toThrow(
+      "Half-pixel clip Clipped target cut by div by"
+    );
+  });
+
+  it("passes a target in a wrapper that clips sideways and leaves it whole above and below", () => {
+    renderThemed(
+      // The wrapper is 10px tall and clips only sideways, so the 24px target shows in full below it.
+      <div style={{ position: "absolute", top: 40, left: 40, width: 40, height: 10, overflowX: "clip" }}>
+        <div role="button" aria-label="Tall" style={{ marginLeft: 8, width: 24, height: 24 }} />
+      </div>
+    );
+    expectTargets([roleNamed("button", "Tall")], "Tall target");
+  });
+
+  it("passes a 24px bordered target that clips its own decorative pseudo-element", () => {
+    renderThemed(
+      <>
+        <style>{`.clip-probe::before { content: ""; position: absolute; inset: 4px; }`}</style>
+        {/* The target's 2px border lies outside its padding box, which its own `overflow` clips
+            the pseudo-element to, and the pointer reaches the border all the same. */}
+        <div
+          role="button"
+          aria-label="Bordered"
+          className="clip-probe"
+          style={{
+            position: "absolute",
+            top: 40,
+            left: 40,
+            boxSizing: "border-box",
+            width: 24,
+            height: 24,
+            border: "2px solid",
+            overflow: "hidden",
+          }}
+        />
+      </>
+    );
+    expectTargets([roleNamed("button", "Bordered")], "Bordered target");
+  });
+});

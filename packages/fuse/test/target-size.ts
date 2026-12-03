@@ -10,18 +10,27 @@ const TARGET_SIZE = 24;
 const EPSILON = 0.01;
 
 /**
- * Where the hit-test samples sit, a pixel inside the 24px square. Chromium hit-tests a fractional
- * point up to a pixel off its painted edge, so a sample half a pixel inside can land on a neighbor
- * whose square only touches. The hit-test only proves that the pointer reaches the target there,
- * past any clipping ancestor; {@link expectTargetSize} and {@link expectTargetsApart} measure size
- * and spacing exactly.
+ * Where the hit-test samples sit: the start of each of the 24px square's 576 pixels, offsets 0 to
+ * 23 from its left and top. A later sibling that takes even the square's first or last pixel row or
+ * column from the target misses a sample. No sample sits past offset 23, so a neighbor whose square
+ * only touches this one takes none of them. Chromium hit-tests a fractional point against a box
+ * that starts within the next pixel, too, so a sample at a fractional offset near the far edge would
+ * land on such a neighbor. A clip at fractional offsets can pass every sample, so
+ * {@link expectUnclipped} measures clips, and {@link expectTargetSize} and
+ * {@link expectTargetsApart} measure size and spacing exactly.
  */
-const REACH = TARGET_SIZE / 2 - 1;
+const SAMPLES = Array.from({ length: TARGET_SIZE }, (_, index) => index);
 
 /** A computed length in px, `0` for `auto`. */
 function lengthOf(value: string): number {
   const parsed = Number.parseFloat(value);
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/** Whether the target draws its hit area with an absolutely positioned pseudo-element. */
+function hasHitPseudo(target: Element, pseudo: "::before" | "::after"): boolean {
+  const area = getComputedStyle(target, pseudo);
+  return area.content !== "none" && area.position === "absolute";
 }
 
 /**
@@ -41,10 +50,10 @@ function lengthOf(value: string): number {
  */
 export function hitAreaOf(target: Element, pseudo: "::before" | "::after" = "::before"): DOMRect {
   const rect = target.getBoundingClientRect();
-  const area = getComputedStyle(target, pseudo);
-  if (area.content === "none" || area.position !== "absolute") {
+  if (!hasHitPseudo(target, pseudo)) {
     return rect;
   }
+  const area = getComputedStyle(target, pseudo);
   const border = getComputedStyle(target);
   const left = Math.min(rect.left, rect.left + lengthOf(border.borderLeftWidth) + lengthOf(area.left));
   const top = Math.min(rect.top, rect.top + lengthOf(border.borderTopWidth) + lengthOf(area.top));
@@ -93,27 +102,193 @@ function expectTargetsApart(squares: readonly (readonly [string, DOMRect])[], la
   }
 }
 
+/** Whether a computed `contain` value makes the element clip its content to its padding box. */
+function containsPaint(contain: string): boolean {
+  return /\b(?:paint|strict|content)\b/u.test(contain);
+}
+
 /**
- * Assert that the pointer reaches the target at every corner of its 24px square, a pixel inside it
- * (see {@link REACH}): no ancestor clips the target there and no later sibling covers it. The
- * target must be in the viewport, where `elementFromPoint` hit-tests.
+ * Whether the element is the containing block of a descendant with this `position`, by CSS 2
+ * §10.1 and the properties that make any element one, such as a transform.
+ */
+function containsPosition(style: CSSStyleDeclaration, position: string): boolean {
+  const containsAll =
+    style.transform !== "none" ||
+    style.perspective !== "none" ||
+    style.filter !== "none" ||
+    /\b(?:paint|layout|strict|content)\b/u.test(style.contain);
+  if (position === "fixed") {
+    return containsAll;
+  }
+  return position !== "absolute" || style.position !== "static" || containsAll;
+}
+
+/** The span a clip leaves visible on one axis, in viewport px. */
+type ClipSpan = { readonly start: number; readonly end: number };
+
+/**
+ * The area an element's clip leaves visible, per axis. An axis whose `overflow` is `visible` has
+ * no span, because the element clips nothing on it.
+ */
+type Clip = { readonly x: ClipSpan | null; readonly y: ClipSpan | null };
+
+/** Whether a computed `overflow` value can show a scrollbar. */
+function scrolls(overflow: string): boolean {
+  return overflow === "auto" || overflow === "scroll";
+}
+
+/**
+ * The width of the scrollbar an `overflow` of `auto` or `scroll` reserves on one axis. `clientWidth`
+ * and `clientHeight` round to whole pixels and leave out the scrollbar, so a difference of a pixel or
+ * more from the padding box is a scrollbar, and a smaller one is rounding.
+ */
+function gutterOf(padding: number, client: number): number {
+  const gutter = padding - client;
+  return gutter >= 1 ? Math.round(gutter) : 0;
+}
+
+/**
+ * The clip one element applies to its descendants: its padding box at subpixel precision, from its
+ * border box less its computed border widths, without a scrollbar, on each axis it clips. A
+ * vertical scrollbar sits at the inline end, on the left in a right-to-left element, and a
+ * horizontal one at the bottom.
+ *
+ * A target's own clip cuts only its pseudo-element, and the pointer still reaches the target's
+ * border and scrollbar, so for the target itself the clip is its border box. The hit area may reach
+ * past it only on an axis where the target's `overflow` is `visible`.
+ *
+ * @param element - The clipping element.
+ * @param style - Its computed style.
+ * @param paint - Whether `contain: paint` or a `clip-path` clips both axes.
+ * @param edge - `"padding"` for an ancestor's clip, `"border"` for the target's own.
+ * @returns Its clip, or `null` when it clips neither axis.
+ */
+function clipOf(
+  element: Element,
+  style: CSSStyleDeclaration,
+  paint: boolean,
+  edge: "padding" | "border"
+): Clip | null {
+  const clipsX = paint || style.overflowX !== "visible";
+  const clipsY = paint || style.overflowY !== "visible";
+  if (!clipsX && !clipsY) {
+    return null;
+  }
+  const box = element.getBoundingClientRect();
+  if (edge === "border") {
+    return {
+      x: clipsX ? { start: box.left, end: box.right } : null,
+      y: clipsY ? { start: box.top, end: box.bottom } : null,
+    };
+  }
+  const left = box.left + lengthOf(style.borderLeftWidth);
+  const right = box.right - lengthOf(style.borderRightWidth);
+  const top = box.top + lengthOf(style.borderTopWidth);
+  const bottom = box.bottom - lengthOf(style.borderBottomWidth);
+  const gutterX = scrolls(style.overflowY) ? gutterOf(right - left, element.clientWidth) : 0;
+  const gutterY = scrolls(style.overflowX) ? gutterOf(bottom - top, element.clientHeight) : 0;
+  const rtl = style.direction === "rtl";
+  return {
+    x: clipsX ? { start: rtl ? left + gutterX : left, end: rtl ? right : right - gutterX } : null,
+    y: clipsY ? { start: top, end: bottom - gutterY } : null,
+  };
+}
+
+/**
+ * Each clip an ancestor applies to the element, with the ancestor it comes from. An ancestor clips
+ * the element only when it is on the element's chain of containing blocks, so an absolutely
+ * positioned element escapes a clip on a static element between it and its positioned ancestor.
+ * `body` and the root pass their `overflow` to the viewport, so the walk stops below them.
+ *
+ * @param element - The clipped element.
+ * @param clippedBy - `"ancestors"` for the element's own box and its box-shadow, which its own clip
+ * leaves whole, and `"element-and-ancestors"` for its pseudo-element, which its own clip also cuts
+ * where the pseudo-element reaches past the element's border box.
+ * @returns Each clip, with the element it comes from.
+ */
+function clipsOf(
+  element: Element,
+  clippedBy: "ancestors" | "element-and-ancestors"
+): (readonly [Element, Clip])[] {
+  const clips: (readonly [Element, Clip])[] = [];
+  let position = getComputedStyle(element).position;
+  const first = clippedBy === "element-and-ancestors" ? element : element.parentElement;
+  for (let ancestor = first; ancestor !== null; ancestor = ancestor.parentElement) {
+    if (ancestor === document.body || ancestor === document.documentElement) {
+      break;
+    }
+    const style = getComputedStyle(ancestor);
+    if (ancestor !== element && !containsPosition(style, position)) {
+      continue;
+    }
+    if (ancestor !== element) {
+      position = style.position;
+    }
+    const clip = clipOf(
+      ancestor,
+      style,
+      containsPaint(style.contain) || style.clipPath !== "none",
+      ancestor === element ? "border" : "padding"
+    );
+    if (clip !== null) {
+      clips.push([ancestor, clip]);
+    }
+  }
+  return clips;
+}
+
+/** How far a clip's span cuts a span on the same axis at its start and its end, `0` when it does not. */
+function cutOf(span: ClipSpan | null, start: number, end: number): readonly [number, number] {
+  return span === null ? [0, 0] : [Math.max(0, span.start - start), Math.max(0, end - span.end)];
+}
+
+/**
+ * Assert that every ancestor that clips an element leaves a rect whole, such as a target's 24px
+ * square or a focus ring's outer edge. A clip at a fractional offset, such as one from 0.5px to
+ * 23.5px into a target's square, lets the pointer reach the target at every whole-pixel sample, so
+ * only the geometry catches it. The failure names the clipping element by its `data-slot` or tag
+ * and gives the cut on each side.
+ *
+ * @param element - The element the rect belongs to.
+ * @param rect - The rect, in viewport coordinates.
+ * @param label - The assertion label.
+ * @param clippedBy - Whether the element's own clip counts too, as for {@link clipsOf}.
+ */
+export function expectUnclipped(
+  element: Element,
+  rect: DOMRect,
+  label: string,
+  clippedBy: "ancestors" | "element-and-ancestors" = "ancestors"
+): void {
+  for (const [ancestor, clip] of clipsOf(element, clippedBy)) {
+    const [left, right] = cutOf(clip.x, rect.left, rect.right);
+    const [top, bottom] = cutOf(clip.y, rect.top, rect.bottom);
+    const name = ancestor.getAttribute("data-slot") ?? ancestor.tagName.toLowerCase();
+    expect(
+      [left, top, right, bottom].every((length) => length <= EPSILON),
+      `${label} cut by ${name} by ${JSON.stringify({ left, top, right, bottom })}px`
+    ).toBe(true);
+  }
+}
+
+/**
+ * Assert that the pointer reaches the target at every pixel of its 24px square (see
+ * {@link SAMPLES}): no ancestor clips the target there and no later sibling covers it. The failure
+ * lists the square's offsets the target misses. The target must be in the viewport, where
+ * `elementFromPoint` hit-tests.
  *
  * @param target - The control whose target is checked.
  * @param square - The 24px square centered on its hit area.
  * @param label - The assertion label.
  */
 function expectTargetSquare(target: Element, square: DOMRect, label: string): void {
-  const centerX = square.left + TARGET_SIZE / 2;
-  const centerY = square.top + TARGET_SIZE / 2;
-  for (const [dx, dy] of [
-    [-REACH, -REACH],
-    [REACH, -REACH],
-    [-REACH, REACH],
-    [REACH, REACH],
-  ] as const) {
-    const hit = document.elementFromPoint(centerX + dx, centerY + dy);
-    expect(hit !== null && target.contains(hit), `${label} target ${dx},${dy}`).toBe(true);
-  }
+  const missed = SAMPLES.flatMap((dy) =>
+    SAMPLES.filter((dx) => {
+      const hit = document.elementFromPoint(square.left + dx, square.top + dy);
+      return hit === null || !target.contains(hit);
+    }).map((dx) => `${String(dx)},${String(dy)}`)
+  );
+  expect(missed, `${label} target misses at these offsets into its square`).toEqual([]);
 }
 
 /**
@@ -134,6 +309,12 @@ export function expectTargets(
     const area = hitAreaOf(target, pseudo);
     const square = squareOf(area);
     expectTargetSize(area, `${label} ${name}`);
+    expectUnclipped(
+      target,
+      square,
+      `${label} ${name} target`,
+      hasHitPseudo(target, pseudo) ? "element-and-ancestors" : "ancestors"
+    );
     expectTargetSquare(target, square, `${label} ${name}`);
     return [name, square] as const;
   });

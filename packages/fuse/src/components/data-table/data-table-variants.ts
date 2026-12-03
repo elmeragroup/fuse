@@ -19,13 +19,44 @@
  * body cell clip content wider than its column with an ellipsis, so a table from the plain parts
  * clips too.
  *
- * Header cells are the positioning context for the resize handle. The handle floors its hit width
- * at 24px, as `control-size.ts` floors the xs control, so a host root under 16px keeps the target
- * size. It sets no `z-index`, so it stays beneath a host's sticky bar. As its cell's last child, it
- * already paints above the sort button. A sized header cell clips its content with an
- * ellipsis, and its end padding is at least the handle's footprint, so text and a sort button stop
- * before the handle. Its sort button sits 6px, not 8px, into the start padding, which leaves the
- * 2px focus ring inside the clip at the dense 8px padding.
+ * A sized header cell has no padding and holds its content in two blocks. The outer block,
+ * `data-table-head-content`, fills the cell from edge to edge and clips to it. It is in the flow,
+ * so a header taller than the row still makes the row taller. It is positioned, so it is the
+ * containing block of absolutely positioned content in the header, the resize handle's included,
+ * and clips that content too. A wide button anchored in the header neither widens the viewport's
+ * scroll area nor takes presses over the previous cell. The handle and its focus ring end at the
+ * cell's edges, so the clip leaves them whole. The inner block, `data-table-head-label`, takes the
+ * cell's padding and cuts content wider than the column short with an ellipsis. It uses
+ * `overflow: hidden`, because Safari before 17 draws no ellipsis in a box whose `overflow` is
+ * `clip`. A box that hides one axis hides the other too, so the inner block's padding reaches a
+ * row's height above and below its content, past a sort button's 2px focus ring and a checkbox's
+ * hit area, and the outer block cuts it at the cell. The inner block's end padding is at least the
+ * handle's width, so text and a sort button stop before the handle. Both paddings shrink in a
+ * column narrower than they are, so the content stays inside it. At a 16px root the sort button
+ * moves 6px toward the inline start, so 2px of the dense 8px start padding stay before it, room for
+ * its 2px focus ring inside the clip.
+ *
+ * In the sized `<thead>`, the handle's hit area, its `::before`, ends at the column's end. It asks
+ * for at least 24px, as `control-size.ts` floors the xs control, so a host root under 16px keeps
+ * the target size. The outer block caps it at the column's width, so in a 20px column it is 20px
+ * wide and stays off the previous column's handle. Chromium hit-tests a point a fraction of a pixel
+ * before a box's start against that box, too, so a later box would take presses inside the hit
+ * area's end. The hit area's `clip-path` stops its own hit-testing at its exact edges, so the next
+ * column's handle takes none of them. The handle's own box draws the focus ring. It ends 2px before
+ * each side of the hit area and 2px inside the cell's top and bottom, so the 2px ring ends at the
+ * column boundary and the cell's edges, and a viewport that ends there leaves it whole.
+ * Forced-colors mode draws the ring as a 2px outline instead, which the shared recipe offsets by
+ * 2px, so the handle sets the offset to 0 there and the outline ends at the same edges. The 1px
+ * line at rest sits on the boundary. The next header cell comes later in the document too, so the
+ * handle needs a `z-index` to stay above it. The sized `<thead>` sets that `z-index` and isolates
+ * it, so the handle stays beneath a host's sticky bar.
+ *
+ * In a header that a consumer renders, the handle has no `z-index`, so the next header cell would
+ * take presses a fraction of a pixel inside a hit area that ended on the boundary. There the hit
+ * area, its ring and its line end 2px inside the cell's end. The sized `<thead>` sets
+ * `--_data-table-handle-end` to 2px on the handle beside its `z-index`, through the same slot
+ * selector, and the handle's inset reads it. The handle moves 2px toward the end only where it is
+ * raised, and a consumer's `end-*` class on the handle still replaces the inset.
  */
 import { tv } from "../../styles/tv";
 import { selfFocusRingClass } from "../../styles/utils";
@@ -51,10 +82,24 @@ export const dataTableVariants = tv({
     // On the `<colgroup>`, which only a sized table has, so a plain-parts table clips its body cells too.
     sizedColgroup: "[&~tbody>tr>td]:overflow-hidden [&~tbody>tr>td]:text-ellipsis",
     sizedColumn: "w-[var(--_data-table-column-preview,var(--_data-table-column))]",
+    sizedHeader:
+      "isolate **:data-[slot=data-table-resize-handle]:z-1 **:data-[slot=data-table-resize-handle]:[--_data-table-handle-end:2px]",
+    sizedHeadContent: "relative flex h-full items-center overflow-hidden",
+    // The paddings come from `TABLE_EDGE_PADDING_CLASSES`'s variables on the cell. A percentage
+    // padding is a share of the outer block's width, so the end padding stops at the column's width
+    // and the start padding at what the end padding leaves.
+    sizedHeadLabel: [
+      "min-w-0 flex-1 overflow-hidden text-ellipsis",
+      "-my-(--row-h-header) py-(--row-h-header)",
+      "[--_data-table-head-pe:min(max(var(--table-cell-edge-pe,var(--table-cell-pe)),max(--spacing(6),24px)),100%)]",
+      "ps-[min(var(--table-cell-edge-ps,var(--table-cell-ps)),calc(100%_-_var(--_data-table-head-pe)))] pe-(--_data-table-head-pe)",
+    ],
     resizeHandle: [
-      "absolute inset-y-[2px] end-[2px] w-[max(--spacing(6),24px)] cursor-col-resize touch-none select-none",
+      "absolute inset-y-[2px] end-[var(--_data-table-handle-end,4px)] w-[calc(min(max(--spacing(6),24px),100%)_-_4px)] cursor-col-resize touch-none select-none",
       selfFocusRingClass,
-      "after:absolute after:inset-y-1.5 after:end-0 after:w-px after:bg-border focus-visible:after:bg-primary data-resizing:after:bg-primary",
+      "forced-colors:focus-visible:outline-offset-0",
+      "before:absolute before:-inset-x-[2px] before:inset-y-0 before:[clip-path:inset(0)]",
+      "after:pointer-events-none after:absolute after:inset-y-1.5 after:-end-[2px] after:w-px after:bg-border focus-visible:after:bg-primary data-resizing:after:bg-primary",
       "forced-colors:after:bg-[CanvasText] forced-colors:focus-visible:after:bg-[Highlight] forced-colors:data-resizing:after:bg-[Highlight]",
     ],
   },
@@ -73,11 +118,7 @@ export const dataTableVariants = tv({
     },
     sized: {
       true: {
-        head: [
-          "relative overflow-hidden text-ellipsis",
-          "pe-[max(var(--table-cell-edge-pe,var(--table-cell-pe)),calc(max(--spacing(6),24px)+2px))]",
-          "**:data-[slot=data-table-sort-button]:-ms-1.5",
-        ],
+        head: ["relative p-0", "**:data-[slot=data-table-sort-button]:-ms-1.5"],
       },
     },
   },

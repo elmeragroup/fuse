@@ -7,6 +7,9 @@ import { definedProps } from "../../internal/defined-props";
 import { Table } from "../table/table";
 import type { PixelTrack, ShareTrack, TableLayout } from "./data-table-layout";
 import type { TableStoreSource } from "./data-table-source";
+import { dataTableVariants } from "./data-table-variants";
+
+const { sizedHeadContent, sizedHeadLabel } = dataTableVariants();
 
 /**
  * Names the header cell around a handle. It is package-private. A header cell's accessible name
@@ -82,13 +85,18 @@ export function rootLayoutOf(
 
 /**
  * A header cell of a sized table. It is package-private. A `DataTable.ResizeHandle` inside it
- * names it after the column, through `HeadNameContext`.
+ * names it after the column, through `HeadNameContext`. The content sits in two blocks, which clip
+ * it to the cell and cut it short with an ellipsis; see `data-table-variants.ts`.
  */
 export function SizedHead({ children, ...props }: ComponentProps<"th">): ReactElement {
   const [name, setName] = useState<string | undefined>(undefined);
   return (
     <Table.Head {...definedProps({ "aria-label": name })} {...props}>
-      <HeadNameContext.Provider value={setName}>{children}</HeadNameContext.Provider>
+      <div data-slot="data-table-head-content" className={sizedHeadContent()}>
+        <div data-slot="data-table-head-label" className={sizedHeadLabel()}>
+          <HeadNameContext.Provider value={setName}>{children}</HeadNameContext.Provider>
+        </div>
+      </div>
     </Table.Head>
   );
 }

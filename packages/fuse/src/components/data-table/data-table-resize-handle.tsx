@@ -334,7 +334,7 @@ export type DataTableResizeHandleProps = Omit<
    * columns instead. A column with one possible width gets no handle either. A weighted column has
    * one width when its `maxSize` is at most the greater of its `minSize` and 32px. A column with a
    * px width has one width when its `maxSize` is at most its `minSize`, and gets no handle when its
-   * `maxSize` is below 26px, the narrowest header cell that holds the handle's 24px target.
+   * `maxSize` is below 26px.
    */
   header: ResizeHeaderSource;
   /**
@@ -685,8 +685,8 @@ export function DataTableResizeHandle({ header, ...props }: DataTableResizeHandl
   if (header.subHeaders.length > 0 || !column.getCanResize()) {
     return null;
   }
-  // A column with no range has one width, which may be narrower than the handle's 24px target,
-  // and its header cell would clip the handle.
+  // A column with no range has one width, so a handle would have nothing to move it to. A column
+  // with a px width and a `maxSize` below 26px gets no handle either; see `hasResizeRange`.
   if (!hasResizeRange(column, root?.tracks.get(column.id)?._tag ?? "pixels")) {
     return null;
   }
