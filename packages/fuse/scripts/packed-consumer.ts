@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CommandAbortedError, removeDetached, runCommandAsync } from "./run-command";
+import { CommandAbortedError, CommandFailedError, removeDetached, runCommandAsync } from "./run-command";
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 export const RELEASE_AGE_MINUTES = 4320;
@@ -42,12 +42,22 @@ export type PackedConsumer = {
 };
 
 /**
+ * A CI runner with a slow route to npm had not finished after 323s; the job allows 45 minutes.
+ * The timeout stops npm itself, which runs with `--ignore-scripts` and starts no other process.
+ */
+const INSTALL_TIMEOUT_MS = 600_000;
+
+/** How many of npm's last output lines a failed install's message keeps. */
+const INSTALL_OUTPUT_LINES = 40;
+
+/**
  * Installs the tarball into a fresh consumer beside `dependencies`, without workspace symlinks
  * or aliases, then runs `run` in it. The consumer is set up and `npm install` spawned
  * synchronously, before this returns, so the caller's next synchronous work overlaps the
- * install. A non-abort failure is labelled with the consumer; an abort passes through unchanged,
- * since it only echoes a sibling's failure. The consumer is scheduled for removal once every
- * child it started has closed.
+ * install. npm logs each registry request, and a failed or timed-out install's message ends with
+ * npm's last 40 lines of output. A non-abort failure is labelled with the consumer; an abort
+ * passes through unchanged, since it only echoes a sibling's failure. The consumer is scheduled
+ * for removal once every child it started has closed.
  *
  * @template T - The check's result.
  * @param consumer - The tarball, dependencies and run context.
@@ -68,18 +78,23 @@ export async function withPackedConsumer<T>(
         dependencies: { "@elmeragroup/fuse": `file:${consumer.tarball}`, ...consumer.dependencies },
       })
     );
-    await runCommandAsync(
-      "npm",
-      [
-        "install",
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        "--package-lock=false",
-        `--before=${consumer.cutoff}`,
-      ],
-      { cwd: directory, timeoutMs: 180_000, signal: consumer.signal }
-    );
+    try {
+      await runCommandAsync(
+        "npm",
+        [
+          "install",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--package-lock=false",
+          "--loglevel=http",
+          `--before=${consumer.cutoff}`,
+        ],
+        { cwd: directory, timeoutMs: INSTALL_TIMEOUT_MS, signal: consumer.signal }
+      );
+    } catch (error) {
+      throw error instanceof CommandFailedError ? installFailure(error) : error;
+    }
     return await run(directory);
   } catch (error) {
     if (error instanceof CommandAbortedError) {
@@ -90,4 +105,18 @@ export async function withPackedConsumer<T>(
   } finally {
     removeDetached(directory);
   }
+}
+
+/**
+ * The http log runs to thousands of lines, so the message keeps only its end. The error carries
+ * no `cause`: Node prints the cause chain of an uncaught error, which would print the whole log.
+ */
+function installFailure(error: CommandFailedError): Error {
+  const output = (error.output.stderr || error.output.stdout).trimEnd();
+  if (output === "") {
+    // npm logs a registry request once it finishes, so no line means none finished.
+    return new Error(`${error.summary}. npm printed nothing.`);
+  }
+  const tail = output.split("\n").slice(-INSTALL_OUTPUT_LINES).join("\n");
+  return new Error(`${error.summary}. npm's last ${String(INSTALL_OUTPUT_LINES)} lines of output:\n${tail}`);
 }
