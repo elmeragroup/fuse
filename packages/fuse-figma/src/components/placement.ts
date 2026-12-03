@@ -1,5 +1,12 @@
-import { instancePlacement, leaveUnplaced, readPlacement, UNPAINTABLE } from "./absolute-placement";
-import type { PlacementPlan } from "./absolute-placement";
+import {
+  instancePlacement,
+  leaveUnplaced,
+  readCentred,
+  readPlacement,
+  setsCentringOffsets,
+  UNPAINTABLE,
+} from "./absolute-placement";
+import type { CentredPlan, PlacementPlan } from "./absolute-placement";
 import { marginsAcross } from "./box-insets";
 /**
  * Where the parts of a box sit, read from the CSS that places them rather than from auto layout:
@@ -20,7 +27,6 @@ import {
   evaluateLength,
   evaluateLengthOf,
   evaluateNumber,
-  evaluatePercentage,
   normalizeCss,
   readNumber,
   sameAffine,
@@ -123,11 +129,6 @@ export type Layout = {
    * reads it once they map, through `readSpaceBetween` in `box-flow.ts`. Absent elsewhere.
    */
   readonly spaceBetweenUnread?: true;
-  /**
-   * True for a flex row whose `counterAlign` is MIN because it sets no `align-items` and its line
-   * starts at its content box's start, as `startsAcross` in `box-flow.ts` reads it. Absent elsewhere.
-   */
-  readonly startsLine?: true;
 };
 
 /** The lengths of a row that place a part along it. The width is undefined where the row hugs it. */
@@ -165,9 +166,10 @@ export type ParentBox = {
 
 /**
  * A part's place as planned before it maps: by its parent's edges, as `absolute-placement.ts` plans
- * a frame's or an instance's, or by its centre, as `pivot-part.ts` plans a frame's.
+ * a frame's or an instance's, by its centre, as `pivot-part.ts` plans a frame's, or by the centring
+ * offsets of a frame, as `planCentring` in `absolute-placement.ts` plans it.
  */
-export type PartPlan = PlacementPlan | PivotPlan;
+export type PartPlan = PlacementPlan | PivotPlan | CentredPlan;
 
 /**
  * A part where its box places it: the part as mapped, the layer that draws it there, absolute where it
@@ -190,11 +192,6 @@ export type Placement<Part extends PlacedPart> = {
   readonly primaryAlign: PrimaryAlignSpec;
   /** Each part with the layer that places it, in the order of the parts. */
   readonly placed: readonly PlacedLayer<Part>[];
-  /**
-   * Whether the box's auto layout centers its one layer, an absolute part that CSS centers on its
-   * containing block, in place of that block, as {@link readPosition} draws it.
-   */
-  readonly centersAbsoluteInParent: boolean;
 };
 
 /**
@@ -221,7 +218,6 @@ export function placeParts<Part extends PlacedPart>(
   plans: ReadonlyMap<LayerStyle, PartPlan> = new Map()
 ): Placement<Part> {
   const centering = centersAlone(parent, parts) ? "centers-its-one-layer" : "other";
-  let centersAbsoluteInParent = false;
   // A copy of a part's layer with its place draws the part's border box where the layer did, and a
   // placement wrapper holds a copy of the instance that does.
   const placed = parts.map((source): PlacedLayer<Part> => {
@@ -249,7 +245,12 @@ export function placeParts<Part extends PlacedPart>(
       }
       const plan = plans.get(style);
       // The box mapping plans an instance by its parent's edges alone.
-      if (plan === undefined || plan.kind === "pivot" || plan.kind === "pivot-refused") {
+      if (
+        plan === undefined ||
+        plan.kind === "pivot" ||
+        plan.kind === "pivot-refused" ||
+        plan.kind === "centred"
+      ) {
         readPosition(style, "other", undefined);
         return kept;
       }
@@ -270,6 +271,10 @@ export function placeParts<Part extends PlacedPart>(
       return kept;
     }
     const plan = plans.get(style);
+    if (plan?.kind === "centred") {
+      const placement = readCentred(style, plan.place);
+      return placement === undefined ? kept : copied({ ...layer, placement });
+    }
     // A turned part keeps its turn wherever the flow puts it, so one with no place fails the build.
     if (plan?.kind === "pivot-refused") {
       throw new KitUnmappable({ message: `the turned part ${layer.name} has no place: ${plan.why}` });
@@ -291,10 +296,10 @@ export function placeParts<Part extends PlacedPart>(
     if (read?.kind === "placed") {
       return copied({ ...layer, placement: read.placement });
     }
-    centersAbsoluteInParent = readPosition(style, centering, anchoredConstraints(layer.children));
+    readPosition(style, centering, anchoredConstraints(layer.children));
     return kept;
   });
-  return { primaryAlign: alignAlongRow(parent, parts), placed, centersAbsoluteInParent };
+  return { primaryAlign: alignAlongRow(parent, parts), placed };
 }
 
 /**
@@ -607,41 +612,20 @@ const UNSIZED_INSTANCE =
   "an instance keeps the length its main gives it, which no stretched or scaled place sets";
 
 /**
- * A box's `translate` as shares of its own size, as `-translate-x-1/2` moves it back by half its
- * width: one per axis it names, each undefined where it is no percentage.
- *
- * @param style - The box's style.
- * @returns The shares across, then down.
- */
-export function translateShares(style: LayerStyle): readonly (number | undefined)[] {
-  return splitTopLevel(normalizeCss(style.resolved("translate") ?? ""), " ").map(evaluatePercentage);
-}
-
-/**
  * Read where a box sits. A `relative` box stays where the flow puts it and only anchors positioned
  * descendants, so it drops. Where it anchors an instance placed by its constraints, the coverage
- * table says so, since Figma places that instance against the frame without it. `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2` puts
- * the box's center on its containing block's center. Inside a parent whose auto layout centers it
- * as its one layer, that is where Figma draws it too, assuming the parent sits centered in the
- * containing block, as Radio's indicator does in its root, which `keepsCenteredForBlock` in
- * `box-flow.ts` keeps centered for it until the kit places the box against that block (#1282). Every
- * other position, offset or translate stays unmapped.
+ * table says so, since Figma places that instance against the frame without it. A box that sets the
+ * centring offsets (`setsCentringOffsets` in `absolute-placement.ts`) on its parent, its containing
+ * block, sits where the parent's auto layout centers it as its one layer, where `planCentring` there
+ * left it no plan. Every other position, offset or translate stays unmapped.
  *
  * @param reader - The box's style.
  * @param parent - How the box's parent lays it out. The root passes `other`.
  * @param anchors - The constraints of the instance the box holds and places by them, or undefined
  *   for none. An instance part passes none, since its own layers are its set's.
- * @returns Whether the parent's auto layout centers the box in place of its containing block.
  */
-function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string | undefined): boolean {
-  const translate = translateShares(reader);
-  const centered =
-    parent === "centers-its-one-layer" &&
-    normalizeCss(reader.raw("position") ?? "") === "absolute" &&
-    ["top", "left"].every((property) => evaluatePercentage(reader.resolved(property) ?? "") === 0.5) &&
-    translate.length === 2 &&
-    translate.every((share) => share === -0.5);
-  if (centered) {
+function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string | undefined): void {
+  if (parent === "centers-its-one-layer" && setsCentringOffsets(reader)) {
     for (const property of ["position", "top", "left", "translate"]) {
       reader.read(
         property,
@@ -653,7 +637,7 @@ function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string 
         reader.feed("placement")
       );
     }
-    return true;
+    return;
   }
   reader.read(
     "position",
@@ -667,7 +651,6 @@ function readPosition(reader: LayerStyle, parent: ParentLayout, anchors: string 
     }),
     []
   );
-  return false;
 }
 
 /** How the coverage table names the place of an absolute part {@link endsInFlow} draws in flow. */

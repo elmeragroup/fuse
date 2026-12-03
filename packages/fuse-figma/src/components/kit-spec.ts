@@ -613,9 +613,11 @@ export type InstanceAxisPlacementSpec = Extract<
 
 /**
  * A layer outside its parent's auto layout, as `position: absolute` takes a box out of its parent's
- * flow, placed on each axis against its containing block. `within` names that block: `parent`, the
- * frame that holds the layer, whose outer edges the distances measure from, the one block the kit
- * draws a place against.
+ * flow, placed on each axis against the Figma frame that holds the layer. `within` names that frame:
+ * `parent`, whose outer edges and centre the distances measure from, the one frame the kit draws a
+ * place against. That frame need not be the layer's containing block: a static parent that spans an
+ * ancestor's padding box (`parentSpansBlock`) and a parent inside a block that the layer centres on
+ * (`planCentring` in `absolute-placement.ts`) both take `parent` too.
  */
 export type EdgePlacementSpec<Axis extends AxisPlacementSpec = AxisPlacementSpec> = {
   readonly kind: "edges";

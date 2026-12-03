@@ -6,8 +6,16 @@
  * parts. `component-spec.ts` assembles a set from the root of each cell.
  */
 
-import { holdsAbsolutes, PAINTED_OVER, placedRoom, planPlacement, UNPAINTABLE } from "./absolute-placement";
-import type { PlacementPlan } from "./absolute-placement";
+import {
+  centringBlock,
+  PAINTED_OVER,
+  placedRoom,
+  planCentring,
+  planPlacement,
+  setsCentringOffsets,
+  UNPAINTABLE,
+} from "./absolute-placement";
+import type { CentringBlock, PlacementPlan } from "./absolute-placement";
 import { readLiftedLast } from "./block-frame";
 import { drawBorderUnderLayers } from "./border-layer";
 import type { BoxCascade } from "./box-cascade";
@@ -18,7 +26,6 @@ import {
   FULL_WIDTH_COLUMN_DETAIL,
   HUGGING_ROWS_DETAIL,
   isPlainBlock,
-  keepsCenteredForBlock,
   negativeRowSpacing,
   orderModified,
   readFlow,
@@ -75,6 +82,7 @@ import {
 import type { Viewport } from "./css-values";
 import { placeDeclaredIcon } from "./declared-icon-place";
 import type { DrawnAt, DrawnParts } from "./drawn-parts";
+import type { Refused } from "./edge-axis";
 import { EMPTY_PART, leavesNoTrace, NO_TRACE, vanishes } from "./empty-part";
 import { drawRest } from "./end-frame";
 import { drawsAtRoom, fitsRowRoom } from "./fitting-part";
@@ -425,6 +433,12 @@ export type MapScope = {
   /** Whether the box is a flex item in a row, where a negative margin across can fold. Absent for a root. */
   readonly inFlexRow?: true;
   /**
+   * The plan of the frame above the box as the containing block a part inside the box centres itself
+   * on, or why that frame has none, as `centringBlock` in `absolute-placement.ts` reads it. The frame
+   * hands it to its first part in flow alone. Absent elsewhere.
+   */
+  readonly centringBlock?: CentringBlock | Refused;
+  /**
    * The viewport the set's root is fixed in, as its definition declares it, which an instance part
    * fixed in the same viewport takes as its containing block in place. Absent for a root that declares
    * none.
@@ -494,6 +508,8 @@ function edgePlanOf(plan: PartPlan | undefined): PlacementPlan | undefined {
     case "pivot":
       return plan.fallback.edges;
     case "pivot-refused":
+      return undefined;
+    case "centred":
       return undefined;
     default:
       return plan;
@@ -570,11 +586,6 @@ type UnclippedBox = {
   readonly clip: (box: BoxSpec, edges: ContentBoxRead["edges"]) => BoxSpec;
   /** The used border width on each side, as the stroke draws it. */
   readonly borders: BorderWidths;
-  /**
-   * Whether the box's auto layout centers its one layer, an absolute part, in place of that part's
-   * containing block, an element above the box, as `placeParts` in `placement.ts` draws it.
-   */
-  readonly centersForBlockAbove: boolean;
 };
 
 /** Map a box as {@link mapBox} does, leaving the move of its fill inside the border to the caller. */
@@ -892,7 +903,7 @@ function mapBoxBeforeClip(
   const lines =
     oneLine || normalizeCss(reader.resolved("flex-wrap") ?? "nowrap") === "nowrap" ? "one" : "several";
   const flush = SIDE_PADDINGS.every((property) => evaluateLength(reader.resolved(property) ?? "0px") === 0);
-  const { clipsAround: _parent, inFlexRow: _row, ...own } = scope;
+  const { clipsAround: _parent, inFlexRow: _row, centringBlock: _block, ...own } = scope;
   const clipped: MapScope = clips && flush ? { ...own, clipsAround: true } : own;
   const partScope: MapScope =
     layout.flex && layout.direction === "HORIZONTAL" ? { ...clipped, inFlexRow: true } : clipped;
@@ -907,8 +918,21 @@ function mapBoxBeforeClip(
   // length its place stretches it to, and reads its place once it maps. A frame placed by its centre
   // takes that plan, and keeps its plan by its parent's edges to size it and as its fallback.
   const parentBox = { style: reader, positionedBy: box.positionedBy };
+  // The box's paddings as its frame reads them, which a part centred on the box or in it compares.
+  const [paddingTopRead, paddingRightRead, paddingBottomRead, paddingLeftRead] = [
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+  ].map((property) => readNumber(reader.resolved(property) ?? "0px", context.variables));
+  const ownPaddings = {
+    top: paddingTopRead,
+    right: paddingRightRead,
+    bottom: paddingBottomRead,
+    left: paddingLeftRead,
+  };
   const planned = new Map(
-    shown.flatMap((part) => {
+    shown.flatMap((part): (readonly [LayerStyle, PartPlan])[] => {
       if (flowing.includes(part)) {
         return [];
       }
@@ -925,7 +949,30 @@ function mapBoxBeforeClip(
         part.kind === "frame"
           ? framePlan(part.cascade.style, part.pseudo === true ? "by-place" : "anywhere", parentBox, edges)
           : edges;
-      return plan === undefined ? [] : [[part.cascade.style, plan] as const];
+      // A frame that sets the centring offsets and no other plan places takes its place from them.
+      const centred =
+        part.kind === "frame" && part.pseudo !== true && (plan === undefined || plan.kind === "refused")
+          ? planCentring(
+              {
+                style: part.cascade.style,
+                depth: part.cascade.depth,
+                oneLength: new Set(part.cascade.measured?.oneLength ?? []),
+              },
+              {
+                style: reader,
+                positionedBy: box.positionedBy,
+                depth: cascade.depth,
+                sizing,
+                clips,
+                paddings: ownPaddings,
+              },
+              scope.centringBlock
+            )
+          : undefined;
+      if (centred !== undefined) {
+        return [[part.cascade.style, { kind: "centred", place: centred }]];
+      }
+      return plan === undefined ? [] : [[part.cascade.style, plan]];
     })
   );
   // A part's style says whether it is absolute, or in the flow and positioned itself.
@@ -973,6 +1020,55 @@ function mapBoxBeforeClip(
     }
   }
   const drawn = shown.filter((part) => !unplaced.includes(part));
+  // A box plans where it lays out its one part in flow for a part inside it that centres itself on
+  // the box (`centringBlock`), and only where that part holds one, so every other box lays out as it
+  // would with no plan. The frame lays the part out by its own alignments and paddings, which the
+  // plan's refusals leave as the plan reads them.
+  const [lone] = flowing;
+  const held =
+    lone?.kind === "frame" && lone.pseudo !== true && holder.layers.length === 1 ? lone.parts().parts : [];
+  const centres = held.some(
+    (part) => part.kind === "frame" && part.pseudo !== true && setsCentringOffsets(part.cascade.style)
+  );
+  const centring =
+    lone?.kind !== "frame" ||
+    !centres ||
+    paddingTopRead === undefined ||
+    paddingRightRead === undefined ||
+    paddingBottomRead === undefined ||
+    paddingLeftRead === undefined
+      ? undefined
+      : centringBlock({
+          style: reader,
+          positionedBy: box.positionedBy,
+          depth: cascade.depth,
+          drawnAs: cascade.path.length === 0 ? "root" : "part",
+          flex: layout.flex,
+          frame: {
+            direction: layout.direction,
+            primaryAlign: layout.primaryAlign,
+            counterAlign: layout.counterAlign,
+            sizing,
+            stroke: paint.stroke,
+            paddingTop: paddingTopRead,
+            paddingRight: paddingRightRead,
+            paddingBottom: paddingBottomRead,
+            paddingLeft: paddingLeftRead,
+          },
+          borders,
+          inFlow: holder.layers.length,
+          placedIcons: placedIcons.length,
+          drawn: drawn.map((part) => ({
+            style: part.cascade.style,
+            positionedBy: part.kind === "frame" ? part.child.positionedBy : undefined,
+            framePart: part.kind === "frame" && part.pseudo !== true,
+          })),
+          centredAlone:
+            held.length === 1 &&
+            lone.cascade.elementChildren === 1 &&
+            lone.child.label?.shownIn(cell) !== true &&
+            lone.child.iconsFor(cell).length === 0,
+        });
   const drawnBefore = before.filter((part) => !unplaced.includes(part));
   const flowingStyles = flowing.map((each) => each.cascade.style);
   const besideIcon = ({ style, share }: DrawnIcon): BesideLayer => ({ kind: "icon", style, share });
@@ -1067,7 +1163,7 @@ function mapBoxBeforeClip(
         ? { ...room, awaitsLine: take.grower.cascade.style }
         : room,
       layout,
-      partScope,
+      centring !== undefined && part === lone ? { ...partScope, centringBlock: centring } : partScope,
       layout.blocks && adjoinsMargin(styles, index),
       reader,
       // A fixed part sits out of the flow, so its place among the parts is where it shows.
@@ -1329,17 +1425,9 @@ function mapBoxBeforeClip(
     // A row spaces its layers by `column-gap` (CSS Box Alignment 3 §8.1), as `gap-x-4` does.
     (layout.flex && layout.direction === "HORIZONTAL" ? number("column-gap", "itemSpacing") : undefined) ??
     ZERO;
-  // Only a row whose one layer in flow is a frame part keeps that frame centered for an absolute
-  // layer inside it, as Radio's root keeps its indicator (#1282).
-  const [onlyFrame, ...moreFlowing] = flowing;
-  const lone = others.length === 0 && moreFlowing.length === 0 && onlyFrame?.kind === "frame";
   const counterAlign =
     placed?.counterAlign ??
     centresBesideSpan(layout, sizing.horizontal, flowing, (part) => mapped[drawn.indexOf(part)]?.layer) ??
-    keepsCenteredForBlock(layout, {
-      holdsAbsolutes: holdsAbsolutes(reader, box.positionedBy),
-      centersForBlockAbove: lone && mapped[drawn.indexOf(onlyFrame)]?.centersForBlockAbove === true,
-    }) ??
     (textBlock ? blockLineAlign(layout, sizing, limits) : layout.counterAlign);
   // The parts before the label sit first, sectioned where separators cancel the box's padding, and
   // the parts after the label last.
@@ -1480,12 +1568,9 @@ function mapBoxBeforeClip(
   const stacked: BoxSpec = firstOnTop ? { ...painted, firstOnTop: true } : painted;
   // The fill moves onto a layer inside the border once the layers are in paint order, beneath them.
   const corners = corner === undefined && setsCorner(reader) ? "unread" : "read";
-  // The block lies above the box where the box holds no absolute descendant itself.
-  const centersForBlockAbove = placement.centersAbsoluteInParent && !holdsAbsolutes(reader, box.positionedBy);
   return {
     box: stacked,
     borders,
-    centersForBlockAbove,
     clip:
       paddingBox === undefined
         ? (unclipped) => unclipped
@@ -1522,7 +1607,8 @@ const POSITIONED_IN_FLOW: ReadonlySet<string> = new Set(["relative", "sticky"]);
  * hugs its label. A row that fills its parent, where every in-flow layer has a fixed width and none is a direct icon
  * layer, packs them at its start too, as Data table filter's bar sets its Trigger at the start of its 768px row. A row that hugs its
  * layers or holds one that fills it draws alike at either alignment, and so may a fixed row of fixed
- * layers, as a Radio's 16px indicator fills its 16px circle, so those keep their own.
+ * layers, as a Radio's 16px indicator overflows the 14px content box of its 16px circle, so those
+ * keep their own.
  *
  * @param layout - The row's layout.
  * @param sizing - The row's sizing.
@@ -1799,12 +1885,7 @@ function mapPart(
     };
     return instance === layer ? mapped : { ...mapped, wrapped: instance };
   }
-  const {
-    box: frame,
-    clip,
-    borders,
-    centersForBlockAbove,
-  } = mapBoxBeforeClip(part.child, part.cascade, scope, room, part.parts);
+  const { box: frame, clip, borders } = mapBoxBeforeClip(part.child, part.cascade, scope, room, part.parts);
   const floored =
     minimum === undefined ? frame : { ...frame, limits: { ...frame.limits, minWidth: minimum } };
   const own =
@@ -1851,7 +1932,7 @@ function mapPart(
   // The browser measures a part that scales at its scaled size, which its dot draws; any other part's
   // border box is its own frame, inside the frame of its margins where it has one.
   const border = scaled?.dot ?? (framed ? inMargins : layer);
-  const mappedPart: MappedPart = {
+  return {
     layer,
     stacked: layer,
     style: part.cascade.style,
@@ -1864,7 +1945,6 @@ function mapPart(
     border,
     part: { key: part.key, at: part.cascade.drawnAt },
   };
-  return centersForBlockAbove ? { ...mappedPart, centersForBlockAbove: true } : mappedPart;
 }
 
 /**
@@ -2449,12 +2529,6 @@ type MappedPart = {
   readonly border: FrameLayerSpec | InstanceLayerSpec;
   /** The part's key and where its element sits, which the cell's record of drawn parts notes. */
   readonly part: { readonly key: string; readonly at: DrawnAt | undefined };
-  /**
-   * True for a frame part whose auto layout centers its one layer, an absolute part, in place of a
-   * containing block above the part, as `keepsCenteredForBlock` in `box-flow.ts` reads it. Absent
-   * elsewhere.
-   */
-  readonly centersForBlockAbove?: true;
 };
 
 /**

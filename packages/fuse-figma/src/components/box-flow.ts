@@ -292,7 +292,7 @@ export function readFlow(
           ? "SPACE_BETWEEN"
           : (readAlign(reader, "justify-content", "primary", alignments, reader.feed("primaryAlign")) ??
             unset);
-  const laidOut: Layout = {
+  const layout: Layout = {
     flex,
     blocks: false,
     direction,
@@ -307,7 +307,6 @@ export function readFlow(
             ? primaryAlign
             : "unset",
   };
-  const layout: Layout = atStart ? { ...laidOut, startsLine: true } : laidOut;
   // A flex item sits in no line box, so `vertical-align` does not apply to it (CSS Flexbox 1 §3), as
   // an avatar's `align-middle` in an Avatar group.
   for (const { style } of flex ? flow.parts : []) {
@@ -830,28 +829,6 @@ function startsAcross(reader: LayerStyle, { parts, others, icons }: FlowLayers):
  */
 export function flowsThroughShorthand(reader: LayerStyle): boolean {
   return FLOW_LONGHANDS.some((longhand) => (reader.winnerOf(longhand) ?? longhand) !== longhand);
-}
-
-/**
- * Keep centered a flex row that puts its one layer at its line's start where that layer centers an
- * absolute layer on the row, its containing block, as Radio's indicator holds its dot centered on the
- * root. `readPosition` in `placement.ts` draws such a layer centered in its parent's auto layout,
- * which is where CSS puts it only while the parent sits centered in the row. The row's start would
- * move the parent off that center wherever the parent is taller or shorter than the row, as Radio's
- * 16px indicator is in the 14px inside its border, so the row keeps the centered default until the
- * kit places the dot against its containing block (#1282).
- *
- * @param layout - The row's layout.
- * @param row - Whether the row holds its absolute descendants, as `holdsAbsolutes` in
- *   `absolute-placement.ts` reads it, and whether its one layer in flow, a frame part, centers an
- *   absolute layer in place of a containing block above it.
- * @returns `CENTER` for such a row, else undefined.
- */
-export function keepsCenteredForBlock(
-  layout: Layout,
-  row: { readonly holdsAbsolutes: boolean; readonly centersForBlockAbove: boolean }
-): "CENTER" | undefined {
-  return layout.startsLine === true && row.holdsAbsolutes && row.centersForBlockAbove ? "CENTER" : undefined;
 }
 
 /**
