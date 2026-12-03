@@ -13,6 +13,7 @@ import { DATA_ENDPOINTS } from "../../src/lib/data-endpoints.ts";
 import type { DocsComponent } from "../../src/lib/docs-model.ts";
 import type { StaticPage } from "../../src/lib/pages.ts";
 import { HOME_PAGE, staticPagesIn } from "../../src/lib/pages.ts";
+import { usageHref, usagePageFor } from "../../src/lib/usage-pages.ts";
 import { STUDIO_PAGES } from "../../src/studio/registration.ts";
 import { finishMarkdown } from "./markdown.ts";
 
@@ -54,10 +55,11 @@ export function renderLlmsTxt(
     ),
     ...section(
       "Components",
-      components.map(
-        (component) =>
-          `- [${component.title}](/components/${component.slug}): ${component.lede} Markdown: ${component.markdownUrl}`
-      )
+      components.map((component) => {
+        const row = `- [${component.title}](/components/${component.slug}): ${component.lede} Markdown: ${component.markdownUrl}`;
+        const usage = usagePageFor(component.slug);
+        return usage === undefined ? row : `${row} Usage: ${usageHref(component.slug)}`;
+      })
     ),
     ...section("Blocks", staticPagesIn("blocks").map(authoredRow)),
     ...section("Data", DATA_ENDPOINTS.map(pageRow)),

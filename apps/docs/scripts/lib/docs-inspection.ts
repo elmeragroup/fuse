@@ -21,7 +21,15 @@ import { mdxProviderComponents, mdxSourceProblems } from "./mdx-page-checks.ts";
 import { readComponentPage } from "./page-source.ts";
 import type { ComponentPageSource } from "./page-source.ts";
 import { docsRoot, repoRelative, fuseRoot } from "./paths.ts";
-import { missingNavRoutes, missingStudioRoutes, staticRouteFiles, studioRouteFile } from "./routes.ts";
+import {
+  missingNavRoutes,
+  missingStudioRoutes,
+  missingUsageRoutes,
+  staticRouteFiles,
+  studioRouteFile,
+  unlistedUsageRoutes,
+  usageRouteFile,
+} from "./routes.ts";
 import { readRscStatus } from "./rsc-status.ts";
 import { assertDocsFuseCssExports } from "./workspace-css.ts";
 
@@ -186,6 +194,14 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
   }
   for (const href of missingStudioRoutes()) {
     problems.add(`studio page ${href} has no route at ${repoRelative(studioRouteFile(href))}`);
+  }
+  for (const slug of missingUsageRoutes()) {
+    problems.add(
+      `usage page ${slug} needs a component page and a route at ${repoRelative(usageRouteFile(slug))}`
+    );
+  }
+  for (const slug of unlistedUsageRoutes()) {
+    problems.add(`${repoRelative(usageRouteFile(slug))} has no entry in apps/docs/src/lib/usage-pages.ts`);
   }
   const context = {
     fuseEntries: fuseEntrySpecifiers(),

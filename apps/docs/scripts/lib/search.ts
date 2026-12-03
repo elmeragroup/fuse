@@ -12,6 +12,8 @@
 import type { DocsComponent, SearchEntry, SearchGroup } from "../../src/lib/docs-model.ts";
 import type { StaticNavGroup, StaticPage } from "../../src/lib/pages.ts";
 import { HOME_PAGE, staticPagesIn } from "../../src/lib/pages.ts";
+import { USAGE_PAGES, usageHref } from "../../src/lib/usage-pages.ts";
+import type { UsagePage } from "../../src/lib/usage-pages.ts";
 import { STUDIO_PAGES } from "../../src/studio/registration.ts";
 import type { StudioPage } from "../../src/studio/registration.ts";
 
@@ -63,6 +65,21 @@ function componentEntry(component: DocsComponent): SearchEntry {
   };
 }
 
+/** A component's Usage tab, found by its component and by what it holds: design guidance. */
+function usageEntry(page: UsagePage, components: readonly DocsComponent[]): SearchEntry {
+  const component = components.find((candidate) => candidate.slug === page.slug);
+  if (component === undefined) {
+    throw new Error(`Usage page "${page.slug}" has no component page`);
+  }
+  return {
+    href: usageHref(page.slug),
+    title: `${component.title} usage`,
+    group: "Components",
+    description: page.description,
+    keywords: [usageHref(page.slug), page.slug, "usage", "guidelines", "design"],
+  };
+}
+
 /** A block page, also found by what it is: an example app to copy. */
 function blockEntry(page: StaticPage): SearchEntry {
   const entry = pageEntry(page, GROUP_LABELS.blocks);
@@ -77,7 +94,12 @@ export function buildSearchIndex(components: readonly DocsComponent[]): readonly
     ...staticPagesIn("handbook").map((page) => pageEntry(page, GROUP_LABELS.handbook)),
     ...staticPagesIn("patterns").map((page) => pageEntry(page, GROUP_LABELS.patterns)),
     ...STUDIO_PAGES.map(studioEntry),
-    ...components.map(componentEntry),
+    ...components.flatMap((component) => {
+      const usage = USAGE_PAGES.find((page) => page.slug === component.slug);
+      return usage === undefined
+        ? [componentEntry(component)]
+        : [componentEntry(component), usageEntry(usage, components)];
+    }),
     ...staticPagesIn("blocks").map(blockEntry),
   ];
 }

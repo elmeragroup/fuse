@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 
-import { NAV_GROUPS } from "../lib/nav";
+import { NAV_GROUPS, navItemMatches } from "../lib/nav";
 import { tv } from "../lib/tv";
 
 const sideNav = tv({
@@ -34,13 +34,16 @@ export function SideNav(): ReactElement {
             <div className={heading()}>{group.label}</div>
             <ul className={list()}>
               {group.items.map((item) => {
-                const active = pathname === item.href;
+                // A component's Usage tab highlights its entry too, but only the entry's own
+                // address is the current page; on the Usage tab the entry is the current item.
+                const active = navItemMatches(item, pathname);
+                const current = pathname === item.href ? "page" : "true";
                 return (
                   <li key={item.href}>
                     <Link
                       className={link()}
                       href={item.href}
-                      aria-current={active ? "page" : undefined}
+                      aria-current={active ? current : undefined}
                       data-active={active || undefined}>
                       {item.label}
                     </Link>

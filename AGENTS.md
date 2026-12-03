@@ -96,6 +96,10 @@ TSX files to `src/generated/mdx-type-checks/`, and the docs `type-check` uses th
 props on each MDX page.
 Generation owns every `.md` file under `apps/docs/public/` and deletes any that is not a page's
 twin, so keep hand-authored markdown out of that folder.
+A component listed in `USAGE_PAGES` (`apps/docs/src/lib/usage-pages.ts`) also has a Usage tab,
+`components/<slug>/usage/page.tsx`: guidance prose for designers, built from the blocks in
+`src/components/usage-page.tsx`, with every example a real Fuse component. Its component page
+stays the prose-free Code tab.
 Each example stages one instance of the page's component, with its own parts and plain HTML.
 Another Fuse component appears only when the subject cannot work without it. A clickable
 control that the subject does not style itself, such as an overlay trigger, is a Fuse `Button`.
