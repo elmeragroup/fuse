@@ -3,8 +3,7 @@ import { overlayTitleLineClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the classes AlertDialog adds to the Dialog parts it renders. It
- * is not exported from `@elmeragroup/fuse/alert-dialog`, and the workspace-only recipe catalog
- * re-exports it for the Figma component sync.
+ * is not exported from `@elmeragroup/fuse/alert-dialog`.
  *
  * - `header` turns Dialog's header into a row: the title, then the icon at the far end, 16px
  *   apart and aligned to the top.

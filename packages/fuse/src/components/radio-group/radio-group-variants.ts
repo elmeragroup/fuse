@@ -44,8 +44,7 @@ export const radioIconButtonVariants = tv({
 
 /**
  * Runtime-free recipe for `RadioGroupItem`'s circle, its indicator and the dot inside. It is not
- * exported from `@elmeragroup/fuse/radio-group`. The workspace-only recipe catalog re-exports
- * it for the Figma component sync.
+ * exported from `@elmeragroup/fuse/radio-group`.
  *
  * - `root` is the 16px circle. It carries the `peer` marker for a sibling's `peer-*` styles, the
  *   native outline reset and the hit area of `controlHitArea`, at least 24px square,
@@ -75,8 +74,7 @@ export const radioVariants = tv({
 
 /**
  * Runtime-free recipe for `Radio`, the labeled row. It is not exported from
- * `@elmeragroup/fuse/radio-group`. The workspace-only recipe catalog re-exports it for the Figma
- * component sync.
+ * `@elmeragroup/fuse/radio-group`.
  *
  * - `root` is the row's `Field.Item`.
  * - `label` is the `Field.Label` around the circle and the content, the whole row's click target.

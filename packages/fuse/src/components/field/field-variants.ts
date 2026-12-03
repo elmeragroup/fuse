@@ -1,13 +1,12 @@
 /**
  * Runtime-free Field recipes. The public entry does not export them, since there is no proven
- * recipe-borrowing use; the workspace-only recipe catalog re-exports them for the Figma component
- * sync. `fieldVariants` holds a slot per part but Legend, and `orientation` is the Root axis. The
- * Title and the Label share their heading classes: `title` puts its centering before them, and
- * `label` its composition arms. `description` and `error` are the other text parts. `set` stacks a
- * `Field.Set`'s parts, closer around a checkbox or radio group. `field.tsx` resolves the slots of
- * the parts without an axis once at module scope. `fieldLegendVariants` is Legend's own recipe,
- * whose `variant` sets its text size. The headings, the description and the error read the label
- * type pair, as a label-variant legend does.
+ * recipe-borrowing use. `fieldVariants` holds a slot per part but Legend, and `orientation` is the
+ * Root axis. The Title and the Label share their heading classes: `title` puts its centering before
+ * them, and `label` its composition arms. `description` and `error` are the other text parts. `set`
+ * stacks a `Field.Set`'s parts, closer around a checkbox or radio group. `field.tsx` resolves the
+ * slots of the parts without an axis once at module scope. `fieldLegendVariants` is Legend's own
+ * recipe, whose `variant` sets its text size. The headings, the description and the error read the
+ * label type pair, as a label-variant legend does.
  *
  * The headings, the description, the error and the legend each take `wrap-anywhere`, which is
  * `overflow-wrap: anywhere`. A line breaks inside a word only when that word does not fit on a line

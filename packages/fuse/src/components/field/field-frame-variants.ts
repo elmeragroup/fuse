@@ -4,7 +4,7 @@ import { tv } from "../../styles/tv";
  * Package-private FieldFrame layout. The frame has one layout, so the recipe has no axes.
  * TextField's public recipe composes these slots under its own names, and `field-frame.tsx`
  * resolves the same slots once. It lives apart from the frame, which imports icons, so TextField's
- * recipe and the workspace-only recipe catalog stay runtime-free.
+ * recipe stays runtime-free.
  */
 export const fieldFrameVariants = tv({
   slots: {

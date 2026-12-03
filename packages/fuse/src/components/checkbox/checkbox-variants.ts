@@ -7,7 +7,7 @@ import { selfFocusRingClass } from "../../styles/utils";
 
 /**
  * The runtime-free recipe for Checkbox's box and its indicator. `@elmeragroup/fuse/checkbox` does
- * not export it, and the workspace-only recipe catalog re-exports it for the Figma component sync.
+ * not export it.
  *
  * - `root` is the box. It carries the `peer` marker for a sibling's `peer-*` styles, the native
  *   outline reset and the hit area of `controlHitArea`, at least 24px square, drawn by its
