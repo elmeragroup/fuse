@@ -12,7 +12,7 @@ import { readCentredGrowth } from "./centred-row";
 import type { CentredGrowth } from "./centred-row";
 import { readContentShares } from "./content-shares";
 import { evaluateLength, evaluateNumber, normalizeCss } from "./css-values";
-import { keepsOwnSize, keepsOwnWidth } from "./flex-item-width";
+import { keepsOwnSize, keepsOwnWidth, readFlexFactors } from "./flex-item-width";
 import type { LayerStyle } from "./layer-style";
 
 /**
@@ -78,11 +78,11 @@ function noFlex(written: string): string {
  * Read the `flex` of the parts in a flex box's flow. A box that hugs its length along its direction,
  * with no limit there that can change that length, is as long as its layers, so it leaves no free
  * space (CSS Flexbox 1 §9.7), and the one part that grows keeps its own length, as `flex: 1` does
- * from its zero basis. CSS stretches a column of `auto` height to a taller line of the row that holds
- * it, which leaves the part room to grow, but the kit draws no such stretch yet (#1281). In a box of
- * definite length along its direction the one part that grows takes the room the others leave, which
- * Figma's fill takes, where it sets no length of its own along the direction, since its zero basis
- * ignores one. Any other `flex` stays unread, so it lands unmapped: a
+ * from its zero basis. A row that hugs its height can stretch such a column to its line, which
+ * leaves the part room to grow, so where the row names that part as the one the column `awaitsLine`
+ * with, the row reads the part's `flex` through {@link readLineGrowth} once its line settles. In a box
+ * of definite length along its direction the one part that grows takes the room the others leave,
+ * which Figma's fill takes. Any other `flex` stays unread, so it lands unmapped: a
  * minimum can leave room past the layers and a maximum can take room away, and two parts that grow
  * share the free space by their grow, except where the capture measured each at its own content
  * width, as `content-shares.ts` reads them.
@@ -90,8 +90,8 @@ function noFlex(written: string): string {
  * @param holder - The box.
  * @param parts - The style of each part in the box's flow.
  * @param measured - The capture's measurement that the box's content stays under its `max-height`,
- *   and that its growing parts each stay at their own content width, and which parts hold only a
- *   label.
+ *   and that its growing parts each stay at their own content width, which parts hold only a label,
+ *   and the part whose `flex` the row that holds the box reads once the row's line settles.
  * @returns The part that fills the box along its direction, or undefined for none.
  */
 function readGrowth(
@@ -112,7 +112,7 @@ function readGrowth(
       []
     );
   }
-  const growing = parts.filter((part) => part.has("flex") && !keepsOwnSize(part));
+  const growing = growingParts(parts);
   if (readContentShares(holder, growing, measured.itemsAtContent)) {
     return undefined;
   }
@@ -124,18 +124,14 @@ function readGrowth(
   if (!layout.flex || growing.length !== 1 || only === undefined) {
     return undefined;
   }
-  const one = (value: string) => (normalizeCss(value) === "1" ? value : undefined);
   if (along.kind !== "hug") {
     if (only.has(axis.length) && !replacesAutomaticMinimum(only, axis)) {
       return undefined;
     }
     const fills = only.read(
       "flex",
-      one,
-      () => ({
-        outcome: "literal",
-        detail: `the one layer that grows fills the room the ${axis.flow}'s other layers leave`,
-      }),
+      growsByOne,
+      () => ({ outcome: "literal", detail: fillsRoom(axis) }),
       only.feed("sizing")
     );
     return fills === undefined ? undefined : { kind: "fills", place: parts.indexOf(only), alone: false };
@@ -152,23 +148,135 @@ function readGrowth(
     capped ||
     (style.has(axis.min) && evaluateLength(style.resolved(axis.min) ?? "") !== 0) ||
     (horizontal && holder.limits.minWidth !== undefined);
-  if (!limited) {
+  // A row that stretches the column to its line reads the growing part's `flex` once the line settles.
+  if (!limited && !(axis === HEIGHT && measured.awaitsLine === only)) {
     only.read(
       "flex",
-      one,
+      growsByOne,
       () => ({
         outcome: "dropped",
         detail:
           style.has(axis.max) && underMaxHeight !== undefined
             ? `the ${axis.flow} hugs its layers under its max-height, ${underMaxHeight}, so the one layer that grows has no room to grow into`
-            : axis === HEIGHT
-              ? "the column hugs its layers, and the kit does not stretch it to the line of a row that holds it (#1281), so the one layer that grows has no room to grow into"
-              : "the row hugs its layers, so the one layer that grows has no room to grow into",
+            : noRoom(axis),
       }),
       []
     );
   }
   return undefined;
+}
+
+/** The parts in a flex box's flow whose `flex` grows or shrinks them from a basis of their own. */
+function growingParts(parts: readonly LayerStyle[]): readonly LayerStyle[] {
+  return parts.filter((part) => part.has("flex") && !keepsOwnSize(part));
+}
+
+/** A `flex` of 1, the only factor whose part a fill draws, or undefined for any other. */
+function growsByOne(value: string): string | undefined {
+  return normalizeCss(value) === "1" ? value : undefined;
+}
+
+/** Why the one layer that grows fills its box along the axis. */
+function fillsRoom(axis: AxisProperties): string {
+  return `the one layer that grows fills the room the ${axis.flow}'s other layers leave`;
+}
+
+/** Why the one layer that grows keeps its own length in a box that hugs it along the axis. */
+function noRoom(axis: AxisProperties): string {
+  return `the ${axis.flow} hugs its layers, so the one layer that grows has no room to grow into`;
+}
+
+/**
+ * How the parts in a flex column's flow grow down it once the row that holds the column stretches it
+ * to a line taller than the column's own height, which leaves free space below its layers (CSS
+ * Flexbox 1 §9.7). Each part's factors and basis are the winning ones, as `readFlexFactors` in
+ * `flex-item-width.ts` reads the `flex` shorthand and its longhands together, so `flex-1 grow-0`
+ * reads as unknown.
+ *
+ * - `none`: no part grows, and each keeps its own height: its factors are the initial ones, a grow of
+ *   0 and an `auto` basis, so its height is its basis, and it sets no `auto` margin down the column,
+ *   which takes the free space.
+ * - `one`: one part grows, by a `flex` of `1`, from a zero basis, as Timeline's connector does, so it
+ *   takes all the free space, which a fill down draws. It sets no margin, and no height or limit on
+ *   it as the physical longhand or through a logical one that wins it, which would keep it from the
+ *   column's end, and the column packs its layers at its top by a `justify-content` longhand, so
+ *   nothing spreads the free space instead. The others keep their heights as for `none`.
+ * - `unknown`: anything else, as two parts that share the free space or factors the build cannot read.
+ *
+ * @param column - The column's style.
+ * @param parts - The style of each part in the column's flow.
+ * @returns How the parts grow.
+ */
+export function growthDown(column: LayerStyle, parts: readonly LayerStyle[]): DownGrowth {
+  const unknown: DownGrowth = { kind: "unknown" };
+  if (
+    (column.winnerOf("justify-content") ?? "justify-content") !== "justify-content" ||
+    !PACKED_AT_TOP.has(normalizeCss(column.resolved("justify-content") ?? "normal"))
+  ) {
+    return unknown;
+  }
+  const read = parts.map((part) => ({ part, factors: readFlexFactors(part) }));
+  const growing = read.filter(({ factors }) => factors !== undefined && factors.grow > 0);
+  const keepsHeight = ({ part, factors }: (typeof read)[number]) =>
+    factors?.grow === 0 &&
+    factors.basis === "auto" &&
+    ["margin-top", "margin-bottom"].every(
+      (margin) => normalizeCss(part.resolved(margin) ?? "0px") !== "auto"
+    );
+  const [grower] = growing;
+  const others = read.filter((each) => each !== grower);
+  if (!others.every(keepsHeight) || growing.length > 1) {
+    return unknown;
+  }
+  if (grower === undefined) {
+    return { kind: "none" };
+  }
+  const { part, factors } = grower;
+  return growsByOne(part.resolved("flex") ?? "") !== undefined &&
+    factors?.grow === 1 &&
+    evaluateLength(factors.basis) === 0 &&
+    !["height", HEIGHT.min, HEIGHT.max].some(
+      (property) => part.has(property) || part.winnerOf(property) !== undefined
+    ) &&
+    MARGINS.every((margin) => evaluateLength(part.resolved(margin) ?? "0px") === 0)
+    ? { kind: "one", grower: part }
+    : unknown;
+}
+
+/** How the parts in a flex column's flow grow down it, as {@link growthDown} reads them. */
+export type DownGrowth =
+  | { readonly kind: "none" | "unknown" }
+  | {
+      readonly kind: "one";
+      /** The style of the one part that grows, which fills the free space. */
+      readonly grower: LayerStyle;
+    };
+
+/** The `justify-content` values that pack a flex column's layers at its top. */
+const PACKED_AT_TOP: ReadonlySet<string> = new Set(["normal", "flex-start", "start"]);
+
+/** A box's margins on its four sides. */
+const MARGINS = ["margin-top", "margin-right", "margin-bottom", "margin-left"] as const;
+
+/**
+ * Read the `flex` of the part that grows down a column the row that holds it stretches to its line,
+ * as {@link growthDown} picks it, once the row's line settles: it fills the room the column's other
+ * layers leave where the row stretches the column, and keeps its own height in a column that hugs its
+ * layers otherwise.
+ *
+ * @param grower - The growing part's style.
+ * @param grows - Whether the row stretches the column to its line.
+ */
+export function readLineGrowth(grower: LayerStyle, grows: "fills" | "hugs"): void {
+  grower.read(
+    "flex",
+    growsByOne,
+    () =>
+      grows === "fills"
+        ? { outcome: "literal", detail: fillsRoom(HEIGHT) }
+        : { outcome: "dropped", detail: noRoom(HEIGHT) },
+    grows === "fills" ? grower.feed("sizing") : []
+  );
 }
 
 /** Why a lone layer's `flex-grow` draws as a fill. */
@@ -234,6 +342,12 @@ type GrowthMeasure = {
   readonly underMaxHeight: string | undefined;
   readonly itemsAtContent: boolean;
   readonly labelOnly: readonly boolean[];
+  /**
+   * The part that grows down the box where the row that holds the box may stretch it to the row's
+   * line once the row's layers map, so the row reads that part's `flex` through
+   * {@link readLineGrowth}, or undefined elsewhere.
+   */
+  readonly awaitsLine: LayerStyle | undefined;
 };
 
 /**

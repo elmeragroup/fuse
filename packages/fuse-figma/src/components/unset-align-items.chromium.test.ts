@@ -8,145 +8,22 @@
  * Chromium draws as numbers that CSS Flexbox 1 §9.4 step 11 gives, and the test checks Chromium
  * draws them. The spec's fields must say the same in Figma's terms: a horizontal auto layout's
  * `counterAxisAlignItems` puts its layers at the top of its content box at MIN and in its middle at
- * CENTER. A row whose layers no one Figma alignment draws keeps the CENTER it drew before.
+ * CENTER. A row whose layers no one Figma alignment draws keeps the CENTER it drew before. How a
+ * part of auto height stretches to the line of a row that hugs its height is
+ * `line-stretch.chromium.test.ts`'s.
  */
-import type { Browser, Page } from "playwright";
-import { chromium } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { buildCaptured, chip, ICON, part, rest } from "../../test/capture-fixtures.ts";
-import type { FixtureElement } from "../../test/capture-fixtures.ts";
-import { compileUtilityRules } from "../../test/utility-rules.ts";
-import type { MeasuredFacts } from "../capture/capture-format.ts";
-import type { PartManifest } from "../capture/manifest.ts";
-import type { BoxSpec, ChildLayerSpec } from "./kit-spec.ts";
+import { ICON } from "../../test/capture-fixtures.ts";
+import { downOf, FREE, layerOf, rowLayout, THREE, three } from "../../test/laid-out-row.ts";
+import type { RowElement } from "../../test/laid-out-row.ts";
 
-let browser: Browser;
-let page: Page;
-
-beforeAll(async () => {
-  browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 400, height: 200 } });
-});
-
-afterAll(async () => {
-  await browser.close();
-});
-
-/** An element below the row: its slot, which is also its layer's key, its classes and its children. */
-type Element = {
-  readonly slot: string;
-  readonly classes: string;
-  readonly children?: readonly Element[];
-};
-
-/** An element's part in the set's manifest. */
-function partOf({ slot, children }: Element): PartManifest {
-  return part(
-    children === undefined ? { key: slot, slot } : { key: slot, slot, parts: children.map(partOf) }
-  );
-}
-
-/** An element in the fixture's capture. */
-function fixtureOf({ slot, classes, children }: Element): FixtureElement {
-  return children === undefined ? { slot, classes } : { slot, classes, children: children.map(fixtureOf) };
-}
-
-/** Every class an element and the elements below it name. */
-function classesOf({ classes, children = [] }: Element): readonly string[] {
-  return [...classes.split(" "), ...children.flatMap(classesOf)];
-}
-
-/**
- * Build the row, and lay it out in Chromium: the top of each layer the keys name below the row's top,
- * and its height, in Chromium, with the built root.
- */
-async function layOut(
-  row: string,
-  parts: readonly Element[],
-  measured: MeasuredFacts,
-  keys: readonly string[],
-  icon?: string
-) {
-  const { variant } = await buildCaptured(
-    chip({ parts: parts.map(partOf), iconsFor: () => (icon === undefined ? [] : [ICON]) }),
-    rest({
-      slot: "chip",
-      classes: row,
-      measured,
-      children: [...parts.map(fixtureOf), ...(icon === undefined ? [] : [{ tag: "svg", classes: icon }])],
-    })
-  );
-  if (variant === undefined) {
-    throw new Error("the build drew no variant");
-  }
-  const rules = await compileUtilityRules([
-    ...row.split(" "),
-    ...parts.flatMap(classesOf),
-    ...(icon?.split(" ") ?? []),
-  ]);
-  const style = (classes: string) =>
-    classes
-      .split(" ")
-      .flatMap((className) => rules.get(className) ?? [])
-      .map(({ property, value }) => `${property}:${value}`)
-      .join(";");
-  const markup = ({ slot, classes, children = [] }: Element): string =>
-    `<div data-key="${slot}" style="${style(classes)}">${children.map(markup).join("")}</div>`;
-  const svg = icon === undefined ? "" : `<svg data-key="${ICON.key}" style="${style(icon)}"></svg>`;
-  await page.setContent(
-    `<body style="margin:0"><div id="row" style="${style(row)}">${parts.map(markup).join("")}${svg}</div></body>`
-  );
-  const laidOut = await page.evaluate((wanted) => {
-    const box = document.querySelector("#row");
-    if (box === null) {
-      throw new Error("the page holds no row");
-    }
-    const { top } = box.getBoundingClientRect();
-    return wanted.map((key) => {
-      const layer = box.querySelector(`[data-key="${key}"]`)?.getBoundingClientRect();
-      return layer === undefined ? undefined : ([layer.top - top, layer.height] as const);
-    });
-  }, keys);
-  return { browser: laidOut, root: variant.root };
-}
-
-/** The layer the key names, among a box's layers or inside a frame among them. */
-function layerOf(box: BoxSpec, key: string): ChildLayerSpec | undefined {
-  for (const child of box.children) {
-    const found = child.key === key ? child : child.kind === "frame" ? layerOf(child, key) : undefined;
-    if (found !== undefined) {
-      return found;
-    }
-  }
-  return undefined;
-}
-
-/** How the layer the key names sizes down. */
-function downOf(root: BoxSpec, key: string): string | undefined {
-  const layer = layerOf(root, key);
-  return layer?.kind === "frame" ? layer.sizing.vertical.kind : undefined;
-}
-
-/** Three parts of the given classes, `a`, `b` and `c`. */
-function three(a: string, b: string, c: string): readonly Element[] {
-  return [
-    { slot: "a", classes: a },
-    { slot: "b", classes: b },
-    { slot: "c", classes: c },
-  ];
-}
-
-/** The keys of {@link three}'s parts. */
-const THREE = ["a", "b", "c"] as const;
+const layOut = rowLayout();
 
 /** One part, `a`, of the given classes. */
-function one(a: string): readonly Element[] {
+function one(a: string): readonly RowElement[] {
   return [{ slot: "a", classes: a }];
 }
-
-/** The facts of a row whose capture measured room along it for an auto margin. */
-const FREE: MeasuredFacts = { freeAlongMain: true };
 
 describe("a flex row that sets no align-items", () => {
   // The row in #1093: it hugs its height, so its line is as tall as its tallest part, 80px, and
@@ -182,24 +59,6 @@ describe("a flex row that sets no align-items", () => {
     ]);
     expect(row.root.counterAlign).toBe("MIN");
     expect(THREE.map((key) => downOf(row.root, key))).toEqual(["fixed", "fill", "fixed"]);
-  });
-
-  // In a row that hugs its height, Chromium stretches the empty part of auto height to the 80px line.
-  // The kit keeps the part at its own height (#1281), so only the line's start is Chromium's.
-  it("keeps a part of auto height hugging at the top of a row that hugs its height", async () => {
-    const row = await layOut(
-      "flex w-[200px] gap-[8px]",
-      three("w-[20px]", "w-[20px] h-[80px]", "size-[20px]"),
-      {},
-      THREE
-    );
-    expect(row.browser).toEqual([
-      [0, 80],
-      [0, 80],
-      [0, 20],
-    ]);
-    expect(row.root.counterAlign).toBe("MIN");
-    expect(downOf(row.root, "a")).toBe("hug");
   });
 
   // Radio's shape: a 16px circle with a 1px solid border holds a 16px box, taller than the 14px

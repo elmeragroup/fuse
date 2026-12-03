@@ -89,6 +89,12 @@ export type BoxCascade = {
    */
   spaceChildren(children: number | undefined, spacing?: ChildSpacing): NumberSpec | undefined;
   /**
+   * Whether a rule of this box's classes styles any of its children, as `space-y-2` puts an end
+   * margin on every child but the last. The children's styles leave those declarations out, and
+   * {@link spaceChildren} gives them their rows.
+   */
+  readonly spacesChildren: boolean;
+  /**
    * The instance part built in place whose layers hold this box, undefined for a box of the set's own.
    *
    * @returns The in-place build.
@@ -160,7 +166,8 @@ export type BoxCascade = {
    */
   textRuns(label: string): readonly TextRun[] | undefined;
   /**
-   * Cascade an icon this box shows, over what this box passes down.
+   * Cascade an icon this box shows, over what this box passes down. Each read of the same icon
+   * returns the same cascade.
    *
    * @param slot - The icon.
    * @returns The icon's computed style, and where the element that carries its `data-slot` sits.

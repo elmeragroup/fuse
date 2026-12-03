@@ -8,7 +8,9 @@
  * A box also takes the instance parts below whose containing block is its element, which the capture
  * measured that many steps up (`blockSteps`, `capture/block-frame.ts`), out of the frame parts between
  * and into its own parts, each after the frame that held it (`block-frame.ts`). It prepares a frame's
- * parts early only where the capture measured such a part below that frame.
+ * parts early where the capture measured such a part below that frame, and a row that hugs its height
+ * prepares the parts below a frame part it may stretch to its line, at every depth, before the part
+ * maps, to tell whether it stretches the part (`lineTake` in `box-mapping.ts`).
  */
 import { bordersNothing } from "./absolute-placement";
 import type { BoxCascade, PartElement } from "./box-cascade";

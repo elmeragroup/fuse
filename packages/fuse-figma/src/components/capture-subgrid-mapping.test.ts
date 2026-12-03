@@ -33,12 +33,21 @@
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vitest";
 
-import { buildCaptured, chip, FILL, HUG, literal, notesOf, part } from "../../test/capture-fixtures";
+import {
+  buildCaptured,
+  chip,
+  FILL,
+  HUG,
+  kitAround,
+  literal,
+  notesOf,
+  part,
+} from "../../test/capture-fixtures";
 import type { FixtureElement } from "../../test/capture-fixtures";
 import type { LabelManifest, SetManifest } from "../capture/manifest";
 import { makeVariableIndex } from "./css-values";
 import { checkKitSpec } from "./kit-check";
-import type { BoxSpec, ChildLayerSpec, ComponentSetSpec, KitSpec, NumberSpec } from "./kit-spec";
+import type { BoxSpec, ChildLayerSpec, NumberSpec } from "./kit-spec";
 
 /** The list's own classes: two columns, the first at most half the list and 20rem. */
 const LIST = "grid grid-cols-[min(50%,20rem)_auto]";
@@ -620,75 +629,6 @@ function ringedItem(before: readonly "overlay"[]) {
       },
     ]
   );
-}
-
-/** A text style the docs of {@link kitAround} link. */
-const DOCS_STYLE = {
-  key: "text-style/caption",
-  name: "Caption",
-  description: "The docs' captions.",
-  fontFamily: { kind: "literal", value: "Roboto" },
-  fontWeight: { kind: "literal", style: "Medium" },
-  fontSize: literal(12),
-  lineHeight: literal(16),
-  letterSpacing: { unit: "PERCENT", value: 0 },
-  textCase: "ORIGINAL",
-  textDecoration: "NONE",
-  textWrapStyle: "AUTO",
-} as const;
-
-/** A kit that holds one built set, on a page with the docs every page that holds a set needs. */
-function kitAround(built: Omit<ComponentSetSpec, "page">): KitSpec {
-  const page = "page";
-  const set: ComponentSetSpec = { ...built, page };
-  const text = (key: string, characters: string) =>
-    ({ kind: "text", key: `docs/${key}`, name: key, page, text: characters, style: DOCS_STYLE.key }) as const;
-  const black = { kind: "literal", color: { r: 0, g: 0, b: 0, a: 1 } } as const;
-  return {
-    pages: [{ key: page, name: "Page" }],
-    fonts: [],
-    glyphFont: { family: "Inter", glyphs: [] },
-    icons: { key: "icons", page, name: "Icons", size: 16, color: black, icons: [] },
-    componentSets: [set],
-    previews: [],
-    textStyles: [DOCS_STYLE],
-    docs: [
-      {
-        page,
-        title: text("title", "Title"),
-        description: text("description", "Description"),
-        docsLink: {
-          ...text("docs-link", "View documentation"),
-          kind: "link",
-          url: "https://example.com",
-          color: black,
-          underline: { offset: 2, thickness: 1, color: black },
-        },
-        rule: { kind: "rule", key: "docs/rule", name: "Rule", page, color: black },
-        labels: [
-          {
-            kind: "labels",
-            key: "docs/labels",
-            name: "Labels",
-            page,
-            componentSet: set.key,
-            nameStyle: DOCS_STYLE.key,
-            axisStyle: DOCS_STYLE.key,
-          },
-        ],
-        themesHeader: text("themes", "Themes"),
-        examplesHeader: text("examples", "Examples"),
-        example: {
-          kind: "example",
-          key: "docs/example",
-          name: "Example",
-          page,
-          componentSet: set.key,
-          variant: set.variants[0]?.key ?? "",
-        },
-      },
-    ],
-  };
 }
 
 // CSS 2.1 Appendix E paints the blocks' backgrounds, then a flex item as an inline block, so its

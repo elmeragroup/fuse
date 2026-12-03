@@ -41,7 +41,9 @@ import type { ModeView, VariableIndex } from "../src/components/css-values.ts";
 import type {
   BooleanPropertySpec,
   BoxSpec,
+  ComponentSetSpec,
   FrameLayerSpec,
+  KitSpec,
   TextLayerSpec,
   VariantSpec,
 } from "../src/components/kit-spec.ts";
@@ -537,4 +539,73 @@ export function notesOf(coverage: readonly CoverageRow[], className: string) {
     .filter((row) => row.className === className)
     .map((row) => [row.property, row.outcome, row.detail])
     .toSorted(([left = ""], [right = ""]) => (left < right ? -1 : left > right ? 1 : 0));
+}
+
+/** A text style the docs of {@link kitAround} link. */
+const DOCS_STYLE = {
+  key: "text-style/caption",
+  name: "Caption",
+  description: "The docs' captions.",
+  fontFamily: { kind: "literal", value: "Roboto" },
+  fontWeight: { kind: "literal", style: "Medium" },
+  fontSize: literal(12),
+  lineHeight: literal(16),
+  letterSpacing: { unit: "PERCENT", value: 0 },
+  textCase: "ORIGINAL",
+  textDecoration: "NONE",
+  textWrapStyle: "AUTO",
+} as const;
+
+/** A kit that holds one built set, on a page with the docs every page that holds a set needs. */
+export function kitAround(built: Omit<ComponentSetSpec, "page">): KitSpec {
+  const page = "page";
+  const set: ComponentSetSpec = { ...built, page };
+  const text = (key: string, characters: string) =>
+    ({ kind: "text", key: `docs/${key}`, name: key, page, text: characters, style: DOCS_STYLE.key }) as const;
+  const black = { kind: "literal", color: { r: 0, g: 0, b: 0, a: 1 } } as const;
+  return {
+    pages: [{ key: page, name: "Page" }],
+    fonts: [],
+    glyphFont: { family: "Inter", glyphs: [] },
+    icons: { key: "icons", page, name: "Icons", size: 16, color: black, icons: [] },
+    componentSets: [set],
+    previews: [],
+    textStyles: [DOCS_STYLE],
+    docs: [
+      {
+        page,
+        title: text("title", "Title"),
+        description: text("description", "Description"),
+        docsLink: {
+          ...text("docs-link", "View documentation"),
+          kind: "link",
+          url: "https://example.com",
+          color: black,
+          underline: { offset: 2, thickness: 1, color: black },
+        },
+        rule: { kind: "rule", key: "docs/rule", name: "Rule", page, color: black },
+        labels: [
+          {
+            kind: "labels",
+            key: "docs/labels",
+            name: "Labels",
+            page,
+            componentSet: set.key,
+            nameStyle: DOCS_STYLE.key,
+            axisStyle: DOCS_STYLE.key,
+          },
+        ],
+        themesHeader: text("themes", "Themes"),
+        examplesHeader: text("examples", "Examples"),
+        example: {
+          kind: "example",
+          key: "docs/example",
+          name: "Example",
+          page,
+          componentSet: set.key,
+          variant: set.variants[0]?.key ?? "",
+        },
+      },
+    ],
+  };
 }

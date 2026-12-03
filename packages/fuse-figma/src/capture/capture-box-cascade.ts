@@ -209,6 +209,10 @@ export class CaptureBoxCascade implements BoxCascade {
         : measuredBox(own.element, read.declarations, above !== undefined && read.drawn.has(above));
   }
 
+  get spacesChildren(): boolean {
+    return spacingByChild(this.#read, this.#placed.at(-1)?.element).some((held) => held.size > 0);
+  }
+
   spaceChildren(children: number | undefined, spacing?: ChildSpacing): NumberSpec | undefined {
     const own = this.#placed.at(-1);
     const byChild = spacingByChild(this.#read, own?.element);
@@ -569,6 +573,16 @@ export class CaptureBoxCascade implements BoxCascade {
   }
 
   icon(slot: IconSlot): IconCascade {
+    const known = this.#iconCascades.get(slot.key);
+    if (known !== undefined) {
+      return known;
+    }
+    const cascaded = this.#cascadeIcon(slot);
+    this.#iconCascades.set(slot.key, cascaded);
+    return cascaded;
+  }
+
+  #cascadeIcon(slot: IconSlot): IconCascade {
     this.#icons ??= iconPaths(this.#placed.at(-1)?.element);
     // An icon is an `<svg>` the box holds itself, or one inside a wrapper, as a pending Button's
     // spinner sits in a span, and it marks its side with `data-icon` where the slot names one.
@@ -662,4 +676,10 @@ export class CaptureBoxCascade implements BoxCascade {
 
   /** The box's icons not read yet, each as the elements from below the box down to its `<svg>`. */
   #icons: CapturedElement[][] | undefined;
+
+  /**
+   * The cascade of each icon read so far, by its key. Reading an icon claims its `<svg>`, so a second
+   * read of the same icon returns the first's cascade.
+   */
+  readonly #iconCascades = new Map<string, IconCascade>();
 }

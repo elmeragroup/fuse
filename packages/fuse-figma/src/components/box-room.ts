@@ -96,6 +96,12 @@ export type Room = {
    * elsewhere.
    */
   readonly subgridCell?: SubgridCell;
+  /**
+   * The part that grows down the box where the flex row that holds the box may stretch it to the
+   * row's line once the row's layers map, as `lineTake` in `box-mapping.ts` picks it, so the row reads
+   * that part's `flex` once its line settles. Absent elsewhere.
+   */
+  readonly awaitsLine?: LayerStyle;
 };
 
 /** The sizing of an axis that hugs what the box holds. */
@@ -224,10 +230,11 @@ const SELF_STRETCH =
  * stretch`, as Toolbar's separator stretches across the bar, or, in a row of a fixed height, by an
  * `align-self` and an `align-items` that neither the item nor the row sets, whose `auto` and `normal`
  * stretch it (CSS Box Alignment 3 §6.1), as List detail's root stretches its list and its pane down.
- * A row that hugs its height keeps its items' own heights: there Figma's fill sizes against the row's
- * other layers, and the kit check refuses a layer that fills a hugging parent beside none that sets
- * its height, as Radio row's label would. Where the item's
- * length across is unset or `auto` and no margin across is `auto`, it is as long as the flex line
+ * In a row that hugs its height, this room keeps each item's own height, since Figma's fill sizes
+ * against the row's other layers, and the kit check refuses a layer that fills a hugging parent
+ * beside none that sets its height, as Radio row's label would. `lineTake` in `box-mapping.ts`
+ * decides which items the row fills to its line once its layers map. Where the item's length across is unset or `auto`
+ * and no margin across is `auto`, it is as long as the flex line
  * less its margins (CSS Flexbox 1 §9.4 step 11), which a layer that fills the axis draws, its margin
  * box carrying the margins. That holds where the box's one line is its content length across: a
  * single-line flex box's line is (§9.4 step 15), and so is the one line of a wrapping row that
