@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import standaloneCss from "../../dist/styles.css?raw";
 import "../../dist/themes.css";
 import { carouselSlides } from "../../test/carousel-fixtures";
-import { ResizableAssignmentTable } from "../../test/data-table-fixtures";
+import { ResizableAssignmentTable, WeightedPairTable } from "../../test/data-table-fixtures";
 import { centerY } from "../../test/first-line";
 import { withLocale } from "../../test/locale-matrix";
 import { bySlot, setupSidebarBrowser } from "../../test/sidebar-browser-fixtures";
@@ -162,7 +162,8 @@ function expectHeightsAtLeast(targets: readonly Element[], size: number, label: 
  * Unit under test: the WCAG 2.5.8 24px target floor that the control sizes set, on the smallest
  * targets Fuse draws: an icon-only inline Button, a NumberField's steppers inside the field box,
  * a Combobox chip's remove button and the resize handles of a DataTable's first column and the
- * column beside it, both at their narrowest, a date field's segments with their narrowest text, as
+ * column beside it, both at their narrowest, a weighted DataTable column at its narrowest beside a
+ * column with a 24px `maxSize`, a date field's segments with their narrowest text, as
  * flex items of the box and wrapped in a span, and a Carousel's indicators, its dots and indicators
  * with their own small content, and a Sidebar's group action and the menu actions of its default,
  * `sm` and `lg` rows, at both densities and at the 16px root and a 14px host root. The Sidebar
@@ -208,9 +209,15 @@ describe("the 24px target floor", () => {
             </Combobox.Chips>
           </Combobox.Root>
           <ResizableAssignmentTable />
+          <div style={{ width: 44 }}>
+            <WeightedPairTable bMaxSize={24} />
+          </div>
         </div>
       )
     );
+    // Beside B's 24px the 44px box would leave A 20px, so A sits at the handle's 32px floor and the
+    // table scrolls.
+    const pairHandle = roleNamed("separator", "Resize A column");
     const targets = [
       roleNamed("button", "Edit"),
       roleNamed("button", "Increase Amount"),
@@ -229,6 +236,7 @@ describe("the 24px target floor", () => {
       for (const density of DENSITIES) {
         stampDensity(density);
         expectTargets(targets, `${density} ${String(root)}px`);
+        expectTargets([pairHandle], `${density} ${String(root)}px pair`);
       }
     });
   });

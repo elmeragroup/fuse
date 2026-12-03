@@ -561,10 +561,14 @@ export function PlainWeightedTicketTable(): ReactElement {
   );
 }
 
-/** A two-column pair table's column bounds and starting widths. */
+/** A two-column pair table's column bounds. */
 type PairColumns = {
   /** A's `minSize`. */
   readonly aMinSize?: number;
+  /** A's `maxSize`. */
+  readonly aMaxSize?: number;
+  /** B's `minSize`. */
+  readonly bMinSize?: number;
   /** B's `maxSize`. */
   readonly bMaxSize?: number;
 };
@@ -594,15 +598,20 @@ const pairColumnTemplate = plainTicketColumns.columns([
 ]);
 
 /**
- * The pair's columns with A's `minSize` and B's `maxSize`. Each keeps the template's header
- * renderer, so new bounds reach the handles a table has mounted instead of mounting new ones.
+ * The pair's columns with their bounds. Each keeps the template's header renderer, so a new bound
+ * reaches the handles a table has mounted instead of mounting new ones.
  */
-function pairColumnsOf({ aMinSize, bMaxSize }: PairColumns) {
+function pairColumnsOf({ aMinSize, aMaxSize, bMinSize, bMaxSize }: PairColumns) {
   return pairColumnTemplate.map((column) => {
-    if (column.id === "a") {
-      return aMinSize === undefined ? column : { ...column, minSize: aMinSize };
+    const [minSize, maxSize] = column.id === "a" ? [aMinSize, aMaxSize] : [bMinSize, bMaxSize];
+    let bounded = column;
+    if (minSize !== undefined) {
+      bounded = { ...bounded, minSize };
     }
-    return bMaxSize === undefined ? column : { ...column, maxSize: bMaxSize };
+    if (maxSize !== undefined) {
+      bounded = { ...bounded, maxSize };
+    }
+    return bounded;
   });
 }
 
@@ -645,6 +654,8 @@ function useSizingRecorder(
  */
 export function WeightedPairTable({
   aMinSize,
+  aMaxSize,
+  bMinSize,
   bMaxSize,
   onSizing,
   initialSizing,
@@ -653,7 +664,10 @@ export function WeightedPairTable({
   /** Called once with the table's `setColumnSizing`, so a test can save widths as the app. */
   readonly onSetSizing?: (setSizing: (update: (old: ColumnSizingState) => ColumnSizingState) => void) => void;
 }): ReactElement {
-  const columns = useMemo(() => pairColumnsOf({ aMinSize, bMaxSize }), [aMinSize, bMaxSize]);
+  const columns = useMemo(
+    () => pairColumnsOf({ aMinSize, aMaxSize, bMinSize, bMaxSize }),
+    [aMinSize, aMaxSize, bMinSize, bMaxSize]
+  );
   const table = useTable(
     {
       features: plainResizeFeatures,
@@ -841,13 +855,8 @@ export function CountingPairTable({
  * @param props - The columns' bounds, the recorder and the starting widths.
  * @returns The table.
  */
-export function PixelPairTable({
-  aMinSize,
-  bMaxSize,
-  onSizing,
-  initialSizing,
-}: PairTableProps): ReactElement {
-  const [columns] = useState(() => pairColumnsOf({ aMinSize, bMaxSize }));
+export function PixelPairTable({ bMaxSize, onSizing, initialSizing }: PairTableProps): ReactElement {
+  const [columns] = useState(() => pairColumnsOf({ bMaxSize }));
   const table = useTable({
     features: plainResizeFeatures,
     columns,
