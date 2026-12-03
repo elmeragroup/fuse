@@ -292,34 +292,34 @@ export function carry(
   if (from === to) return previous;
   const country = resolveSelectedCountry(to.countries, previous.country.code);
   const kept = reformat(previous, country, from, to, catalogReplaced(from, to, previous.country));
-  return carryValue(from, to, previous, kept, value);
+  // A controlled value the parent kept: its number reads again by its international form, which
+  // keeps the number's identity, unless the field was submitting `value` and that would change it.
+  return value === undefined || previous.values.outputValue !== value
+    ? kept
+    : carryHeld(from, to, previous, kept, value);
 }
 
 /**
- * `previous` carried into a new configuration as {@link carry} carries it with `value`, from
- * `kept`, the carry without a controlled value. A caller that keeps `kept` carries again into the
- * same configuration without reading `previous` again.
+ * `previous` carried into a new configuration beside `value`, a controlled value that holds its
+ * number: `kept` when the catalog stays or `kept` still submits `value`, else `value` read again.
+ * A value without its own international prefix, such as a `raw` or `national` one, carries no
+ * country, so it reads again as itself in the country that remains.
  *
  * @param from - The configuration `previous` was read in.
  * @param to - The new configuration.
  * @param previous - The number carried.
- * @param kept - `carry(from, to, previous, undefined)`.
- * @param value - The controlled value, if any.
+ * @param kept - `previous` carried into `to` without a controlled value.
+ * @param value - The controlled value, which holds the number `previous` holds.
  * @returns The number read in `to`.
  */
-export function carryValue(
+export function carryHeld(
   from: Configuration,
   to: Configuration,
   previous: Snapshot,
   kept: Snapshot,
-  value: string | undefined
+  value: string
 ): Snapshot {
-  if (value === undefined || from === to || !catalogReplaced(from, to, previous.country)) return kept;
-  // A controlled value the parent kept: its number reads again by its international form, which
-  // keeps the number's identity, unless the field was submitting `value` and that would change
-  // it. A `raw` value carries no country, so it then reads again as itself in the country that
-  // remains.
-  return kept.values.outputValue === value || previous.values.outputValue !== value
+  return from === to || !catalogReplaced(from, to, previous.country) || kept.values.outputValue === value
     ? kept
     : receiveValue(value, resolveSelectedCountry(to.countries, previous.country.code), to);
 }
@@ -375,7 +375,7 @@ export function keptDraft(
 /**
  * Whether `kept`, `previous` carried into `to` without a controlled value, keeps a national draft's
  * digits as entered under a replaced catalog, by the rule {@link retypedDraft} follows. A
- * controlled value the field held then decides whether the draft stays; see {@link carryValue}.
+ * controlled value the field held then decides whether the draft stays; see {@link carryHeld}.
  *
  * @param from - The configuration `previous` was read in.
  * @param to - The new configuration.
