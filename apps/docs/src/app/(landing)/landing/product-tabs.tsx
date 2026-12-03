@@ -18,7 +18,7 @@ import { NumberField } from "@elmeragroup/fuse/number-field";
 import { Pagination } from "@elmeragroup/fuse/pagination";
 import { Select } from "@elmeragroup/fuse/select";
 import { Table } from "@elmeragroup/fuse/table";
-import { TimelineList } from "@elmeragroup/fuse/timeline-list";
+import { Timeline } from "@elmeragroup/fuse/timeline";
 import { Toast } from "@elmeragroup/fuse/toast";
 
 import { tv } from "../../../lib/tv";
@@ -213,7 +213,7 @@ export function InvoicesTab(): ReactElement {
       <Labelled
         parts={[
           { name: "DescriptionList", slug: "description-list" },
-          { name: "TimelineList", slug: "timeline-list" },
+          { name: "Timeline", slug: "timeline" },
           { name: "Button", slug: "button" },
         ]}>
         <Card.Root>
@@ -238,24 +238,24 @@ export function InvoicesTab(): ReactElement {
                 </DescriptionList.Item>
               </DescriptionList.Content>
             </DescriptionList.Root>
-            <TimelineList.Root indicatorSize="md">
-              <TimelineList.Item status="complete">
-                <TimelineList.Indicator />
-                <TimelineList.Content>
-                  <TimelineList.Title>Invoice issued</TimelineList.Title>
-                  <TimelineList.Time date={invoice.issued.date}>{invoice.issued.label}</TimelineList.Time>
-                </TimelineList.Content>
-              </TimelineList.Item>
-              <TimelineList.Item status={invoice.status === "paid" ? "complete" : "upcoming"}>
-                <TimelineList.Indicator />
-                <TimelineList.Content>
-                  <TimelineList.Title>
+            <Timeline.Root indicatorSize="md">
+              <Timeline.Item status="complete">
+                <Timeline.Indicator />
+                <Timeline.Content>
+                  <Timeline.Title>Invoice issued</Timeline.Title>
+                  <Timeline.Time date={invoice.issued.date}>{invoice.issued.label}</Timeline.Time>
+                </Timeline.Content>
+              </Timeline.Item>
+              <Timeline.Item status={invoice.status === "paid" ? "complete" : "upcoming"}>
+                <Timeline.Indicator />
+                <Timeline.Content>
+                  <Timeline.Title>
                     {invoice.status === "paid" ? "Paid by AvtaleGiro" : "Payment scheduled"}
-                  </TimelineList.Title>
-                  <TimelineList.Description>{`On ${invoice.due}.`}</TimelineList.Description>
-                </TimelineList.Content>
-              </TimelineList.Item>
-            </TimelineList.Root>
+                  </Timeline.Title>
+                  <Timeline.Description>{`On ${invoice.due}.`}</Timeline.Description>
+                </Timeline.Content>
+              </Timeline.Item>
+            </Timeline.Root>
             <Button
               variant="outline"
               onClick={() => {

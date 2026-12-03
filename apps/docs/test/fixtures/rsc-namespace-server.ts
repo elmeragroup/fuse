@@ -1,7 +1,7 @@
 /**
  * Server module. Renders every public namespace part of the compound components whose
  * implementation is `"use client"`, plus Alert, SelectField, AutocompleteField, ComboboxField,
- * DateField, DatePickerField, DateRangePickerField, AspectRatio and TimelineList.
+ * DateField, DatePickerField, DateRangePickerField, AspectRatio and Timeline.
  *
  * The part lists are the public namespace shape. They are not read from the
  * implementation: a missing or renamed part fails here even if the source still parses.
@@ -61,7 +61,7 @@ import { SelectionItem } from "@elmeragroup/fuse/selection-item";
 import { Sheet } from "@elmeragroup/fuse/sheet";
 import { Sidebar } from "@elmeragroup/fuse/sidebar";
 import { Tabs } from "@elmeragroup/fuse/tabs";
-import { TimelineList } from "@elmeragroup/fuse/timeline-list";
+import { Timeline } from "@elmeragroup/fuse/timeline";
 import { Toast } from "@elmeragroup/fuse/toast";
 import { ToggleGroup } from "@elmeragroup/fuse/toggle-group";
 import { Toolbar } from "@elmeragroup/fuse/toolbar";
@@ -618,55 +618,68 @@ function attachmentTree(): ReactElement {
 const TIMELINE_STATUS_LABEL = "Delivered on time";
 
 /**
- * TimelineList's parts are directive-free markup, so the server runs them. `Time` needs a `date`,
+ * Timeline's parts are directive-free markup, so the server runs them. `Time` needs a `date`,
  * so the parts render in a list of their own rather than bare. An explicit `statusLabel` renders
  * on the server as a native `span`; a dictionary status crosses as a client element.
  */
-function timelineListTree(): ReactElement {
-  checkNamespace("TimelineList", TimelineList, [], {
-    server: ["Root", "Item", "Opposite", "Indicator", "Mark", "Content", "Title", "Time", "Description"],
+function timelineTree(): ReactElement {
+  checkNamespace("Timeline", Timeline, [], {
+    server: [
+      "Root",
+      "Item",
+      "Opposite",
+      "Indicator",
+      "Mark",
+      "Content",
+      "Badges",
+      "Badge",
+      "Title",
+      "Time",
+      "Description",
+    ],
   });
   return createElement(
     "section",
-    { "data-fixture": "timeline-list" },
+    { "data-fixture": "timeline" },
     createElement(
-      TimelineList.Root,
+      Timeline.Root,
       { layout: "horizontal", indicatorSize: "md" },
       createElement(
-        TimelineList.Item,
+        Timeline.Item,
         { status: "complete", statusLabel: TIMELINE_STATUS_LABEL },
-        createElement(TimelineList.Indicator),
-        createElement(TimelineList.Content, null, createElement(TimelineList.Title, null, "Delivered"))
+        createElement(Timeline.Indicator),
+        createElement(
+          Timeline.Content,
+          null,
+          createElement(Timeline.Badges, null, createElement(Timeline.Badge, { variant: "info" }, "Spot")),
+          createElement(Timeline.Title, null, "Delivered")
+        )
       ),
       createElement(
-        TimelineList.Item,
+        Timeline.Item,
         { status: "current" },
         createElement(
-          TimelineList.Indicator,
+          Timeline.Indicator,
           null,
-          createElement(TimelineList.Mark, null, createElement("svg", { viewBox: "0 0 16 16" }))
+          createElement(Timeline.Mark, null, createElement("svg", { viewBox: "0 0 16 16" }))
         ),
         createElement(
-          TimelineList.Content,
+          Timeline.Content,
           null,
-          createElement(TimelineList.Title, null, "Invoiced"),
-          createElement(TimelineList.Time, { date: "2026-04-01" }, "1 April 2026")
+          createElement(Timeline.Title, null, "Invoiced"),
+          createElement(Timeline.Time, { date: "2026-04-01" }, "1 April 2026")
         )
       ),
       createElement(
-        TimelineList.Item,
+        Timeline.Item,
         { status: "upcoming" },
         createElement(
-          TimelineList.Opposite,
+          Timeline.Opposite,
           null,
-          createElement(TimelineList.Time, { date: "2026-04-15" }, "15 April 2026")
+          createElement(Timeline.Time, { date: "2026-04-15" }, "15 April 2026")
         ),
-        createElement(TimelineList.Indicator),
-        createElement(
-          TimelineList.Content,
-          null,
-          createElement(TimelineList.Description, null, "Payment due.")
-        )
+        createElement(Timeline.Indicator),
+        createElement(Timeline.Content, null, createElement(Timeline.Description, null, "Payment due."))
       )
     )
   );
@@ -890,7 +903,7 @@ function Fixture(): ReactElement {
     selectFieldTree(),
     labeledComboboxTrees(),
     attachmentTree(),
-    timelineListTree(),
+    timelineTree(),
     carouselTree(),
     calendarTree(),
     rangeCalendarTree(),
@@ -989,7 +1002,8 @@ if (!attachmentFrame) {
 }
 
 // The Items ran on the server: the root's `ol`, the `li` that `current` marks, the explicit status
-// text as a native `span`, and the dictionary text as a client element that carries the status.
+// text as a native `span`, the Badge as Badge's native `span`, and the dictionary text as a client
+// element that carries the status.
 const isClientElement = (type: FlightJson | undefined): boolean =>
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a Flight type is parsed JSON, so the JSON type is the only tag it has
   typeof type === "string" && type.startsWith("$L");
@@ -999,12 +1013,16 @@ const timelineChecks = {
   label: elements.some(
     ({ type, props }) => type === "span" && props.children === `${TIMELINE_STATUS_LABEL} `
   ),
+  badge: elements.some(
+    ({ type, props }) =>
+      type === "span" && props["data-slot"] === "timeline-badge" && props.children === "Spot"
+  ),
   dictionary: elements.some(
     ({ type, props }) => isClientElement(type) && props.status === "upcoming" && !("statusLabel" in props)
   ),
 };
 if (Object.values(timelineChecks).includes(false)) {
-  throw new Error(`TimelineList did not render on the server as expected: ${JSON.stringify(timelineChecks)}`);
+  throw new Error(`Timeline did not render on the server as expected: ${JSON.stringify(timelineChecks)}`);
 }
 
 // Each offer is the server component's own `<p>`, and the Root is a client reference.

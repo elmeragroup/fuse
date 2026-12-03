@@ -717,11 +717,14 @@ function evaluate(expression: string, basis?: number): Quantity | undefined {
         return { value: number, unit: "" };
     }
   }
-  const call = /^(calc|min|max)\(/.exec(trimmed);
+  const call = /^(calc|min|max|round)\(/.exec(trimmed);
   if (call !== null && matchingParen(trimmed, call[0].length - 1) === trimmed.length - 1) {
     const inner = trimmed.slice(call[0].length, -1);
     if (call[1] === "calc") {
       return evaluateSum(inner, basis);
+    }
+    if (call[1] === "round") {
+      return evaluateRound(inner, basis);
     }
     const args = splitTopLevel(inner, ",").map((arg) => evaluateSum(arg, basis));
     if (args.some((arg) => arg === undefined) || args.length === 0) {
@@ -739,6 +742,64 @@ function evaluate(expression: string, basis?: number): Quantity | undefined {
     return evaluateSum(trimmed.slice(1, -1), basis);
   }
   return undefined;
+}
+
+/** The rounding strategies `round()` takes before its value (CSS Values 4 §10.7.1). */
+const ROUNDING_STRATEGIES: ReadonlySet<string> = new Set(["nearest", "up", "down", "to-zero"]);
+
+/**
+ * Round `value` to a multiple of `step` by a `round()` strategy. A negative step rounds by its
+ * absolute value (CSS Values 4 §10.3), and `nearest` breaks a tie toward positive infinity, as
+ * `Math.round` does (§10.7.1).
+ */
+function roundTo(strategy: string, value: number, step: number): number {
+  const size = Math.abs(step);
+  const multiple = value / size;
+  switch (strategy) {
+    case "up":
+      return Math.ceil(multiple) * size;
+    case "down":
+      return Math.floor(multiple) * size;
+    case "to-zero":
+      return Math.trunc(multiple) * size;
+    default:
+      return Math.round(multiple) * size;
+  }
+}
+
+/**
+ * Split a `round()`'s arguments into its strategy, `nearest` when it names none, its value and its
+ * step, or undefined for any other form. The step is required here: CSS lets a number omit it, and
+ * no length does.
+ */
+function roundArguments(inner: string): { strategy: string; value: string; step: string } | undefined {
+  const args = splitTopLevel(inner, ",").map((arg) => arg.trim());
+  const [first, ...rest] = args;
+  const named = first !== undefined && ROUNDING_STRATEGIES.has(first);
+  const [value, step, ...extra] = named ? rest : args;
+  if (value === undefined || step === undefined || extra.length > 0) {
+    return undefined;
+  }
+  return { strategy: named ? first : "nearest", value, step };
+}
+
+/** Evaluate a `round()` over two quantities of one type with a step other than 0. */
+function evaluateRound(inner: string, basis?: number): Quantity | undefined {
+  const parts = roundArguments(inner);
+  if (parts === undefined) {
+    return undefined;
+  }
+  const value = evaluateSum(parts.value, basis);
+  const step = evaluateSum(parts.step, basis);
+  if (
+    value === undefined ||
+    step === undefined ||
+    step.value === 0 ||
+    lengthPower(value) !== lengthPower(step)
+  ) {
+    return undefined;
+  }
+  return { value: roundTo(parts.strategy, value.value, step.value), unit: commonUnit([value, step]) };
 }
 
 /**
@@ -1060,11 +1121,21 @@ function affine(expression: string): Affine | undefined {
   if (variable !== undefined) {
     return { unit: "px", constant: 0, coefficients: new Map([[variable.name, 1]]) };
   }
-  const call = /^(calc|min|max)\(/.exec(trimmed);
+  const call = /^(calc|min|max|round)\(/.exec(trimmed);
   if (call !== null && matchingParen(trimmed, call[0].length - 1) === trimmed.length - 1) {
     const inner = trimmed.slice(call[0].length, -1);
     if (call[1] === "calc") {
       return affineSum(inner);
+    }
+    // Over constants `round()` computes what `evaluate` does. A rounded variable is no affine length.
+    if (call[1] === "round") {
+      const rounded = evaluateRound(inner);
+      // A percentage or a mixed sum rounds to no affine length, and neither does an infinite value.
+      if (rounded === undefined || !Number.isFinite(rounded.value)) {
+        return undefined;
+      }
+      const { unit, value } = rounded;
+      return unit === "px" || unit === "" ? { unit, constant: value, coefficients: new Map() } : undefined;
     }
     // Over no variable, `min()` and `max()` pick a constant. Over one they pick per value.
     const args = splitTopLevel(inner, ",").map(affineSum);

@@ -57,7 +57,7 @@ const isLayer = (node: BaseNode): node is SceneNode => node.type !== "PAGE" && n
 
 /**
  * Plan the kit's pages: load every kit page, create each page the spec lists and the file
- * lacks, delete the top-level nodes on any kit page that the spec no longer lists, and move each
+ * lacks, rename one that still carries a name the kit gave it before, delete the top-level nodes on any kit page that the spec no longer lists, and move each
  * top-level node that sits on another kit page to the page the spec puts it on.
  *
  * @param kit - The kit.
@@ -92,6 +92,13 @@ export const planPages = Effect.fnUntraced(function* (kit: KitSpec) {
             return made;
           })
         : existing(found);
+    // A page that still carries a name the kit gave it before takes the new one; a designer's own
+    // name stays.
+    if (found !== undefined && found.name !== spec.name && spec.formerNames?.includes(found.name) === true) {
+      change(run.plan, spec.name, `rename the page ${found.name} to ${spec.name}`, () => {
+        found.name = spec.name;
+      });
+    }
     const siblings: Siblings = {
       byKey: keyed,
       unkeyedByName: found === undefined ? new Map() : indexSiblings(found.children).unkeyedByName,

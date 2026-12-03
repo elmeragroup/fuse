@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  affineLength,
   canonicalCss,
   sameCssValue,
   evaluateLength,
@@ -83,8 +84,32 @@ describe("evaluateNumber", () => {
     expect(evaluateNumber("500")).toBe(500);
   });
 
+  it("rounds by each round() strategy, as Chromium computes Timeline's lane and lead", () => {
+    // CSS Values 4 §10.7.1: nearest breaks a tie toward positive infinity.
+    expect(evaluateNumber("round(27px, 2px)")).toBe(28);
+    expect(evaluateNumber("round(nearest, 12.375px, 1px)")).toBe(12);
+    expect(evaluateNumber("round(up, max(12.375px, 8.5px), 1px)")).toBe(13);
+    expect(evaluateNumber("round(down, 12.75px, 1px)")).toBe(12);
+    expect(evaluateNumber("round(to-zero, calc(0px - 2.5px), 1px)")).toBe(-2);
+    expect(affineLength("round(up, calc(24.75px / 2), 1px)")?.constant).toBe(13);
+    // §10.3: a negative step rounds by its absolute value, so `up` still rounds toward +infinity.
+    expect(evaluateNumber("round(up, 5px, -2px)")).toBe(6);
+    expect(affineLength("round(up, 5px, -2px)")?.constant).toBe(6);
+    // A step of 0, a missing step or a step of another type computes no value.
+    expect(["round(5px, 0px)", "round(5px)", "round(5px, 2)"].map(evaluateNumber)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // `max()` over a length and a number has no type, so the round over it computes none either.
+    expect(affineLength("round(max(10px, 11), 2px)")).toBeUndefined();
+    // A rounded percentage holds no length without its basis.
+    expect(affineLength("round(50%, 2%)")).toBeUndefined();
+  });
+
   it("refuses anything that still references a variable", () => {
     expect(evaluateNumber("calc(2px - var(--x))")).toBeUndefined();
+    expect(affineLength("round(var(--x), 2px)")).toBeUndefined();
     expect(evaluateNumber("auto")).toBeUndefined();
   });
 });

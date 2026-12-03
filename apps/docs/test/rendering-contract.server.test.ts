@@ -168,4 +168,17 @@ describe("rendering contract", () => {
       new URL(`/?theme=${SHARED.slug}`, docsBaseUrl()).href
     );
   });
+
+  // The Timeline page and its markdown twin lived under the component's old name, which public
+  // links still name.
+  it.each([
+    ["/components/timeline-list", "/components/timeline"],
+    ["/components/timeline-list.md", "/components/timeline.md"],
+  ])("moves %s to %s for good", async (old, renamed) => {
+    const { response } = await get(old);
+    expect(response.status).toBe(308);
+    expect(new URL(response.headers.get("location") ?? "", docsBaseUrl()).href).toBe(
+      new URL(renamed, docsBaseUrl()).href
+    );
+  });
 });

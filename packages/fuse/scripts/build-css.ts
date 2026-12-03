@@ -13,7 +13,7 @@ import { runCommand } from "./run-command";
 const FUSE_CSS_PRIVATE_SHEETS = [
   "frame-variants.css",
   "skeleton-reveal.css",
-  "timeline-list-variants.css",
+  "timeline-variants.css",
 ] as const;
 
 type ToolingOnlyCssFile = (typeof TOOLING_ONLY_CSS_ENTRIES)[number]["distFile"];

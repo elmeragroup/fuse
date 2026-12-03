@@ -82,7 +82,11 @@ const SPARKLINE_BAND_CLIPPED: FloorFallback = {
 };
 const SUBGRID_MISSING = "@supports not (grid-template-columns:subgrid)";
 const ROW_SUBGRID_MISSING = "@supports not (grid-template-rows:subgrid)";
-const TIMELINE_HORIZONTAL_ITEM = ':where([data-timeline-list-part="root"][data-layout="horizontal"])>';
+/** The guard around Timeline's rounded lane and lead. */
+const TIMELINE_ROUND_SUPPORTED = "@supports (width:round(1px,1px))";
+const TIMELINE_UNROUNDED =
+  "Below Chrome 125 and Firefox 118 the unrounded value before it applies, as it did before rounding: at a 16px root every lane, gap, lead and inner dot is already a whole pixel, and at another root size a mark may draw off the pixel grid by a fraction of a pixel.";
+const TIMELINE_HORIZONTAL_ITEM = ':where([data-timeline-part="root"][data-layout="horizontal"])>';
 const TAILWIND_SUPPORTS_TEST =
   "A @supports test in Tailwind's own output: an engine without a feature it tests reads that test false, which is the answer the condition selects on.";
 
@@ -220,19 +224,19 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   },
   {
     sheet: "styles.css",
-    where: `${TIMELINE_HORIZONTAL_ITEM}.timeline-list-horizontal\\:grid-rows-subgrid`,
+    where: `${TIMELINE_HORIZONTAL_ITEM}.timeline-horizontal\\:grid-rows-subgrid`,
     property: "grid-template-rows",
     value: "subgrid",
     features: ["css.properties.grid-template-rows.subgrid"],
     fallback: {
       kind: "rule",
       within: [ROW_SUBGRID_MISSING],
-      where: `${TIMELINE_HORIZONTAL_ITEM}.timeline-list-horizontal\\:supports-\\[not\\(grid-template-rows\\:subgrid\\)\\]\\:grid-rows-\\[\\[rail\\]_auto_\\[opposite\\]_auto_\\[content\\]_1fr\\]`,
+      where: `${TIMELINE_HORIZONTAL_ITEM}.timeline-horizontal\\:supports-\\[not\\(grid-template-rows\\:subgrid\\)\\]\\:grid-rows-\\[\\[rail\\]_auto_\\[opposite\\]_auto_\\[content\\]_1fr\\]`,
       property: "grid-template-rows",
       value: "[rail]auto[opposite]auto[content]1fr",
     },
     reason:
-      "Below Chrome 117 each horizontal TimelineList.Item lays out its own rows, the rail first, then the opposite content, then the body, so every rail sits in the first row and the track stays straight. A date above the rail moves under it, and a body or date that wraps no longer moves the neighboring Items' rows.",
+      "Below Chrome 117 each horizontal Timeline.Item lays out its own rows, the rail first, then the opposite content, then the body, so every rail sits in the first row and the track stays straight. A date above the rail moves under it, and a body or date that wraps no longer moves the neighboring Items' rows.",
   },
   {
     sheet: "styles.css",
@@ -240,7 +244,81 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     features: ["css.properties.grid-template-rows.subgrid"],
     fallback: { kind: "none" },
     reason:
-      "A @supports test: below Chrome 117 it reads true, and its block gives each horizontal TimelineList.Item its own rows, the rail first.",
+      "A @supports test: below Chrome 117 it reads true, and its block gives each horizontal Timeline.Item its own rows, the rail first.",
+  },
+  {
+    sheet: "styles.css",
+    where: TIMELINE_ROUND_SUPPORTED,
+    features: ["css.types.round"],
+    fallback: { kind: "none" },
+    reason:
+      "A @supports test: below Chrome 125 and Firefox 118 it reads false, and Timeline keeps its unrounded lane and lead.",
+  },
+  {
+    sheet: "styles.css",
+    within: [TIMELINE_ROUND_SUPPORTED],
+    where:
+      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-mark\\:round\\(var\\(--timeline-lane\\)\\,2px\\)\\]",
+    property: "--timeline-mark",
+    value: "round(var(--timeline-lane),2px)",
+    features: ["css.types.round"],
+    fallback: {
+      kind: "rule",
+      where: ".\\[--timeline-mark\\:var\\(--timeline-lane\\)\\]",
+      property: "--timeline-mark",
+      value: "var(--timeline-lane)",
+    },
+    reason: TIMELINE_UNROUNDED,
+  },
+  {
+    sheet: "styles.css",
+    within: [TIMELINE_ROUND_SUPPORTED],
+    where:
+      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-lead\\:round\\(up\\,max\\(calc\\(var\\(--timeline-line\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\,1px\\)\\]",
+    property: "--timeline-lead",
+    value:
+      "round(up,max(calc(var(--timeline-line)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap))),1px)",
+    features: ["css.types.round"],
+    fallback: {
+      kind: "rule",
+      where:
+        ".\\[--timeline-lead\\:max\\(calc\\(var\\(--timeline-line\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\]",
+      property: "--timeline-lead",
+      value: "max(calc(var(--timeline-line)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap)))",
+    },
+    reason: TIMELINE_UNROUNDED,
+  },
+  {
+    sheet: "styles.css",
+    within: [TIMELINE_ROUND_SUPPORTED],
+    where:
+      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-gap\\:round\\(--spacing\\(1\\)\\,1px\\)\\]",
+    property: "--timeline-gap",
+    value: "round(.25rem,1px)",
+    features: ["css.types.round"],
+    fallback: {
+      kind: "rule",
+      where: ".\\[--timeline-gap\\:--spacing\\(1\\)\\]",
+      property: "--timeline-gap",
+      value: ".25rem",
+    },
+    reason: TIMELINE_UNROUNDED,
+  },
+  {
+    sheet: "styles.css",
+    within: [TIMELINE_ROUND_SUPPORTED],
+    where:
+      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-core\\:round\\(down\\,calc\\(var\\(--timeline-mark\\)\\/2-var\\(--timeline-halo\\)\\)\\,2px\\)\\]",
+    property: "--timeline-core",
+    value: "round(down,calc(var(--timeline-mark)/2 - var(--timeline-halo)),2px)",
+    features: ["css.types.round"],
+    fallback: {
+      kind: "rule",
+      where: ".\\[--timeline-core\\:50\\%\\]",
+      property: "--timeline-core",
+      value: "50%",
+    },
+    reason: TIMELINE_UNROUNDED,
   },
   {
     sheet: "styles.css",

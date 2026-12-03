@@ -283,7 +283,8 @@ const PREVIEW_THEMES = [
 const ICONS_PAGE: PageSpec = { key: "page/icons", name: "Icons" };
 
 function pageSpec(page: KitPage): PageSpec {
-  return { key: `page/${page.slug}`, name: page.name };
+  const spec: PageSpec = { key: `page/${page.slug}`, name: page.name };
+  return page.formerNames === undefined ? spec : { ...spec, formerNames: page.formerNames };
 }
 
 /**

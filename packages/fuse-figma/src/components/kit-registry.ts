@@ -145,7 +145,7 @@ import { TABS_CONTENT_MANIFEST, TABS_LIST_MANIFEST, TABS_TRIGGER_MANIFEST } from
 import { TEXT_FIELD_MANIFEST } from "./text-field-kit";
 import { TEXTAREA_FIELD_MANIFEST } from "./textarea-field-kit";
 import { TEXTAREA_MANIFEST } from "./textarea-kit";
-import { TIMELINE_LIST_LINKS_MANIFEST, TIMELINE_LIST_MANIFEST } from "./timeline-list-kit";
+import { TIMELINE_LINKS_MANIFEST, TIMELINE_MANIFEST } from "./timeline-kit";
 import { TOAST_MANIFEST } from "./toast-kit";
 import { SEGMENTED_TOGGLE_GROUP_MANIFEST, TOGGLE_GROUP_MANIFEST } from "./toggle-group-kit";
 import { ICON_TOGGLE_MANIFEST, TOGGLE_MANIFEST } from "./toggle-kit";
@@ -170,6 +170,8 @@ export type KitPage = {
    * differs from the page's own, as Radio's docs page is `radio-group`.
    */
   readonly docs?: string;
+  /** The names the kit gave the page before, which Apply renames to `name`. */
+  readonly formerNames?: readonly string[];
 };
 
 /** The page Button, Icon button and Confirm button share. */
@@ -341,11 +343,16 @@ const SHEET_PAGE: KitPage = { slug: "sheet", name: "Sheet", example: "sheet-open
 /** The page Table's head, cell, row and caption share. */
 const TABLE_PAGE: KitPage = { slug: "table", name: "Table", example: "table-row" };
 
-/** The page Timeline list and its links list share. */
-const TIMELINE_LIST_PAGE: KitPage = {
+/**
+ * The page Timeline and its links list share. Its slug keeps the name the component had before its
+ * rename, since the slug makes the page's key, `page/timeline-list`, which a synced file matches.
+ */
+const TIMELINE_PAGE: KitPage = {
   slug: "timeline-list",
-  name: "Timeline list",
+  name: "Timeline",
   example: "timeline-list",
+  docs: "timeline",
+  formerNames: ["Timeline list"],
 };
 
 /** The page Code sits on alone. */
@@ -1020,14 +1027,14 @@ export const KIT: readonly KitEntry[] = [
   { page: TABS_PAGE, previewCells: possibleCells(TABS_LIST_MANIFEST), manifest: TABS_LIST_MANIFEST },
   { page: TABS_PAGE, previewCells: possibleCells(TABS_CONTENT_MANIFEST), manifest: TABS_CONTENT_MANIFEST },
   {
-    page: TIMELINE_LIST_PAGE,
-    previewCells: possibleCells(TIMELINE_LIST_MANIFEST),
-    manifest: TIMELINE_LIST_MANIFEST,
+    page: TIMELINE_PAGE,
+    previewCells: possibleCells(TIMELINE_MANIFEST),
+    manifest: TIMELINE_MANIFEST,
   },
   {
-    page: TIMELINE_LIST_PAGE,
-    previewCells: possibleCells(TIMELINE_LIST_LINKS_MANIFEST),
-    manifest: TIMELINE_LIST_LINKS_MANIFEST,
+    page: TIMELINE_PAGE,
+    previewCells: possibleCells(TIMELINE_LINKS_MANIFEST),
+    manifest: TIMELINE_LINKS_MANIFEST,
   },
   {
     page: SELECTION_ITEM_PAGE,

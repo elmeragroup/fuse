@@ -551,13 +551,13 @@ const SOURCES: readonly RendererSource[] = [
   },
   {
     set: "timeline-list",
-    entry: "dist/timeline-list.js",
-    load: async () => (await import("./timeline-list-cell.ts")).timelineList,
+    entry: "dist/timeline.js",
+    load: async () => (await import("./timeline-cell.ts")).timeline,
   },
   {
     set: "timeline-list-links",
-    entry: "dist/timeline-list.js",
-    load: async () => (await import("./timeline-list-cell.ts")).timelineListLinks,
+    entry: "dist/timeline.js",
+    load: async () => (await import("./timeline-cell.ts")).timelineLinks,
   },
   {
     set: "table-head",

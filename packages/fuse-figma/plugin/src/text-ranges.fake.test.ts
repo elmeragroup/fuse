@@ -9,7 +9,7 @@
  * An instance shows its main's text until something writes to it, so the kit's Code previews show
  * the main's runs, which no write of the instance stage covers with one fill.
  *
- * A range can also underline and link its characters, as an inline `<a>` in a Timeline list
+ * A range can also underline and link its characters, as an inline `<a>` in a Timeline
  * description does. Oracle: the live probe of 2026-11-21 on the private draft file
  * `pPbebn8deYsvOlH1xFxq9w`, which rules 66 and 68 in `fake/text.ts` record. `setRangeTextDecoration`
  * and its field writes gave a range its own line and fields, read back run by run through
@@ -274,16 +274,14 @@ describe("a label whose range draws an underline of its own", () => {
     expect((await reconcileKit(file.figma, tintedKit, false)).changes).toEqual([]);
   });
 
-  it("shows both links of the Timeline list links set on its variant and on every preview of it", async () => {
+  it("shows both links of the Timeline links set on its variant and on every preview of it", async () => {
     const file = await appliedFile();
     const page = await kitPage(file, "page/timeline-list");
     const nodes = (node: PageNode | SceneNode): readonly SceneNode[] =>
       "children" in node ? node.children.flatMap((child) => [child, ...nodes(child)]) : [];
-    const set = nodes(page).find(
-      (node) => node.type === "COMPONENT_SET" && node.name === "Timeline list links"
-    );
+    const set = nodes(page).find((node) => node.type === "COMPONENT_SET" && node.name === "Timeline links");
     if (set?.type !== "COMPONENT_SET") {
-      throw new Error("the Timeline list page holds no Timeline list links set");
+      throw new Error("the Timeline page holds no Timeline links set");
     }
     const variants = set.children.filter((node): node is ComponentNode => node.type === "COMPONENT");
     const previews: InstanceNode[] = [];

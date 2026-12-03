@@ -1672,21 +1672,22 @@
       "textarea-field-read-only.tsx"
     ]
   },
-  "timeline-list": {
-    "title": "Timeline List",
+  "timeline": {
+    "title": "Timeline",
     "demos": [
-      "timeline-list-demo.tsx",
-      "timeline-list-date-time.tsx",
-      "timeline-list-links.tsx",
-      "timeline-list-alternate.tsx",
-      "timeline-list-horizontal.tsx",
-      "timeline-list-opposite.tsx",
-      "timeline-list-horizontal-opposite.tsx",
-      "timeline-list-compact.tsx",
-      "timeline-list-medium-indicators.tsx",
-      "timeline-list-large-indicators.tsx",
-      "timeline-list-custom-indicator.tsx",
-      "timeline-list-status.tsx"
+      "timeline-demo.tsx",
+      "timeline-date-time.tsx",
+      "timeline-links.tsx",
+      "timeline-badges.tsx",
+      "timeline-alternate.tsx",
+      "timeline-horizontal.tsx",
+      "timeline-opposite.tsx",
+      "timeline-horizontal-opposite.tsx",
+      "timeline-compact.tsx",
+      "timeline-medium-indicators.tsx",
+      "timeline-large-indicators.tsx",
+      "timeline-custom-indicator.tsx",
+      "timeline-status.tsx"
     ]
   },
   "toast": {

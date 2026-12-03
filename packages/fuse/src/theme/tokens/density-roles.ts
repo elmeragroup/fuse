@@ -742,17 +742,22 @@ export const PART_DENSITY = {
 
   textarea: "control",
 
-  "timeline-list": "fixed",
-  "timeline-list-item": "fixed",
-  "timeline-list-opposite": "layout",
-  "timeline-list-connector": "fixed",
-  "timeline-list-indicator": "fixed",
-  "timeline-list-lane": "fixed",
-  "timeline-list-mark": "fixed",
-  "timeline-list-content": "layout",
-  "timeline-list-title": "fixed",
-  "timeline-list-time": "fixed",
-  "timeline-list-description": "fixed",
+  timeline: "fixed",
+  "timeline-item": "fixed",
+  "timeline-opposite": "layout",
+  "timeline-connector": "fixed",
+  "timeline-indicator": "fixed",
+  "timeline-lane": "fixed",
+  "timeline-mark": "fixed",
+  "timeline-content": "layout",
+  // The row is a fixed 4px gap and margin around line-tall boxes, each holding a badge that reads
+  // no density metric.
+  "timeline-badges": "fixed",
+  "timeline-badge-line": "fixed",
+  "timeline-badge": "fixed",
+  "timeline-title": "fixed",
+  "timeline-time": "fixed",
+  "timeline-description": "fixed",
 
   "toast-viewport": "layout",
   "toast-root": "surface",

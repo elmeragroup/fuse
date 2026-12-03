@@ -188,7 +188,7 @@ const EXPECTED_ENTRIES = {
   "text-field": { inRootBarrel: true, runtimeExports: ["TextField", "textFieldVariants"] },
   textarea: { inRootBarrel: true, runtimeExports: ["Textarea"] },
   "textarea-field": { inRootBarrel: true, runtimeExports: ["TextareaField"] },
-  "timeline-list": { inRootBarrel: true, runtimeExports: ["TimelineList"] },
+  timeline: { inRootBarrel: true, runtimeExports: ["Timeline"] },
   toast: { inRootBarrel: true, runtimeExports: ["Toast"] },
   toggle: { inRootBarrel: true, runtimeExports: ["Toggle", "toggleVariants"] },
   "toggle-group": { inRootBarrel: true, runtimeExports: ["ToggleGroup"] },
