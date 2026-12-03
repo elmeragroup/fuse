@@ -64,6 +64,7 @@ import type {
 } from "./kit-spec";
 import type { CoverageNote, LayerStyle } from "./layer-style";
 import type { WidthCap } from "./width-cap";
+import { readLonghand, winningLonghand } from "./winning-longhand";
 
 /** How an item sits in its cell on one axis: filling it, or at its start at its own length. */
 export type CellFit = "fill" | "start";
@@ -473,14 +474,18 @@ export function readGrid(
       item.read(property, (value) => value, literal(CELL_FIT), item.feed("sizing"));
     }
   }
-  const gap = (property: string): NumberSpec | undefined =>
-    grid.read(property, (value) => readNumber(value, variables), describeNumber, feed);
-  const both = gap("gap");
+  // Each axis takes its gap from the declaration that wins its longhand, `gap` or its own.
+  const gap = (longhand: string): NumberSpec | undefined => {
+    const winner = winningLonghand(grid, longhand);
+    return winner === undefined
+      ? undefined
+      : readLonghand(grid, winner, (value) => readNumber(value, variables), describeNumber, feed);
+  };
   return {
     columns: plan.columns,
     rows: plan.rows,
-    columnGap: gap("column-gap") ?? both ?? ZERO,
-    rowGap: gap("row-gap") ?? both ?? ZERO,
+    columnGap: gap("column-gap") ?? ZERO,
+    rowGap: gap("row-gap") ?? ZERO,
     cells: plan.cells.map(({ key, row, column }) => ({ key, row, column })),
   };
 }

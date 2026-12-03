@@ -142,6 +142,19 @@ describe("a table the capture measured tiling its parts", () => {
     }
   );
 
+  // Oracle: CSS Box Alignment 3 §8, under which a gap separates the items of a flex or grid container
+  // and nothing in a table row. Chromium sets a `table-row gap-x-[8px]` row's two 36px cells flush.
+  it("sets a row's cells flush and drops the row's gap", async () => {
+    const { variant, coverage } = await buildTable(
+      { tableTiles: true },
+      { classes: "table-row gap-x-[8px]", measured: { tableTiles: true } }
+    );
+    expect([
+      frameOf(variant?.root)?.itemSpacing,
+      notesOf(coverage, "gap-x-[8px]").map(([property, outcome]) => [property, outcome]),
+    ]).toEqual([literal(0), [["column-gap", "dropped"]]]);
+  });
+
   it("leaves each table box's display unmapped without the measurement", async () => {
     const { coverage } = await buildTable({});
     expect(

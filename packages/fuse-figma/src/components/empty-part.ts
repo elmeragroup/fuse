@@ -18,6 +18,7 @@ import type { Cell, PartDefinition } from "./component-spec";
 import { evaluateLength, evaluateNumber, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import type { LayerStyle } from "./layer-style";
+import { gapPixels, winningLonghand } from "./winning-longhand";
 
 /** Why an empty part draws in no layer. */
 export const EMPTY_PART =
@@ -95,12 +96,7 @@ function stacksWithoutGap(parent: LayerStyle): boolean {
     return true;
   }
   const direction = parent.resolved("flex-direction") ?? "row";
-  return (
-    display === "flex" &&
-    direction === "column" &&
-    isZero(parent.resolved("row-gap")) &&
-    isZero(parent.resolved("gap"))
-  );
+  return display === "flex" && direction === "column" && gapPixels(winningLonghand(parent, "row-gap")) === 0;
 }
 
 /** Whether a box's own declarations paint nothing: no background, border, shadow or outline. */

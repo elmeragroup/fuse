@@ -20,6 +20,7 @@ import { LINES_WHERE, linesAcross } from "./label-alignment";
 import type { Across, PlacedLabel, TextPlacement } from "./label-alignment";
 import { inertClamp, neverWraps, wraps } from "./label-wrap";
 import type { CoverageNote, LayerStyle } from "./layer-style";
+import { boxOverflow } from "./overflow-axes";
 import { hugsUncapped, widthCapInside } from "./width-cap";
 import type { WidthCap } from "./width-cap";
 
@@ -299,16 +300,43 @@ const COLLAPSED = "the characters hold no run of white space or line break to co
  */
 const PRESERVED = "a Figma text keeps every space and line break as written, as `preserve` does";
 
+/** The `white-space-collapse` values that keep a line break as written (CSS Text 4 §3.1). */
+const KEEPS_BREAKS: ReadonlySet<string> = new Set(["preserve", "preserve-breaks", "break-spaces"]);
+
 /**
- * Whether a box ends its one line in an ellipsis, as `truncate` makes it: it hides its overflow,
- * keeps its text on one line and sets `text-overflow: ellipsis` (CSS Overflow 3 §4.2).
+ * Whether a box ends its one line in an ellipsis, as `truncate` makes it: it keeps its text on one
+ * line, sets `text-overflow: ellipsis` (CSS Overflow 4 §4.2) and clips along either axis. Chromium
+ * draws the ellipsis wherever either axis computes to anything but `visible`, `overflow-y: clip` beside
+ * a `visible` `overflow-x` included, and draws no text past it. Headless Chromium gives an `auto` or
+ * `scroll` box no scrollbar, so each draws the line as `hidden` does, as
+ * `overflow-truncation.chromium.test.ts` checks. A box whose text {@link setsLineAfterBreak} ends
+ * only its first line in an ellipsis and still paints the lines after it.
+ *
+ * @param style - The box's style.
  */
 export function endsInEllipsis(style: LayerStyle): boolean {
   const value = (property: string): string => normalizeCss(style.resolved(property) ?? "");
+  const { clips } = boxOverflow(style);
   return (
-    value("overflow") === "hidden" &&
+    (clips["overflow-x"] || clips["overflow-y"]) &&
     value("text-wrap-mode") === "nowrap" &&
     value("text-overflow") === "ellipsis"
+  );
+}
+
+/**
+ * Whether a box sets a line after a line break in its text: its `white-space` keeps line breaks, as
+ * `pre` does (CSS Text 4 §3.1), and its characters hold one before their end. A break that ends the
+ * text starts no line, so Chromium sets `Label\n` on one line. The capture's `ellipsisFits` reads the
+ * same rule in the page.
+ *
+ * @param style - The box's style.
+ * @param characters - The characters the box's label shows.
+ */
+export function setsLineAfterBreak(style: LayerStyle, characters: string): boolean {
+  return (
+    KEEPS_BREAKS.has(normalizeCss(style.resolved("white-space-collapse") ?? "")) &&
+    /[\n\r]/u.test(characters.replace(/(?:\r\n|[\n\r])$/u, ""))
   );
 }
 
@@ -405,7 +433,7 @@ export function readLabelLayout(
   const { style, sizing } = holder;
   const value = (property: string): string => normalizeCss(style.resolved(property) ?? "");
   const wrapping = wraps(value("text-wrap-mode"));
-  const truncates = endsInEllipsis(style);
+  const truncates = endsInEllipsis(style) && !setsLineAfterBreak(style, characters.shown);
   // `text-overflow` applies to block containers (CSS Overflow 3 §4.2). A flex or grid box sets its
   // own text as an anonymous item, which it clips with no ellipsis.
   const item = textItem(holder);

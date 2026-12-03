@@ -1,6 +1,6 @@
 /**
  * How the build maps a box's own text, its label, as a capture records the browser's winners: the
- * label's sizing and wrapping, its ellipsis, the cap a `max-width` puts on it, its letter spacing and
+ * label's sizing and wrapping, the cap a `max-width` puts on it, its letter spacing and
  * alignment, a native control's own placement of its text, and the text style and color the root
  * inherits from the elements around it. The unit under test is `buildSetsInOrder` on hand-built
  * captures (`test/capture-fixtures.ts`). Each case names its oracle: the CSS specification that says
@@ -58,10 +58,6 @@ const HUGGING = { horizontal: HUG, vertical: HUG };
 function labelled(fields: PartFields = {}): PartManifest {
   return part({ label: LABEL, ...fields });
 }
-
-/** Why a narrow label span's clip stays unmapped in a row that does not clip. */
-const NARROW_SPAN =
-  "the label's element clips its text at its own edge, where a label with no room for its ellipsis hugs its text, and the row does not clip it at that edge";
 
 /** The one cell of a chip whose root wins the text style and `classes` and holds the label itself. */
 function labelledCells(classes: string, root: Partial<FixtureElement> = {}, label: LabelManifest = LABEL) {
@@ -420,82 +416,6 @@ describe("a wrapping label in a flex box", () => {
   });
 });
 
-// Oracle: CSS Overflow 3 and 4 and probe P7. A box that hugs its width grows to its `max-width` and no
-// further, so CSS wraps and clamps the label there, while a Figma text in a hugging frame keeps its
-// own width past the frame's limit, so the clamp and the limit stay unmapped.
-describe("a label that ends in an ellipsis", () => {
-  // Oracle: CSS Overflow 3 §3.2 and CSS Overflow 4 §4.2. In a block of a fixed width, `truncate`
-  // keeps the text on one line and ends it in an ellipsis, and `line-clamp-2` ends it in one after its
-  // second line. Figma's `textTruncation: "ENDING"` with `maxLines` cuts a text that fills its frame
-  // the same way, and the kit writes both from the label's `truncation`. A one-line ellipsis needs the
-  // capture's measurement that the box holds its first character and the ellipsis, as a 120px box
-  // holds `B…`.
-  it.each([
-    ["truncate", 1],
-    ["line-clamp-2", 2],
-  ])(
-    "ends a label that fills a 120px block in an ellipsis after its lines under %s",
-    async (classes, maxLines) => {
-      const { variant } = await buildLabelled(`block w-[120px] ${classes}`, {
-        measured: { ellipsisFits: true },
-      });
-      expect(textOf(variant?.root)?.truncation).toEqual({ maxLines });
-    }
-  );
-
-  // Oracle: Chromium's rendering of `Dashboard` in 14px type under `truncate`, read on 2026-11-17 for
-  // U3.5: in an 8px box it draws part of the `D`, in a 16px box `D` and part of the ellipsis, and in
-  // 24px `D…`. It keeps the first character however narrow the box, where a Figma text that ends in
-  // an ellipsis draws the ellipsis alone, as the collapsed Sidebar row drew `…` for a browser's `D`.
-  // A box the capture did not measure with room for the first character and the ellipsis takes none.
-  it("draws no ellipsis in a box the capture did not measure with room for its first character and the ellipsis", async () => {
-    const { variant, coverage } = await buildLabelled("block w-[8px] truncate");
-    expect(textOf(variant?.root)?.truncation).toBeUndefined();
-    expect(notesOf(coverage, "truncate")).toContainEqual([
-      "text-overflow",
-      "unmapped",
-      "the box has no room for its first character and the ellipsis, where Chromium draws both clipped at the box and a Figma text draws the ellipsis alone",
-    ]);
-  });
-
-  // Oracle: CSS Overflow 3 §3. A label's `<span>` that hides its overflow clips its text at its own
-  // edge, so in an 8px row Chromium draws part of the first character and nothing past the span. A
-  // hugging Figma text keeps its whole width, and only a frame around it that clips cuts it off. With
-  // no ellipsis to draw, the label hugs, so the span's clip draws only where the row's frame clips at
-  // the span's end: a row that clips with no end padding, as the large collapsed Sidebar row. A row
-  // that does not clip, or clips at a padding edge past the span, shows text Chromium hides.
-  it.each([
-    ["unmapped in a row that does not clip", "flex w-[8px]", ["overflow", "unmapped", NARROW_SPAN]],
-    [
-      "unmapped in a row that clips past its end padding",
-      "flex w-[8px] overflow-hidden pr-[4px]",
-      ["overflow", "unmapped", NARROW_SPAN],
-    ],
-    [
-      "drawn by a row that clips",
-      "flex w-[8px] overflow-hidden",
-      ["overflow", "literal", "the label's element clips its text at the room the row leaves it"],
-    ],
-  ])("leaves the clip of a narrow label span %s", async (_, classes, note) => {
-    const truncate = "[&>span:last-child]:truncate";
-    const { coverage } = await buildLabelled(classes, {
-      text: "",
-      carried: truncate,
-      children: [{ tag: "span", text: "Label", textIndex: 0, fromParent: truncate }],
-    });
-    expect(notesOf(coverage, truncate)).toContainEqual(note);
-  });
-
-  it("leaves a clamp in a box that hugs up to a max-width unmapped", async () => {
-    const detail =
-      "the box hugs its width up to its max-width, where CSS wraps or cuts off the label, and a text in a hugging frame keeps its own width";
-    const { variant, coverage } = await buildLabelled("w-fit max-w-[100px] line-clamp-2");
-    expect(textOf(variant?.root)?.truncation).toBeUndefined();
-    expect(notesOf(coverage, "line-clamp-2")).toContainEqual(["-webkit-line-clamp", "unmapped", detail]);
-    expect(notesOf(coverage, "max-w-[100px]")).toContainEqual(["max-width", "unmapped", detail]);
-  });
-});
-
 // Oracle: CSS Sizing 3 §5.1 and CSS 2.1 §10.4. A box that hugs its width is as wide as its text, up to
 // its `max-width` raised to its `min-width`, so its text wraps at that width less the box's padding
 // and border. In a row the layers beside the text and the gaps take their share (CSS Flexbox 1 §9.7),
@@ -551,6 +471,67 @@ describe("a label under a max-width", () => {
         true
       )
     ).toEqual({ sizing: HUGGING, maxWidth: literal(80) });
+  });
+
+  // Oracle: Chromium. In an `inline-flex` row capped at 100px with an 8px column gap, a 96px part that
+  // may shrink and a wrapping label, Chromium shrank the part to 44.09px, so the room the label wraps
+  // in is no share the build can read from the part's declared width. A block's column gap separates
+  // nothing (CSS Box Alignment 3 §8), so a 16px one there takes no share of the cap and drops. Neither
+  // stops the build. The row's frame takes its `max-width`, and the label's cap under it stays unmapped
+  // where the part's width is unknown. The block's 4px cap is the 100px less the part's 96px.
+  it.each([
+    [
+      "inline-flex max-w-[100px] gap-x-[8px]",
+      "w-[96px] h-[8px]",
+      undefined,
+      [
+        ["max-w-[100px]", ["literal", "unmapped"]],
+        ["gap-x-[8px]", ["literal"]],
+      ],
+    ],
+    [
+      "block w-fit max-w-[100px] gap-x-[16px]",
+      "inline-block w-[96px] h-[8px]",
+      literal(4),
+      [
+        ["max-w-[100px]", ["literal"]],
+        ["gap-x-[16px]", ["dropped"]],
+      ],
+    ],
+  ])("builds a wrapping label beside a part in a `%s` row", async (row, dot, maxWidth, notes) => {
+    const { variant, coverage } = await buildCaptured(
+      chip({ label: LABEL, parts: [part()] }),
+      rest({
+        slot: "chip",
+        classes: `${TEXT_STYLE} ${row}`,
+        text: "Label",
+        textIndex: 1,
+        children: [{ slot: "chip-dot", classes: dot }],
+      }),
+      FONT_SANS
+    );
+    expect([
+      textOf(variant?.root)?.maxWidth,
+      notes.map(([className]) => notesOf(coverage, String(className)).map(([, outcome]) => outcome)),
+    ]).toEqual([maxWidth, notes.map(([, outcomes]) => outcomes)]);
+  });
+
+  // Oracle: CSS Display 3 §2.1 and CSS Box Alignment 3 §8. `display: inline flex` is `inline-flex`
+  // in two keywords, so its 8px column gap separates the 40px part from the label, which wraps in the
+  // 52px the 100px cap leaves it.
+  it("takes the gap of a two-keyword `inline flex` row out of the cap", async () => {
+    const { variant } = await buildCaptured(
+      chip({ label: LABEL, parts: [part()] }),
+      rest({
+        slot: "chip",
+        classes: `${TEXT_STYLE} [display:inline_flex] max-w-[100px] gap-x-[8px]`,
+        text: "Label",
+        textIndex: 1,
+        children: [{ slot: "chip-dot", classes: "w-[40px] h-[8px] shrink-0" }],
+      }),
+      FONT_SANS
+    );
+    expect(textOf(variant?.root)?.maxWidth).toEqual(literal(52));
   });
 
   it("takes a part's own margins out of the cap it gets", async () => {

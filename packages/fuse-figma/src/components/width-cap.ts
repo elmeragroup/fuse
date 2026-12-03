@@ -8,6 +8,8 @@
 import { bordersOn, literalPixels } from "./box-insets";
 import type { Holder } from "./box-room";
 import { evaluatePercentage, normalizeCss } from "./css-values";
+import { gapReach } from "./gap-reach";
+import { gapPixels, winningLonghand } from "./winning-longhand";
 
 /**
  * The widest a box that hugs its width grows in CSS before the text it holds wraps: the content
@@ -44,26 +46,32 @@ export function widthCapInside(holder: Holder, index: number): WidthCap {
   if (content.kind !== "pixels" || holder.layout.direction !== "HORIZONTAL") {
     return content;
   }
+  // Where the other layers and gaps leave no room, the row overflows and its items shrink (CSS
+  // Flexbox 1 §9.7), so their widths are not their declared ones: Chromium shrank a 96px part beside
+  // a wrapping label in a 100px row with an 8px gap to 44.09px. A layer alone keeps the row's room.
   const room = lessShares(holder, index, content.value);
-  return room === undefined ? UNREAD_CAP : { kind: "pixels", value: room };
+  const shrinks = room !== undefined && room <= 0 && holder.layers.length > 1;
+  return room === undefined || shrinks ? UNREAD_CAP : { kind: "pixels", value: room };
 }
 
 /**
  * A row's length less the shares of every layer but one and the gaps between them (CSS Flexbox 1
- * §9.7), in pixels.
+ * §9.7), in pixels. A `column-gap` separates the items of a flex or grid row and nothing in a block's
+ * line (CSS Box Alignment 3 §8), so it takes a share everywhere but in a row whose `display`
+ * `gapReach` reads as separating nothing.
  *
  * @param holder - The row.
  * @param index - The one layer's place in the row's flow.
  * @param length - The row's content length.
- * @returns The length left, or undefined where a share or the gap is no literal, or a `column-gap`
- *   is set.
+ * @returns The length left, or undefined where a share or the `column-gap` is no literal.
  */
 export function lessShares(holder: Holder, index: number, length: number): number | undefined {
   const others = holder.layers.filter((_layer, place) => place !== index).map(({ share }) => share);
   if (others.length === 0) {
     return length;
   }
-  const gap = holder.style.has("column-gap") ? undefined : literalPixels(holder.style, "gap");
+  const gap =
+    gapReach(holder.style) === "nothing" ? 0 : gapPixels(winningLonghand(holder.style, "column-gap"));
   let room = length - (gap ?? 0) * others.length;
   for (const share of others) {
     if (share.kind !== "pixels" || gap === undefined) {

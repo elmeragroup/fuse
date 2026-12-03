@@ -148,7 +148,7 @@ export function anchoredPlacement(
       { property: "display", value: "flex" },
       { property: "flex-direction", value: across ? "row" : "column" },
       { property: "align-items", value: align },
-      { property: "gap", value: `${String(sideOffset)}px` },
+      { property: across ? "column-gap" : "row-gap", value: `${String(sideOffset)}px` },
     ],
   };
 }

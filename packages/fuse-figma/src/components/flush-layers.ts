@@ -12,6 +12,7 @@ import type { ChildLayerSpec, CounterAlignSpec, FrameLayerSpec } from "./kit-spe
  */
 import type { LayerStyle } from "./layer-style";
 import type { Layout } from "./placement";
+import { winningLonghand } from "./winning-longhand";
 
 /** What became of the margin that cancels the gap. */
 const FLUSH =
@@ -41,7 +42,10 @@ export function joinFlushLayers(
   if (!layout.flex || layout.direction !== "VERTICAL") {
     return children;
   }
-  const gap = affineLength(column.resolved("gap") ?? column.resolved("row-gap") ?? "");
+  // A column spaces its rows by `row-gap`, which a `gap` before a later `gap-y-*` loses. Its initial
+  // `normal` is zero in a flex container (CSS Box Alignment 3 §8.1).
+  const rows = winningLonghand(column, "row-gap");
+  const gap = rows === undefined ? undefined : affineLength(rows.value ?? "");
   // A zero gap leaves nothing to cancel, though a zero margin sums with it to zero.
   if (gap === undefined || constantOf(gap) === 0) {
     return children;
@@ -72,6 +76,8 @@ export function joinFlushLayers(
   }
   const joined: ChildLayerSpec[] = [];
   const moved = new Map<string, string>();
+  // Each layer under the column needs a key of its own, and a part may already hold a frame's.
+  const taken = new Set(children.map((child) => child.key));
   // The frame this call made for the run the last layer belongs to. A layer's name is its part's
   // slot, so only identity tells the frame from a part's own.
   let wrapper: FrameLayerSpec | undefined;
@@ -82,7 +88,7 @@ export function joinFlushLayers(
       wrapper = undefined;
       continue;
     }
-    const frame = previous === wrapper ? wrapper : flushFrame(previous, counterAlign);
+    const frame = previous === wrapper ? wrapper : flushFrame(previous, counterAlign, taken);
     if (frame !== previous) {
       moved.set(previous.key, frame.key);
     }
@@ -95,11 +101,24 @@ export function joinFlushLayers(
   return joined;
 }
 
-/** A frame with no gap around a layer, which the layers flush under it join. */
-function flushFrame(first: ChildLayerSpec, counterAlign: CounterAlignSpec): FrameLayerSpec {
+/**
+ * A frame with no gap around a layer, which the layers flush under it join, keyed `<layer>-flush`, or
+ * with a number after it where a layer beside it holds that key. The key joins `taken`.
+ */
+function flushFrame(
+  first: ChildLayerSpec,
+  counterAlign: CounterAlignSpec,
+  taken: Set<string>
+): FrameLayerSpec {
+  const base = `${first.key}-flush`;
+  let key = base;
+  for (let suffix = 2; taken.has(key); suffix += 1) {
+    key = `${base}-${String(suffix)}`;
+  }
+  taken.add(key);
   return {
     kind: "frame",
-    key: `${first.key}-flush`,
+    key,
     name: "flush",
     direction: "VERTICAL",
     sizing: { horizontal: widthAround([first]), vertical: { kind: "hug" } },

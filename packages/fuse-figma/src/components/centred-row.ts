@@ -18,6 +18,7 @@ import { ZERO } from "./kit-spec";
 import type { ChildLayerSpec, FrameLayerSpec, InstanceLayerSpec, NumberSpec, SizeSpec } from "./kit-spec";
 import type { LayerStyle } from "./layer-style";
 import type { Layout } from "./placement";
+import { gapPixels, readLonghand, winningLonghand } from "./winning-longhand";
 
 /**
  * The middle layer of a row that {@link readCentredGrowth} reads: its place among the parts in the
@@ -111,8 +112,9 @@ export function readCentredGrowth(
     return undefined;
   }
   const margin = evaluateLength(middle.resolved("margin-left") ?? "");
-  // `gap` of one length sets the column gap too, which the cascade keeps as the shorthand.
-  const gap = evaluateLength(style.resolved("column-gap") ?? style.resolved("gap") ?? "");
+  // The fold reads a gap the row declares, `gap` or `column-gap`, and a row with none keeps its layout.
+  const columns = winningLonghand(style, "column-gap");
+  const gap = columns === undefined ? undefined : gapPixels(columns);
   if (
     margin === undefined ||
     gap === undefined ||
@@ -159,15 +161,20 @@ export function padCentred(
 }
 
 /**
- * Read a row's gap where {@link readCentredGrowth} folds it into its middle layer's padding: the row
- * draws no item spacing, since SPACE_BETWEEN would drop it.
+ * Read a row's `column-gap`, from the declaration that wins it, where {@link readCentredGrowth} folds
+ * it into its middle layer's padding: the row draws no item spacing, since SPACE_BETWEEN would drop it.
  *
  * @param reader - The row's style.
  * @returns No item spacing.
  */
 export function foldGap(reader: LayerStyle): NumberSpec {
-  reader.read(
-    "gap",
+  const columns = winningLonghand(reader, "column-gap");
+  if (columns === undefined) {
+    return ZERO;
+  }
+  readLonghand(
+    reader,
+    columns,
     (value) => value,
     () => ({
       outcome: "literal",

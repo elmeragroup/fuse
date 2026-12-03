@@ -10,6 +10,7 @@ import { listNames } from "./coverage";
 import { crossAlignment } from "./cross-alignment";
 import { describeNumber, evaluateLength, normalizeCss, readNumber } from "./css-values";
 import type { VariableIndex } from "./css-values";
+import { gapReach, makesColumns } from "./gap-reach";
 import { planGrid } from "./grid-layout";
 import type { GridMeasure } from "./grid-layout";
 import type {
@@ -28,6 +29,7 @@ import type { Layout } from "./placement";
 import { BLOCK_LEVEL } from "./root-room";
 import { readSubgridFlow } from "./subgrid-row";
 import { readTableFlow } from "./table-layout";
+import { readLonghand, winningLonghand } from "./winning-longhand";
 
 /** Where `align-items` places a box's children across its direction, by the value Tailwind compiles. */
 const ALIGNMENTS = new Map<string, { readonly align: CounterAlignSpec; readonly where: string }>([
@@ -480,14 +482,15 @@ export function isPlainBlock(reader: LayerStyle, markers: MarkerReading): boolea
   );
 }
 
-/** The gaps, which separate the items of flex, grid and multi-column boxes and no blocks. */
+/** The gaps a box can declare. */
 const GAPS = ["gap", "row-gap", "column-gap"] as const;
 
 /**
  * Whether a block box stacks its layers as blocks: every layer in its flow is a part whose display
  * is block-level, or its one layer is an icon whose display is, as preflight makes an `<svg>` a
- * block, and the box sets no gap, which separates no blocks (CSS Box Alignment 3 §8). A part whose
- * display nothing sets may be inline, so it leaves the box as it was.
+ * block, and the box sets no gap that separates its content. A gap separates the columns of a
+ * multi-column block and nothing in any other (CSS Box Alignment 3 §8), so elsewhere it leaves the
+ * blocks stacked. A part whose display nothing sets may be inline, so it leaves the box as it was.
  */
 function stacksBlocks(
   reader: LayerStyle,
@@ -504,7 +507,10 @@ function stacksBlocks(
   const icon =
     flow.parts.length === 0 && flow.others.length === 1 && flow.last !== undefined && blockLevel(flow.last);
   return (
-    isPlainBlock(reader, box.markers) && (parts || icon) && GAPS.every((property) => !reader.has(property))
+    isPlainBlock(reader, box.markers) &&
+    (parts || icon) &&
+    ((gapReach(reader) === "nothing" && !makesColumns(reader)) ||
+      GAPS.every((property) => !reader.has(property)))
   );
 }
 
@@ -735,17 +741,22 @@ function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): S
     return undefined;
   }
   for (const part of setters) {
+    const winner = winningLonghand(part.style, "align-self");
+    if (winner === undefined) {
+      continue;
+    }
     // On an instance part the row draws the alignment around the instance, as `readPlacing` says.
-    reader.readPlacing(
+    readLonghand(
       part.style,
-      "align-self",
+      winner,
       (read) => read,
       () => ({
         outcome: "literal",
         detail: `${self.where} the counter axis, where the row places its layers`,
       }),
       // The part places itself where the row's alignment draws it.
-      reader.feed("counterAlign")
+      reader.feed("counterAlign"),
+      reader
     );
   }
   if (own?.align === self.align) {

@@ -18,6 +18,7 @@ import type { BuildContext, Cell, LabelDefinition } from "./component-spec";
 import { labelCharacters } from "./component-spec";
 import { evaluateLength, normalizeCss } from "./css-values";
 import type { VariableIndex } from "./css-values";
+import { readFlexFactors } from "./flex-item-width";
 import type { DrawnWidth } from "./flex-item-width";
 import { readFaceStyle } from "./italic-face";
 import { NO_LIMITS } from "./kit-spec";
@@ -32,11 +33,13 @@ import {
   readLabelLayout,
   readNativeLines,
   readOverflowWrap,
+  setsLineAfterBreak,
   textItem,
 } from "./label-sizing";
 import type { LabelLayout } from "./label-sizing";
 import { checkLabelText } from "./label-text";
 import type { CoverageNote, LayerStyle } from "./layer-style";
+import { boxOverflow, OVERFLOW_PROPERTIES } from "./overflow-axes";
 import type { Layout } from "./placement";
 import { readRanges } from "./text-ranges";
 import { readType } from "./typography";
@@ -95,6 +98,12 @@ export type LabelScope = {
   readonly runs?: readonly TextRun[] | undefined;
   /** The text the capture recorded for the label in the cell, which `label-text.ts` checks its characters against. */
   readonly captured: CapturedText;
+  /**
+   * The style whose white space rules the browser rendered the label's text by, which
+   * `label-text.ts` compares the characters under: the holder's, or the label's element's where
+   * {@link labelElementHolder} leaves the element's layout unmapped and the label maps from the row.
+   */
+  readonly textStyle: LayerStyle;
 };
 
 /** The text properties a label reads, which a box without a label drops. */
@@ -155,7 +164,12 @@ const TEXT_BLOCK: Layout = {
 };
 
 /** The declarations of a label's element that set how its text sits in its row. */
-const ELEMENT_LAYOUT = ["overflow", "text-overflow", "white-space-collapse", "text-wrap-mode"] as const;
+const ELEMENT_LAYOUT = [
+  ...OVERFLOW_PROPERTIES,
+  "text-overflow",
+  "white-space-collapse",
+  "text-wrap-mode",
+] as const;
 
 /** Why a label's element stays unmapped where a text that fills its row's room would not draw it. */
 const UNENDED =
@@ -179,6 +193,124 @@ function clipsAtEnd(row: LayerStyle, clips: boolean): boolean {
   return clips && ["padding-right", "border-right-width"].every(zero);
 }
 
+/** Why a declaration of the label's element that wins an overflow axis left `visible` drops. */
+const VISIBLE_AXIS = "the axis it wins stays visible, which clips nothing";
+
+/**
+ * What {@link labelElementHolder} makes of a label's element: the box the label sits in, or, where
+ * the element's layout stays unmapped and the label maps from the row, the style its text renders by.
+ */
+export type LabelElementHolding =
+  | { readonly _tag: "Own"; readonly holder: Holder }
+  | { readonly _tag: "Row"; readonly textStyle: LayerStyle };
+
+/** Why a label's element that keeps its automatic minimum, its one line's width, clips nothing. */
+const KEEPS_WIDTH =
+  "the label's element is no scroll container and keeps its automatic minimum width, which is its one line's, so it never overflows";
+
+/** Why a label's element whose `min-width` is its one line's width clips nothing. */
+const INTRINSIC_MINIMUM =
+  "the label's element keeps a min-width of its one line's width, so it never overflows";
+
+/** Why a label's element that does not shrink clips nothing. */
+const UNSHRINKING =
+  "the label's element does not shrink, so it keeps its one line's width and never overflows";
+
+/** Why a label's element whose `min-width` is a length other than zero stays unmapped. */
+const HELD_ELEMENT =
+  "the label's element keeps its text on one line at a min-width of a length, which holds it at that length where the row leaves it less room, where a text that fills the room or hugs its own width would not";
+
+/** Why a label's element under a `max-width` stays unmapped. */
+const CAPPED_SPAN =
+  "the label's element stops at a max-width, which cuts its text off where a text that fills the room or hugs its own width would not";
+
+/** Why a label's element stays unmapped where the build reads no flex factors from it. */
+const UNREAD_FACTORS =
+  "the build reads no flex factors from the label's element, whose `flex` and longhands disagree or hold a value it does not parse, so it cannot tell whether the element shrinks";
+
+/** Why a label's element that shrinks by a factor between 0 and 1 stays unmapped. */
+const PARTIAL_SHRINK =
+  "the label's element shrinks by a factor between 0 and 1, which leaves it a width between the room and its text's, where a text that fills the room or hugs its own width would not";
+
+/** Why a label's element stays unmapped where the build reads no keyword from an overflow axis. */
+const UNREAD_OVERFLOW =
+  "the build reads no overflow keyword from the declaration that wins an axis of the label's element, so it cannot tell whether the element clips or shrinks";
+
+/** The intrinsic `min-width` keywords, each the width of a text on one line (CSS Sizing 3 §3.1). */
+const INTRINSIC_WIDTHS: ReadonlySet<string> = new Set(["min-content", "max-content", "fit-content"]);
+
+/**
+ * How wide a label's element is in a row that leaves it less room than its text: the room, its
+ * text's one line, with why it never overflows, or a width neither a filling nor a hugging text
+ * draws, with why its layout stays unmapped.
+ */
+type ElementWidth =
+  | { readonly kind: "room" }
+  | { readonly kind: "text"; readonly detail: string }
+  | { readonly kind: "held"; readonly detail: string };
+
+/** The element shrinks to the room the row leaves it. */
+const ROOM: ElementWidth = { kind: "room" };
+
+/**
+ * How wide a flex item that holds a label is where its row leaves it less room than its text, under
+ * no `max-width`.
+ *
+ * Factors the build cannot read, as a `flex` beside a longhand that disagrees with it, which the
+ * capture keeps with no order, leave the width unknown. Factors that sum to less than 1 take only that
+ * share of the row's overflow (CSS Flexbox 1 §9.7), so a `flex-shrink` between 0 and 1 shrinks the
+ * item to a width between the room and its text's, which no text the kit draws follows. Any larger
+ * factor shrinks it as 1 does, which is exact where it is the row's one item. A `flex-shrink` of 0
+ * keeps it at its flex base size: with an `auto` basis and `width`, its text's width, which is its
+ * one line's, as its text does not wrap. At a declared width the build draws it filling the room,
+ * which matches CSS only where that width is the room's, as `w-full` is. Otherwise an item that
+ * wraps its text shrinks to the room. One that keeps its text on one line shrinks only to its minimum
+ * width: an `auto` minimum, which `initial` and `unset` give too, is zero on a scroll container and
+ * the content's width elsewhere (CSS Flexbox 1 §4.5), and `overflow: clip` makes no scroll container.
+ * An intrinsic keyword is the one line's width, even on a scroll container. A `min-width` of any
+ * other length holds the item at that length where it exceeds the room, which neither a filling nor
+ * a hugging text draws.
+ *
+ * Chromium drew a span with a 311px line in 14px Arial in a 120px row 120px wide under `hidden`,
+ * under `clip` beside `min-width: 0`, and under `hidden` beside `min-width: initial` or `unset`. It
+ * drew it 311px wide under `clip` alone, beside `min-width: max-content`, or beside `min-width: 0;
+ * flex-shrink: 0`, and under `hidden` beside `min-width: max-content`, and beside `min-width: 200px`
+ * 200px wide. It drew a `width: 100%; flex-shrink: 0` span 120px wide with an ellipsis, a `flex-shrink:
+ * 0.5` span 258.06px wide, a `flex-shrink: 2` span 120px wide with an ellipsis, and a `flex: 0 1
+ * auto` span with a later `flex-shrink: 0` 336px wide. A span that wraps its text drew 311px wide
+ * on one line under `flex-shrink: 0`.
+ *
+ * @param element - The element's style.
+ * @param oneLine - Whether the element keeps its text on one line.
+ * @param scrollContainer - Whether the element is a scroll container.
+ */
+function elementWidth(element: LayerStyle, oneLine: boolean, scrollContainer: boolean): ElementWidth {
+  const factors = readFlexFactors(element);
+  if (factors === undefined) {
+    return { kind: "held", detail: UNREAD_FACTORS };
+  }
+  if (factors.shrink > 0 && factors.shrink < 1) {
+    return { kind: "held", detail: PARTIAL_SHRINK };
+  }
+  if (factors.shrink === 0) {
+    const width = normalizeCss(element.resolved("width") ?? "auto");
+    return factors.grow === 0 && factors.basis === "auto" && width === "auto"
+      ? { kind: "text", detail: UNSHRINKING }
+      : ROOM;
+  }
+  if (!oneLine) {
+    return ROOM;
+  }
+  const minimum = normalizeCss(element.resolved("min-width") ?? "auto").toLowerCase();
+  if (["auto", "initial", "unset"].includes(minimum)) {
+    return scrollContainer ? ROOM : { kind: "text", detail: KEEPS_WIDTH };
+  }
+  if (INTRINSIC_WIDTHS.has(minimum)) {
+    return { kind: "text", detail: INTRINSIC_MINIMUM };
+  }
+  return evaluateLength(minimum) === 0 ? ROOM : { kind: "held", detail: HELD_ELEMENT };
+}
+
 /** The `text-align` values that set a line from its start in a left-to-right page, unset included. */
 const FROM_START = new Set(["", "left", "start"]);
 
@@ -190,29 +322,37 @@ const FROM_START = new Set(["", "left", "start"]);
  * its overflow shrinks below its text (CSS Flexbox 1 §4.5). It does not grow (CSS Flexbox 1 §7.1),
  * so last in a row that packs its layers at the start, with none growing, and setting its text from
  * the start, the element is as wide as its text up to the room the row leaves it, which a text that
- * fills that room draws, since nothing sits after it. In a row that hugs its width with no cap on
- * it, the element hugs its text. Anywhere else, a centred or end-aligned text and a row that hugs up
- * to a cap among them, the element's layout stays unmapped, and the label maps from the row.
+ * fills that room draws, since nothing sits after it. An element that cannot shrink below its text,
+ * as one that keeps it on one line and clips only by `overflow: clip`, or one whose `flex-shrink` is
+ * 0, keeps its text's width past that room, and hugs it, as {@link elementWidth} says. In a row that
+ * hugs its width with no cap on it, the element hugs its text. An element under a `max-width` stays
+ * unmapped in either row. Anywhere else, a centred or end-aligned text and a row that hugs up to a cap among them,
+ * the element's layout stays unmapped, and the label maps from the row.
  *
- * An element that ends in an ellipsis with no room for its first character and the ellipsis leaves
+ * An element that ends in an ellipsis its label does not draw, with no room for its first character
+ * and the ellipsis or with a line after a kept line break, as {@link setsLineAfterBreak} says, leaves
  * its label hugging its text, which runs past the element's edge, so the element's clip draws only
  * where the row clips at that edge, as {@link clipsAtEnd} says, and stays unmapped elsewhere.
  *
  * @param row - The box that holds the element, whose last layer the label is.
  * @param element - The element's style.
  * @param label - The label.
+ * @param characters - The text the label shows in the cell.
  * @param growing - The index of the row's layer that grows, or undefined for none.
  * @param edge - Whether the capture measured room in the element for its first character and an
  *   ellipsis, and whether the row clips what overflows it.
- * @returns The element as the box its label sits in, or undefined where its layout stays unmapped.
+ * @returns The element as the box its label sits in, or, where its layout stays unmapped, the style
+ *   the label's text renders by as it maps from the row: the row's where the row places the element
+ *   in a way the build does not draw, and the element's own where the element's width does.
  */
 export function labelElementHolder(
   row: Holder,
   element: LayerStyle,
   label: LabelDefinition,
+  characters: string,
   growing: number | undefined,
   edge: { readonly ellipsisFits: boolean; readonly rowClips: boolean }
-): Holder | undefined {
+): LabelElementHolding {
   const { layout } = row;
   const ends =
     layout.flex &&
@@ -220,30 +360,66 @@ export function labelElementHolder(
     (layout.justify === "unset" || layout.justify === "MIN") &&
     growing === undefined &&
     FROM_START.has(normalizeCss(element.resolved("text-align") ?? ""));
-  const fills = row.sizing.horizontal.kind !== "hug";
-  const capped = ends && !fills && widthCapInside(row, row.layers.findIndex(isLabel)).kind !== "none";
+  const rowFills = row.sizing.horizontal.kind !== "hug";
+  const capped = ends && !rowFills && widthCapInside(row, row.layers.findIndex(isLabel)).kind !== "none";
   if (!ends || capped) {
     for (const property of ELEMENT_LAYOUT) {
       element.mark(property, "unmapped", capped ? CAPPED_ELEMENT : UNENDED, []);
     }
-    return undefined;
+    return { _tag: "Row", textStyle: row.style };
   }
+  const overflow = boxOverflow(element);
+  // A `max-width` other than `none` cuts the element off at that width (CSS Flexbox 1 §9.2), in a row
+  // that fills or hugs, which no text the kit draws follows.
+  const width: ElementWidth =
+    overflow.unread.length > 0
+      ? { kind: "held", detail: UNREAD_OVERFLOW }
+      : normalizeCss(element.resolved("max-width") ?? "none") !== "none"
+        ? { kind: "held", detail: CAPPED_SPAN }
+        : rowFills
+          ? elementWidth(
+              element,
+              normalizeCss(element.resolved("text-wrap-mode") ?? "") === "nowrap",
+              overflow.scrollContainer
+            )
+          : ROOM;
+  if (width.kind === "held") {
+    for (const property of ELEMENT_LAYOUT) {
+      element.mark(property, "unmapped", width.detail, []);
+    }
+    return { _tag: "Row", textStyle: element };
+  }
+  const keepsWidth = width.kind === "text";
+  const fills = rowFills && !keepsWidth;
+  const drawsEllipsis = edge.ellipsisFits && !setsLineAfterBreak(element, characters);
   const unclipped =
-    fills && endsInEllipsis(element) && !edge.ellipsisFits && !clipsAtEnd(row.style, edge.rowClips);
-  element.read(
-    "overflow",
-    (value) => value,
-    (): CoverageNote => {
-      if (unclipped) {
-        return { outcome: "unmapped", detail: UNCLIPPED_ELEMENT };
-      }
-      return fills
-        ? { outcome: "literal", detail: "the label's element clips its text at the room the row leaves it" }
-        : { outcome: "dropped", detail: NEVER_OVERFLOWS };
-    },
-    unclipped ? [] : element.feed("sizing")
-  );
-  return {
+    fills && endsInEllipsis(element) && !drawsEllipsis && !clipsAtEnd(row.style, edge.rowClips);
+  // Each declaration that wins an axis reads the same, whichever of `overflow`, `overflow-x` and
+  // `overflow-y` spells it. One that clips nothing wins only `visible` axes, since a keyword the build
+  // cannot read left the layout unmapped above.
+  for (const property of OVERFLOW_PROPERTIES) {
+    if (!overflow.clipping.includes(property)) {
+      element.mark(property, "dropped", VISIBLE_AXIS, []);
+      continue;
+    }
+    element.read(
+      property,
+      (value) => value,
+      (): CoverageNote => {
+        if (unclipped) {
+          return { outcome: "unmapped", detail: UNCLIPPED_ELEMENT };
+        }
+        if (width.kind === "text") {
+          return { outcome: "dropped", detail: width.detail };
+        }
+        return fills
+          ? { outcome: "literal", detail: "the label's element clips its text at the room the row leaves it" }
+          : { outcome: "dropped", detail: NEVER_OVERFLOWS };
+      },
+      unclipped ? [] : element.feed("sizing")
+    );
+  }
+  const holder: Holder = {
     style: element,
     layout: TEXT_BLOCK,
     sizing: { horizontal: fills ? { kind: "fill" } : { kind: "hug" }, vertical: { kind: "hug" } },
@@ -251,11 +427,13 @@ export function labelElementHolder(
     extent: { horizontal: undefined, vertical: undefined },
     layers: [{ kind: "label", name: label.name, share: UNREAD_SHARE, style: undefined, tag: undefined }],
     widthCap: { kind: "none" },
-    // A row that hugs with nothing bounding it lays the element out at its max-content width.
-    unbounded: hugsUncapped(row),
+    // A row that hugs with nothing bounding it lays the element out at its max-content width, and so
+    // does an element that keeps its one line's width.
+    unbounded: keepsWidth || hugsUncapped(row),
     // The rule above decides the element's sizing.
     widthKnown: true,
   };
+  return { _tag: "Own", holder };
 }
 
 /**
@@ -287,7 +465,7 @@ export function mapLabel(holder: Holder, label: PlacedLabel, scope: LabelScope):
   }
   const lines = label.placement?.lines;
   const characters = labelCharacters(label, scope.cell);
-  checkLabelText(style, characters, scope.captured, scope);
+  checkLabelText(scope.textStyle, characters, scope.captured, scope);
   const ranges =
     scope.runs === undefined
       ? []

@@ -11,7 +11,7 @@ import { evaluateLengthOf, normalizeCss, splitTopLevel } from "./css-values";
 import type { LayerStyle } from "./layer-style";
 
 /** A flex item's grow and shrink factors and its basis, as `flex` and its longhands set them. */
-type FlexFactors = { readonly grow: number; readonly shrink: number; readonly basis: string };
+export type FlexFactors = { readonly grow: number; readonly shrink: number; readonly basis: string };
 
 /** The `flex` keywords, each a shorthand of all three (CSS Flexbox 1 §7.1.1). */
 const FLEX_KEYWORDS: ReadonlyMap<string, FlexFactors> = new Map([
@@ -93,7 +93,8 @@ function parseFlex(written: string): FlexFactors | undefined {
 }
 
 /**
- * Read a flex item's factors and basis. Unset, they are `0 1 auto`. Where the item holds the `flex`
+ * Read a flex item's factors and basis. Unset, they are `0 1 auto`, and a longhand at `initial` or
+ * `unset` takes its initial value too, as none of them inherits. Where the item holds the `flex`
  * shorthand beside a longhand it sets, the capture records which declaration wins that longhand, but
  * the build reads the factors only where the two agree, a conservative choice, so `flex-1 grow-0`
  * reads as unknown.
@@ -104,9 +105,13 @@ function parseFlex(written: string): FlexFactors | undefined {
 export function readFlexFactors(style: LayerStyle): FlexFactors | undefined {
   const value = (property: string, initial: string) => normalizeCss(style.resolved(property) ?? initial);
   if (!style.has("flex")) {
-    const grow = factorOf(value("flex-grow", "0"));
-    const shrink = factorOf(value("flex-shrink", "1"));
-    const basis = value("flex-basis", "auto");
+    const longhand = (property: string, initial: string) => {
+      const written = value(property, initial);
+      return written === "initial" || written === "unset" ? initial : written;
+    };
+    const grow = factorOf(longhand("flex-grow", "0"));
+    const shrink = factorOf(longhand("flex-shrink", "1"));
+    const basis = longhand("flex-basis", "auto");
     return grow === undefined || shrink === undefined || !readsBasis(basis)
       ? undefined
       : { grow, shrink, basis };

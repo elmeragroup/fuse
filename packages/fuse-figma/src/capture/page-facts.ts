@@ -133,8 +133,10 @@ import { appliedLevel, containerDisplay, keepsTreeOrder } from "./stacking.ts";
  *   their content widths together (CSS Flexbox 1 §9.7). `content-shares.ts` reads it only beside
  *   declarations that keep it for any text.
  * - `ellipsisFits`: an element that ends its one line of text in an ellipsis, `text-overflow:
- *   ellipsis` on a box that hides its overflow and keeps to one line, whose content box is at least
- *   a pixel wider than its first character and the ellipsis together. Chromium keeps the first
+ *   ellipsis` on a box that keeps to one line with either overflow axis computed to anything but
+ *   `visible`, and sets no line after a line break that its `white-space` keeps in its label's text,
+ *   where Chromium draws the ellipsis as `endsInEllipsis` in `components/label-sizing.ts` reads it,
+ *   whose content box is at least a pixel wider than its first character and the ellipsis together. Chromium keeps the first
  *   character of a line however narrow the box and sets the ellipsis after it, both clipped at the
  *   box, so only a box that holds both draws what a Figma text that ends in an ellipsis draws.
  * - `coincidingAround`, on the root: how many of the elements around it, innermost first, lie
@@ -344,6 +346,21 @@ const MEASURE_IN_PAGE = `async function (role, cornered, flowRead) {
   const box = root.getBoundingClientRect();
   const rectOf = (rect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
   const ownText = (element) => [...element.childNodes].filter((node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "");
+  // The text an element's label shows: every text node below it but those in a hidden element, which
+  // the build's label leaves out too, or in an absolutely positioned one, which sets no line in it.
+  const labelText = (element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let text = "";
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      let at = node.parentElement;
+      let shown = at !== null && getComputedStyle(at).visibility === "visible";
+      for (; shown && at !== null && at !== element; at = at.parentElement) {
+        shown = !["absolute", "fixed"].includes(getComputedStyle(at).position);
+      }
+      if (shown) { text += node.textContent ?? ""; }
+    }
+    return text;
+  };
   // The padding box of each element around the root, from its parent outward, and whether it and
   // the root round a corner, for \`coincidingAround\` to measure the paint over the root against.
   // A computed radius is a length, a percentage or a \`calc()\`, whatever property set it.
@@ -402,7 +419,10 @@ const MEASURE_IN_PAGE = `async function (role, cornered, flowRead) {
       }
       if (tops.size === 1) { put(path, "oneLine", true); }
     }
-    const text = style.textOverflow === "ellipsis" && style.overflowX !== "visible" && (style.textWrapMode === "nowrap" || style.whiteSpace === "nowrap") ? (element.textContent ?? "").trim() : "";
+    // A kept line break sets a line after it, as \`setsLineAfterBreak\` in \`components/label-sizing.ts\`
+    // reads it, unless it ends the text.
+    const keptBreak = ["preserve", "preserve-breaks", "break-spaces"].includes(style.whiteSpaceCollapse) && /[\\n\\r]/.test(labelText(element).replace(/(?:\\r\\n|[\\n\\r])$/, ""));
+    const text = style.textOverflow === "ellipsis" && (style.overflowX !== "visible" || style.overflowY !== "visible") && (style.textWrapMode === "nowrap" || style.whiteSpace === "nowrap") && !keptBreak ? (element.textContent ?? "").trim() : "";
     if (text !== "") {
       const [first] = new Intl.Segmenter().segment(text);
       const probe = document.createElement("span");

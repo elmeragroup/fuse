@@ -43,6 +43,7 @@ import { NO_LIMITS, outOfLayout, ZERO } from "./kit-spec";
 import type { BoxSpec, ChildLayerSpec, FrameLayerSpec, LimitsSpec, NumberSpec, SizingSpec } from "./kit-spec";
 import type { Feed, FeedTarget, LayerStyle, SpecField } from "./layer-style";
 import type { Layout } from "./placement";
+import { gapPixels, winningLonghand } from "./winning-longhand";
 
 /** What {@link readSubgridFlow} read a box as: the list's column, or an Item's row and its first cell's cap. */
 export type SubgridLayout =
@@ -92,9 +93,6 @@ function freeKey(children: readonly { readonly key: string }[]): string {
 
 /** The span `col-span-full` compiles to, every column of the grid. */
 const FULL_SPAN = "1/-1";
-
-/** What a grid with no gap of its own between its columns sets, or leaves at its initial value. */
-const NO_GAP: ReadonlySet<string> = new Set(["", "normal", "0", "0px"]);
 
 /** An unset alignment, which leaves CSS's stretch. */
 const UNSET_ALIGN: ReadonlySet<string> = new Set(["", "normal", "stretch"]);
@@ -204,13 +202,11 @@ function leaves(style: LayerStyle, properties: readonly string[], values: Readon
 }
 
 /**
- * Whether a grid's columns have no gap between them, which a subgrid takes from its parent. The
- * cascade keeps `gap` apart from its longhands, so this reads both, and each must leave no column
- * gap: `column-gap`, and `gap`'s second value or its only one (CSS Box Alignment 3 §8.3).
+ * Whether a grid's columns have no gap between them, which a subgrid takes from its parent: the
+ * declaration that wins `column-gap`, `gap` or its own, leaves it 0.
  */
 function gapless(style: LayerStyle): boolean {
-  const [row = "", column = row] = splitTopLevel(normalizeCss(style.resolved("gap") ?? ""), " ");
-  return NO_GAP.has(column) && leaves(style, ["column-gap"], NO_GAP);
+  return gapPixels(winningLonghand(style, "column-gap")) === 0;
 }
 
 /**

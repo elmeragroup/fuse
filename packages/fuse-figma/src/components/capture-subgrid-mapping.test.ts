@@ -150,6 +150,19 @@ describe("an Item of a list in columns min(50%, 20rem) auto", () => {
     expect(coverage.filter((row) => row.outcome === "unmapped")).toEqual([]);
   });
 
+  // Oracle: CSS Box Alignment 3 §8.3 and CSS Cascade 5 §6. A later `gap-x-0` takes `column-gap` from
+  // the `gap` before it, and a `row-gap` spaces only the list's rows, so in either list the Item's
+  // columns sit with no gap between them, as in a list with no gap.
+  it.each([`${LIST} gap-[16px] gap-x-[0px]`, `${LIST} gap-y-[16px]`])(
+    "draws the Item's row as in a gapless list under %s",
+    async (list) => {
+      const { variant, coverage } = await buildItem({ list });
+      const [term] = variant?.root.children ?? [];
+      expect(sized(term)).toEqual({ sizing: { horizontal: FILL, vertical: HUG }, maxWidth: literal(320) });
+      expect(coverage.filter((row) => row.outcome === "unmapped")).toEqual([]);
+    }
+  );
+
   it("drops each cell's column start, which places it in source order", async () => {
     const { coverage } = await buildItem({});
     expect([

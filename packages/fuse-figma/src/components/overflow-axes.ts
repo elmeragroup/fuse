@@ -6,8 +6,8 @@
  * `overflow-x`, and its second, or the first again, sets `overflow-y` (CSS Overflow 3 §3).
  */
 
-import { normalizeCss } from "./css-values";
 import type { LayerStyle } from "./layer-style";
+import { longhandPart, winningLonghand } from "./winning-longhand";
 
 /** The longhands `overflow` sets, one per axis, across and then down (CSS Overflow 3 §3). */
 const OVERFLOW_AXES = ["overflow-x", "overflow-y"] as const;
@@ -58,65 +58,106 @@ export function isOverflowAxis(longhand: string): longhand is OverflowAxis {
  *   `var()` left unresolved is not, or the property does not set the axis.
  */
 export function overflowKeyword(property: string, value: string, axis: OverflowAxis): string | undefined {
-  const words = normalizeCss(value).toLowerCase().split(" ");
-  const [first, second = first] = words;
-  const keyword =
-    property === axis && words.length === 1
-      ? first
-      : property === "overflow" && words.length <= 2
-        ? axis === "overflow-x"
-          ? first
-          : second
-        : undefined;
+  return keywordOf(longhandPart(property, value, axis));
+}
+
+/**
+ * The overflow keyword a longhand's value names, with `initial` and `unset` as the initial `visible`.
+ *
+ * @param value - The longhand's value, or undefined where the build cannot read it.
+ * @returns The keyword, or undefined where the value is not one.
+ */
+function keywordOf(value: string | undefined): string | undefined {
+  const keyword = value?.toLowerCase();
   if (keyword === "initial" || keyword === "unset") {
     return "visible";
   }
   return keyword !== undefined && KEYWORDS.has(keyword) ? keyword : undefined;
 }
 
-/**
- * The keyword that wins one axis of a box: the one the box's own declaration that wins the axis's
- * longhand gives it, or the initial `visible` where none does.
- *
- * @param reader - The box's style.
- * @param axis - The axis.
- * @returns The keyword, or undefined where the winning value is not one the build can read.
- */
-function axisKeyword(reader: LayerStyle, axis: OverflowAxis): string | undefined {
-  const property = reader.winnerOf(axis);
-  return property === undefined
-    ? "visible"
-    : overflowKeyword(property, reader.resolved(property) ?? "", axis);
-}
+/** One axis of a box's overflow: the declaration that wins it, and the keyword it writes and computes to. */
+type AxisOverflow = {
+  /** The declaration of the box's own that wins the axis, or undefined where it takes `visible`. */
+  readonly declaration: string | undefined;
+  /** The keyword the winner writes, or undefined where the build cannot read it. */
+  readonly written: string | undefined;
+  /**
+   * The keyword it computes to: beside a `hidden`, `auto` or `scroll` on the other axis, a `visible`
+   * computes to `auto` and a `clip` to `hidden` (CSS Overflow 3 §3), so `overflow-hidden
+   * overflow-x-visible` makes a box whose `overflow-x` computes to `auto`.
+   */
+  readonly computed: string | undefined;
+};
+
+/** What a box's overflow does, from the declarations that win its two axes. */
+export type BoxOverflow = {
+  /** Whether each axis clips: it computes to `hidden`, `clip`, `auto` or `scroll` (CSS Overflow 3 §3). */
+  readonly clips: Readonly<Record<OverflowAxis, boolean>>;
+  /**
+   * Whether the box is a scroll container: the keyword that wins either axis hides, scrolls or
+   * scrolls on overflow (CSS Overflow 3 §3).
+   */
+  readonly scrollContainer: boolean;
+  /**
+   * The box's own declarations that clip its content at its padding box: each that wins an axis that
+   * clips. An `overflow: visible hidden` clips down, and across too, since its `visible` computes to
+   * `auto` beside the `hidden`. Once a later `overflow-y: visible` wins that axis, the shorthand gives
+   * only `visible` across, and the box clips nothing.
+   *
+   * The box clips where the list holds any declaration. `clip` clips its own axis only, but `hidden`,
+   * `auto` or `scroll` on either axis clips both, and Figma clips both axes or neither. The
+   * declarations that write a clipping keyword come first, each group in the order of
+   * {@link OVERFLOW_PROPERTIES}, so the first names what makes the box clip: of
+   * `overflow-x-visible overflow-y-hidden`, the `overflow-y`.
+   */
+  readonly clipping: readonly OverflowProperty[];
+  /**
+   * The box's own declarations that win an axis with a value the build reads no keyword from, as
+   * `overflow-x: overlay`. Such an axis counts as clipping nothing in the fields above, which may
+   * not hold, so a reader that needs to know refuses where this is not empty.
+   */
+  readonly unread: readonly string[];
+};
 
 /**
- * The box's own declarations that clip its content at its padding box, without recording a read:
- * each `overflow`, `overflow-x` or `overflow-y` whose keyword on an axis it wins is `hidden`, `clip`,
- * `auto` or `scroll`. An `overflow: visible hidden` clips down. Once a later `overflow-y: visible`
- * wins that axis, the shorthand gives only `visible` across, and the box clips nothing.
+ * Read a box's overflow once from the declarations that win its two axes.
  *
- * The box clips where the list holds any declaration. `clip` clips its own axis only, but `hidden`,
- * `auto` or `scroll` on either axis clips both, since a `visible` beside one computes to `auto` (CSS
- * Overflow 3 §3), and Figma clips both axes or neither.
- *
- * @param reader - The box's style.
- * @returns The declarations' properties, in the order of {@link OVERFLOW_PROPERTIES}, or none where
- *   the box does not clip.
+ * @param style - The box's style.
+ * @returns Which axes clip, whether the box is a scroll container, the declarations that clip, and
+ *   those whose keyword the build cannot read.
  */
-export function clippingDeclarations(reader: LayerStyle): readonly OverflowProperty[] {
-  const winners = OVERFLOW_AXES.filter((axis) => CLIPPING.has(axisKeyword(reader, axis) ?? "")).map((axis) =>
-    reader.winnerOf(axis)
-  );
-  return OVERFLOW_PROPERTIES.filter((property) => winners.includes(property));
+export function boxOverflow(style: LayerStyle): BoxOverflow {
+  const won = (axis: OverflowAxis) => {
+    const winner = winningLonghand(style, axis);
+    return {
+      declaration: winner?.declaration,
+      written: winner === undefined ? "visible" : keywordOf(winner.value),
+    };
+  };
+  const across = won("overflow-x");
+  const down = won("overflow-y");
+  const x: AxisOverflow = { ...across, computed: computedKeyword(across.written, down.written) };
+  const y: AxisOverflow = { ...down, computed: computedKeyword(down.written, across.written) };
+  const declarations = (clips: (axis: AxisOverflow) => boolean): readonly OverflowProperty[] =>
+    OVERFLOW_PROPERTIES.filter((property) =>
+      [x, y].some((axis) => clips(axis) && axis.declaration === property)
+    );
+  const written = declarations((axis) => CLIPPING.has(axis.written ?? ""));
+  const computed = declarations((axis) => CLIPPING.has(axis.computed ?? ""));
+  return {
+    clips: { "overflow-x": CLIPPING.has(x.computed ?? ""), "overflow-y": CLIPPING.has(y.computed ?? "") },
+    scrollContainer: [x, y].some((axis) => SCROLLING.has(axis.written ?? "")),
+    clipping: [...written, ...computed.filter((property) => !written.includes(property))],
+    unread: [x, y].flatMap(({ declaration, written }) =>
+      declaration !== undefined && written === undefined ? [declaration] : []
+    ),
+  };
 }
 
-/**
- * Whether a box is a scroll container: the keyword that wins either axis hides, scrolls or scrolls
- * on overflow (CSS Overflow 3 §3).
- *
- * @param reader - The box's style.
- * @returns True where the box is a scroll container.
- */
-export function isScrollContainer(reader: LayerStyle): boolean {
-  return OVERFLOW_AXES.some((axis) => SCROLLING.has(axisKeyword(reader, axis) ?? ""));
+/** The keyword an axis computes to, from its own written keyword and the other axis's. */
+function computedKeyword(own: string | undefined, other: string | undefined): string | undefined {
+  if (!SCROLLING.has(other ?? "")) {
+    return own;
+  }
+  return own === "visible" ? "auto" : own === "clip" ? "hidden" : own;
 }
