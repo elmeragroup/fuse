@@ -42,7 +42,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Supporting text under the options, rendered as `Field.Description`.",
+          "description": "Supporting text above the options, rendered as `Field.Description`.",
           "required": false
         },
         {
@@ -87,7 +87,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Hides the legend visually and keeps it as the group's accessible name. Use it for a group under a heading that already names it. The first option moves up into the legend's place. While `isPending`, the spinner row stays visible.",
+          "description": "Hides the legend visually and keeps it as the group's accessible name. Use it for a group under a heading that already names it. The description, or the first option without one, moves up into the legend's place. While `isPending`, the spinner row stays visible.",
           "required": false
         },
         {
@@ -465,7 +465,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Supporting text under the options, rendered as `Field.Description`.",
+          "description": "Supporting text above the options, rendered as `Field.Description`.",
           "required": false
         },
         {
@@ -510,7 +510,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Hides the legend visually and keeps it as the group's accessible name. Use it for a group under a heading that already names it. The first option moves up into the legend's place. While `isPending`, the spinner row stays visible.",
+          "description": "Hides the legend visually and keeps it as the group's accessible name. Use it for a group under a heading that already names it. The description, or the first option without one, moves up into the legend's place. While `isPending`, the spinner row stays visible.",
           "required": false
         },
         {
