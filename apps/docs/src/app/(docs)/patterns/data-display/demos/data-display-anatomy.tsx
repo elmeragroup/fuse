@@ -18,6 +18,8 @@ import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import { Empty } from "@elmeragroup/fuse/empty";
 import { SearchField } from "@elmeragroup/fuse/search-field";
 
+import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+
 type Status = "Paid" | "Open" | "Overdue";
 
 type Invoice = {
@@ -72,13 +74,21 @@ function invoiceColumns(onAction: (line: string) => void) {
     columns.accessor("status", {
       header: "Status",
       cell: ({ row }) => (
-        <Badge size="sm" variant={STATUS_VARIANTS[row.original.status]}>
-          {row.original.status}
-        </Badge>
+        <span className="inline-flex items-center">
+          <Badge size="sm" variant={STATUS_VARIANTS[row.original.status]}>
+            {row.original.status}
+          </Badge>
+          {row.original.number === "1039" ? <AnatomyMarker n={3} at="inline" /> : null}
+        </span>
       ),
     }),
     columns.accessor("due", {
-      header: ({ header }) => <header.SortButton>Due</header.SortButton>,
+      header: ({ header }) => (
+        <span className="inline-flex items-center">
+          <header.SortButton>Due</header.SortButton>
+          <AnatomyMarker n={2} at="inline" />
+        </span>
+      ),
       sortFn: "datetime",
       // The zone keeps the server's text and the browser's the same.
       cell: ({ cell }) => <cell.DateCell timeZone="Europe/Oslo" />,
@@ -86,8 +96,9 @@ function invoiceColumns(onAction: (line: string) => void) {
     columns.accessor("amount", {
       // Amounts line up on their last digit, so the header and the figures sit at the end.
       header: ({ header }) => (
-        <span className="flex justify-end">
+        <span className="flex items-center justify-end">
           <header.SortButton>Amount</header.SortButton>
+          <AnatomyMarker n={4} at="inline" />
         </span>
       ),
       cell: ({ cell }) => (
@@ -132,8 +143,10 @@ export function DataDisplayAnatomy() {
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="max-w-xs">
+    // The markers number the parts the page lists under the demo; the gutter at the start holds two.
+    <div className="flex flex-col gap-4 ps-10">
+      <div className="max-w-xs relative">
+        <AnatomyMarker n={1} at="middle" />
         <SearchField
           label="Search invoices"
           placeholder="Invoice number or customer"
@@ -173,7 +186,10 @@ export function DataDisplayAnatomy() {
             </Empty.Root>
           }
         />
-        <table.Pagination pageSizes={[5, 10]} />
+        <div className="relative">
+          <AnatomyMarker n={6} at="middle" />
+          <table.Pagination pageSizes={[5, 10]} />
+        </div>
       </table.AppTable>
     </div>
   );

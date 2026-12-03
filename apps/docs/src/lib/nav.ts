@@ -4,6 +4,7 @@ import type { ComponentOutline, TocItem } from "./docs-model";
 import type { NavGroup, NavItem } from "./nav-groups";
 import { navGroups, navItems } from "./nav-groups";
 import { COMPONENTS_PREFIX, componentHref } from "./pages";
+import { patternToc } from "./pattern-pages";
 import { usagePageAt } from "./usage-pages";
 
 /** Flat alphabetical list of every published component page, charts included. */
@@ -37,11 +38,11 @@ function tocForComponent(component: ComponentOutline): readonly TocItem[] {
   ];
 }
 
-/** The on-page TOC of a route: a component page's, a Usage page's sections, or none. */
+/** The on-page TOC of a route: a component page's, a Usage page's sections, a pattern page's, or none. */
 export function tocForPath(pathname: string): readonly TocItem[] {
   const component = componentForPath(pathname);
   if (component !== undefined) return tocForComponent(component);
-  return usagePageAt(pathname)?.sections ?? [];
+  return usagePageAt(pathname)?.sections ?? patternToc(pathname);
 }
 
 /**

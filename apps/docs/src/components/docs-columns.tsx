@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 import { isWidePage } from "../lib/pages";
+import { isPatternPage } from "../lib/pattern-pages";
 import { tv } from "../lib/tv";
 
 const docsColumns = tv({
@@ -15,6 +16,8 @@ const docsColumns = tv({
       standard: "max-w-[1200px] min-[60rem]:grid-cols-[240px_minmax(0,1fr)_180px]",
       // The side nav and the page, which takes the room a block's live preview needs.
       wide: "max-w-[1600px]",
+      // The side nav, a 780px measure and a 200px On this page column, as the pattern designs lay out.
+      patterns: "max-w-[1440px] min-[60rem]:grid-cols-[240px_minmax(0,876px)_232px]",
     },
   },
 });
@@ -30,7 +33,8 @@ type DocsColumnsProps = {
  * through `data-layout` and `isWidePage`.
  */
 export function DocsColumns({ children }: DocsColumnsProps): ReactElement {
-  const layout = isWidePage(usePathname()) ? "wide" : "standard";
+  const pathname = usePathname();
+  const layout = isWidePage(pathname) ? "wide" : isPatternPage(pathname) ? "patterns" : "standard";
   return (
     <div className={docsColumns({ layout })} data-layout={layout}>
       {children}
