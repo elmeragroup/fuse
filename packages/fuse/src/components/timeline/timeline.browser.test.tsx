@@ -199,6 +199,23 @@ describe("Timeline", () => {
     expect([description.id, px(getComputedStyle(description).fontSize)]).toEqual(["placed-copy", 14]);
   });
 
+  it("keeps a hidden Badges row hidden when a consumer forwards data-slot as undefined", () => {
+    renderContents([
+      <>
+        <Timeline.Badges hidden data-slot={undefined}>
+          <Timeline.Badge>Spot</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+    ]);
+    const row = required(
+      contentOf(itemsIn(0, 0)[0]).querySelector("[data-timeline-part=badges]") ?? undefined,
+      "a row"
+    );
+    expect(row.getAttribute("data-slot")).toBe("timeline-badges");
+    expect(getComputedStyle(row).display).toBe("none");
+  });
+
   for (const indicatorSize of ["dot", "md", "lg"] as const) {
     for (const layout of ["vertical", "horizontal"] as const) {
       it(`keeps the ${layout} ${indicatorSize} rail invariants, each mark on its title and the first at the list start`, () => {
@@ -829,6 +846,25 @@ describe("Timeline geometry", () => {
       const off = Math.abs(centerY(box(markOf(item))) - line);
       expect(off, `${lead.textContent}: on the line`).toBeLessThanOrEqual(LAYOUT_UNIT);
     }
+  });
+
+  it("lets a Time lead after an empty Badges row when a populated row follows it", () => {
+    renderContents([
+      <>
+        <Timeline.Badges />
+        <Timeline.Time date="2026-04-14">14 April 2026</Timeline.Time>
+        <Timeline.Badges>
+          <Timeline.Badge>Spot</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+    ]);
+    const [item] = itemsIn(0, 0);
+    const time = required(contentOf(item).querySelector("time") ?? undefined, "a time");
+    // The Time takes the Title's line, so its line box centers on the mark exactly.
+    expect(px(getComputedStyle(time).lineHeight)).toBe(px(getComputedStyle(titleOf(item)).lineHeight));
+    const line = box(time).top + px(getComputedStyle(time).lineHeight) / 2;
+    expect(Math.abs(centerY(box(markOf(item))) - line), "on the line").toBeLessThanOrEqual(LAYOUT_UNIT);
   });
 
   it("wraps a long label inside its badge and its Badges row, above the Title, the mark beside its first line and a short sibling's pill", () => {

@@ -38,6 +38,15 @@ describe("makeVariableIndex", () => {
     expect(index.owns("--primary")).toBe(true);
     expect(index.owns("--tw-ring-color")).toBe(false);
   });
+
+  // CSS function names are ASCII case-insensitive, so `ROUND()` type-checks its arguments as
+  // `round()` does: Chromium computes `ROUND(0px, 2px)` and rejects `ROUND(0, 2px)`.
+  it("keeps a zero length apart from a unitless zero inside an upper-case math function", () => {
+    const step = { collection: "Fuse tokens", name: "step" };
+    const rounded = makeVariableIndex([{ ref: step, webSyntax: "ROUND(0px, 2px)" }]);
+    expect(rounded.lookup("ROUND(0px,2px)")).toEqual(step);
+    expect(rounded.lookup("ROUND(0, 2px)")).toBeUndefined();
+  });
 });
 
 describe("substituteVars", () => {
@@ -95,25 +104,21 @@ describe("evaluateNumber", () => {
     // §10.3: a negative step rounds by its absolute value, so `up` still rounds toward +infinity.
     expect(evaluateNumber("round(up, 5px, -2px)")).toBe(6);
     expect(affineLength("round(up, 5px, -2px)")?.constant).toBe(6);
-    // A step of 0, a missing step or a step of another type computes no value.
-    expect(["round(5px, 0px)", "round(5px)", "round(5px, 2)"].map(evaluateNumber)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    // A step of 0 or a missing step computes no value.
+    expect(["round(5px, 0px)", "round(5px)"].map(evaluateNumber)).toEqual([undefined, undefined]);
     // `max()` over a length and a number has no type, so the round over it computes none either.
     expect(affineLength("round(max(10px, 11), 2px)")).toBeUndefined();
-    // A rounded percentage holds no length without its basis.
-    expect(affineLength("round(50%, 2%)")).toBeUndefined();
   });
 
   // Chromium gives a width whose round() has a trailing comma its initial value, since an empty
-  // argument makes the function invalid. Without a basis a percentage is no length and no number.
+  // argument makes the function invalid, in a nested `max()` too. Without a basis a percentage is
+  // no length and no number.
   it("computes no round() with an empty argument, a percentage, or operands of two units", () => {
     const invalid = [
       "round(5px, 2px,)",
       "round(,5px, 2px)",
       "round(up,,5px, 2px)",
+      "round(max(5px,), 2px)",
       "round(50%, 2px)",
       "round(50%, 2%)",
       "round(5px, 2)",
@@ -451,5 +456,14 @@ describe("sameCssValue", () => {
   it("keeps a zero length apart from a unitless zero inside round()", () => {
     expect(sameCssValue("width", "round(0px, 2px)", "round(0, 2px)")).toBe(false);
     expect(sameCssValue("width", "round(0px, 2px)", "round(0px,2px)")).toBe(true);
+  });
+
+  // With `--value: up, 4px` Chromium computes `round(var(--value) + 1px, 2px)` as 6px and gives
+  // `round(calc(var(--value) + 1px), 2px)` its initial value: the `calc()` keeps the variable's
+  // comma inside one argument, so the wrapper is no parenthesis there.
+  it("keeps a calc() that fills a round() argument apart from its bare sum", () => {
+    expect(
+      sameCssValue("width", "round(calc(var(--value) + 1px), 2px)", "round(var(--value) + 1px, 2px)")
+    ).toBe(false);
   });
 });

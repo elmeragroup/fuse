@@ -30,6 +30,16 @@
      `timeline-current`, `timeline-upcoming` and `timeline-error`. The childless
      mark's glyphs are its direct children, which its own status classes show.
    - On the root: `timeline-has-opposite`.
+   - On an Item's Content: `timeline-leading-line`, which styles the Content's first shown part
+     that is not a Badges row, when it is a Time or a Description and no Badges row before it shows
+     a child. A `template`, such as the one React's streamed shell leaves for a pending Suspense
+     boundary, and a `hidden` part show nothing, so they count as no part, as does a Badges row
+     whose children are all `hidden` or `template`s. The `:has()` that asks whether a row shows a
+     child sits on the Content and reads only rows before every other shown part, so a populated
+     row after the part leaves it leading. No `:has()` sits before a `~`, which makes Chromium
+     restyle elements far from the list, such as every bar of a chart that mounts a tick
+     (`chart-restyle.browser.test.tsx`). The whole selector sits in `:where()`, so a consumer's
+     `leading-*` on the part still wins.
 
    An opposite cell counts only when it is neither `:empty` nor `[hidden]`, so an empty or hidden
    `Timeline.Opposite` reserves no column or row. Each `:has()` names the Item by `li` and the
@@ -113,6 +123,23 @@
 }
 @custom-variant timeline-has-opposite {
   &:has(> li:not([hidden]) > [data-timeline-part="opposite"]:not(:empty, [hidden])) {
+    @slot;
+  }
+}
+@custom-variant timeline-leading-line {
+  :where(
+    &:not(
+        :has(
+          > [data-timeline-part="badges"]:not([hidden]):not(
+              :not(template, [hidden], [data-timeline-part="badges"]) ~ *
+            )
+            > :not([hidden], template)
+        )
+      )
+      > :is([data-timeline-part="time"], [data-timeline-part="description"]):not(
+        :not(template, [hidden], [data-timeline-part="badges"]) ~ *
+      )
+  ) {
     @slot;
   }
 }

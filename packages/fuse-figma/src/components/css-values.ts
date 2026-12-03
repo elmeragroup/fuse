@@ -238,7 +238,7 @@ function insideMath(value: string): readonly boolean[] {
     } else if (value[index] === ")") {
       functions.pop();
     }
-    return functions.some((name) => MATH_FUNCTIONS.has(name));
+    return functions.some((name) => TYPE_CHECKED_FUNCTIONS.has(name.toLowerCase()));
   });
 }
 
@@ -353,10 +353,17 @@ function provesLength(term: string): boolean {
 }
 
 /**
- * The math functions that type-check their arguments (CSS Values 4 §10.9), so a zero length there
- * keeps its unit, and whose arguments a nested `calc()` may fill whole.
+ * The math functions whose arguments a nested `calc()` may fill whole, and whose sums a zero length
+ * may leave. `round()` is none: its first argument may be a strategy, so a `var()` in a bare
+ * argument may supply the strategy and its comma, which a `calc()` around it holds in one argument.
  */
-const MATH_FUNCTIONS: ReadonlySet<string> = new Set(["calc", "min", "max", "clamp", "round"]);
+const MATH_FUNCTIONS: ReadonlySet<string> = new Set(["calc", "min", "max", "clamp"]);
+
+/**
+ * The math functions that type-check their arguments (CSS Values 4 §10.9), so a zero length there
+ * keeps its unit, named in lower case: CSS reads a function's name case-insensitively.
+ */
+const TYPE_CHECKED_FUNCTIONS: ReadonlySet<string> = new Set([...MATH_FUNCTIONS, "round"]);
 
 /**
  * Drop the `calc()` around a whole argument of a math function, which CSS reads as parentheses
@@ -424,9 +431,11 @@ function isNumericExpression(expression: string): boolean {
         if (name === "var") {
           return true;
         }
-        const args = splitTopLevel(factor.slice(name.length + 1, -1), ",");
+        const args = mathArguments(factor.slice(name.length + 1, -1));
         return (
-          (name === "" ? args.length === 1 : MATH_FUNCTIONS.has(name)) && args.every(isNumericExpression)
+          args !== undefined &&
+          (name === "" ? args.length === 1 : MATH_FUNCTIONS.has(name)) &&
+          args.every(isNumericExpression)
         );
       })
   );
@@ -729,8 +738,8 @@ function evaluate(expression: string, basis?: number): Quantity | undefined {
     if (call[1] === "round") {
       return evaluateRound(inner, basis);
     }
-    const args = splitTopLevel(inner, ",").map((arg) => evaluateSum(arg, basis));
-    if (args.some((arg) => arg === undefined) || args.length === 0) {
+    const args = mathArguments(inner)?.map((arg) => evaluateSum(arg, basis));
+    if (args === undefined || args.some((arg) => arg === undefined)) {
       return undefined;
     }
     const defined = args.filter((arg): arg is Quantity => arg !== undefined);
@@ -745,6 +754,15 @@ function evaluate(expression: string, basis?: number): Quantity | undefined {
     return evaluateSum(trimmed.slice(1, -1), basis);
   }
   return undefined;
+}
+
+/**
+ * The comma-separated arguments of a math function, such as `round()`, `min()`, `max()` or
+ * `clamp()`, or undefined where one is empty, as in `max(5px,)`, which makes the function invalid.
+ */
+function mathArguments(inner: string): readonly string[] | undefined {
+  const args = splitFields(inner, ",");
+  return args.includes("") ? undefined : args;
 }
 
 /** The rounding strategies `round()` takes before its value (CSS Values 4 §10.7.1). */
@@ -776,8 +794,8 @@ function roundTo(strategy: string, value: number, step: number): number {
  * no length does. An empty argument, as in `round(5px, 2px,)`, makes the function invalid.
  */
 function roundArguments(inner: string): { strategy: string; value: string; step: string } | undefined {
-  const args = splitFields(inner, ",");
-  if (args.includes("")) {
+  const args = mathArguments(inner);
+  if (args === undefined) {
     return undefined;
   }
   const [first, ...rest] = args;
@@ -1151,7 +1169,10 @@ function affine(expression: string): Affine | undefined {
       return unit === "px" || unit === "" ? { unit, constant: value, coefficients: new Map() } : undefined;
     }
     // Over no variable, `min()` and `max()` pick a constant. Over one they pick per value.
-    const args = splitTopLevel(inner, ",").map(affineSum);
+    const args = mathArguments(inner)?.map(affineSum);
+    if (args === undefined) {
+      return undefined;
+    }
     const constants = args.filter((arg): arg is Affine => arg?.coefficients.size === 0);
     if (constants.length === 0 || constants.length !== args.length) {
       return undefined;

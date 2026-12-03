@@ -168,16 +168,11 @@ export const timelineVariants = tv({
       // through a rule of zero specificity, line up at the end there.
       "text-start timeline-even-cell:@min-[32rem]/timeline:text-end timeline-even-cell:@min-[32rem]/timeline:[:where(&>[data-timeline-part=badges])]:justify-end",
       "pbs-[calc(var(--timeline-lead)-var(--timeline-line)/2)] pbe-(--timeline-trail)",
-      // A Time or a Description that leads, with no shown part before it, takes the Title's line,
-      // so its first line centers on the mark. A `template`, such as the one React's streamed shell
-      // leaves for a pending Suspense boundary, a `hidden` part and a Badges row with no shown
-      // child show nothing, so they count as none. Whether a Badges row shows a child is asked of
-      // the Content, through a child `:has()`: a `:has()` before a `~` makes Chromium restyle
-      // elements far from the list, such as every bar of a chart that mounts a tick
-      // (`chart-restyle.browser.test.tsx`). The rule has zero specificity, so a consumer's
-      // `leading-*` on the part still wins, and it sets `--tw-leading`, which the Time's `text-sm`
-      // reads for its line height.
-      "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)",
+      // A Time or a Description that leads, with no shown part and no Badges row that shows a child
+      // before it, takes the Title's line, so its first line centers on the mark. The rule has zero
+      // specificity, so a consumer's `leading-*` on the part still wins, and it sets `--tw-leading`,
+      // which the Time's `text-sm` reads for its line height.
+      "timeline-leading-line:leading-(--timeline-line)",
       "timeline-alternate-cell:@max-[32rem]/timeline:[[data-timeline-part=opposite]:not(:empty,[hidden])~&]:pbs-0",
       "timeline-horizontal-cell:ps-(--timeline-inset) timeline-horizontal-cell:pe-(--timeline-trail) timeline-horizontal-cell:pbs-2 timeline-horizontal-cell:pbe-0",
     ],

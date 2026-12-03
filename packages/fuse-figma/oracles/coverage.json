@@ -3823,7 +3823,7 @@
       },
       {
         "part": "timeline-content",
-        "className": "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)"
+        "className": "timeline-leading-line:leading-(--timeline-line)"
       }
     ],
     "timeline-list-links": [
@@ -4061,7 +4061,7 @@
       },
       {
         "part": "timeline-content",
-        "className": "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)"
+        "className": "timeline-leading-line:leading-(--timeline-line)"
       }
     ],
     "toggle-group": [

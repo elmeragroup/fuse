@@ -460,7 +460,7 @@ function TimelineBadges({ className, ...props }: TimelineBadgesProps): ReactElem
     <div
       data-slot="timeline-badges"
       className={cn(badgeRow(), className)}
-      {...props}
+      {...definedProps(props)}
       data-timeline-part="badges"
     />
   );
@@ -473,7 +473,7 @@ function TimelineBadges({ className, ...props }: TimelineBadgesProps): ReactElem
 function TimelineBadge({ size = "default", ...props }: TimelineBadgeProps): ReactElement {
   return (
     <span data-slot="timeline-badge-line" className={badgeLine()} {...definedProps({ hidden: props.hidden })}>
-      <Badge data-slot="timeline-badge" size={size} {...props} data-timeline-part="badge" />
+      <Badge data-slot="timeline-badge" size={size} {...definedProps(props)} data-timeline-part="badge" />
     </span>
   );
 }
