@@ -8,14 +8,14 @@ import * as CssColor from "@elmeragroup/color/css-color";
 import * as Oklch from "@elmeragroup/color/oklch";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Wcag from "@elmeragroup/color/wcag";
+import { remToPx } from "@elmeragroup/fuse-core/theme/css-values";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+import { DENSITY_METRICS } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
+import type { DensityMetricName } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 
 import type { ResolvedColorScheme } from "../src/theme/color-scheme";
-import { remToPx } from "../src/theme/css-values";
-import type { Density } from "../src/theme/density";
-import type { ThemeInput } from "../src/theme/theme-input";
 import { ThemeScope } from "../src/theme/theme-scope";
-import { DENSITY_METRICS } from "../src/theme/tokens/density-metrics";
-import type { DensityMetricName } from "../src/theme/tokens/density-metrics";
 import { render } from "./browser-render";
 import { fkasPrivate, stampTheme } from "./theme-fixtures";
 

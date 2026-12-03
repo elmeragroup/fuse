@@ -1,0 +1,8 @@
+{
+  "aliases": {
+    "ui": "./src"
+  },
+  "tailwind": {
+    "css": "../fuse-core/tailwind.css"
+  }
+}

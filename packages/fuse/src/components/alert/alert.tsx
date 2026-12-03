@@ -2,11 +2,12 @@ import type { AriaRole, ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Info } from "../../icons/generated/info";
 import { Warning } from "../../icons/generated/warning";
 import { WarningOctagon } from "../../icons/generated/warning-octagon";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import { ITEM_DESCRIPTION_CLASSES } from "../item/item-description-classes";
 import { ItemActions, ItemContent, ItemMedia, ItemRootElement } from "../item/item-markup";

@@ -4,7 +4,8 @@
  * family's dictionary, with no runtime dependencies, so each route that counts points shares one
  * set of inflections and a live line route ships no scatter words.
  */
-import type { Inflected } from "../../../intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+
 import type { SupportedLocale } from "../../../intl/locale-context";
 
 /** The point word per locale, counted. */

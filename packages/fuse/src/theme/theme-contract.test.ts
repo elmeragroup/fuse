@@ -6,33 +6,37 @@ import { describe, expect, it } from "vitest";
 import * as Hex from "@elmeragroup/color/hex";
 import * as Oklch from "@elmeragroup/color/oklch";
 import { getOrThrow } from "@elmeragroup/color/result";
-
-import { parseStyleRules } from "../../test/css-rules";
-import { BRAND_SCOPED_ROLES, declaredThemeValue, SECONDARY_HOVER_CSS } from "../../test/theme-css-contract";
-import { assertMustOverrideCoverage, composeTheme } from "./compose-theme";
-import { tokenLiteral } from "./contrast";
-import { cssVarReference } from "./css-values";
-import { generateThemesCss } from "./generate-css";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import { literalContrast } from "./token-color";
-import { brandDarkPalette } from "./tokens/brand-dark-palettes";
-import { BRAND_PALETTES, BRANDED_IDENTITY_LAYER, paletteBrand } from "./tokens/brand-palettes";
-import { brandPointer } from "./tokens/brand-pointers";
-import { BRAND_RAMP_TOKEN_NAMES } from "./tokens/brand-ramps";
+import { assertMustOverrideCoverage, composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { cssVarReference } from "@elmeragroup/fuse-core/theme/css-values";
+import { generateThemesCss } from "@elmeragroup/fuse-core/theme/generate-css";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { literalContrast } from "@elmeragroup/fuse-core/theme/token-color";
+import { brandDarkPalette } from "@elmeragroup/fuse-core/theme/tokens/brand-dark-palettes";
+import {
+  BRAND_PALETTES,
+  BRANDED_IDENTITY_LAYER,
+  paletteBrand,
+} from "@elmeragroup/fuse-core/theme/tokens/brand-palettes";
+import { brandPointer } from "@elmeragroup/fuse-core/theme/tokens/brand-pointers";
+import { BRAND_RAMP_TOKEN_NAMES } from "@elmeragroup/fuse-core/theme/tokens/brand-ramps";
 import {
   assignedTokenNames,
   LIGHT_ONLY_KEYS,
   LIGHT_RESET_KEYS,
   MUST_OVERRIDE_DARK,
   TOKEN_NAMES,
-} from "./tokens/contract";
-import type { LightResetKey, TokenLayer, TokenName } from "./tokens/contract";
-import { DEFAULTS } from "./tokens/defaults";
-import { NEUTRAL_DARK_PALETTE } from "./tokens/neutral-dark-palette";
-import { paletteLayers } from "./tokens/palette-layers";
-import { PRIMITIVES } from "./tokens/primitives";
-import { THEME_RESET_KEYS } from "./tokens/reset-keys";
-import { segmentSheet } from "./tokens/segment-sheets";
+} from "@elmeragroup/fuse-core/theme/tokens/contract";
+import type { LightResetKey, TokenLayer, TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
+import { DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
+import { NEUTRAL_DARK_PALETTE } from "@elmeragroup/fuse-core/theme/tokens/neutral-dark-palette";
+import { paletteLayers } from "@elmeragroup/fuse-core/theme/tokens/palette-layers";
+import { PRIMITIVES } from "@elmeragroup/fuse-core/theme/tokens/primitives";
+import { THEME_RESET_KEYS } from "@elmeragroup/fuse-core/theme/tokens/reset-keys";
+import { segmentSheet } from "@elmeragroup/fuse-core/theme/tokens/segment-sheets";
+
+import { parseStyleRules } from "../../test/css-rules";
+import { BRAND_SCOPED_ROLES, declaredThemeValue, SECONDARY_HOVER_CSS } from "../../test/theme-css-contract";
+import { tokenLiteral } from "./contrast";
 
 /** fkas-company's light sheet through the real accessor; the sheet table must keep it. */
 function fkasCompanyLight(): TokenLayer {

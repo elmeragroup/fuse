@@ -5,9 +5,10 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { cardSectionVariants } from "./card-variants";
 
 /** Props for `Card.SectionButton`, a native button's props and `render`. */

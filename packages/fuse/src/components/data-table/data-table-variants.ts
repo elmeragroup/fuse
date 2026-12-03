@@ -58,8 +58,8 @@
  * selector, and the handle's inset reads it. The handle moves 2px toward the end only where it is
  * raised, and a consumer's `end-*` class on the handle still replaces the inset.
  */
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 export const dataTableVariants = tv({
   slots: {

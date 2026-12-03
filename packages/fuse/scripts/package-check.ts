@@ -1,10 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { combinedFailure, runCommandAsync, settleAll } from "@elmeragroup/fuse-core/scripts/run-command";
+import type { CommandOutput } from "@elmeragroup/fuse-core/scripts/run-command";
+
 import { CSS_ENTRY_NAMES, discoverEntries } from "./entries";
 import { checkPackedChartBundles, checkPackedGrowthRule } from "./package-check-chart";
 import {
   checkPackedBootstrap,
+  checkPackedCoreInlined,
   checkPackedDirectives,
   checkPackedExports,
   checkPackedFlags,
@@ -19,8 +23,6 @@ import { checkPackedReactCompatibility } from "./package-check-react";
 import { checkPackedTailwindFloor } from "./package-check-tailwind";
 import { releaseAgeCutoff } from "./packed-consumer";
 import { packageRootFromScript } from "./paths";
-import { combinedFailure, runCommandAsync, settleAll } from "./run-command";
-import type { CommandOutput } from "./run-command";
 import { fail, linkConsumerModules, withExtractedTarballAsync } from "./tarball";
 
 const packageRoot = packageRootFromScript(import.meta.url);
@@ -73,7 +75,7 @@ try {
       attw.then(printOutput),
     ]);
     try {
-      runInProcessChecks(extracted);
+      runInProcessChecks(tarball, extracted);
     } catch (error) {
       controller.abort();
       // Tools that failed on their own are reported beside this error; abort echoes drop out.
@@ -94,7 +96,7 @@ try {
   fail(error instanceof Error ? error.message : String(error));
 }
 
-function runInProcessChecks(extracted: string): void {
+function runInProcessChecks(tarball: string, extracted: string): void {
   const consumerRoot = join(dirname(extracted), "consumer");
   mkdirSync(consumerRoot, { recursive: true });
   linkConsumerModules(consumerRoot, extracted, packageRoot);
@@ -107,6 +109,7 @@ function runInProcessChecks(extracted: string): void {
   checkPackedPeers(extracted);
   checkPackedRuntimeExports(exported, discovered);
   checkPackedDirectives(extracted, discovered);
+  checkPackedCoreInlined(tarball, extracted, discovered);
   checkPackedFlags(extracted, consumerRoot, exported[importSpecifier("flags")]);
   checkPackedTwemojiNotices(extracted);
   checkValidateThemeEnv(extracted);

@@ -4,7 +4,8 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
 
-import { mergeClassName } from "../../styles/merge-class-name";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { separatorClass } from "./separator-class";
 
 type SeparatorPrimitiveProps = ComponentProps<typeof SeparatorPrimitive>;

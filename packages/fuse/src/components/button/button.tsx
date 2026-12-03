@@ -5,13 +5,14 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import type { VariantProps } from "tailwind-variants";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { usePredictedEvents } from "../../hooks/use-predicted-events";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { buttonVariants } from "./button-variants";
 
 /** Every Button `size`: the label sizes and the square `icon*` sizes. */
 export type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;

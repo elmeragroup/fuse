@@ -7,7 +7,7 @@
  * underneath, so this recipe is not a control size. The `media` and `title` slots add to Item.Media's
  * and Item.Title's own classes.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const alertVariants = tv({
   slots: {

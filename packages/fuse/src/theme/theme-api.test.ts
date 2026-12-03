@@ -3,6 +3,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+import { documentAttributes } from "@elmeragroup/fuse-core/theme/document-attributes";
+import { THEME_ATTRIBUTE_NAMES, themeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import { BRANDS, LEGAL_THEMES, parseThemeSlug, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+import { coerceTheme, isThemeDevelopment, validateTheme } from "@elmeragroup/fuse-core/theme/validate-theme";
+
+import fuseCss from "../../../fuse-core/src/styles/fuse.css?raw";
 import {
   DEFAULT_BOOTSTRAP_MANIFEST,
   DUPLICATE_BOOTSTRAP_MESSAGE,
@@ -10,7 +18,6 @@ import {
 } from "../../test/color-scheme-contract";
 import { runColorSchemeBootstrap } from "../../test/memory-color-scheme-platform";
 import { fkasPrivate } from "../../test/theme-fixtures";
-import fuseCss from "../styles/fuse.css?raw";
 import {
   COLOR_SCHEME_BOOTSTRAP_SOURCE_DUPLICATE,
   COLOR_SCHEME_BOOTSTRAP_SOURCE_KEY,
@@ -18,14 +25,8 @@ import {
 } from "./color-scheme";
 import type { ColorSchemeBootstrapManifest } from "./color-scheme";
 import { diagnoseColorSchemeBootstrap } from "./color-scheme-diagnostics";
-import type { Density } from "./density";
-import { documentAttributes } from "./document-attributes";
-import { THEME_ATTRIBUTE_NAMES, themeAttributes } from "./theme-attributes";
-import { BRANDS, LEGAL_THEMES, parseThemeSlug, themeSlug } from "./theme-input";
-import type { ThemeInput } from "./theme-input";
 import { ThemeProvider, useTheme } from "./theme-provider";
 import { useColorScheme } from "./use-color-scheme";
-import { coerceTheme, isThemeDevelopment, validateTheme } from "./validate-theme";
 
 afterEach(() => {
   vi.unstubAllEnvs();

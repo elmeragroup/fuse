@@ -4,7 +4,7 @@ import {
   parseWorkspaceCatalog,
   peerFloorRelease,
   publishedDependencies,
-} from "../scripts/published-dependencies";
+} from "@elmeragroup/fuse-core/scripts/published-dependencies";
 
 describe("published dependency ranges", () => {
   const catalog = new Map([

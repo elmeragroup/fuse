@@ -1,7 +1,8 @@
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { DENSITIES } from "../src/theme/density";
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import type { RingLayer } from "./assert-invalid-ring";
 import { computedColor, ringLayers, settleTransitions } from "./assert-invalid-ring";
 

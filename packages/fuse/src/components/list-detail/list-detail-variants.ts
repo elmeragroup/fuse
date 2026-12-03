@@ -1,5 +1,5 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 // One container query per split, Tailwind's `@3xl`, `@4xl` and `@5xl` container sizes. The pane
 // and the probe share it, so the first paint and the client's layout read the same breakpoint.

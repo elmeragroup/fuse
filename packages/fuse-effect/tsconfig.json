@@ -1,0 +1,16 @@
+{
+  "extends": "@elmeragroup/typescript-config/base.json",
+  // The root tsconfig leaves this package out: it compiles against effect 4.2.0 beside the
+  // workspace's 4.1.7, and two effect versions in one program fail `duplicatePackage`.
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "target": "es2022",
+    // Effect's Schema guide asks for it, as effect/ui's README did before it moved into `effect`.
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "types": []
+  },
+  // core's theme modules read `process.env.NODE_ENV`, which a host's bundler replaces.
+  "include": ["src", "../fuse-core/process-env.d.ts"]
+}

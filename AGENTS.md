@@ -1,9 +1,20 @@
 # Working on Fuse
 
-Keep `@elmeragroup/fuse` one public package. Keep implementation helpers private.
-The root barrel exposes permanent components and theme APIs; icons, illustrations,
+Fuse publishes two renderers: `@elmeragroup/fuse` (React) and `@elmeragroup/fuse-effect`
+(Effect UI, private until its release step). Keep implementation helpers private.
+`@elmeragroup/fuse-core` holds what both share, framework-free: recipes, `styles` helpers,
+sheets, the theme generator, `PART_DENSITY` and string tables. It stays private: each renderer's
+build emits the core modules it imports into its own `dist/core`, and no published file names it.
+Put a module both renderers need in core, under the path it had in `fuse`.
+In `fuse`, the root barrel exposes permanent components and theme APIs; icons, illustrations,
 flags, optional-peer and preview entries stay opt-in subpaths.
 Preserve the React peer lower bound when choosing runtime APIs.
+
+`fuse-effect` wraps the kit of `effect/ui`: each wrapper is a plain function that returns the kit
+call's own result, keeps the kit's names and identity, and draws parts from core's recipes and
+`PART_DENSITY` slots. Write it as idiomatic Effect with no React import. It peers `effect` within
+one minor (`~4.2.0`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
+Safari 17, Firefox 128). Each component's module JSDoc keeps its compatibility record with React Fuse.
 
 ## Component composition
 

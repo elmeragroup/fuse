@@ -4,8 +4,9 @@ import type { LocalizedStringFormatter } from "@internationalized/string";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { createStringDictionary } from "@elmeragroup/fuse-core/intl/create-string-dictionary";
+
 import { SUPPORTED_LOCALES, withLocale } from "../../test/locale-matrix";
-import { createStringDictionary } from "../intl/create-string-dictionary";
 import { fixtureDictionary } from "./intl-fixture";
 import { enUS } from "./intl-fixture/en-US";
 import { fiFI } from "./intl-fixture/fi-FI";

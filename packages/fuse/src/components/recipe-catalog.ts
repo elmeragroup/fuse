@@ -9,10 +9,10 @@
  * list their icons from `PHOSPHOR_ICON_NAMES`.
  */
 
-export { accordionVariants } from "./accordion/accordion-variants";
+export { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
 export { alertVariants } from "./alert/alert-variants";
 export { badgeVariants } from "./badge/badge-variants";
-export { buttonVariants } from "./button/button-variants";
+export { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 export { confirmButtonVariants } from "./confirm-button/confirm-button-variants";
 export { THEMED_HEADING_LEVELS } from "./heading/heading-class";
 export { headingVariants } from "./heading/heading-variants";
@@ -24,7 +24,7 @@ export { METER_CONSTANTS } from "./meter/meter-constants";
 export { meterToneCell } from "./meter/meter-tone";
 export { radioIconButtonVariants } from "./radio-group/radio-group-variants";
 export { sidebarMenuButtonVariants, sidebarMenuSubButtonVariants } from "./sidebar/sidebar-variants";
-export { switchVariants } from "./switch/switch-variants";
+export { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
 export { textVariants } from "./text/text-variants";
 export { toggleVariants } from "./toggle/toggle-variants";
 export { BESPOKE_ICON_NAMES, PHOSPHOR_ICON_NAMES } from "../icons/roster";

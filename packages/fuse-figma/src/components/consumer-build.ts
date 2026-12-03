@@ -74,10 +74,11 @@ export function buildConsumerCss(
 ): Effect.Effect<AstNode[], KitSourceInvalid | KitToolFailed> {
   // The test run's setup builds the kit in Vitest's module runner
   // (`plugin/test-support/kit-setup.ts`), which cannot evaluate `import.meta.resolve`, so the
-  // sheets resolve through `require.resolve`. Both find the same files, because the four specifiers
-  // name plain paths with no import or require condition.
+  // sheets resolve through `require.resolve`. Both find the same files, because the three specifiers
+  // name plain paths with no import or require condition. `@elmeragroup/fuse/css` is a one-line stub
+  // that imports core's sheet, so the build reads core's sheet, which Fuse publishes as its own.
   const { resolve } = createRequire(import.meta.url);
-  const fuseCss = resolve("@elmeragroup/fuse/css");
+  const fuseCss = fileURLToPath(new URL("../../../fuse-core/src/styles/fuse.css", import.meta.url));
   const stylesheets = new Map<string, string>([
     ["tailwindcss/theme.css", resolve("tailwindcss/theme.css")],
     ["tailwindcss/preflight.css", resolve("tailwindcss/preflight.css")],

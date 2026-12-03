@@ -16,8 +16,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, ReactElement, RefObject } from "react";
 
+import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import type { SupportedLocale } from "../../intl/locale-context";
-import { withinFocusRingClass } from "../../styles/utils";
 import type { TapLift } from "./chart-tap-lift";
 import { CHART_STRINGS } from "./format/chart-strings";
 

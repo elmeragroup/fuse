@@ -5,7 +5,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /** Props for `VerticalTable.Header`, a native `h2`'s props and a `render` replacement. */
 export type VerticalTableHeaderProps = ComponentProps<"h2"> & {

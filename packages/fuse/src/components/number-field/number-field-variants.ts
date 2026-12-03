@@ -1,9 +1,9 @@
-import { cn } from "../../styles/cn";
-import { numberFieldGroupClass } from "../../styles/field-box";
-import { fieldEntryClass, fieldSize } from "../../styles/field-size";
-import { withinStateFaceControlClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { withinFocusRingControlClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { numberFieldGroupClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { fieldEntryClass, fieldSize } from "@elmeragroup/fuse-core/styles/field-size";
+import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The module-private recipe for NumberField's control. It is not exported from

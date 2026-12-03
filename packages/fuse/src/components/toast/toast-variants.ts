@@ -1,11 +1,12 @@
-import { toastShellClass } from "../../styles/inner-corner/toast";
+import { overlayPopupFillClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 /**
  * The module-private slot recipe. The public entry does not export it, because no consumer has
  * needed to borrow it. Toast derives `status` from the toast's `type`. It is not a consumer prop
  * and not a control size.
  */
-import { tv } from "../../styles/tv";
-import { overlayPopupFillClass } from "../overlay/overlay-classes";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
+import { toastShellClass } from "../../styles/inner-corner/toast";
 
 export const toastVariants = tv({
   slots: {

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
+import { BRAND_CODES, BRANDS } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import "../../dist/styles.css";
 import "../../dist/themes.css";
 import { render } from "../../test/browser-render";
 import { roleNamed } from "../../test/themed-browser-render";
-import { BRAND_CODES, BRANDS } from "../theme/theme-input";
-import type { ThemeInput } from "../theme/theme-input";
 import { BrandLogo } from "./brand-logo";
 
 describe("BrandLogo", () => {

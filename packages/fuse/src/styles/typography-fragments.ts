@@ -22,7 +22,7 @@
  * `secondary` is an identity alias of `foreground`, kept for consumer compatibility and
  * deprecated: `--secondary` is a surface token, never a text role. See the arm itself.
  */
-import { tv } from "./tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The `variant` prop of `Heading`, `Text`, `Span` and `Link`, over each one's own variant union.

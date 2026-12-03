@@ -8,10 +8,11 @@
  * matches: Fuse's presence-not-"false" `data-selected` and `data-disabled`, plain Tailwind
  * presence for the rest.
  */
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { calendarShellClass } from "../../styles/inner-corner/calendar";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 
 export const calendarVariants = tv({
   slots: {

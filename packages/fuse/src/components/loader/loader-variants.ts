@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The public slot recipe. Consumers who build their own pending state import it from

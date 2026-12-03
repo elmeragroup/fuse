@@ -1,4 +1,5 @@
-import type { Inflected } from "../../../intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+
 /**
  * The polar families' own words in the four locales. They live apart from `CHART_STRINGS`, so a
  * cartesian route ships none of them.

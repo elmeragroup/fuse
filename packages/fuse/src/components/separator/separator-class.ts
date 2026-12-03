@@ -1,4 +1,4 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * The Separator hairline, a 1px line in the border color across its orientation. A vertical line

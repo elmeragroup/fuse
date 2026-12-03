@@ -1,9 +1,9 @@
-import { cn } from "../../styles/cn";
-import { controlHitArea } from "../../styles/control-hit-area";
-import { controlSize } from "../../styles/control-size";
-import { dataStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlHitArea } from "@elmeragroup/fuse-core/styles/control-hit-area";
+import { controlSize } from "@elmeragroup/fuse-core/styles/control-size";
+import { dataStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * Runtime-free recipe for `RadioIconButton`'s size axis, which defaults to `icon`. It is not

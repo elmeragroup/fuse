@@ -1,11 +1,13 @@
-import { cn } from "../../styles/cn";
-import { controlLabel } from "../../styles/control-size";
-import { dataReadOnlyFillClass, fieldBoxChromeClass } from "../../styles/field-box";
+import { overlayTimedPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlLabel } from "@elmeragroup/fuse-core/styles/control-size";
+import { dataReadOnlyFillClass, fieldBoxChromeClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { dataStateFaceClass, nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { selectGroupShellClass, selectPopupShellClass } from "../../styles/inner-corner/select";
-import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
 import { triggerCaretClass } from "../../styles/trigger-caret";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 import {
   menuGroupLabelClass,
   menuItemClass,
@@ -13,7 +15,6 @@ import {
   menuItemIndicatorRoomClass,
   menuSeparatorClass,
 } from "../overlay/menu-row-classes";
-import { overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 const selectScrollArrowClass = cn(
   "z-10 flex h-6 w-full cursor-default items-center justify-center bg-popover [--surface-muted-foreground:inherit] [--surface:inherit] [&_svg:not([class*='size-'])]:size-4"

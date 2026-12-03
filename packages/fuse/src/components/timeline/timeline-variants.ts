@@ -78,7 +78,7 @@
  * cross at dot size, and its `--timeline-error-*` properties turn the error circle into the
  * rotated square there.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const timelineVariants = tv({
   slots: {

@@ -2,7 +2,7 @@
 // no component carries. It holds no React and no directive, so a Server Component may import a
 // definition module and pass the same object to client parts.
 
-import { isThemeDevelopment } from "../../theme/validate-theme";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 /**
  * Where a step shows its popup. `"target"` anchors the popup to the step's element. `"center"`

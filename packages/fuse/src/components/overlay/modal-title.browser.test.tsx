@@ -3,6 +3,8 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
@@ -18,7 +20,6 @@ import {
   stampDocumentTheme,
 } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
-import type { Density } from "../../theme/density";
 import { AlertDialog } from "../alert-dialog";
 import { Dialog } from "../dialog";
 import { Sheet } from "../sheet";

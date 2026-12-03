@@ -1,4 +1,4 @@
-import { canonicalSpaces } from "../../../intl/canonical-spaces";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
 
 /**
  * A label in two forms. Screen readers read `spoken`, and every visual place shows `text`.

@@ -3,8 +3,9 @@ import type { ComponentProps, ReactElement } from "react";
 import { parse, render } from "sugar-high/core";
 import { tokenize } from "sugar-high/lang/javascript";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 
 /**
  * The JavaScript and JSX highlighter, built from sugar-high's granular entries. The package root

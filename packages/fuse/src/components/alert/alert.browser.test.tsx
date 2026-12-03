@@ -7,6 +7,7 @@ import * as CssColor from "@elmeragroup/color/css-color";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -21,7 +22,6 @@ import {
   stampDensity,
   textNamed,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "../popover/popover";
 import { Alert } from "./alert";
 

@@ -6,10 +6,11 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import type { Bounds } from "../../temporal/bounds";
 import { temporal } from "../../temporal/temporal";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";

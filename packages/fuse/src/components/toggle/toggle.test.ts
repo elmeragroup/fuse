@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { selfFocusRingClass } from "../../styles/utils";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { toggleVariants } from "./toggle-variants";
 
 describe("toggleVariants", () => {

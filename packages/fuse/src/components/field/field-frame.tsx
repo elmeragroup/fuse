@@ -1,12 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import {
+  iconCrossfadeHidden,
+  iconCrossfadeShown,
+  iconCrossfadeTransition,
+} from "@elmeragroup/fuse-core/styles/utils";
+
 import { Check } from "../../icons/generated/check";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { iconCrossfadeHidden, iconCrossfadeShown, iconCrossfadeTransition } from "../../styles/utils";
 import { FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRoot, FieldSet } from "./field";
-import { fieldFrameVariants } from "./field-frame-variants";
 import type { RequiredMessageProps } from "./required-message-props";
 
 const fieldFrameSlots = fieldFrameVariants();

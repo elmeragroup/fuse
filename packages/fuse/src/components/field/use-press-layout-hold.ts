@@ -3,10 +3,11 @@
 import { createContext, use, useCallback, useEffect, useState } from "react";
 import type { RefCallback } from "react";
 
+import { PRESS_HOLD, PRESS_HOLD_SIZE } from "@elmeragroup/fuse-core/components/field/press-layout-hold-class";
+
 import { activeElementFrom } from "../../internal/active-element";
 import { containsAcrossShadowRoots, isNode } from "../../internal/dom-node";
 import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "../../internal/press-release";
-import { PRESS_HOLD, PRESS_HOLD_SIZE } from "./press-layout-hold-class";
 
 // The hold starts at a pointerdown captured on the document, which runs before the mousedown that
 // moves focus out of the field, and so before the blur whose validation can resize the field.

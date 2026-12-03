@@ -4,7 +4,8 @@
  * alone, never the chart's clock, so the server and the browser write the same words. The module
  * calls no hook.
  */
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 import type { SupportedLocale } from "../../intl/locale-context";
 import type { ValueFormat, XFormat } from "./chart-types";
 import { CHART_STRINGS } from "./format/chart-strings";

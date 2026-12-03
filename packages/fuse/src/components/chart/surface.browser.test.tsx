@@ -8,6 +8,8 @@ import type { ReactElement } from "react";
 
 import { describe, expect, it } from "vitest";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { SURFACE_HOSTS } from "../../../test/surface-hosts";
@@ -19,7 +21,6 @@ import {
   surfaceAt,
 } from "../../../test/surface-paint";
 import { computedContrast, stampDensity } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
 import { ClockChart } from "./clock-chart-namespace";

@@ -3,13 +3,14 @@
 import { use } from "react";
 import type { ReactNode } from "react";
 
+import type { ThemeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import type { ColorSchemeOptions, ColorSchemeScriptElementProps } from "./color-scheme";
 import { ColorSchemeRoot } from "./color-scheme-root";
 import { DocumentWriterContext, useDocumentBrand } from "./document-brand";
-import type { ThemeAttributes } from "./theme-attributes";
 import { ThemeContext, useResolvedTheme } from "./theme-context";
 import type { Theme } from "./theme-context";
-import type { ThemeInput } from "./theme-input";
 
 export type ThemeProviderProps = ColorSchemeOptions & {
   theme: ThemeInput;

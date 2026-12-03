@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 
+import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
+import { packTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 import type { ReleaseIntent } from "@elmeragroup/internal/release";
 
 import { buildPackage } from "./build";
-import { packTarball } from "./pack";
 import { packageRootFromScript } from "./paths";
 import { withoutReleaseCredentials } from "./release-credentials";
-import { runCommand } from "./run-command";
 
 const packageRoot = packageRootFromScript(import.meta.url);
 

@@ -4,10 +4,12 @@
 @import "@elmeragroup/fuse/chart.css";
 @import "@elmeragroup/fuse/themes.css";
 @import "@elmeragroup/fuse/demo-stage-density.css";
-/* Tailwind's automatic source detection is rooted at this file's own directory, so both
-   class sources are declared explicitly: the library's recipes, and the docs app itself
-   — which is where the component demos now live. */
+/* Tailwind's automatic source detection is rooted at the docs app's folder, the build's working
+   directory, so it reaches neither library. The class sources are declared explicitly: the
+   library's recipes, in Fuse's source and in core's, which Fuse imports, and the docs app itself,
+   which is where the component demos now live. */
 @source "../../../../packages/fuse/src";
+@source "../../../../packages/fuse-core/src";
 @source "../../src";
 
 @theme {

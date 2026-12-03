@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import {
@@ -14,7 +16,6 @@ import {
   textNamed,
 } from "../../../test/themed-browser-render";
 import { wordLineCount } from "../../../test/word-lines";
-import { DENSITIES } from "../../theme/density";
 import { Field } from "../field";
 import { Form } from "../form/form";
 import { Checkbox, CheckboxDescription, CheckboxGroup } from "./checkbox";

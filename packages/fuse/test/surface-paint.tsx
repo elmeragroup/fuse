@@ -18,12 +18,12 @@ import * as CssColor from "@elmeragroup/color/css-color";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
 
 import { LocaleProvider } from "../src/intl/locale-context";
-import type { ResolvedColorScheme } from "../src/theme/color-scheme-types";
-import { DENSITIES } from "../src/theme/density";
-import type { Density } from "../src/theme/density";
-import type { ThemeInput } from "../src/theme/theme-input";
 import { ThemeScope } from "../src/theme/theme-scope";
 import { render } from "./browser-render";
 import { fkasBranded, fkasPrivate } from "./theme-fixtures";

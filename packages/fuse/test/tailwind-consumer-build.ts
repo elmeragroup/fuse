@@ -8,11 +8,11 @@ import { compile } from "tailwindcss";
 import themeCss from "tailwindcss/theme.css?raw";
 import utilitiesCss from "tailwindcss/utilities.css?raw";
 
+import frameVariantsCss from "../../fuse-core/src/styles/frame-variants.css?raw";
+import fuseCss from "../../fuse-core/src/styles/fuse.css?raw";
+import skeletonRevealCss from "../../fuse-core/src/styles/skeleton-reveal.css?raw";
+import timelineVariantsCss from "../../fuse-core/src/styles/timeline-variants.css?raw";
 import twAnimateCss from "../node_modules/tw-animate-css/dist/tw-animate.css?raw";
-import frameVariantsCss from "../src/styles/frame-variants.css?raw";
-import fuseCss from "../src/styles/fuse.css?raw";
-import skeletonRevealCss from "../src/styles/skeleton-reveal.css?raw";
-import timelineVariantsCss from "../src/styles/timeline-variants.css?raw";
 
 /** The stylesheets a Tailwind-source consumer's `@import`s reach, keyed by the specifier. */
 const STYLESHEETS = new Map([

@@ -5,7 +5,8 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { Skeleton } from "../skeleton/skeleton";
 import { TableCell } from "./table-cell";
 import { TABLE_CELL_CLASSES } from "./table-cell-classes";

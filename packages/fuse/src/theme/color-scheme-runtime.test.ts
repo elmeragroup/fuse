@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { ColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+
 import { createMemoryColorSchemePlatform } from "../../test/memory-color-scheme-platform";
 import type { MemoryColorSchemePlatform, MemoryPlatformInit } from "../../test/memory-color-scheme-platform";
 import { createColorSchemeRuntime } from "./color-scheme-runtime";
 import type { ColorSchemeRuntime, ColorSchemeRuntimeConfig } from "./color-scheme-runtime";
-import type { ColorScheme } from "./color-scheme-types";
 
 // Unit under test: createColorSchemeRuntime over the in-memory port face. Every expectation
 // is a hand-written literal: what the document root, the storage area and the subscription

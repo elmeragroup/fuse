@@ -14,8 +14,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { packTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { writePublishManifest, writeSourceExports } from "../scripts/generate-exports";
-import { packTarball } from "../scripts/pack";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const commit = "53d7c332e91b6755b2b3f546ed3a39320acf914f";
@@ -31,13 +32,22 @@ afterAll(() => {
 
 /**
  * A scratch package root linked to the real package files, so the real manifest generator
- * runs its discovery and writes only scratch output.
+ * runs its discovery and writes only scratch output. Discovery follows core's imports through
+ * `node_modules`, so that is linked too.
  */
 function scratchPackageRoot(): string {
   const root = mkdtempSync(join(tmpdir(), "fuse-publish-manifest-"));
   scratchDirs.push(root);
   mkdirSync(join(root, "dist"));
-  for (const entry of ["src", "licenses", "package.json", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"]) {
+  for (const entry of [
+    "src",
+    "node_modules",
+    "licenses",
+    "package.json",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+  ]) {
     symlinkSync(join(packageRoot, entry), join(root, entry));
   }
   return root;
@@ -45,12 +55,14 @@ function scratchPackageRoot(): string {
 
 /**
  * A scratch package root whose `src` entries link to the real ones, except for the generated root
- * barrel, which is copied so the source-exports generator writes it only into scratch.
+ * barrel, which is copied so the source-exports generator writes it only into scratch. Its
+ * `node_modules` links to the real one, which discovery follows into core.
  */
 function scratchSourceRoot(manifest: ManifestFields): string {
   const root = mkdtempSync(join(tmpdir(), "fuse-source-exports-"));
   scratchDirs.push(root);
   mkdirSync(join(root, "src"));
+  symlinkSync(join(packageRoot, "node_modules"), join(root, "node_modules"));
   for (const entry of readdirSync(join(packageRoot, "src"))) {
     if (entry === "index.ts") {
       copyFileSync(join(packageRoot, "src", entry), join(root, "src", entry));

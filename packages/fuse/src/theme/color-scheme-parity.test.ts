@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+
 import { runColorSchemeBootstrap } from "../../test/memory-color-scheme-platform";
 import type { MemoryPlatformInit } from "../../test/memory-color-scheme-platform";
 import { resolveColorSchemeOptions } from "./color-scheme";
@@ -8,7 +10,6 @@ import { createBrowserColorSchemePlatform } from "./color-scheme-browser-platfor
 import { createColorSchemeRuntime } from "./color-scheme-runtime";
 import type { ColorSchemeRuntimeConfig } from "./color-scheme-runtime";
 import { colorSchemeScriptSource } from "./color-scheme-script";
-import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
 
 // Unit under test: createColorSchemeRuntime's resolution and write gate on connect.
 // Oracle: the serialized ColorSchemeScript bootstrap (colorSchemeScriptSource run in a vm over

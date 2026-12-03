@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { PART_DENSITY } from "./density-roles";
+import { PART_DENSITY } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
+
 import { PART_SKELETON, skeletonRoleOf } from "./skeleton-roles";
 import type { SkeletonRoleSource } from "./skeleton-roles";
 

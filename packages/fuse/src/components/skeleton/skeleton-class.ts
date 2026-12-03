@@ -1,4 +1,4 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * The Skeleton placeholder's class, a pulsing `muted` block with a medium corner. Its size, and any other

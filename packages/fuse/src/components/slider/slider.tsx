@@ -5,15 +5,16 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useResetRemount } from "../../hooks/use-reset-remount";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldLabel } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
-import { fieldFrameVariants } from "../field/field-frame-variants";
 import { sliderStrings } from "./intl";
 import { sliderVariants } from "./slider-variants";
 

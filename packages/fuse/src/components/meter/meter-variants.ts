@@ -5,7 +5,7 @@
  * It has one `tone` axis with four arms. `METER_TONE_TABLE` resolves the `mode` and the `level`, so
  * this recipe holds colors only.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const meterVariants = tv({
   base: "",

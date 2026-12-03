@@ -6,9 +6,10 @@ import type { DragEvent, MouseEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { isNode } from "../../internal/dom-node";
 import { pressesRegion } from "../../internal/own-click";
-import { cn } from "../../styles/cn";
 import { dragVerdict, isFileDrag } from "./drag-verdict";
 import { useFileUploadContext } from "./file-upload-context";
 import { fileUploadVariants } from "./file-upload-variants";

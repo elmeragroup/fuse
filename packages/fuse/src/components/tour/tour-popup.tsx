@@ -5,20 +5,21 @@ import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
-import { useMergedRefs } from "../../hooks/use-merged-refs";
-import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { isThemeDevelopment } from "../../theme/validate-theme";
-import { createCalendarStore, useCalendarStateField } from "../calendar/calendar-store";
-import type { CalendarStore } from "../calendar/calendar-store";
 import {
   overlayPositionerClass,
   overlaySpotlightBackdropClass,
   overlaySpotlightTintClass,
-} from "../overlay/overlay-classes";
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
+import { useMergedRefs } from "../../hooks/use-merged-refs";
+import { useReducedMotion } from "../../hooks/use-reduced-motion";
+import { definedProps } from "../../internal/defined-props";
+import { isHTMLElement } from "../../internal/dom-node";
+import { createCalendarStore, useCalendarStateField } from "../calendar/calendar-store";
+import type { CalendarStore } from "../calendar/calendar-store";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { TourController } from "./tour-controller";
 import { tourStepKey } from "./tour-definition";

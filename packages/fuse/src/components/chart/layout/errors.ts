@@ -8,7 +8,8 @@
  * range sets the time axis's span. It still throws in every build, because no fallback can draw
  * an axis of more slots than the limit, and building them freezes the tab.
  */
-import { isThemeDevelopment } from "../../../theme/validate-theme";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import type { ChartConfig } from "../chart-types";
 import type { ModelIssue } from "./cartesian-model";
 import type { LiveDataRule, LivePropIssue } from "./live-window";
@@ -318,4 +319,4 @@ export function dataMessage(
  * Whether the build is a development build, where data errors throw and hints warn. It shares the
  * theme validator's one `NODE_ENV` read, which bundlers replace at build time.
  */
-export { isThemeDevelopment as isChartDevelopment } from "../../../theme/validate-theme";
+export { isThemeDevelopment as isChartDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";

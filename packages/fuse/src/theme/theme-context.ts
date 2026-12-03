@@ -2,12 +2,12 @@
 
 import { createContext, useMemo } from "react";
 
-import { attributesOfValidatedTheme } from "./theme-attributes";
-import type { ThemeAttributes } from "./theme-attributes";
-import { themeSlug } from "./theme-input";
-import type { THEME_AXES } from "./theme-input";
-import type { ThemeInput, ThemeSlug } from "./theme-input";
-import { validateTheme } from "./validate-theme";
+import { attributesOfValidatedTheme } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import type { ThemeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import { themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { THEME_AXES } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeInput, ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { validateTheme } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 export type Theme = ThemeInput & { slug: ThemeSlug };
 

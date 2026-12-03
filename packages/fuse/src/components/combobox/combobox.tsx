@@ -8,6 +8,12 @@ import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import type { ComboboxRoot as ComboboxRootType } from "@base-ui/react";
 
+import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
@@ -19,11 +25,7 @@ import { isTextValueNode } from "../../internal/is-text-node";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
 import { pressesRegion } from "../../internal/own-click";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { chipRemoveShellClass } from "../../styles/inner-corner/listbox";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { withinStateFaceControlClass } from "../../styles/state-face";
-import { withinFocusRingControlClass } from "../../styles/utils";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { Button } from "../button/button";
 import {
@@ -34,7 +36,6 @@ import {
   InputGroupRoot,
 } from "../input-group/input-group";
 import type { InputGroupRootProps } from "../input-group/input-group";
-import { overlayPositionerClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 import { comboboxChipsVariants, comboboxVariants } from "./combobox-variants";

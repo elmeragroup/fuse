@@ -1,5 +1,6 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { menuItemClass } from "../overlay/menu-row-classes";
 
 /**

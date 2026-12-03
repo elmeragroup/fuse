@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { expectInvalidFocusRing, expectInvalidRing } from "../../../test/assert-invalid-ring";
@@ -20,7 +22,6 @@ import {
 } from "../../../test/themed-browser-render";
 import { wordLineCount } from "../../../test/word-lines";
 import type { SupportedLocale } from "../../intl/locale-context";
-import { DENSITIES } from "../../theme/density";
 import { Slider } from "./slider";
 import type { SliderValue } from "./slider";
 

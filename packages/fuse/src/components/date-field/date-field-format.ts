@@ -5,8 +5,9 @@
 // does. Intl never sees a Temporal object, which only a polyfill's Intl replacement formats: a
 // plain value formats as UTC fields in UTC, a zoned value as its instant in its own zone.
 
-import { dateTimeFormat } from "../../internal/intl-cache";
-import { canonicalSpaces } from "../../intl/canonical-spaces";
+import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+
 import { formatDateTime, formatDateTimeToParts } from "../../intl/date-time-join";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";
 import type { DateDraft, EditableSegmentType, HourCycle } from "./date-draft";

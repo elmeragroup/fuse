@@ -1,7 +1,8 @@
+import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+
 import { colorSchemeManifestsEqual, parseColorScheme } from "./color-scheme";
 import type { ColorSchemeBootstrapManifest, UseColorSchemeResult } from "./color-scheme";
 import type { ColorSchemePlatform } from "./color-scheme-platform";
-import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
 
 /** The bootstrap manifest plus the two runtime-only options, under the manifest's field names. */
 export type ColorSchemeRuntimeConfig = ColorSchemeBootstrapManifest & {

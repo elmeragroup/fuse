@@ -3,10 +3,11 @@
 import { Fragment, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, CSSProperties, MouseEvent, ReactElement, ReactNode } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
 import { pressesRegion } from "../../internal/own-click";
-import { cn } from "../../styles/cn";
 import { Skeleton } from "../skeleton/skeleton";
 import { Table } from "../table/table";
 import type { TableRootProps } from "../table/table";
