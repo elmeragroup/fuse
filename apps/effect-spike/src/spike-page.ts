@@ -1,9 +1,11 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { Command, UiSchema } from "@effect/ui";
-import { Field } from "@effect/ui-kit";
-import { Html } from "@effect/ui/html";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import { Field } from "effect/ui/kit";
+import * as UiSchema from "effect/ui/UiSchema";
 
 import { buttonVariants, fieldVariants, inputVariants } from "@elmeragroup/fuse/recipe-catalog";
 

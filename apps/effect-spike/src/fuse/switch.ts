@@ -1,8 +1,9 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { Switch } from "@effect/ui-kit";
-import type { SwitchParts } from "@effect/ui-kit/Switch";
-import type { Html } from "@effect/ui/html";
-import type * as View from "@effect/ui/View";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import type * as Html from "effect/ui/html/Html";
+import { Switch } from "effect/ui/kit";
+import type { SwitchParts } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
 
 import { cn, switchVariants } from "@elmeragroup/fuse/recipe-catalog";
 

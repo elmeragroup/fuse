@@ -1,16 +1,17 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { Dialog } from "@effect/ui-kit";
-import type * as Component from "@effect/ui/Component";
-import type { Html } from "@effect/ui/html";
-import type * as View from "@effect/ui/View";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import type * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import { Dialog } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
 
 import {
   buttonVariants,
   cn,
   dialogContentVariants,
   dialogVariants,
-  focusRing,
   overlayCornerCloseClass,
+  selfFocusRingClass,
 } from "@elmeragroup/fuse/recipe-catalog";
 
 import { closeLabel } from "./close-label";
@@ -70,8 +71,6 @@ export type FuseDialogParts<Msg> = Omit<KitDialogParts, "trigger" | "title" | "d
   ) => TagBuilder<Msg, View.Requirements<C[number]>, "div"> | undefined;
 };
 
-const selfFocusRing = focusRing({ target: "self" }).root();
-
 /**
  * Fuse's Dialog drawn on the kit's dialog. It returns the kit call's own result.
  *
@@ -99,11 +98,12 @@ export const FuseDialog = <Msg, RV = never, RF = never>(
       view({
         ...dialog,
         trigger: (element) =>
-          dialog.trigger(styled(element.attr("data-slot", "dialog-trigger"), selfFocusRing)),
+          dialog.trigger(styled(element.attr("data-slot", "dialog-trigger"), selfFocusRingClass)),
         title: (element) => dialog.title(styled(element.attr("data-slot", "dialog-title"), slots.title())),
         description: (element) =>
           dialog.description(styled(element.attr("data-slot", "dialog-description"), slots.description())),
-        close: (element) => dialog.close(styled(element.attr("data-slot", "dialog-close"), selfFocusRing)),
+        close: (element) =>
+          dialog.close(styled(element.attr("data-slot", "dialog-close"), selfFocusRingClass)),
         header: (element) => styled(element.attr("data-slot", "dialog-header"), slots.header()),
         content: (contentOptions, ...body) => {
           const backdropBlur = contentOptions.backdropBlur ?? true;

@@ -1,8 +1,9 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { Accordion, AccordionItem } from "@effect/ui-kit";
-import type * as Component from "@effect/ui/Component";
-import type { Html } from "@effect/ui/html";
-import type * as View from "@effect/ui/View";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import type * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import { Accordion, AccordionItem } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
 
 import { accordionVariants } from "@elmeragroup/fuse/recipe-catalog";
 

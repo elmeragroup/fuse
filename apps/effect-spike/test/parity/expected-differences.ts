@@ -66,7 +66,7 @@ export const RECORDED_CAUSES = {
   'dialog/open dialog-overlay: data-dialog-backdrop="→dialog-content" only in Effect':
     "the kit's marker for its backdrop",
   'dialog/open dialog-portal > div: data-dialog-blocker="" only in Effect':
-    "both draw a layer over the page as the portal's first child: Base UI's internal backdrop, the kit's blocker",
+    "both draw a layer over the page in the portal: Base UI's internal backdrop as its first child, the kit's blocker as its last, beneath the popup at z-index -2",
   "dialog/open dialog-portal > span: 2 in React, 0 in Effect":
     "Base UI's focus guards around the popup; the kit draws none, and row D shows Tab still stays inside",
   'dialog/open dialog-content: data-base-ui-focusable="" only in React':

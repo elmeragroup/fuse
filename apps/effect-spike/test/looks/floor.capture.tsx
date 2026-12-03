@@ -9,7 +9,7 @@ import { stampDocumentPerTest } from "../document-stamp";
 import { mountDialog } from "../fixtures/effect-fixtures";
 
 // Row E records, it does not gate. The kit draws its dialog portal as a manual popover in the top
-// layer, and without the Popover API it draws it in place (`@effect/ui`'s html/internal/dom.ts reads
+// layer, and without the Popover API it draws it in place (`effect`'s ui/html/internal/dom.ts reads
 // `showPopover` and `hidePopover` on each element when it shows one). Fuse's floor is Chrome 111 and
 // Safari 16.4; the Popover API arrived in Chrome 114 and Safari 17. This capture opens the dialog
 // inside an ancestor that is transformed, clipped and themed apart from the document, with the API

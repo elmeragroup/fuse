@@ -1,5 +1,6 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import type { Html } from "@effect/ui/html";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import type * as Html from "effect/ui/html/Html";
 
 // Fuse's icons are React components over Phosphor's React package, so no React-free import draws
 // them. These are Phosphor 2.1.10's bold `CaretDown` and `X` paths, the weight Fuse's icon adapter

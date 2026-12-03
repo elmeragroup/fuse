@@ -1,7 +1,8 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { BrowserHost } from "@effect/ui/html";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
 
 import { PAGE_DEFAULTS } from "./document-theme";
 import { SpikePage } from "./spike-page";

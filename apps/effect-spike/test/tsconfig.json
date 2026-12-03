@@ -3,7 +3,7 @@
   "compilerOptions": {
     // The tests render React Fuse as the oracle. Its source, which the package's exports serve, does
     // not type-check under exactOptionalPropertyTypes, so the tests leave the flag off. The adapter
-    // in src keeps it on under the app's own tsconfig, which is the one @effect/ui needs.
+    // in src keeps it on under the app's own tsconfig, which is the one effect/ui needs.
     "exactOptionalPropertyTypes": false
   },
   "include": [".", "../src"]

@@ -1,5 +1,6 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import type { Html } from "@effect/ui/html";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import type * as Html from "effect/ui/html/Html";
 
 import { cn } from "@elmeragroup/fuse/recipe-catalog";
 

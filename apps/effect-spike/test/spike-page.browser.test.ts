@@ -1,5 +1,6 @@
-// @effect-diagnostics experimentalApiUsage:off -- @effect/ui and @effect/ui-kit mark every export experimental, and this spike exists to try them
-import { BrowserHost } from "@effect/ui/html";
+// @effect-diagnostics unstableApiUsage:off -- effect/ui and its kit mark every export unstable, and this spike exists to try them
+
+import * as BrowserHost from "effect/ui/html/BrowserHost";
 import { expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 

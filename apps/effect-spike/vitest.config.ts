@@ -40,9 +40,11 @@ const optimizeDeps = {
     "@elmeragroup/fuse > tailwind-variants",
     // The consumer-class suite compiles a consumer's utilities in the page.
     "tailwindcss",
-    "@effect/ui",
-    "@effect/ui/html",
-    "@effect/ui-kit",
+    "effect/ui/Command",
+    "effect/ui/UiSchema",
+    "effect/ui/html/BrowserHost",
+    "effect/ui/html/Html",
+    "effect/ui/kit",
     "effect",
   ],
 };

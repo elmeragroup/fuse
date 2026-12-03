@@ -6,7 +6,8 @@
   "compilerOptions": { "allowJs": true },
   // Build output is not source, and a build beside lint rewrites it mid-read. This `exclude` replaces the base's, which
   // names only `node_modules`. The default `**/*` include already skips `node_modules` and dot-directories, so only
-  // `dist` needs naming. apps/effect-spike resolves its own effect@4.1.6, which @effect/ui-kit needs; in this program
-  // it would meet the catalog's 4.1.4 and fail duplicatePackage across the repo. Its own tsconfigs hold all its files.
+  // `dist` needs naming. apps/effect-spike resolves its own effect@4.2.0, the first release with effect/ui; in this
+  // program it would meet the catalog's 4.1.7 and fail duplicatePackage across the repo. Its own tsconfigs hold all
+  // its files.
   "exclude": ["**/dist", "apps/effect-spike"]
 }

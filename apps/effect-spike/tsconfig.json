@@ -4,7 +4,7 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "target": "es2022",
     "jsx": "react-jsx",
-    // @effect/ui infers some types too widely without it (its README's Requirements).
+    // Effect's Schema guide asks for it (`SCHEMA.md`), as the Effect UI README did before effect/ui moved into `effect`.
     "exactOptionalPropertyTypes": true,
     "declaration": false,
     "declarationMap": false,
