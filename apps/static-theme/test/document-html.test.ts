@@ -34,12 +34,6 @@ function expectHostFirstPaintHtml(html: string, expectedBrand = DOCUMENT_BRAND):
   expect(bootstrap?.attrs).not.toMatch(/\stype=/i);
   expect(html).not.toContain(INJECTED_BOOTSTRAP_SOURCE_KEY);
 
-  const moduleIndex = moduleScriptIndex(html);
-  const bootstrapStart = bootstrap?.start ?? -1;
-  expect(moduleIndex).toBeGreaterThan(-1);
-  expect(bootstrapStart).toBeGreaterThan(-1);
-  expect(bootstrapStart).toBeLessThan(moduleIndex);
-
   expect(html).toMatch(/background:\s*var\(--background\)/);
   expect(html).toMatch(/rel="stylesheet"/);
 }
@@ -47,11 +41,22 @@ function expectHostFirstPaintHtml(html: string, expectedBrand = DOCUMENT_BRAND):
 describe("static theme built HTML", () => {
   // first-paint.browser.test.ts runs the forced-dark document's bootstrap and checks the forced manifest.
   it.each(["dist/index.html", "dist/forced-dark.html"])(
-    "stamps brand attributes and a classic bootstrap before the module entry in %s",
+    "stamps brand attributes and one classic bootstrap in %s",
     (relativePath) => {
       expectHostFirstPaintHtml(readFixtureFile(relativePath));
     }
   );
+
+  // first-paint.browser.test.ts checks index.html's order through the browser's parser; it does not
+  // parse the forced-dark entry.
+  it("puts the bootstrap before the module entry in dist/forced-dark.html", () => {
+    const html = readFixtureFile("dist/forced-dark.html");
+    const bootstrapStart = bootstrapScripts(html)[0]?.start ?? -1;
+    const moduleIndex = moduleScriptIndex(html);
+    expect(moduleIndex).toBeGreaterThan(-1);
+    expect(bootstrapStart).toBeGreaterThan(-1);
+    expect(bootstrapStart).toBeLessThan(moduleIndex);
+  });
 
   it.each(["data-theme-brand", "data-theme-identity", "data-theme-segment", "data-density"])(
     "fails the build when index.html already carries %s",

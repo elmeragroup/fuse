@@ -468,6 +468,10 @@ export default defineConfig({
     "plop-templates/**",
     // The skill evals copy these apps out of the repo and install them there.
     "tooling/skill-evals/fixtures/**",
+    // TanStack Router writes the route tree on every build and asks for it to go unlinted.
+    "apps/first-paint-tanstack-start/src/routeTree.gen.ts",
+    // React Router writes its route types here on every build.
+    "apps/first-paint-react-router/.react-router/**",
     "**/.artifacts/**",
     "**/.cache/**",
     "**/node_modules/**",

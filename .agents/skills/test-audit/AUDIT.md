@@ -14,7 +14,7 @@ sweep for a single junk pattern. Draw the lanes from these test trees:
 - `packages/fuse`: its `src/` suites, root `src/*.test.ts` package gates, type
   tests, and `test/` support and packed-consumer checks;
 - `packages/color` and `packages/fuse-figma`;
-- `apps/docs/test` and `apps/static-theme/test`;
+- `apps/docs/test`, `apps/static-theme/test` and the `apps/first-paint-*/test` folders;
 - the repo-policy suite in `test/`.
 
 Prefer a few candidates you can prove to a long speculative inventory.
@@ -68,9 +68,12 @@ a changeset. Read [scripts/RELEASE.md](../../../scripts/RELEASE.md) first.
 2. For a removed source grep or manifest assertion, run the lint rule, script
    or turbo task that owns the real contract, such as `package:check`,
    `test:packed-consumer`, `test:repo-policy` or `docs#generate`.
-3. Rebuild `apps/docs` and `apps/static-theme` before running their tests
-   through Vitest directly. Both read the last build: the docs global setup
-   runs `next start`, and the static-theme tests read and serve its `dist/`.
+3. Before running a suite that reads build output through Vitest directly,
+   rebuild its app. The docs `server` and `browser` projects run `next start`,
+   static-theme's `unit` and `browser` projects read and serve its `dist/`, and
+   each `apps/first-paint-*` `browser` project serves its last build through
+   `next start` or `vite preview`. The `apps/first-paint-*` `unit` projects read
+   source and need no rebuild.
 4. Before review, run the gates the Tests section of `AGENTS.md` names.
 5. Read `git diff --numstat` and count production and tooling lines separately
    from test and test-support lines.

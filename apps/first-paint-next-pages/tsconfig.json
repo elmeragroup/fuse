@@ -1,0 +1,11 @@
+{
+  "extends": "@elmeragroup/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "jsx": "preserve",
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["lib", "pages", "test", "next.config.ts", "vitest.config.ts", "next-env.d.ts"],
+  "exclude": ["node_modules", ".next"]
+}

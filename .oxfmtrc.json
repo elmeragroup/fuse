@@ -45,6 +45,10 @@
     "apps/docs/src/generated/**",
     // The skill evals' planted apps stay byte for byte as the review rounds of #1202 wrote them.
     "tooling/skill-evals/fixtures/planted/**",
+    // TanStack Router writes the route tree on every build and asks for it to go unformatted.
+    "apps/first-paint-tanstack-start/src/routeTree.gen.ts",
+    // React Router writes its route types here on every build.
+    "apps/first-paint-react-router/.react-router/**",
     "apps/docs/src/app/(docs)/components/*/api.json",
     "apps/docs/src/app/(docs)/components/*/*.api.json",
     "packages/fuse/src/components/chart/format/fixtures/**/*.json",

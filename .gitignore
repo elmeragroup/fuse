@@ -9,6 +9,8 @@ node_modules/
 .turbo/
 .next/
 dist/
+# React Router's generated route types, which `react-router build` writes
+.react-router/
 .artifacts/
 coverage/
 .cache/

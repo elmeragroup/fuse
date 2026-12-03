@@ -1,0 +1,39 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The suites import helpers from apps/docs/test, and docs is not a dependency, so those files
+    // must be listed for an edit to them to miss this package's cache. The recipe test reads the
+    // theming handbook page for the same reason.
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/src/app/(docs)/handbook/theming/page.mdx",
+        "$TURBO_ROOT$/apps/docs/test/host-recipe.ts",
+        "$TURBO_ROOT$/apps/docs/test/host-vitest-config.ts"
+      ]
+    },
+    // The type-check reads the same helpers, so an edit to one must miss its cache too.
+    "type-check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/test/host-*.ts",
+        "$TURBO_ROOT$/apps/docs/test/html.ts",
+        "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
+        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts"
+      ]
+    },
+    "test:browser": {
+      "dependsOn": ["build"],
+      "env": ["FIRST_PAINT_BASE_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/test/host-first-paint.ts",
+        "$TURBO_ROOT$/apps/docs/test/host-server.ts",
+        "$TURBO_ROOT$/apps/docs/test/host-vitest-config.ts",
+        "$TURBO_ROOT$/apps/docs/test/html.ts",
+        "$TURBO_ROOT$/apps/docs/test/page-wait-guard.ts",
+        "$TURBO_ROOT$/apps/docs/test/suite-browser.ts"
+      ]
+    }
+  }
+}

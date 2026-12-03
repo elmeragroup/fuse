@@ -273,8 +273,9 @@ tarball in Tailwind-source mode and checks a server page rendering namespace par
 a client island and flag SVGs. The Vite fixture is the `phone` scenario of
 `packages/fuse/scripts/package-check-flags-consumer.ts`. It builds the packed tarball
 in standalone-CSS mode under a non-root base and checks the flag SVGs stay external.
-Both run inside the `test:packed-consumer` publish gate. The existing `apps/docs` and
-`apps/static-theme` first-paint proofs do not replace these fixtures.
+Both run inside the `test:packed-consumer` publish gate, which checks the packed tarballs. The
+first-paint suites in `apps/docs`, `apps/static-theme` and the `apps/first-paint-*` hosts check
+workspace builds, so they do not replace these fixtures.
 
 Set up the Vercel docs project with PR previews and enable pkg-pr-new for ephemeral
 per-PR installs. These previews have no release dist-tag or provenance claim and
