@@ -29,6 +29,34 @@ function exitFailure(invocation: string, status: number | null, signal: NodeJS.S
 /** A command killed through its `signal`: an echo of whichever sibling failure aborted it. */
 export class CommandAbortedError extends Error {}
 
+/** A command that exited with a non-zero status or a signal, with what it printed. */
+export class CommandFailedError extends Error {
+  /** The command line and how it ended, without its output. */
+  readonly summary: string;
+  /** What the command printed. */
+  readonly output: CommandOutput;
+
+  /**
+   * @param summary - The command line and how it ended, without its output.
+   * @param output - What the command printed.
+   */
+  constructor(summary: string, output: CommandOutput) {
+    super(`${summary}:\n${output.stderr || output.stdout}`);
+    this.summary = summary;
+    this.output = output;
+  }
+}
+
+/** A command stopped for running past its `timeoutMs`. */
+export class CommandTimedOutError extends CommandFailedError {}
+
+/**
+ * How long a stopped command has between SIGTERM and SIGKILL. npm answers SIGTERM mid-install by
+ * finishing its current step, which can take minutes on a slow registry, so without SIGKILL the
+ * timeout does not bound the command.
+ */
+const KILL_GRACE_MS = 5_000;
+
 /**
  * One error for failures that settled side by side, embedding every message since `fail`
  * prints only `.message`. Aborted commands merely echo a sibling's failure, so they drop out
@@ -82,11 +110,16 @@ export type CommandOutput = { readonly stdout: string; readonly stderr: string }
 
 export type RunCommandAsyncOptions = {
   readonly cwd: string;
-  /** Kills the child with SIGTERM once exceeded; the rejection says `timed out after <n>ms`. */
+  /**
+   * Stops the command once exceeded, as `signal` does. The promise rejects with
+   * `CommandTimedOutError` once the command's output has closed.
+   */
   readonly timeoutMs?: number;
   /**
-   * Aborting kills the child with SIGTERM, so a failed sibling check stops this one. The promise
-   * rejects with `CommandAbortedError` once the child has closed, not when the abort fires.
+   * Aborting stops the command, so a failed sibling check stops this one. The command gets
+   * SIGTERM, then SIGKILL 5s later if it has not exited. The promise rejects with
+   * `CommandAbortedError` once the command's output has closed, not when the abort fires. A
+   * command that had already failed when the abort fired rejects with its own failure.
    */
   readonly signal?: AbortSignal;
 };
@@ -94,7 +127,8 @@ export type RunCommandAsyncOptions = {
 /**
  * `runCommand` for checks that run beside each other. Output is captured rather than inherited
  * so concurrent commands cannot interleave; the caller prints it once the command settles, and a
- * failure's message carries it.
+ * failure's message carries it. A timeout or an abort stops the spawned process only, not any
+ * process it started.
  */
 export function runCommandAsync(
   command: string,
@@ -103,19 +137,36 @@ export function runCommandAsync(
 ): Promise<CommandOutput> {
   const invocation = renderInvocation(command, args);
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: options.cwd,
-      signal: options.signal,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let timedOut = false;
-    const timer =
-      options.timeoutMs === undefined
-        ? undefined
-        : setTimeout(() => {
-            timedOut = true;
-            child.kill("SIGTERM");
-          }, options.timeoutMs);
+    const { signal } = options;
+    if (signal?.aborted === true) {
+      reject(new CommandAbortedError(`${invocation} was aborted`, { cause: signal.reason }));
+      return;
+    }
+    const child = spawn(command, args, { cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"] });
+    // The first stop wins, so a timeout and an abort never arm two SIGKILL timers. A child that
+    // has exited is not stopped, so its own exit decides the outcome. `child.kill` signals nothing
+    // once Node has reaped the child, so a late SIGKILL cannot reach a recycled pid.
+    let stopped: CommandAbortedError | "timed out" | undefined;
+    let killTimer: NodeJS.Timeout | undefined;
+    const stop = (reason: CommandAbortedError | "timed out"): void => {
+      if (stopped !== undefined || child.exitCode !== null || child.signalCode !== null) {
+        return;
+      }
+      stopped = reason;
+      child.kill("SIGTERM");
+      killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+    };
+    const onAbort = (): void => {
+      stop(new CommandAbortedError(`${invocation} was aborted`, { cause: signal?.reason }));
+    };
+    const deadline =
+      options.timeoutMs === undefined ? undefined : setTimeout(() => stop("timed out"), options.timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const settle = (): void => {
+      clearTimeout(deadline);
+      clearTimeout(killTimer);
+      signal?.removeEventListener("abort", onAbort);
+    };
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -124,33 +175,32 @@ export function runCommandAsync(
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;
     });
-    // Node reports an abort as an 'error' right after signalling the child, before it exits,
-    // so an aborted command settles only on 'close': a caller that removes the command's cwd once
-    // the promise settles cannot race writes the dying child still makes. Any other 'error' is a
-    // spawn failure, after which Node does not promise a 'close', so it rejects at once.
-    let aborted: CommandAbortedError | undefined;
+    // The spawn gets no `signal`, so an 'error' is a spawn failure or a signal `child.kill` could
+    // not send, and Node does not promise a 'close' after either. The command otherwise settles
+    // on 'close', once its output has closed, so a caller that removes the command's cwd once the
+    // promise settles cannot race its writes.
     child.on("error", (error) => {
-      clearTimeout(timer);
-      if (error.name === "AbortError") {
-        aborted = new CommandAbortedError(`${invocation} was aborted`, { cause: error });
+      settle();
+      reject(new Error(`${invocation} failed to spawn or could not be signalled`, { cause: error }));
+    });
+    child.on("close", (status, exitSignal) => {
+      settle();
+      if (stopped instanceof CommandAbortedError) {
+        reject(stopped);
         return;
       }
-      reject(new Error(`${invocation} failed to spawn`, { cause: error }));
-    });
-    child.on("close", (status, signal) => {
-      clearTimeout(timer);
-      if (aborted !== undefined) {
-        reject(aborted);
+      const output = { stdout, stderr };
+      if (stopped === "timed out") {
+        reject(
+          new CommandTimedOutError(`${invocation} timed out after ${String(options.timeoutMs)}ms`, output)
+        );
         return;
       }
       if (status === 0) {
-        resolve({ stdout, stderr });
+        resolve(output);
         return;
       }
-      const failure = timedOut
-        ? `${invocation} timed out after ${String(options.timeoutMs)}ms`
-        : exitFailure(invocation, status, signal);
-      reject(new Error(`${failure}:\n${stderr || stdout}`));
+      reject(new CommandFailedError(exitFailure(invocation, status, exitSignal), output));
     });
   });
 }
