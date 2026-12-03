@@ -8,7 +8,7 @@ import type { ComponentApiArtifact, SearchEntry } from "../src/lib/docs-model";
 import { HOME_PAGE, STATIC_PAGES } from "../src/lib/pages";
 import { matchesEveryToken, queryTokens, rankEntries } from "../src/lib/search";
 import { STUDIO_PAGES } from "../src/studio/registration";
-import { ALIAS_PAGES } from "./component-inventory";
+import { ALIAS_PAGES, USAGE_INVENTORY } from "./component-inventory";
 import { docsBaseUrl } from "./docs-server";
 
 describe("search index", () => {
@@ -17,7 +17,12 @@ describe("search index", () => {
       HOME_PAGE.href,
       ...STATIC_PAGES.filter((page) => page.group !== "blocks").map((page) => page.href),
       ...STUDIO_PAGES.map((page) => page.href),
-      ...COMPONENT_PAGES.map((component) => `/components/${component.slug}`),
+      // A reviewed component with a Usage tab is found twice: its Code page, then its Usage page.
+      ...COMPONENT_PAGES.flatMap((component) =>
+        USAGE_INVENTORY.includes(component.slug)
+          ? [`/components/${component.slug}`, `/components/${component.slug}/usage`]
+          : [`/components/${component.slug}`]
+      ),
       "/blocks/app-shell",
     ]);
   });

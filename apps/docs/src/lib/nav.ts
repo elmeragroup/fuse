@@ -3,7 +3,8 @@ import { API_SECTION_ID, apiPartAnchor, TOKENS_SECTION_ID } from "./anchors";
 import type { ComponentOutline, TocItem } from "./docs-model";
 import type { NavGroup, NavItem } from "./nav-groups";
 import { navGroups, navItems } from "./nav-groups";
-import { COMPONENTS_PREFIX } from "./pages";
+import { COMPONENTS_PREFIX, componentHref } from "./pages";
+import { usagePageAt } from "./usage-pages";
 
 /** Flat alphabetical list of every published component page, charts included. */
 export const COMPONENT_NAV: readonly NavItem[] = navItems(COMPONENT_OUTLINES, () => true);
@@ -36,7 +37,19 @@ function tocForComponent(component: ComponentOutline): readonly TocItem[] {
   ];
 }
 
+/** The on-page TOC of a route: a component page's, a Usage page's sections, or none. */
 export function tocForPath(pathname: string): readonly TocItem[] {
   const component = componentForPath(pathname);
-  return component === undefined ? [] : tocForComponent(component);
+  if (component !== undefined) return tocForComponent(component);
+  return usagePageAt(pathname)?.sections ?? [];
+}
+
+/**
+ * Whether a SideNav item stands for the route on screen: its own page, or, for a component with a
+ * Usage tab, that tab too, so both tabs highlight the one entry.
+ */
+export function navItemMatches(item: NavItem, pathname: string): boolean {
+  if (pathname === item.href) return true;
+  const usage = usagePageAt(pathname);
+  return usage !== undefined && componentHref(usage.slug) === item.href;
 }
