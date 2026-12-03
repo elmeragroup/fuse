@@ -3611,6 +3611,10 @@
       },
       {
         "part": "timeline-content",
+        "className": "timeline-even-cell:@min-[32rem]/timeline:[:where(&>[data-timeline-part=badges])]:justify-end"
+      },
+      {
+        "part": "timeline-content",
         "className": "timeline-even-cell:@min-[32rem]/timeline:text-end"
       },
       {
@@ -3819,7 +3823,7 @@
       },
       {
         "part": "timeline-content",
-        "className": "[:where(&>:first-child:is([data-timeline-part=time],[data-timeline-part=description]),&>[data-timeline-part=badges]:first-child:is([hidden],:not(:has(>:not([hidden]))))+:is([data-timeline-part=time],[data-timeline-part=description]))]:leading-(--timeline-line)"
+        "className": "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)"
       }
     ],
     "timeline-list-links": [
@@ -3845,6 +3849,10 @@
       },
       {
         "part": "timeline-content",
+        "className": "timeline-even-cell:@min-[32rem]/timeline:[:where(&>[data-timeline-part=badges])]:justify-end"
+      },
+      {
+        "part": "timeline-content",
         "className": "timeline-even-cell:@min-[32rem]/timeline:text-end"
       },
       {
@@ -4053,7 +4061,7 @@
       },
       {
         "part": "timeline-content",
-        "className": "[:where(&>:first-child:is([data-timeline-part=time],[data-timeline-part=description]),&>[data-timeline-part=badges]:first-child:is([hidden],:not(:has(>:not([hidden]))))+:is([data-timeline-part=time],[data-timeline-part=description]))]:leading-(--timeline-line)"
+        "className": "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)"
       }
     ],
     "toggle-group": [

@@ -352,8 +352,11 @@ function provesLength(term: string): boolean {
   );
 }
 
-/** The math functions whose arguments a nested `calc()` may fill whole. */
-const MATH_FUNCTIONS: ReadonlySet<string> = new Set(["calc", "min", "max", "clamp"]);
+/**
+ * The math functions that type-check their arguments (CSS Values 4 §10.9), so a zero length there
+ * keeps its unit, and whose arguments a nested `calc()` may fill whole.
+ */
+const MATH_FUNCTIONS: ReadonlySet<string> = new Set(["calc", "min", "max", "clamp", "round"]);
 
 /**
  * Drop the `calc()` around a whole argument of a math function, which CSS reads as parentheses
@@ -770,10 +773,13 @@ function roundTo(strategy: string, value: number, step: number): number {
 /**
  * Split a `round()`'s arguments into its strategy, `nearest` when it names none, its value and its
  * step, or undefined for any other form. The step is required here: CSS lets a number omit it, and
- * no length does.
+ * no length does. An empty argument, as in `round(5px, 2px,)`, makes the function invalid.
  */
 function roundArguments(inner: string): { strategy: string; value: string; step: string } | undefined {
-  const args = splitTopLevel(inner, ",").map((arg) => arg.trim());
+  const args = splitFields(inner, ",");
+  if (args.includes("")) {
+    return undefined;
+  }
   const [first, ...rest] = args;
   const named = first !== undefined && ROUNDING_STRATEGIES.has(first);
   const [value, step, ...extra] = named ? rest : args;
@@ -783,7 +789,11 @@ function roundArguments(inner: string): { strategy: string; value: string; step:
   return { strategy: named ? first : "nearest", value, step };
 }
 
-/** Evaluate a `round()` over two quantities of one type with a step other than 0. */
+/**
+ * Evaluate a `round()` over two finite quantities of one unit, both pixels or both numbers, with a
+ * step other than 0. A percentage without its basis, or a sum that mixes one in, rounds to nothing
+ * this evaluation can state.
+ */
 function evaluateRound(inner: string, basis?: number): Quantity | undefined {
   const parts = roundArguments(inner);
   if (parts === undefined) {
@@ -794,12 +804,15 @@ function evaluateRound(inner: string, basis?: number): Quantity | undefined {
   if (
     value === undefined ||
     step === undefined ||
+    !Number.isFinite(value.value) ||
+    !Number.isFinite(step.value) ||
     step.value === 0 ||
-    lengthPower(value) !== lengthPower(step)
+    value.unit !== step.unit ||
+    !(value.unit === "px" || value.unit === "")
   ) {
     return undefined;
   }
-  return { value: roundTo(parts.strategy, value.value, step.value), unit: commonUnit([value, step]) };
+  return { value: roundTo(parts.strategy, value.value, step.value), unit: value.unit };
 }
 
 /**
@@ -1440,6 +1453,11 @@ function literalOf(spec: NumberSpec): number | undefined {
  * @returns The trimmed parts.
  */
 export function splitTopLevel(value: string, separator: string): string[] {
+  return splitFields(value, separator).filter((part) => part !== "");
+}
+
+/** Split at a separator that sits outside parentheses, keeping empty fields as `""`. */
+function splitFields(value: string, separator: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
@@ -1455,7 +1473,7 @@ export function splitTopLevel(value: string, separator: string): string[] {
     }
   }
   parts.push(value.slice(start));
-  return parts.map((part) => part.trim()).filter((part) => part !== "");
+  return parts.map((part) => part.trim());
 }
 
 function topLevelIndex(value: string, needle: string): number {

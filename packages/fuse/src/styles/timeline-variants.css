@@ -23,8 +23,6 @@
      `timeline-alternate-cell`, `timeline-even-cell` (an even shown Item in an
      alternate list) and `timeline-horizontal-cell`. A cell's first-Item and last-Item spacing
      comes from properties its Item sets, `--timeline-inset` and `--timeline-trail`.
-   - On a direct child of an Item's Content, such as the Badges row: `timeline-even-body` (the
-     Content of an even shown Item in an alternate list).
    - On the indicator's parts: `timeline-horizontal-rail`.
    - On the indicator itself: `timeline-markless` (its lane is empty) and `timeline-dot`
      (its Item has no status and its lane holds the childless mark, the 8px dot).
@@ -98,16 +96,6 @@
   :where(
       [data-timeline-part="root"][data-layout="alternate"]
         > li:nth-child(even of li[data-timeline-part="item"]:not([hidden]))
-    )
-    > & {
-    @slot;
-  }
-}
-@custom-variant timeline-even-body {
-  :where(
-      [data-timeline-part="root"][data-layout="alternate"]
-        > li:nth-child(even of li[data-timeline-part="item"]:not([hidden]))
-        > [data-timeline-part="content"]
     )
     > & {
     @slot;

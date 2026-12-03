@@ -38,7 +38,8 @@
  * box and the row downward, and the mark stays on the leading line, beside the label's first line.
  * Below a 16px root a one-line default Badge is a fraction of a pixel taller than the line, so it
  * grows the box by that fraction. A Badges row that is `hidden`, or whose Badges are all `hidden`
- * or not rendered, takes no room and counts as absent; a class that hides a Badge, such as
+ * or not rendered, takes no room and counts as absent; so does a `template`, which React's streamed
+ * shell leaves for a pending Suspense boundary. A class that hides a Badge, such as
  * `hidden md:inline-flex`, hides the pill and leaves its box. A horizontal rail's mark starts at the
  * text's start instead, under a dated cell whose height follows its text.
  *
@@ -163,23 +164,29 @@ export const timelineVariants = tv({
     halo: "hidden size-(--timeline-core) rounded-full mark-fill-primary",
     content: [
       "min-w-0 flex-1 wrap-anywhere timeline-placed:[grid-area:content] timeline-horizontal-cell:max-w-64 timeline-horizontal-cell:[grid-area:content/1]",
-      "text-start timeline-even-cell:@min-[32rem]/timeline:text-end",
+      // An even Item's body ends at the rail in a wide alternate list, so its text and its Badges row,
+      // through a rule of zero specificity, line up at the end there.
+      "text-start timeline-even-cell:@min-[32rem]/timeline:text-end timeline-even-cell:@min-[32rem]/timeline:[:where(&>[data-timeline-part=badges])]:justify-end",
       "pbs-[calc(var(--timeline-lead)-var(--timeline-line)/2)] pbe-(--timeline-trail)",
-      // A Time or a Description that leads, first or after a first Badges row with no shown badge,
-      // takes the Title's line, so its first line centers on the mark. The rule has zero
-      // specificity, so a consumer's `leading-*` on the part still wins, and it sets `--tw-leading`,
-      // which the Time's `text-sm` reads for its line height.
-      "[:where(&>:first-child:is([data-timeline-part=time],[data-timeline-part=description]),&>[data-timeline-part=badges]:first-child:is([hidden],:not(:has(>:not([hidden]))))+:is([data-timeline-part=time],[data-timeline-part=description]))]:leading-(--timeline-line)",
+      // A Time or a Description that leads, with no shown part before it, takes the Title's line,
+      // so its first line centers on the mark. A `template`, such as the one React's streamed shell
+      // leaves for a pending Suspense boundary, a `hidden` part and a Badges row with no shown
+      // child show nothing, so they count as none. Whether a Badges row shows a child is asked of
+      // the Content, through a child `:has()`: a `:has()` before a `~` makes Chromium restyle
+      // elements far from the list, such as every bar of a chart that mounts a tick
+      // (`chart-restyle.browser.test.tsx`). The rule has zero specificity, so a consumer's
+      // `leading-*` on the part still wins, and it sets `--tw-leading`, which the Time's `text-sm`
+      // reads for its line height.
+      "[:where(&>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden])~*),&:not(:has(>[data-timeline-part=badges]:not([hidden])>:not([hidden],template)))>:is([data-timeline-part=time],[data-timeline-part=description]):not(:not(template,[hidden],[data-timeline-part=badges])~*))]:leading-(--timeline-line)",
       "timeline-alternate-cell:@max-[32rem]/timeline:[[data-timeline-part=opposite]:not(:empty,[hidden])~&]:pbs-0",
       "timeline-horizontal-cell:ps-(--timeline-inset) timeline-horizontal-cell:pe-(--timeline-trail) timeline-horizontal-cell:pbs-2 timeline-horizontal-cell:pbe-0",
     ],
     // Each Badge sits in a line-tall box, so every flex line of the row is the line tall and the
-    // first one centers on the mark, and an empty row takes no room. In a wide alternate list an
-    // even Item's body ends at the rail, so the row lines up at the end there.
-    badges: [
-      "mbe-1 flex flex-wrap gap-1 empty:hidden [&:not(:has(>:not([hidden])))]:hidden",
-      "timeline-even-body:@min-[32rem]/timeline:justify-end",
-    ],
+    // first one centers on the mark. The boxes align to the line's start, so a Badge whose label
+    // wraps grows its own box and leaves a shorter sibling's centered on the mark. A row with no
+    // child but `hidden` ones and `template`s, such as React's streamed shell leaves for a pending
+    // Suspense boundary, shows nothing and takes no room.
+    badges: "mbe-1 flex flex-wrap items-start gap-1 [&:not(:has(>:not([hidden],template)))]:hidden",
     // At least the line tall, so a one-line Badge centers on it; a label that wraps grows the box
     // downward, and its first line stays beside the mark.
     badgeLine: "inline-flex min-h-(--timeline-line) max-w-full min-w-0 items-center",

@@ -107,6 +107,22 @@ describe("evaluateNumber", () => {
     expect(affineLength("round(50%, 2%)")).toBeUndefined();
   });
 
+  // Chromium gives a width whose round() has a trailing comma its initial value, since an empty
+  // argument makes the function invalid. Without a basis a percentage is no length and no number.
+  it("computes no round() with an empty argument, a percentage, or operands of two units", () => {
+    const invalid = [
+      "round(5px, 2px,)",
+      "round(,5px, 2px)",
+      "round(up,,5px, 2px)",
+      "round(50%, 2px)",
+      "round(50%, 2%)",
+      "round(5px, 2)",
+    ];
+    expect(invalid.map(evaluateNumber)).toEqual(invalid.map(() => undefined));
+    expect(invalid.map(affineLength)).toEqual(invalid.map(() => undefined));
+    expect(evaluateNumber("round(5, 2)")).toBe(6);
+  });
+
   it("refuses anything that still references a variable", () => {
     expect(evaluateNumber("calc(2px - var(--x))")).toBeUndefined();
     expect(affineLength("round(var(--x), 2px)")).toBeUndefined();
@@ -428,5 +444,12 @@ describe("sameCssValue", () => {
     expect(sameCssValue("width", "calc(0.25rem * 4)", "15px")).toBe(false);
     expect(sameCssValue("color", "rgb(0 0 0 / 0.05)", "#0000000d")).toBe(false);
     expect(sameCssValue("width", "50%", ".5")).toBe(false);
+  });
+
+  // `round()` type-checks its arguments as `max()` does (CSS Values 4 §10.9): `round(0, 2px)` rounds
+  // a number by a length and computes no value, so it is not the 0px `round(0px, 2px)` computes.
+  it("keeps a zero length apart from a unitless zero inside round()", () => {
+    expect(sameCssValue("width", "round(0px, 2px)", "round(0, 2px)")).toBe(false);
+    expect(sameCssValue("width", "round(0px, 2px)", "round(0px,2px)")).toBe(true);
   });
 });
