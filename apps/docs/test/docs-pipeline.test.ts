@@ -523,6 +523,18 @@ describe("token extraction", () => {
     expect(tokens).toEqual([{ name: "--paragraph-leading-sm", isColor: false }]);
   });
 
+  it("skips a variable name that a template literal or a placeholder finishes", () => {
+    const tokens = extractTokens({
+      sources: [
+        "const paint = `var(--chart-color-${key}, var(--${role}))`;",
+        "/** The paint a mark reads, `var(--chart-color-<key>, var(--<role>))`. */",
+      ],
+      stylesheets: [],
+      colors,
+    });
+    expect(tokens).toEqual([]);
+  });
+
   it("reads a theme colour named in an arbitrary value as its role", () => {
     const tokens = extractTokens({
       sources: [
