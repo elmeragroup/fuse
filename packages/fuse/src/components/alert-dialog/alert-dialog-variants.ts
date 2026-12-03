@@ -1,5 +1,5 @@
-import { tv } from "../../styles/tv";
-import { overlayTitleLineClass } from "../overlay/overlay-classes";
+import { overlayTitleLineClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The module-private recipe for the classes AlertDialog adds to the Dialog parts it renders. It

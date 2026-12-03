@@ -6,6 +6,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CORE_DIST_DIRECTORY, coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
+
 import { COLOR_SCHEME_BOOTSTRAP_MANIFEST_KEY } from "../src/theme/color-scheme";
 import { runColorSchemeBootstrap } from "../test/memory-color-scheme-platform";
 import { exportKey } from "./entries";
@@ -361,16 +363,42 @@ export function checkPackedTwemojiNotices(extracted: string): void {
 }
 
 export function checkPackedDirectives(extracted: string, discovered: DiscoveredEntries): void {
-  const mismatch = emittedDirectiveFailure(extracted, discovered.sourceFiles, packageRoot);
+  const mismatch =
+    emittedDirectiveFailure(extracted, discovered.sourceFiles, packageRoot) ??
+    // Each core module is relative to core's `src`, which the build emits as `core/`.
+    discovered.coreSourceFiles
+      .map(({ module, path }) =>
+        emittedDirectiveFailure(join(extracted, CORE_DIST_DIRECTORY), [module], path.slice(0, -module.length))
+      )
+      .find((failure) => failure !== undefined);
   if (mismatch !== undefined) {
     throw new Error(mismatch);
   }
 }
 
+/**
+ * Fails unless the packed tree carries each imported core module under `core/` and no consumed file
+ * names core; see `coreInliningFailure`.
+ */
+export function checkPackedCoreInlined(
+  tarball: string,
+  extracted: string,
+  discovered: DiscoveredEntries
+): void {
+  const failure = coreInliningFailure(
+    tarball,
+    extracted,
+    discovered.coreSourceFiles.map(({ stem }) => stem)
+  );
+  if (failure !== undefined) {
+    throw new Error(failure);
+  }
+}
+
 export function checkValidateThemeEnv(extracted: string): void {
-  const packed = join(extracted, "theme/validate-theme.js");
+  const packed = join(extracted, "core/theme/validate-theme.js");
   if (!existsSync(packed)) {
-    throw new Error("Packed graph is missing theme/validate-theme.js");
+    throw new Error("Packed graph is missing core/theme/validate-theme.js");
   }
   if (!readFileSync(packed, "utf8").includes("process.env.NODE_ENV")) {
     throw new Error("Packed validateTheme lost the runtime process.env.NODE_ENV branch");

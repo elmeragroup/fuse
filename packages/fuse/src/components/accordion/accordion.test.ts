@@ -3,9 +3,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { panelHeightTransition } from "../../styles/panel-height";
-import { selfFocusRingClass } from "../../styles/utils";
-import { accordionVariants } from "./accordion-variants";
+import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
+import { panelHeightTransition } from "@elmeragroup/fuse-core/styles/panel-height";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { Accordion } from "./index";
 
 describe("accordionVariants", () => {

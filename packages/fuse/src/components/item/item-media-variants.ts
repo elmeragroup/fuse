@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The `Item.Media` recipe. It is package-private and not on the `@elmeragroup/fuse/item` facade.

@@ -268,7 +268,7 @@ export function sectionTokens(section: SectionId): readonly TokenName[] {
  * colors, the outline and selection border and divider colors, the disabled selection row's fill,
  * stripe and text colors, the pressed Toggle's fill and text colors, the brand ramp steps, the
  * selection title weight, the paragraph line heights, the heading scale and the heading font. The
- * set is Fuse's private `LIGHT_ONLY_KEYS` (`packages/fuse/src/theme/tokens/contract.ts`), the tokens
+ * set is Fuse's private `LIGHT_ONLY_KEYS` (`packages/fuse-core/src/theme/tokens/contract.ts`), the tokens
  * of the ramps section, which hold one value per brand and segment in both schemes, plus `font-heading`, which the
  * studio seeds the same in both schemes. The studio tests check every one declares the same value in both schemes
  * of every theme. An edit to one applies to both schemes.

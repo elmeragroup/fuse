@@ -7,13 +7,14 @@
 import { useEffect, useId, useState } from "react";
 import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode } from "react";
 
+import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { definedProps } from "../../internal/defined-props";
-import { numberFormat } from "../../internal/intl-cache";
 import { isBackspaceOnEmpty } from "../../internal/is-backspace-on-empty";
-import { cn } from "../../styles/cn";
 import {
   ComboboxCollection,
   ComboboxEmpty,

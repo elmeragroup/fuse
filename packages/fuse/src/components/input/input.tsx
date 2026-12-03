@@ -5,12 +5,13 @@ import type { ChangeEvent, ComponentProps, ReactElement } from "react";
 
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
+import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { isThemeDevelopment } from "../../theme/validate-theme";
-import { inputVariants } from "./input-class";
 
 /**
  * Props for {@link InputControl}. They are the native input attributes, the native numeric `size`

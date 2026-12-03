@@ -6,7 +6,8 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { TextColorProps } from "../../styles/typography-fragments";
 import { textVariants } from "./text-variants";
 

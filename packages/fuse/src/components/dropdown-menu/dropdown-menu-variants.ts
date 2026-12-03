@@ -1,7 +1,12 @@
-import { cn } from "../../styles/cn";
+import {
+  overlayPositionerClass,
+  overlayTimedPopupClass,
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { menuPopupShellClass } from "../../styles/inner-corner/menu";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 import {
   menuGroupLabelClass,
   menuItemClass,
@@ -10,7 +15,6 @@ import {
   menuItemInsetClass,
   menuSeparatorClass,
 } from "../overlay/menu-row-classes";
-import { overlayPositionerClass, overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 const itemClass = cn(
   selfFocusRingClass,

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { KbdGroup } from "../kbd/kbd";
 import type { KbdGroupProps } from "../kbd/kbd";
 import { commandVariants } from "./command-variants";

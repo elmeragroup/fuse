@@ -1,15 +1,19 @@
-import { cn } from "../../styles/cn";
-import { controlMd } from "../../styles/control-size-md";
+import {
+  overlayPopupSurfaceClass,
+  overlayPositionerClass,
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlMd } from "@elmeragroup/fuse-core/styles/control-size-md";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import {
   navigationContentShellClass,
   navigationInlineViewportShellClass,
   navigationPopupShellClass,
 } from "../../styles/inner-corner/navigation";
-import { nativeStateFaceClass } from "../../styles/state-face";
 import { triggerCaretClass } from "../../styles/trigger-caret";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayPopupSurfaceClass, overlayPositionerClass } from "../overlay/overlay-classes";
 
 /**
  * The box and type of a row in a content panel's list: a link outside a bar, or a trigger in

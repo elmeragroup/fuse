@@ -1,6 +1,7 @@
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { headingVariants } from "./heading-variants";
 
 /** The outline level of a Heading, `1` to `6`. */

@@ -4,11 +4,12 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayPositionerClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 import { popoverVariants } from "./popover-variants";

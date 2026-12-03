@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+
 import standaloneCss from "../../dist/styles.css?raw";
 import "../../dist/themes.css";
 import { carouselSlides } from "../../test/carousel-fixtures";
@@ -26,8 +29,6 @@ import { Sidebar } from "../components/sidebar";
 import { Switch } from "../components/switch/switch";
 import { Toggle } from "../components/toggle/toggle";
 import "../temporal-polyfill";
-import { DENSITIES } from "../theme/density";
-import type { Density } from "../theme/density";
 
 /**
  * The standalone `styles.css`, in a sheet of its own, so a case can take it out and stand a

@@ -4,13 +4,14 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretDoubleLeft } from "../../icons/generated/caret-double-left";
 import { CaretDoubleRight } from "../../icons/generated/caret-double-right";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import { FieldLabel, FieldRoot } from "../field/field";
 import { SelectContent, SelectItem, SelectRoot, SelectTrigger, SelectValue } from "../select/select";

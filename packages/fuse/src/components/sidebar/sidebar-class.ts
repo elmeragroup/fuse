@@ -3,9 +3,10 @@
  * `sidebarPanelVariants`, and the mobile Sheet's stay in `sidebar.tsx`. They are package-private
  * and not on the `@elmeragroup/fuse/sidebar` facade.
  */
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { sidebarRowShellClass, sidebarSectionShellClass } from "../../styles/inner-corner/sidebar";
-import { selfFocusRingClass } from "../../styles/utils";
 import {
   sidebarGroupLengthsClass,
   sidebarMenuBadgeOffsetClass,

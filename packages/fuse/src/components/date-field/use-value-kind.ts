@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { resolveValueKind, sameKind } from "../../temporal/temporal-value";
 import type { ResolvedKind, ValueKind, ValueKindSources } from "../../temporal/temporal-value";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 
 /** What `useValueKind` reads each render: everything `resolveValueKind` does but the kind before. */
 export type ValueKindProps = Omit<ValueKindSources, "previous">;

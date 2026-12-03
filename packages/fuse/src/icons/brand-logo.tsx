@@ -1,8 +1,9 @@
 import type { ComponentPropsWithoutRef, ReactElement } from "react";
 
-import { cn } from "../styles/cn";
-import { BRANDS } from "../theme/theme-input";
-import type { BrandCode } from "../theme/theme-input";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { BRANDS } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { BrandCode } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import type { LogoProps } from "./bespoke-svg";
 import { FjordkraftForetagLogo } from "./bespoke/fjordkraft-foretag-logo";
 import { FjordkraftLogo } from "./bespoke/fjordkraft-logo";

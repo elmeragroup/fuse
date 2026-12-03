@@ -14,10 +14,13 @@ import { useFormContext } from "@base-ui/react/internals/form-context";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
+import { fieldStrings } from "@elmeragroup/fuse-core/components/field/intl/index";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
 import { isRenderableNode } from "../../internal/is-renderable-node";
-import { cn } from "../../styles/cn";
 import { CalendarViewFollowContext } from "../calendar/use-view-follows-value";
 import { datePickerVariants } from "../date-picker/date-picker-variants";
 import { datePickerStrings } from "../date-picker/intl";
@@ -27,8 +30,6 @@ import type { PickerInputPartProps, PickerOwnedCalendarProp } from "../date-pick
 import { DefaultCalendarChildren, NO_STATE, usePickerShellContext } from "../date-picker/picker-shell";
 import { PickerTimeInput } from "../date-picker/picker-time-input";
 import { firstFailedConstraint } from "../field/constraint-message";
-import { fieldVariants } from "../field/field-variants";
-import { fieldStrings } from "../field/intl";
 import { RangeCalendarRoot } from "../range-calendar/range-calendar";
 import type { RangeCalendarRootProps } from "../range-calendar/range-calendar";
 import { NO_MESSAGES, VALUE_MISSING, useRangeRootContext } from "./date-range-picker-context";

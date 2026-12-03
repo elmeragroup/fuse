@@ -16,6 +16,12 @@ export const fuseRoot = path.join(repoRoot, "packages/fuse");
 /** `packages/fuse/src`. */
 export const fuseSrc = path.join(fuseRoot, "src");
 
+/** `packages/fuse-core/src`, which Fuse imports as `@elmeragroup/fuse-core/<path>` and which mirrors Fuse's layout. */
+export const coreSrc = path.join(repoRoot, "packages/fuse-core/src");
+
+/** The library's source roots, as the recipe walks read them. */
+export const librarySources = { fuse: fuseSrc, core: coreSrc } as const;
+
 /**
  * Resolves `tailwindcss/theme.css`, the default theme whose variables Fuse's Tailwind classes read,
  * as the library package resolves it.

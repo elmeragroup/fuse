@@ -18,8 +18,9 @@
 
 import type { Variables } from "@internationalized/string";
 
+import type { enUS } from "@elmeragroup/fuse-core/components/field/intl/en-US";
+
 import { markedControlKind } from "../../internal/control-kind";
-import type { enUS } from "./intl/en-US";
 
 /** A key of the `field.*` dictionary. */
 type FieldStringKey = keyof typeof enUS;

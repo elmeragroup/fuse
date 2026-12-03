@@ -22,6 +22,12 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useIsMobile } from "../../hooks/use-is-mobile";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useStableCallback } from "../../hooks/use-stable-callback";
@@ -29,15 +35,10 @@ import { SidebarSimple } from "../../icons/generated/sidebar-simple";
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
 import { isTextEntry } from "../../internal/text-entry";
-import { cn } from "../../styles/cn";
 import { sidebarMenuActionShellClass } from "../../styles/inner-corner/sidebar";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { nativeStateFaceClass } from "../../styles/state-face";
-import { selfFocusRingClass } from "../../styles/utils";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import { InputControl } from "../input/input";
-import { inputVariants } from "../input/input-class";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
 import { Separator } from "../separator/separator";
 import type { SeparatorProps } from "../separator/separator";

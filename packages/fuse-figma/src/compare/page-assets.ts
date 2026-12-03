@@ -28,6 +28,9 @@ import { ASSET_PATHS } from "./preview-page.ts";
 /** The Fuse package, next to this one in the workspace. */
 const FUSE_ROOT = fileURLToPath(new URL("../../../fuse/", import.meta.url));
 
+/** Core's sources, which the Fuse build emits into its `dist/core`. */
+const CORE_SRC = fileURLToPath(new URL("../../../fuse-core/src/", import.meta.url));
+
 /** The build outputs the comparison reads: the CSS, the icons and each renderer's entry. */
 const BUILD_OUTPUTS: readonly string[] = [
   ...new Set(["dist/styles.css", "dist/themes.css", "dist/icons.js", ...RENDERER_ENTRIES]),
@@ -82,7 +85,7 @@ export type PageAssets = {
 /** The Fuse build and whether its sources changed after it. */
 export type FuseBuild = {
   readonly root: string;
-  /** True when a file under `packages/fuse/src` is newer than the oldest build output. */
+  /** True when a file under `packages/fuse/src` or `packages/fuse-core/src` is newer than the oldest build output. */
   readonly stale: boolean;
 };
 
@@ -138,7 +141,9 @@ export const locateFuseBuild = Effect.fnUntraced(function* () {
   }
   const build: FuseBuild = {
     root: FUSE_ROOT,
-    stale: (yield* newestModification(join(FUSE_ROOT, "src"))) > Math.min(...times),
+    stale:
+      Math.max(yield* newestModification(join(FUSE_ROOT, "src")), yield* newestModification(CORE_SRC)) >
+      Math.min(...times),
   };
   return build;
 });

@@ -4,9 +4,13 @@ import * as Oklch from "@elmeragroup/color/oklch";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+import { literalContrast, tokenOklch } from "@elmeragroup/fuse-core/theme/token-color";
+import type { TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
 
-import type { ResolvedColorScheme } from "./color-scheme-types";
-import { composeTheme } from "./compose-theme";
 import {
   ACCORDION_MUTED_PAIRS,
   buildContrastMatrix,
@@ -17,10 +21,6 @@ import {
   TEXT_GRADE_PAIRS,
   tokenLiteral,
 } from "./contrast";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import type { ThemeInput } from "./theme-input";
-import { literalContrast, tokenOklch } from "./token-color";
-import type { TokenName } from "./tokens/contract";
 
 /**
  * Text on an alert's translucent status fill: `[text role, tint role]`. The destructive and

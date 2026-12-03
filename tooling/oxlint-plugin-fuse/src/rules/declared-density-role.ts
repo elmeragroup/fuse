@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins";
 
-import { jsxAttributeSlot, propertySlot } from "../data-slot.ts";
+import { attrCallSlot, jsxAttributeSlot, propertySlot } from "../data-slot.ts";
 import { declaredParts } from "../part-table.ts";
 import { requiredOptions } from "../rule-options.ts";
 import { isTestFile } from "../source-file.ts";
@@ -9,9 +9,10 @@ import { isTestFile } from "../source-file.ts";
 type DeclaredDensityRoleOptions = { readonly roles: string };
 
 /**
- * Every `data-slot` a library module writes, as a `data-slot` or `dataSlot` JSX attribute or a
- * `data-slot`, `dataSlot` or `slot` object key (props objects and `useRender` state), has a density
- * role in `PART_DENSITY`. The table drives the docs' parts-by-role tables and the theme studio, so
+ * Every `data-slot` a library module writes, as a `data-slot` or `dataSlot` JSX attribute, a
+ * `data-slot`, `dataSlot` or `slot` object key (props objects, `useRender` state and Effect UI's
+ * `.attrs({...})`), or an Effect UI `.attr("data-slot", ...)` call, has a density role in
+ * `PART_DENSITY`, so both renderers write their slot names from one table. The table drives the docs' parts-by-role tables and the theme studio, so
  * a part missing from it is a part no density decision covers.
  */
 export const declaredDensityRole: Rule = {
@@ -19,7 +20,8 @@ export const declaredDensityRole: Rule = {
     type: "problem",
     docs: { description: "Require a PART_DENSITY role for every data-slot a module writes." },
     messages: {
-      undeclared: "Declare a density role for `{{slot}}` in PART_DENSITY (theme/tokens/density-roles.ts).",
+      undeclared:
+        "Declare a density role for `{{slot}}` in PART_DENSITY (packages/fuse-core/src/theme/tokens/density-roles.ts).",
       table: "The density role table cannot be read: {{reason}}",
     },
     schema: [
@@ -49,6 +51,9 @@ export const declaredDensityRole: Rule = {
       },
       Property(property) {
         check(property, propertySlot(property));
+      },
+      CallExpression(call) {
+        check(call, attrCallSlot(call));
       },
     };
   },

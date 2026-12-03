@@ -1,8 +1,9 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+import { dataStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { itemDefaultShellClass, itemShellClass } from "../../styles/inner-corner/item";
-import { labelTypeClass } from "../../styles/label-type";
-import { dataStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
 
 /**
  * The FileUpload recipe, one slot per styled part. The Trigger takes no slot: like

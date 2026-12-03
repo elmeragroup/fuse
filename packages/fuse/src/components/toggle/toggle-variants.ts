@@ -1,9 +1,9 @@
-import { cn } from "../../styles/cn";
-import { controlSize } from "../../styles/control-size";
-import { compactCornerClass } from "../../styles/corner-radius";
-import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlSize } from "@elmeragroup/fuse-core/styles/control-size";
+import { compactCornerClass } from "@elmeragroup/fuse-core/styles/corner-radius";
+import { dataStateFaceClass, nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 // This recipe is runtime-free, so ToggleGroup.Item can use it without Toggle's client graph.
 // The state face composes the `native` and `data` targets, like Button's, and the

@@ -2,10 +2,11 @@
 
 import type { ReactElement, ReactNode } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { CaretDown } from "../../icons/generated/caret-down";
 import { CaretUp } from "../../icons/generated/caret-up";
 import { CaretUpDown } from "../../icons/generated/caret-up-down";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import type { SortColumnSource } from "./data-table-source";

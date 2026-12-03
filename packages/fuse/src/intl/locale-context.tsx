@@ -3,12 +3,9 @@
 import { createContext, use, useMemo } from "react";
 import type { ReactNode } from "react";
 
-/**
- * A locale with built-in translations in Fuse.
- *
- * @public
- */
-export type SupportedLocale = "nb-NO" | "sv-SE" | "en-US" | "fi-FI";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
+export type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 /** The locale and time zone shared by every string-bearing component. */
 export type LocaleContextValue = {

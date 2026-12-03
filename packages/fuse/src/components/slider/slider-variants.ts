@@ -1,8 +1,8 @@
-import { cn } from "../../styles/cn";
-import { labelTypeClass } from "../../styles/label-type";
-import { dataStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { dataWithinInvalidFocusRingClass, withinFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+import { dataStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { dataWithinInvalidFocusRingClass, withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The Slider parts, one slot each, with the orientation as the one axis.

@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The scrollbar's visibility classes for each `type`. `keepMounted` is not a class, so it stays

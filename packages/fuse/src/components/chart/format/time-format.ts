@@ -1,4 +1,5 @@
-import { dateTimeFormat } from "../../../internal/intl-cache";
+import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+
 /**
  * Time labels for chart axes, tooltips, aria text and tables.
  * A slot is a period named by its start instant and interval. Every label reads that instant in an

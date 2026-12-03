@@ -2,6 +2,13 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  publishedDependencies,
+  readWorkspaceCatalog,
+} from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import type { Dependencies } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { ARTIFACTS_DIR } from "@elmeragroup/fuse-core/scripts/tarball";
+
+import {
   discoverEntries,
   exportKey,
   isInstallerEntry,
@@ -14,9 +21,6 @@ import {
   TOOLING_ONLY_JS_ENTRIES,
 } from "./entries";
 import type { CssExportEntry, DiscoveredEntries, ExportCondition, JsExportEntry } from "./entries";
-import { publishedDependencies, readWorkspaceCatalog } from "./published-dependencies";
-import type { Dependencies } from "./published-dependencies";
-import { ARTIFACTS_DIR } from "./tarball";
 import { copyTwemojiNotices } from "./twemoji-notices";
 
 export type { ExportCondition };
@@ -268,13 +272,16 @@ export function writeSourceExports(packageRoot: string): DiscoveredEntries {
       throw new Error(`Missing tooling-only source ${entry.sourceFile}`);
     }
   }
+  const packageJsonPath = join(packageRoot, "package.json");
+  // Read first: the source walk resolves core through Node, which reads this manifest too, and a
+  // manifest that is no JSON object fails here, before anything is written.
+  const manifest = readManifestObject(packageJsonPath);
   const discovered = discoverEntries(packageRoot);
   writeFileSync(join(packageRoot, "src/index.ts"), renderRootBarrel(discovered));
-  const packageJsonPath = join(packageRoot, "package.json");
   // Patch only the generated fields into the parsed manifest, so every other field, known to
   // this script or not, keeps its value and position.
   const pkg = {
-    ...readManifestObject(packageJsonPath),
+    ...manifest,
     sideEffects: buildSideEffects(discovered, sourceExportTarget),
     exports: exportBindingsObject(buildSourceExportMap(discovered)),
     publishConfig: { directory: "dist", access: "public", linkDirectory: false },

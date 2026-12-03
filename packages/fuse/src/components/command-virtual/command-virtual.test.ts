@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { remToPx } from "../../theme/css-values";
-import { DENSITY_METRICS } from "../../theme/tokens/density-metrics";
+import { remToPx } from "@elmeragroup/fuse-core/theme/css-values";
+import { DENSITY_METRICS } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
+
 import { DENSE_ROW_METRICS } from "./row-metrics";
 
 describe("DENSE_ROW_METRICS", () => {

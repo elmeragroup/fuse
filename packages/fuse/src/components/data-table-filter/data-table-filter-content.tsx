@@ -14,16 +14,22 @@ import type { ComponentProps, ReactElement, ReactNode, TransitionEvent } from "r
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
+import {
+  overlayPositionerClass,
+  overlayResizingPopupClass,
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { Check } from "../../icons/generated/check";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { definedProps } from "../../internal/defined-props";
 import { finalFocusUnlessMoved } from "../../internal/final-focus";
-import { cn } from "../../styles/cn";
 import { menuPopupShellClass } from "../../styles/inner-corner/menu";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { selfFocusRingClass } from "../../styles/utils";
 import { InputGroupAddon, InputGroupPlainInput, InputGroupRoot } from "../input-group/input-group";
 import {
   menuGroupLabelClass,
@@ -32,9 +38,7 @@ import {
   menuItemIndicatorRoomClass,
   menuSeparatorClass,
 } from "../overlay/menu-row-classes";
-import { overlayPositionerClass, overlayResizingPopupClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
-import { switchVariants } from "../switch/switch-variants";
 import {
   EditorTargetContext,
   useFilterInternals,

@@ -1,8 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { parse } from "yaml";
-
-import { packageRootFromScript } from "./paths";
 
 /** A manifest's `dependencies`: package name to its declared specifier or published range. */
 export type Dependencies = Readonly<Record<string, string>>;
@@ -108,8 +105,9 @@ export function parseWorkspaceCatalog(source: string): WorkspaceCatalog {
  * @returns The parsed workspace catalog.
  */
 export function readWorkspaceCatalog(): WorkspaceCatalog {
-  const workspaceRoot = join(packageRootFromScript(import.meta.url), "../..");
-  return parseWorkspaceCatalog(readFileSync(join(workspaceRoot, "pnpm-workspace.yaml"), "utf8"));
+  return parseWorkspaceCatalog(
+    readFileSync(new URL("../../../pnpm-workspace.yaml", import.meta.url), "utf8")
+  );
 }
 
 /**

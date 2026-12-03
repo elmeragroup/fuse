@@ -4,6 +4,8 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
@@ -11,7 +13,6 @@ import { described, fileInput, paste, pdf, pick, png, stubPicker, txt } from "..
 import { fkasBranded } from "../../../test/theme-fixtures";
 import { formNamed, renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
 import { Paperclip } from "../../icons/generated/paperclip";
-import { DENSITIES } from "../../theme/density";
 import { ThemeScope } from "../../theme/theme-scope";
 import { ButtonGroup } from "../button-group";
 import { Button } from "../button/button";

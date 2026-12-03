@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { buttonVariants } from "../button/button-variants";
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+
 import { dataTableFilterSlots } from "./data-table-filter-variants";
 
 /**

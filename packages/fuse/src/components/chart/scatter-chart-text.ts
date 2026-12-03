@@ -1,6 +1,7 @@
 "use client";
 
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 /**
  * The words a scatter chart prints and speaks: a series' label, a point's x and y in their formats,
  * the option's name and the generated description. The module calls no hook, so the server reads

@@ -1,8 +1,12 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
+import { ARTIFACTS_DIR } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import { discoverEntries } from "../scripts/entries";
 import {
@@ -10,7 +14,6 @@ import {
   packedValueExportFailure,
   parsePackedEvalJson,
 } from "../scripts/package-check-lib";
-import { ARTIFACTS_DIR } from "../scripts/tarball";
 import { copyTwemojiNotices, TWEMOJI_LICENSE_FILE, TWEMOJI_NOTICE_FILE } from "../scripts/twemoji-notices";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -141,4 +144,91 @@ describe("emitted-directive walker", () => {
     expect(discovered.sourceFiles).not.toContain("src/hooks/intl-fixture/index.ts");
     expect(discovered.sourceFiles).toContain("src/theme.ts");
   });
+});
+
+describe("packed core inlining", () => {
+  const scratchDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of scratchDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function scratch(): string {
+    const dir = mkdtempSync(join(tmpdir(), "fuse-core-inlining-"));
+    scratchDirs.push(dir);
+    return dir;
+  }
+
+  /** Packs `files` as `package/...` into a tarball, extracts it, and links a `node_modules` into the extraction. */
+  function packed(files: Record<string, string>) {
+    const source = scratch();
+    for (const [file, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(source, "package", file)), { recursive: true });
+      writeFileSync(join(source, "package", file), contents);
+    }
+    const tarball = join(scratch(), "package.tgz");
+    execFileSync("tar", ["-czf", tarball, "-C", source, "package"]);
+    const extracted = join(scratch(), "package");
+    execFileSync("tar", ["-xzf", tarball, "-C", dirname(extracted)]);
+    // As the package checks do once the tarball is extracted: the tarball never holds this.
+    mkdirSync(join(extracted, "node_modules/@elmeragroup/fuse-core"), { recursive: true });
+    writeFileSync(
+      join(extracted, "node_modules/@elmeragroup/fuse-core/index.js"),
+      `export * from "@elmeragroup/fuse-core";\n`
+    );
+    return { tarball, extracted };
+  }
+
+  // Unit under test: the packed check that core is inlined. Oracle: tarballs written by hand, each
+  // breaking one rule, beside the `node_modules` a check links into the extraction.
+  it.each([
+    ["an inlined tarball", {}, undefined],
+    [
+      "a module that imports core by name",
+      { "theme.js": `export * from "@elmeragroup/fuse-core/theme/density";\n` },
+      /theme\.js names @elmeragroup\/fuse-core/,
+    ],
+    [
+      "a declaration that imports core by name",
+      { "theme.d.ts": `export * from "@elmeragroup/fuse-core/theme/density";\n` },
+      /theme\.d\.ts names @elmeragroup\/fuse-core/,
+    ],
+    [
+      "a module emitted under a node_modules segment",
+      { "core/node_modules/x.js": `export {};\n` },
+      /core\/node_modules has a node_modules segment/,
+    ],
+    [
+      "a packed node_modules folder",
+      { "node_modules/x/index.js": `export {};\n` },
+      /node_modules has a node_modules segment/,
+    ],
+  ])("checks core inlining in %s", (_name, extra: Record<string, string>, failure) => {
+    const { tarball, extracted } = packed({
+      "theme.js": `export * from "./core/theme/density.js";\n`,
+      "theme.js.map": `{"sourcesContent":["import \\"@elmeragroup/fuse-core/theme/density\\";"]}\n`,
+      "core/theme/density.js": `export const DENSITIES = [];\n`,
+      "core/theme/density.d.ts": `export declare const DENSITIES: readonly string[];\n`,
+      ...extra,
+    });
+    const result = coreInliningFailure(tarball, extracted, ["core/theme/density"]);
+    if (failure === undefined) {
+      expect(result).toBeUndefined();
+    } else {
+      expect(result).toMatch(failure);
+    }
+  });
+
+  it.each([
+    ["module", { "core/theme/density.d.ts": `export {};\n` }, /missing core\/theme\/density\.js/],
+    ["declaration", { "core/theme/density.js": `export {};\n` }, /missing core\/theme\/density\.d\.ts/],
+  ])(
+    "fails a packed tree that lacks an imported core module's %s",
+    (_name, files: Record<string, string>, failure) => {
+      const { tarball, extracted } = packed({ "theme.js": `export {};\n`, ...files });
+      expect(coreInliningFailure(tarball, extracted, ["core/theme/density"])).toMatch(failure);
+    }
+  );
 });

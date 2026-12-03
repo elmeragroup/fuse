@@ -6,21 +6,22 @@ import { createContext, use } from "react";
 import { Drawer as SheetPrimitive } from "@base-ui/react/drawer";
 import type { VariantProps } from "tailwind-variants";
 
-import { definedProps } from "../../internal/defined-props";
-import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 import {
   overlayLayer,
   overlayModalFillClass,
   overlayScrimVariants,
   overlaySizeVariants,
   overlayTitleClass,
-} from "../overlay/overlay-classes";
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
+import { definedProps } from "../../internal/defined-props";
+import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
-import { overlayCornerCloseClass } from "../overlay/overlay-corner-close-class";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { BackdropBlurProps, OverlayContainerProps } from "../overlay/overlay-props";
 

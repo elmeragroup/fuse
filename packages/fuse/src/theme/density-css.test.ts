@@ -3,15 +3,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+import { generateThemesCss } from "@elmeragroup/fuse-core/theme/generate-css";
+import { generateDemoStageDensityCss } from "@elmeragroup/fuse-core/theme/generate-demo-stage-css";
+import { DENSITY_METRIC_NAMES, DENSITY_METRICS } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
+
 import { parseCssBlocks, parseStyleRules } from "../../test/css-rules";
 import type { CssDeclaration } from "../../test/css-rules";
-import type { Density } from "./density";
-import { generateThemesCss } from "./generate-css";
-import { generateDemoStageDensityCss } from "./generate-demo-stage-css";
-import { DENSITY_METRIC_NAMES, DENSITY_METRICS } from "./tokens/density-metrics";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fuseCss = readFileSync(join(here, "../styles/fuse.css"), "utf8");
+const fuseCss = readFileSync(join(here, "../../../fuse-core/src/styles/fuse.css"), "utf8");
 const compiledCssPath = join(here, "../../dist/styles.css");
 const packedRawCssPath = join(here, "../../dist/styles/fuse.css");
 const demoStageCssPath = join(here, "../../dist/demo-stage-density.css");

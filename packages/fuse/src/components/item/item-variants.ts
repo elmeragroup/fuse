@@ -1,13 +1,14 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import {
   itemDefaultShellClass,
   itemShellClass,
   itemSmShellClass,
   itemXsShellClass,
 } from "../../styles/inner-corner/item";
-import { nativeStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 
 /**
  * The public row recipe, shipped from `@elmeragroup/fuse/item`. A link row takes the hover fill

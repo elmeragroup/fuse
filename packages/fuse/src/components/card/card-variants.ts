@@ -1,4 +1,8 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import {
   cardDefaultTierClass,
   cardHorizontalShellClass,
@@ -7,9 +11,6 @@ import {
   cardShellClass,
   cardStackedSectionShellClass,
 } from "../../styles/inner-corner/card";
-import { nativeStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 
 /**
  * The public slot recipe. `text-field`'s `card` variant and

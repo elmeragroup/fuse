@@ -4,11 +4,12 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Warning } from "../../icons/generated/warning";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { getMeterLevel, meterPercentage } from "./get-meter-level";
 import { meterStrings } from "./intl";

@@ -2,10 +2,11 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import { useCalendarSelector } from "../calendar/calendar-store";
 import { tourStrings } from "./intl";

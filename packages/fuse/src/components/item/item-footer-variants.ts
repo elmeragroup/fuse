@@ -1,5 +1,5 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 // The two switchable modes share one 150 ms ease-out transition of the row size, the top
 // padding, the fade and the slide, the duration and curve of `panelHeightTransition`, so a

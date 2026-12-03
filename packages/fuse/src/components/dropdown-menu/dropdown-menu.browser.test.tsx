@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
@@ -26,7 +28,6 @@ import {
   pixelsAt,
 } from "../../../test/screenshot-pixels";
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { DropdownMenu } from "./index";
 
 type ItemRole = "menuitem" | "menuitemcheckbox" | "menuitemradio";

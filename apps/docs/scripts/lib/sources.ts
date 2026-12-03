@@ -1,8 +1,10 @@
 /**
  * Walks a component's recipe surface: its own implementation files plus every
  * package-relative module they pull in (shared style utilities, overlay class
- * vocabulary, …). Tests and locale dictionaries are excluded — they are not part of
- * what the component renders. (Demos need no exclusion: they live in the docs app,
+ * vocabulary, …). The library spans two source roots: Fuse's `src` and core's `src`, which
+ * mirrors Fuse's layout and which Fuse imports as `@elmeragroup/fuse-core/<path>`. A component's
+ * own folder is its folder under either root. Tests and locale dictionaries are excluded — they
+ * are not part of what the component renders. (Demos need no exclusion: they live in the docs app,
  * outside this walk.)
  *
  * `collectRecipeSources` lists every module the component reaches, which the studio's slot index
@@ -22,7 +24,16 @@ import type { LoadModule, ModuleExports, ModuleValue } from "./recipe-values.ts"
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx"] as const;
 const EXCLUDED_DIRECTORIES = new Set(["intl", "__snapshots__"]);
-const RELATIVE_IMPORT = /(?:from|import)\s+"(\.[^"]+)"/g;
+const LIBRARY_IMPORT = /(?:from|import)\s+"(\.[^"]+|@elmeragroup\/fuse-core\/[^"]+)"/g;
+const CORE_SPECIFIER = "@elmeragroup/fuse-core/";
+
+/** The library's source roots. Core's mirrors Fuse's layout, so a component's folder exists under each. */
+export type SourceRoots = {
+  /** Fuse's `src`. */
+  readonly fuse: string;
+  /** Core's `src`. */
+  readonly core: string;
+};
 
 /** One TS or TSX module a walk read. */
 export type SourceModule = {
@@ -37,7 +48,10 @@ function isTestFile(file: string): boolean {
 }
 
 function resolveRelative(fromFile: string, specifier: string): string | null {
-  const base = path.resolve(path.dirname(fromFile), specifier);
+  return resolveBase(path.resolve(path.dirname(fromFile), specifier));
+}
+
+function resolveBase(base: string): string | null {
   const candidates = [
     base,
     ...SOURCE_EXTENSIONS.map((extension) => `${base}${extension}`),
@@ -60,8 +74,15 @@ function isInside(root: string, file: string): boolean {
   return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
 }
 
-function isExcluded(file: string, root: string): boolean {
-  if (isTestFile(path.basename(file))) {
+/** The root that holds `file`, or undefined when neither does. */
+function rootOf(roots: SourceRoots, file: string): string | undefined {
+  return [roots.fuse, roots.core].find((root) => isInside(root, file));
+}
+
+/** Whether a file lies outside both roots, is a test, or sits in an excluded folder. */
+function isExcluded(file: string, roots: SourceRoots): boolean {
+  const root = rootOf(roots, file);
+  if (root === undefined || isTestFile(path.basename(file))) {
     return true;
   }
   return path
@@ -70,18 +91,34 @@ function isExcluded(file: string, root: string): boolean {
     .some((segment) => EXCLUDED_DIRECTORIES.has(segment));
 }
 
-/** Entry files: every non-test source directly inside the component directory. */
-function entryFiles(componentDir: string): readonly string[] {
-  return readdirSync(componentDir)
-    .filter((entry) => SOURCE_EXTENSIONS.some((extension) => entry.endsWith(extension)))
-    .filter((entry) => !isTestFile(entry))
-    .sort((left, right) => left.localeCompare(right))
-    .map((entry) => path.join(componentDir, entry));
+/** A component's own folders: its folder under Fuse's root, and the same path under core's when it exists. */
+function ownFolders(componentDir: string, roots: SourceRoots): readonly string[] {
+  const core = path.join(roots.core, path.relative(roots.fuse, componentDir));
+  return isDirectory(core) ? [componentDir, core] : [componentDir];
 }
 
-/** A breadth-first walk over the files a component reaches under one source root. */
+function isDirectory(dir: string): boolean {
+  try {
+    return statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Entry files: every non-test source directly inside the component's own folders. */
+function entryFiles(folders: readonly string[]): readonly string[] {
+  return folders.flatMap((folder) =>
+    readdirSync(folder)
+      .filter((entry) => SOURCE_EXTENSIONS.some((extension) => entry.endsWith(extension)))
+      .filter((entry) => !isTestFile(entry))
+      .sort((left, right) => left.localeCompare(right))
+      .map((entry) => path.join(folder, entry))
+  );
+}
+
+/** A breadth-first walk over the files a component reaches under the library's source roots. */
 type SourceWalk = {
-  /** Queues a file. The walk skips it when it lies outside the root, is a test or was read. */
+  /** Queues a file. The walk skips it when it lies outside both roots, is a test or was read. */
   readonly push: (file: string) => void;
   /** Reads the next queued TS or TSX file, or yields null when none is left. */
   readonly next: () => { readonly file: string; readonly text: string } | null;
@@ -93,7 +130,7 @@ type SourceWalk = {
  * Starts a walk at a component's entry files. Each file is read once. A CSS file goes to
  * `stylesheets`; the walk hands out each TS or TSX file, and the caller queues what it imports.
  */
-function walkSources(root: string, entries: readonly string[]): SourceWalk {
+function walkSources(roots: SourceRoots, entries: readonly string[]): SourceWalk {
   const visited = new Set<string>();
   const queue = [...entries];
   const stylesheets: string[] = [];
@@ -103,7 +140,7 @@ function walkSources(root: string, entries: readonly string[]): SourceWalk {
     },
     next: () => {
       for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-        if (visited.has(file) || !isInside(root, file) || isExcluded(file, root)) {
+        if (visited.has(file) || isExcluded(file, roots)) {
           continue;
         }
         visited.add(file);
@@ -121,19 +158,19 @@ function walkSources(root: string, entries: readonly string[]): SourceWalk {
 
 /**
  * Collects the transitive recipe surface of one component: every TS and TSX module it reaches
- * through a relative import, each read whole.
+ * through a relative import or a core import, each read whole.
  *
- * @param componentDir - The component's own folder.
- * @param root - The library's source root; the walk reads nothing outside it.
+ * @param componentDir - The component's own folder under Fuse's root.
+ * @param roots - The library's source roots; the walk reads nothing outside them.
  * @returns Each module's path and text, in visit order.
  */
-export function collectRecipeSources(componentDir: string, root: string): readonly SourceModule[] {
-  const walk = walkSources(root, entryFiles(componentDir));
+export function collectRecipeSources(componentDir: string, roots: SourceRoots): readonly SourceModule[] {
+  const walk = walkSources(roots, entryFiles(ownFolders(componentDir, roots)));
   const modules: SourceModule[] = [];
   for (let next = walk.next(); next !== null; next = walk.next()) {
     modules.push({ path: next.file, text: next.text });
-    for (const match of next.text.matchAll(RELATIVE_IMPORT)) {
-      const resolved = match[1] === undefined ? null : resolveRelative(next.file, match[1]);
+    for (const match of next.text.matchAll(LIBRARY_IMPORT)) {
+      const resolved = match[1] === undefined ? null : resolveImport(next.file, match[1], roots);
       if (resolved !== null) {
         walk.push(resolved);
       }
@@ -176,11 +213,11 @@ type ImportRef = {
   readonly bindings: readonly ImportedBinding[] | "whole";
 };
 
-/** The relative imports and re-exports of a module that bind something at runtime. */
-function importRefs(file: string, module: EcmaScriptModule): readonly ImportRef[] {
+/** The relative and core imports and re-exports of a module that bind something at runtime. */
+function importRefs(file: string, module: EcmaScriptModule, roots: SourceRoots): readonly ImportRef[] {
   const refs: ImportRef[] = [];
   for (const statement of module.staticImports) {
-    const target = resolveImport(file, statement.moduleRequest.value);
+    const target = resolveImport(file, statement.moduleRequest.value, roots);
     const entries = statement.entries.filter((entry) => !entry.isType);
     if (target === null || (statement.entries.length > 0 && entries.length === 0)) {
       continue;
@@ -204,7 +241,8 @@ function importRefs(file: string, module: EcmaScriptModule): readonly ImportRef[
   }
   for (const statement of module.staticExports) {
     for (const entry of statement.entries) {
-      const target = entry.moduleRequest === null ? null : resolveImport(file, entry.moduleRequest.value);
+      const target =
+        entry.moduleRequest === null ? null : resolveImport(file, entry.moduleRequest.value, roots);
       if (target === null || entry.isType) {
         continue;
       }
@@ -219,7 +257,11 @@ function importRefs(file: string, module: EcmaScriptModule): readonly ImportRef[
   return refs;
 }
 
-function resolveImport(file: string, specifier: string): string | null {
+/** The file a relative specifier or a core subpath names, or null for any other specifier. */
+function resolveImport(file: string, specifier: string, roots: SourceRoots): string | null {
+  if (specifier.startsWith(CORE_SPECIFIER)) {
+    return resolveBase(path.join(roots.core, specifier.slice(CORE_SPECIFIER.length)));
+  }
   return specifier.startsWith(".") ? resolveRelative(file, specifier) : null;
 }
 
@@ -235,10 +277,10 @@ export type RecipeTokenSources = {
 
 /** The input of {@link collectRecipeTokenSources}. */
 export type RecipeTokenInput = {
-  /** The component's own folder. */
+  /** The component's own folder under Fuse's root. Its folder under core's root counts as its own too. */
   readonly componentDir: string;
-  /** The library's source root. The walk reads nothing outside it. */
-  readonly root: string;
+  /** The library's source roots. The walk reads nothing outside them. */
+  readonly roots: SourceRoots;
   /** Loads a `.ts` module, or yields null for one that does not load. */
   readonly load: LoadModule;
 };
@@ -258,12 +300,13 @@ export type RecipeTokenInput = {
  * binding, such as a component, a helper function or a namespace, has its module read as text in
  * turn. Type-only imports bind nothing at runtime and are skipped.
  *
- * @param input - The component's folder, the source root and the module loader.
+ * @param input - The component's folder, the source roots and the module loader.
  * @returns The sources, stylesheets and evaluated classes the token extraction reads.
  * @throws When a source module does not parse, a defect the build would report first.
  */
 export async function collectRecipeTokenSources(input: RecipeTokenInput): Promise<RecipeTokenSources> {
-  const { componentDir, root } = input;
+  const { componentDir, roots } = input;
+  const folders = ownFolders(componentDir, roots);
   const loaded = new Map<string, Promise<ModuleExports | null>>();
   const exportsOf = (file: string): Promise<ModuleExports | null> => {
     const cached = loaded.get(file) ?? input.load(file);
@@ -274,8 +317,8 @@ export async function collectRecipeTokenSources(input: RecipeTokenInput): Promis
   const add = (values: readonly string[]): void => {
     for (const value of values) classes.add(value);
   };
-  const entries = entryFiles(componentDir);
-  const walk = walkSources(root, entries);
+  const entries = entryFiles(folders);
+  const walk = walkSources(roots, entries);
   const texts: string[] = [];
 
   /** Adds an imported binding's classes, or queues its module to be read as text. */
@@ -307,14 +350,14 @@ export async function collectRecipeTokenSources(input: RecipeTokenInput): Promis
     const parsed = parseSync(file, text);
     if (parsed.errors.length > 0) {
       throw new Error(
-        `${path.relative(root, file)} does not parse: ${parsed.errors.map((error) => error.message).join("; ")}`
+        `${path.relative(rootOf(roots, file) ?? roots.fuse, file)} does not parse: ${parsed.errors.map((error) => error.message).join("; ")}`
       );
     }
     const shared: ImportRef[] = [];
-    for (const ref of importRefs(file, parsed.module)) {
-      if (ref.target.endsWith(".css") || path.dirname(ref.target) === componentDir) {
+    for (const ref of importRefs(file, parsed.module, roots)) {
+      if (ref.target.endsWith(".css") || folders.includes(path.dirname(ref.target))) {
         walk.push(ref.target);
-      } else if (isInside(root, ref.target) && !isExcluded(ref.target, root)) {
+      } else if (!isExcluded(ref.target, roots)) {
         shared.push(ref);
       }
     }

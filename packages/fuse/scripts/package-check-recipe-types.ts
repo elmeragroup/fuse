@@ -10,13 +10,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { settleAll } from "@elmeragroup/fuse-core/scripts/run-command";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
 import { compileTypeCases } from "./packed-type-cases";
 import type { TypeCase } from "./packed-type-cases";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { settleAll } from "./run-command";
-import { fail, findTarball } from "./tarball";
+import { fail } from "./tarball";
 
 /** The last tailwind-variants 3 release, which a consumer that has not moved to 4 installs. */
 const TAILWIND_VARIANTS_3 = "3.3.1";

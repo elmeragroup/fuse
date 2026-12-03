@@ -7,6 +7,8 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import type { BaseUIEvent } from "@base-ui/react/types";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { CaretLeft } from "../../icons/generated/caret-left";
@@ -15,7 +17,6 @@ import { CaretUp } from "../../icons/generated/caret-up";
 import { Pause } from "../../icons/generated/pause";
 import { Play } from "../../icons/generated/play";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import type { IconButtonProps, IconButtonSize } from "../button/button";
 import { useCarouselContext, useCarouselSnapshot } from "./carousel-context";

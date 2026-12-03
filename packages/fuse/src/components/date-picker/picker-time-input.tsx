@@ -5,10 +5,11 @@ import type { ReactElement } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { TemporalValue, ValueKind } from "../../temporal/temporal-value";
 import { DateInputRoot } from "../date-field/date-input";
 import type { DateInputValue } from "../date-field/date-input";

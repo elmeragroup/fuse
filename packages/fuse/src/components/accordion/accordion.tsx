@@ -7,8 +7,9 @@ import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import type { AccordionRoot as AccordionRootType } from "@base-ui/react/accordion";
 import type { VariantProps } from "tailwind-variants";
 
+import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
+
 import { CaretDown } from "../../icons/generated/caret-down";
-import { accordionVariants } from "./accordion-variants";
 
 type AccordionRecipeProps = VariantProps<typeof accordionVariants>;
 

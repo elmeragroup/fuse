@@ -11,7 +11,8 @@
 
 import type { ReactNode } from "react";
 
-import { isThemeDevelopment } from "../../theme/validate-theme";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { createCalendarStore } from "../calendar/calendar-store";
 import type { ReadableCalendarStore } from "../calendar/calendar-store";
 import { tourStepKey } from "./tour-definition";

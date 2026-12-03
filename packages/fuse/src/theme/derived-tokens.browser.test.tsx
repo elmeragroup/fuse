@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { tokenOklch } from "@elmeragroup/fuse-core/theme/token-color";
+
 import "../../dist/styles.css";
 import "../../dist/themes.css";
 import { render } from "../../test/browser-render";
 import { computedOklch, roleNamed } from "../../test/themed-browser-render";
-import { composeTheme } from "./compose-theme";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
 import { ThemeScope } from "./theme-scope";
-import { tokenOklch } from "./token-color";
 
 /** The color a background declaration computes to where `host` sits in the cascade. */
 function computedBackground(host: HTMLElement, value: string): string {

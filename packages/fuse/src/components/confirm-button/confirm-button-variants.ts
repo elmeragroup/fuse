@@ -3,7 +3,7 @@
  * `variant` axis, and only `destructive` and `success` add an armed style. It has no default, and
  * an unset variant adds no class.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const confirmButtonVariants = tv({
   variants: {

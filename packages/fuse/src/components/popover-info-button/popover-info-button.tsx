@@ -4,10 +4,11 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { Info } from "../../icons/generated/info";
 import { definedProps } from "../../internal/defined-props";
-import { tv } from "../../styles/tv";
 import type { ButtonProps, IconButtonSize, LabelButtonSize } from "../button/button";
 import { Button } from "../button/button";
 import type { OverlayContainerProps } from "../overlay/overlay-props";

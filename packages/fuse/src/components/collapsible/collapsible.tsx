@@ -4,9 +4,9 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
-import { mergeClassName } from "../../styles/merge-class-name";
-import { panelHeightTransition } from "../../styles/panel-height";
-import { selfFocusRingClass } from "../../styles/utils";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { panelHeightTransition } from "@elmeragroup/fuse-core/styles/panel-height";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 type CollapsiblePanelProps = ComponentProps<typeof CollapsiblePrimitive.Panel>;
 

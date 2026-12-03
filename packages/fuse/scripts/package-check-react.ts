@@ -2,10 +2,11 @@ import { copyFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { runCommandAsync, settleAll } from "@elmeragroup/fuse-core/scripts/run-command";
+
 import { withPackedConsumer } from "./packed-consumer";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { runCommandAsync, settleAll } from "./run-command";
 
 const require = createRequire(import.meta.url);
 const packageRoot = packageRootFromScript(import.meta.url);

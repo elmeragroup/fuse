@@ -8,7 +8,7 @@
  * `text-sm` at `leading-snug`, beside a description. Change both together.
  * It is package-private and not on the `@elmeragroup/fuse/item` facade.
  */
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 export const ITEM_TITLE_CLASSES = cn(
   "text-sm leading-snug font-medium m-0 flex w-fit items-center gap-2 underline-offset-4"

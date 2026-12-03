@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 import { Table } from "../table/table";
 import { ChartTableShell, Twin, useRowPages, useTableDisclosure } from "./chart-table-shell";
 import type { ChartLayerProps } from "./chart-types";

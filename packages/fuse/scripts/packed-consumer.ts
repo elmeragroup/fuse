@@ -2,7 +2,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CommandAbortedError, CommandFailedError, removeDetached, runCommandAsync } from "./run-command";
+import {
+  CommandAbortedError,
+  CommandFailedError,
+  removeDetached,
+  runCommandAsync,
+} from "@elmeragroup/fuse-core/scripts/run-command";
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 export const RELEASE_AGE_MINUTES = 4320;

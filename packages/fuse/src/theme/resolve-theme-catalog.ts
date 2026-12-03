@@ -12,19 +12,21 @@
 
 import * as CssColor from "@elmeragroup/color/css-color";
 import type { Srgb } from "@elmeragroup/color/srgb";
-
-import type { ResolvedColorScheme } from "./color-scheme-types";
-import { composeTheme } from "./compose-theme";
-import { buttonLabelPxMinOf } from "./corners/corners";
-import { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "./corners/radius-scale";
-import type { RadiusRungName } from "./corners/radius-scale";
-import { cssFontWeight, cssLengthToPx, cssVarReference, remToPx } from "./css-values";
-import type { Density } from "./density";
-import { themeAttributes } from "./theme-attributes";
-import type { ThemeAttributes } from "./theme-attributes";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import type { ThemeIdentity, ThemeInput, ThemeSlug } from "./theme-input";
-import { readTokenColor } from "./token-color";
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { buttonLabelPxMinOf } from "@elmeragroup/fuse-core/theme/corners/corners";
+import {
+  cssFontWeight,
+  cssLengthToPx,
+  cssVarReference,
+  remToPx,
+} from "@elmeragroup/fuse-core/theme/css-values";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+import { themeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import type { ThemeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeIdentity, ThemeInput, ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { readTokenColor } from "@elmeragroup/fuse-core/theme/token-color";
 import {
   isColorTokenName,
   isTokenName,
@@ -32,25 +34,36 @@ import {
   TOKEN_KINDS,
   TOKEN_NAMES,
   TOKEN_PAINTS,
-} from "./tokens/contract";
-import type { TokenContract, TokenKind, TokenName, TokenPaint } from "./tokens/contract";
-import { DENSITY_METRIC_FAMILIES, DENSITY_METRICS } from "./tokens/density-metrics";
+} from "@elmeragroup/fuse-core/theme/tokens/contract";
+import type {
+  TokenContract,
+  TokenKind,
+  TokenName,
+  TokenPaint,
+} from "@elmeragroup/fuse-core/theme/tokens/contract";
+import {
+  DENSITY_METRIC_FAMILIES,
+  DENSITY_METRICS,
+} from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 import type {
   DensityMetricKind,
   DensityMetricName,
   DensityMetricRole,
   DensityMetricSpec,
-} from "./tokens/density-metrics";
-import { DENSITY_ROLES, PART_DENSITY } from "./tokens/density-roles";
-import type { DensityPart, DensityRole } from "./tokens/density-roles";
+} from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
+import { DENSITY_ROLES, PART_DENSITY } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
+import type { DensityPart, DensityRole } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
 import {
   isPrimitiveName,
   PRIMITIVE_DESCRIPTIONS,
   PRIMITIVE_NAMES,
   PRIMITIVE_PAINTS,
   PRIMITIVES,
-} from "./tokens/primitives";
-import type { PrimitiveName } from "./tokens/primitives";
+} from "@elmeragroup/fuse-core/theme/tokens/primitives";
+import type { PrimitiveName } from "@elmeragroup/fuse-core/theme/tokens/primitives";
+
+import { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "./corners/radius-scale";
+import type { RadiusRungName } from "./corners/radius-scale";
 
 /**
  * The design-tool value each token kind resolves to. Dimensions are px at the 16px root, and

@@ -4,8 +4,9 @@
 // is not passed to `Intl` directly: a polyfilled Temporal's objects only format through the
 // polyfill's replacement `Intl.DateTimeFormat`, which a host may not have installed.
 
-import { dateTimeFormat } from "../../internal/intl-cache";
-import { canonicalSpaces } from "../../intl/canonical-spaces";
+import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+
 import type { SupportedLocale } from "../../intl/locale-context";
 import { rangeSeparator } from "../../intl/range-separator";
 import { weekdayStyle } from "./weekday-style";
