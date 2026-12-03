@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 /**
  * Public type guarantees of `@elmeragroup/fuse/data-table`. Each positive case has a negative
@@ -602,4 +602,26 @@ test("columnWeights takes a number per column id on DataTable.Root, DataTable.Co
 
   expectTypeOf(Plain).toBeFunction();
   expectTypeOf(Registered).toBeFunction();
+});
+
+test("each formatting cell takes the Intl options it took before Fuse documented them, with Intl's types", () => {
+  // The contracts the cells declared before they redeclared members for the API reference.
+  type NumberOptions = Omit<Intl.NumberFormatOptions, "style" | "currency">;
+  type DateOptions = Pick<Intl.DateTimeFormatOptions, "dateStyle" | "timeZone">;
+  type DateTimeOptions = Pick<Intl.DateTimeFormatOptions, "dateStyle" | "timeStyle" | "timeZone">;
+
+  // Each cell's own props are the value, the class name and, for a currency cell, the currency.
+  // Everything else is a formatting option, so an added or narrowed one fails the comparison.
+  expectTypeOf<
+    Omit<ComponentProps<typeof DataTable.Number>, "value" | "className">
+  >().toEqualTypeOf<NumberOptions>();
+  expectTypeOf<
+    Omit<ComponentProps<typeof DataTable.Currency>, "value" | "className" | "currency">
+  >().toEqualTypeOf<NumberOptions>();
+  expectTypeOf<
+    Omit<ComponentProps<typeof DataTable.Date>, "value" | "className">
+  >().toEqualTypeOf<DateOptions>();
+  expectTypeOf<
+    Omit<ComponentProps<typeof DataTable.DateTime>, "value" | "className">
+  >().toEqualTypeOf<DateTimeOptions>();
 });
