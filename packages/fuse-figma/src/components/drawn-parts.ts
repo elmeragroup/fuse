@@ -56,6 +56,21 @@ export class DrawnParts {
   }
 
   /**
+   * Note that a copy of a noted layer draws its part's border box in the layer's stead, as a column's
+   * growing part fills down once the row that holds the column stretches it.
+   *
+   * @param layer - The noted layer.
+   * @param copy - The copy that replaces it in the finished root.
+   */
+  renote(layer: BorderLayer, copy: BorderLayer): void {
+    this.#noted.forEach((noted, index) => {
+      if (noted.layer === layer) {
+        this.#noted[index] = { ...noted, layer: copy };
+      }
+    });
+  }
+
+  /**
    * Note a part the mapping leaves out, which no layer draws.
    *
    * @param at - Where the part's element sits, or undefined for a part without an element of its own.

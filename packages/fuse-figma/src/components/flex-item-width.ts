@@ -93,14 +93,15 @@ function parseFlex(written: string): FlexFactors | undefined {
 }
 
 /**
- * Read a flex item's factors and basis. Unset, they are `0 1 auto`. The capture keeps the `flex`
- * shorthand as written beside any longhand and cannot tell which came later, so where both set one,
- * they must agree.
+ * Read a flex item's factors and basis. Unset, they are `0 1 auto`. Where the item holds the `flex`
+ * shorthand beside a longhand it sets, the capture records which declaration wins that longhand, but
+ * the build reads the factors only where the two agree, a conservative choice, so `flex-1 grow-0`
+ * reads as unknown.
  *
  * @param style - The item's style.
  * @returns The factors, or undefined where they are unread.
  */
-function readFlexFactors(style: LayerStyle): FlexFactors | undefined {
+export function readFlexFactors(style: LayerStyle): FlexFactors | undefined {
   const value = (property: string, initial: string) => normalizeCss(style.resolved(property) ?? initial);
   if (!style.has("flex")) {
     const grow = factorOf(value("flex-grow", "0"));

@@ -14,6 +14,7 @@ import type { BoxCascade } from "./box-cascade";
 import { readCorner, setsCorner } from "./box-corners";
 import type { MarkerReading } from "./box-flow";
 import {
+  flowsThroughShorthand,
   FULL_WIDTH_COLUMN_DETAIL,
   HUGGING_ROWS_DETAIL,
   isPlainBlock,
@@ -23,6 +24,7 @@ import {
   readFlow,
   readSpaceBetween,
   settleFlow,
+  settleLine,
   stretchedLayer,
 } from "./box-flow";
 import type { Flow, UnspacedReason } from "./box-flow";
@@ -31,6 +33,7 @@ import type { BorderWidths } from "./box-paint";
 import type { BoxPaint } from "./box-paint";
 import {
   absoluteRoom,
+  FILL,
   fittingRoom,
   growingRoom,
   instancePlace,
@@ -59,6 +62,8 @@ import type {
 import { labelCharacters } from "./component-spec";
 import { readContentBox } from "./content-box";
 import type { ContentBoxRead } from "./content-box";
+import { listNames } from "./coverage";
+import { crossAlignment } from "./cross-alignment";
 import {
   describeNumber,
   evaluateLength,
@@ -81,7 +86,7 @@ import type { DrawnWidth } from "./flex-item-width";
 import { joinFlushLayers } from "./flush-layers";
 import { readBleed, sectioned } from "./full-bleed";
 import { holdsEditableText, keyedCells, readGrid } from "./grid-layout";
-import { readItemSizing } from "./growing-part";
+import { growthDown, readItemSizing, readLineGrowth } from "./growing-part";
 import { heldSizing, literalInsets } from "./held-size";
 import { rowMinimum, rowRoom, rowsAcross } from "./hugging-rows";
 import { readInlineItem } from "./inline-item";
@@ -129,7 +134,7 @@ import { isScrollContainer } from "./overflow-axes";
 import { drawPaddingBoxFill, ownFill } from "./padding-box-fill";
 import { arrangePaint, inPaintOrder, readRaisedLevels } from "./paint-order";
 import type { PaintedLayer } from "./paint-order";
-import type { PreparedParts, ShownPart } from "./part-preparation";
+import type { FramePart, PreparedParts, ShownPart } from "./part-preparation";
 import { planPivot } from "./pivot-part";
 import {
   endsBesideLabel,
@@ -143,7 +148,7 @@ import type { Layout, ParentBox, PartPlan } from "./placement";
 import { dropShownStackRest, readStackDisplay, readStackedCell, STACK_HIDDEN } from "./stacked-cell";
 import { stacksFirstOnTop } from "./stacking";
 import type { PaintedInstances } from "./stacking";
-import { drawSubgridCell } from "./subgrid-row";
+import { drawSubgridCell, horizontal } from "./subgrid-row";
 import { tableDisplayDetail } from "./table-layout";
 import { foldTranslate, sharedTranslate } from "./translate-fold";
 import type { CarriedTranslates } from "./translate-fold";
@@ -691,12 +696,8 @@ function mapBoxBeforeClip(
   // An empty part that CSS draws 0 tall and that paints nothing draws in no layer (PE4), and so does a
   // part that leaves no trace, a frame or an instance.
   const leftOut = cascaded.flatMap((part) => {
-    if (part.kind === "frame" && vanishes(part.child, part.cascade.style, reader, scope.cell)) {
-      return [{ part, reason: EMPTY_PART }];
-    }
-    return leavesNoTrace(part.cascade.style, reader, scope.context.variables)
-      ? [{ part, reason: NO_TRACE }]
-      : [];
+    const reason = leftOutReason(part, reader, scope);
+    return reason === undefined ? [] : [{ part, reason }];
   });
   for (const { part, reason } of leftOut) {
     part.cascade.style.dropOwn(reason);
@@ -857,6 +858,7 @@ function mapBoxBeforeClip(
       underMaxHeight: cascade.measured?.underMaxHeight,
       itemsAtContent: cascade.measured?.itemsAtContent === true,
       labelOnly: flowing.map(holdsOnlyLabel),
+      awaitsLine: room.awaitsLine,
     },
     isPlainBlock(reader, markers)
   );
@@ -974,6 +976,25 @@ function mapBoxBeforeClip(
   const drawnBefore = before.filter((part) => !unplaced.includes(part));
   const flowingStyles = flowing.map((each) => each.cascade.style);
   const besideIcon = ({ style, share }: DrawnIcon): BesideLayer => ({ kind: "icon", style, share });
+  // A row whose parts set an alignment of their own settles its layers' heights through its flow. The
+  // row decides whether it may stretch any part before any part maps, so no part maps awaiting a line
+  // the row then refuses.
+  const gate =
+    flow.self === undefined && hugsToLine(holder)
+      ? lineGate(
+          holder,
+          limits,
+          flowing,
+          [...start, ...end].map(({ style }) => style),
+          scope
+        )
+      : undefined;
+  // A wrapping row the capture measured on one line in every mode stretches its parts to that line.
+  const lineCount =
+    lines === "one" ||
+    (cascade.measured?.oneFlexLine === true && normalizeCss(reader.resolved("flex-wrap") ?? "") === "wrap")
+      ? "one"
+      : "several";
   const fitted = drawn.map((part): FittedPart => {
     const index = flowing.indexOf(part);
     const place =
@@ -1019,6 +1040,9 @@ function mapBoxBeforeClip(
         : holder.layout.centresLone === true
           ? inFlow()
           : selfStretchedRoom(holder, part.cascade.style, lessMargins(inFlow(), part.cascade.style), lines);
+    // How the part takes the line of a row that hugs its height, as `lineTake` decides before it maps.
+    const take =
+      index === -1 || gate === undefined ? undefined : lineTake(holder, part, lineCount, gate, scope);
     const styles = flowing.map((each) => each.cascade.style);
     // The one layer of a box leaves the box its size when it hides: a box fixed or filling on both
     // axes keeps it, and one that hugs is drawn at the layer's literal size with its literal insets.
@@ -1039,7 +1063,9 @@ function mapBoxBeforeClip(
           };
     const result = mapPart(
       part,
-      room,
+      take?.kind === "fills" && take.grower !== undefined
+        ? { ...room, awaitsLine: take.grower.cascade.style }
+        : room,
       layout,
       partScope,
       layout.blocks && adjoinsMargin(styles, index),
@@ -1071,6 +1097,7 @@ function mapBoxBeforeClip(
           ? withLayer(result, padCentred(result.layer, result.framed === true, centred.padding, variant))
           : result,
       fit,
+      line: take === undefined ? undefined : mappedTake(take, part, result),
     };
   });
   const mapped = fitted.map((each) => each.mapped);
@@ -1145,6 +1172,51 @@ function mapBoxBeforeClip(
     ...(placed === undefined ? [] : [placed.layer]),
     ...end.map(({ layer }) => layer),
   ];
+  const lineLayers = [
+    ...fitted.flatMap(({ mapped: { style, layer, stacked }, line }) =>
+      outOfFlow(style)
+        ? []
+        : [
+            {
+              layer,
+              take: line?.kind ?? "keeps",
+              drawn: layer.kind === "instance" && layer.sizing.vertical.kind === "hug" ? stacked : undefined,
+              setsLine: layer.kind !== "instance" && (line?.kind !== "held" || line.setsLine),
+            },
+          ]
+    ),
+    ...after.map((layer) => ({ layer, take: "keeps" as const, drawn: undefined, setsLine: true })),
+  ];
+  const stretching = lineLayers.filter(({ take }) => take !== "keeps").map(({ layer }) => layer.name);
+  const gateRefusal =
+    gate === "refused" ? unreadLine : gate === "unmapped-margins" ? unmappedMarginsLine : undefined;
+  const lined =
+    gateRefusal !== undefined && stretching.length > 0
+      ? ({ kind: "refused", names: stretching } as const)
+      : settleLine(lineLayers, context.variables);
+  if (lined.kind === "refused") {
+    reader.missing("align-items", "display", (gateRefusal ?? unsettledLine)(lined.names));
+  }
+  const stretchedToLine = lined.kind === "settled" ? lined.stretched : new Set<string>();
+  // A column whose part grows down it fills with that part where the row stretches it, and its part
+  // keeps its own height otherwise.
+  const growers = new Map(
+    fitted.flatMap(({ mapped: { layer }, line }) => {
+      if (line === undefined || line.kind === "keeps" || line.grower === undefined) {
+        return [];
+      }
+      const grows = line.kind === "fills" && stretchedToLine.has(layer.key);
+      readLineGrowth(line.grower.cascade.style, grows ? "fills" : "hugs");
+      return grows ? [[layer.key, line.grower.key] as const] : [];
+    })
+  );
+  const linedLayer = (layer: FrameLayerSpec | InstanceLayerSpec) => {
+    const stretched = stretchedLayer(layer, stretchedToLine);
+    const grower = growers.get(layer.key);
+    return stretched.kind === "frame" && grower !== undefined
+      ? { ...stretched, children: stretched.children.map((child) => grownDown(child, grower, scope.drawn)) }
+      : stretched;
+  };
   for (const { at, key, icon } of placedIcons) {
     scope.drawn?.note(at, key, icon);
   }
@@ -1219,7 +1291,7 @@ function mapBoxBeforeClip(
       size: { width, stroke: paint.stroke, paddingLeft, paddingRight },
       positionedBy: box.positionedBy,
     },
-    parts,
+    parts.map((part) => withLayer(part, linedLayer(part.layer))),
     endInFlow,
     plans
   );
@@ -1814,6 +1886,451 @@ const UNFITTED =
 const OVERGROWN =
   "the row's one layer grows into the row and keeps its least width, and that width may be wider than the row in a mode or is unknown, so the layer would draw wider than the fill";
 
+/**
+ * Whether a flex row hugs its height and its resolved `flex-direction` is `row`, so CSS stretches each
+ * part of `auto` height that asks for no other alignment to its line, as tall as its tallest layer. A
+ * reversed column, which the kit lays out as a row, is not one, nor a box that sets its direction or
+ * wrap through `flex-flow`, which the build cannot read, nor a row whose auto margins center its one
+ * layer.
+ */
+function hugsToLine(holder: Holder): boolean {
+  return (
+    holder.layout.flex &&
+    holder.layout.direction === "HORIZONTAL" &&
+    !flowsThroughShorthand(holder.style) &&
+    normalizeCss(holder.style.resolved("flex-direction") ?? "row") === "row" &&
+    holder.sizing.vertical.kind === "hug" &&
+    holder.layout.centresLone !== true
+  );
+}
+
+/**
+ * Whether a row that hugs its height may stretch its parts to its line, decided before any part maps:
+ *
+ * - `refused`: the row sets a `height`, `min-height` or `max-height`, in either spelling, which sets
+ *   the line apart from its layers' heights (CSS Flexbox 1 §9.4 step 8), or a vertical `writing-mode`,
+ *   which turns its line down the page. The build reads neither line. A part may not set the line
+ *   either where {@link heightUnreadWithin} finds a height below it that the build does not read, and
+ *   neither may an icon in the row's flow that sets a `min-height` or `max-height` or its height
+ *   through a logical property. Every part keeps its height, and the row's `align-items` stays
+ *   unmapped where CSS stretches any.
+ * - `unmapped-margins`: a part's own height leaves out margins, as {@link spacedByUnmappedMargins}
+ *   finds them, so the build reads the line short or long where that part sets it. Every part keeps
+ *   its height, and the row's `align-items` stays unmapped where CSS stretches any.
+ * - `held`: a part or an icon in the row's flow sets an `auto` margin, which the row draws by grouping
+ *   its layers in frames that hug them. Every part keeps its height, and the row says where CSS
+ *   stretches one past it, as {@link settleLine} does.
+ * - `open`: the row may stretch the parts {@link lineTake} picks.
+ *
+ * @param holder - The row.
+ * @param limits - The row's limits.
+ * @param parts - The parts in the row's flow.
+ * @param icons - The style of each icon in the row's flow.
+ * @param scope - The cell and the variables, which decide the parts the build leaves out.
+ * @returns Whether the row may stretch its parts.
+ */
+function lineGate(
+  holder: Holder,
+  limits: LimitsSpec,
+  parts: readonly ShownPart[],
+  icons: readonly LayerStyle[],
+  scope: PartsScope
+): LineGate {
+  const { style } = holder;
+  const styles = [...parts.map((part) => part.cascade.style), ...icons];
+  if (
+    !horizontal(style) ||
+    limits.minHeight !== undefined ||
+    limits.maxHeight !== undefined ||
+    limitsHeight(style) ||
+    normalizeCss(winningValue(style, "height") ?? "auto") !== "auto" ||
+    icons.some(heightUnread) ||
+    parts.some((part) => heightUnreadWithin(part, scope))
+  ) {
+    return "refused";
+  }
+  if (parts.some((part) => spacedByUnmappedMargins(part, scope))) {
+    return "unmapped-margins";
+  }
+  return styles.some((each) =>
+    MARGIN_SIDES.some((margin) => normalizeCss(each.resolved(margin) ?? "0px") === "auto")
+  )
+    ? "held"
+    : "open";
+}
+
+/**
+ * Whether a box sets a `min-height` or a `max-height`, as the physical longhand or through the
+ * logical property that wins it, as {@link winningValue} reads it.
+ */
+function limitsHeight(style: LayerStyle): boolean {
+  return HEIGHT_LIMITS.some((limit) => style.has(limit) || style.winnerOf(limit) !== undefined);
+}
+
+/**
+ * Whether a box sets a height the build may draw apart from the one CSS gives it: a `min-height` or a
+ * `max-height` in either spelling, or a `height` through the logical property that wins it, as
+ * `block-size` wins `height` on a horizontal page, which the build leaves unmapped.
+ */
+function heightUnread(style: LayerStyle): boolean {
+  const winner = style.winnerOf("height");
+  return limitsHeight(style) || (winner !== undefined && winner !== "height");
+}
+
+/**
+ * Whether a part, or a part the build draws at any depth below it, sets a height {@link heightUnread}
+ * finds, and so does an icon a frame part holds. An instance part counts by its root's own style. The
+ * scan enters only the parts {@link drawnBelow} gives, each of which the row maps, so it cascades
+ * nothing the build would not.
+ *
+ * @param part - A part in the row's flow, or a part below one.
+ * @param scope - The cell and the variables, which decide the parts the build leaves out.
+ * @returns True where the part may not set the row's line.
+ */
+function heightUnreadWithin(part: ShownPart, scope: PartsScope): boolean {
+  if (heightUnread(part.cascade.style)) {
+    return true;
+  }
+  if (part.kind !== "frame") {
+    return false;
+  }
+  return (
+    part.child.iconsFor(scope.cell).some((slot) => heightUnread(part.cascade.icon(slot).style)) ||
+    drawnBelow(part, scope).some((each) => heightUnreadWithin(each, scope))
+  );
+}
+
+/**
+ * The parts a frame part holds that the build draws, which leaves out the ones
+ * {@link leftOutReason} names and reads nothing below.
+ *
+ * @param part - The frame part.
+ * @param scope - The cell and the variables, which decide the parts the build leaves out.
+ * @returns The parts, in DOM order.
+ */
+function drawnBelow(part: FramePart, scope: PartsScope): readonly ShownPart[] {
+  return part.parts().parts.filter((each) => leftOutReason(each, part.cascade.style, scope) === undefined);
+}
+
+/**
+ * Why the build draws a part in no layer: an empty part CSS draws 0 tall that paints nothing, or a
+ * part that leaves no trace (`empty-part.ts`).
+ *
+ * @param part - The part.
+ * @param parent - The style of the box that holds it.
+ * @param scope - The cell and the variables.
+ * @returns The reason, or undefined for a part the build draws.
+ */
+function leftOutReason(part: ShownPart, parent: LayerStyle, scope: PartsScope): string | undefined {
+  if (part.kind === "frame" && vanishes(part.child, part.cascade.style, parent, scope.cell)) {
+    return EMPTY_PART;
+  }
+  return leavesNoTrace(part.cascade.style, parent, scope.context.variables) ? NO_TRACE : undefined;
+}
+
+/** What tells the parts the build leaves out: the cell, and the synced variables. */
+type PartsScope = Pick<MapScope, "cell" | "context">;
+
+/**
+ * The value of the declaration that wins a physical longhand on a box: the longhand's own, or the
+ * logical property the capture records winning it, as `block-size` wins `height` on a horizontal page
+ * (CSS Logical Properties 1 §4.2).
+ *
+ * @param style - The box's style.
+ * @param longhand - The physical longhand.
+ * @returns The value, or undefined where no declaration of the box sets it.
+ */
+function winningValue(style: LayerStyle, longhand: string): string | undefined {
+  return style.resolved(style.winnerOf(longhand) ?? longhand);
+}
+
+/** The physical longhands that limit a box's height. */
+const HEIGHT_LIMITS = ["min-height", "max-height"] as const;
+
+/** Whether a row that hugs its height may stretch its parts, as {@link lineGate} decides. */
+type LineGate = "open" | "held" | "refused" | "unmapped-margins";
+
+/**
+ * Whether a part is a flex column whose height, as the build maps it, leaves out the margins that
+ * space its parts: a rule of its classes that styles its children, as `space-y-2` puts an end margin
+ * on every child but the last, or a negative or percentage margin on a part in its flow, which no
+ * frame around that part draws as padding. Either moves the parts below by a length the column's
+ * frame does not hug. It reads only the parts the build draws, as {@link drawnBelow} gives them.
+ *
+ * @param part - A part in the row's flow.
+ * @param scope - The cell and the variables, which decide the parts the build leaves out.
+ * @returns True for such a column.
+ */
+function spacedByUnmappedMargins(part: ShownPart, scope: PartsScope): boolean {
+  if (part.kind !== "frame" || !flexColumn(part.cascade.style)) {
+    return false;
+  }
+  return (
+    part.cascade.spacesChildren ||
+    drawnBelow(part, scope).some(
+      (each) =>
+        !outOfFlow(each.cascade.style) &&
+        MARGIN_SIDES.some((margin) => {
+          const value = normalizeCss(each.cascade.style.resolved(margin) ?? "0px");
+          return value !== "auto" && (evaluateLength(value) ?? -1) < 0;
+        })
+    )
+  );
+}
+
+/** A box's margins on its four sides. */
+const MARGIN_SIDES = ["margin-top", "margin-right", "margin-bottom", "margin-left"] as const;
+
+/**
+ * How a part takes the line of a row that hugs its height, before it maps. A part CSS does not
+ * stretch, since its alignments ask for no stretch, as {@link lineStretch} reads them, `keeps` its
+ * height, and so does one its own `align-self: stretch` fills already, as `selfStretchedRoom` in
+ * `box-room.ts` draws it. A part CSS stretches `fills` only where the kit draws the stretch the same,
+ * and is `held` at its own height otherwise. It fills only where every one of these holds:
+ *
+ * - the row is `open`, as {@link lineGate} says, and lays its parts out on one line, since each line of
+ *   a wrapping row is as tall as its own tallest part;
+ * - the part is a frame, not an instance, which draws at its component's height, and sets no ratio,
+ *   which CSS stretches past, so a part with one is `held` and may not set the line either;
+ * - it sets no margin, which CSS stretches it less and a frame around it carries, and no vertical
+ *   `writing-mode`;
+ * - it holds nothing, or it is a flex column that holds no icon, sets no row gap, which the column's
+ *   own height may leave out, and whose parts each keep their height or whose one part grows into
+ *   the free space, as {@link growthDown} reads them. A growing part holds no part or text, so its
+ *   own height is the column's least;
+ * - nothing below it sits out of its flow or sets a percentage height, which would resolve against
+ *   the stretched height where the part mapped at its own height gives it none (CSS Flexbox 1 §9.8).
+ *
+ * A column whose part grows maps awaiting the line, and the row reads that part's `flex` once its line
+ * settles.
+ *
+ * @param holder - The row.
+ * @param part - The part, in the row's flow.
+ * @param lines - Whether the row lays its parts out on one line, as a row that does not wrap does,
+ *   and a wrapping row the capture measured on one line in every mode.
+ * @param gate - Whether the row may stretch its parts.
+ * @param scope - The cell, which picks the icons a column holds, and the variables, which decide the
+ *   parts the build leaves out.
+ * @returns How the part takes the line.
+ */
+function lineTake(
+  holder: Holder,
+  part: ShownPart,
+  lines: "one" | "several",
+  gate: LineGate,
+  scope: PartsScope
+): PartLine {
+  const { style } = part.cascade;
+  const stretch = lineStretch(holder, style);
+  if (stretch === "none") {
+    return KEEPS;
+  }
+  if (stretch === "own") {
+    // The capture keeps a declaration only where it wins. A part that holds the longhand stretches by
+    // it, and `selfStretchedRoom` fills it. One that holds none stretches by `place-self`, which that
+    // room does not read, so the part keeps its height.
+    return style.has("align-self") ? KEEPS : HELD;
+  }
+  if (normalizeCss(style.resolved("aspect-ratio") ?? "auto") !== "auto") {
+    return { kind: "held", setsLine: false };
+  }
+  if (
+    gate !== "open" ||
+    part.kind !== "frame" ||
+    lines !== "one" ||
+    !horizontal(style) ||
+    MARGIN_SIDES.some((margin) => evaluateLength(style.resolved(margin) ?? "0px") !== 0)
+  ) {
+    return HELD;
+  }
+  const { parts } = part.parts();
+  const flowing = parts.filter((each) => !outOfFlow(each.cascade.style));
+  const take = ((): PartLine => {
+    if (!flexColumn(style)) {
+      return parts.length === 0 && part.child.label === undefined ? FILLS : HELD;
+    }
+    if (part.child.iconsFor(scope.cell).length > 0 || spacesRows(style)) {
+      return HELD;
+    }
+    const growth = growthDown(
+      style,
+      flowing.map((each) => each.cascade.style)
+    );
+    if (growth.kind !== "one") {
+      return growth.kind === "none" ? FILLS : HELD;
+    }
+    const grower = flowing.find((each) => each.cascade.style === growth.grower);
+    return grower?.kind === "frame" && grower.parts().parts.length === 0 && grower.child.label === undefined
+      ? { kind: "fills", grower }
+      : HELD;
+  })();
+  return take.kind === "fills" && readsStretchedHeight(part, scope) ? HELD : take;
+}
+
+/**
+ * How CSS stretches a part of a flex row across the row, from the alignment declarations that win
+ * `align-self` on the part and `align-items` on the row, as the longhand or through `place-self` and
+ * `place-items` (CSS Box Alignment 3 §5.3, §6.3), as `crossAlignment` in `cross-alignment.ts` reads
+ * them. A part of `auto` height with no `auto` margin down the row stretches to the row's line
+ * (CSS Flexbox 1 §9.4 step 11) by its own `stretch` (`own`), or where neither declaration is set,
+ * whose `auto` and `normal` stretch it (CSS Box Alignment 3 §6.1) (`unset`). Every other part keeps
+ * its height (`none`) or takes an alignment the row reads elsewhere.
+ *
+ * @param holder - The row.
+ * @param style - The part's style.
+ * @returns How CSS stretches the part.
+ */
+function lineStretch(holder: Holder, style: LayerStyle): "own" | "unset" | "none" {
+  if (
+    normalizeCss(winningValue(style, "height") ?? "auto") !== "auto" ||
+    ["margin-top", "margin-bottom"].some((margin) => normalizeCss(style.resolved(margin) ?? "0px") === "auto")
+  ) {
+    return "none";
+  }
+  const self = crossAlignment(style, "align-self");
+  if (self === "stretch") {
+    return "own";
+  }
+  return self === undefined && crossAlignment(holder.style, "align-items") === undefined ? "unset" : "none";
+}
+
+/**
+ * Whether a flex column sets a gap between its rows, as `gap` or `row-gap`, which the build may not
+ * draw as the column's spacing in a column that hugs its height. A gap of `normal` or 0 sets none.
+ */
+function spacesRows(style: LayerStyle): boolean {
+  return ["gap", "row-gap"].some((property) => {
+    const gap = style.resolved(property);
+    return gap !== undefined && normalizeCss(gap) !== "normal" && evaluateLength(gap) !== 0;
+  });
+}
+
+/**
+ * Whether a box is a flex column that sets its direction as a longhand and does not wrap, so it lays
+ * its layers down one line however tall it is.
+ */
+function flexColumn(style: LayerStyle): boolean {
+  return (
+    ["flex", "inline-flex"].includes(normalizeCss(style.resolved("display") ?? "")) &&
+    !flowsThroughShorthand(style) &&
+    normalizeCss(style.resolved("flex-direction") ?? "row") === "column" &&
+    normalizeCss(style.resolved("flex-wrap") ?? "nowrap") === "nowrap"
+  );
+}
+
+/**
+ * Whether anything below a frame part sits out of its flow or sets its `height`, `min-height` or
+ * `max-height` as a percentage, at any depth, so it may read the part's height once a stretch makes it
+ * definite (CSS Flexbox 1 §9.8). It reads only the parts the build draws, as {@link drawnBelow}
+ * gives them. An instance part counts by its root's own style.
+ *
+ * @param part - The part.
+ * @param scope - The cell and the variables, which decide the parts the build leaves out.
+ * @returns True for such a part.
+ */
+function readsStretchedHeight(part: FramePart, scope: PartsScope): boolean {
+  return drawnBelow(part, scope).some(
+    (each) =>
+      outOfFlow(each.cascade.style) ||
+      ["height", ...HEIGHT_LIMITS].some((height) =>
+        normalizeCss(winningValue(each.cascade.style, height) ?? "").includes("%")
+      ) ||
+      (each.kind === "frame" && readsStretchedHeight(each, scope))
+  );
+}
+
+/**
+ * A layer of a column the row that holds it stretches to its line: the part that grows down the
+ * column fills down, by its key, and the copy draws the part where its layer did.
+ *
+ * @param layer - A layer of the column, as mapped.
+ * @param grower - The key of the part that grows down the column.
+ * @param drawn - Where the mapping notes the layer that draws each part.
+ * @returns The layer.
+ */
+function grownDown(layer: ChildLayerSpec, grower: string, drawn: DrawnParts | undefined): ChildLayerSpec {
+  if (layer.key !== grower || layer.kind !== "frame") {
+    return layer;
+  }
+  const filled: FrameLayerSpec = { ...layer, sizing: { ...layer.sizing, vertical: FILL } };
+  drawn?.renote(layer, filled);
+  return filled;
+}
+
+/**
+ * How a part takes the line of a row that hugs its height once it maps, from how {@link lineTake}
+ * said it would. A part that `fills` keeps doing so only where its layer is its border box, with no
+ * frame around it, and nothing in it sits outside an auto layout. A part that is no flex column holds
+ * no layer, and a flex column lays its layers down from its top, a vertical auto layout at MIN, each at
+ * its own height but the growing part, which sits directly in it and holds no layer, as an icon,
+ * which the part's own alignments would place down its grown height. It is `held` otherwise, with its
+ * growing part, whose `flex` the row reads once its line settles.
+ *
+ * @param take - How the part takes the line before it maps.
+ * @param part - The part.
+ * @param mapped - The part, as mapped.
+ * @returns How the part takes the line.
+ */
+function mappedTake(take: PartLine, part: ShownPart, { layer, border }: MappedPart): PartLine {
+  if (take.kind !== "fills") {
+    return take;
+  }
+  const growerKey = take.grower?.key;
+  const drawsAlike =
+    layer.kind === "frame" &&
+    border === layer &&
+    !holdsPlaced(layer) &&
+    (flexColumn(part.cascade.style)
+      ? layer.direction === "VERTICAL" &&
+        layer.primaryAlign === "MIN" &&
+        layer.children.every(
+          (child) => child.kind === "icon" || child.key === growerKey || child.sizing.vertical.kind !== "fill"
+        ) &&
+        (growerKey === undefined ||
+          layer.children.some(
+            (child) => child.key === growerKey && child.kind === "frame" && child.children.length === 0
+          ))
+      : layer.children.length === 0);
+  if (drawsAlike) {
+    return take;
+  }
+  return take.grower === undefined ? HELD : { kind: "held", setsLine: true, grower: take.grower };
+}
+
+/** Whether a frame holds a layer outside its auto layout at any depth, which its own height may place. */
+function holdsPlaced(frame: FrameLayerSpec): boolean {
+  return frame.children.some((child) => outOfLayout(child) || (child.kind === "frame" && holdsPlaced(child)));
+}
+
+/**
+ * Why a row that hugs its height leaves `align-items` unmapped where its line cannot draw as CSS
+ * stretches it, as `settleLine` in `box-flow.ts` says.
+ *
+ * @param names - The names of the parts CSS stretches.
+ */
+function unsettledLine(names: readonly string[]): string {
+  return `CSS stretches ${listNames(names)} to the row's line, the height of its tallest layer, but Figma stretches a fill across a hugging row only to the height its other layers set, and no layer that keeps its height sets that line in every mode with each of them filling it or as tall as it`;
+}
+
+/**
+ * Why a row that hugs its height leaves `align-items` unmapped where {@link lineGate} refuses its line.
+ *
+ * @param names - The names of the parts CSS may stretch.
+ */
+function unreadLine(names: readonly string[]): string {
+  return `CSS may stretch ${listNames(names)} to the row's line, which the row's height, min-height or max-height sets apart from its layers' heights, a vertical writing-mode turns down the page, or a layer's height limit or logical height may set, and the build reads no such line, so each keeps its own height`;
+}
+
+/**
+ * Why a row that hugs its height leaves `align-items` unmapped where {@link spacedByUnmappedMargins}
+ * finds a column whose height leaves out its margins.
+ *
+ * @param names - The names of the parts CSS may stretch.
+ */
+function unmappedMarginsLine(names: readonly string[]): string {
+  return `CSS may stretch ${listNames(names)} to the row's line, which a flex column's margins between its parts may set, from a class that spaces its children or a negative or percentage margin, and the column's frame leaves those margins out of its height, so each keeps its own height`;
+}
+
 /** Why a hidden part draws as a hidden layer. */
 const HIDDEN =
   "the layer is hidden, which paints nothing of it or of what it holds, and the box it fills keeps its size without it";
@@ -1947,7 +2464,36 @@ type MappedPart = {
 type FittedPart = {
   readonly mapped: MappedPart;
   readonly fit: { readonly place: FitPlace; readonly drawn: boolean } | undefined;
+  /**
+   * How the part takes the line of a row that hugs its height, as {@link lineTake} and
+   * {@link mappedTake} decide, or undefined in any other box or out of its flow.
+   */
+  readonly line: PartLine | undefined;
 };
+
+/**
+ * How a part takes the line of a row that hugs its height, as `LineTake` in `box-flow.ts` says. A part
+ * `held` at its own height may set the line only where its height is its own, not one a ratio gives
+ * it. A column that fills or is held with the part that grows down it carries that part.
+ */
+type PartLine =
+  | { readonly kind: "keeps" }
+  | {
+      readonly kind: "held";
+      /** Whether the part's own height may set the line. */
+      readonly setsLine: boolean;
+      /** The part that grows down the column, whose `flex` the row reads once its line settles. */
+      readonly grower?: FramePart;
+    }
+  | {
+      readonly kind: "fills";
+      /** The part that grows down the column, whose `flex` the row reads once its line settles. */
+      readonly grower?: FramePart;
+    };
+
+const KEEPS: PartLine = { kind: "keeps" };
+const FILLS: PartLine = { kind: "fills" };
+const HELD: PartLine = { kind: "held", setsLine: true };
 
 /**
  * The field a part's sizing fills, in the coordinates of the box that holds it: a frame's sizing, or

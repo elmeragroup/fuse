@@ -193,6 +193,7 @@ export class PseudoBoxCascade implements BoxCascade {
   readonly measured = undefined;
   readonly drawnAt = undefined;
   readonly pseudoElements: readonly PseudoCascade[] = [];
+  readonly spacesChildren = false;
 
   /**
    * @param style - The pseudo-element's style.

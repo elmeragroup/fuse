@@ -766,10 +766,10 @@ function readSelfAlignment(reader: LayerStyle, { parts, others }: FlowLayers): S
   };
 }
 
-/** The `align-content` values that leave a wrapping row's first line at its content box's start. */
 /** The longhands `flex-flow` sets, which the row's start reads only as longhands. */
 const FLOW_LONGHANDS = ["flex-direction", "flex-wrap"] as const;
 
+/** The `align-content` values that leave a wrapping row's first line at its content box's start. */
 const LINE_AT_START: ReadonlySet<string> = new Set([
   "normal",
   "stretch",
@@ -797,7 +797,7 @@ const LINE_AT_START: ReadonlySet<string> = new Set([
  * @returns Whether the row's layers start at its content box's start across.
  */
 function startsAcross(reader: LayerStyle, { parts, others, icons }: FlowLayers): boolean {
-  if (FLOW_LONGHANDS.some((longhand) => (reader.winnerOf(longhand) ?? longhand) !== longhand)) {
+  if (flowsThroughShorthand(reader)) {
     return false;
   }
   const direction = normalizeCss(reader.resolved("flex-direction") ?? "row");
@@ -819,6 +819,17 @@ function startsAcross(reader: LayerStyle, { parts, others, icons }: FlowLayers):
         )
     )
   );
+}
+
+/**
+ * Whether a flex box sets its direction or its wrap through `flex-flow` (CSS Flexbox 1 §5.3), which
+ * the build reads only as longhands, so it cannot tell how the box lays its layers out across.
+ *
+ * @param reader - The box's style.
+ * @returns True for such a box.
+ */
+export function flowsThroughShorthand(reader: LayerStyle): boolean {
+  return FLOW_LONGHANDS.some((longhand) => (reader.winnerOf(longhand) ?? longhand) !== longhand);
 }
 
 /**
@@ -868,7 +879,8 @@ export function settleFlow(
  * stretches it, by its key, and as it was otherwise.
  *
  * @param layer - The part's layer, as mapped.
- * @param stretched - The keys of the layers the row stretches, as {@link settleFlow} gives them.
+ * @param stretched - The keys of the layers the row stretches, as {@link settleFlow} or
+ *   {@link settleLine} gives them.
  * @returns The layer.
  */
 export function stretchedLayer(
@@ -877,6 +889,144 @@ export function stretchedLayer(
 ): FrameLayerSpec | InstanceLayerSpec {
   return stretched.has(layer.key) ? { ...layer, sizing: { ...layer.sizing, vertical: FILL_SIZE } } : layer;
 }
+
+/**
+ * A frame as tall as what it holds: the frame and every frame below it that fills down hugs instead.
+ *
+ * @param frame - The frame, as mapped.
+ * @returns The frame with each fill down turned to a hug.
+ */
+function huggingDown(frame: FrameLayerSpec): FrameLayerSpec {
+  return {
+    ...frame,
+    sizing: frame.sizing.vertical.kind === "fill" ? { ...frame.sizing, vertical: HUG_SIZE } : frame.sizing,
+    children: frame.children.map((child) => (child.kind === "frame" ? huggingDown(child) : child)),
+  };
+}
+
+/** An axis that hugs what its frame holds. */
+const HUG_SIZE: SizeSpec = { kind: "hug" };
+
+/**
+ * How a layer in the flow of a flex row that hugs its height takes the row's line, which CSS makes as
+ * tall as the row's tallest layer and stretches each part of `auto` height to (CSS Flexbox 1 §9.4
+ * steps 8, 11 and 15), as `lineTake` in `box-mapping.ts` decides for each part:
+ *
+ * - `keeps`: CSS keeps the layer's own height, or it fills already, by its own `align-self: stretch`.
+ * - `fills`: CSS stretches the part, and its layer draws the same filled down, once the row's line
+ *   settles.
+ * - `held`: CSS stretches the part, and the kit keeps its own height, which draws the same only where
+ *   the part is the line itself.
+ */
+export type LineTake = "keeps" | "fills" | "held";
+
+/**
+ * A layer in the flow of a row that hugs its height, as mapped, how it takes the row's line, and
+ * whether it may set the line. An instance that hugs its height draws at its inner root's, so
+ * `drawn` holds that root as built in place, which bounds the instance's height.
+ */
+export type LineLayer = {
+  readonly layer: ChildLayerSpec;
+  readonly take: LineTake;
+  readonly drawn: FrameLayerSpec | undefined;
+  /**
+   * Whether the layer's height is known well enough to set the line a fill stretches to. An
+   * instance's is not, since an override or a hidden instance changes it, and nor is that of a part
+   * whose ratio CSS stretches past.
+   */
+  readonly setsLine: boolean;
+};
+
+/** What {@link settleLine} decides for a row that hugs its height. */
+export type LineStretch =
+  | {
+      readonly kind: "settled";
+      /** The keys of the layers that fill the row's height. */
+      readonly stretched: ReadonlySet<string>;
+    }
+  | {
+      readonly kind: "refused";
+      /** The names of the layers whose height Figma cannot draw as CSS stretches them. */
+      readonly names: readonly string[];
+    };
+
+/**
+ * Settle which layers a flex row that hugs its height fills to its line. CSS makes the line as tall as
+ * the row's tallest layer and stretches each part of `auto` height to it (CSS Flexbox 1 §9.4 steps 8
+ * and 11), while Figma stretches a fill across a hugging row only to the height the row's other layers
+ * set (PF). Each layer is bounded at its own height, as `heightBounds` in `layer-bounds.ts` bounds it,
+ * one that fills already with every frame inside it hugging, and an instance that hugs its height at
+ * its inner root's. A column whose part grows down it maps at its own height, where that part hugs
+ * what it holds, since its `0%` basis resolves against no definite height (CSS Flexbox 1 §9.2 step 3).
+ *
+ * The line's setter is the layer that does not fill with the greatest least height, a layer that
+ * keeps its height before one CSS stretches, and one that may set the line before one that may not,
+ * where two tie. Where the setter may set the line, as `setsLine` says, each `fills` layer other than
+ * the setter fills where it is no taller than the setter's least height in every mode, and where it may
+ * not, none does. The row then draws the line CSS draws where:
+ *
+ * - every layer that fills is no taller than the line in any mode;
+ * - every part CSS stretches that keeps its height is the line itself, no shorter in any mode than
+ *   the tallest of the other layers that keep theirs.
+ *
+ * Where any fails, the row refuses, naming the parts CSS stretches, and fills none of them.
+ *
+ * @param layers - The layers of the row's parts, icons and label in its flow, as mapped, and how each
+ *   takes the line.
+ * @param variables - The synced variables, whose values across their modes bound the layers' heights.
+ * @returns The layers that fill, or the layers that refuse.
+ */
+export function settleLine(layers: readonly LineLayer[], variables: VariableIndex): LineStretch {
+  const stretching = layers.filter(({ take }) => take !== "keeps");
+  if (stretching.length === 0) {
+    return { kind: "settled", stretched: new Set() };
+  }
+  const refused: LineStretch = { kind: "refused", names: stretching.map(({ layer }) => layer.name) };
+  const bounded = layers.map((each) => {
+    const { layer, drawn } = each;
+    const fills = layer.kind !== "icon" && layer.sizing.vertical.kind === "fill";
+    return {
+      ...each,
+      fills,
+      bounds: heightBounds(
+        fills && layer.kind === "frame" ? huggingDown(layer) : (drawn ?? layer),
+        variables
+      ),
+    };
+  });
+  const fits = (max: number | undefined, line: number) => max !== undefined && max <= line;
+  const rank = ({ take, setsLine }: (typeof bounded)[number]) =>
+    SETTER_RANK.indexOf(take) * 2 + (setsLine ? 0 : 1);
+  const [setter] = bounded
+    .filter(({ fills }) => !fills)
+    .toSorted((one, other) => other.bounds.min - one.bounds.min || rank(one) - rank(other));
+  if (setter === undefined) {
+    return refused;
+  }
+  const line = setter.bounds.min;
+  const filled = bounded.filter(
+    (each) =>
+      each.fills ||
+      (setter.setsLine && each.take === "fills" && each !== setter && fits(each.bounds.max, line))
+  );
+  const kept = bounded.filter((each) => !filled.includes(each));
+  const drawsLine =
+    filled.every(({ bounds }) => fits(bounds.max, line)) &&
+    kept.every(
+      (each) =>
+        each.take === "keeps" ||
+        kept.every((other) => other === each || fits(other.bounds.max, each.bounds.min))
+    );
+  return drawsLine
+    ? {
+        kind: "settled",
+        stretched: new Set(filled.filter(({ fills }) => !fills).map(({ layer }) => layer.key)),
+      }
+    : refused;
+}
+
+/** The order in which a tie for the line's setter prefers the layers by how they take the line. */
+const SETTER_RANK: readonly LineTake[] = ["keeps", "held", "fills"];
 
 /**
  * Settle a row that takes the alignment its parts set. A layer that sets none stretches across the
