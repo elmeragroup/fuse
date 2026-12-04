@@ -4,6 +4,8 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElement, isKeyboardEvent, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { focusedFrom, tabStopsIn, treeOf } from "./tab-stops";
 
 /** Whether `event` is Tab, with or without Shift, that nothing has taken yet. */
@@ -40,7 +42,7 @@ const enterPanel = (trigger: HTMLElement) => (event: KeyboardEvent) => {
  */
 const bridgeTab = (trigger: HTMLElement, tree: ShadowRoot) => (event: Event) => {
   // A shadow root's listeners take a plain `Event`.
-  if (!(event instanceof KeyboardEvent) || !isOpenTab(event)) return;
+  if (!isKeyboardEvent(event, tree) || !isOpenTab(event)) return;
   const panel = panelOf(trigger);
   const focused = focusedFrom(trigger);
   if (panel === null || focused === null) return;
@@ -70,7 +72,7 @@ const returnFocusOnEscape = (trigger: HTMLElement, tree: ShadowRoot) => {
   let escaped = false;
   const onInput = (event: Event) => {
     escaped = false;
-    if (!(event instanceof KeyboardEvent) || event.key !== "Escape") return;
+    if (!isKeyboardEvent(event, tree) || event.key !== "Escape") return;
     const panel = panelOf(trigger);
     const focused = focusedFrom(trigger);
     escaped = panel !== null && focused !== null && panel.contains(focused);
@@ -102,7 +104,7 @@ const listen = (trigger: HTMLElement): (() => void) => {
   const enter = enterPanel(trigger);
   trigger.addEventListener("keydown", enter);
   const tree = treeOf(trigger);
-  if (!(tree instanceof ShadowRoot)) return () => trigger.removeEventListener("keydown", enter);
+  if (!isShadowRoot(tree)) return () => trigger.removeEventListener("keydown", enter);
   const bridge = bridgeTab(trigger, tree);
   const escape = returnFocusOnEscape(trigger, tree);
   tree.addEventListener("keydown", bridge);
@@ -118,7 +120,7 @@ const listen = (trigger: HTMLElement): (() => void) => {
 // an HTML element, which a trigger always is in a browser host.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 const TrackPanelFocus = Mount.make("Fuse.TrackPanelFocus", {}, (trigger: unknown) =>
-  trigger instanceof HTMLElement
+  isHTMLElement(trigger)
     ? Effect.acquireRelease(
         Effect.sync(() => listen(trigger)),
         (stop) => Effect.sync(stop)

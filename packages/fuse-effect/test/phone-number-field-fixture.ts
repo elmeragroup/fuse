@@ -59,6 +59,10 @@ const Steer = Schema.Struct({
   readOnly: Schema.optional(Schema.Boolean),
   disabled: Schema.optional(Schema.Boolean),
   countries: Schema.optional(Schema.Array(Schema.String)),
+  /** Whether the FieldSet around the field turns disabled. */
+  fieldDisabled: Schema.optional(Schema.Boolean),
+  /** The field's own `locale`, or `null` to drop it and read the provider's. */
+  locale: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 export const PhoneFixtureProps = Schema.Struct({
@@ -153,7 +157,7 @@ const isCode = <C extends string>(code: string | null | undefined): C | undefine
   // SAFETY: the fixture's codes are the cases' own, which name countries the field can show.
   code === null || code === undefined ? undefined : (code as C);
 
-const PhoneFixture = Html.component({
+export const PhoneFixture = Html.component({
   name: "PhoneNumberFieldFixture",
   props: PhoneFixtureProps,
   model: Schema.Struct({
@@ -167,6 +171,8 @@ const PhoneFixture = Html.component({
     readOnly: Schema.Boolean,
     disabled: Schema.Boolean,
     countries: Schema.NullOr(Schema.Array(Schema.String)),
+    fieldDisabled: Schema.Boolean,
+    locale: Schema.NullOr(Schema.String),
     /** How many Shift keys the form heard, each of which renders the parent again. */
     commits: Schema.Finite,
     /** What the field emitted, in order, as `value:<number>` and `country:<code>`. */
@@ -185,6 +191,8 @@ const PhoneFixture = Html.component({
     readOnly: props.readOnly,
     disabled: props.disabled,
     countries: props.countries,
+    fieldDisabled: props.fieldDisabled,
+    locale: props.locale,
     commits: 0,
     events: [],
   }),
@@ -217,6 +225,8 @@ const PhoneFixture = Html.component({
         readOnly: (current) => steer.readOnly ?? current,
         disabled: (current) => steer.disabled ?? current,
         countries: (current) => steer.countries ?? current,
+        fieldDisabled: (current) => steer.fieldDisabled ?? current,
+        locale: (current) => (steer.locale === undefined ? current : steer.locale),
       });
     },
     PressedShift: ($) => $.evolve({ commits: (commits) => commits + 1 }),
@@ -240,7 +250,7 @@ const PhoneFixture = Html.component({
         disabled: model.disabled,
         readOnly: model.readOnly,
         required: p.required,
-        locale: p.locale ?? undefined,
+        locale: model.locale ?? undefined,
       },
       onEmit: {
         Updated: ({ value }) => FixtureMessage.Updated({ value }),
@@ -268,7 +278,7 @@ const PhoneFixture = Html.component({
       .children(
         p.labelledBy ? h.span.attr("id", "phone-heading").children("Mobile") : null,
         FieldSet(h, {
-          props: { disabled: p.fieldDisabled ? true : undefined },
+          props: { disabled: model.fieldDisabled ? true : undefined },
           view: (set) => set.root(h.fieldset).children(set.legend(h.div).children("Contact"), field),
         }),
         ...p.steers.map((steer, index) =>

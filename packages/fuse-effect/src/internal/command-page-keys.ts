@@ -25,7 +25,7 @@ const TrackInputFocus = Mount.make(
   { args: { top: Schema.String } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (input: unknown, initial, changes) => {
-    if (!(input instanceof HTMLElement)) return Effect.succeed(Component.noop);
+    if (!isHTMLElement(input)) return Effect.succeed(Component.noop);
     if (focusLost(input) && input.closest('[role="dialog"]') !== null) input.focus();
     let seen = initial.top;
     return Stream.runForEach(changes, ({ top }) =>
@@ -38,7 +38,7 @@ const TrackInputFocus = Mount.make(
   }
 );
 
-const CommandPageKeysMessage = UiSchema.TaggedEnum({ PressedBackspace: {} });
+const CommandPageKeysMessage = UiSchema.TaggedEnum({ PressedBackspace: {}, PressedBack: {} });
 
 /** What `CommandPageKeys` emits: `Popped` asks for the page below the top one. */
 export const CommandPageKeysEvents = UiSchema.TaggedEnum({ Popped: {} });
@@ -47,7 +47,8 @@ export const CommandPageKeysEvents = UiSchema.TaggedEnum({ Popped: {} });
  * The page keys of a palette's input, as a headless part, so its handler and mount sit in a layer
  * of their own beside the kit's and the consumer's. Backspace in the empty input on a page above
  * the first emits `Popped`, unless an input method is composing text or a modifier is held, and the
- * input takes focus as `TrackInputFocus` says.
+ * input takes focus as `TrackInputFocus` says. A click on `back` also emits `Popped`, so the
+ * palette asks for the page below only when an event arrives.
  */
 export const CommandPageKeys = Html.component({
   name: "FuseCommandPageKeys",
@@ -58,7 +59,10 @@ export const CommandPageKeys = Html.component({
   restore: false,
 }).make({
   init: () => ({}),
-  update: { PressedBackspace: ($) => $.emit(CommandPageKeysEvents.Popped()) },
+  update: {
+    PressedBackspace: ($) => $.emit(CommandPageKeysEvents.Popped()),
+    PressedBack: ($) => $.emit(CommandPageKeysEvents.Popped()),
+  },
   parts: (p) => {
     const { canGoBack, queryEmpty, top } = p.props;
     return {
@@ -74,6 +78,8 @@ export const CommandPageKeys = Html.component({
           )
           .onMount(TrackInputFocus({ top }))
       ),
+      back: p.part("button", (b) => b.on("click", CommandPageKeysMessage.PressedBack())),
     };
   },
 });
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

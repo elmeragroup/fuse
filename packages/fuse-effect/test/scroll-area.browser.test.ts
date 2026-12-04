@@ -235,4 +235,13 @@ describe("ScrollArea", () => {
     expect(line.scrollWidth).toBe(line.clientWidth);
     expect(viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth);
   });
+
+  // The kit hides the native scrollbar with an inline `scrollbar-width: none`, which Chrome 121 and
+  // Safari 18.2 first apply. Below them only a `::-webkit-scrollbar` rule hides it.
+  it("hides the viewport's native scrollbar below the browsers that apply scrollbar-width", async () => {
+    mount({ label: "Native" });
+    await waitForOverflow("Native", "data-has-overflow-y");
+    const viewport = around("Native", "scroll-area-viewport");
+    expect(getComputedStyle(viewport, "::-webkit-scrollbar").display).toBe("none");
+  });
 });

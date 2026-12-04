@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * legend recipe's weight, a click on a row's label text picks its radio, the arrow key moves the
  * pick, and the radio is drawn as the recipe's 16px circle.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkRadioGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkRadioGroup({ page, label, root }: CheckContext): Promise<void> {
   const group = root.getByRole("radiogroup", { name: "Delivery" });
   const picked = root.getByRole("status", { name: "Delivery picked" });
   const standard = group.getByRole("radio", { name: "Standard", exact: true });

@@ -25,7 +25,9 @@
  *   `LocaleProvider`'s locale, else in `en-US`. A bar named by `aria-labelledby` writes no
  *   `aria-label`.
  * - Disabled: `disabled` disables every item, and the arrow keys still reach them unless an item's
- *   entry sets `focusableWhenDisabled: false`, as in React Fuse.
+ *   entry sets `focusableWhenDisabled: false`, as in React Fuse. An entry's `disabled` disables one
+ *   item. Clear and the buttons take no Button `props` or `pending`, since the toolbar owns each
+ *   item's `type` and disabled state.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
@@ -41,16 +43,22 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { Button } from "./button";
 import type { ButtonOptions } from "./button";
 import { ActionBarPresence } from "./internal/action-bar-presence";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
+const LocaleReader = makeLocaleReader("ActionBar");
+
 const slots = actionBarVariants();
 const xIcon = phosphorIcon(X);
 
-/** What `clear` and `button` take: Button's options, the kit item's `value`, and the consumer's `h.button`. */
-export type ActionBarButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "variant" | "size"> & {
+/**
+ * What `clear` and `button` take: the kit item's `value`, the consumer's `h.button` and the press.
+ * The kit's `Toolbar` writes each item's `type` and disabled state from `items` and the bar's
+ * `disabled`, so Button's `props` and `pending` are not taken.
+ */
+export type ActionBarButtonOptions<Msg, R> = Pick<ButtonOptions<Msg, R>, "element" | "onPress"> & {
   /** The value of this button's entry in `items`. */
   readonly value: string;
 };
@@ -140,9 +148,9 @@ const draw = <Msg, RV>(h: Html.H<Msg>, options: ActionBarOptions<Msg, RV>, local
               styled(element, slots.count(), { "data-slot": "action-bar-count" }).forward((node) =>
                 (node.content ?? []).length === 0 ? node.children(selected(presence.shown)) : node
               ),
-            clear: ({ value, label, element, ...button }) =>
+            clear: ({ value, label, element, onPress }) =>
               Button(h, {
-                ...button,
+                onPress,
                 variant: "ghost",
                 size: "icon-xs",
                 element: toolbar.button({
@@ -159,9 +167,9 @@ const draw = <Msg, RV>(h: Html.H<Msg>, options: ActionBarOptions<Msg, RV>, local
                   value,
                 }),
               }),
-            button: ({ value, element, ...button }) =>
+            button: ({ value, element, onPress }) =>
               Button(h, {
-                ...button,
+                onPress,
                 variant: "ghost",
                 size: "xs",
                 element: toolbar.button({

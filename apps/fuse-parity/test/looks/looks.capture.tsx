@@ -8,13 +8,15 @@ import "../../../../packages/fuse/test/page-frame-setup";
 import { snapshotDocumentTheme } from "../../../../packages/fuse/test/themed-browser-render";
 import { documentAttributesOf, stampAttributes } from "../../src/document-theme";
 import type { Density } from "../../src/document-theme";
-import standaloneCss from "../../src/standalone.css?inline";
+import standaloneEffectCss from "../../src/standalone-effect.css?inline";
+import standaloneReactCss from "../../src/standalone-react.css?inline";
 import tailwindCss from "../../src/tailwind.css?inline";
 import "../browser-commands";
 import { mountDefs } from "../fixtures/effect/artwork";
 import { renderDefsOracle } from "../fixtures/react/artwork";
 import { settled } from "./looks-case";
-import type { ColumnsCase, LooksModule, PageCase, SheetName } from "./looks-case";
+import type { ColumnsCase, LooksModule, PageCase, SheetName, Side } from "./looks-case";
+import { classesIn, expectSameRules, sheetRules } from "./sheet-rules";
 
 // Row C records, it does not gate, except that each sheet must style what it draws. For each case it
 // screenshots React Fuse and Fuse for Effect UI in the same theme, density and stylesheet, and writes
@@ -24,10 +26,62 @@ import type { ColumnsCase, LooksModule, PageCase, SheetName } from "./looks-case
 // zero differing pixels proves the renderers match, not that either is styled. Each module runs as a
 // test of its own in each sheet, theme and density, so a cell's time does not grow with the number of
 // components.
+//
+// The Tailwind-source path compiles both renderers' classes into one sheet, as a consumer's build
+// does. The standalone path shoots each side under its own renderer's prebuilt `styles.css` and
+// `themes.css` alone, so one renderer's sheet cannot style the other's side and hide a utility its
+// own sheet lacks. A two-column case draws, settles, lays out and runs its `check` with both sheets
+// on the page, then shoots each side after swapping in that side's sheet alone, with the other column
+// hidden; a case drawn on the page loads each side's sheet before it draws that side. Each standalone
+// case first holds the two sheets to the same rules for every class both sides carry, so a class a
+// fixture or recipe writes cannot render under one renderer's sheet and not the other's.
 
 const SLUGS = ["neutral-fkas-private", "branded-guen-private"] as const;
 const DENSITIES: ReadonlyArray<Density> = ["dense", "comfortable"];
-const SHEETS = { tailwind: tailwindCss, standalone: standaloneCss } as const;
+/** Each side's sheet in each path. */
+const SHEETS = {
+  tailwind: { react: tailwindCss, effect: tailwindCss },
+  standalone: { react: standaloneReactCss, effect: standaloneEffectCss },
+} as const satisfies Readonly<Record<SheetName, Readonly<Record<Side, string>>>>;
+
+/** The standalone sheets' rules, for the check that the two agree. */
+const STANDALONE_RULES = {
+  react: sheetRules(standaloneReactCss),
+  effect: sheetRules(standaloneEffectCss),
+} as const;
+
+/**
+ * Fails unless the two sides' sheets give the classes both sides carry the same rules in the same
+ * order. In the Tailwind path both sides share one sheet, so only the standalone path checks.
+ *
+ * @param sheet - The path.
+ * @param name - The case.
+ * @param classes - The classes each side carries.
+ */
+function expectSheetsAgree(
+  sheet: SheetName,
+  name: string,
+  classes: { readonly react: ReadonlySet<string>; readonly effect: ReadonlySet<string> }
+): void {
+  if (sheet === "standalone") expectSameRules(name, STANDALONE_RULES, classes);
+}
+
+/** Both sides' sheets, for a case that draws both at once: one sheet when the two are the same. */
+function bothSheets(sheet: SheetName): string {
+  const { react, effect } = SHEETS[sheet];
+  return react === effect ? react : `${react}\n${effect}`;
+}
+
+/**
+ * Puts `css` on the page, and waits for whatever the change starts to finish when it is a change.
+ *
+ * @param css - The sheet.
+ */
+async function loadSheet(css: string): Promise<void> {
+  if (style.textContent === css) return;
+  style.textContent = css;
+  await settled();
+}
 
 const SHEET_NAMES = ["tailwind", "standalone"] as const;
 
@@ -89,7 +143,7 @@ function themeOf(slug: string) {
 }
 
 function prepare(sheet: SheetName, slug: string, density: Density): void {
-  style.textContent = SHEETS[sheet];
+  style.textContent = bothSheets(sheet);
   restoreTheme = snapshotDocumentTheme();
   const attributes = documentAttributesOf(slug, density);
   if (attributes === undefined) throw new Error(`${slug} is not a legal theme`);
@@ -144,6 +198,35 @@ async function compare(name: string, reactShot: string, effectShot: string): Pro
 }
 
 /**
+ * Shoots one column under its side's sheet. When the two sides' sheets differ, the other column is
+ * hidden for the shot: under this side's sheet, the other side loses the utilities only its own
+ * sheet has, and its parts can then paint over this column, as the ActionBar below does over the
+ * column above it.
+ *
+ * @param sheet - The path.
+ * @param side - The column to shoot.
+ * @param columns - Both columns.
+ * @param subject - A selector inside the column to shoot, the whole column when empty.
+ * @param name - The case.
+ * @returns The shot's path.
+ */
+async function shootColumn(
+  sheet: SheetName,
+  side: Side,
+  columns: Readonly<Record<Side, HTMLElement>>,
+  subject: string,
+  name: string
+): Promise<string> {
+  const other = columns[side === "react" ? "effect" : "react"];
+  const hidden = SHEETS[sheet].react !== SHEETS[sheet].effect;
+  if (hidden) other.style.visibility = "hidden";
+  await loadSheet(SHEETS[sheet][side]);
+  const shot = await commands.shoot(`#${side}-side ${subject}`, `looks/shots/${name}-${side}.png`);
+  if (hidden) other.style.visibility = "";
+  return shot;
+}
+
+/**
  * Draws one case in two columns, compares their shots, then disposes both mounts before it removes
  * the columns, so no React root or Effect fiber outlives the elements it drew into.
  */
@@ -158,8 +241,10 @@ async function sideBySide(name: string, slug: string, sheet: SheetName, entry: C
   await settled();
   onPixelGrid([react, effect]);
   entry.check(sheet);
-  const reactShot = await commands.shoot(`#react-side ${entry.subject}`, `looks/shots/${name}-react.png`);
-  const effectShot = await commands.shoot(`#effect-side ${entry.subject}`, `looks/shots/${name}-effect.png`);
+  expectSheetsAgree(sheet, name, { react: classesIn(react), effect: classesIn(effect) });
+  const reactShot = await shootColumn(sheet, "react", { react, effect }, entry.subject, name);
+  const effectShot = await shootColumn(sheet, "effect", { react, effect }, entry.subject, name);
+  await loadSheet(bothSheets(sheet));
   await compare(name, reactShot, effectShot);
   await dispose();
   react.remove();
@@ -170,14 +255,19 @@ async function sideBySide(name: string, slug: string, sheet: SheetName, entry: C
  * Draws one case on the page, React Fuse's side and then Effect UI's, and compares each pair of shots
  * at the same place in the two lists.
  */
-async function onPage(name: string, theme: ThemeInput, entry: PageCase): Promise<void> {
+async function onPage(name: string, theme: ThemeInput, sheet: SheetName, entry: PageCase): Promise<void> {
   const undo = entry.setup();
+  style.textContent = SHEETS[sheet].react;
   const oracle = entry.oracle(theme);
   const reactShots = await entry.shoot(name, "react");
+  const reactClasses = classesIn(document.body);
   oracle.unmount();
+  style.textContent = SHEETS[sheet].effect;
   const adapter = entry.effect();
   const effectShots = await entry.shoot(name, "effect");
+  expectSheetsAgree(sheet, name, { react: reactClasses, effect: classesIn(document.body) });
   await adapter.stop();
+  style.textContent = bothSheets(sheet);
   undo();
   for (const [index, [suffix, reactShot]] of reactShots.entries()) {
     const effectShot = effectShots[index];
@@ -194,7 +284,7 @@ describe.each(CASES)("$sheet $slug $density", ({ sheet, slug, density }) => {
     prepare(sheet, slug, density);
     for (const entry of cases)
       if (entry._tag === "columns") await sideBySide(`${prefix}/${entry.name}`, slug, sheet, entry);
-      else await onPage(`${prefix}/${entry.name}`, theme, entry);
+      else await onPage(`${prefix}/${entry.name}`, theme, sheet, entry);
   });
 });
 
@@ -239,6 +329,7 @@ it("paints a drawing that defines ids after a hidden copy of it, in each rendere
       },
     ],
   ] as const) {
+    style.textContent = SHEETS.standalone[renderer];
     const alone = await shots(`defs-${renderer}-alone`, draw(false));
     const after = await shots(`defs-${renderer}-after-hidden`, draw(true));
     const result = await commands.diffShots(alone, after, `looks/${server.browser}/defs-${renderer}.png`);

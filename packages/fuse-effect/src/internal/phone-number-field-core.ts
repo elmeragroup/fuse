@@ -1,7 +1,10 @@
 // The phone editor of fuse-core inside a headless component in the kit's style. The consumer's
 // model holds the number, the country when it is controlled, and whether the country popup is
 // open; the editor's own record, the caret it puts back and the notices it has sent stay in this
-// component's model, as the kit's NumberField keeps the text being typed. A user's edit, paste or
+// component's model, as the kit's NumberField keeps the text being typed. The editor's record and
+// the last steered notice are opaque objects with no JSON form. The server never advances them, so
+// the server's model carries `null` for both, and the client derives the record from its props
+// again, as `init` did on the server. A user's edit, paste or
 // pick is a message, which the editor turns into a proposal the component emits. A new prop reaches
 // the editor through the `Observe` mount, which sends `Committed` after each render that shows
 // another editor state, as React Fuse's hook folds props in during render and sends its notices
@@ -9,8 +12,9 @@
 // whose events map to this component's messages, as the kit's DatePicker embeds its Calendar.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
 import * as Stream from "effect/Stream";
-import * as Component from "effect/ui/Component";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Combobox, ComboboxChangeReason } from "effect/ui/kit";
 import type { ComboboxValue } from "effect/ui/kit";
@@ -23,8 +27,12 @@ import {
   sortByCountryName,
 } from "@elmeragroup/fuse-core/components/phone-number-field/country-names";
 import type { PhoneSelection } from "@elmeragroup/fuse-core/components/phone-number-field/phone-caret";
-import { createCountryAnnouncer } from "@elmeragroup/fuse-core/components/phone-number-field/phone-country-notices";
-import type { CountryAnnouncer } from "@elmeragroup/fuse-core/components/phone-number-field/phone-country-notices";
+import {
+  commitCountry,
+  publishCountry,
+  startCountryNotices,
+} from "@elmeragroup/fuse-core/components/phone-number-field/phone-country-notices";
+import type { CountryNotices } from "@elmeragroup/fuse-core/components/phone-number-field/phone-country-notices";
 import * as PhoneEditor from "@elmeragroup/fuse-core/components/phone-number-field/phone-editor";
 import type {
   PhoneEditorProps,
@@ -35,26 +43,24 @@ import type {
   PhoneNumberCountry,
 } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
-import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
+import { isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 import { flagAssets } from "@elmeragroup/fuse-core/flags/manifest";
 
 /** The URL of each packaged flag, by country code. */
 const flagUrls: ReadonlyMap<string, string> = new Map(Object.entries(flagAssets));
 
 /**
- * Whether a value is a country the field can show: a libphonenumber country with a packaged flag.
- * `Schema.declare` hands its guard any value, which the guard parses.
+ * Whether a code is a country the field can show: a libphonenumber country with a packaged flag.
  *
- * @param u - The value.
+ * @param code - The code.
  * @returns Whether it is such a code.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- `Schema.declare` hands its guard any value, which the guard parses
-const isPhoneCountryCode = (u: unknown): u is PhoneCountryCode =>
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the guard parses the value `Schema.declare` hands it
-  typeof u === "string" && flagUrls.has(u);
+const isPhoneCountryCode = (code: string): code is PhoneCountryCode => flagUrls.has(code);
 
-/** A country code the field can show. It compares as a string. */
-export const PhoneCountryCodeSchema = Schema.declare(isPhoneCountryCode, { expected: "PhoneCountryCode" });
+/** A country code the field can show. It compares and encodes as a string. */
+export const PhoneCountryCodeSchema = Schema.String.pipe(
+  Schema.refine(isPhoneCountryCode, { expected: "PhoneCountryCode" })
+);
 
 /** Custom or trimmed libphonenumber metadata, compared by identity, as React Fuse compares it. */
 const MetadataSchema = Schema.declare(
@@ -103,30 +109,70 @@ export const PhoneNumberFieldEvents = UiSchema.TaggedEnum({
 /** What the field emits. */
 export type PhoneNumberFieldEvents = typeof PhoneNumberFieldEvents.Type;
 
-const EditorState = Schema.declare(
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `Schema.declare` hands its guard any value; the editor's state is opaque
-  (u): u is PhoneEditorState => typeof u === "object" && u !== null,
-  { expected: "PhoneEditorState" }
-);
+/**
+ * Whether a value is one of the editor's opaque objects. `Schema.declare` hands its guard any value.
+ *
+ * @param u - The value.
+ * @returns Whether it is an object.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- `Schema.declare` hands its guard any value, which the guard parses
+const isOpaque = <T extends object>(u: unknown): u is T =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the editor's objects are opaque, so the guard can only tell an object
+  typeof u === "object" && u !== null;
 
 /**
- * What the field has told its parent: the country notices, and the steered values already sent.
- * Both are per-instance records the updates advance, as React Fuse's hook keeps them in state.
+ * One of the editor's opaque objects, compared by identity: a new object is a new state.
+ *
+ * @param expected - The object's name, for a failed parse.
+ * @returns The schema.
  */
-type Notices = {
-  readonly announcer: CountryAnnouncer;
-  readonly handled: WeakSet<PhoneEditor.ValueNotice>;
-};
+const opaque = <T extends object>(expected: string) =>
+  Schema.declare(isOpaque<T>, { expected }).pipe(
+    Schema.overrideToEquivalence(() => (left, right) => left === right)
+  );
 
-const NoticesSchema = Schema.declare(
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `Schema.declare` hands its guard any value, which the guard parses
-  (u): u is Notices => typeof u === "object" && u !== null && "announcer" in u,
-  { expected: "PhoneNumberFieldNotices" }
-);
+/**
+ * One of the editor's opaque objects in the model, or `null` before the field derives it. Its JSON
+ * form is `null`, so the server's model encodes, and the client derives the object again.
+ *
+ * @param expected - The object's name, for a failed parse.
+ * @returns The schema.
+ */
+const stored = <T extends object>(expected: string) =>
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- `Schema.declare` hands its guard any value, which the guard parses
+  Schema.declare((u: unknown): u is T | null => u === null || isOpaque<T>(u), {
+    expected,
+    toCodecJson: () =>
+      Schema.link<T | null>()(Schema.Null, {
+        decode: SchemaGetter.transform(() => null),
+        encode: SchemaGetter.transform(() => null),
+      }),
+  }).pipe(Schema.overrideToEquivalence(() => (left, right) => left === right));
+
+/** The editor state a render shows, as a mount's arg. */
+const EditorState = opaque<PhoneEditorState>("PhoneEditorState");
+
+/** What `UpdatedCountry` has told the parent, as core's notices record it. */
+const CountryNoticesSchema = Schema.Struct({
+  shown: PhoneCountryCodeSchema,
+  disagreement: Schema.NullOr(Schema.String),
+  version: Schema.Finite,
+});
+
+const sameNotices = (left: CountryNotices, right: CountryNotices): boolean =>
+  left.shown === right.shown && left.disagreement === right.disagreement && left.version === right.version;
 
 const Model = Schema.Struct({
-  editor: EditorState,
-  notices: NoticesSchema,
+  /** The editor's record, or `null` until the field derives it from its props, as after hydration. */
+  editor: stored<PhoneEditorState>("PhoneEditorState"),
+  /** What `UpdatedCountry` has told the parent. */
+  countryNotices: CountryNoticesSchema,
+  /**
+   * The steered notice the field last delivered, or `null`. A steered notice stays on the states
+   * after it until a newer one replaces it, so the last one delivered is the only one a later
+   * state can carry again.
+   */
+  handledNotice: stored<PhoneEditor.ValueNotice>("PhoneEditorValueNotice"),
   /** The picker's search text. */
   search: Schema.String,
   /** The locale the rows were sorted in as the picker last opened, or `null` before the first open. */
@@ -171,9 +217,14 @@ const editorProps = (props: PhoneNumberFieldCoreProps): PhoneEditorProps => ({
   preserveOnCountryChange: props.preserveOnCountryChange ?? false,
 });
 
-/** The editor state the props show, folded in as React Fuse folds them in during render. */
-const shownState = (model: Model, props: PhoneNumberFieldCoreProps): PhoneEditorState =>
-  PhoneEditor.reconcile(model.editor, editorProps(props));
+/**
+ * The editor state the props show, folded in as React Fuse folds them in during render. Before the
+ * model holds a record, as after hydration, the record is the one `init` derives from the props.
+ */
+const shownState = (model: Model, props: PhoneNumberFieldCoreProps): PhoneEditorState => {
+  const editor = editorProps(props);
+  return PhoneEditor.reconcile(model.editor ?? PhoneEditor.create(editor), editor);
+};
 
 const countryEvent = (country: Readonly<PhoneNumberCountry>): PhoneNumberFieldEvents =>
   PhoneNumberFieldEvents.UpdatedCountry({ code: country.code, dialCode: country.dialCode });
@@ -234,27 +285,13 @@ const flag = (on: boolean): string | undefined => (on ? "" : undefined);
  * - It focuses the input after a pick, in the frame after the popup closes, as React Fuse does from
  *   `requestAnimationFrame`, so the focus the picker returns to its trigger moves on.
  */
-/**
- * A number for each editor state the parts draw, new for each new state. A mount compares a
- * declared arg as equal whatever it holds, so the state's revision is what tells it a render shows
- * another state.
- */
-const revisions = new WeakMap<PhoneEditorState, number>();
-let lastRevision = 0;
-const revisionOf = (state: PhoneEditorState): number => {
-  const known = revisions.get(state);
-  if (known !== undefined) return known;
-  lastRevision += 1;
-  revisions.set(state, lastRevision);
-  return lastRevision;
-};
-
 const TrackNumberInput = Mount.makeStream(
   "Fuse.PhoneNumberField.TrackNumberInput",
-  { args: { state: EditorState, revision: Schema.Finite, picks: Schema.Finite } },
+  // `EditorState` compares by identity, so each render that shows another state changes the args.
+  { args: { state: EditorState, picks: Schema.Finite } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type
   (input: unknown, args, changes) => {
-    if (!(input instanceof HTMLInputElement)) return Stream.empty;
+    if (!isHTMLElementNamed(input, "input")) return Stream.empty;
     let handled: PhoneSelection | null = null;
     let picks = args.picks;
     const placeCaret = (state: PhoneEditorState) => {
@@ -285,27 +322,10 @@ const TrackNumberInput = Mount.makeStream(
   }
 );
 
-const FocusControlFromAddon = Mount.make(
-  "Fuse.PhoneNumberField.FocusControlFromAddon",
-  {},
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type
-  (addon: unknown) => {
-    if (!(addon instanceof HTMLElement)) return Effect.succeed(Component.noop);
-    const focus = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || target.closest(OWN_CLICK_SELECTOR) !== null) return;
-      addon.parentElement?.querySelector<HTMLElement>(":scope > [data-input-group-control]")?.focus();
-    };
-    return Effect.acquireRelease(
-      Effect.sync(() => addon.addEventListener("click", focus)),
-      () => Effect.sync(() => addon.removeEventListener("click", focus))
-    ).pipe(Effect.as(Component.noop));
-  }
-);
-
 /** The editor state a transition leaves, what the field tells its parent of it, and what it holds. */
 type Published = {
   readonly editor: PhoneEditorState;
+  readonly countryNotices: CountryNotices;
   readonly events: ReadonlyArray<PhoneNumberFieldEvents>;
   readonly held: string | null;
 };
@@ -324,15 +344,20 @@ const publish = (
   current: PhoneEditorState,
   next: PhoneEditorState
 ): Published => {
-  if (next === current) return { editor: current, events: [], held: $.model.held };
-  const published = $.model.notices.announcer.publish(PhoneEditor.observeCountry(next));
+  if (next === current)
+    return { editor: current, countryNotices: $.model.countryNotices, events: [], held: $.model.held };
+  const { notices: countryNotices, country } = publishCountry(
+    $.model.countryNotices,
+    PhoneEditor.observeCountry(next)
+  );
   const proposed = PhoneEditor.proposedValue(next);
-  if (published !== null) return { editor: next, events: [countryEvent(published)], held: proposed };
+  if (country !== null)
+    return { editor: next, countryNotices, events: [countryEvent(country)], held: proposed };
   const events =
     proposed !== null && proposed !== $.props.value
       ? [PhoneNumberFieldEvents.Updated({ value: proposed })]
       : [];
-  return { editor: next, events, held: null };
+  return { editor: next, countryNotices, events, held: null };
 };
 
 /**
@@ -352,10 +377,8 @@ export const PhoneNumberFieldCore = Html.component({
     const editor = PhoneEditor.create(editorProps(props));
     return {
       editor,
-      notices: {
-        announcer: createCountryAnnouncer(PhoneEditor.observeCountry(editor)),
-        handled: new WeakSet<PhoneEditor.ValueNotice>(),
-      },
+      countryNotices: startCountryNotices(PhoneEditor.observeCountry(editor)),
+      handledNotice: null,
       search: "",
       rowLocale: null,
       picks: 0,
@@ -366,7 +389,7 @@ export const PhoneNumberFieldCore = Html.component({
     Edited: ($, { value, selectionStart, selectionEnd, inputType }) => {
       if (!editable($.props)) return $.model;
       const current = shownState($.model, $.props);
-      const { editor, events, held } = publish(
+      const { editor, countryNotices, events, held } = publish(
         $,
         current,
         PhoneEditor.edit(current, {
@@ -377,20 +400,24 @@ export const PhoneNumberFieldCore = Html.component({
           inputType: inputType === "" ? null : inputType,
         })
       );
-      return $.evolve({ editor, held }).emit(...events);
+      return $.evolve({ editor, countryNotices, held }).emit(...events);
     },
     Pasted: ($, { text }) => {
       if (!editable($.props)) return $.model;
       const current = shownState($.model, $.props);
-      const { editor, events, held } = publish($, current, PhoneEditor.paste(current, text));
-      return $.evolve({ editor, held }).emit(...events);
+      const { editor, countryNotices, events, held } = publish($, current, PhoneEditor.paste(current, text));
+      return $.evolve({ editor, countryNotices, held }).emit(...events);
     },
     PickedCountry: ($, { code }) => {
       if (!editable($.props)) return $.model;
       const current = shownState($.model, $.props);
       const picked = code !== null && isPhoneCountryCode(code) ? code : undefined;
-      const { editor, events, held } = publish($, current, PhoneEditor.selectCountry(current, picked));
-      return $.evolve({ editor, held, picks: (picks) => picks + 1 }).emit(...events);
+      const { editor, countryNotices, events, held } = publish(
+        $,
+        current,
+        PhoneEditor.selectCountry(current, picked)
+      );
+      return $.evolve({ editor, countryNotices, held, picks: (picks) => picks + 1 }).emit(...events);
     },
     Committed: ($) => {
       const current = shownState($.model, $.props);
@@ -399,18 +426,25 @@ export const PhoneNumberFieldCore = Html.component({
       const held = $.model.held;
       if (held !== null && held !== $.props.value)
         events.push(PhoneNumberFieldEvents.Updated({ value: held }));
-      const committed = $.model.notices.announcer.commit(PhoneEditor.observeCountry(current));
-      if (committed !== null) events.push(countryEvent(committed));
+      const { notices, country } = commitCountry($.model.countryNotices, PhoneEditor.observeCountry(current));
+      if (country !== null) events.push(countryEvent(country));
+      const countryNotices = sameNotices(notices, $.model.countryNotices) ? $.model.countryNotices : notices;
+      // A notice is delivered once, in the first commit that reads it, even when its output is `null`.
       const steered = PhoneEditor.steeredNotice(current);
-      if (steered !== null && !$.model.notices.handled.has(steered.notice)) {
-        $.model.notices.handled.add(steered.notice);
-        if (steered.output !== null && steered.output !== $.props.value) {
-          events.push(PhoneNumberFieldEvents.Updated({ value: steered.output }));
-        }
+      const delivers = steered !== null && steered.notice !== $.model.handledNotice;
+      if (delivers && steered.output !== null && steered.output !== $.props.value) {
+        events.push(PhoneNumberFieldEvents.Updated({ value: steered.output }));
       }
-      const stored =
-        current === $.model.editor && held === null ? $.model : { ...$.model, editor: current, held: null };
-      return $.set(stored).emit(...events);
+      const handledNotice = delivers ? steered.notice : $.model.handledNotice;
+      const unchanged =
+        current === $.model.editor &&
+        held === null &&
+        countryNotices === $.model.countryNotices &&
+        handledNotice === $.model.handledNotice;
+      const next = unchanged
+        ? $.model
+        : { ...$.model, editor: current, held: null, countryNotices, handledNotice };
+      return $.set(next).emit(...events);
     },
     RequestedOpenPicker: ($, { reason }) =>
       $.evolve({ rowLocale: $.props.locale }).emit(PhoneNumberFieldEvents.RequestedOpen({ reason })),
@@ -451,7 +485,7 @@ export const PhoneNumberFieldCore = Html.component({
         .on("paste", ({ text }) => (editable(props) ? Message.Pasted({ text }) : undefined), {
           preventDefault: true,
         })
-        .onMount(TrackNumberInput({ state, revision: revisionOf(state), picks: model.picks }))
+        .onMount(TrackNumberInput({ state, picks: model.picks }))
     );
 
     const submitted = p.part("input", (b) =>
@@ -459,10 +493,6 @@ export const PhoneNumberFieldCore = Html.component({
     );
 
     const fieldGroup = p.part("div", (b) => b.attr("id", groupId));
-
-    // A press on an addon's own surface focuses the number input, as on React Fuse's InputGroup
-    // addon; a press on a control inside it, such as the trigger, stays the control's.
-    const addon = p.part("div", (b) => b.onMount(FocusControlFromAddon()));
 
     return p.child(Combobox, {
       props: {
@@ -513,8 +543,6 @@ export const PhoneNumberFieldCore = Html.component({
         submitted,
         /** The field box, which anchors the popup. */
         fieldGroup,
-        /** An addon of the field box. */
-        addon,
         /** The id of the trigger's name, its dial code and country. */
         nameId: p.id("country-name"),
         /** The id of the trigger's description, the select-country action. */

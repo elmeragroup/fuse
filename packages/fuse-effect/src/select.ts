@@ -123,12 +123,14 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CaretDown, CaretUp, Check } from "./icons";
 import { ListPageKeys } from "./internal/list-page-keys";
-import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Select");
 
 const contentSlots = selectContentVariants();
 const triggerSlots = selectTriggerVariants();
@@ -285,7 +287,7 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                       view: (still) => {
                         type Parts = Component.Headless.Parts<KitSelectOf<V>>;
                         const positioner: Parts["positioner"] = excluded
-                          ? excludedPositioner
+                          ? excludedLayer
                           : (element) =>
                               select.positioner(
                                 styled(
@@ -307,8 +309,11 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                         // React Fuse, so the list leaves it and Tab leaves the popup.
                         const list: Parts["list"] = (element) =>
                           select.list(styled(element, contentSlots.list(), { tabindex: "-1" }));
-                        const backdrop: Parts["backdrop"] = (element) =>
-                          select.backdrop(adapter.popoverBox(element));
+                        // A consumer may draw the backdrop beside the popup, and it is a popover of its
+                        // own, so an excluded select hides it too.
+                        const backdrop: Parts["backdrop"] = excluded
+                          ? excludedLayer
+                          : (element) => select.backdrop(adapter.popoverBox(element));
                         const scrollUpArrow: Parts["scrollUpArrow"] = (options) =>
                           select.scrollUpArrow({
                             ...options,

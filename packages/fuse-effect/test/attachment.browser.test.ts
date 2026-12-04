@@ -74,6 +74,31 @@ const Files = Html.component({
     ),
 });
 
+/** One attachment whose trigger is a link, unavailable when `disabled`. */
+const LinkFile = Html.component({
+  name: "AttachmentLinkTest",
+  props: Schema.Struct({ disabled: Schema.Boolean }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    Attachment(h, {
+      view: (file) =>
+        file.root(h.div).children(
+          file.content(h.div).children(file.title(h.span).children("floor-plan.pdf")),
+          file.trigger(
+            h.a.attrs({
+              href: "#floor-plan",
+              "aria-label": "Open floor-plan.pdf",
+              "aria-disabled": h.props.disabled ? "true" : undefined,
+            })
+          )
+        ),
+    }),
+});
+
 const mount = (orientation: "horizontal" | "vertical" = "horizontal") =>
   mountEffect((container, key) => BrowserHost.mount(Files, { orientation }, container, { key }));
 
@@ -126,6 +151,33 @@ describe("Attachment", () => {
       .element(page.getByRole("status", { name: "Log" }))
       .toHaveTextContent("remove meter-photo.jpg");
     expect(page.getByRole("status", { name: "Log" }).element().textContent).not.toContain("preview");
+  });
+
+  // React Fuse's item.browser.test.tsx middle-click case: a middle-click opens a link in a new tab
+  // unless its `auxclick` default is prevented.
+  it.each([
+    [true, true],
+    [false, false],
+  ] as const)(
+    "cancels a middle-click on a link trigger with aria-disabled %s: %s",
+    async (disabled, canceled) => {
+      mountEffect((container, key) => BrowserHost.mount(LinkFile, { disabled }, container, { key }));
+      const link = page.getByRole("link", { name: "Open floor-plan.pdf" });
+      await expect.element(link).toBeInTheDocument();
+      const middle = new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true });
+      link.element().dispatchEvent(middle);
+      expect(middle.defaultPrevented).toBe(canceled);
+    }
+  );
+
+  // The kit's inline `scrollbar-width: none` needs Chrome 121 or Safari 18.2. Below them only a
+  // `::-webkit-scrollbar` rule hides the native scrollbar beside the group's own.
+  it("hides the group viewport's native scrollbar below the browsers that apply scrollbar-width", async () => {
+    mount();
+    await expect.element(page.getByRole("list", { name: "Files" })).toBeVisible();
+    const viewport = document.querySelector('[data-slot="attachment-group-viewport"]');
+    if (viewport === null) throw new Error("expected the group's viewport");
+    expect(getComputedStyle(viewport, "::-webkit-scrollbar").display).toBe("none");
   });
 
   it("draws an action as a ghost button in a row and a secondary one on a tile", async () => {

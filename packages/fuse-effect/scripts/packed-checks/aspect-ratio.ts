@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The AspectRatio entry, imported by its subpath: the packed sheet holds a 240px wide frame at 16:9.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAspectRatio(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAspectRatio({ label, root }: CheckContext): Promise<void> {
   const frame = root.getByRole("group", { name: "Video frame", exact: true });
   assert.equal(await frame.getAttribute("data-ratio"), "16:9", `${label}: ratio`);
   // A sheet without the ratio class leaves the empty frame 0px tall.

@@ -3,7 +3,7 @@ import { commands, page, server, userEvent } from "vitest/browser";
 
 import { themeAxisAttributes } from "@elmeragroup/fuse/theme-catalog";
 
-import "../../src/standalone.css";
+import "../../src/standalone-effect.css";
 import "../browser-commands";
 import { stampDocumentPerTest } from "../document-stamp";
 import { mountDialog } from "../fixtures/effect/dialogs";

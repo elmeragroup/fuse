@@ -14,15 +14,15 @@ import type { TagBuilder } from "./styled";
 // `input`, `trigger` and `clear` parts. This module holds what the kit's parts need beyond them.
 
 /**
- * The field box's states read through the kit's form span. With `name`, `required` or
- * `autoComplete`, the kit wraps the combobox's input in a `display: contents` span beside its
- * hidden input, and InputGroup's recipe reads its control as a direct child, so its ring, its
- * invalid, disabled and read-only looks and the input's padding beside an addon would drop. Each
- * class is one of `inputGroupRootClass`'s direct-child classes with `>span` in front of the
- * control. The list is literal so Tailwind finds it; `combobox-field-box.test.ts` holds it to the
- * recipe. React Fuse needs none: Base UI puts its hidden input elsewhere.
+ * The states of a box around a combobox input, read through the kit's form span. With `name`,
+ * `required` or `autoComplete`, the kit wraps the combobox's input in a `display: contents` span
+ * beside its hidden input. InputGroup's recipe and the chips box's read their control as a direct
+ * child, so the ring and the invalid, disabled and read-only looks would drop. Each class is one of
+ * those recipes' direct-child classes with `>span` in front of the control. The list is literal so
+ * Tailwind finds it; `combobox-field-box.test.ts` holds it to both recipes. React Fuse needs none:
+ * Base UI puts its hidden input elsewhere.
  */
-export const THROUGH_FORM_SPAN = [
+export const STATES_THROUGH_FORM_SPAN = [
   "has-[>span>[data-focus-ring-control]:disabled]:bg-input/50",
   "has-[>span>[data-focus-ring-control][readonly]:not(:disabled)]:bg-muted",
   "has-[>span>[data-focus-ring-control]:disabled]:cursor-not-allowed",
@@ -38,13 +38,20 @@ export const THROUGH_FORM_SPAN = [
   "has-[>span>[data-focus-ring-control][aria-invalid=true]:focus-visible]:ring-error/20",
   "has-[>span>[data-focus-ring-control][aria-invalid=true]:focus-visible]:ring-offset-1",
   "has-[>span>[data-focus-ring-control][aria-invalid=true]:focus-visible]:ring-offset-error",
+  "has-[>span>[data-focus-ring-control]:focus-visible]:ring-2",
+  "has-[>span>[data-focus-ring-control]:focus-visible]:ring-ring",
+  "has-[>span>[data-focus-ring-control]:focus-visible]:outline-hidden",
+].join(" ");
+
+/**
+ * InputGroup's padding of its input beside an addon, read through the kit's form span as
+ * `STATES_THROUGH_FORM_SPAN` reads the states. The chips box has no addons.
+ */
+export const ADDON_PADDING_THROUGH_FORM_SPAN = [
   "has-[>[data-align=block-end]]:[&>span>input]:pt-3",
   "has-[>[data-align=block-start]]:[&>span>input]:pb-3",
   "has-[>[data-align=inline-end]]:[&>span>input]:pr-1.5",
   "has-[>[data-align=inline-start]]:[&>span>input]:pl-1.5",
-  "has-[>span>[data-focus-ring-control]:focus-visible]:ring-2",
-  "has-[>span>[data-focus-ring-control]:focus-visible]:ring-ring",
-  "has-[>span>[data-focus-ring-control]:focus-visible]:outline-hidden",
 ].join(" ");
 
 /**
@@ -57,7 +64,10 @@ export const THROUGH_FORM_SPAN = [
  */
 export const fieldBoxGroup = <B extends View.PartTarget<"div">>(element: B, size: InputGroupSize) =>
   // The class set last merges first, so these merge after Root's recipe and `w-auto` wins over its width.
-  styled(InputGroup.Root(element, { size }), cn("w-auto", THROUGH_FORM_SPAN));
+  styled(
+    InputGroup.Root(element, { size }),
+    cn("w-auto", STATES_THROUGH_FORM_SPAN, ADDON_PADDING_THROUGH_FORM_SPAN)
+  );
 
 /**
  * Whether a part's builder is an HTML element builder, which the kit's `button` parts take as a

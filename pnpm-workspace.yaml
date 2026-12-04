@@ -6,6 +6,8 @@ packages:
 catalog:
   "@arethetypeswrong/cli": 0.18.5
   "@changesets/cli": 3.1.0
+  # The release CLI's changeset reader. It must match the parser @changesets/cli 3.1.0 runs.
+  "@changesets/parse": 1.1.0
   "@effect/platform-node": 4.1.7
   # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.74.1
   # supports oxlint 1.93 to 1.95 and tsrs 7.1.0-beta.tsrs2, tsrs4 and tsrs5, so oxlint stays

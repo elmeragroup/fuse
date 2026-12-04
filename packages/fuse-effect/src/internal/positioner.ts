@@ -5,6 +5,8 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { Coordinates, snapCoordinates } from "./device-pixel-snap";
 import { guardLabelPress } from "./label-press-guard";
 
@@ -49,7 +51,7 @@ const PlacePositioner = Mount.make(
   { args: { coordinates: Coordinates, labelGuard: Schema.Boolean } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (node: unknown, args, changes) => {
-    if (!(node instanceof HTMLElement)) return Effect.succeed(Component.noop);
+    if (!isHTMLElement(node)) return Effect.succeed(Component.noop);
     let current = args.coordinates;
     return Effect.acquireRelease(
       Effect.sync(() => ({

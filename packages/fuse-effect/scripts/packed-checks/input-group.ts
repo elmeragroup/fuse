@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,13 +7,13 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * addon text focuses the input, and the `icon-sm` addon button is a square below the field box's
  * height and at least 24px.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkInputGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkInputGroup({ label, root, containing }: CheckContext): Promise<void> {
   const amount = root.getByRole("textbox", { name: "Beløp", exact: true });
-  const inputGroup = root.locator('[data-slot="input-group"]', {
-    has: page.getByRole("textbox", { name: "Beløp", exact: true }),
+  const inputGroup = containing(root.locator('[data-slot="input-group"]'), "textbox", {
+    name: "Beløp",
+    exact: true,
   });
   assert.equal(await inputGroup.getAttribute("role"), "group", `${label}: group role`);
   assert.equal(await amount.getAttribute("data-slot"), "input-group-control", `${label}: control slot`);

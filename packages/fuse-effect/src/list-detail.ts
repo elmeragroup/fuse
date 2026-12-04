@@ -16,7 +16,9 @@
  *   Sheet below the breakpoint, as in React Fuse.
  * - Parts: `list-detail`, `list-detail-list`, `list-detail-detail` and `list-detail-title`, as
  *   React Fuse writes them, with `data-layout` on the root and the detail. In the overlay the
- *   detail's slot is on the Sheet's panel, and the Sheet's other parts keep their own slots.
+ *   detail's slot is on the Sheet's panel, and the Sheet's other parts keep their own slots. The
+ *   focus rules find the list and the detail by private attributes that carry the instance's id, so
+ *   a consumer that renames a part's `data-slot` keeps them.
  * - Naming: the pane is a complementary `<aside>` named by the mounted `title`, or else by the
  *   detail's `aria-label`; below the breakpoint the Sheet's dialog takes the same names.
  * - Events: `RequestedClose` carries the Sheet's reason, or `pane` when the pane takes over an open
@@ -26,11 +28,14 @@
  *   keeps it. Gaining the split with focus in the Sheet, or in a dialog open in it, moves focus to
  *   the pane. A Sheet the root opened on narrowing returns focus, when it closes, to the list item
  *   that last held focus. These hold inside a shadow root too.
- * - Dialogs in the detail: a Fuse Dialog, AlertDialog or Sheet the consumer's model holds open
- *   when the layout changes draws nothing in the new layout and sends its `RequestedClose`, with the
- *   reason `focus-out`, as React Fuse's nested dialog closes with the Sheet or the pane it was in.
- *   Focus then moves as above. The detail asks once, the frame it is drawn in the new layout, so a
- *   dialog opened after that keeps its state. Popovers and menus close as focus leaves them.
+ * - Dialogs in the detail: a Fuse Dialog, AlertDialog or Sheet open in the detail when the layout
+ *   changes sends its `RequestedClose`, with the reason `focus-out`, as React Fuse's nested dialog
+ *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing,
+ *   so the dialogs open in it ask while they are still mounted, and then the new layout draws.
+ *   Focus then moves as above. A dialog opened after that keeps its state, whether or not a Sheet
+ *   opened. A dialog nested in one of them asks too. A dialog drawn only in a SkeletonReveal's
+ *   skeleton or leaving content asks nothing, as it never opened there. Popovers and menus close as
+ *   focus leaves them.
  * - Top layer: the Sheet's, as Fuse's Sheet for Effect UI draws it.
  * - Strings: the Sheet's corner close button is named by `closeLabel`, else by the `close` string
  *   in `locale`, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
@@ -59,7 +64,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { ListDetailEvents, ListDetailLayout } from "./internal/list-detail-layout";
+import { DETAIL_MARK, LIST_MARK, ListDetailEvents, ListDetailLayout } from "./internal/list-detail-layout";
 import type { ListDetailLayoutName, ListDetailSplit } from "./internal/list-detail-layout";
 import { cornerCloseButton } from "./internal/overlay-close";
 import { OverlayExclusion } from "./internal/overlay-exclusion";
@@ -191,12 +196,12 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
     onEmit,
     view: (state) => {
       const slots = listDetailVariants({ split, settled: state.settled });
-      // The detail in a scope that, the frame its layout changes, closes the dialogs the consumer's
-      // model still holds open in it.
+      // The detail in a scope that, while it departs on a change of layout, closes the dialogs the
+      // consumer's model still holds open in it.
       const scoped = <R>(detail: View.Content<Msg, R>) =>
         OverlayExclusion(h, {
           key: "list-detail-content",
-          props: { excluded: false, dismissing: state.dismissing },
+          props: { excluded: false, dismissing: state.departing },
           view: () => detail,
         });
       const pane = <const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
@@ -225,6 +230,7 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
               styled(h.aside.attr("class", options.class), cn(slots.pane(), selfFocusRingClass), {
                 "data-slot": "list-detail-detail",
                 "data-layout": "split",
+                [DETAIL_MARK]: state.id,
                 tabindex: "-1",
               })
             )
@@ -281,7 +287,11 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
                         )
                       )
                     )
-                    .attrs({ "data-slot": "list-detail-detail", "data-layout": "overlay" })
+                    .attrs({
+                      "data-slot": "list-detail-detail",
+                      "data-layout": "overlay",
+                      [DETAIL_MARK]: state.id,
+                    })
                     .attr("aria-label", options["aria-label"])
                     .children(scoped(parts.content(h.div).children(...children, closeButton)))
                 )
@@ -295,7 +305,8 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
           state
             .root(styled(element, styles.root(), { "data-slot": "list-detail", "data-layout": state.layout }))
             .forward((node) => node.children(h.span.attr("aria-hidden", "true").class(slots.probe()))),
-        list: (element) => styled(element, styles.list(), { "data-slot": "list-detail-list" }),
+        list: (element) =>
+          styled(element, styles.list(), { "data-slot": "list-detail-list", [LIST_MARK]: state.id }),
         detail: (options, content) =>
           state.layout === "split" ? pane(options, content) : sheet(options, content),
       });

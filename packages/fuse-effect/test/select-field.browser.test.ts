@@ -44,6 +44,8 @@ const PlanProps = Schema.Struct({
   readOnly: Schema.Boolean,
   form: Schema.NullOr(Schema.String),
   provider: Schema.Boolean,
+  /** Whether a cast hands the field `multiple: true`, which its type rejects. */
+  castMultiple: Schema.Boolean,
 });
 
 type PlanOptions = typeof PlanProps.Type;
@@ -60,6 +62,7 @@ const DEFAULTS: PlanOptions = {
   readOnly: false,
   form: null,
   provider: false,
+  castMultiple: false,
 };
 
 const PlanMessage = UiSchema.TaggedEnum({
@@ -84,18 +87,20 @@ const Plan = Html.component({
   },
   view: (h, model) => {
     const p = h.props;
+    const props = {
+      open: model.open,
+      value: model.value,
+      items: PLANS,
+      placeholder: "Choose a plan",
+      name: "plan",
+      form: p.form ?? undefined,
+      required: p.required,
+      disabled: p.disabled,
+      readOnly: p.readOnly,
+    };
     const field = SelectField(h, {
-      props: {
-        open: model.open,
-        value: model.value,
-        items: PLANS,
-        placeholder: "Choose a plan",
-        name: "plan",
-        form: p.form ?? undefined,
-        required: p.required,
-        disabled: p.disabled,
-        readOnly: p.readOnly,
-      },
+      // SAFETY: the cast stands in for props built for the kit, which the field's type rejects.
+      props: p.castMultiple ? ({ ...props, multiple: true } as never) : props,
       onEmit: {
         RequestedOpen: () => PlanMessage.Requested({ open: true }),
         RequestedClose: () => PlanMessage.Requested({ open: false }),
@@ -200,6 +205,11 @@ describe("SelectField", () => {
     await expect.element(page.getByRole("alert")).toHaveTextContent("Velg et alternativ.");
   });
 
+  it("reads an empty string as no choice, as the kit does, so a required field words it as missing", async () => {
+    mountPlan({ required: true, invalid: true, value: "" });
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Choose an option.");
+  });
+
   it("disables the trigger and the submitted value, from its own prop and from a disabled FieldSet", async () => {
     const { stop } = mountPlan({ disabled: true, value: "pro" });
     await expect.element(page.getByRole("combobox", { name: "Plan" })).toHaveAttribute("data-disabled");
@@ -236,11 +246,30 @@ describe("SelectField", () => {
     await expect.element(page.getByRole("combobox", { name: "Plan" })).toHaveAttribute("data-testid", "plan");
   });
 
-  it("names a trigger without a label by the aria-label on its builder", async () => {
+  it("names a trigger without a label by the aria-label on its builder, pointing at no label", async () => {
     const { host } = mountPlan({ label: null });
     await expect.element(page.getByRole("combobox", { name: "Unlabelled plan" })).toBeInTheDocument();
     expect(host.querySelector('[data-slot="field-label"]')).toBeNull();
+    // Every id the trigger and the open listbox point at is drawn in the page.
+    await userEvent.click(trigger("Unlabelled plan"));
+    const listbox = page.getByRole("listbox");
+    await expect.element(listbox).toBeInTheDocument();
+    for (const element of [trigger("Unlabelled plan"), listbox.element()]) {
+      for (const attribute of ["aria-labelledby", "aria-describedby", "aria-controls"]) {
+        for (const id of (element.getAttribute(attribute) ?? "")
+          .split(/\s+/)
+          .filter((token) => token !== "")) {
+          expect(document.getElementById(id), `${attribute} ${id}`).not.toBeNull();
+        }
+      }
+    }
     await assertNoAxeViolations(host);
+  });
+
+  it("names the open listbox by the field's label", async () => {
+    mountPlan();
+    await userEvent.click(trigger());
+    await expect.element(page.getByRole("listbox", { name: "Plan" })).toBeInTheDocument();
   });
 
   it("sends the chosen value and follows the controlled value", async () => {
@@ -252,11 +281,28 @@ describe("SelectField", () => {
     expect(formData().getAll("plan")).toEqual(["pro"]);
   });
 
-  it("keeps the field focused while focus moves into the popup", async () => {
+  it("picks one value and closes when a cast hands it `multiple`", async () => {
+    mountPlan({ value: "basic", castMultiple: true });
+    await choose("Pro");
+    await expect.element(page.getByRole("status")).toHaveTextContent("pro");
+    expect(formData().getAll("plan")).toEqual(["pro"]);
+  });
+
+  it("keeps the field focused while focus moves from the trigger to an option, and clears it when focus leaves", async () => {
     const { host } = mountPlan();
     const field = host.querySelector('[data-slot="field"]');
-    await userEvent.click(page.getByRole("combobox", { name: "Plan" }));
-    await expect.element(page.getByRole("listbox")).toBeInTheDocument();
+    expect(field?.hasAttribute("data-focused")).toBe(false);
+    trigger().focus();
     await expect.poll(() => field?.hasAttribute("data-focused")).toBe(true);
+    await userEvent.keyboard("{ArrowDown}");
+    const listbox = page.getByRole("listbox");
+    await expect.element(listbox).toBeInTheDocument();
+    await expect.poll(() => listbox.element().contains(document.activeElement)).toBe(true);
+    expect(field?.hasAttribute("data-focused")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => page.getByRole("listbox").query()).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    trigger().blur();
+    await expect.poll(() => field?.hasAttribute("data-focused")).toBe(false);
   });
 });

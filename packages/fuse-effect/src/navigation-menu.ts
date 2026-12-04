@@ -138,13 +138,15 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CaretDown } from "./icons";
 import { InlineNavigation } from "./internal/inline-navigation";
-import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PanelFocus } from "./internal/panel-focus";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("NavigationMenu");
 
 type KitNavigationMenuParts = Component.Headless.Parts<typeof KitNavigationMenu>;
 

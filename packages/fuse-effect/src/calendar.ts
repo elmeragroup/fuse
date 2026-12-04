@@ -30,12 +30,16 @@
  *   locale's words. The grid is named by its month heading.
  * - States: the recipe styles React Fuse's day attributes, so the wrapper writes them from the
  *   kit's: `data-current` for the kit's `data-today`, and `data-selected` and `data-invalid` only on
- *   a day the user can reach, with the day's flags copied to its cell. The cell's `aria-selected`
- *   is present only on the selected day, as in React Fuse. A selected day that is
+ *   a day the user can reach. Each cell takes the flags of the day it holds for its date, found by
+ *   date whatever else the consumer draws in it, so an `unavailable` passed to `day` reaches the
+ *   cell; a cell drawn without its day takes the kit's day for its date. The cell's `aria-selected` is present only on the selected
+ *   day, as in React Fuse. A selected day that is
  *   unavailable or out of bounds is invalid: its day takes `aria-invalid` and the error face, and
  *   the root `data-invalid`.
  * - Unavailable days: `isDateUnavailable` marks each day the consumer's `day` part draws without
- *   its own `unavailable`. Such a day takes focus, is `aria-disabled`, and is never picked.
+ *   its own `unavailable`. Such a day takes focus, is `aria-disabled`, and is never picked. A cell
+ *   takes `aria-disabled` from `isDateUnavailable` alone, since the kit's `cell` part takes no
+ *   `unavailable`: give the unavailable days through `isDateUnavailable` to mark their cells.
  * - Field: inside a `Field`, apply `field.group` to `root`, `field.member` to each `day`, and pass
  *   `disabled: field.disabled`, as the kit documents.
  * - Month buttons: at a bound, or in a disabled calendar, they stay focusable with
@@ -90,7 +94,9 @@ import {
 } from "./internal/calendar-grid";
 import type { GridParts, TodaySource } from "./internal/calendar-grid";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
+
+const LocaleReader = makeLocaleReader("Calendar");
 
 export { todayIn } from "./internal/calendar-grid";
 

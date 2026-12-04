@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "catalog:",
+    "@changesets/parse": "catalog:",
     "@effect/tsgo": "catalog:",
     "@elmeragroup/internal": "catalog:",
     "@elmeragroup/typescript-config": "workspace:*",

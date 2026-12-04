@@ -15,21 +15,30 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
-import type { BrowserType } from "playwright";
+import type { BrowserType, Locator } from "playwright";
 
 import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
 import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
+import { openFileChooser } from "./file-upload-chooser.ts";
 import { packageRoot } from "./manifest.ts";
-import { SHEETS, familyRoot } from "./packed-check.ts";
-import type { PackedCheck } from "./packed-check.ts";
+import { ENGINES, SHEETS, familyRoot } from "./packed-check.ts";
+import type { PackedCheck, PackedPageCheck } from "./packed-check.ts";
 
 const PackedCheckModule = Schema.Struct({
-  check: Schema.Struct({
-    order: Schema.Finite,
-    run: Schema.declare((input): input is PackedCheck["run"] => Predicate.isFunction(input)),
-  }),
+  // A page check first: a family check's struct would take it too, leaving out its `scope`.
+  check: Schema.Union([
+    Schema.Struct({
+      order: Schema.Finite,
+      scope: Schema.Literal("page"),
+      run: Schema.declare((input): input is PackedPageCheck["run"] => Predicate.isFunction(input)),
+    }),
+    Schema.Struct({
+      order: Schema.Finite,
+      run: Schema.declare((input): input is PackedCheck["run"] => Predicate.isFunction(input)),
+    }),
+  ]),
 });
 
 /**
@@ -39,7 +48,9 @@ const PackedCheckModule = Schema.Struct({
  *
  * @returns The checks, in the order they run on one page.
  */
-async function loadChecks(): Promise<ReadonlyArray<{ readonly name: string; readonly check: PackedCheck }>> {
+async function loadChecks(): Promise<
+  ReadonlyArray<{ readonly name: string; readonly check: PackedCheck | PackedPageCheck }>
+> {
   const folder = join(packageRoot, "scripts/packed-checks");
   const files = readdirSync(folder).filter((name) => name.endsWith(".ts"));
   const loaded = await Promise.all(
@@ -55,16 +66,13 @@ async function loadChecks(): Promise<ReadonlyArray<{ readonly name: string; read
   );
 }
 
-/** The checks of the whole page, which have no family of their own and read others' through `familyRoot`. */
+/** The checks of the whole page, the only ones that may mark themselves `scope: "page"` for `familyRoot`. */
 const PAGE_CHECKS = new Set(["theme"]);
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
 
-const BROWSERS: ReadonlyArray<readonly [string, BrowserType]> = [
-  ["chromium", chromium],
-  ["webkit", webkit],
-];
+const BROWSERS = { chromium, webkit } satisfies Record<(typeof ENGINES)[number], BrowserType>;
 
 /** A command's captured output, failing loudly on a spawn error or a non-zero exit. */
 async function output(command: string, args: readonly string[], cwd: string): Promise<string> {
@@ -196,9 +204,9 @@ async function gate(): Promise<void> {
   const consumer = join(scratch.path, "consumer");
   mkdirSync(consumer);
   await using server = await serve(await buildConsumer(packed, consumer));
-  for (const [engine, type] of BROWSERS) {
+  for (const engine of ENGINES) {
     // Closed once its cases end, before the next engine launches.
-    await using browser = await type.launch({ headless: true });
+    await using browser = await BROWSERS[engine].launch({ headless: true });
     for (const sheet of SHEETS) {
       // Closed when its case ends, passed or failed.
       await using page = await browser.newPage();
@@ -206,12 +214,31 @@ async function gate(): Promise<void> {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${server.origin}/${sheet}.html`);
       const label = `${engine} ${sheet}`;
+      const shared = {
+        page,
+        containing: (outer: Locator, ...role: Parameters<Locator["getByRole"]>) =>
+          outer.filter({ has: page.getByRole(...role) }),
+        openFileChooser: (trigger: Locator, position?: { readonly x: number; readonly y: number }) =>
+          openFileChooser(page, trigger, position),
+        engine,
+        label,
+        sheet,
+      };
       for (const { name, check } of checks) {
+        // The type gives `familyRoot` to a page check, and this list decides which module may be one.
+        assert.equal(
+          "scope" in check,
+          PAGE_CHECKS.has(name),
+          `packed-checks/${name}.ts: a check of the whole page`
+        );
+        if ("scope" in check) {
+          await check.run({ ...shared, familyRoot: (family) => familyRoot(page, family) });
+          continue;
+        }
         const root = familyRoot(page, name);
         // A scoped count of zero would pass against a missing root, so each family must be on the page once.
-        if (!PAGE_CHECKS.has(name))
-          assert.equal(await root.count(), 1, `${label}: the ${name} family's element`);
-        await check.run(page, { label, sheet, root });
+        assert.equal(await root.count(), 1, `${label}: the ${name} family's element`);
+        await check.run({ ...shared, root });
       }
       assert.deepEqual(errors, [], `${engine} ${sheet}: page errors`);
       console.log(`packed fuse-effect: ${engine} ${sheet} passed`);

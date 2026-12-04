@@ -5,6 +5,7 @@ import * as Html from "effect/ui/html/Html";
 import type { InputElement } from "effect/ui/kit";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 import { insertDigitsOnly, stripNonDigits } from "@elmeragroup/fuse-core/dom/numeric-insert";
 
 export { stripNonDigits };
@@ -18,7 +19,7 @@ export { stripNonDigits };
 // an input, which the filtered control always is in a browser host.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 export const InsertDigitsOnly = Mount.makeStream("Fuse.Input.InsertDigitsOnly", {}, (input: unknown) =>
-  input instanceof HTMLInputElement
+  isHTMLElementNamed(input, "input")
     ? Stream.callback<never>(() =>
         Effect.acquireRelease(
           Effect.sync(() => input.addEventListener("beforeinput", insertDigitsOnly)),

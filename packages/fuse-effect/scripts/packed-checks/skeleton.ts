@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Locator, Page } from "playwright";
+import type { Locator } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -24,10 +24,9 @@ async function revealState(reveal: Locator, revealed: Locator): Promise<string> 
  * The Skeleton entry: the bar's pulse, a reveal busy and labelled in the page's nb-NO provider
  * with a bone per line of its ghost, and the content revealed once it loads, which ends every pulse.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSkeleton(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSkeleton({ page, label, root }: CheckContext): Promise<void> {
   await root.getByRole("button", { name: "Vis", exact: true }).click();
   const bar = root.locator("#packed-skeleton");
   assert.equal(
@@ -47,8 +46,25 @@ async function checkSkeleton(page: Page, { label, root }: CheckContext): Promise
     .waitFor({ state: "attached" });
   await root.getByRole("button", { name: "Last inn", exact: true }).click();
   const revealed = root.getByRole("status", { name: "Revealed" });
+  // The check ends the reveal's motion itself, not the engine's clock. It finishes every fade and
+  // height ease in the reveal until the reveal reports, and polls on a timer rather than on frames,
+  // so a headless engine that throttles its frames or its animation timeline cannot stall it.
+  const [revealElement, revealedElement] = await Promise.all([
+    skeletonReveal.elementHandle(),
+    revealed.elementHandle(),
+  ]);
   try {
-    await revealed.filter({ hasText: /^1$/u }).waitFor();
+    await page.waitForFunction(
+      ([reveal, count]) => {
+        for (const animation of reveal.getAnimations({ subtree: true })) {
+          // A pulse or another endless animation has no end to jump to.
+          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+        }
+        return count.textContent === "1";
+      },
+      [revealElement, revealedElement] as const,
+      { polling: 50 }
+    );
   } catch (error) {
     // A page too stuck to read keeps the timeout as the failure.
     const state = await revealState(skeletonReveal, revealed).catch(() => "Its state could not be read.");

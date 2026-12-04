@@ -51,53 +51,46 @@ const Stay = Html.component({
           RequestedClose: () => Message.RequestedClose(),
           RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
         },
-        view: (picker) => {
-          const [month] = picker.months;
-          return picker
-            .pickerRoot(h.div)
-            .children(
-              picker
-                .group(h.div)
-                .children(
-                  picker.startInput(h.input),
-                  picker.separator(h.span),
-                  picker.endInput(h.input),
-                  picker.trigger(h.button)
-                ),
-              picker
-                .portal(h.div)
-                ?.children(
-                  picker
-                    .positioner(h.div)
-                    .children(
-                      picker
-                        .popup(h.div)
-                        .children(
-                          picker
-                            .root(h.div)
-                            .children(
-                              month.heading(h.div).children(month.title),
-                              month
-                                .grid(h.table)
-                                .children(
-                                  h.tbody(
-                                    ...month.weeks.map((week) =>
-                                      h.tr(
-                                        ...week.map((date) =>
-                                          month
-                                            .cell({ element: h.td, date })
-                                            .children(month.day({ element: h.button, date }))
-                                        )
-                                      )
-                                    )
+        view: (picker) =>
+          picker.pickerRoot(h.div).children(
+            picker
+              .group(h.div)
+              .children(
+                picker.startInput(h.input),
+                picker.separator(h.span),
+                picker.endInput(h.input),
+                picker.trigger(h.button)
+              ),
+            picker.portal(h.div)?.children(
+              picker.positioner(h.div).children(
+                picker.popup(h.div).children(
+                  picker.calendar((calendar) => {
+                    const [month] = calendar.months;
+                    return calendar
+                      .root(h.div)
+                      .children(
+                        month.heading(h.div).children(month.title),
+                        month
+                          .grid(h.table)
+                          .children(
+                            h.tbody(
+                              ...month.weeks.map((week) =>
+                                h.tr(
+                                  ...week.map((date) =>
+                                    month
+                                      .cell({ element: h.td, date })
+                                      .children(month.day({ element: h.button, date }))
                                   )
                                 )
+                              )
                             )
-                        )
-                    )
+                          )
+                      );
+                  })
                 )
-            );
-        },
+              )
+            )
+          ),
       }),
       h.output
         .attr("aria-label", "Stay value")

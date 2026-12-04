@@ -111,8 +111,9 @@ export const Button = <Msg, R = never>(
           "data-skeleton-part": "button",
           "data-pending": isPending ? "true" : undefined,
           "data-pending-indicator": showsIndicator ? "true" : undefined,
-          "aria-busy": isPending ? "true" : undefined,
         })
+        // Written only while pending, so a consumer's own `aria-busy` stays otherwise.
+        .forward((node) => (isPending ? node.attr("aria-busy", "true") : node))
         // A part the button is composed on keeps its own slot, as `dialog-trigger` does under React
         // Fuse's `render={<Button />}`. The indicator comes after the consumer's children, and
         // `order-first` draws it at the leading edge, as React Fuse's does. It is decorative: the

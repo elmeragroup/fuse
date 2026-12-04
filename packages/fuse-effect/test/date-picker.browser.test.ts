@@ -4,7 +4,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import { TimeOfDay } from "effect/ui/kit";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -15,6 +15,7 @@ import { FieldSet } from "../src/field";
 import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import { datePickerView } from "./date-picker-view";
 import { mountEffect } from "./mount";
+import { byText } from "./shadow-root";
 
 // React Fuse's DatePicker suite is the oracle for the names, open and close, focus return, the
 // calendar inside, the bounds and unavailable days, Field wiring, forms and presets. Its segment
@@ -149,6 +150,7 @@ const Fixture = Html.component({
                   [
                     ["2021-10-01", "First of the month"],
                     ["2021-10-31", "Last of the month"],
+                    ["2021-11-15", "Mid November"],
                   ] as const
                 ).map(([iso, text]) =>
                   parts
@@ -179,9 +181,10 @@ const Fixture = Html.component({
   },
 });
 
-const mount = (options: Partial<FixtureOptions> = {}) =>
-  mountEffect((container, key) =>
-    BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key })
+const mount = (options: Partial<FixtureOptions> = {}, parent?: ParentNode) =>
+  mountEffect(
+    (container, key) => BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key }),
+    parent
   );
 
 const input = () => page.getByRole("textbox", { name: "Moving date", exact: true });
@@ -265,8 +268,25 @@ describe("DatePicker opening and closing", () => {
     await userEvent.click(trigger());
     await userEvent.click(page.getByRole("button", { name: "Next" }));
     await expect.element(dialog().getByRole("heading", { name: "November 2021" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await userEvent.click(trigger());
+
+    await expect.element(dialog().getByRole("heading", { name: "October 2021" })).toBeVisible();
+    await expect.element(dayButton("Thursday, October 14, 2021 selected")).toHaveFocus();
+  });
+
+  it("opens again on the month of a day picked after paging", async () => {
+    mount();
+    await userEvent.click(trigger());
+    await userEvent.click(page.getByRole("button", { name: "Next" }));
     await userEvent.click(dayButton("Wednesday, November 3, 2021"));
     await expect.element(input()).toHaveValue("11/03/2021");
+
+    await userEvent.click(trigger());
+
+    await expect.element(dialog().getByRole("heading", { name: "November 2021" })).toBeVisible();
+    await expect.element(dayButton("Wednesday, November 3, 2021 selected")).toHaveFocus();
   });
 });
 
@@ -370,6 +390,83 @@ describe("DatePicker Field wiring", () => {
     expect(events().element().textContent).toBe("open trigger-press,picked 2021-10-31");
   });
 
+  // React Fuse's popover takes Escape, an outside press and focus leaving it whatever the picker's
+  // state, so a picker disabled while open still closes. The disabled preset drops focus to the body.
+  it.each([
+    ["escape-key", () => userEvent.keyboard("{Escape}")],
+    ["outside-press", () => userEvent.click(after())],
+    [
+      "focus-out",
+      () => {
+        after().element().focus();
+        return Promise.resolve();
+      },
+    ],
+  ] as const)(
+    "closes on %s after an enclosing FieldSet disables the open picker",
+    async (reason, dismiss) => {
+      mount({ presets: true, disableOnPick: true });
+      await userEvent.click(trigger());
+      await userEvent.click(
+        page.getByRole("radiogroup", { name: "Date presets" }).getByText("Last of the month")
+      );
+      await expect.element(trigger()).toBeDisabled();
+
+      await dismiss();
+
+      await expect
+        .poll(() => events().element().textContent)
+        .toBe(`open trigger-press,picked 2021-10-31,close ${reason}`);
+      await expect.element(dialog()).not.toBeInTheDocument();
+    }
+  );
+
+  // A host app may embed the picker in a web component, where a listener outside the shadow root
+  // sees the host as the target of every event inside it.
+  it.each(["open", "closed"] as const)(
+    "closes once on Escape inside the popup, and stays open while focus moves inside it, in a %s shadow root",
+    async (mode) => {
+      const outer = document.createElement("div");
+      document.body.append(outer);
+      onTestFinished(() => {
+        outer.remove();
+      });
+      const shadow = outer.attachShadow({ mode });
+      const styles = new CSSStyleSheet();
+      styles.replaceSync(
+        [...document.styleSheets]
+          .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+          .join("\n")
+      );
+      shadow.adoptedStyleSheets = [styles];
+      mount({ presets: true, disableOnPick: true }, shadow);
+      const inShadow = (selector: string): HTMLElement => {
+        const element = shadow.querySelector<HTMLElement>(selector);
+        if (element === null) throw new Error(`Expected ${selector}`);
+        return element;
+      };
+      const log = () => inShadow("output").textContent;
+      // Playwright reaches no element in a closed shadow root, so the presses are the elements' own.
+      inShadow("[data-slot=date-picker-trigger]").click();
+      await expect.poll(() => shadow.querySelector("[role=dialog]")).not.toBeNull();
+      byText(shadow, "label", "Last of the month").click();
+      await expect
+        .poll(() => inShadow("[data-slot=date-picker-trigger]").hasAttribute("disabled"))
+        .toBe(true);
+
+      // The disabled fieldset disables every button in the popup, which leaves its focusable group.
+      const group = inShadow("[role=dialog] [tabindex='-1']");
+      group.focus();
+      expect(shadow.activeElement).toBe(group);
+      expect(log()).toBe("open trigger-press,picked 2021-10-31");
+      await userEvent.keyboard("{Escape}");
+
+      await expect.poll(log).toBe("open trigger-press,picked 2021-10-31,close escape-key");
+      // The kit's popup stays in the page while closed, hidden.
+      await expect.poll(() => inShadow("[role=dialog]").checkVisibility()).toBe(false);
+    }
+  );
+
   it("is disabled whole inside a disabled FieldSet: input and trigger", async () => {
     const { host } = mount({ setDisabled: true });
 
@@ -404,6 +501,27 @@ describe("DatePicker presets", () => {
     await expect.element(events()).toHaveTextContent("open trigger-press,picked 2021-10-31");
     await expect.element(group.getByRole("radio", { name: "Last of the month" })).toBeChecked();
     await expect.element(input()).toHaveValue("10/31/2021");
+  });
+});
+
+describe("DatePicker preset form and month", () => {
+  it("adds no preset to the form's fields while closed", () => {
+    // The value is the first preset's day, so its radio is checked.
+    const { host } = mount({ value: "2021-10-01", presets: true });
+
+    expect([...new FormData(form(host)).keys()]).toEqual(["moving"]);
+    expect(new FormData(form(host)).get("moving")).toBe("2021-10-01");
+  });
+
+  it("shows the month of a preset's day outside the shown month", async () => {
+    mount({ presets: true });
+    await userEvent.click(trigger());
+
+    await userEvent.click(page.getByRole("radiogroup", { name: "Date presets" }).getByText("Mid November"));
+
+    await expect.element(dialog().getByRole("heading", { name: "November 2021" })).toBeVisible();
+    await expect.element(dayButton("Monday, November 15, 2021 selected")).toBeVisible();
+    expect(events().element().textContent).toBe("open trigger-press,picked 2021-11-15");
   });
 });
 

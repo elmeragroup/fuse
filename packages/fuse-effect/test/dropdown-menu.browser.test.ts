@@ -357,6 +357,24 @@ describe("DropdownMenu", () => {
     await expect.poll(highlightedText).toBe("Logout");
   });
 
+  // Base UI highlights an item on every `mousemove` over it, so after the keys move the highlight
+  // away from the item the pointer rests on, a move inside that item takes it back.
+  it("gives the highlight back to the item under the pointer when the pointer moves inside it after the keys", async () => {
+    mount();
+    elementOf(trigger()).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    const { x, y } = centerOf(itemNamed("Logout"));
+    await commands.movePointerTo(x, y);
+    await commands.movePointerTo(x + 3, y);
+    await expect.poll(highlightedText).toBe("Logout");
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.poll(highlightedText).not.toBe("Logout");
+    await commands.movePointerTo(x + 6, y);
+    await expect.poll(highlightedText).toBe("Logout");
+    await expect.element(page.getByRole("menuitem", { name: "Logout", exact: true })).toHaveFocus();
+  });
+
   it("keeps a submenu's first item highlighted under a resting pointer, and a move highlights the item under it", async () => {
     mount();
     elementOf(trigger()).focus();

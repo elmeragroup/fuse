@@ -34,7 +34,17 @@
  *   validated. Content that gives way to a skeleton first moves its radios into groups of their own,
  *   and the skeleton goes in on the next render, so the ghost's copy of a checked radio never
  *   unchecks the radio still on screen. Leaving content sits in an inert fieldset, and its other
- *   listed controls get `form=""`, through core's exclusion module.
+ *   listed controls get `form=""`, through core's exclusion module. A pane on its way out draws the
+ *   content it drew last as the pane on screen, as React Fuse's does, so the renderer writes nothing
+ *   into it. One observer still keeps it out of forms until the pane goes, for a component in the
+ *   content that redraws itself: a control it inserts is detached, a rewritten `form` is cleared or
+ *   points a radio back at its private group, and a rewritten `for` is removed. The ghost's radios
+ *   take a private form and a private name made from their own, which an observer restores after
+ *   each write, so a copy pointed at a live form or renamed joins no live group. A skeleton pane
+ *   after the reveal's first one draws its ghost inside a private `<form>`, as React Fuse does, so
+ *   a checked radio the content draws there is in a group of its own as it connects. A radio whose
+ *   own `form` attribute names a live form still joins that form's group as it connects, before
+ *   the observer runs, and unchecks a live radio of its name, in both renderers.
  * - Overlays: each pane draws the content in a scope of its own. Fuse's Dialog, AlertDialog, Sheet,
  *   Popover, DropdownMenu, Select, Tooltip, NavigationMenu and PhoneNumberField's country list draw
  *   no popup inside the ghost or in leaving content, so they move no focus, lock no scroll and leave the page usable. Keep any
@@ -47,9 +57,17 @@
  * - The plain form takes the `content` to draw, and the consumer draws the last data shown, or a
  *   sample, from its own model. `refetch` tells the planner that a skeleton stands over data on
  *   screen, which the data form works out itself.
- * - A pane on its way out draws the current `content`, not what it last drew, because an Effect UI
- *   view is drawn anew from the model at each render. A leaving skeleton keeps its bones, which core
- *   stops measuring as the pane leaves.
+ * - Content about to give way to a skeleton stops following `content` from the render that asks
+ *   for the skeleton, one render before it leaves, and draws what it drew at the render before.
+ * - The ghost's radios carry private names, where React Fuse's keep the content's names.
+ * - The reveal's first skeleton pane draws its ghost in place, without the private form, so a
+ *   checked radio in it unchecks a live radio of its name as it connects. React Fuse draws that
+ *   ghost in a form too, unless the pane hydrates from server HTML, whose parser drops a nested
+ *   form and ends the outer form there. No view or `init` learns that it hydrates, so the first
+ *   pane, which may be served, draws as a served one does.
+ * - The root finds its panes by the id each pane's mount records, not by position, so an element of
+ *   the consumer's in the root is left alone. A skeleton pane draws its bones into its own layer,
+ *   so a reveal in the content keeps its bones apart from the outer reveal's.
  * - A skeleton replaces content one render after the props ask for it, while the content moves its
  *   radios apart. The root is `aria-busy` from the first of the two. React Fuse moves them before
  *   the commit that inserts the skeleton, which Effect UI has no hook for.
@@ -84,12 +102,14 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-roles";
 
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { OverlayExclusion } from "./internal/overlay-exclusion";
 import { SkeletonRevealPanes } from "./internal/skeleton-reveal-panes";
 import type { DrawnPane } from "./internal/skeleton-reveal-panes";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Skeleton");
 
 export type { SkeletonRevealMode };
 
@@ -175,17 +195,19 @@ export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: Skeleto
           OverlayExclusion(h, {
             key: String(pane.id),
             props: { excluded: pane.kind === "skeleton" || pane.leaving },
-            view: () => content,
+            view: () => parts.held(pane, content),
           });
         const fieldset = (pane: DrawnPane) =>
           pane.kind === "skeleton"
-            ? h.fieldset
-                .attrs({
-                  "data-slot": "skeleton-reveal-fieldset",
-                  role: "none",
-                  disabled: "",
-                  class: "contents",
-                })
+            ? parts
+                .ghostFieldset(
+                  h.fieldset.attrs({
+                    "data-slot": "skeleton-reveal-fieldset",
+                    role: "none",
+                    disabled: "",
+                    class: "contents",
+                  })
+                )
                 .children(scoped(pane))
             : parts
                 .contentFieldset(
@@ -201,34 +223,46 @@ export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: Skeleto
         const paneView = (pane: DrawnPane) =>
           pane.kind === "skeleton"
             ? parts
-                .skeletonPane(
+                .pane(
                   h.div.key(String(pane.id)).attrs({
                     "data-slot": "skeleton-reveal-skeleton",
                     "aria-hidden": "true",
                     inert: "",
                     class: SKELETON_PANE_CLASS,
-                  })
+                  }),
+                  pane
                 )
                 .children(
                   // Layout-transparent, so the content lays out in the pane as it does in the
                   // content pane: a percentage height or width resolves against the same boxes.
+                  // A pane after the first draws its ghost in a private form, so the ghost's radios
+                  // join no live group as they connect. Only the first pane can be in server HTML,
+                  // whose parser drops a nested form. The inner element matches React Fuse's markup.
                   h.div
                     .attrs({ "data-slot": "skeleton-reveal-ghost", [GHOST_ATTRIBUTE]: "", class: "contents" })
-                    .children(fieldset(pane)),
-                  h.div.attrs({
-                    "data-slot": "skeleton-reveal-bones",
-                    [BONES_ATTRIBUTE]: "",
-                    class: "absolute inset-0",
-                  })
+                    .children(
+                      pane.id === 0
+                        ? fieldset(pane)
+                        : h.form.class("contents").children(h.div.class("contents").children(fieldset(pane)))
+                    ),
+                  parts.bones(
+                    h.div.attrs({
+                      "data-slot": "skeleton-reveal-bones",
+                      [BONES_ATTRIBUTE]: "",
+                      class: "absolute inset-0",
+                    })
+                  )
                 )
             : // While a swap is under way neither content pane anchors a scrolled ancestor's
               // scroll, as in React Fuse.
-              h.div
-                .key(String(pane.id))
-                .attrs({
-                  "data-slot": "skeleton-reveal-content",
-                  class: parts.swapping ? "[overflow-anchor:none]" : undefined,
-                })
+              parts
+                .pane(
+                  h.div.key(String(pane.id)).attrs({
+                    "data-slot": "skeleton-reveal-content",
+                    class: parts.swapping ? "[overflow-anchor:none]" : undefined,
+                  }),
+                  pane
+                )
                 .children(fieldset(pane));
         return styled(parts.root(element), "relative isolate").children(
           parts.loading

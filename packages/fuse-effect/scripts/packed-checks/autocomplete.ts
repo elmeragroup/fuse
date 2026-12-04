@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * of the clipping ancestor, and picking one from the keyboard puts its label in the input and the
  * model.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAutocomplete(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAutocomplete({ page, label, root }: CheckContext): Promise<void> {
   const input = root.getByRole("combobox", { name: "Emne", exact: true });
   await page.mouse.move(1, 1);
   await input.evaluate((element) => {

@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Separator entry, imported by its subpath and drawn by the packed sheet as a 1px line.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSeparator(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSeparator({ label, root }: CheckContext): Promise<void> {
   const separator = root.locator('[data-slot="separator"]');
   assert.equal(await separator.getAttribute("role"), "separator", `${label}: separator role`);
   assert.equal(

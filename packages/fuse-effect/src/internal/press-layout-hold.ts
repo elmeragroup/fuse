@@ -4,6 +4,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { watchPresses } from "@elmeragroup/fuse-core/dom/press-layout-hold";
 
 /**
@@ -14,7 +15,7 @@ import { watchPresses } from "@elmeragroup/fuse-core/dom/press-layout-hold";
 // HTML element, which a field root always is in a browser host.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 const HoldPressLayout = Mount.make("Fuse.Field.HoldPressLayout", {}, (root: unknown) =>
-  root instanceof HTMLElement
+  isHTMLElement(root)
     ? Effect.acquireRelease(
         Effect.sync(() => watchPresses({ root, alsoOwns: () => false })),
         (stop) => Effect.sync(stop)

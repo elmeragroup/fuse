@@ -6,17 +6,6 @@ import { columnsCase } from "../looks-case";
 import type { LooksModule } from "../looks-case";
 
 /**
- * Rounds both columns up to whole pixels. The case's content is a fractional height, such as a
- * `leading-snug` heading's 24.75px, and the columns stack, so Effect UI's column would start on a
- * fractional pixel and its shot would round one pixel off React Fuse's.
- */
-function wholeColumns(): void {
-  for (const column of document.querySelectorAll<HTMLElement>("#react-side, #effect-side")) {
-    column.style.height = `${String(Math.ceil(column.getBoundingClientRect().height))}px`;
-  }
-}
-
-/**
  * Stops the Skeleton's pulse for the shots, which never ends, so the case can settle and both sides
  * show the fill at full opacity.
  *
@@ -61,7 +50,6 @@ export const looks: LooksModule = {
       },
       ready: options.loading ? '[data-slot="skeleton-reveal-bone"]' : '[data-slot="skeleton-reveal-content"]',
       check: (sheet) => {
-        wholeColumns();
         const swatch = document.createElement("div");
         swatch.style.backgroundColor = "var(--muted)";
         document.body.append(swatch);

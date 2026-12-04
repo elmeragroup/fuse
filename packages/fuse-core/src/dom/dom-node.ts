@@ -5,13 +5,15 @@
  */
 
 /**
- * Whether an event target is a DOM node, from any realm.
+ * Whether a value, such as an event target or a mount's host, is a DOM node, from any realm.
  *
- * @param target - The event target.
+ * @param target - The value.
  * @returns `true` for a node.
  */
-export function isNode(target: EventTarget | null): target is Node {
-  return target !== null && "nodeType" in target;
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+export function isNode(target: unknown): target is Node {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+  return typeof target === "object" && target !== null && "nodeType" in target;
 }
 
 /**
@@ -20,12 +22,29 @@ export function isNode(target: EventTarget | null): target is Node {
  * @param target - The event target.
  * @returns `true` for an HTML element.
  */
-export function isHTMLElement(target: EventTarget | null): target is HTMLElement {
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+export function isHTMLElement(target: unknown): target is HTMLElement {
   if (!isNode(target) || target.nodeType !== Node.ELEMENT_NODE) {
     return false;
   }
   const view = target.ownerDocument?.defaultView;
   return view !== null && view !== undefined && target instanceof view.HTMLElement;
+}
+
+/**
+ * Whether an event target is an HTML element with the given tag, such as an `<input>`, from any
+ * realm. It reads the element's own window, as `isHTMLElement` does, then its local name.
+ *
+ * @param target - The event target.
+ * @param tag - The element's tag, in lower case.
+ * @returns `true` for an HTML element with that tag.
+ */
+export function isHTMLElementNamed<K extends keyof HTMLElementTagNameMap>(
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+  target: unknown,
+  tag: K
+): target is HTMLElementTagNameMap[K] {
+  return isHTMLElement(target) && target.localName === tag;
 }
 
 /**
@@ -132,7 +151,8 @@ export function isText(node: Node): node is Text {
  * @param target - The event target, such as a node.
  * @returns `true` for an element.
  */
-export function isElement(target: EventTarget | null): target is Element {
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+export function isElement(target: unknown): target is Element {
   return isNode(target) && target.nodeType === Node.ELEMENT_NODE;
 }
 
@@ -191,4 +211,30 @@ function isDocument(node: Node): node is Document {
 export function isInputEvent(event: Event, node: Node): event is InputEvent {
   const view = node.ownerDocument?.defaultView;
   return view !== null && view !== undefined && event instanceof view.InputEvent;
+}
+
+/**
+ * Whether an event is a `KeyboardEvent`, checked against the window of the node it was dispatched
+ * on, as `isInputEvent` checks.
+ *
+ * @param event - The event.
+ * @param node - The node the listener is on, or its document, whose window made the event.
+ * @returns `true` for a keyboard event.
+ */
+export function isKeyboardEvent(event: Event, node: Node): event is KeyboardEvent {
+  const view = (isDocument(node) ? node : node.ownerDocument)?.defaultView;
+  return view !== null && view !== undefined && event instanceof view.KeyboardEvent;
+}
+
+/**
+ * Whether an event is a `PointerEvent`, checked against the window of the node it was dispatched
+ * on, as `isInputEvent` checks.
+ *
+ * @param event - The event.
+ * @param node - The node the listener is on, or its document, whose window made the event.
+ * @returns `true` for a pointer event.
+ */
+export function isPointerEvent(event: Event, node: Node): event is PointerEvent {
+  const view = (isDocument(node) ? node : node.ownerDocument)?.defaultView;
+  return view !== null && view !== undefined && event instanceof view.PointerEvent;
 }

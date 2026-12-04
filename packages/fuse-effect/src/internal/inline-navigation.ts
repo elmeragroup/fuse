@@ -10,6 +10,8 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 
+import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { focusedFrom, tabStopsIn } from "./tab-stops";
 
 /**
@@ -95,7 +97,7 @@ const moveFocus = (list: HTMLElement, args: ArrowKeyArgs) => (event: KeyboardEve
   const { next, previous } = ListNavigation.arrowKeys(args.orientation, rtl);
   if (event.key !== next && event.key !== previous) return;
   const target = event.target;
-  if (!(target instanceof Node)) return;
+  if (!isNode(target)) return;
   const items = Array.from(list.querySelectorAll<HTMLElement>(attrSelector(ITEM, args.scope)));
   const from = items.findIndex((item) => item.contains(target));
   if (from < 0) return;
@@ -116,7 +118,7 @@ const TrackArrowKeys = Mount.make(
   { args: ArrowKeyArgs.fields },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (list: unknown, args, changes) => {
-    if (!(list instanceof HTMLElement)) return Effect.succeed(Component.noop);
+    if (!isHTMLElement(list)) return Effect.succeed(Component.noop);
     let current = args;
     const onKeyDown = (event: KeyboardEvent) => moveFocus(list, current)(event);
     return Effect.acquireRelease(
@@ -159,7 +161,7 @@ const bridgeTab = (root: HTMLElement, scope: string, value: string | null) => (e
       ? null
       : root.querySelector<HTMLElement>(attrSelector(ITEM, scope) + attrSelector(TRIGGER, value));
   const focused = focusedFrom(root);
-  if (viewport === null || trigger === null || !(focused instanceof HTMLElement)) return;
+  if (viewport === null || trigger === null || !isHTMLElement(focused)) return;
   const stops = tabStopsIn(root);
   const panel = stops.filter((stop) => viewport.contains(stop));
   const outside = stops.filter((stop) => !viewport.contains(stop));
@@ -190,7 +192,7 @@ const TrackTab = Mount.make(
   { args: { scope: Schema.String, value: Schema.NullOr(Schema.String) } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (root: unknown, args, changes) => {
-    if (!(root instanceof HTMLElement)) return Effect.succeed(Component.noop);
+    if (!isHTMLElement(root)) return Effect.succeed(Component.noop);
     let current = args;
     const onKeyDown = (event: KeyboardEvent) => bridgeTab(root, current.scope, current.value)(event);
     return Effect.acquireRelease(

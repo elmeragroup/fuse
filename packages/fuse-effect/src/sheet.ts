@@ -98,11 +98,13 @@ import { cornerCloseButton } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
+  makeOverlayExclusionReader,
   OverlayDismissal,
-  OverlayExclusionReader,
 } from "./internal/overlay-exclusion";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Sheet");
 
 export type { SheetSide };
 

@@ -54,12 +54,6 @@ export const CarouselEvents = UiSchema.TaggedEnum({
 export type CarouselEvents = typeof CarouselEvents.Type;
 
 /**
- * One drawn slide, in document order: its number among the measured slides, `null` for a slide
- * without a layout box, and whether more than a pixel of it is inside the viewport.
- */
-const DrawnSlide = Schema.Struct({ number: Schema.NullOr(Schema.Finite), visible: Schema.Boolean });
-
-/**
  * What the user chose about rotation: `unread` until the carousel reads hover and keyboard focus,
  * `auto` to follow the motion preference, `playing` after a press of the rotation control, and
  * `stopped`. React Fuse's rotation keeps the same four.
@@ -84,9 +78,6 @@ export const CarouselModel = Schema.Struct({
   slideCount: Schema.Finite,
   /** For each page, the number of the first slide that snaps to it. */
   leading: Schema.Array(Schema.Finite),
-  slides: Schema.Array(DrawnSlide),
-  /** The drawn slide that holds focus, which stays reachable out of view. */
-  focused: Schema.NullOr(Schema.Finite),
   /** How many scrolls have ended, so a carousel whose consumer kept its page applies it again. */
   settled: Schema.Finite,
   choice: RotationChoice,
@@ -106,13 +97,11 @@ export const CarouselMessage = UiSchema.TaggedEnum({
     pageCount: Schema.Finite,
     slideCount: Schema.Finite,
     leading: Schema.Array(Schema.Finite),
-    slides: Schema.Array(DrawnSlide),
   },
   Scrolled: { page: Schema.Finite, pageCount: Schema.Finite },
   Interacted: {},
   Settled: {},
   Resolved: { seq: Schema.Finite, pageCount: Schema.Finite },
-  FocusedSlide: { slide: Schema.NullOr(Schema.Finite) },
   PressedEdge: { step: Schema.Literals([-1, 1]) },
   PressedIndicator: { index: Schema.Finite },
   PressedAutoplay: {},
@@ -137,8 +126,6 @@ export const initialModel: CarouselModel = {
   pageCount: 0,
   slideCount: 0,
   leading: [],
-  slides: [],
-  focused: null,
   settled: 0,
   choice: "unread",
   pending: null,

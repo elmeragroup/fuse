@@ -94,7 +94,7 @@ const TrackRail = Mount.makeStream(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (wrapper: unknown, args, changes) =>
     Stream.callback<SidebarMessage>((queue) => {
-      if (!(wrapper instanceof HTMLElement)) return Effect.void;
+      if (!isHTMLElement(wrapper)) return Effect.void;
       const view = wrapper.ownerDocument.defaultView;
       let current = args;
       let written = args.open;
@@ -181,3 +181,4 @@ export const SidebarState = Html.component({
     };
   },
 });
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

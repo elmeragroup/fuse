@@ -25,6 +25,9 @@
  * - Storage: the `TourStore` reference, `localTourStorage()` unless the app provides one with
  *   `Component.provide`. React Fuse takes it as the Provider's `storage` prop; a storage holds
  *   functions, which props cannot carry.
+ *   Each storage keeps one line of writes outside every `Tour`, as React Fuse's Provider keeps its
+ *   write chain, so a run the app ends by leaving the tour's page still saves. A write goes out once
+ *   the storage has answered the one before it, and a failed write drops those queued behind it.
  * - Parts: `tour-popup`, `tour-header`, `tour-progress`, `tour-close`, `tour-title`,
  *   `tour-description`, `tour-footer`, `tour-skip`, `tour-prev`, `tour-next`, `tour-backdrop`,
  *   `tour-cutout`, `tour-ring`, `tour-target` and `tour-beacon`, as React Fuse writes them. The
@@ -63,7 +66,9 @@
  * - A step's element is the one whose `data-tour-step` names the step. `TourTarget` writes it, and an
  *   element with no `id` takes `fuse-tour-target-<tourId>.<stepId>`, because the kit's
  *   `Positioning` anchors to an element by `id`. React Fuse finds a `Tour.Target` through its ref and
- *   writes neither.
+ *   writes neither. The tour looks in its own tree, the document or shadow root its trigger, its
+ *   readers' parts or its open popup are drawn in, as `Positioning` looks in the popup's; with none
+ *   of them drawn it looks in the document.
  * - `spotlight` and `ring` are props of `TourPopup`, drawn by its `content`. React Fuse's
  *   `Tour.Spotlight` and `Tour.Ring` are parts that register with the popup; here the popup's
  *   dismissal reads whether a spotlight shows, and a kit part cannot tell its owner it is drawn.
@@ -75,9 +80,6 @@
  *   since an event is a message.
  * - A refused `Start` emits nothing. React Fuse's `start` returns the refusal; a request is a
  *   message and has no answer. `tourStateOf` tells the consumer whether a tour can start.
- * - A storage write queued behind one that failed still reaches the failed storage, and its own
- *   failure is dropped. React Fuse moves the queued writes to memory; a Command's storage is the
- *   one it read when it ran, and the queue holds no shared state.
  * - When a `TourTarget`, a `TourBeacon` and a plain element name the same step, the first in
  *   document order is the step's element. React Fuse prefers the newest registered part. Two
  *   elements with the same entry and no `id` also take the same `id`.
@@ -120,6 +122,7 @@ import { Tour, TourRequest, requestTour, tourTargetId } from "./internal/tour-ow
 import { TourPopupReader } from "./internal/tour-popup";
 import type { TourPopupProps } from "./internal/tour-popup";
 import { TourDefinitionSchema } from "./internal/tour-schema";
+import { MarkTourTree } from "./internal/tour-tree";
 import { LocaleProvider, SupportedLocaleSchema } from "./locale-provider";
 
 export { Tour, TourEvents, TourProps, TourRequest, TourStore, requestTour } from "./internal/tour-owner";
@@ -446,18 +449,21 @@ export const TourTarget = Html.component({
     return {
       active,
       root: p.part((b) =>
-        b.attrs({ "data-slot": "tour-target", "data-active": active ? "" : undefined }).forward((node) => {
-          // An element can serve several tours: the attribute keeps each entry it already names.
-          const held = node.elementAttrs[TOUR_STEP_ATTRIBUTE];
-          const entries =
-            held === undefined
-              ? []
-              : String(held)
-                  .split(/\s+/)
-                  .filter((entry) => entry !== "");
-          const marked = node.attr(TOUR_STEP_ATTRIBUTE, [...new Set([...entries, key])].join(" "));
-          return node.elementAttrs.id === undefined ? marked.attr("id", tourTargetId(key)) : marked;
-        })
+        b
+          .attrs({ "data-slot": "tour-target", "data-active": active ? "" : undefined })
+          .onMount(MarkTourTree({ tree: p.reads.tour.tree }))
+          .forward((node) => {
+            // An element can serve several tours: the attribute keeps each entry it already names.
+            const held = node.elementAttrs[TOUR_STEP_ATTRIBUTE];
+            const entries =
+              held === undefined
+                ? []
+                : String(held)
+                    .split(/\s+/)
+                    .filter((entry) => entry !== "");
+            const marked = node.attr(TOUR_STEP_ATTRIBUTE, [...new Set([...entries, key])].join(" "));
+            return node.elementAttrs.id === undefined ? marked.attr("id", tourTargetId(key)) : marked;
+          })
       ),
     };
   },
@@ -521,6 +527,7 @@ const TourBeaconReader = Html.component({
           // A consumer's own `id` stays, and the popup anchors to it.
           .forward((node) => (node.elementAttrs.id === undefined ? node.attr("id", tourTargetId(key)) : node))
           .on("click", TourBeaconMessage.Pressed())
+          .onMount(MarkTourTree({ tree: p.reads.tour.tree }))
       ),
     };
   },

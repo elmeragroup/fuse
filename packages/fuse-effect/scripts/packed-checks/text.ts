@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Text entry: a span with its slot and the recipe's capped bold weight.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkText(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkText({ label, root }: CheckContext): Promise<void> {
   const text = root.getByText("Pakket tekst", { exact: true });
   assert.equal(await text.getAttribute("data-slot"), "text", `${label}: text slot`);
   assert.equal(await text.evaluate((element) => element.tagName), "SPAN", `${label}: text element`);

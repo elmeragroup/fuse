@@ -58,3 +58,21 @@ ComboboxField(h, {
   // @ts-expect-error -- the input is an `<input>`.
   input: h.div,
 });
+// One value, never an array, and the modes stay closed for props typed elsewhere.
+SizeField(h, {
+  // @ts-expect-error -- the field holds one value.
+  props: { open: false, value: ["s"], inputValue: "", items: sizes },
+  onEmit: events,
+});
+declare const kitProps: {
+  open: false;
+  value: null;
+  inputValue: "";
+  items: typeof sizes;
+  inputInPopup: boolean;
+};
+SizeField(h, {
+  // @ts-expect-error -- props built for the kit may carry `inputInPopup`.
+  props: kitProps,
+  onEmit: events,
+});

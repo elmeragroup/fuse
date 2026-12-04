@@ -18,6 +18,7 @@ import { Dialog } from "../src/dialog";
 import { DropdownMenu } from "../src/dropdown-menu";
 import { ListDetail } from "../src/list-detail";
 import { Sheet } from "../src/sheet";
+import { SkeletonReveal } from "../src/skeleton";
 import { mountEffect } from "./mount";
 
 /** 56rem at the 16px root font size the suite pins: the default `4xl` split. */
@@ -45,7 +46,10 @@ const HarnessMessage = UiSchema.TaggedEnum({
   RequestedConfirm: { open: Schema.Boolean },
   RequestedNote: { open: Schema.Boolean },
   RequestedHistory: { open: Schema.Boolean },
+  RequestedEarlier: { open: Schema.Boolean },
   Confirmed: {},
+  /** Opens the item and its cancel confirmation in one change, as a deep link does. */
+  OpenedCancel: {},
 });
 
 const HarnessProps = Schema.Struct({
@@ -55,6 +59,8 @@ const HarnessProps = Schema.Struct({
   titled: Schema.Boolean,
   /** Styles the frame's wrapper, such as a transform. */
   around: Schema.NullOr(Schema.String),
+  /** A `data-slot` the consumer gives the root in place of `list-detail`, or `null`. */
+  rootSlot: Schema.NullOr(Schema.String),
 });
 
 type HarnessOptions = typeof HarnessProps.Type;
@@ -65,6 +71,7 @@ const DEFAULTS: HarnessOptions = {
   split: null,
   titled: true,
   around: null,
+  rootSlot: null,
 };
 
 /**
@@ -83,6 +90,7 @@ const Harness = Html.component({
     confirm: Schema.Boolean,
     note: Schema.Boolean,
     history: Schema.Boolean,
+    earlier: Schema.Boolean,
   }),
   message: HarnessMessage,
 }).make({
@@ -94,6 +102,7 @@ const Harness = Html.component({
     confirm: false,
     note: false,
     history: false,
+    earlier: false,
   }),
   update: {
     OpenedItem: ($) => $.evolve({ open: () => true }),
@@ -107,7 +116,9 @@ const Harness = Html.component({
     RequestedConfirm: ($, { open }) => $.evolve({ confirm: () => open }),
     RequestedNote: ($, { open }) => $.evolve({ note: () => open }),
     RequestedHistory: ($, { open }) => $.evolve({ history: () => open }),
+    RequestedEarlier: ($, { open }) => $.evolve({ earlier: () => open }),
     Confirmed: ($) => $.evolve({ confirm: () => false }),
+    OpenedCancel: ($) => $.evolve({ open: () => true, confirm: () => true }),
   },
   view: (h, model) => {
     const props = h.props;
@@ -115,6 +126,22 @@ const Harness = Html.component({
       message === undefined
         ? h.button.attr("type", "button").children(label)
         : h.button.attr("type", "button").on("click", message).children(label);
+    // A dialog nested in each overlay of the detail, the same model state in each.
+    const earlierNotes = () =>
+      Dialog(h, {
+        key: "earlier",
+        props: { open: model.earlier },
+        onEmit: {
+          RequestedOpen: () => HarnessMessage.RequestedEarlier({ open: true }),
+          RequestedClose: () => HarnessMessage.RequestedEarlier({ open: false }),
+          Settled: () => undefined,
+        },
+        view: (earlier) =>
+          h.div.children(
+            earlier.trigger(h.button).children("Earlier notes"),
+            earlier.content({}, earlier.title(h.h2).children("Earlier notes on order 4012"))
+          ),
+      });
     const listDetail = ListDetail(h, {
       props: { open: model.open, split: model.view ?? undefined },
       onEmit: {
@@ -122,7 +149,10 @@ const Harness = Html.component({
         RequestedClose: ({ reason }) => HarnessMessage.RequestedClose({ reason }),
       },
       view: (parts) =>
-        parts.root(h.div.class("flex-1")).children(
+        (props.rootSlot === null
+          ? parts.root(h.div.class("flex-1"))
+          : parts.root(h.div.class("flex-1")).attr("data-slot", props.rootSlot)
+        ).children(
           parts
             .list(h.div)
             .children(
@@ -130,6 +160,7 @@ const Harness = Html.component({
               button("Refresh", undefined),
               button("Search", HarnessMessage.SetView({ split: "never" })),
               button("Search order", HarnessMessage.SearchedOrder()),
+              button("Cancel 4012", HarnessMessage.OpenedCancel()),
               h.p.attr("data-testid", "open-state").children(model.open ? "open" : "closed")
             ),
           parts.detail({ "aria-label": "Order details" }, (detail) => [
@@ -171,7 +202,8 @@ const Harness = Html.component({
                       cancelLabel: "Keep order",
                       onAction: HarnessMessage.Confirmed(),
                     },
-                    "Henrik Aasen gets no contract."
+                    "Henrik Aasen gets no contract.",
+                    earlierNotes()
                   )
                 ),
             }),
@@ -186,7 +218,7 @@ const Harness = Html.component({
               view: (note) =>
                 h.div.children(
                   note.trigger(h.button).children("Add note"),
-                  note.content({}, note.title(h.h2).children("Note on order 4012"))
+                  note.content({}, note.title(h.h2).children("Note on order 4012"), earlierNotes())
                 ),
             }),
             Sheet(h, {
@@ -201,7 +233,7 @@ const Harness = Html.component({
               view: (history) =>
                 h.div.children(
                   history.trigger(h.button).children("Order history"),
-                  history.panel({}, history.title(h.h2).children("History of order 4012"))
+                  history.panel({}, history.title(h.h2).children("History of order 4012"), earlierNotes())
                 ),
             }),
             detail.close(h.button)?.children("Close details"),
@@ -255,6 +287,60 @@ const FixedRoot = Html.component({
           ),
       })
     ),
+});
+
+const GhostMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean }, Closed: {} });
+
+/**
+ * A ListDetail whose detail holds a loading SkeletonReveal around a dialog the model holds open,
+ * so the dialog is drawn only in the skeleton's ghost, and with `outside` also beside the reveal.
+ * It counts the dialog's close requests.
+ */
+const GhostDialog = Html.component({
+  name: "ListDetailGhostDialog",
+  props: Schema.Struct({ outside: Schema.Boolean }),
+  model: Schema.Struct({ open: Schema.Boolean, closes: Schema.Finite }),
+  message: GhostMessage,
+}).make({
+  init: () => ({ open: false, closes: 0 }),
+  update: {
+    Requested: ($, { open }) => $.evolve({ open: () => open }),
+    Closed: ($) => $.evolve({ closes: (closes) => closes + 1 }),
+  },
+  view: (h, model) => {
+    const note = (key: string) =>
+      Dialog(h, {
+        key,
+        props: { open: true },
+        onEmit: {
+          RequestedOpen: () => undefined,
+          RequestedClose: () => GhostMessage.Closed(),
+          Settled: () => undefined,
+        },
+        view: (parts) => h.div.children(parts.content({}, parts.title(h.h2).children("Note"))),
+      });
+    return h.div
+      .attr("style", `width: ${String(SPLIT_PX)}px; height: 400px; display: flex`)
+      .attr("data-testid", "frame")
+      .children(
+        ListDetail(h, {
+          props: { open: model.open },
+          onEmit: {
+            RequestedOpen: () => GhostMessage.Requested({ open: true }),
+            RequestedClose: () => GhostMessage.Requested({ open: false }),
+          },
+          view: (parts) =>
+            parts.root(h.div.class("flex-1")).children(
+              parts.list(h.div).children(h.p.attr("data-testid", "closes").children(String(model.closes))),
+              parts.detail({}, (detail) => [
+                detail.title(h.h2).children("Henrik Aasen"),
+                SkeletonReveal(h, { props: { loading: true }, label: "Henter", content: note("ghost") }),
+                h.props.outside ? note("outside") : null,
+              ])
+            ),
+        })
+      );
+  },
 });
 
 /**
@@ -409,6 +495,18 @@ describe("ListDetail", () => {
       expect(openState()).toBe("closed");
     });
 
+    it("carries a focused pane into the dialog when the root narrows, under a slot the consumer renamed", async () => {
+      mount({ rootSlot: "orders" });
+      await expect.poll(() => frameIn().querySelector("[data-slot=orders]")).not.toBeNull();
+      await userEvent.click(named("textbox", "Comment"));
+
+      resize(SPLIT_PX - 1);
+
+      const sheet = page.getByRole("dialog", { name: "Henrik Aasen" });
+      await expect.element(sheet).toBeVisible();
+      expect(openState()).toBe("open");
+    });
+
     it("carries a focused pane into the dialog when the root narrows", async () => {
       mount();
       await userEvent.click(named("textbox", "Comment"));
@@ -541,6 +639,72 @@ describe("ListDetail", () => {
       await frames();
       expect(page.getByRole("alertdialog").elements()).toHaveLength(0);
       await userEvent.click(named("button", "Cancel order"));
+      await expect.element(confirm).toBeVisible();
+    });
+
+    // The outer overlay's own close removes its body, and the dialog nested in it with that body,
+    // so the nested one has asked to close by then, or the model reopens it with the outer.
+    it.each([
+      ["an alert dialog", "Cancel order", "alertdialog", "Cancel order 4012?"],
+      ["a dialog", "Add note", "dialog", "Note on order 4012"],
+      ["a sheet", "Order history", "dialog", "History of order 4012"],
+    ] as const)(
+      "closes a dialog nested in %s open in the pane when the root narrows",
+      async (_case, trigger, role, name) => {
+        mount();
+        await userEvent.click(named("button", trigger));
+        const outer = page.getByRole(role, { name });
+        await expect.element(outer).toBeVisible();
+        await userEvent.click(named("button", "Earlier notes"));
+        const earlier = page.getByRole("dialog", { name: "Earlier notes on order 4012" });
+        await expect.element(earlier).toBeVisible();
+
+        resize(SPLIT_PX - 1);
+
+        await expect.element(page.getByRole("dialog", { name: "Henrik Aasen" })).toBeVisible();
+        await frames();
+        await frames();
+        expect(outer.elements()).toHaveLength(0);
+        expect(earlier.elements()).toHaveLength(0);
+        await userEvent.click(named("button", trigger));
+        await expect.element(outer).toBeVisible();
+        await frames();
+        expect(earlier.elements()).toHaveLength(0);
+      }
+    );
+
+    it.each([
+      ["drawn only in a loading reveal's skeleton", false, "0"],
+      ["drawn both in a loading reveal's skeleton and outside it", true, "1"],
+    ] as const)(
+      "asks once for each copy of a dialog %s that may open when the root narrows",
+      async (_case, outside, closes) => {
+        mountEffect((container, key) => BrowserHost.mount(GhostDialog, { outside }, container, { key }));
+        await expect.element(complementary()).toBeVisible();
+        await frames();
+
+        resize(SPLIT_PX - 1);
+
+        await expect.poll(() => complementary().elements()).toHaveLength(0);
+        await frames();
+        await frames();
+        expect(page.getByTestId("closes").element().textContent).toBe(closes);
+      }
+    );
+
+    it("keeps a dialog opened after a narrowing that opened no Sheet", async () => {
+      mount();
+      await userEvent.click(named("button", "Refresh"));
+      resize(SPLIT_PX - 1);
+      await expect.poll(() => complementary().elements()).toHaveLength(0);
+      await frames();
+
+      await userEvent.click(named("button", "Cancel 4012"));
+
+      const confirm = page.getByRole("alertdialog", { name: "Cancel order 4012?" });
+      await expect.element(confirm).toBeVisible();
+      await frames();
+      await frames();
       await expect.element(confirm).toBeVisible();
     });
 

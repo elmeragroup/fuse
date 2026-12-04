@@ -1,6 +1,6 @@
 /**
  * Fuse's PhoneNumberField for Effect UI: a labeled phone number with a country picker, on Fuse's
- * FieldFrame, the shared input-group and combobox recipes, and fuse-core's phone editor.
+ * FieldFrame, Fuse's InputGroup, the combobox recipe, and fuse-core's phone editor.
  *
  * **Compatibility with React Fuse**
  *
@@ -33,18 +33,22 @@
  *   A pick focuses the number input. With one country, the field shows its flag and dial code as
  *   plain context, with the country's name for assistive technology, and draws no picker.
  * - Frame: Fuse's FieldFrame with a `label` heading. `label` names the number input, and
- *   `description` and the shown error describe it. The field box is `input-group`, with
- *   `role="group"` named as the input is, so the picker's name sits in the field's context.
+ *   `description` and the shown error describe it. The field box is Fuse's `InputGroup.Root`, with
+ *   `role="group"` named as the input is, so the picker's name sits in the field's context. The
+ *   picker sits in an `InputGroup.Addon`, and the number input is the group's `InputGroup.Control`,
+ *   so a press on the addon outside the trigger focuses the number input.
  * - Forms: a hidden input submits the number in `outputFormat` under `name`, and the number input
  *   submits its display under `${name}-display-value`. Without `name`, neither submits. A
  *   disabled field submits nothing. `required` puts the browser's constraint check on the number
  *   input.
  * - Number input: the consumer's `input` builder, `h.input` when left out, so `aria-label`,
  *   `placeholder`, `autocomplete`, `enterkeyhint` and handlers such as `blur` go on it. It takes
- *   `inputmode="tel"` unless the builder sets one. `disabled` disables it and the trigger.
- *   `readOnly` keeps both focusable and blocks edits, pastes and picks.
+ *   `inputmode="tel"` unless the builder sets one. `disabled`, or a disabled `FieldSet` around the
+ *   field, disables it and the trigger, and an open picker takes no pick. `readOnly` keeps both
+ *   focusable and blocks edits, pastes and picks.
  * - Locale: `props.locale`, else the nearest `LocaleProvider`'s, else `en-US`, for the strings and
- *   the country names. Explicit labels win over the locale's.
+ *   the country names. Explicit labels win over the locale's. Setting or dropping `props.locale`
+ *   keeps the field and its input in place.
  * - Siblings: give two phone fields in one view their own `key`, as two kit components need.
  *
  * **Decided differences from React Fuse**
@@ -74,12 +78,6 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { comboboxVariants } from "@elmeragroup/fuse-core/components/combobox/combobox-variants";
-import { inputGroupInputControlClass } from "@elmeragroup/fuse-core/components/input-group/input-group-class";
-import {
-  inputGroupAddonVariants,
-  inputGroupRootVariants,
-} from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
-import { inputClass } from "@elmeragroup/fuse-core/components/input/input-class";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { phoneNumberFieldStrings } from "@elmeragroup/fuse-core/components/phone-number-field/intl/index";
 import {
@@ -96,14 +94,15 @@ import {
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Check, MagnifyingGlass } from "./icons";
+import { InputGroup } from "./input-group";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
-import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PhoneNumberFieldCore } from "./internal/phone-number-field-core";
 import type { PhoneNumberFieldCoreProps } from "./internal/phone-number-field-core";
 import { Positioner } from "./internal/positioner";
-import { styled } from "./internal/styled";
+import { attributed, styled } from "./internal/styled";
 import type { VoidTagBuilder } from "./internal/styled";
 
 export {
@@ -111,6 +110,10 @@ export {
   PhoneNumberFieldEvents,
   PhoneNumberFormatSchema,
 } from "./internal/phone-number-field-core";
+
+const LocaleReader = makeLocaleReader("PhoneNumberField");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("PhoneNumberField");
 
 const comboboxSlots = comboboxVariants();
 
@@ -221,224 +224,197 @@ export const PhoneNumberField = <Msg>(h: Html.H<Msg>, options: PhoneNumberFieldO
     pending,
     success,
   };
-  const draw = (locale: string, frameKey: string | undefined) => {
-    const strings = new LocalizedStringFormatter(locale, phoneNumberFieldStrings);
-    const selectCountry = options.selectCountryLabel ?? strings.format("selectCountry");
-    const searchCountries = options.searchCountriesLabel ?? strings.format("searchCountries");
-    const noCountries = options.noCountriesFoundText ?? strings.format("noCountries");
-    // The group takes the name the number input takes.
-    const inputLabel = input.elementAttrs["aria-label"];
-    const inputLabelledBy = input.elementAttrs["aria-labelledby"];
-    const groupName: Readonly<Record<string, string | undefined>> =
-      inputLabelledBy !== undefined
-        ? { "aria-labelledby": String(inputLabelledBy) }
-        : { "aria-label": inputLabel !== undefined ? String(inputLabel) : label };
-    return PhoneNumberFieldCore<Msg>(h, {
-      key: frameKey,
-      props: { ...props, locale },
-      onEmit,
-      view: (phone) =>
-        FieldFrame<Msg, never, "label">(h, {
-          heading: "label",
-          options: frameOptions,
-          locale,
-          className,
-          state: {
-            id,
-            invalid: invalid ? true : undefined,
-            disabled: props.disabled,
-            filled: props.value !== "",
-            required: props.required,
-          },
-          view: (frame) => {
-            // A disabled `FieldSet` around the field disables it too, as the frame reports.
-            const off = frame.disabled === true;
-            const editable = phone.editable && !off;
-            const face = h.div
-              .class(phoneCountryFaceClass)
-              .children(
-                flagImage(h, phone.flagUrl(phone.country.code)),
-                h.span.class(phoneDialCodeClass).children(phone.country.dialCode)
-              );
-            const addonElement = (extra: string) =>
-              phone.addon(
-                styled(h.div, cn(inputGroupAddonVariants({ align: "inline-start" }), extra), {
-                  "data-slot": "input-group-addon",
-                  "data-align": "inline-start",
-                })
-              );
-            const countryName = phone.countryName(phone.country.code);
-            const single = phone.countries.length === 1;
-            const trigger = single
-              ? addonElement("text-foreground").children(
-                  h.div
-                    .class(phoneSingleCountryClass)
-                    .children(face, h.span.class("sr-only").children(countryName))
-                )
-              : addonElement("text-foreground").children(
-                  h.span.attrs({ id: phone.nameId, class: "sr-only" }).children(
-                    strings.format("selectedCountry", {
-                      country: countryName,
-                      dialCode: phone.country.dialCode,
-                    })
-                  ),
-                  h.span.attrs({ id: phone.descriptionId, class: "sr-only" }).children(selectCountry),
-                  phone.picker
-                    .trigger(
-                      h.button.attrs({
-                        "data-slot": "phone-number-field-country-trigger",
-                        "aria-labelledby": phone.nameId,
-                        "aria-describedby": phone.descriptionId,
-                        tabindex: "0",
-                        class: phoneCountryTriggerClass(editable),
-                      })
-                    )
-                    // The trigger keeps the button role React Fuse gives it, over the kit's
-                    // combobox, and no `aria-readonly`, which that role does not support.
-                    .attrs({ role: "button", "aria-readonly": undefined })
-                    .disabled(off)
-                    .children(face)
+  // The reader stays outside whether or not `props.locale` is set, so adding or dropping the
+  // override keeps the field and its input.
+  return LocaleReader(h, {
+    key,
+    view: (reader) => {
+      const locale = props.locale ?? reader.locale ?? DEFAULT_LOCALE;
+      const strings = new LocalizedStringFormatter(locale, phoneNumberFieldStrings);
+      const selectCountry = options.selectCountryLabel ?? strings.format("selectCountry");
+      const searchCountries = options.searchCountriesLabel ?? strings.format("searchCountries");
+      const noCountries = options.noCountriesFoundText ?? strings.format("noCountries");
+      // The group takes the name the number input takes.
+      const inputLabel = input.elementAttrs["aria-label"];
+      const inputLabelledBy = input.elementAttrs["aria-labelledby"];
+      const groupName: Readonly<Record<string, string | undefined>> =
+        inputLabelledBy !== undefined
+          ? { "aria-labelledby": String(inputLabelledBy) }
+          : { "aria-label": inputLabel !== undefined ? String(inputLabel) : label };
+      return FieldFrame<Msg, never, "label">(h, {
+        heading: "label",
+        options: frameOptions,
+        locale,
+        className,
+        state: {
+          id,
+          invalid: invalid ? true : undefined,
+          disabled: props.disabled,
+          filled: props.value !== "",
+          required: props.required,
+        },
+        view: (frame) =>
+          // The frame's `disabled` covers a disabled `FieldSet` around the field, so the editor and
+          // the picker read it.
+          PhoneNumberFieldCore<Msg>(h, {
+            props: { ...props, locale, disabled: frame.disabled },
+            onEmit,
+            view: (phone) => {
+              const off = phone.disabled;
+              const face = h.div
+                .class(phoneCountryFaceClass)
+                .children(
+                  flagImage(h, phone.flagUrl(phone.country.code)),
+                  h.span.class(phoneDialCodeClass).children(phone.country.dialCode)
                 );
-            const numberInput = phone
-              .numberInput(
-                styled(
-                  frame.control(input),
-                  cn(inputClass, inputGroupInputControlClass, phoneNumberInputClass),
-                  {
-                    "data-slot": "input-group-control",
-                    "data-input-group-control": "",
-                    "data-focus-ring-control": "",
-                    "data-skeleton-part": "input",
-                  }
-                ).forward((node) =>
-                  node.elementAttrs.inputmode === undefined ? node.attr("inputmode", "tel") : node
+              const countryName = phone.countryName(phone.country.code);
+              const single = phone.countries.length === 1;
+              const addon = InputGroup.Addon(h.div.class("text-foreground"), { align: "inline-start" });
+              const trigger = single
+                ? addon.children(
+                    h.div
+                      .class(phoneSingleCountryClass)
+                      .children(face, h.span.class("sr-only").children(countryName))
+                  )
+                : addon.children(
+                    h.span.attrs({ id: phone.nameId, class: "sr-only" }).children(
+                      strings.format("selectedCountry", {
+                        country: countryName,
+                        dialCode: phone.country.dialCode,
+                      })
+                    ),
+                    h.span.attrs({ id: phone.descriptionId, class: "sr-only" }).children(selectCountry),
+                    phone.picker
+                      .trigger(
+                        h.button.attrs({
+                          "data-slot": "phone-number-field-country-trigger",
+                          "aria-labelledby": phone.nameId,
+                          "aria-describedby": phone.descriptionId,
+                          tabindex: "0",
+                          class: phoneCountryTriggerClass(phone.editable),
+                        })
+                      )
+                      // The trigger keeps the button role React Fuse gives it, over the kit's
+                      // combobox, and no `aria-readonly`, which that role does not support.
+                      .attrs({ role: "button", "aria-readonly": undefined })
+                      .disabled(off)
+                      .children(face)
+                  );
+              const numberInput = phone
+                .numberInput(
+                  // The phone's classes join after the control's and before the consumer's, as React
+                  // Fuse's `className` on its InputGroupInput does.
+                  InputGroup.Control(attributed(frame.control(input), { "data-skeleton-part": "input" }))
+                    .forward((node) => node.attr("class", cn(phoneNumberInputClass, node.elementAttrs.class)))
+                    .forward((node) =>
+                      node.elementAttrs.inputmode === undefined ? node.attr("inputmode", "tel") : node
+                    )
                 )
-              )
-              .disabled(off);
-            const group = phone
-              .fieldGroup(
-                styled(h.div, inputGroupRootVariants({ size }), {
-                  "data-slot": "input-group",
-                  role: "group",
-                  "data-size": size,
-                  "data-skeleton-part": "input-group",
-                })
-              )
-              .attrs({ ...groupName, "aria-invalid": invalid ? "true" : undefined })
-              .children(trigger, numberInput, endContent);
-            const search = styled(h.div, inputGroupRootVariants({ size: "default" }), {
-              "data-slot": "input-group",
-              role: "group",
-              "data-size": "default",
-              "data-skeleton-part": "input-group",
-            }).children(
-              styled(h.div, inputGroupAddonVariants({ align: "inline-start" }), {
-                "data-slot": "input-group-addon",
-                "data-align": "inline-start",
-              }).children(MagnifyingGlass(h, { element: h.svg.class("size-4 text-muted-foreground") })),
-              phone.picker
-                .input(
-                  styled(h.input, cn(inputClass, inputGroupInputControlClass), {
-                    "data-slot": "input-group-control",
-                    "data-input-group-control": "",
-                    "data-focus-ring-control": "",
-                    "aria-label": searchCountries,
-                    autocomplete: "one-time-code",
-                  })
-                )
-                // The search box filters a list that already shows, so it keeps React Fuse's
-                // `aria-autocomplete` and `aria-haspopup`, written over the kit's.
-                .attrs({ "aria-autocomplete": "none", "aria-haspopup": "false" })
-            );
-            // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as
-            // Dialog.
-            const popup = single
-              ? null
-              : OverlayExclusionReader(h, {
-                  view: ({ excluded }) =>
-                    excluded
-                      ? excludedPositioner(h.div)
-                      : Positioner(h, {
-                          view: (adapter) =>
-                            phone.picker
-                              .positioner(
-                                styled(
-                                  adapter.root(h.div, {
-                                    popoverBox: true,
-                                    coordinates: "device-pixel",
-                                    labelGuard: true,
-                                    style: "width:max-content",
-                                  }),
-                                  overlayPositionerClass
+                .disabled(off);
+              const group = phone
+                .fieldGroup(InputGroup.Root(h.div, { size }))
+                .attrs({ ...groupName, "aria-invalid": invalid ? "true" : undefined })
+                .children(trigger, numberInput, endContent);
+              const search = InputGroup.Root(h.div).children(
+                InputGroup.Addon(h.div).children(
+                  MagnifyingGlass(h, { element: h.svg.class("size-4 text-muted-foreground") })
+                ),
+                phone.picker
+                  .input(
+                    InputGroup.Control(
+                      h.input.attrs({ "aria-label": searchCountries, autocomplete: "one-time-code" })
+                    )
+                  )
+                  // The search box filters a list that already shows, so it keeps React Fuse's
+                  // `aria-autocomplete` and `aria-haspopup`, written over the kit's.
+                  .attrs({ "aria-autocomplete": "none", "aria-haspopup": "false" })
+              );
+              // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as
+              // Dialog.
+              const popup = single
+                ? null
+                : OverlayExclusionReader(h, {
+                    view: ({ excluded }) =>
+                      excluded
+                        ? excludedLayer(h.div)
+                        : Positioner(h, {
+                            view: (adapter) =>
+                              phone.picker
+                                .positioner(
+                                  styled(
+                                    adapter.root(h.div, {
+                                      popoverBox: true,
+                                      coordinates: "device-pixel",
+                                      labelGuard: true,
+                                      style: "width:max-content",
+                                    }),
+                                    overlayPositionerClass
+                                  )
                                 )
-                              )
-                              // The popup's rows are drawn while it shows, so a closed field holds no
-                              // row and no flag, as React Fuse's closed popup is not drawn.
-                              .children(
-                                !phone.picker.mounted
-                                  ? null
-                                  : phone.picker
-                                      .popup(
-                                        styled(h.div, comboboxSlots.content(), {
-                                          "data-slot": "combobox-content",
-                                          "data-external-anchor": "true",
-                                          "aria-label": selectCountry,
-                                        })
-                                      )
-                                      .children(
-                                        search,
-                                        phone.picker
-                                          .empty(
-                                            styled(h.div, comboboxSlots.empty(), {
-                                              "data-slot": "combobox-empty",
-                                            })
-                                          )
-                                          .children(noCountries),
-                                        phone.picker
-                                          .list(
-                                            styled(h.div, comboboxSlots.list(), {
-                                              "data-slot": "combobox-list",
-                                            })
-                                          )
-                                          .children(
-                                            ...phone.picker.items.map(({ value, label: name }) =>
-                                              phone.picker
-                                                .item({
-                                                  element: styled(h.div, comboboxSlots.item(), {
-                                                    "data-slot": "combobox-item",
-                                                  }),
-                                                  value,
-                                                })
-                                                .children(
-                                                  flagImage(h, phone.flagUrl(value)),
-                                                  h.span
-                                                    .class(phoneRowDialCodeClass)
-                                                    .children(phone.dialCode(value)),
-                                                  h.span.class(phoneRowNameClass).children(name),
-                                                  phone.picker
-                                                    .itemIndicator({
-                                                      element: h.span.class(comboboxSlots.itemIndicator()),
-                                                      value,
-                                                    })
-                                                    ?.children(
-                                                      Check(h, {
-                                                        element: h.svg.class("pointer-events-none"),
-                                                      })
-                                                    )
-                                                )
+                                // The popup's rows are drawn while it shows, so a closed field holds no
+                                // row and no flag, as React Fuse's closed popup is not drawn.
+                                .children(
+                                  !phone.picker.mounted
+                                    ? null
+                                    : phone.picker
+                                        .popup(
+                                          styled(h.div, comboboxSlots.content(), {
+                                            "data-slot": "combobox-content",
+                                            "data-external-anchor": "true",
+                                            "aria-label": selectCountry,
+                                          })
+                                        )
+                                        .children(
+                                          search,
+                                          phone.picker
+                                            .empty(
+                                              styled(h.div, comboboxSlots.empty(), {
+                                                "data-slot": "combobox-empty",
+                                              })
                                             )
-                                          )
-                                      )
-                              ),
-                        }),
-                });
-            return frame.draw([group, popup, phone.submitted(h.input).disabled(off)]);
-          },
-        }),
-    });
-  };
-  const locale = props.locale;
-  return locale === undefined
-    ? LocaleReader(h, { key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE, undefined) })
-    : draw(locale, key);
+                                            .children(noCountries),
+                                          phone.picker
+                                            .list(
+                                              styled(h.div, comboboxSlots.list(), {
+                                                "data-slot": "combobox-list",
+                                              })
+                                            )
+                                            .children(
+                                              ...phone.picker.items.map(({ value, label: name }) =>
+                                                phone.picker
+                                                  .item({
+                                                    element: styled(h.div, comboboxSlots.item(), {
+                                                      "data-slot": "combobox-item",
+                                                    }),
+                                                    value,
+                                                  })
+                                                  .children(
+                                                    flagImage(h, phone.flagUrl(value)),
+                                                    h.span
+                                                      .class(phoneRowDialCodeClass)
+                                                      .children(phone.dialCode(value)),
+                                                    h.span.class(phoneRowNameClass).children(name),
+                                                    phone.picker
+                                                      .itemIndicator({
+                                                        element: h.span.class(comboboxSlots.itemIndicator()),
+                                                        value,
+                                                      })
+                                                      ?.children(
+                                                        Check(h, {
+                                                          element: h.svg.class("pointer-events-none"),
+                                                        })
+                                                      )
+                                                  )
+                                              )
+                                            )
+                                        )
+                                ),
+                          }),
+                  });
+              return frame.draw([group, popup, phone.submitted(h.input).disabled(off)]);
+            },
+          }),
+      });
+    },
+  });
 };

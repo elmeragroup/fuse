@@ -82,9 +82,11 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { Minus, Plus } from "./icons";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("NumberField");
 
 /**
  * The recipe's `disabled:` look for a stepper, without the variant: the kit keeps a stepper that

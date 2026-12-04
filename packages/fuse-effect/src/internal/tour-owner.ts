@@ -58,6 +58,9 @@ import {
   TourRecordSchema,
   TourSession,
 } from "./tour-schema";
+import { MarkTourTree, nextTourTree, tourTree } from "./tour-tree";
+import { tourWrites } from "./tour-writes";
+import type { TourWrite } from "./tour-writes";
 
 /**
  * Where a `Tour` keeps its records: `localTourStorage()` unless the app provides another, such as
@@ -175,6 +178,8 @@ const TourTarget = Schema.Struct({
 });
 
 const TourModel = Schema.Struct({
+  /** The name the tour's tree is marked under, `tour-tree.ts`'s. */
+  tree: Schema.String,
   memory: Schema.Boolean,
   known: Schema.Record(Schema.String, TourDefinitionSchema),
   attempted: Schema.Array(Schema.String),
@@ -184,10 +189,14 @@ const TourModel = Schema.Struct({
 
 type TourModel = typeof TourModel.Type;
 
-/** What a `Tour` shares with its readers: the session and where the shown step points. */
+/**
+ * What a `Tour` shares with its readers: the session, where the shown step points, and the name its
+ * readers mark the tour's tree under.
+ */
 export const TourShared = Schema.Struct({
   session: TourSession,
   target: Schema.NullOr(TourTarget),
+  tree: Schema.String,
 });
 
 /** The longest delay `setTimeout` keeps, in milliseconds. */
@@ -216,6 +225,7 @@ const ReadStorage = Command.make("FuseTourReadStorage", {}, () =>
       })
     );
     const now = yield* Clock.currentTimeMillis;
+    if (answer._tag === "Success") tourWrites(storage).recover();
     return answer._tag === "Success"
       ? TourMessage.ReadRecords({ records: parseTourRecords(answer.success), now })
       : TourMessage.FailedStorage({ operation: "read", cause: answer.failure.cause, now });
@@ -224,23 +234,43 @@ const ReadStorage = Command.make("FuseTourReadStorage", {}, () =>
 
 const TourRecordChange = Schema.Struct({ tourId: Schema.String, record: TourRecordSchema });
 
-// Writes land one after another in transition order, so a slow save never lands after a later one.
-const WriteRecord = Command.make(
-  "FuseTourWriteRecord",
-  { args: { records: TourRecords, change: TourRecordChange }, mode: "queue" },
-  ({ records, change }) =>
+// A write joins its storage's write line, which outlives this tour, so a run the app ends by leaving
+// the tour's page still saves, in transition order.
+const QueueWrite = Command.make(
+  "FuseTourQueueWrite",
+  { args: { records: TourRecords, change: TourRecordChange } },
+  (write) =>
     Effect.gen(function* () {
       const storage = yield* TourStore;
-      const written = yield* Effect.result(
-        Effect.tryPromise({
-          try: async () => storage.write(records, change),
-          catch: (cause) => new TourError("storage", { cause }),
-        })
-      );
-      if (written._tag === "Success") return Component.noop;
-      const now = yield* Clock.currentTimeMillis;
-      return TourMessage.FailedStorage({ operation: "write", cause: written.failure.cause, now });
+      tourWrites(storage).enqueue(write);
+      return Component.noop;
     })
+);
+
+// What a write on the storage's line threw, while this tour writes to it.
+const writeFailures = Subscription.make(
+  "FuseTourWriteFailures",
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const storage = yield* TourStore;
+      return Stream.callback<unknown>((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            tourWrites(storage).onFailure((cause) => {
+              Queue.offerUnsafe(queue, cause);
+            })
+          ),
+          (remove) => Effect.sync(remove)
+        )
+      );
+    })
+  ).pipe(
+    Stream.mapEffect((cause) =>
+      Effect.map(Clock.currentTimeMillis, (now) =>
+        TourMessage.FailedStorage({ operation: "write", cause, now })
+      )
+    )
+  )
 );
 
 // Another tab's or device's records, for as long as the storage holds. A subscribe that throws is
@@ -288,10 +318,11 @@ const listening = Subscription.make(
 /** The `id` a step's element takes when it has none, so the popup's `Positioning` can find it. */
 export const tourTargetId = (key: string): string => `fuse-tour-target-${key}`;
 
-// Waits for the step's element, as React Fuse's controller does, then scrolls it into view unless
-// most of it shows already. An element with no `id` takes `tourTargetId`, since the kit's
-// `Positioning` anchors to an element by `id`.
+// Waits for the step's element in the tour's own tree, as React Fuse's controller waits, then
+// scrolls it into view unless most of it shows already. An element with no `id` takes
+// `tourTargetId`, since the kit's `Positioning` anchors to an element by `id` in the popup's tree.
 const resolveStep = Effect.fn("FuseTourResolveStep")(function* (
+  tree: string,
   tourId: string,
   stepId: string,
   index: number,
@@ -302,7 +333,11 @@ const resolveStep = Effect.fn("FuseTourResolveStep")(function* (
   const element = center
     ? null
     : yield* Effect.promise((signal) =>
-        waitForTourTarget(() => queryTourStepElement(key), { timeoutMs, signal })
+        waitForTourTarget(() => queryTourStepElement(key, tourTree(tree)), {
+          timeoutMs,
+          signal,
+          tree: tourTree(tree),
+        })
       );
   const now = yield* Clock.currentTimeMillis;
   if (element !== null) {
@@ -349,9 +384,6 @@ type TourUpdate = Component.Update<
   None,
   TourReport
 >;
-
-/** A record change and the records it belongs to, as the storage's `write` takes them. */
-type TourWrite = { readonly records: TourRecords; readonly change: typeof TourRecordChange.Type };
 
 /** What one message did: the session and the Model after it, its events and its writes. */
 type Outcome = {
@@ -443,7 +475,7 @@ const finish = ($: TourUpdate, outcome: Outcome) => {
   const changed = outcome.state === $.props.session ? [] : [TourEvents.Changed({ session: outcome.state })];
   return $.set(outcome.model)
     .emit(...changed, ...outcome.events)
-    .run(...(outcome.model.memory ? [] : outcome.writes.map((write) => WriteRecord.make(write))));
+    .run(...(outcome.model.memory ? [] : outcome.writes.map((write) => QueueWrite.make(write))));
 };
 
 const knowing = (model: TourModel, tours: ReadonlyArray<typeof TourDefinitionSchema.Type>): TourModel =>
@@ -507,7 +539,7 @@ export const Tour = Html.component({
   message: TourMessage,
   events: TourEvents,
   shares: {
-    value: ({ model, props }) => ({ session: props.session, target: model.target }),
+    value: ({ model, props }) => ({ session: props.session, target: model.target, tree: model.tree }),
     schema: TourShared,
     receives: ["Requested"],
     collects: { schema: TourReport, onChange: () => TourMessage.ChangedReaders() },
@@ -515,7 +547,9 @@ export const Tour = Html.component({
   restore: false,
 }).make({
   init: ($) =>
-    $.set({ memory: false, known: {}, attempted: [], wakeAt: null, target: null }).run(ReadStorage.make()),
+    $.set({ tree: nextTourTree(), memory: false, known: {}, attempted: [], wakeAt: null, target: null }).run(
+      ReadStorage.make()
+    ),
   update: {
     Requested: ($, { request }) => $.set(knowing($.model, [request.tour])).run(Stamp.make({ request })),
     Stamped: ($, { request, now }) => {
@@ -546,7 +580,9 @@ export const Tour = Html.component({
       return finish($, autoStart(received, $.collected, now, cooldownOf($)));
     },
     FailedStorage: ($, { operation, cause, now }) => {
-      // A failed storage's later answers are dropped: the session keeps its records in memory.
+      // A failed storage's later answers are dropped: the session keeps its records in memory. The
+      // storage's write line is every Tour's on it, so a failed read leaves it to the others. A
+      // failed write has already stopped it, and the line tells every Tour that writes to it.
       if ($.model.memory) return $.model;
       const outcome = outcomeOf($, { ...$.model, memory: true });
       const degraded: Outcome = {
@@ -590,28 +626,33 @@ export const Tour = Html.component({
     const definition = pending === null ? undefined : model.known[pending.tourId];
     return [
       !model.memory && listening,
+      !model.memory && writeFailures,
       pending !== null &&
         definition !== undefined &&
         Subscription.make(
           "FuseTourResolve",
           [
+            model.tree,
             pending.tourId,
             pending.stepId,
             pending.index,
             definition.targetTimeoutMs,
             definition.content[pending.stepId]?.placement === "center",
           ],
-          ([tourId, stepId, index, timeoutMs, center]) =>
-            Stream.fromEffect(resolveStep(tourId, stepId, index, timeoutMs, center))
+          ([tree, tourId, stepId, index, timeoutMs, center]) =>
+            Stream.fromEffect(resolveStep(tree, tourId, stepId, index, timeoutMs, center))
         ),
       model.wakeAt !== null &&
         Subscription.make("FuseTourCooldown", model.wakeAt, (at) => Stream.fromEffect(waitUntil(at))),
     ];
   },
-  parts: (p) => ({
+  parts: (p, model) => ({
     session: p.props.session,
     trigger: p.part("button", (b, request: TourRequest) =>
-      b.attr("type", "button").on("click", TourMessage.Requested({ request }))
+      b
+        .attr("type", "button")
+        .on("click", TourMessage.Requested({ request }))
+        .onMount(MarkTourTree({ tree: model.tree }))
     ),
   }),
 });

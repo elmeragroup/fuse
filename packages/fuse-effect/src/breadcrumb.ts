@@ -37,9 +37,11 @@ import { breadcrumbStrings } from "@elmeragroup/fuse-core/components/breadcrumb/
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { CaretRight, DotsThree } from "./icons";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Breadcrumb");
 
 const styles = breadcrumbVariants();
 

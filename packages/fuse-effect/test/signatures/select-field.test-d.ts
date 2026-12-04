@@ -36,6 +36,13 @@ SizeField(h, {
   props: { open: false, value: null, items: sizes, multiple: true },
   onEmit: events,
 });
+// Props built for the kit's Select, held in a variable, still cannot turn on `multiple`.
+const kitProps = { open: false, value: "s" as const, items: sizes, multiple: true };
+SizeField(h, {
+  // @ts-expect-error -- the field takes one value, so `multiple` is not a prop.
+  props: kitProps,
+  onEmit: events,
+});
 // The trigger is the consumer's `h.button`, at React Fuse's sizes.
 SelectField(h, {
   props: { open: false, value: null, items: [] },

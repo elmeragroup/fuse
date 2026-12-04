@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * ancestor, 6px below the field box and lined up with its start, and Enter picks the first option,
  * which fills the input and reaches the model.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCombobox(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCombobox({ page, label, root }: CheckContext): Promise<void> {
   const input = root.getByRole("combobox", { name: "Frukt", exact: true });
   // A resting pointer over the list would move the highlight once the pointer moves; park it.
   await page.mouse.move(1, 1);

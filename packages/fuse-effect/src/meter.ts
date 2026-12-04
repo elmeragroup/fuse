@@ -46,9 +46,11 @@ import { meterVariants } from "@elmeragroup/fuse-core/components/meter/meter-var
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CheckCircle, Warning } from "./icons";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Meter");
 
 export type { MeterMode } from "@elmeragroup/fuse-core/components/meter/meter-constants";
 export { METER_CONSTANTS } from "@elmeragroup/fuse-core/components/meter/meter-constants";

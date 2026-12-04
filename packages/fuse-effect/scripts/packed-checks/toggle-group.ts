@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The ToggleGroup entry, imported by its subpath: one item pressed at a time, the arrow keys moving
  * focus, and the segmented corners from the packed sheet.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkToggleGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkToggleGroup({ page, label, root }: CheckContext): Promise<void> {
   const group = root.getByRole("group", { name: "Text alignment" });
   const start = group.getByRole("button", { name: "Align start", exact: true });
   const end = group.getByRole("button", { name: "Align end", exact: true });

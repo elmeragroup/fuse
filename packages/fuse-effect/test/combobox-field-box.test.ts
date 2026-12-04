@@ -1,27 +1,45 @@
 import { describe, expect, it } from "vitest";
 
+import { comboboxChipsVariants } from "@elmeragroup/fuse-core/components/combobox/combobox-variants";
 import { inputGroupRootVariants } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 
-import { THROUGH_FORM_SPAN } from "../src/internal/combobox-field-box";
+import {
+  ADDON_PADDING_THROUGH_FORM_SPAN,
+  STATES_THROUGH_FORM_SPAN,
+} from "../src/internal/combobox-field-box";
 
-// Unit under test: the field box's literal classes that read its control through the kit's form
-// span. Oracle: InputGroup's recipe in core, whose direct-child classes each must appear with
-// `>span` in front of the control, so a change to the recipe that the list misses fails here.
+// Unit under test: the literal classes that read a combobox input through the kit's form span.
+// Oracles: InputGroup's recipe and the chips box's recipe in core. Each of a recipe's direct-child
+// classes must appear with `>span` in front of the control, so a change to either recipe that the
+// lists miss fails here.
 
-/** The recipe's classes that read the group's control or its input as a direct child. */
-const directChildClasses = (size: "sm" | "default"): ReadonlyArray<string> =>
-  inputGroupRootVariants({ size })
+/** The recipe's classes that read the box's control or its input as a direct child. */
+const directChildClasses = (classes: string): ReadonlyArray<string> =>
+  classes
     .split(" ")
-    .filter((token) => token.includes(">[data-focus-ring-control]") || token.includes("[&>input]"));
-
-describe("the combobox field box through the kit's form span", () => {
-  it.each(["default", "sm"] as const)("mirrors every direct-child class of the %s recipe", (size) => {
-    const expected = directChildClasses(size).map((token) =>
+    .filter((token) => token.includes(">[data-focus-ring-control]") || token.includes("[&>input]"))
+    .map((token) =>
       token
         .replace(">[data-focus-ring-control]", ">span>[data-focus-ring-control]")
         .replace("[&>input]", "[&>span>input]")
-    );
+    )
+    .sort();
+
+const tokens = (...lists: ReadonlyArray<string>) => lists.flatMap((list) => list.split(" ")).sort();
+
+describe("the combobox boxes through the kit's form span", () => {
+  it.each(["default", "sm"] as const)(
+    "mirror every direct-child class of the %s InputGroup recipe",
+    (size) => {
+      const expected = directChildClasses(inputGroupRootVariants({ size }));
+      expect(expected.length).toBeGreaterThan(0);
+      expect(tokens(STATES_THROUGH_FORM_SPAN, ADDON_PADDING_THROUGH_FORM_SPAN)).toEqual(expected);
+    }
+  );
+
+  it.each(["default", "sm"] as const)("mirror every direct-child class of the %s chips recipe", (size) => {
+    const expected = directChildClasses(comboboxChipsVariants({ size }).chips());
     expect(expected.length).toBeGreaterThan(0);
-    expect(THROUGH_FORM_SPAN.split(" ").sort()).toEqual([...expected].sort());
+    expect(tokens(STATES_THROUGH_FORM_SPAN)).toEqual(expected);
   });
 });

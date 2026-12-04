@@ -39,8 +39,8 @@ export type CountryObservation = {
   readonly alreadyShown: boolean;
 };
 
-/** What `onCountryChange` has told the parent. */
-type CountryNotices = {
+/** What `onCountryChange` has told the parent. It is plain data, so a renderer can store it. */
+export type CountryNotices = {
   /** The country the last commit showed. */
   readonly shown: PhoneCountryCode;
   /** The ongoing disagreement as `countryCode` and the current country, or `null`. */
@@ -50,7 +50,7 @@ type CountryNotices = {
 };
 
 /** The notices after one observation, and the country it announces. */
-type CountryStep = {
+export type CountryStep = {
   /** The notices after the observation. */
   readonly notices: CountryNotices;
   /** The country to announce, or `null`. */
@@ -78,6 +78,40 @@ function step(
 }
 
 /**
+ * The notices of a field before its first commit, which has announced nothing.
+ *
+ * @param first - The field's first state.
+ * @returns The notices that hold the country the first state shows.
+ */
+export function startCountryNotices(first: CountryObservation): CountryNotices {
+  return { shown: first.shown.code, disagreement: null, version: first.version };
+}
+
+/**
+ * The notices after a transition proposes, and the country it announces: the proposal's country,
+ * when it starts a disagreement.
+ *
+ * @param notices - What the field has told the parent so far.
+ * @param observation - The field after the transition.
+ * @returns The next notices and the country to announce, or `null`.
+ */
+export function publishCountry(notices: CountryNotices, observation: CountryObservation): CountryStep {
+  return step(notices, observation, "publish");
+}
+
+/**
+ * The notices after a commit, and the country it announces. A code the parent just set, which the
+ * field then shows, never announces.
+ *
+ * @param notices - What the field has told the parent so far.
+ * @param observation - The field the commit shows.
+ * @returns The next notices and the country to announce, or `null`.
+ */
+export function commitCountry(notices: CountryNotices, observation: CountryObservation): CountryStep {
+  return step(notices, observation, "commit");
+}
+
+/**
  * What `onCountryChange` hears from one field, observation by observation. Each call takes the
  * observation in before it returns, so a parent that commits synchronously inside the callback
  * the caller then runs finds it already taken in.
@@ -102,14 +136,13 @@ export type CountryAnnouncer = {
  * @returns An announcer that holds the country the first state shows.
  */
 export function createCountryAnnouncer(first: CountryObservation): CountryAnnouncer {
-  let notices: CountryNotices = { shown: first.shown.code, disagreement: null, version: first.version };
-  const take = (observation: CountryObservation, moment: "publish" | "commit") => {
-    const next = step(notices, observation, moment);
+  let notices = startCountryNotices(first);
+  const take = (next: CountryStep) => {
     notices = next.notices;
     return next.country;
   };
   return {
-    publish: (observation) => take(observation, "publish"),
-    commit: (observation) => take(observation, "commit"),
+    publish: (observation) => take(publishCountry(notices, observation)),
+    commit: (observation) => take(commitCountry(notices, observation)),
   };
 }

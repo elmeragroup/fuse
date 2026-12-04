@@ -19,8 +19,10 @@ export const renderSpanOracle = (theme: ThemeInput = fkasPrivate) =>
       <Span size="lg" variant="primary">
         Large note
       </Span>
-      <div className="w-24">
-        <Span truncate>A note too long for its box</Span>
+      <div style={{ width: 96 }}>
+        <Span truncate style={{ display: "block" }}>
+          A note too long for its box
+        </Span>
       </div>
     </div>,
     theme

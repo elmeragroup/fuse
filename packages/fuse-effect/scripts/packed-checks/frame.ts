@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Frame entry, imported by its subpath, dropping the padding of a panel that holds only a table.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkFrame(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkFrame({ label, root }: CheckContext): Promise<void> {
   const panel = root.getByRole("group", { name: "Packed table panel" });
   assert.equal(await panel.getAttribute("data-sole-table"), "true", `${label}: sole table`);
   // The frame classes drop the padding; a sheet without them leaves it at zero too, so the frame

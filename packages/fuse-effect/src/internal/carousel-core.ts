@@ -45,8 +45,9 @@ const hasContent = (node: { readonly content: ReadonlyArray<unknown> | undefined
   node.content !== undefined && node.content.length > 0;
 
 /**
- * The carousel's behavior. `root` is the region and runs rotation, `viewport` runs core's engine,
- * `slide` numbers each slide in the order the view draws them, and the controls send the presses.
+ * The carousel's behavior. `root` is the region and runs rotation, `viewport` runs core's engine
+ * and writes each slide's state onto the slide's element, `slide` marks a slide, and the controls
+ * send the presses.
  */
 export const CarouselCore = Html.component({
   name: "FuseCarousel",
@@ -69,7 +70,6 @@ export const CarouselCore = Html.component({
     // The user acting on the viewport stops rotation, whether or not the page changes.
     Interacted: ($) => $.evolve({ choice: "stopped" }),
     Settled: ($) => $.evolve({ settled: $.model.settled + 1 }),
-    FocusedSlide: ($, { slide }) => $.evolve({ focused: slide }),
     // A press or a turn waits for the viewport to measure, as React Fuse's Root measures before it
     // resolves one, since an inherited layout change can move the pages without any report.
     PressedEdge: ($, { step }) => {
@@ -117,8 +117,6 @@ export const CarouselCore = Html.component({
     const strings = new LocalizedStringFormatter(locale, carouselStrings);
     const state = stateOf(props, model);
     const live = state.running ? "off" : "polite";
-    // Each call to `slide` is the next drawn slide, in the order the view draws them.
-    let drawn = 0;
     return {
       ...state,
       orientation,
@@ -155,33 +153,19 @@ export const CarouselCore = Html.component({
               settled: model.settled,
               orientation,
               pending: model.pending?.seq ?? 0,
+              locale,
             })
           )
       ),
-      slide: p.part("div", (b) => {
-        const place = drawn;
-        drawn += 1;
-        const slide = model.slides[place];
-        const number = slide?.number ?? null;
-        const outOfView = number !== null && slide?.visible === false && model.focused !== place;
-        return b
-          .attrs({
-            "data-slot": "carousel-slide",
-            role: "group",
-            "aria-roledescription": strings.format("slide"),
-            inert: flag(outOfView),
-          })
-          .forward((node) =>
-            number === null ||
-            node.elementAttrs["aria-label"] !== undefined ||
-            node.elementAttrs["aria-labelledby"] !== undefined
-              ? node
-              : node.attr(
-                  "aria-label",
-                  strings.format("slideLabel", { position: number + 1, count: model.slideCount })
-                )
-          );
-      }),
+      // The viewport's mount writes `inert` and the place name onto each slide's element, so that
+      // state follows the element the renderer moves by the consumer's key, however it is chained.
+      slide: p.part("div", (b) =>
+        b.attrs({
+          "data-slot": "carousel-slide",
+          role: "group",
+          "aria-roledescription": strings.format("slide"),
+        })
+      ),
       indicators: p.part("div", (b) =>
         b.attrs({
           "data-slot": "carousel-indicators",

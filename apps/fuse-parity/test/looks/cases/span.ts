@@ -5,6 +5,9 @@ import { renderSpanOracle } from "../../fixtures/react/span";
 import { columnsCase } from "../looks-case";
 import type { LooksModule } from "../looks-case";
 
+/** The truncated span's text, which `mountSpan` and `renderSpanOracle` both draw as a block in a 96px box. */
+const TRUNCATED = "A note too long for its box";
+
 /**
  * Spans at two sizes and a truncated one. Row C stacks the React column above the Effect one, so a
  * column whose content ends at a fractional height would start the Effect column off the pixel grid
@@ -28,7 +31,16 @@ export const looks: LooksModule = {
       },
       ready: '[data-slot="span"]',
       check: (sheet) => {
-        for (const element of document.querySelectorAll('.truncate[data-slot="span"]')) {
+        // The truncated span, found by its text in each column, so a lost `truncate` class still
+        // finds it. Its box is narrower than its text, so only the recipe's ellipsis cuts it.
+        const truncated = [...document.querySelectorAll<HTMLElement>('[data-slot="span"]')].filter(
+          (element) => element.textContent === TRUNCATED
+        );
+        expect(truncated, `${sheet}: one truncated span per column`).toHaveLength(2);
+        for (const element of truncated) {
+          expect(element.scrollWidth, `${sheet}: the span overflows its box`).toBeGreaterThan(
+            element.clientWidth
+          );
           expect(getComputedStyle(element).textOverflow, `${sheet}: the span recipe's truncate axis`).toBe(
             "ellipsis"
           );

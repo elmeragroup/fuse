@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Breadcrumb entry: the landmark and the ellipsis named in the page's nb-NO provider, the
  * current page a disabled current link, and the recipe's muted trail.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkBreadcrumb(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkBreadcrumb({ label, root }: CheckContext): Promise<void> {
   const nav = root.getByRole("navigation", { name: "Brødsmuler", exact: true });
   assert.equal(await nav.getAttribute("data-slot"), "breadcrumb", `${label}: breadcrumb landmark`);
   assert.equal(await nav.getByText("Mer", { exact: true }).count(), 1, `${label}: breadcrumb ellipsis`);

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,14 +7,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * fills the field, the empty choice shows nb-NO's message for a missing choice and the invalid
  * border, and a pick fills the input, clears the message and the border, and fills the hidden input.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkComboboxField(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkComboboxField({ page, label, root, containing }: CheckContext): Promise<void> {
   const input = root.getByRole("combobox", { name: "Måler", exact: true });
-  const field = root.locator('[data-slot="field"]', {
-    has: page.getByRole("combobox", { name: "Måler", exact: true }),
-  });
+  const field = containing(root.locator('[data-slot="field"]'), "combobox", { name: "Måler", exact: true });
   const alert = field.getByRole("alert");
   assert.equal(await alert.textContent(), "Velg et alternativ.", `${label}: the missing choice's message`);
   assert.equal(await input.getAttribute("aria-invalid"), "true", `${label}: the invalid input`);

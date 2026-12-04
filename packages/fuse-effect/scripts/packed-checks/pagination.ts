@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Pagination entry: the landmark and Next named in the page's nb-NO provider, and a press on
  * Next moving the current page in the model without following the link.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkPagination(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkPagination({ page, label, root }: CheckContext): Promise<void> {
   const nav = root.getByRole("navigation", { name: "Sidenavigasjon", exact: true });
   assert.equal(await nav.getAttribute("data-slot"), "pagination", `${label}: pagination landmark`);
   assert.equal(

@@ -1,6 +1,8 @@
 // The numeric filter's insertion rule, which React Fuse's Input and Fuse's Input for Effect UI both
 // attach to their input's `beforeinput`.
 
+import { isHTMLElementNamed } from "./dom-node";
+
 /** One normalizer for the warning guards and the change handler, so they cannot drift. */
 export function stripNonDigits(value: string): string {
   return value.replace(/\D/g, "");
@@ -21,7 +23,7 @@ export function stripNonDigits(value: string): string {
 export function insertDigitsOnly(event: InputEvent): void {
   const input = event.currentTarget;
   if (
-    !(input instanceof HTMLInputElement) ||
+    !isHTMLElementNamed(input, "input") ||
     !event.cancelable ||
     event.defaultPrevented ||
     !event.inputType.startsWith("insert")

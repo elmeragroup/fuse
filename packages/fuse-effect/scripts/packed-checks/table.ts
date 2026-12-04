@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Table entry, imported by its subpath, making the viewport of a table wider than its box a named tab stop.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkTable(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkTable({ label, root }: CheckContext): Promise<void> {
   const stop = root.getByRole("group", { name: "Packed readings" });
   await stop.waitFor();
   assert.equal(await stop.getAttribute("tabindex"), "0", `${label}: viewport stop`);

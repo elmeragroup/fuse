@@ -20,7 +20,9 @@ import { editBuilt } from "./calendar-grid";
 import { dateBoxAttributes, flag, present } from "./date-entry";
 import type { DateBoxState } from "./date-entry";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./date-entry-class";
+import type { DatePickerCoreParts } from "./date-picker-core";
 import type { FieldFrameParts } from "./field-frame";
+import { excludedLayer } from "./overlay-exclusion";
 import { phosphorIcon } from "./phosphor-icon";
 import type { PickerKeys } from "./picker-keys";
 import type { Positioner, PositionerSettings } from "./positioner";
@@ -47,8 +49,15 @@ export type DatePickerPresetOptions<B> = {
   readonly date: DateTime.DateTime;
 };
 
-/** What the preset parts read from one preset's options: the radio's `value`, and whether it is checked. */
-export type PresetReading = { readonly value: string; readonly checked: boolean };
+/**
+ * What the preset parts read from one preset's options: the radio's `value`, whether it is checked,
+ * and the value a press applies, or `null` for a preset whose value the picker would refuse.
+ */
+export type PresetReading = {
+  readonly value: string;
+  readonly checked: boolean;
+  readonly applies: string | null;
+};
 
 /**
  * The preset group and its presets, for a picker whose preset options are `O`.
@@ -98,6 +107,9 @@ export const presetParts = <Msg, O>(
   read: (options: O) => PresetReading
 ): PresetParts<Msg, O> => {
   const { keys, inputId, presetsName, state } = context;
+  // The radios name the preset group as their `form`. It is no form element, so they have no form
+  // owner: a form around the picker submits none of them, and they still share one radio group.
+  const groupId = `${inputId}-presets`;
   return {
     pane: (element) => styled(element, styles.pane()),
     presets: (element) =>
@@ -105,6 +117,7 @@ export const presetParts = <Msg, O>(
         element,
         styles.presets(),
         present({
+          id: groupId,
           "data-slot": "date-picker-presets",
           role: "radiogroup",
           "aria-label": presetsName,
@@ -122,19 +135,20 @@ export const presetParts = <Msg, O>(
         })
       ),
     presetInput: (options) => {
-      const { value, checked } = read(options);
+      const { value, checked, applies } = read(options);
       return keys.preset(
         styled(
           options.element.checked(checked).disabled(state.disabled || state.readOnly),
           styles.presetInput(),
           {
             type: "radio",
-            name: `${inputId}-presets`,
+            name: groupId,
+            form: groupId,
             value,
             "data-focus-ring-control": "",
           }
         ),
-        value
+        applies
       );
     },
   };
@@ -165,6 +179,8 @@ export type PickerShellContext<Msg> = {
   readonly frame: FieldFrameParts<Msg, "label">;
   readonly adapter: Component.Headless.Parts<typeof Positioner>;
   readonly keys: Component.Headless.Parts<typeof PickerKeys>;
+  /** The core's part that asks to close a picker disabled while open. */
+  readonly dismissal: DatePickerCoreParts["dismissal"];
   /** The id the field's label points at, which the input takes. */
   readonly inputId: string;
   /** The trigger's id, which the popup anchors to. */
@@ -181,6 +197,11 @@ export type PickerShellContext<Msg> = {
   readonly open: boolean;
   /** Whether the field draws a description. */
   readonly described: boolean;
+  /**
+   * Whether the picker is in a SkeletonReveal's ghost or leaving content, where its positioner, the
+   * kit's manual popover, stays hidden.
+   */
+  readonly excluded: boolean;
 };
 
 /**
@@ -278,8 +299,22 @@ export const pickerShellParts = <Msg>(
   picker: KitParts,
   context: PickerShellContext<Msg>
 ): PickerShellParts<Msg> => {
-  const { frame, adapter, keys, inputId, triggerId, name, size, value, presetsName, state, open, described } =
-    context;
+  const {
+    frame,
+    adapter,
+    keys,
+    dismissal,
+    inputId,
+    triggerId,
+    name,
+    size,
+    value,
+    presetsName,
+    state,
+    open,
+    described,
+    excluded,
+  } = context;
   // React Fuse writes the picker's state on its root and its group alike, and `aria-disabled` on the
   // group alone.
   const groupState = { ...dateBoxAttributes(state), "data-open": flag(open) };
@@ -324,24 +359,32 @@ export const pickerShellParts = <Msg>(
           state.readOnly
         )
     ),
-    positioner: View.wrapPart(
-      picker.positioner,
-      <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-        picker.positioner(styled(adapter.root(element, POSITIONER), overlayPositionerClass))
-    ),
+    positioner: excluded
+      ? excludedLayer
+      : View.wrapPart(
+          picker.positioner,
+          <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+            picker.positioner(styled(adapter.root(element, POSITIONER), overlayPositionerClass))
+        ),
     popup: View.wrapPart(
       picker.popup,
       <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-        picker.popup(
-          styled(element, cn(popoverSlots.content(), styles.popup()), {
-            "data-slot": "date-picker-popup",
-            "aria-label": name,
-          })
+        dismissal(
+          picker.popup(
+            styled(element, cn(popoverSlots.content(), styles.popup()), {
+              "data-slot": "date-picker-popup",
+              "aria-label": name,
+            })
+          ),
+          `[id="${inputId}"], [id="${triggerId}"]`
         )
     ),
     ...presetParts<Msg, { readonly date: DateTime.DateTime }>(
       { keys, inputId, presetsName, state },
-      ({ date }) => ({ value: DateTime.formatIsoDateUtc(DateTime.removeTime(date)), checked: checked(date) })
+      ({ date }) => {
+        const value = DateTime.formatIsoDateUtc(DateTime.removeTime(date));
+        return { value, checked: checked(date), applies: value };
+      }
     ),
   };
 };

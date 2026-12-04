@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Tabs entry, imported by its subpath, filled by the packed sheet, and switched with an arrow
  * key, which opens the focused tab's panel.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkTabs(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkTabs({ page, label, root }: CheckContext): Promise<void> {
   const list = root.getByRole("tablist", { name: "Usage period" });
   const day = list.getByRole("tab", { name: "Day", exact: true });
   assert.equal(await day.getAttribute("aria-selected"), "true", `${label}: tabs start on Day`);
