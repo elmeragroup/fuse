@@ -377,9 +377,9 @@
       "import": "./src/theme/catalog.ts"
     },
     "./themes.css": "./dist/themes.css",
-    "./timeline-list": {
-      "types": "./src/timeline-list.ts",
-      "import": "./src/timeline-list.ts"
+    "./timeline": {
+      "types": "./src/timeline.ts",
+      "import": "./src/timeline.ts"
     },
     "./toast": {
       "types": "./src/toast.ts",

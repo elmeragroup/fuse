@@ -1462,6 +1462,11 @@ export function glyphFonts(kit: Pick<KitSpec, "componentSets" | "glyphFont">): r
 export type PageSpec = {
   readonly key: string;
   readonly name: string;
+  /**
+   * The names the kit gave the page before, such as `Timeline list`. Apply renames a found page that
+   * still carries one to `name`, and leaves a page a designer named otherwise alone.
+   */
+  readonly formerNames?: readonly string[];
 };
 
 /** The Figma style of each font weight a recipe reaches, such as `Medium` for 500. */

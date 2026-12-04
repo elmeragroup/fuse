@@ -12,7 +12,7 @@ import { Badge } from "@elmeragroup/fuse/badge";
 import { BarChart, Chart, LineChart } from "@elmeragroup/fuse/chart";
 import type { ChartConfig, ValueFormat } from "@elmeragroup/fuse/chart";
 import { Frame } from "@elmeragroup/fuse/frame";
-import { TimelineList } from "@elmeragroup/fuse/timeline-list";
+import { Timeline } from "@elmeragroup/fuse/timeline";
 
 import { APP_LOCALE } from "./app-config";
 import { KpiCard } from "./kpi-card";
@@ -289,18 +289,18 @@ export function OverviewPage(): ReactElement {
               <Frame.Description>The latest from billing, metering and the market.</Frame.Description>
             </Frame.Header>
             <Frame.Panel className="flex-1">
-              <TimelineList.Root>
+              <Timeline.Root>
                 {ACTIVITY.map((entry) => (
-                  <TimelineList.Item key={entry.id}>
-                    <TimelineList.Indicator />
-                    <TimelineList.Content>
-                      <TimelineList.Title level={3}>{entry.title}</TimelineList.Title>
-                      <TimelineList.Time date={entry.at}>{whenLabel(entry.at)}</TimelineList.Time>
-                      <TimelineList.Description>{entry.detail}</TimelineList.Description>
-                    </TimelineList.Content>
-                  </TimelineList.Item>
+                  <Timeline.Item key={entry.id}>
+                    <Timeline.Indicator />
+                    <Timeline.Content>
+                      <Timeline.Title level={3}>{entry.title}</Timeline.Title>
+                      <Timeline.Time date={entry.at}>{whenLabel(entry.at)}</Timeline.Time>
+                      <Timeline.Description>{entry.detail}</Timeline.Description>
+                    </Timeline.Content>
+                  </Timeline.Item>
                 ))}
-              </TimelineList.Root>
+              </Timeline.Root>
             </Frame.Panel>
           </Frame.Root>
         </div>

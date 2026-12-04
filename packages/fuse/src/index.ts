@@ -79,7 +79,7 @@ export * from "./text-field";
 export * from "./textarea";
 export * from "./textarea-field";
 export * from "./theme";
-export * from "./timeline-list";
+export * from "./timeline";
 export * from "./toast";
 export * from "./toggle";
 export * from "./toggle-group";

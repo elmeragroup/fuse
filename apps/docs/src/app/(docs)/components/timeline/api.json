@@ -1,0 +1,402 @@
+{
+  "$generated": "Generated from packages/fuse types and JSDoc by pnpm --filter docs generate. Committed so API changes are reviewable diffs — never hand-edit this file; CI fails on drift.",
+  "slug": "timeline",
+  "parts": [
+    {
+      "name": "Timeline.Root",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 283,
+      "props": [
+        {
+          "name": "indicatorSize",
+          "origin": "declared",
+          "type": "\"dot\" | \"lg\" | \"md\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"dot\"",
+          "description": "The size of the lane every `Timeline.Item`'s indicator sits in: `dot` is 8px, `md` 24px and `lg` 32px. The status marks fill the lane, and at `md` and `lg` the complete and error marks carry a check and a cross. An Item without `status` keeps the 8px dot when its `Timeline.Indicator` shows the default `Timeline.Mark`. A node in the Indicator shows in place of the dot, and an Indicator of `null` shows no mark. In a vertical or alternate list the mark centers on the Item's leading line, 22px tall: a `Timeline.Badges` row, a `Timeline.Title` from level 3 down, or a `Timeline.Time` or `Timeline.Description` that leads. A title at level 1 or 2 does not center on the mark. In a horizontal list the text sits under the rail, its start on the mark's start.",
+          "required": false,
+          "values": [
+            "dot",
+            "lg",
+            "md"
+          ]
+        },
+        {
+          "name": "layout",
+          "origin": "declared",
+          "type": "\"alternate\" | \"horizontal\" | \"vertical\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"vertical\"",
+          "description": "The direction the list runs. `alternate` is a vertical list with each Item's `Timeline.Content` and `Timeline.Opposite` on either side of the rail, swapped on every other `Timeline.Item`. It folds to one side, the Opposite above the Content, when the list is narrower than 32rem. It measures its own width, so give an alternate list a definite inline size, such as a block parent's width; in a parent that sizes to its content it has no width of its own. `horizontal` runs along the inline axis, with each `Timeline.Item` at least 10rem wide. A horizontal list wider than its parent overflows and neither clips nor scrolls, so wrap it in `ScrollArea.Root` with `orientation=\"horizontal\"`.",
+          "required": false,
+          "values": [
+            "alternate",
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "name": "spacing",
+          "origin": "declared",
+          "type": "\"compact\" | \"default\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"default\"",
+          "description": "The space between the list's `Timeline.Item`s.",
+          "required": false,
+          "values": [
+            "compact",
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Item",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 280,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The event's parts, in this order: an optional `Timeline.Opposite`, a `Timeline.Indicator` and a `Timeline.Content`. An Item without an Indicator draws no rail.",
+          "required": false
+        },
+        {
+          "name": "status",
+          "origin": "declared",
+          "type": "\"complete\" | \"current\" | \"error\" | \"upcoming\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The event's status, which draws the item's `Timeline.Mark`. `current` sets `aria-current=\"step\"` and adds no text. An `aria-current` the Item gets, `false` included, replaces it. `complete`, `upcoming` and `error` add visually hidden text as the Item's first child: \"Completed\", \"Upcoming\" or \"Error\" in the reader's locale. That text needs a `LocaleProvider` above the list. Unset, the default mark is the 8px dot and the Item gains no text.",
+          "required": false,
+          "values": [
+            "complete",
+            "current",
+            "error",
+            "upcoming"
+          ]
+        },
+        {
+          "name": "statusLabel",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The visually hidden text that names the status, in place of the locale text. It also renders for `current`. An empty string renders no text. Not allowed without `status`.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Opposite",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The content across the rail from the body, such as a `Timeline.Time`. A vertical list then gives every Item a 7rem column before the rail, and a horizontal list puts the content above the rail; below Chrome 117, which lacks row subgrid, under it. An Opposite with no children, such as one whose condition renders `false`, takes no column or row. A `Timeline.Time` in the `Timeline.Content` stays inline with the body.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Indicator",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 278,
+      "props": [
+        {
+          "name": "aria-hidden",
+          "origin": "declared",
+          "type": "Booleanish | undefined",
+          "shortType": null,
+          "defaultValue": "true",
+          "description": "Whether assistive technology skips the rail. The rail is decorative, so the Indicator hides it from assistive technology by default. Pass `false` to expose the rail and its children. A forwarded `undefined` keeps the rail hidden.",
+          "required": false
+        },
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "What shows in the lane. Unset, the default `Timeline.Mark` for the Item's `status`. `null`, or any child that renders nothing, shows no mark, and the line runs on to the Item's text. A node shows in the lane, centered, such as a `Timeline.Mark` around a glyph or an `Avatar`. Size the node to the lane that `indicatorSize` on `Timeline.Root` sets. A default `Avatar` is 32px, so it needs `lg`, and it overflows a 24px `md` lane. The rail is hidden from assistive technology by default, so keep the node's meaning in the Item's text, and render no focusable control in it. Write the Indicator between an optional `Timeline.Opposite` and the `Timeline.Content`: a vertical list without opposite content lays the parts out in the order they are written.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Mark",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The mark's glyph. Unset, the mark draws the Item's `status`: the 8px dot without one, and at `md` and `lg` a check on `complete` and a cross on `error`. With children, the mark fills the lane and holds them, in the status's colors, or on a muted fill without a `status`. The mark sizes a direct `svg` child to 60% of its content box, which a ring's border makes smaller than the lane.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Content",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 280,
+      "props": []
+    },
+    {
+      "name": "Timeline.Badges",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The event's `Timeline.Badge`s. Render the Badges first in the `Timeline.Content`, before the `Timeline.Title`: each row is at least 22px tall, the Title's line, and a one-line badge centers on it, so the mark centers on the first row. The badges wrap onto more rows when they do not fit. A label too long for the column wraps inside its badge and grows its row downward, while the mark stays on the first line. A row that is `hidden`, or whose badges are all `hidden` or not rendered, takes no room, and the part after it leads. A class that hides a badge, such as `hidden md:inline-flex`, keeps its line. In a wide alternate list the row lines up at the end on the Items whose body sits before the rail.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Badge",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 277,
+      "props": [
+        {
+          "name": "children",
+          "origin": "declared",
+          "type": "ReactNode",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The label. Badge is a `<span>` and takes no focus or hover state, so it can sit inside a sentence's `<p>`, such as `Item.Description`.",
+          "required": false
+        },
+        {
+          "name": "size",
+          "origin": "declared",
+          "type": "\"default\" | \"sm\" | undefined",
+          "shortType": "Union",
+          "defaultValue": "\"default\"",
+          "description": "The text size and padding: `sm`, 20px tall, or `default`, 22px tall. Both fit the `Timeline.Badges` row's 22px line on one line of text. Badge's `lg`, 30px tall, does not, so the part does not take it.",
+          "required": false,
+          "values": [
+            "default",
+            "sm"
+          ]
+        },
+        {
+          "name": "variant",
+          "origin": "declared",
+          "type": "\"accent\" | \"card\" | \"default\" | \"destructive\" | \"info\" | \"muted\" | \"outline\" | \"outline-destructive\" | \"outline-info\" | \"outline-secondary\" | \"outline-success\" | \"outline-warning\" | \"secondary\" | \"soft-destructive\" | \"soft-info\" | \"soft-success\" | \"soft-warning\" | \"success\" | \"warning\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The fill and text color. The status colors come filled, as `soft-*` on a tinted surface, and as `outline-*` in the border and text. `destructive` draws the theme's error color.",
+          "required": false,
+          "values": [
+            "accent",
+            "card",
+            "default",
+            "destructive",
+            "info",
+            "muted",
+            "outline",
+            "outline-destructive",
+            "outline-info",
+            "outline-secondary",
+            "outline-success",
+            "outline-warning",
+            "secondary",
+            "soft-destructive",
+            "soft-info",
+            "soft-success",
+            "soft-warning",
+            "success",
+            "warning"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Title",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@base-ui/react",
+        "@types/react"
+      ],
+      "forwardedCount": 279,
+      "props": [
+        {
+          "name": "align",
+          "origin": "recipe-axis",
+          "type": "\"center\" | \"left\" | \"right\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "",
+          "required": false,
+          "values": [
+            "center",
+            "left",
+            "right"
+          ]
+        },
+        {
+          "name": "font",
+          "origin": "declared",
+          "type": "\"default\" | \"normal\" | \"semi-bold\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The font weight. It replaces the medium weight every level sets.",
+          "required": false,
+          "values": [
+            "default",
+            "normal",
+            "semi-bold"
+          ]
+        },
+        {
+          "name": "level",
+          "origin": "declared",
+          "type": "HeadingLevel | undefined",
+          "shortType": null,
+          "defaultValue": "3",
+          "description": "The outline level, `1` to `6`, which picks the rendered `h1` to `h6`. The title keeps the same type in every theme: 24/33 at level 1, 18/24.75 at level 2 and 16/22 from level 3 down, all at 500, unless `size` or `font` replaces it.",
+          "required": false
+        },
+        {
+          "name": "render",
+          "origin": {
+            "packageName": "@base-ui/react"
+          },
+          "type": "ComponentRenderFn<HTMLProps, {}> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "Allows you to replace the component's HTML element with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.",
+          "required": false
+        },
+        {
+          "name": "size",
+          "origin": "declared",
+          "type": "\"2xl\" | \"3xl\" | \"4xl\" | \"5xl\" | \"6xl\" | \"default\" | \"lg\" | \"sm\" | \"xl\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The type size. It replaces the size the `level` sets.",
+          "required": false,
+          "values": [
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "default",
+            "lg",
+            "sm",
+            "xl"
+          ]
+        },
+        {
+          "name": "uppercase",
+          "origin": "recipe-axis",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "variant",
+          "origin": "declared",
+          "type": "\"brand\" | \"default\" | \"destructive\" | \"foreground\" | \"inherit\" | \"muted\" | \"primary\" | \"secondary\" | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The text color. `default` takes the color of the text around it, so text in an error message is the error color. The others set a text role. `brand` sets the brand color as text at 4.5:1 or more on the page and on a Card in every theme. On another surface, such as a filled panel or the Sidebar, check its contrast. To recolor brand text, override `--brand-ink`, not `--brand`, on the element that carries the theme attributes. Some themes declare `--brand-ink` as its own color, and a `--brand` override leaves that color unchanged.",
+          "required": false,
+          "values": [
+            "brand",
+            "default",
+            "destructive",
+            "foreground",
+            "inherit",
+            "muted",
+            "primary",
+            "secondary"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Time",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 280,
+      "props": [
+        {
+          "name": "date",
+          "origin": "declared",
+          "type": "string | Date",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The event's date or instant. An HTML date or date-time string passes through unchanged onto the host `dateTime`, so a server and a browser in different time zones render the same value. Such a string is a date, such as `2026-10-20`, or a date-time with an offset, such as `2026-10-20T10:00Z` or `2026-10-20T10:00+02:00`. A date-time without an offset names a different instant in each time zone, so development builds warn about one. The part normalizes a `Date` with `toISOString()`, and also any other string the JavaScript date parser reads, such as `June 15, 2024`, or `2024-02-30`, which the parser rolls over to March 1. An invalid value throws `RangeError(\"Timeline.Time received an invalid date\")`.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "Timeline.Description",
+      "rsc": "server",
+      "sourcePath": "packages/fuse/src/components/timeline/timeline.tsx",
+      "forwardedFrom": [
+        "@types/react"
+      ],
+      "forwardedCount": 280,
+      "props": []
+    }
+  ]
+}

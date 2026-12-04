@@ -64,7 +64,7 @@ export const BARE_COMPONENT_ENTRIES = [
   "text-field",
   "textarea",
   "textarea-field",
-  "timeline-list",
+  "timeline",
   "toast",
   "toggle",
   "toggle-group",

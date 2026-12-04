@@ -134,8 +134,8 @@ import textField from "../../captures/text-field.json" with { type: "json" };
 import textStyles from "../../captures/text-styles.json" with { type: "json" };
 import textareaField from "../../captures/textarea-field.json" with { type: "json" };
 import textarea from "../../captures/textarea.json" with { type: "json" };
-import timelineListLinks from "../../captures/timeline-list-links.json" with { type: "json" };
-import timelineList from "../../captures/timeline-list.json" with { type: "json" };
+import timelineLinks from "../../captures/timeline-list-links.json" with { type: "json" };
+import timeline from "../../captures/timeline-list.json" with { type: "json" };
 import toast from "../../captures/toast.json" with { type: "json" };
 import toggleGroup from "../../captures/toggle-group.json" with { type: "json" };
 import toggle from "../../captures/toggle.json" with { type: "json" };
@@ -213,8 +213,8 @@ const FILES: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ["frame-table-cell", frameTableCell],
   ["frame-table-row", frameTableRow],
   ["frame-table-body", frameTableBody],
-  ["timeline-list", timelineList],
-  ["timeline-list-links", timelineListLinks],
+  ["timeline-list", timeline],
+  ["timeline-list-links", timelineLinks],
   ["selection-item", selectionItem],
   ["checkbox-card", checkboxCard],
   ["action-bar", actionBar],

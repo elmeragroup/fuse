@@ -23,7 +23,7 @@ import { ListDetail } from "@elmeragroup/fuse/list-detail";
 import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Textarea } from "@elmeragroup/fuse/textarea";
 import { BRANDS } from "@elmeragroup/fuse/theme";
-import { TimelineList } from "@elmeragroup/fuse/timeline-list";
+import { Timeline } from "@elmeragroup/fuse/timeline";
 import { Tooltip } from "@elmeragroup/fuse/tooltip";
 
 import { tv } from "../../../../lib/tv";
@@ -359,23 +359,23 @@ function Activity({ order }: { order: Order }): ReactElement {
       <h3 id={`activity-${String(order.id)}`} className={styles.sectionHead()}>
         Activity
       </h3>
-      <TimelineList.Root indicatorSize="lg">
+      <Timeline.Root indicatorSize="lg">
         {order.activity.map((event) => (
-          <TimelineList.Item key={event.id}>
-            <TimelineList.Indicator>{authorAvatar(event.author)}</TimelineList.Indicator>
-            <TimelineList.Content>
-              <TimelineList.Title>{event.title}</TimelineList.Title>
-              <TimelineList.Time date={event.at}>{dateTime(event.at)}</TimelineList.Time>
-              <TimelineList.Description>
+          <Timeline.Item key={event.id}>
+            <Timeline.Indicator>{authorAvatar(event.author)}</Timeline.Indicator>
+            <Timeline.Content>
+              <Timeline.Title>{event.title}</Timeline.Title>
+              <Timeline.Time date={event.at}>{dateTime(event.at)}</Timeline.Time>
+              <Timeline.Description>
                 {event.detail}
                 {event.author === undefined ? null : (
                   <span className={styles.author()}>{` · ${SELLERS[event.author].name}`}</span>
                 )}
-              </TimelineList.Description>
-            </TimelineList.Content>
-          </TimelineList.Item>
+              </Timeline.Description>
+            </Timeline.Content>
+          </Timeline.Item>
         ))}
-      </TimelineList.Root>
+      </Timeline.Root>
       <form
         className={styles.composer()}
         onSubmit={(event) => {

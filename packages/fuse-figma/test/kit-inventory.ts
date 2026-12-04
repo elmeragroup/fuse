@@ -483,10 +483,11 @@ export const KIT_PAGES: readonly InventoryPage[] = [
   // links demo's two events, each description ending in an underlined link.
   {
     slug: "timeline-list",
-    name: "Timeline list",
+    name: "Timeline",
+    docs: "timeline",
     sets: [
-      { key: "timeline-list", name: "Timeline list", variants: 1, previewed: 1 },
-      { key: "timeline-list-links", name: "Timeline list links", variants: 1, previewed: 1 },
+      { key: "timeline-list", name: "Timeline", variants: 1, previewed: 1 },
+      { key: "timeline-list-links", name: "Timeline links", variants: 1, previewed: 1 },
     ],
   },
   // The docs default demo's row, its Checkbox beside its title and description in a two-column grid.

@@ -1,0 +1,122 @@
+---
+lede: >
+  A dated list of events.
+---
+
+import { TimelineDemo } from "./demos/timeline-demo";
+import { TimelineDateTime } from "./demos/timeline-date-time";
+import { TimelineLinks } from "./demos/timeline-links";
+import { TimelineBadges } from "./demos/timeline-badges";
+import { TimelineAlternate } from "./demos/timeline-alternate";
+import { TimelineHorizontal } from "./demos/timeline-horizontal";
+import { TimelineOpposite } from "./demos/timeline-opposite";
+import { TimelineHorizontalOpposite } from "./demos/timeline-horizontal-opposite";
+import { TimelineCompact } from "./demos/timeline-compact";
+import { TimelineMediumIndicators } from "./demos/timeline-medium-indicators";
+import { TimelineLargeIndicators } from "./demos/timeline-large-indicators";
+import { TimelineCustomIndicator } from "./demos/timeline-custom-indicator";
+import { TimelineStatus } from "./demos/timeline-status";
+
+import { componentMetadata } from "../../../../lib/component-page";
+
+export const metadata = componentMetadata("timeline");
+
+<ComponentIntro slug="timeline" />
+
+<DefaultDemo slug="timeline" file="timeline-demo.tsx">
+  <TimelineDemo />
+</DefaultDemo>
+
+## Usage
+
+{/* prettier-ignore */}
+```tsx
+import { Timeline } from "@elmeragroup/fuse/timeline";
+
+<Timeline.Root>
+  <Timeline.Item>
+    <Timeline.Opposite>
+      <Timeline.Time date="2026-03-03">3 March 2026</Timeline.Time>
+    </Timeline.Opposite>
+    <Timeline.Indicator />
+    <Timeline.Content>
+      <Timeline.Title>Order placed</Timeline.Title>
+      <Timeline.Description>Confirmed at checkout.</Timeline.Description>
+    </Timeline.Content>
+  </Timeline.Item>
+</Timeline.Root>
+```
+
+## Examples
+
+<Demo slug="timeline" id="date-time" title="Date and time" level={3} file="timeline-date-time.tsx">
+  <TimelineDateTime />
+</Demo>
+
+<Demo slug="timeline" id="links" title="Links in descriptions" level={3} file="timeline-links.tsx">
+  <TimelineLinks />
+</Demo>
+
+<Demo slug="timeline" id="badges" title="Badges" level={3} file="timeline-badges.tsx">
+  <TimelineBadges />
+</Demo>
+
+<Demo slug="timeline" id="alternate" title="Alternate" level={3} file="timeline-alternate.tsx">
+  <TimelineAlternate />
+</Demo>
+
+<Demo slug="timeline" id="horizontal" title="Horizontal" level={3} file="timeline-horizontal.tsx">
+  <TimelineHorizontal />
+</Demo>
+
+<Demo slug="timeline" id="opposite" title="Opposite dates" level={3} file="timeline-opposite.tsx">
+  <TimelineOpposite />
+</Demo>
+
+<Demo
+  slug="timeline"
+  id="horizontal-opposite"
+  title="Horizontal with opposite dates"
+  level={3}
+  file="timeline-horizontal-opposite.tsx">
+  <TimelineHorizontalOpposite />
+</Demo>
+
+<Demo slug="timeline" id="compact" title="Compact spacing" level={3} file="timeline-compact.tsx">
+  <TimelineCompact />
+</Demo>
+
+<Demo
+  slug="timeline"
+  id="medium-indicators"
+  title="Medium indicators"
+  level={3}
+  file="timeline-medium-indicators.tsx">
+  <TimelineMediumIndicators />
+</Demo>
+
+<Demo
+  slug="timeline"
+  id="large-indicators"
+  title="Large indicators"
+  level={3}
+  file="timeline-large-indicators.tsx">
+  <TimelineLargeIndicators />
+</Demo>
+
+<Demo
+  slug="timeline"
+  id="custom-indicator"
+  title="Custom indicator"
+  level={3}
+  file="timeline-custom-indicator.tsx">
+  <TimelineCustomIndicator />
+</Demo>
+
+<Demo slug="timeline" id="status" title="Status" level={3} file="timeline-status.tsx">
+  <TimelineStatus />
+</Demo>
+
+<ApiReference slug="timeline" />
+
+<ComponentTokens slug="timeline" />

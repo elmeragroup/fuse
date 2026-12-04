@@ -3,7 +3,7 @@
  * radius, the focus ring and the control box come from Button's public `buttonVariants`.
  *
  * `direction` is not a consumer prop. It has no recipe default, because Previous and Next pass
- * it themselves, as ConfirmButton and TimelineList pass theirs.
+ * it themselves, as ConfirmButton and Timeline pass theirs.
  *
  * `pl-2.5` and `pr-2.5` are reviewed chevron-side layout literals, not a control-box size axis.
  * The ellipsis is the md control square, so it matches its sibling links at either density.

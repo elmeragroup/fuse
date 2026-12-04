@@ -90,9 +90,16 @@ const nextConfig: NextConfig = {
    * The themed route is not an address of its own: a request for it goes to the shared address it
    * stands for, so search engines and visitors only meet `/?theme=`. Redirects run before
    * `src/proxy.ts`, so this leaves the proxy's rewrite alone.
+   *
+   * The Timeline page was `/components/timeline-list` until the component's rename, so its old page
+   * and markdown twin addresses move to the new ones for good.
    */
   redirects() {
-    return [{ source: "/themed/:theme", destination: "/?theme=:theme", permanent: false }];
+    return [
+      { source: "/themed/:theme", destination: "/?theme=:theme", permanent: false },
+      { source: "/components/timeline-list", destination: "/components/timeline", permanent: true },
+      { source: "/components/timeline-list.md", destination: "/components/timeline.md", permanent: true },
+    ];
   },
   turbopack: {
     rules: {

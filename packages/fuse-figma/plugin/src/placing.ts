@@ -23,7 +23,7 @@
  * across the parent that pads the inset, which held it (PG16, `placement-wrapper.ts`). A meter's fill kept SCALE across and STRETCH down in its bar (P8). On
  * 2026-11-21 a frame STRETCH on both axes 1px inside a column that hugs its text and a bound padding
  * kept its insets as the text grew and shrank and the padding's mode switched, in the main and an
- * instance (SH1), as a `padding box` layer sits. Timeline list's former connector, a `stretch` that
+ * instance (SH1), as a `padding box` layer sits. Timeline's former connector, a `stretch` that
  * ends 32px past its parent's bottom edge, matched Chromium on a real file in `figma:compare`, which
  * compares a Figma export with Chromium (#782).
  */

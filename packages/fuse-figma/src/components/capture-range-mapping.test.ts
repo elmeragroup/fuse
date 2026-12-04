@@ -200,7 +200,7 @@ describe("a label whose text sits in spans that color it", () => {
 // on 2026-11-21 `setRangeHyperlink` stored `https://example.com/pay?id=4821` and refused
 // `#invoice-4821` and `/invoices/1042` (live probe RH1, RH2).
 describe("a label whose text holds a link", () => {
-  /** The classes of a root that sets its type and color, as a Timeline list description does. */
+  /** The classes of a root that sets its type and color, as a Timeline description does. */
   const BODY = "font-sans text-[14px] leading-[20px] text-[#000000]";
   const black = { kind: "literal", color: { r: 0, g: 0, b: 0, a: 1 } } as const;
   const blue = { kind: "literal", color: { r: 0, g: 0, b: 1, a: 1 } } as const;

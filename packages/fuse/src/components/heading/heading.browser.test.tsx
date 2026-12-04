@@ -11,7 +11,7 @@ import {
   renderThemed,
 } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme";
-import { TimelineList } from "../timeline-list/timeline-list";
+import { Timeline } from "../timeline/timeline";
 import { Heading } from "./heading";
 
 const LEVELS = [1, 2, 3, 4, 5, 6] as const;
@@ -148,11 +148,11 @@ describe("Heading level scale", () => {
 });
 
 /**
- * A TimelineList title is not a document section heading, so it keeps Heading's scale from
+ * A Timeline title is not a document section heading, so it keeps Heading's scale from
  * before the theme roles in every theme, written by hand: level 1 text-2xl, level 2 text-lg and
  * level 3 text-base at the snug 1.375 ratio, all at 500.
  */
-describe("TimelineList title scale", () => {
+describe("Timeline title scale", () => {
   const TITLE = {
     1: { size: 24, leading: 33, weight: "500" },
     2: { size: 18, leading: 24.75, weight: "500" },
@@ -162,16 +162,16 @@ describe("TimelineList title scale", () => {
 
   function Titles({ prefix }: { prefix: string }) {
     return (
-      <TimelineList.Root>
+      <Timeline.Root>
         {TITLE_LEVELS.map((level) => (
-          <TimelineList.Item key={level}>
-            <TimelineList.Indicator />
-            <TimelineList.Content>
-              <TimelineList.Title level={level}>{`${prefix} ${String(level)}`}</TimelineList.Title>
-            </TimelineList.Content>
-          </TimelineList.Item>
+          <Timeline.Item key={level}>
+            <Timeline.Indicator />
+            <Timeline.Content>
+              <Timeline.Title level={level}>{`${prefix} ${String(level)}`}</Timeline.Title>
+            </Timeline.Content>
+          </Timeline.Item>
         ))}
-      </TimelineList.Root>
+      </Timeline.Root>
     );
   }
 
@@ -193,16 +193,16 @@ describe("TimelineList title scale", () => {
   it("keeps the type when a wrapper forwards an undefined size and font", () => {
     renderThemed(
       <ThemeScope theme={fkasBranded}>
-        <TimelineList.Root>
-          <TimelineList.Item>
-            <TimelineList.Indicator />
-            <TimelineList.Content>
-              <TimelineList.Title level={1} size={undefined} font={undefined}>
+        <Timeline.Root>
+          <Timeline.Item>
+            <Timeline.Indicator />
+            <Timeline.Content>
+              <Timeline.Title level={1} size={undefined} font={undefined}>
                 Forwarded
-              </TimelineList.Title>
-            </TimelineList.Content>
-          </TimelineList.Item>
-        </TimelineList.Root>
+              </Timeline.Title>
+            </Timeline.Content>
+          </Timeline.Item>
+        </Timeline.Root>
       </ThemeScope>
     );
     expect(typeOf("Forwarded", 1)).toEqual(TITLE[1]);
@@ -211,16 +211,16 @@ describe("TimelineList title scale", () => {
   it("lets a size or font prop replace the title's type", () => {
     renderThemed(
       <ThemeScope theme={fkasBranded}>
-        <TimelineList.Root>
-          <TimelineList.Item>
-            <TimelineList.Indicator />
-            <TimelineList.Content>
-              <TimelineList.Title size="xl" font="semi-bold">
+        <Timeline.Root>
+          <Timeline.Item>
+            <Timeline.Indicator />
+            <Timeline.Content>
+              <Timeline.Title size="xl" font="semi-bold">
                 Restyled
-              </TimelineList.Title>
-            </TimelineList.Content>
-          </TimelineList.Item>
-        </TimelineList.Root>
+              </Timeline.Title>
+            </Timeline.Content>
+          </Timeline.Item>
+        </Timeline.Root>
       </ThemeScope>
     );
     // xl 20px at snug 1.375 = 27.5px, at semi-bold 600.
