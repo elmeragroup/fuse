@@ -274,17 +274,17 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     sheet: "styles.css",
     within: [TIMELINE_ROUND_SUPPORTED],
     where:
-      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-lead\\:round\\(up\\,max\\(calc\\(var\\(--timeline-head\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\,1px\\)\\]",
+      ".supports-\\[width\\:round\\(1px\\,1px\\)\\]\\:\\[--timeline-lead\\:round\\(up\\,max\\(calc\\(var\\(--timeline-anchor\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\,1px\\)\\]",
     property: "--timeline-lead",
     value:
-      "round(up,max(calc(var(--timeline-head)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap))),1px)",
+      "round(up,max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap))),1px)",
     features: ["css.types.round"],
     fallback: {
       kind: "rule",
       where:
-        ".\\[--timeline-lead\\:max\\(calc\\(var\\(--timeline-head\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\]",
+        ".\\[--timeline-lead\\:max\\(calc\\(var\\(--timeline-anchor\\)\\/2\\)\\,calc\\(var\\(--timeline-mark\\)\\/2\\+var\\(--timeline-gap\\)\\)\\)\\]",
       property: "--timeline-lead",
-      value: "max(calc(var(--timeline-head)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap)))",
+      value: "max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2 + var(--timeline-gap)))",
     },
     reason: TIMELINE_UNROUNDED,
   },

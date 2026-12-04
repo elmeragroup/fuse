@@ -51,7 +51,6 @@ test("public API exports only the namespace and part prop types", () => {
   // A Badge takes Badge's props, its three sizes included.
   expectTypeOf<TimelineBadgeProps>().toExtend<BadgeProps>();
   expectTypeOf<BadgeProps>().toExtend<TimelineBadgeProps>();
-  expectTypeOf<TimelineBadgeProps["size"]>().toEqualTypeOf<"sm" | "default" | "lg" | undefined>();
   expectTypeOf<TimelineRootProps["ref"]>().toEqualTypeOf<ComponentProps<"ol">["ref"]>();
   expectTypeOf<TimelineTimeProps["date"]>().toEqualTypeOf<string | Date>();
   expectTypeOf<TimelineTimeProps>().not.toHaveProperty("dateTime");

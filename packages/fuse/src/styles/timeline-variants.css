@@ -33,6 +33,9 @@
      `timeline-current`, `timeline-upcoming` and `timeline-error`. The childless
      mark's glyphs are its direct children, which its own status classes show.
    - On the root: `timeline-has-opposite`.
+   - On a Badges row: `timeline-trailing-badges`, a row after a part that is not a Badges row, a
+     `template` or `hidden`, so the row does not lead its Content. It sits in `:where()`, so it
+     weighs only the row's own class.
    - On an Item's Content: `timeline-leading-line`, which styles the Content's first shown part
      that is not a Badges row, when it is a Time or a Description and no Badges row before it shows
      a child. A `template`, such as the one React's streamed shell leaves for a pending Suspense
@@ -154,6 +157,11 @@
         :not(template, [hidden], [data-timeline-part="badges"]) ~ *
       )
   ) {
+    @slot;
+  }
+}
+@custom-variant timeline-trailing-badges {
+  &:where(:not(template, [hidden], [data-timeline-part="badges"]) ~ *) {
     @slot;
   }
 }

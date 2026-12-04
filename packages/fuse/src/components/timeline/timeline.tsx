@@ -56,10 +56,10 @@ export type TimelineRootProps = ComponentProps<"ol"> & {
    * carry a check and a cross. An Item without `status` keeps the 8px dot when its
    * `Timeline.Indicator` shows the default `Timeline.Mark`. A node in the Indicator shows in place
    * of the dot, and an Indicator of `null` shows no mark. In a vertical or alternate list the mark
-   * centers on the Item's leading line, 22px tall: a `Timeline.Badges` row, 30px when it shows an
-   * `lg` badge, a `Timeline.Title` from level 3 down, or a `Timeline.Time` or
-   * `Timeline.Description` that leads. A title at level 1 or 2 does not center on the mark. In a horizontal list the text sits under the rail, its start on the
-   * mark's start.
+   * centers on the Item's leading line: a `Timeline.Badges` row, 22px tall or 30px when it shows an
+   * `lg` badge; a `Timeline.Title` from level 3 down; or a `Timeline.Time` or
+   * `Timeline.Description` that leads, each 22px tall. A title at level 1 or 2 does not center on
+   * the mark. In a horizontal list the text sits under the rail, its start on the mark's start.
    */
   indicatorSize?: "dot" | "md" | "lg";
 };
@@ -145,14 +145,14 @@ export type TimelineContentProps = ComponentProps<"div">;
 export type TimelineBadgesProps = ComponentProps<"div"> & {
   /**
    * The event's `Timeline.Badge`s. Render the Badges first in the `Timeline.Content`, before the
-   * `Timeline.Title`: each row is at least 22px tall, the Title's line, or 30px when the leading
+   * `Timeline.Title`: each row is at least 22px tall, the Title's line, or 30px when a leading
    * Badges row shows an `lg` badge, and a one-line badge centers on it, so the mark centers on the
-   * first row. The badges wrap onto more rows when they do not
-   * fit. A label too long for the column wraps inside its badge and grows its row downward, while
-   * the mark stays on the first line. A row that is `hidden`, or whose badges are all `hidden` or
-   * not rendered, takes no room, and the part after it leads. A class that hides a badge, such as
-   * `hidden md:inline-flex`, keeps its line. In a wide alternate list the row lines up at the end on
-   * the Items whose body sits before the rail.
+   * first row. The badges wrap onto more rows when they do not fit. A label too long for the column
+   * wraps inside its badge and grows its row downward, while its first line stays beside the mark.
+   * A row that is `hidden`, or whose badges are all `hidden` or not rendered, takes no room, and
+   * the part after it leads. A class that hides a badge, such as `hidden md:inline-flex`, keeps its
+   * line. In a wide alternate list the row lines up at the end on the Items whose body sits before
+   * the rail.
    */
   children?: ReactNode;
 };
@@ -164,9 +164,11 @@ export type TimelineBadgesProps = ComponentProps<"div"> & {
 export type TimelineBadgeProps = Omit<BadgeProps, "size"> & {
   /**
    * The text size and padding: `sm`, 20px tall, `default`, 22px, or `lg`, 30px, on one line of
-   * text. `sm` and `default` fit the `Timeline.Badges` row's 22px line. An `lg` badge in the
-   * leading row makes every line of that row 30px tall, and the mark and the row's other badges
-   * center on it; in a row after the `Timeline.Title` it grows only its own line.
+   * text. `sm` and `default` fit the `Timeline.Badges` row's 22px line. An `lg` badge makes its row
+   * 30px tall, and the row's other badges center on it. In a row that leads the `Timeline.Content`
+   * it raises the Item's leading line to 30px too, so the mark centers on the row in a vertical or
+   * wide alternate list. Where a folded alternate list stacks the Item's `Timeline.Opposite` above
+   * its body, the mark stays on the opposite cell.
    */
   size?: BadgeProps["size"];
 };
@@ -469,9 +471,10 @@ function TimelineBadges({ className, ...props }: TimelineBadgesProps): ReactElem
 }
 
 /**
- * A `Badge` in a `Timeline.Badges` row, inside a box at least the row's line tall that centers it.
- * The props go to the Badge, and `hidden` to the box too, so a hidden Badge takes no room. The box
- * writes the size as `data-size`, which raises its Item's leading line for an `lg` Badge.
+ * A `Badge` in a `Timeline.Badges` row, inside a box at least the row's line tall that puts the
+ * Badge's first line on the line's center. The props go to the Badge, and `hidden` to the box too,
+ * so a hidden Badge takes no room. The box writes the size as `data-size`, which an `lg` Badge's
+ * row reads to grow, and its Item to raise its leading line when the row leads.
  */
 function TimelineBadge({ size = "default", ...props }: TimelineBadgeProps): ReactElement {
   return (
