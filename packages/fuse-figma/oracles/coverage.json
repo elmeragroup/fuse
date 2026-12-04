@@ -3679,6 +3679,10 @@
       },
       {
         "part": "timeline-item",
+        "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]"
+      },
+      {
+        "part": "timeline-item",
         "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[grid-template-areas:'rail_opposite'_'rail_content']"
       },
       {
@@ -3736,6 +3740,10 @@
       {
         "part": "timeline-item",
         "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+      },
+      {
+        "part": "timeline-item",
+        "className": "timeline-tall-badges:[--timeline-head:var(--timeline-badge-lg)]"
       },
       {
         "part": "timeline-lane",
@@ -3917,6 +3925,10 @@
       },
       {
         "part": "timeline-item",
+        "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]"
+      },
+      {
+        "part": "timeline-item",
         "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[grid-template-areas:'rail_opposite'_'rail_content']"
       },
       {
@@ -3974,6 +3986,10 @@
       {
         "part": "timeline-item",
         "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+      },
+      {
+        "part": "timeline-item",
+        "className": "timeline-tall-badges:[--timeline-head:var(--timeline-badge-lg)]"
       },
       {
         "part": "timeline-lane",
