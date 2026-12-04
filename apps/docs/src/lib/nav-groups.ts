@@ -1,5 +1,5 @@
 /**
- * The SideNav's five groups, built from the component outlines they list.
+ * The SideNav's six groups, built from the component outlines they list.
  *
  * The site reads the outlines from `src/generated/component-outlines.ts` (`nav.ts`). The generation
  * pass writes that file, so it builds the same groups from the outlines it holds in memory, for the
@@ -39,9 +39,9 @@ function toNavItems(pages: readonly { href: string; label: string }[]): readonly
 }
 
 /**
- * The complete five-group SideNav inventory.
+ * The complete six-group SideNav inventory.
  *
- * Overview, Handbook and Blocks come from the authored page manifest; Components and Charts are
+ * Overview, Handbook, Patterns and Blocks come from the authored page manifest; Components and Charts are
  * derived from the component outlines, which the generation pass globs off the route directories,
  * so the nav cannot list a page the site does not serve, or miss one it does. Charts holds the
  * chart entry's pages and sits under Components, and Blocks, the whole apps built from them, comes
@@ -54,6 +54,7 @@ export function navGroups(outlines: readonly NavOutline[]): readonly NavGroup[] 
   return [
     { label: "Overview", items: toNavItems(staticPagesIn("overview")) },
     { label: "Handbook", items: toNavItems(staticPagesIn("handbook")) },
+    { label: "Patterns", items: toNavItems(staticPagesIn("patterns")) },
     { label: "Components", items: navItems(outlines, (component) => !component.chart) },
     { label: "Charts", items: navItems(outlines, (component) => component.chart) },
     { label: "Blocks", items: toNavItems(staticPagesIn("blocks")) },

@@ -85,7 +85,11 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Popup> & 
    * past 90% of the viewport's width.
    */
   size?: VariantProps<typeof dialogContentVariants>["size"];
-  /** Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner. */
+  /**
+   * Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner.
+   * When it is `false`, keep another `Dialog.Close` inside the dialog, such as a Cancel button in
+   * `Dialog.Footer`.
+   */
   showCloseButton?: boolean;
 } & BackdropBlurProps &
   OverlayContainerProps & {

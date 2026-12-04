@@ -7,7 +7,7 @@ import { ElmeraGroupLogo } from "@elmeragroup/fuse/icons";
 import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
 
 import { SitePaletteTrigger } from "../../../components/site-palette/site-palette";
-import { HOME_PAGE, staticPagesIn } from "../../../lib/pages";
+import { HOME_PAGE, requireStaticPage, staticPagesIn } from "../../../lib/pages";
 import type { StaticPage } from "../../../lib/pages";
 import { tv } from "../../../lib/tv";
 import { STUDIO_NAV_CARD } from "../../../studio/registration";
@@ -48,11 +48,19 @@ function MenuCard({ page }: { page: MenuPage }): ReactElement {
   );
 }
 
-/** The two page menus, in nav order; Components follows with its live showcase. */
+/**
+ * The two page menus, in nav order; Components follows with its live showcase. The Patterns index
+ * rides in Docs: a third menu would not fit the bar beside the theme picker at `md`.
+ */
 const PAGE_MENUS: readonly { label: string; pages: readonly MenuPage[] }[] = [
   {
     label: "Docs",
-    pages: [{ ...HOME_PAGE, label: "Overview" }, ...staticPagesIn("overview"), STUDIO_NAV_CARD],
+    pages: [
+      { ...HOME_PAGE, label: "Overview" },
+      ...staticPagesIn("overview"),
+      requireStaticPage("/patterns"),
+      STUDIO_NAV_CARD,
+    ],
   },
   { label: "Handbook", pages: staticPagesIn("handbook") },
 ];

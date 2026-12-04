@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { COMPONENT_PAGES } from "../src/generated/component-pages";
 import { COMPONENT_NAV, NAV_GROUPS } from "../src/lib/nav";
 import { HOME_PAGE, STATIC_PAGES } from "../src/lib/pages";
+import { USAGE_PAGES } from "../src/lib/usage-pages";
 import { STUDIO_PAGES } from "../src/studio/registration";
-import { COMPONENT_INVENTORY } from "./component-inventory";
+import { COMPONENT_INVENTORY, USAGE_INVENTORY } from "./component-inventory";
 import { fetchOk, fetchText } from "./docs-server";
 
 /** The chart entry's pages, reviewed by hand: the Charts group, in its alphabetical order. */
@@ -24,10 +25,11 @@ const CHARTS = [
 ];
 
 describe("SideNav inventory", () => {
-  it("carries exactly the five groups, in order, with the reviewed Overview and Handbook pages", () => {
+  it("carries exactly the six groups, in order, with the reviewed Overview, Handbook and Patterns pages", () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual([
       "Overview",
       "Handbook",
+      "Patterns",
       "Components",
       "Charts",
       "Blocks",
@@ -37,6 +39,7 @@ describe("SideNav inventory", () => {
       "Accessibility",
       "Releases",
       "About",
+      "Design resources",
     ]);
     expect(NAV_GROUPS[1]?.items.map((item) => item.label)).toEqual([
       "Theming",
@@ -50,6 +53,17 @@ describe("SideNav inventory", () => {
       "Localization",
       "llms.txt",
     ]);
+    expect(NAV_GROUPS[2]?.items.map((item) => item.label)).toEqual([
+      "Patterns",
+      "Forms",
+      "Feedback",
+      "Loading",
+      "Empty and error states",
+      "Destructive actions",
+      "Data display",
+      "App shell and navigation",
+      "Sign-in and signing",
+    ]);
   });
 
   it("generates the Components group from the reviewed titles, flat and alphabetical", () => {
@@ -58,18 +72,18 @@ describe("SideNav inventory", () => {
     expect(COMPONENT_NAV.map((item) => item.label)).toEqual(
       [...COMPONENT_INVENTORY.values()].map((entry) => entry.title)
     );
-    const components = NAV_GROUPS[2]?.items.map((item) => item.label);
+    const components = NAV_GROUPS[3]?.items.map((item) => item.label);
     expect(components).toEqual(
       COMPONENT_NAV.map((item) => item.label).filter((label) => !CHARTS.includes(label))
     );
   });
 
   it("lists the chart entry's pages under Charts, alphabetical", () => {
-    expect(NAV_GROUPS[3]?.items.map((item) => item.label)).toEqual(CHARTS);
+    expect(NAV_GROUPS[4]?.items.map((item) => item.label)).toEqual(CHARTS);
   });
 
   it("lists the app shell as the one block, after Charts", () => {
-    expect(NAV_GROUPS[4]?.items).toEqual([{ href: "/blocks/app-shell", label: "App shell" }]);
+    expect(NAV_GROUPS[5]?.items).toEqual([{ href: "/blocks/app-shell", label: "App shell" }]);
   });
 
   it("serves the block page, with the SideNav marking it as the current page", async () => {
@@ -82,6 +96,65 @@ describe("SideNav inventory", () => {
     const html = await fetchText("/handbook/tokens");
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('data-active="true"');
+  });
+});
+
+/** The opening tags of every link in `html`, each as one string. */
+function links(html: string): string[] {
+  return html.match(/<a [^>]*>/gu) ?? [];
+}
+
+/** The value of `attribute` on one opening tag, or `undefined` when the tag has none. */
+function attribute(tag: string, name: string): string | undefined {
+  return new RegExp(` ${name}="([^"]*)"`, "u").exec(tag)?.[1];
+}
+
+/** The "Usage | Code" strip of a page: each link's href and its aria-current, or none. */
+function viewTabs(html: string): { href?: string; current?: string }[] | undefined {
+  const strip = /<nav [^>]*aria-label="Page views"[^>]*>([\s\S]*?)<\/nav>/u.exec(html)?.[1];
+  return strip === undefined
+    ? undefined
+    : links(strip).map((tag) => ({ href: attribute(tag, "href"), current: attribute(tag, "aria-current") }));
+}
+
+// Units under test: the Usage manifest, the tab strip on both pages and the SideNav's marking.
+// Oracle: the reviewed inventory's `usage` flags and the route scheme `/components/<slug>/usage`.
+describe("Usage tabs", () => {
+  it("gives exactly the reviewed components a Usage page", () => {
+    expect(USAGE_PAGES.map((page) => page.slug).toSorted()).toEqual(USAGE_INVENTORY.toSorted());
+  });
+
+  it.for(USAGE_INVENTORY)(
+    "serves %s's Usage and Code pages, each marking itself in the strip",
+    async (slug) => {
+      const code = `/components/${slug}`;
+      const usage = `${code}/usage`;
+      const usageHtml = await fetchText(usage);
+      expect(viewTabs(usageHtml)).toEqual([
+        { href: usage, current: "page" },
+        { href: code, current: undefined },
+      ]);
+      const codeHtml = await fetchText(code);
+      expect(viewTabs(codeHtml)).toEqual([
+        { href: usage, current: undefined },
+        { href: code, current: "page" },
+      ]);
+      // The SideNav lists the component once, at its Code address, and marks it on both tabs: as
+      // the current page on Code and as the current item on Usage.
+      const navItem = (html: string): string[] =>
+        links(html).filter((tag) => attribute(tag, "href") === code && tag.includes("data-active"));
+      expect(navItem(codeHtml).map((tag) => attribute(tag, "aria-current"))).toEqual(["page"]);
+      expect(navItem(usageHtml).map((tag) => attribute(tag, "aria-current"))).toEqual(["true"]);
+      expect(
+        links(usageHtml).filter((tag) => attribute(tag, "href") === usage && tag.includes("data-active"))
+      ).toEqual([]);
+    }
+  );
+
+  it("leaves a component page with no Usage tab without a strip", async () => {
+    // Accordion is reviewed without a Usage page; every component page takes the same layout.
+    expect(USAGE_INVENTORY).not.toContain("accordion");
+    expect(viewTabs(await fetchText("/components/accordion"))).toBeUndefined();
   });
 });
 
@@ -103,6 +176,14 @@ describe("llms.txt", () => {
       // Each component's index row links its markdown endpoint.
       expect(text).toContain(`Markdown: ${component.markdownUrl}`);
     }
+    // A reviewed component with a Usage tab links it from the same row.
+    for (const slug of USAGE_INVENTORY) {
+      const row = text
+        .split("\n")
+        .find((line) => line.startsWith(`- [${COMPONENT_INVENTORY.get(slug)?.title}](/components/${slug}):`));
+      expect(row, slug).toContain(`Usage: /components/${slug}/usage`);
+    }
+    expect(text.match(/ Usage: \/components\//gu)?.length).toBe(USAGE_INVENTORY.length);
   });
 
   it("indexes exactly the two theme data endpoints under Data", async () => {
