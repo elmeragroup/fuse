@@ -164,7 +164,7 @@ const FAMILIES = [
   "SkeletonReveal",
   "Slider",
   "TimeField",
-  "TimelineList",
+  "Timeline",
   "Toast",
 ] as const;
 

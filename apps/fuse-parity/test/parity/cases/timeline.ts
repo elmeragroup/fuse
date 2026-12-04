@@ -1,8 +1,8 @@
 import { expect, vi } from "vitest";
 
-import { mountTimelineList, TIMELINE_LIST_DEFAULTS } from "../../fixtures/effect/timeline-list";
-import type { TimelineListFixtureOptions } from "../../fixtures/effect/timeline-list";
-import { renderTimelineListOracle } from "../../fixtures/react/timeline-list";
+import { mountTimeline, TIMELINE_DEFAULTS } from "../../fixtures/effect/timeline";
+import type { TimelineFixtureOptions } from "../../fixtures/effect/timeline";
+import { renderTimelineOracle } from "../../fixtures/react/timeline";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 
@@ -15,24 +15,29 @@ const SLOTS = new Set([
   "timeline-lane",
   "timeline-mark",
   "timeline-content",
+  "timeline-badges",
+  "timeline-badge-line",
+  "timeline-badge",
   "timeline-title",
   "timeline-time",
   "timeline-description",
   "svg",
 ]);
 
-const STATES: ReadonlyArray<readonly [string, TimelineListFixtureOptions]> = [
-  ["vertical", TIMELINE_LIST_DEFAULTS],
-  ["horizontal", { layout: "horizontal", indicatorSize: "dot" }],
+const STATES: ReadonlyArray<readonly [string, TimelineFixtureOptions]> = [
+  ["vertical", TIMELINE_DEFAULTS],
+  ["horizontal", { layout: "horizontal", indicatorSize: "dot", badges: false }],
+  ["badges", { layout: "vertical", indicatorSize: "dot", badges: true }],
+  ["alternate-badges", { layout: "alternate", indicatorSize: "md", badges: true }],
 ];
 
-/** The TimelineList in each of its states. */
+/** The Timeline in each of its states. */
 export const parity: ParityModule = {
   order: 1000,
   cases: STATES.map(([state, options]) =>
-    differenceCase(`TimelineList ${state}`, `timeline-list/${state}`, async (compare) => {
-      const { host: oracle } = renderTimelineListOracle(options);
-      const { host: effect } = mountTimelineList(options);
+    differenceCase(`Timeline ${state}`, `timeline/${state}`, async (compare) => {
+      const { host: oracle } = renderTimelineOracle(options);
+      const { host: effect } = mountTimeline(options);
       await vi.waitFor(() => {
         expect(effect.querySelector('[data-slot="timeline"]')).not.toBeNull();
       });
@@ -50,5 +55,6 @@ export const parity: ParityModule = {
     "data-status",
     "data-mark",
     "data-glyph",
+    "data-skeleton-part",
   ],
 };
