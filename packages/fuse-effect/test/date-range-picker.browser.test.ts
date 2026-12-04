@@ -1,9 +1,3 @@
-import * as DateTime from "effect/DateTime";
-import * as Schema from "effect/Schema";
-import * as BrowserHost from "effect/ui/html/BrowserHost";
-import * as Html from "effect/ui/html/Html";
-import { TimeOfDay } from "effect/ui/kit";
-import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -15,10 +9,20 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { expectTargetBoxes } from "../../fuse/test/target-size.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { DateRangePicker } from "../src/date-range-picker";
-import { FieldSet } from "../src/field";
-import { dateRangePickerView } from "./date-range-picker-view";
-import { mountEffect } from "./mount";
+import {
+  REVERSED,
+  after,
+  dayButton,
+  dialog,
+  endInput,
+  events,
+  group,
+  mount,
+  presetGroup,
+  startInput,
+  trigger,
+  typeInto,
+} from "./date-range-picker-fixture";
 
 // React Fuse's DateRangePicker suite is the oracle for the names, the half-filled range, an end
 // before its start, the merged error, the required message, the calendar in the popup, presets,
@@ -27,232 +31,8 @@ import { mountEffect } from "./mount";
 // its cancelable details, its native form reset and its `onBlur` boundary have no counterpart:
 // each end is the kit's one text input over a civil day, the model owns the range and the open
 // state, and a typed end shows its message on commit. The module's decided differences record
-// each. Today is June 15, 2030, outside every month a case shows, as in Fuse's Calendar suite.
-
-const FixtureProps = Schema.Struct({
-  start: Schema.NullOr(Schema.String),
-  end: Schema.NullOr(Schema.String),
-  min: Schema.NullOr(Schema.String),
-  label: Schema.NullOr(Schema.String),
-  months: Schema.Finite,
-  required: Schema.Boolean,
-  readOnly: Schema.Boolean,
-  setDisabled: Schema.Boolean,
-  invalid: Schema.Boolean,
-  errorMessage: Schema.NullOr(Schema.String),
-  presets: Schema.Boolean,
-  withTime: Schema.Boolean,
-  saveButton: Schema.Boolean,
-  requiredMessage: Schema.NullOr(Schema.String),
-  width: Schema.NullOr(Schema.Finite),
-  disableOnPick: Schema.Boolean,
-  requiredLink: Schema.Boolean,
-  minOnF2: Schema.NullOr(Schema.String),
-  largeText: Schema.Boolean,
-});
-
-type FixtureOptions = typeof FixtureProps.Type;
-
-const DEFAULTS: FixtureOptions = {
-  start: "2026-10-05",
-  end: "2026-10-09",
-  min: null,
-  label: "Stay",
-  months: 1,
-  required: false,
-  readOnly: false,
-  setDisabled: false,
-  invalid: false,
-  errorMessage: null,
-  presets: false,
-  withTime: false,
-  saveButton: false,
-  requiredMessage: null,
-  width: null,
-  disableOnPick: false,
-  requiredLink: false,
-  minOnF2: null,
-  largeText: false,
-};
-
-const Message = UiSchema.TaggedEnum({
-  Picked: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
-  Cleared: {},
-  RequestedOpen: { reason: Schema.String },
-  RequestedClose: { reason: Schema.String },
-  RequestedMonth: { month: Schema.DateTimeUtc },
-  CommittedTime: { time: Schema.NullOr(TimeOfDay) },
-  Submitted: { fields: Schema.String },
-  PressedF2: {},
-});
-
-const day = (iso: string): DateTime.Utc => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
-const iso = (date: DateTime.Utc) => DateTime.formatIsoDateUtc(date);
-
-const PRESETS = [
-  ["This week", "2026-10-05", "2026-10-11"],
-  ["Autumn break", "2026-10-19", "2026-10-23"],
-] as const;
-
-/** A Fuse DateRangePicker in a form, its range, month and open state in the model, and its events printed. */
-const Fixture = Html.component({
-  name: "DateRangePickerFixture",
-  props: FixtureProps,
-  model: Schema.Struct({
-    range: Schema.NullOr(Schema.Struct({ start: Schema.DateTimeUtc, end: Schema.DateTimeUtc })),
-    month: Schema.DateTimeUtc,
-    open: Schema.Boolean,
-    /** Whether a `Picked` disabled the fieldset, with `disableOnPick`. */
-    fenced: Schema.Boolean,
-    /** The bound F2 set, with `minOnF2`. */
-    lateMin: Schema.NullOr(Schema.String),
-    events: Schema.Array(Schema.String),
-  }),
-  message: Message,
-}).make({
-  init: ({ props }) => ({
-    range:
-      props.start === null || props.end === null ? null : { start: day(props.start), end: day(props.end) },
-    month: day(`${(props.start ?? "2026-10-01").slice(0, 7)}-01`),
-    open: false,
-    fenced: false,
-    lateMin: null,
-    events: [],
-  }),
-  update: {
-    Picked: ($, { start, end }) =>
-      $.evolve({
-        range: { start, end },
-        fenced: $.model.fenced || $.props.disableOnPick,
-        events: (events) => [...events, `picked ${iso(start)}..${iso(end)}`],
-      }),
-    Cleared: ($) => $.evolve({ range: null, events: (events) => [...events, "cleared"] }),
-    RequestedOpen: ($, { reason }) =>
-      $.evolve({ open: true, events: (events) => [...events, `open ${reason}`] }),
-    RequestedClose: ($, { reason }) =>
-      $.evolve({ open: false, events: (events) => [...events, `close ${reason}`] }),
-    RequestedMonth: ($, { month }) => $.evolve({ month }),
-    CommittedTime: ($, { time }) => $.evolve({ events: (events) => [...events, `time ${time ?? "null"}`] }),
-    Submitted: ($, { fields }) => $.evolve({ events: (events) => [...events, `submit ${fields}`] }),
-    PressedF2: ($) => $.evolve({ lateMin: $.props.minOnF2 }),
-  },
-  view: (h, model) => {
-    const p = h.props;
-    const time = (value: string) =>
-      p.withTime
-        ? {
-            props: { value: TimeOfDay.make(value) },
-            onEmit: {
-              Committed: ({ time: next }: { readonly time: TimeOfDay | null }) =>
-                Message.CommittedTime({ time: next }),
-            },
-          }
-        : undefined;
-    const picker = DateRangePicker(h, {
-      label: p.label ?? undefined,
-      description: "Nights at the cabin",
-      errorMessage: p.errorMessage ?? undefined,
-      requiredMessage: p.requiredLink
-        ? ["Pick your nights. ", h.a.attr("href", "#nights").children("Read more")]
-        : (p.requiredMessage ?? undefined),
-      invalid: p.invalid,
-      props: {
-        value: model.range,
-        open: model.open,
-        month: model.month,
-        months: p.months,
-        today: day("2030-06-15"),
-        min: (model.lateMin ?? p.min) === null ? undefined : day(model.lateMin ?? p.min ?? ""),
-        startName: "from",
-        endName: "to",
-        required: p.required,
-        readOnly: p.readOnly,
-      },
-      startTime: time("14:00"),
-      endTime: time("11:00"),
-      onEmit: {
-        Picked: ({ start, end }) => Message.Picked({ start, end }),
-        Cleared: () => Message.Cleared(),
-        RequestedOpen: ({ reason }) => Message.RequestedOpen({ reason }),
-        RequestedClose: ({ reason }) => Message.RequestedClose({ reason }),
-        RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
-      },
-      view: (parts) =>
-        dateRangePickerView(
-          h,
-          parts,
-          p.presets
-            ? parts.presets(h.div).children(
-                ...PRESETS.map(([text, start, end]) => {
-                  const range = { start: day(start), end: day(end) };
-                  return parts
-                    .preset({ element: h.label, range })
-                    .key(text)
-                    .children(parts.presetInput({ element: h.input, range }), text);
-                })
-              )
-            : null
-        ),
-    });
-    const body = h.form
-      .attr("aria-label", "Booking")
-      // F2 changes the bound without moving focus, as a consumer's update would.
-      .on("keydown", ({ key }) => (key === "F2" ? Message.PressedF2() : undefined))
-      .on(
-        "submit",
-        ({ fields }) =>
-          p.saveButton ? Message.Submitted({ fields: new URLSearchParams(fields).toString() }) : undefined,
-        { preventDefault: true }
-      )
-      .children(
-        FieldSet(h, {
-          props: { disabled: p.setDisabled || model.fenced ? true : undefined },
-          view: (set) =>
-            set
-              .root(h.fieldset)
-              .children(
-                set.legend(h.div).children("Plans"),
-                p.width === null
-                  ? picker
-                  : h.div
-                      .attr(
-                        "style",
-                        `width: ${String(p.width)}px${p.largeText ? "; --control-text: 32px" : ""}`
-                      )
-                      .children(picker)
-              ),
-        }),
-        h.button.attr("type", "button").children("After"),
-        // A submit button lets Enter in the form submit it, which a preset's Enter must not.
-        p.saveButton ? h.button.attr("type", "submit").children("Save") : null,
-        h.output.attr("aria-label", "Events").children(model.events.join(","))
-      );
-    return body;
-  },
-});
-
-const mount = (options: Partial<FixtureOptions> = {}) =>
-  mountEffect((container, key) =>
-    BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key })
-  );
-
-const startInput = (label = "Stay") =>
-  page.getByRole("textbox", { name: `Start Date, ${label}`, exact: true });
-const endInput = (label = "Stay") => page.getByRole("textbox", { name: `End Date, ${label}`, exact: true });
-const group = () => page.getByRole("group", { name: "Stay", exact: true });
-const trigger = () => page.getByRole("button", { name: "Calendar Stay" });
-const dialog = () => page.getByRole("dialog", { name: "Calendar Stay" });
-const events = () => page.getByRole("status", { name: "Events" });
-const after = () => page.getByRole("button", { name: "After" });
-const dayButton = (name: string) => page.getByRole("button", { name, exact: true });
-const presetGroup = () => page.getByRole("radiogroup", { name: "Date presets" });
-const REVERSED = "Start date must be before end date.";
-
-/** Types `text` into an input in place of its text, and commits it by leaving for After. */
-const typeInto = async (input: ReturnType<typeof startInput>, text: string) => {
-  await userEvent.fill(input, text);
-  await userEvent.click(after());
-};
+// each. `date-range-picker-draft.browser.test.ts` holds the typed draft's life, the presets'
+// validity, the calendar's session and the form's fields.
 
 describe("DateRangePicker wiring", () => {
   it("focuses the start input on a label press", async () => {
@@ -486,7 +266,9 @@ describe("DateRangePicker forms", () => {
   });
 
   it("blocks a submit with a required empty end", async () => {
-    mount({ end: null, required: true, saveButton: true });
+    mount({ start: null, end: null, required: true, saveButton: true });
+    // With the start filled, only the end's own constraint can block the submit.
+    await typeInto(startInput(), "10/05/2026");
     await userEvent.click(page.getByRole("button", { name: "Save" }));
 
     expect(events().element().textContent).toBe("");

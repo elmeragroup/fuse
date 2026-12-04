@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Command entry: the palette's dialog opens from its trigger, named from the dictionary in the
  * page's LocaleProvider locale, the search filters as the user types, and Enter runs the highlighted command.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCommand(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCommand({ page, label, root }: CheckContext): Promise<void> {
   await page.mouse.move(1, 1);
   await root.getByRole("button", { name: "Open palette", exact: true }).click();
   // The page's LocaleProvider is nb-NO, so the dictionary's names are Norwegian.

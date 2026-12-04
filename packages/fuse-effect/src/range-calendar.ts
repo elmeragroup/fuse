@@ -15,8 +15,9 @@
  *   midnight, else the clock in the provider's zone or the runtime's.
  * - Parts: `Calendar`'s, drawn alike; the root's slot is `range-calendar`, and the parts object
  *   also exposes the kit's `anchor`. The root's first child is a hidden prompt, "Click to start
- *   selecting date range" or "Click to finish selecting date range" in en-US, which the tab-stop
- *   day's `aria-describedby` points at while the user can pick it.
+ *   selecting date range" or "Click to finish selecting date range" in en-US, with an id the
+ *   calendar owns, which the tab-stop day's `aria-describedby` points at while the user can pick
+ *   it.
  * - Names: a day is named as `Calendar`'s, and an end of the value, while no range is in progress,
  *   starts with the range's description, as in "Selected Range: Monday, October 5 to Friday,
  *   October 9, 2026, Monday, October 5, 2026 selected".
@@ -56,9 +57,11 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import { NO_PROVIDER, toDay, todayFrom } from "./internal/calendar-grid";
 import type { TodaySource } from "./internal/calendar-grid";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { ordered, rangeCalendarView } from "./internal/range-calendar-grid";
 import type { RangeCalendarParts } from "./internal/range-calendar-grid";
+
+const LocaleReader = makeLocaleReader("RangeCalendar");
 
 export type { RangeCalendarParts } from "./internal/range-calendar-grid";
 

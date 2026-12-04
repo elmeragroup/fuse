@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Link entry: a link with its slot and the recipe's resting underline.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkLink(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkLink({ label, root }: CheckContext): Promise<void> {
   const link = root.getByRole("link", { name: "Pakket lenke", exact: true });
   assert.equal(await link.getAttribute("data-slot"), "link", `${label}: link slot`);
   assert.equal(

@@ -60,6 +60,9 @@ if (import.meta.main) {
   const command = parseReleaseCommand(process.argv.slice(2));
   const checkoutRoot = resolve(import.meta.dirname, "..");
   await Effect.runPromise(
-    Effect.flatMap(releasePackage(checkoutRoot), (pkg) => run(command, pkg, checkoutRoot))
+    Effect.flatMap(
+      releasePackage(checkoutRoot, command.mode === "retry" ? "no-notes" : "pending-notes"),
+      (pkg) => run(command, pkg, checkoutRoot)
+    )
   );
 }

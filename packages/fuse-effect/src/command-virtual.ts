@@ -16,7 +16,11 @@
  * - Highlight: the kit's `Autocomplete` is told the list is virtualized, so it does not scroll the
  *   highlight itself. The list scrolls the highlighted row into view, to its nearest edge, each time
  *   the highlight moves, so a jump past the rendered rows, such as the arrows wrapping or the first
- *   match after typing, brings it into view. A wheel scroll moves no highlight, so it scrolls freely.
+ *   match after typing, brings it into view. A wheel scroll moves no highlight, so it scrolls freely,
+ *   and the highlighted row stays mounted at its offset outside the window, as React Fuse keeps it,
+ *   so `aria-activedescendant` names an element and Enter runs that row.
+ * - Focus: the listbox keeps the kit list's `tabindex="-1"` over the viewport's `0`, which the kit
+ *   writes while the rows overflow, so the list adds no Tab stop and focus stays in the input.
  * - Padding: the list keeps `Command.List`'s padding, the small surface gap, on its scroll element,
  *   where React Fuse's virtualizer adds the same padding to its scroll space.
  * - First measure: the kit's list observes only itself when it mounts, and finds its viewport, its
@@ -31,15 +35,10 @@
  *
  * - A pointer that highlights a row partly out of view scrolls it fully into view, since the list
  *   scrolls on every highlight change; Base UI scrolls on the keyboard's only.
- * - A wheel scroll that moves the highlighted row out of the window unmounts it, so
- *   `aria-activedescendant` names no element until the highlight moves. Enter still runs it, since
- *   the kit runs the highlighted item from its model, where Base UI clicks the row's element and
- *   React Fuse keeps that row mounted. The kit's `VirtualList` keeps only focused and `sticky` rows
- *   mounted, and a `sticky` row stays mounted only above the window.
  * - The composition errors are types: `CommandVirtualList` takes only a virtualized search's parts,
- *   and a virtualized search has no `list` part. A cast or a widened `virtualized` that gets past
- *   them throws a `CommandCompositionError` instead, as React Fuse's
- *   `virtual-list-without-virtualized` and `virtualized-list-without-render` do.
+ *   and a virtualized search has no `list` part. A cast that hands this list the parts of a
+ *   search that is not virtualized throws a `CommandCompositionError` instead, as React Fuse's
+ *   `virtual-list-without-virtualized` does.
  */
 import * as Effect from "effect/Effect";
 import * as Component from "effect/ui/Component";
@@ -143,24 +142,36 @@ export const CommandVirtualList = <Msg, R = never>(
               id: `${String(highlighted)}:${items[highlighted]?.value ?? ""}`,
             },
     },
-    view: (list) =>
-      list
-        .viewport(
-          source.kitList(
-            styled(h.div.class(options.class), source.listClass, { "data-slot": "command-list" })
+    view: (list) => {
+      // The window, and the highlighted row wherever it is, so `aria-activedescendant` always names
+      // an element. Rows are placed absolutely, so one row past the window sits at its own offset.
+      const mounted =
+        highlighted < 0 || highlighted >= items.length || list.items.includes(highlighted)
+          ? list.items
+          : [...list.items, highlighted].toSorted((a, b) => a - b);
+      return (
+        list
+          .viewport(
+            source.kitList(
+              styled(h.div.class(options.class), source.listClass, { "data-slot": "command-list" })
+            )
           )
-        )
-        .children(
-          items.length === 0
-            ? null
-            : list.list(h.div.attr("role", "presentation").onMount(SyncBeforeFirstResize())).children(
-                list.items.map((index) => {
-                  const item = items[index];
-                  return item === undefined
-                    ? null
-                    : list.item({ element: row(item, index).key(item.value), index });
-                })
-              )
-        ),
+          // The viewport writes `tabindex="0"` while the rows overflow, for a list with no focusable
+          // rows. Focus stays in the search's input, so the listbox keeps the kit list's `-1`.
+          .attr("tabindex", "-1")
+          .children(
+            items.length === 0
+              ? null
+              : list.list(h.div.attr("role", "presentation").onMount(SyncBeforeFirstResize())).children(
+                  mounted.map((index) => {
+                    const item = items[index];
+                    return item === undefined
+                      ? null
+                      : list.item({ element: row(item, index).key(item.value), index });
+                  })
+                )
+          )
+      );
+    },
   });
 };

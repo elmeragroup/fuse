@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Collapsible entry, imported by its subpath, opened, and its panel clipped by the packed
  * sheet's height transition.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCollapsible(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCollapsible({ label, root }: CheckContext): Promise<void> {
   const trigger = root.getByRole("button", { name: "Delivery window", exact: true });
   assert.equal(await trigger.getAttribute("aria-expanded"), "false", `${label}: collapsible closed`);
   await trigger.click();

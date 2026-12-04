@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The ConfirmButton entry: the first press arms it, with the armed fill, and the second confirms.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkConfirmButton(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkConfirmButton({ label, root }: CheckContext): Promise<void> {
   const remove = root.getByRole("button", { name: "Slett", exact: true });
   const rest = await remove.evaluate((button) => getComputedStyle(button).backgroundColor);
   await remove.click();

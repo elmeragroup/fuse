@@ -529,7 +529,13 @@ export function SkeletonReveal<T>(props: SkeletonRevealProps<T>): ReactElement {
     leavingNow: boolean
   ): ReactElement =>
     pane.kind === "skeleton" ? (
-      <SkeletonPane key={pane.id} standIn={pane.node} paneRef={paneRef(pane.id)} leaving={leavingNow} />
+      <SkeletonPane
+        key={pane.id}
+        standIn={pane.node}
+        paneRef={paneRef(pane.id)}
+        leaving={leavingNow}
+        served={served}
+      />
     ) : (
       // While a swap is under way neither content pane anchors a scrolled ancestor's scroll:
       // inserting the incoming pane before the leaving one would otherwise scroll it by the incoming

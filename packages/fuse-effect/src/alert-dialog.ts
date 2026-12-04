@@ -72,16 +72,21 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import { Button } from "./button";
 import type { DialogSize } from "./dialog";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
+  makeOverlayExclusionReader,
   OverlayDismissal,
-  OverlayExclusionReader,
 } from "./internal/overlay-exclusion";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("AlertDialog");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("AlertDialog");
 
 const warningIcon = phosphorIcon(WarningOctagon);
 const infoIcon = phosphorIcon(Info);
@@ -234,6 +239,7 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                       const cancel = localizedLabel(
                         h,
                         {
+                          reader: LocaleReader,
                           key: "alert-dialog-cancel-label",
                           explicit: contentOptions.cancelLabel,
                           locale,

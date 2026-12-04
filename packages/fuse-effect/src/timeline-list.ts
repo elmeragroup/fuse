@@ -45,10 +45,12 @@ import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("TimelineList");
 
 const check = phosphorIcon(Check);
 const cross = phosphorIcon(X);

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * are nb-NO's, its stepper steps to the bound and commits, the stepper at the bound takes the
  * recipe's disabled fill, the label row's check shows once it commits, and the arrow keys step back.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkNumberField(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkNumberField({ page, label, root, containing }: CheckContext): Promise<void> {
   const input = root.getByRole("textbox", { name: "Packs", exact: true });
   const increase = root.getByRole("button", { name: "Øk Packs", exact: true });
   const committed = root.getByRole("status", { name: "Committed packs" });
@@ -33,9 +31,10 @@ async function checkNumberField(page: Page, { label, root }: CheckContext): Prom
   assert.equal(await input.inputValue(), "3", `${label}: stepped to the bound`);
   assert.equal(await increase.getAttribute("aria-disabled"), "true", `${label}: stepper at the bound`);
   // The frame's crossfade shows the check, the row's second mark, at full opacity once it commits.
-  const marks = root
-    .locator('[data-slot="field"]', { has: page.getByRole("textbox", { name: "Packs", exact: true }) })
-    .locator("svg.absolute");
+  const marks = containing(root.locator('[data-slot="field"]'), "textbox", {
+    name: "Packs",
+    exact: true,
+  }).locator("svg.absolute");
   await marks.nth(1).evaluate(async (mark) => {
     await Promise.allSettled(mark.getAnimations().map((animation) => animation.finished));
   });

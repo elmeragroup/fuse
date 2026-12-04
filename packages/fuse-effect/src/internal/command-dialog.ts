@@ -12,9 +12,11 @@ import { commandContentShellClass } from "@elmeragroup/fuse-core/styles/inner-co
 
 import { Dialog } from "../dialog";
 import type { DialogParts } from "../dialog";
-import { DEFAULT_LOCALE, LocaleReader } from "./locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
+
+const LocaleReader = makeLocaleReader("CommandDialog");
 
 const slots = commandVariants();
 

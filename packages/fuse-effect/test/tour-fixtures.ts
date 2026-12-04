@@ -97,6 +97,8 @@ export const DemoProps = Schema.Struct({
   late: LateReader,
   /** A Fuse tooltip, "Hint", beside the page controls. */
   tooltip: Boolean$,
+  /** Whether the app stops drawing the `Tour` as it hears `Ended`, as an app that navigates away. */
+  leaveOnEnd: Boolean$,
 });
 
 export type DemoOptions = typeof DemoProps.Type;
@@ -114,6 +116,7 @@ const DEFAULTS: DemoOptions = {
   shifting: false,
   late: "none",
   tooltip: false,
+  leaveOnEnd: false,
 };
 
 const popupBody = (
@@ -167,6 +170,7 @@ const Demo = Html.component({
     opened: Schema.Boolean,
     remounts: Schema.Finite,
     tip: Schema.Boolean,
+    left: Schema.Boolean,
   }),
   message: DemoMessage,
 }).make({
@@ -178,10 +182,15 @@ const Demo = Html.component({
     opened: false,
     remounts: 0,
     tip: false,
+    left: false,
   }),
   update: {
     Changed: ($, { session }) => $.evolve({ session }),
-    Reported: ($, { event }) => $.evolve({ events: (all) => [...all, event] }),
+    Reported: ($, { event }) =>
+      $.evolve({
+        events: (all) => [...all, event],
+        left: (left) => left || ($.props.leaveOnEnd && event._tag === "Ended"),
+      }),
     Failed: ($, { source }) => $.evolve({ failures: (all) => [...all, source] }),
     Shifted: ($) => $.evolve({ shifted: true }),
     Opened: ($) => $.evolve({ opened: true, remounts: (count) => count + 1 }),
@@ -189,6 +198,7 @@ const Demo = Html.component({
   },
   view: (h, model) => {
     const { tours, popup, minimal, autoStartCooldownMs } = h.props;
+    if (model.left) return h.p.children("Left the tour");
     return Tour(h, {
       props: { session: model.session, autoStartCooldownMs },
       onEmit: {
@@ -307,15 +317,21 @@ const Demo = Html.component({
   },
 });
 
-/** Mounts the demo with `storage`, a fresh memory storage unless given. */
-export const mountTour = (options: Partial<DemoOptions> = {}, storage: TourStorage = memoryTourStorage()) => {
-  const mounted = mountEffect((container, key) =>
-    BrowserHost.mount(
-      Component.provide(Demo, Layer.succeed(TourStore, storage)),
-      { ...DEFAULTS, ...options },
-      container,
-      { key }
-    )
+/** Mounts the demo with `storage`, a fresh memory storage unless given, in `parent`. */
+export const mountTour = (
+  options: Partial<DemoOptions> = {},
+  storage: TourStorage = memoryTourStorage(),
+  parent: ParentNode = document.body
+) => {
+  const mounted = mountEffect(
+    (container, key) =>
+      BrowserHost.mount(
+        Component.provide(Demo, Layer.succeed(TourStore, storage)),
+        { ...DEFAULTS, ...options },
+        container,
+        { key }
+      ),
+    parent
   );
   return { ...mounted, storage };
 };

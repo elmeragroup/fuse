@@ -21,8 +21,8 @@
  *   `label`, name the input with an `aria-label` on the `input` builder.
  * - Field: the input is the field's control. The description and the shown error describe it, and
  *   `invalid` marks it `aria-invalid` and shows `errorMessage`. A required field that is invalid
- *   and empty shows `requiredMessage`, else the locale's message for a missing choice, "Choose an
- *   option." in `en-US`. A disabled `FieldSet` around the field disables the combobox.
+ *   and empty, with `value` left out, `null` or `""` as the kit counts it, shows `requiredMessage`,
+ *   else the locale's message for a missing choice, "Choose an option." in `en-US`. A disabled `FieldSet` around the field disables the combobox.
  * - Forms: with `name` or `required`, the kit's hidden input submits the selected value under
  *   `name`, never the input's text. A disabled field submits nothing, and a read-only one opens to
  *   show its options, changes nothing, and still submits.
@@ -84,10 +84,15 @@ export type ComboboxFieldOptions<V extends string, Msg, RV, RF> = Omit<
   FieldFrameOptions<Msg> &
   Pick<ComboboxInputOptions, "showClear" | "clearLabel" | "triggerLabel"> & {
     /**
-     * The Combobox's props. The field takes one selection and always draws its popup, so `multiple`,
-     * `inline` and `inputInPopup` are left out.
+     * The Combobox's props, for one selection and a popup under the input. `value` is one value, or
+     * `null` or `""` for none, and `multiple`, `inline` and `inputInPopup` cannot be set.
      */
-    readonly props: Omit<KitComboboxProps<V>, "multiple" | "inline" | "inputInPopup">;
+    readonly props: Omit<KitComboboxProps<V>, "value" | "multiple" | "inline" | "inputInPopup"> & {
+      readonly value?: V | null | undefined;
+      readonly multiple?: undefined;
+      readonly inline?: undefined;
+      readonly inputInPopup?: undefined;
+    };
     /**
      * Whether the field is invalid: the input is marked `aria-invalid`, the field box takes the
      * invalid look, and the error shows.
@@ -161,7 +166,8 @@ export const makeComboboxField = <V extends string>(options: { readonly value: S
         id: props.id,
         invalid: invalid ? true : undefined,
         disabled: props.disabled,
-        filled: props.value !== undefined && props.value !== null,
+        // An empty string is no value, as the kit's hidden input counts it.
+        filled: props.value !== undefined && props.value !== null && props.value !== "",
         required: props.required,
       },
       view: (frame) =>
@@ -169,8 +175,9 @@ export const makeComboboxField = <V extends string>(options: { readonly value: S
           ...kit,
           key: undefined,
           size,
-          // The field's `disabled` covers a disabled `FieldSet` around it.
-          props: { ...props, disabled: frame.disabled },
+          // The field's `disabled` covers a disabled `FieldSet` around it, and its modes hold even
+          // for props a cast let past the field's type.
+          props: { ...props, disabled: frame.disabled, multiple: false, inline: false, inputInPopup: false },
           view: (combobox) =>
             frame.draw([
               combobox.inputWithButtons(frame.control(input), {

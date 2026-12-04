@@ -19,7 +19,7 @@ export const dateRangePickerView = <Msg>(
   picker: DateRangePickerParts<Msg>,
   presets: View.Content<Msg> | null = null
 ) => {
-  const calendar = calendarView(h, picker);
+  const calendar = picker.calendar((parts) => calendarView(h, parts));
   const times = [picker.startTimeField(h.input), picker.endTimeField(h.input)];
   return picker
     .pickerRoot(h.div)

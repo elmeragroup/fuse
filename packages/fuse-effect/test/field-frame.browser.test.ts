@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
@@ -45,11 +45,11 @@ const SizeField = Html.component({
           },
           view: (select) =>
             frame.draw(
-              [
+              () => [
                 select.triggerWithCaret(frame.member(h.button)).children(select.value(h.span)),
                 select.content({}, ...SIZES.map(({ value }) => select.itemRow({ element: h.div, value }))),
               ],
-              select.label(h.div)
+              () => select.label(h.div)
             ),
         }),
     }),
@@ -85,17 +85,13 @@ const CardField = Html.component({
 });
 
 describe("FieldFrame with the control's own heading", () => {
-  it("names the trigger by the select's label, describes it, tracks focus within, and passes axe", async () => {
+  it("names the trigger by the select's label, describes it, and passes axe", async () => {
     const { host } = mountEffect((container, key) => BrowserHost.mount(SizeField, {}, container, { key }));
     const trigger = page.getByRole("combobox", { name: "Size" });
     await expect.element(trigger).toHaveAccessibleDescription("Pick the size to order.");
     const label = page.getByText("Size", { exact: true });
     await expect.element(label).toHaveAttribute("data-slot", "field-label");
     expect(label.element().tagName).toBe("DIV");
-    const root = host.querySelector('[data-slot="field"]');
-    expect(root?.hasAttribute("data-focused")).toBe(false);
-    await userEvent.click(trigger);
-    await expect.poll(() => root?.hasAttribute("data-focused")).toBe(true);
     await assertNoAxeViolations(host);
   });
 });

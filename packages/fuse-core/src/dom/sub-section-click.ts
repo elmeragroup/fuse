@@ -1,3 +1,4 @@
+import { isElement, isHTMLElementNamed } from "./dom-node";
 import { OWN_CLICK_SELECTOR, selectionReaches } from "./own-click";
 
 /**
@@ -11,7 +12,7 @@ import { OWN_CLICK_SELECTOR, selectionReaches } from "./own-click";
  * @param row - The row that received the click.
  */
 export function selectFromSubSection(event: MouseEvent, row: Element): void {
-  if (event.defaultPrevented || !(event.target instanceof Element)) {
+  if (event.defaultPrevented || !isElement(event.target)) {
     return;
   }
   // A renderer can bubble clicks from portals, and a row nested in a SubSection bubbles its own;
@@ -31,7 +32,7 @@ export function selectFromSubSection(event: MouseEvent, row: Element): void {
   // Clicking it toggles the control. Focusing it moves focus to the visible control, as a click on
   // the label row does, so keyboard navigation continues from the chosen row.
   const label = row.querySelector(":scope > label");
-  const control = label instanceof HTMLLabelElement ? label.control : null;
+  const control = isHTMLElementNamed(label, "label") ? label.control : null;
   control?.click();
   control?.focus({ preventScroll: true });
 }

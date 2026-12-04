@@ -215,6 +215,37 @@ describe("Sidebar toggle paths", () => {
     expect(record()).toBe("desktop false trigger-press");
   });
 
+  it("keeps the `disabled` and `type` the consumer writes on the trigger's own button", async () => {
+    mount({ triggerAttributes: true });
+    const trigger = await vi.waitFor(() => roleNamed("button", "Toggle sidebar"));
+    expect(trigger).toBeDisabled();
+    expect(trigger.getAttribute("type")).toBe("submit");
+  });
+
+  it("keeps the `disabled` and `type` the consumer passes the trigger as props", async () => {
+    const { stop } = mount({ triggerProps: { disabled: true } });
+    const disabled = await vi.waitFor(() => roleNamed("button", "Toggle sidebar"));
+    expect(disabled).toBeDisabled();
+    await stop();
+    mount({ triggerProps: { type: "submit" } });
+    const submit = await vi.waitFor(() => roleNamed("button", "Toggle sidebar"));
+    expect(submit.getAttribute("type")).toBe("submit");
+  });
+
+  it("keeps the rail as it is on a press of a disabled trigger that stays focusable", async () => {
+    mount({ triggerProps: { disabled: true, focusableWhenDisabled: true } });
+    const trigger = await vi.waitFor(() => roleNamed("button", "Toggle sidebar"));
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    // Playwright refuses to click an aria-disabled element, so the click goes to the button itself.
+    trigger.click();
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    // Presses are taken in order, so a toggle from the trigger would show before the rail's.
+    await userEvent.click(bySlot("sidebar-rail"));
+    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    expect(record()).toBe("desktop false rail-press");
+  });
+
   it("toggles from the rail, a mouse-only strip with a localized title", async () => {
     mount();
     const strip = await vi.waitFor(() => bySlot("sidebar-rail"));

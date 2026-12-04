@@ -18,7 +18,10 @@
  *   calendar reads it when the consumer passes no `today`, and before the provider's first read,
  *   as in a server render, reads the clock as it draws. The provider is the source: a calendar
  *   with no provider above it reads the clock in the runtime's zone each time it draws, and does
- *   not move on its own at midnight.
+ *   not move on its own at midnight. The next day starts when the zone's clock reaches its first
+ *   instant, so a clock change at the end of a day neither skips nor repeats one. When `timeZone`
+ *   changes, the provider shares no today until it has read the clock in the new zone, and the
+ *   calendars read the clock there themselves.
  * - A component reads the nearest provider above it at any depth, as React context does, so a
  *   provider around one region overrides the outer one there.
  */
@@ -62,50 +65,58 @@ const Shared = Schema.Struct({
   today: Schema.optional(Schema.DateTimeUtc),
 });
 
-/** The provider's model: today, as the midnight-UTC day the kit takes, once the provider has read it. */
+/** Today as the provider read it: the midnight-UTC day the kit takes, and the zone it was read in. */
+const Reading = Schema.Struct({ today: Schema.DateTimeUtc, zone: Schema.String });
+
+/** The provider's model: its last reading of today, once it has read the clock. */
 const Model = Schema.Struct({
-  today: Schema.NullOr(Schema.DateTimeUtc),
+  reading: Schema.NullOr(Reading),
   /** How often the page has become visible again, which restarts the clock's read. */
   wakes: Schema.Finite,
 });
 
 const Message = UiSchema.TaggedEnum({
-  ReadToday: { today: Schema.DateTimeUtc },
+  ReadToday: { reading: Reading },
   ChangedVisibility: { visible: Schema.Boolean },
 });
-
-/**
- * The provider's shared value. `Intl` throws a `RangeError` for a name that is not an IANA zone,
- * and accepts a missing one.
- *
- * @param props - The provider's props.
- * @param today - Today, once the provider has read it.
- * @returns The locale, the time zone and today.
- */
-const shared = (props: LocaleProviderProps, today: DateTime.Utc | null): typeof Shared.Type => {
-  Intl.DateTimeFormat("en-US", { timeZone: props.timeZone });
-  const value: Types.Mutable<typeof Shared.Type> = { locale: props.locale };
-  if (props.timeZone !== undefined) value.timeZone = props.timeZone;
-  if (today !== null) value.today = today;
-  return value;
-};
 
 /** The runtime's zone, which today is read in without a `timeZone`. */
 const runtimeZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
- * Today's date in a zone at an instant, and the milliseconds until the zone's next midnight. The
- * next midnight is found in the zone itself, so a day that a clock change shortens or lengthens
- * ends when it ends there.
+ * The provider's shared value. `Intl` throws a `RangeError` for a name that is not an IANA zone,
+ * and accepts a missing one. Today is shared only while it was read in the zone the props name, so
+ * a zone that changes is never paired with the old zone's day: until the clock's read in the new
+ * zone lands, the calendars read the clock themselves.
+ *
+ * @param props - The provider's props.
+ * @param reading - Today and its zone, once the provider has read them.
+ * @returns The locale, the time zone and today.
+ */
+const shared = (props: LocaleProviderProps, reading: typeof Reading.Type | null): typeof Shared.Type => {
+  Intl.DateTimeFormat("en-US", { timeZone: props.timeZone });
+  const value: Types.Mutable<typeof Shared.Type> = { locale: props.locale };
+  if (props.timeZone !== undefined) value.timeZone = props.timeZone;
+  if (reading?.zone === (props.timeZone ?? runtimeZone())) value.today = reading.today;
+  return value;
+};
+
+/**
+ * Today's date in a zone at an instant, and the milliseconds until the next day starts there. The
+ * next day is the civil date after today, and its start is resolved in the zone, so a day that a
+ * clock change shortens, lengthens or starts after its midnight ends when it ends there.
  *
  * @param millis - The instant, in epoch milliseconds.
  * @param zone - An IANA time zone.
  * @returns Today, and the wait until tomorrow.
  */
 const dayAt = (millis: number, zone: string) => {
-  const now = DateTime.makeZonedUnsafe(millis, { timeZone: zone });
-  const tomorrow = DateTime.startOf(DateTime.add(now, { days: 1 }), "day");
-  return { today: DateTime.removeTime(now), wait: DateTime.toEpochMillis(tomorrow) - millis };
+  const today = DateTime.removeTime(DateTime.makeZonedUnsafe(millis, { timeZone: zone }));
+  const tomorrow = DateTime.makeZonedUnsafe(DateTime.toDateUtc(DateTime.add(today, { days: 1 })), {
+    timeZone: zone,
+    adjustForTimeZone: true,
+  });
+  return { today, wait: DateTime.toEpochMillis(tomorrow) - millis };
 };
 
 /**
@@ -120,7 +131,7 @@ const todays = (zone: string) =>
     Effect.gen(function* () {
       if (wait > 0) yield* Effect.sleep(wait);
       const read = dayAt(yield* Clock.currentTimeMillis, zone);
-      return [read.today, Math.max(1, read.wait)] as const;
+      return [{ today: read.today, zone }, Math.max(1, read.wait)] as const;
     })
   );
 
@@ -136,19 +147,23 @@ export const LocaleProvider = Html.component({
   model: Model,
   message: Message,
   restore: false,
-  shares: { value: ({ props, model }) => shared(props, model.today), schema: Shared },
+  shares: { value: ({ props, model }) => shared(props, model.reading), schema: Shared },
 }).make({
-  init: () => ({ today: null, wakes: 0 }),
+  init: () => ({ reading: null, wakes: 0 }),
   update: {
-    ReadToday: ($, { today }) =>
-      $.model.today !== null && DateTime.Equivalence($.model.today, today) ? $.model : $.evolve({ today }),
+    ReadToday: ($, { reading }) =>
+      $.model.reading !== null &&
+      $.model.reading.zone === reading.zone &&
+      DateTime.Equivalence($.model.reading.today, reading.today)
+        ? $.model
+        : $.evolve({ reading }),
     ChangedVisibility: ($, { visible }) => (visible ? $.evolve({ wakes: (wakes) => wakes + 1 }) : $.model),
   },
   subscriptions: ({ props, model }) => [
     Subscription.make("today", [props.timeZone ?? runtimeZone(), model.wakes], ([zone]) =>
-      Stream.map(todays(zone), (today) => Message.ReadToday({ today }))
+      Stream.map(todays(zone), (reading) => Message.ReadToday({ reading }))
     ),
     HtmlSubscription.onVisibility((visible) => Message.ChangedVisibility({ visible })),
   ],
-  parts: (p, model) => shared(p.props, model.today),
+  parts: (p, model) => shared(p.props, model.reading),
 });

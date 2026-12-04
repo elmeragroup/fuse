@@ -48,6 +48,16 @@ const SidebarFixtureProps = Schema.Struct({
   skeletons: Schema.Finite,
   /** A submenu under the last row, with a sub row named "Archive". */
   submenu: Schema.Boolean,
+  /** Whether the trigger's own `h.button` carries `disabled` and `type="submit"`. */
+  triggerAttributes: Schema.Boolean,
+  /** The trigger's Button props, or `null` for none. */
+  triggerProps: Schema.NullOr(
+    Schema.Struct({
+      disabled: Schema.optional(Schema.Boolean),
+      focusableWhenDisabled: Schema.optional(Schema.Boolean),
+      type: Schema.optional(Schema.Literals(["button", "submit", "reset"])),
+    })
+  ),
 });
 
 /** The fixture's props. */
@@ -68,6 +78,8 @@ export const SIDEBAR_DEFAULTS: SidebarFixtureOptions = {
   rows: [{ name: "Orders", kind: "link" }],
   skeletons: 0,
   submenu: false,
+  triggerAttributes: false,
+  triggerProps: null,
 };
 
 type Msg = typeof SidebarMessage.Type;
@@ -170,39 +182,38 @@ const SidebarFixture = Html.component({
             sidebar.menuItem(h.li).children(draw(tip.trigger), ...ends, tip.content)
           );
         };
-        return sidebar
-          .provider(h.div)
-          .children(
-            sidebar.root(
-              { side: props.side, variant: props.variant, collapsible: props.collapsible },
-              sidebar
-                .content(h.div)
-                .children(
-                  sidebar
-                    .group(h.div)
-                    .children(
-                      sidebar
-                        .menu(h.ul)
-                        .children(
-                          ...props.rows.map(row),
-                          ...Array.from({ length: props.skeletons }, (_, index) =>
-                            sidebar
-                              .menuItem(h.li.key(`skeleton-${String(index)}`))
-                              .children(sidebar.menuSkeleton({ showIcon: true }))
-                          )
-                        )
-                    )
-                ),
-              sidebar.rail(h.button)
-            ),
+        return sidebar.provider(h.div).children(
+          sidebar.root(
+            { side: props.side, variant: props.variant, collapsible: props.collapsible },
             sidebar
-              .inset(h.main)
+              .content(h.div)
               .children(
-                sidebar.trigger(),
-                h.button.attr("type", "button").children("After"),
-                h.output.attr("aria-label", "Record").children(model.record.join(", "))
-              )
-          );
+                sidebar
+                  .group(h.div)
+                  .children(
+                    sidebar
+                      .menu(h.ul)
+                      .children(
+                        ...props.rows.map(row),
+                        ...Array.from({ length: props.skeletons }, (_, index) =>
+                          sidebar
+                            .menuItem(h.li.key(`skeleton-${String(index)}`))
+                            .children(sidebar.menuSkeleton({ showIcon: true }))
+                        )
+                      )
+                  )
+              ),
+            sidebar.rail(h.button)
+          ),
+          sidebar.inset(h.main).children(
+            sidebar.trigger({
+              element: props.triggerAttributes ? h.button.attrs({ type: "submit", disabled: "" }) : undefined,
+              props: props.triggerProps ?? undefined,
+            }),
+            h.button.attr("type", "button").children("After"),
+            h.output.attr("aria-label", "Record").children(model.record.join(", "))
+          )
+        );
       },
     });
     return props.provider === null

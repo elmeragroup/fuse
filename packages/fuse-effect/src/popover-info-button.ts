@@ -61,11 +61,13 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { Button } from "./button";
 import type { ButtonOptions, ButtonSize, ButtonVariant } from "./button";
 import { Info } from "./icons";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { Popover } from "./popover";
 import type { PopoverParts } from "./popover";
+
+const LocaleReader = makeLocaleReader("PopoverInfoButton");
 
 type Recipe = NonNullable<Parameters<typeof popoverInfoButtonStyles>[0]>;
 

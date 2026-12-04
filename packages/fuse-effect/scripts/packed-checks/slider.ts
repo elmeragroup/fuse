@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * A range Slider in the page's nb-NO provider: its thumbs take the strings' names, announce their
  * values with a decimal comma, sit on the track where their values put them, and commit a key step.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSlider(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSlider({ page, label, root }: CheckContext): Promise<void> {
   const low = root.getByRole("slider", { name: "Pris, minimum", exact: true });
   const high = root.getByRole("slider", { name: "Pris, maksimum", exact: true });
   assert.equal(await low.getAttribute("aria-valuetext"), "0,5", `${label}: the low thumb's value text`);

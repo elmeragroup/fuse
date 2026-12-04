@@ -73,8 +73,10 @@ import type { DateBounds, TimeEntry, TimeInputBuilder } from "./internal/date-en
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("DateField");
 
 export type { DateBounds, TimeEntry } from "./internal/date-entry";
 

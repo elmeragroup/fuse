@@ -53,9 +53,11 @@ import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-
 
 import type { ButtonSize } from "./button";
 import { CaretLeft, CaretRight, DotsThree } from "./icons";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Pagination");
 
 const { base, content, link, linkIcon, ellipsis, ellipsisIcon } = paginationVariants();
 

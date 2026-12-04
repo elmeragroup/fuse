@@ -24,8 +24,12 @@
  * - Escape: while armed the button cancels Escape's default, so the kit's Dialog, Popover and the
  *   other overlays, which ignore an Escape something already canceled, stay open. The first Escape
  *   disarms and a second one closes the overlay, as in React Fuse.
- * - Forms and focus: Button's. `type` is `"button"` unless `props.type` says otherwise.
- *   `disabled` and `pending` draw the button disarmed and ignore presses.
+ * - Forms and focus: Button's. `type` is `"button"` unless `props.type` says otherwise. The arming
+ *   press cancels the button's native activation, so a `"submit"` or `"reset"` button submits or
+ *   resets its form only on the confirming press. `disabled` and `pending` draw the button disarmed
+ *   and ignore presses.
+ * - Held Enter: the button cancels each auto-repeat of a held Enter and sends nothing for it, so
+ *   holding Enter arms the button once and never confirms it.
  *
  * **Decided differences from React Fuse**
  *
@@ -35,9 +39,14 @@
  *   consumer clears `armed` when it disables the button or starts the action, or the button shows
  *   armed again once it is enabled.
  * - No `isVisuallyDisabled`: Fuse's Button for Effect UI has none, as its record says.
- * - The button handles `keydown` and `blur` itself, so it throws at render when the element already
- *   handles either, as the kit's Button does for `click`. React Fuse calls the consumer's
- *   `onKeyDown` and `onBlur` after its own.
+ * - A held Enter never confirms the button, and the arming press never submits or resets its
+ *   form, whichever of the two React Fuse's ConfirmButton still does.
+ * - The button handles `keydown`, `blur` and `click` itself, so it throws at render when the
+ *   element already handles any of them, as the kit's Button does for `click`. React Fuse calls the
+ *   consumer's `onKeyDown` and `onBlur` after its own.
+ * - The held Enter guard is the element's mount, and Effect UI gives an element one mount of the
+ *   consumer's, so the button throws at render when the element already has one. Put that mount on
+ *   an element around the button.
  */
 import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
@@ -49,6 +58,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Button } from "./button";
 import type { ButtonOptions } from "./button";
+import { GuardRepeatedEnter } from "./internal/enter-repeat-guard";
 
 /**
  * Options for `ConfirmButton`: Button's options without `onPress`, the consumer's `armed`, the
@@ -63,7 +73,9 @@ export type ConfirmButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "onPress"
    * disarmed whatever this says, so clear it when the button is disabled or its action starts.
    */
   readonly armed: boolean;
-  /** The message the first press sends. The consumer's `update` sets `armed`. */
+  /**
+   * The message the first press sends. The consumer's `update` sets `armed`.
+   */
   readonly onArm: NoInfer<Msg>;
   /** The message the second press sends. The consumer's `update` clears `armed` and acts. */
   readonly onConfirm: NoInfer<Msg>;
@@ -119,10 +131,31 @@ export const ConfirmButton = <Msg, R = never>(
   const isArmed = armed && !inert;
   const swapsLabel = isArmed && armedChildren !== undefined;
   const label = labelNodes(h, swapsLabel ? armedChildren : children, swapsLabel ? "armed" : "rest");
-  return Button<Msg, R>(h, { ...button, onPress: isArmed ? onConfirm : onArm }).forward((node) => {
-    if (node.handlers.keydown !== undefined || node.handlers.blur !== undefined) {
+  // Only the confirming press goes through Button's `onPress`. The arming press is the button's own
+  // click, which cancels the native activation, so a submit or reset button leaves its form alone
+  // until it is confirmed. The kit's Button throws on a click handler of the element's own when
+  // `focusableWhenDisabled` is set, so the enabled, disarmed button, which that option leaves
+  // unchanged, goes without it.
+  const arming = !isArmed && !inert;
+  const props =
+    arming && button.props !== undefined
+      ? { ...button.props, focusableWhenDisabled: undefined }
+      : button.props;
+  return Button<Msg, R>(h, { ...button, props, onPress: isArmed ? onConfirm : undefined }).forward((node) => {
+    if (
+      node.handlers.keydown !== undefined ||
+      node.handlers.blur !== undefined ||
+      node.handlers.click !== undefined
+    ) {
       throw new Error(
-        "ConfirmButton: the element already handles keydown or blur, which ConfirmButton would replace"
+        "ConfirmButton: the element already handles keydown, blur or click, which ConfirmButton handles itself. Send your message from onArm, onConfirm or onDisarm, or handle the event on an element around the button."
+      );
+    }
+    // `onMount` throws on a second mount of the consumer's, and only a component's part adds a mount
+    // of its own beside it, which a plain function such as this one cannot make.
+    if (node.mount !== undefined) {
+      throw new Error(
+        `ConfirmButton: the element already has the mount ${node.mount.name}, and an element takes one. ConfirmButton's held Enter guard is that mount, so put yours on an element around the button.`
       );
     }
     const restLabel = node.elementAttrs["aria-label"];
@@ -141,10 +174,18 @@ export const ConfirmButton = <Msg, R = never>(
           ? h.span.attr("aria-live", "polite").class("sr-only").children(announcement)
           : null
       );
+    // A native button presses itself on each auto-repeated Enter, so a held Enter would arm the
+    // button and then confirm it. The guard cancels each repeat and sends nothing, so only a fresh
+    // press acts.
+    const keyed = drawn
+      .onMount(GuardRepeatedEnter())
+      .on("keydown", ({ key }) => (key === "Escape" && isArmed ? onDisarm : undefined), {
+        preventDefault: true,
+      });
     return isArmed
-      ? drawn
-          .on("keydown", ({ key }) => (key === "Escape" ? onDisarm : undefined), { preventDefault: true })
-          .on("blur", onDisarm)
-      : drawn;
+      ? keyed.on("blur", onDisarm)
+      : arming
+        ? keyed.on("click", onArm, { preventDefault: true })
+        : keyed;
   });
 };

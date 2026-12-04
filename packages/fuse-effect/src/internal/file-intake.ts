@@ -5,6 +5,8 @@
 // as React Fuse judges them. Its events keep the kit's `Picked` and `Rejected` shapes, so a consumer's
 // handlers read the same as on the kit's `FileDrop`.
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -17,8 +19,12 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
-import { isHTMLElement, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
+import { isHTMLElement, isHTMLElementNamed, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
 import * as Accept from "@elmeragroup/fuse-core/dom/file-upload/accept";
+import {
+  isFileDrag,
+  registerDocumentDropGuard,
+} from "@elmeragroup/fuse-core/dom/file-upload/document-drop-guard";
 import { expand, read } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
 import type { ReadEntry } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
 import { split } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
@@ -27,8 +33,10 @@ import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { isTextEntry } from "@elmeragroup/fuse-core/dom/text-entry";
 
 // `Schema.File`, so a log or a page state that records a pick encodes each file's bytes, as the kit
-// asks of a `File` kept in a Model.
-const FileSchema = Schema.File;
+// asks of a `File` kept in a Model. Two files are equal only when they are the same object: the
+// derived equivalence compares a file's name, type, size and time, which a revision with other
+// bytes can share, so a changed `files` prop or posting input's arg could look unchanged.
+const FileSchema = Schema.File.pipe(Schema.overrideToEquivalence(() => (left, right) => left === right));
 
 const FileArray = Schema.Array(FileSchema);
 
@@ -69,6 +77,18 @@ const FileIntakeMessage = UiSchema.TaggedEnum({
 });
 
 type Props = typeof FileIntakeProps.Type;
+
+/**
+ * `props` with each of its `files` marked to compare by reference. The kit compares a child's props
+ * with `Equal.equals`, which finds any two files equal, so without the mark a file replaced by
+ * another of the same name would leave the intake's parts, and the bytes they post, as they were.
+ * A file never changes, so marking it changes nothing else about it.
+ *
+ * @param props - The props the intake's caller was given.
+ * @returns The props to give the intake.
+ */
+export const withFileIdentity = (props: Props | undefined): Props | undefined =>
+  props?.files === undefined ? props : { ...props, files: props.files.map(Equal.byReferenceUnsafe) };
 
 const fileEntries = (files: ReadonlyArray<File>): ReadonlyArray<SplitEntry> =>
   files.map((file) => ({ kind: "file", file }));
@@ -136,19 +156,84 @@ const nearestRoot = (node: Node): Node | null => {
   return null;
 };
 
-/** A drop event that an inner root took, so the roots around it leave it alone. */
-const taken = new WeakSet<Event>();
+/**
+ * The root the host delivered the current drop to, by its owner id. The host hands a drop to the
+ * innermost element with a file drop target, which may be a root, a kit `FileDrop` nested in one,
+ * or another target, so a root takes a drop only when the host chose that root. The root's drop
+ * handler claims the drop while the host delivers it, before the event bubbles to the root's
+ * listener, which reads the items. The claim ends after the event's task.
+ */
+let claimedDrop: string | undefined;
 
-const isFileDrag = (event: DragEvent) => event.dataTransfer?.types.includes("Files") === true;
+const claimDrop = (owner: string): undefined => {
+  if (claimedDrop === undefined) {
+    setTimeout(() => {
+      claimedDrop = undefined;
+    });
+  }
+  claimedDrop = owner;
+  return undefined;
+};
 
-/** The listeners of one root: its drops, and the document's pastes while focus is inside it. */
+/**
+ * The part of a host's record of an element that says whether it is a drop target: its handlers
+ * and the `accepts` of its drop options, as `Html`'s `dropTarget` writes them.
+ */
+const HostRecord = Schema.Struct({
+  v: Schema.Struct({
+    handlers: Schema.Struct({ drop: Schema.optional(Schema.Unknown) }),
+    eventOptions: Schema.Struct({
+      drop: Schema.optional(Schema.Struct({ accepts: Schema.optional(Schema.Array(Schema.String)) })),
+    }),
+  }),
+});
+
+const decodeHostRecord = Schema.decodeUnknownOption(HostRecord);
+
+/** The drag types `node` accepts as a drop target in the host that keys its record under `key`. */
+const dropTypesOf = (node: EventTarget, key: symbol): ReadonlyArray<string> =>
+  Option.match(decodeHostRecord(Object.getOwnPropertyDescriptor(node, key)?.value), {
+    onNone: () => [],
+    onSome: ({ v }) => (v.handlers.drop === undefined ? [] : (v.eventOptions.drop?.accepts ?? [])),
+  });
+
+/**
+ * Whether another app's host took this drop: an element between the drop's target and `root` that
+ * the root's host did not draw, and that is a drop target accepting the drag. Each host hands a drop
+ * to the innermost drop target of its own, so an app mounted inside the root hands it to its target
+ * too, and the root then leaves it alone. A host keys each element's record under a symbol of its
+ * own and keeps no public trace of a drop it delivered, so this reads those records as the host's
+ * `accepts` check reads them. Effect UI's kit gives a drop to both nested apps' targets the same
+ * way, which only the kit can fix.
+ */
+const otherAppTook = (event: DragEvent, root: Element): boolean => {
+  const own = new Set(Object.getOwnPropertySymbols(root));
+  const types = Array.from(event.dataTransfer?.types ?? [], (type) => type.toLowerCase());
+  for (const node of event.composedPath()) {
+    if (node === root) return false;
+    for (const key of Object.getOwnPropertySymbols(node)) {
+      if (own.has(key)) continue;
+      const accepts = dropTypesOf(node, key);
+      if (accepts.some((type) => types.includes(type.toLowerCase()))) return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * The listeners of one root: its drops, and the document's pastes while focus is inside it. The
+ * root also registers with the document's drop guard, so a file dropped outside every drop target
+ * does not open in the tab.
+ */
 const listen = (
   root: HTMLElement,
-  disabled: () => boolean,
+  latest: () => TakeFilesArgs,
   receive: (entries: ReadonlyArray<ReadEntry>) => void
 ): (() => void) => {
   const ownerDocument = root.ownerDocument;
+  const disabled = () => latest().disabled;
   roots.add(root);
+  const releaseGuard = registerDocumentDropGuard(ownerDocument);
   // Paste listens on the document, because Firefox targets `<body>` for a paste while a button has
   // focus. Only the root nearest the focus takes it, and a text field inside keeps its own paste.
   const focusedInside = () => {
@@ -166,17 +251,20 @@ const listen = (
     event.preventDefault();
     receive(entries);
   };
-  // The kit's root takes the drop first and cancels it. The items are read here, during the event,
+  // The host delivers the drop first and cancels it. The items are read here, during the event,
   // because only they hand out a dropped folder, and the browser empties them once it ends.
   const onDrop = (event: DragEvent) => {
-    if (taken.has(event) || !isFileDrag(event) || event.dataTransfer === null) return;
-    taken.add(event);
-    if (!disabled()) receive(read(event.dataTransfer));
+    if (claimedDrop !== latest().owner || event.dataTransfer === null) return;
+    claimedDrop = undefined;
+    if (!disabled() && isFileDrag(event.dataTransfer) && !otherAppTook(event, root)) {
+      receive(read(event.dataTransfer));
+    }
   };
   ownerDocument.addEventListener("beforepaste", onBeforePaste);
   ownerDocument.addEventListener("paste", onPaste);
   root.addEventListener("drop", onDrop);
   return () => {
+    releaseGuard();
     roots.delete(root);
     ownerDocument.removeEventListener("beforepaste", onBeforePaste);
     ownerDocument.removeEventListener("paste", onPaste);
@@ -185,7 +273,13 @@ const listen = (
 };
 
 /** What the root's listeners read, kept current from the mount's args. */
-const TakeFilesArgs = Schema.Struct({ disabled: Schema.Boolean, directory: Schema.Boolean });
+const TakeFilesArgs = Schema.Struct({
+  disabled: Schema.Boolean,
+  directory: Schema.Boolean,
+  owner: Schema.String,
+});
+
+type TakeFilesArgs = typeof TakeFilesArgs.Type;
 
 /** The selector of FileUpload's trigger, which a surface click presses and the posting input focuses. */
 const TRIGGER = '[data-slot="file-upload-trigger"]';
@@ -197,14 +291,14 @@ const TakeFiles = Mount.makeStream(
   { args: TakeFilesArgs },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (root: unknown, args, changes) => {
-    if (!(root instanceof HTMLElement)) return Stream.empty;
+    if (!isHTMLElement(root)) return Stream.empty;
     let latest = args;
     const received = Stream.callback<ReadonlyArray<SplitEntry>>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() =>
           listen(
             root,
-            () => latest.disabled,
+            () => latest,
             (entries) => {
               // A dropped folder is walked after the event, so its files arrive in a later task.
               void expand(entries, { directory: latest.directory }).then((expanded) => {
@@ -237,7 +331,7 @@ const firstTrigger = (root: Node): HTMLElement | undefined =>
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 const OpenFromSurface = Mount.make("Fuse.FileUpload.OpenFromSurface", {}, (zone: unknown) => {
-  if (!(zone instanceof HTMLElement)) return Effect.succeed(Component.noop);
+  if (!isHTMLElement(zone)) return Effect.succeed(Component.noop);
   // A click on the zone's empty surface presses the root's trigger, so the picker opens from the same
   // user action, through the trigger's own message. The click is marked handled, so an enclosing
   // zone skips it, and it still bubbles to the document.
@@ -267,7 +361,7 @@ const PostFiles = Mount.make(
   { args: { files: FileArray } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (input: unknown, args, changes) => {
-    if (!(input instanceof HTMLInputElement)) return Effect.succeed(Component.noop);
+    if (!isHTMLElementNamed(input, "input")) return Effect.succeed(Component.noop);
     let files = args.files;
     // Chromium and WebKit empty a file input after a native form reset's event, so the list is
     // written back in the task after it.
@@ -346,14 +440,17 @@ export const FileIntake = Html.component({
   parts: (p) => {
     const props = p.props;
     const disabled = props.disabled === true;
+    const owner = p.id("drop");
     return {
       disabled,
       root: p.part((b) =>
-        b.onMount(
-          TakeFiles({ disabled, directory: props.directory === true }).pipe(
-            Mount.map((entries) => FileIntakeMessage.Received({ entries }))
+        b
+          .on("drop", () => claimDrop(owner))
+          .onMount(
+            TakeFiles({ disabled, directory: props.directory === true, owner }).pipe(
+              Mount.map((entries) => FileIntakeMessage.Received({ entries }))
+            )
           )
-        )
       ),
       trigger: p.part("button", (b) =>
         b

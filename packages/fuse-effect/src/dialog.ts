@@ -45,11 +45,13 @@ import { cornerCloseButton } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
+  makeOverlayExclusionReader,
   OverlayDismissal,
-  OverlayExclusionReader,
 } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Dialog");
 
 type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 

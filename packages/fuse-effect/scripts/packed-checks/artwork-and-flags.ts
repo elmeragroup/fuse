@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "playwright";
 
 import { coreSourceRoot } from "@elmeragroup/fuse-core/scripts/source-closure";
 
@@ -18,10 +17,9 @@ const NORWAY_SHA256 = /^NO\.svg ([0-9a-f]{64})$/mu.exec(
  * The icons, emoji, illustrations and flags entries: named images, ids of their own per
  * instance, and the packed flag SVG.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkArtworkAndFlags(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkArtworkAndFlags({ page, label, root }: CheckContext): Promise<void> {
   // The icons, emoji, illustrations and flags entries: a titled icon, a labeled face and a titled
   // illustration are images named by their names, two instances of a drawing that defines ids each
   // have ids of their own, and a flag's URL loads the packed SVG.

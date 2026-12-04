@@ -54,10 +54,14 @@
  * them: a part outside a Root does not exist; `pageTrigger`, `back` and `backHint` exist only with
  * `pages`; `grouped` takes items that each name their `group`, a flat search takes none;
  * `virtualized` is not allowed beside `grouped`; and a virtualized search has no `list` part, so
- * its rows are drawn by `CommandVirtualList`, which takes only a virtualized search's parts. What a
- * cast or a widened type gets past them throws a `CommandCompositionError` with React Fuse's
- * message: items that disagree with `grouped`, `virtualized` beside `grouped`, the `list` part of a
- * virtualized search, and `CommandVirtualList` on a search that is not virtualized.
+ * its rows are drawn by `CommandVirtualList`, which takes only a virtualized search's parts. Each
+ * mode, with or without `pages` and virtualized or not, binds its own handlers and parts, so props
+ * typed so that `pages` or `virtualized` may go either way, `CommandProps` among them, match no
+ * mode. What a cast gets past the types throws a `CommandCompositionError` with React Fuse's
+ * message: items that disagree with `grouped`, `virtualized` beside `grouped`, and
+ * `CommandVirtualList` on a search that is not virtualized. A virtualized search built through a
+ * cast still has no `list` part, since the parts are built for the mode the props hold, so React
+ * Fuse's `virtualized-list-without-render` is a type error only.
  *
  * **Decided differences from React Fuse**
  *
@@ -107,11 +111,13 @@ import { commandListShellClass } from "@elmeragroup/fuse-core/styles/inner-corne
 import { ArrowLeft, CaretRight, MagnifyingGlass } from "./icons";
 import { InputGroup } from "./input-group";
 import { CommandPageKeys } from "./internal/command-page-keys";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { Kbd, KbdGroup } from "./kbd";
+
+const LocaleReader = makeLocaleReader("Command");
 
 export { CommandDialog } from "./internal/command-dialog";
 export type { CommandDialogContentOptions, CommandDialogParts } from "./internal/command-dialog";
@@ -180,13 +186,12 @@ type CommandSearchProps = {
   readonly locale?: SupportedLocale | undefined;
 };
 
-/** A flat search, with no groups. */
+/** A flat search, with no groups, that draws every row with `list`. */
 type CommandFlatProps = {
   readonly grouped?: false | undefined;
   /** The commands, in the order they are drawn. */
   readonly items: ReadonlyArray<CommandItem & { readonly group?: undefined }>;
-  /** Whether only the rows in view are drawn, by `CommandVirtualList`, for thousands of items. */
-  readonly virtualized?: boolean | undefined;
+  readonly virtualized?: false | undefined;
 };
 
 /** A grouped search, whose items each name their group. A virtual list draws flat items only. */
@@ -195,6 +200,14 @@ type CommandGroupedProps = {
   /** The commands, in the order they are drawn, each with its `group`. */
   readonly items: ReadonlyArray<CommandGroupedItem>;
   readonly virtualized?: false | undefined;
+};
+
+/** A flat search that draws only the rows in view, by `CommandVirtualList`, for thousands of items. */
+type CommandVirtualProps = {
+  readonly grouped?: false | undefined;
+  /** The commands, in the order they are drawn. */
+  readonly items: ReadonlyArray<CommandItem & { readonly group?: undefined }>;
+  readonly virtualized: true;
 };
 
 /** A palette with a stack of pages. */
@@ -208,28 +221,51 @@ type CommandStackProps = {
 /** A palette without pages. */
 type CommandNoStackProps = { readonly pages?: undefined; readonly pageLabel?: undefined };
 
-/** The props of a `Command`: the search's, a flat or grouped list, and a stack of pages or none. */
+/**
+ * The props of a `Command`: the search's, a flat, grouped or virtualized list, and a stack of pages
+ * or none. `Command` takes props of one mode: a type that leaves `pages` or `virtualized` open, such
+ * as `CommandProps` itself or `virtualized: boolean`, has no handlers or parts it could bind.
+ */
 export type CommandProps = CommandSearchProps &
-  (CommandFlatProps | CommandGroupedProps) &
+  (CommandFlatProps | CommandGroupedProps | CommandVirtualProps) &
   (CommandStackProps | CommandNoStackProps);
 
-/** Whether the props hold a stack of pages. */
-type IsPaged<P> = P extends { readonly pages: ReadonlyArray<string> } ? true : false;
+/** The type of the field `K` of props `P`, `undefined` for a field the props leave out. */
+type FieldOf<P, K extends string> = K extends keyof P ? P[K] : undefined;
 
-/** Whether the props make a virtualized search. */
-type IsVirtual<P> = P extends { readonly virtualized: true } ? true : false;
+/** `true` for props with `pages`, `false` for props without, `never` for a type that allows both. */
+type IsPaged<P> = [FieldOf<P, "pages">] extends [ReadonlyArray<string>]
+  ? true
+  : [FieldOf<P, "pages">] extends [undefined]
+    ? false
+    : never;
 
-/** The handlers of the events a palette sends: `Pushed` and `Popped` only with `pages`. */
-export type CommandEmit<Msg, Paged extends boolean> = {
+/** `true` for a virtualized search, `false` for one that is not, `never` for a type that allows both. */
+type IsVirtual<P> = [FieldOf<P, "virtualized">] extends [true]
+  ? true
+  : [FieldOf<P, "virtualized">] extends [false | undefined]
+    ? false
+    : never;
+
+/** The handlers every palette takes. */
+type CommandSearchEmit<Msg> = {
   readonly Updated: (event: CommandEvent<"Updated">) => Msg | undefined;
   readonly Picked: (event: CommandEvent<"Picked">) => Msg | undefined;
   readonly Highlighted?: ((event: CommandEvent<"Highlighted">) => Msg | undefined) | undefined;
-} & (Paged extends true
-  ? {
-      readonly Pushed: (event: CommandEvent<"Pushed">) => Msg | undefined;
-      readonly Popped: (event: CommandEvent<"Popped">) => Msg | undefined;
-    }
-  : unknown);
+};
+
+/** The handlers a palette with `pages` also takes. */
+type CommandStackEmit<Msg> = {
+  readonly Pushed: (event: CommandEvent<"Pushed">) => Msg | undefined;
+  readonly Popped: (event: CommandEvent<"Popped">) => Msg | undefined;
+};
+
+/** The handlers of the events a palette sends: `Pushed` and `Popped` only with `pages`. */
+export type CommandEmit<Msg, Paged extends boolean> = [Paged] extends [true]
+  ? CommandSearchEmit<Msg> & CommandStackEmit<Msg>
+  : [Paged] extends [false]
+    ? CommandSearchEmit<Msg>
+    : never;
 
 type KitParts = Component.Headless.Parts<typeof KitAutocomplete>;
 
@@ -303,6 +339,9 @@ type CommandListPart = {
   readonly list: KitParts["list"];
 };
 
+/** The `virtual` part of a virtualized search, which `CommandVirtualList` draws. */
+type CommandVirtualPart = { readonly virtual: CommandVirtualSource };
+
 /** What a virtualized search hands `CommandVirtualList`. */
 export type CommandVirtualSource = {
   /** The kit's list part, which `CommandVirtualList` draws with its own. */
@@ -338,31 +377,47 @@ type CommandStackParts<Msg> = {
  * `CommandVirtualList` instead.
  *
  * @template Msg - The message the palette's view sends.
- * @template P - The palette's props.
+ * @template P - The palette's props, of one mode.
  */
-export type CommandParts<Msg, P extends CommandProps = CommandProps> = CommandBaseParts<Msg> &
-  (IsPaged<P> extends true ? CommandStackParts<Msg> : unknown) &
-  (IsVirtual<P> extends true ? { readonly virtual: CommandVirtualSource } : CommandListPart);
+export type CommandParts<Msg, P extends CommandProps> = CommandBaseParts<Msg> &
+  ([IsPaged<P>] extends [true] ? CommandStackParts<Msg> : unknown) &
+  ([IsVirtual<P>] extends [true] ? CommandVirtualPart : CommandListPart);
 
 /**
- * Options for a palette.
+ * Options for a palette of one mode: its props, the handlers that mode sends to, and a `view` over
+ * that mode's parts. Over a union of props it is the union of each mode's options, so props whose
+ * type leaves the mode open match none of them.
  *
  * @template Msg - The message the palette's view sends.
  * @template P - The palette's props.
  * @template RV - What the view requires.
  */
-export type CommandOptions<Msg, P extends CommandProps, RV> = {
-  /** The palette's identity among its parent's children. */
+export type CommandOptions<Msg, P extends CommandProps, RV> = P extends unknown
+  ? [IsPaged<P>] extends [never]
+    ? never
+    : [IsVirtual<P>] extends [never]
+      ? never
+      : {
+          /** The palette's identity among its parent's children. */
+          readonly key?: string | undefined;
+          readonly props: P;
+          readonly onEmit: CommandEmit<Msg, IsPaged<P>>;
+          readonly view: (parts: CommandParts<Msg, P>) => View.Content<NoInfer<Msg>, RV>;
+        }
+  : never;
+
+/** Any mode's options, as `Command` reads them before it narrows on the props. */
+type CommandModeOptions<Msg, RV> = {
   readonly key?: string | undefined;
-  readonly props: P;
-  readonly onEmit: CommandEmit<Msg, IsPaged<P>>;
-  readonly view: (parts: CommandParts<Msg, P>) => View.Content<NoInfer<Msg>, RV>;
+  readonly props: CommandProps;
+  readonly onEmit: CommandSearchEmit<Msg>;
+  readonly view: (parts: never) => View.Content<Msg, RV>;
 };
 
 /**
- * The error a palette throws for props that a cast or a widened type let past its types, with
- * React Fuse's messages: items that disagree with `grouped`, `virtualized` beside `grouped`, the
- * `list` part of a virtualized search, and `CommandVirtualList` on a search that is not virtualized.
+ * The error a palette throws for props that a cast let past its types, with React Fuse's messages:
+ * items that disagree with `grouped`, `virtualized` beside `grouped`, and `CommandVirtualList` on a
+ * search that is not virtualized.
  */
 export class CommandCompositionError extends Error {
   override readonly name = "CommandCompositionError";
@@ -432,13 +487,17 @@ const groupsOf = (items: ReadonlyArray<AnyItem>) => {
  */
 export const Command = <Msg, const P extends CommandProps, RV = never>(
   h: Html.H<Msg>,
-  options: CommandOptions<Msg, P, RV>
+  options: CommandOptions<Msg, P, RV> & { readonly props: P }
 ) => {
-  const { props, view, key } = options;
+  // One mode's options, read without the mode: the view is called once, below, with that mode's
+  // parts.
+  const loose: CommandModeOptions<Msg, RV> = options;
+  const { props, key, onEmit } = loose;
   assertGrouping(props);
-  // SAFETY: every palette's handlers hold `Updated` and `Picked`; a paged one's also hold `Pushed`
-  // and `Popped`, which only a paged palette's parts and keys send.
-  const onEmit = options.onEmit as CommandEmit<Msg, true>;
+  // SAFETY: `CommandOptions` binds `Pushed` and `Popped` to props that hold `pages`, so the
+  // handlers of a palette with `pages` hold them.
+  const stackEmit =
+    props.pages === undefined ? undefined : (onEmit as CommandSearchEmit<Msg> & CommandStackEmit<Msg>);
   const pages: ReadonlyArray<string> = props.pages ?? [];
   const canGoBack = pages.length > 1;
   const byValue = new Map(props.items.map((item) => [item.value, item]));
@@ -475,9 +534,9 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
           if (reason !== "item-press") return onEmit.Updated(CommandEvents.Updated({ value }));
           const picked = value.slice(PICK_MARK.length);
           const page = byValue.get(picked)?.page;
-          return page === undefined || props.pages === undefined
+          return page === undefined || stackEmit === undefined
             ? onEmit.Picked(CommandEvents.Picked({ value: picked }))
-            : onEmit.Pushed(CommandEvents.Pushed({ page }));
+            : stackEmit.Pushed(CommandEvents.Pushed({ page }));
         },
         Highlighted: ({ index, value }) => onEmit.Highlighted?.(CommandEvents.Highlighted({ index, value })),
       },
@@ -486,7 +545,7 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
           view: (still) =>
             CommandPageKeys(h, {
               props: { canGoBack, queryEmpty: props.value === "", top: pages.at(-1) ?? "" },
-              onEmit: { Popped: () => onEmit.Popped(CommandEvents.Popped()) },
+              onEmit: { Popped: () => stackEmit?.Popped(CommandEvents.Popped()) },
               view: (pageKeys) => {
                 const items = search.items.flatMap((item) => byValue.get(item.value) ?? []);
                 const keyCap = <R>(element: TagBuilder<Msg, R, "kbd">) => Kbd<Msg, R>(h, { element });
@@ -501,11 +560,13 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                   canGoBack
                     ? InputGroup.Button<Msg, R>(h, {
                         size: "icon-sm",
-                        element: element.attrs({
-                          "data-slot": "command-back",
-                          "aria-label": strings.format("back"),
-                        }),
-                        onPress: onEmit.Popped(CommandEvents.Popped()),
+                        // The press goes out as the page keys' `Popped` event, as Backspace's does.
+                        element: pageKeys.back(
+                          element.attrs({
+                            "data-slot": "command-back",
+                            "aria-label": strings.format("back"),
+                          })
+                        ),
                       }).children(ArrowLeft(h))
                     : undefined;
                 const addon = <R>(element: TagBuilder<Msg, R, "div">) => InputGroup.Addon<Msg, R>(element);
@@ -544,20 +605,29 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                   );
                 const item = slottedItem("command-item");
                 const pageItem = slottedItem("command-page-trigger");
-                const list: KitParts["list"] = View.wrapPart(
-                  search.list,
-                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> => {
-                    if (props.virtualized === true)
-                      throw new CommandCompositionError(
-                        "Command's list draws every row, and a virtualized search draws only the rows in view, by index. Draw its rows with CommandVirtualList, or drop `virtualized`."
-                      );
-                    return search.list(
-                      styled(still.root(element), cn(slots.list(), commandListShellClass), {
-                        "data-slot": "command-list",
-                      })
-                    );
-                  }
-                );
+                // Built only for a search that draws every row; a virtualized one gets `virtual`.
+                const listParts = (): CommandListPart => ({
+                  list: View.wrapPart(
+                    search.list,
+                    <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                      search.list(
+                        styled(still.root(element), cn(slots.list(), commandListShellClass), {
+                          "data-slot": "command-list",
+                        })
+                      )
+                  ),
+                });
+                const virtualParts = (): CommandVirtualPart => ({
+                  virtual: {
+                    kitList: View.wrapPart(
+                      search.list,
+                      <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                        search.list(still.root(element))
+                    ),
+                    listClass: cn(slots.list(), commandListShellClass),
+                    highlightedIndex: items.findIndex((entry) => entry.value === search.highlighted),
+                  },
+                });
                 const empty: KitParts["empty"] = View.wrapPart(
                   search.empty,
                   <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
@@ -590,19 +660,14 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                       element: styled(options.element, menuGroupLabelClass, { "data-slot": "command-label" }),
                     })
                 );
-                const parts: CommandBaseParts<Msg> &
-                  CommandStackParts<Msg> &
-                  CommandListPart & { readonly virtual: CommandVirtualSource | undefined } = {
+                const base: CommandBaseParts<Msg> = {
                   items,
                   groups: groupsOf(items),
                   highlighted: search.highlighted,
                   listEmpty: search.listEmpty,
-                  pages,
-                  canGoBack,
                   inputGroup,
                   input,
                   addon,
-                  back,
                   searchInput: (inputOptions = {}, ...addons) =>
                     inputGroup(h.div.class(inputOptions.class)).children(
                       input(h.input),
@@ -610,29 +675,12 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                         ? addons
                         : [addon(h.div).children(back(h.button) ?? MagnifyingGlass(h))])
                     ),
-                  list,
-                  virtual:
-                    props.virtualized === true
-                      ? {
-                          kitList: View.wrapPart(
-                            search.list,
-                            <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                              search.list(still.root(element))
-                          ),
-                          listClass: cn(slots.list(), commandListShellClass),
-                          highlightedIndex: items.findIndex((entry) => entry.value === search.highlighted),
-                        }
-                      : undefined,
                   empty,
                   emptyMessage: () => empty(h.div).children(strings.format("empty")),
                   status,
                   group,
                   groupLabel,
                   item,
-                  pageTrigger: ({ element, value }) =>
-                    pageItem({ element, value }).forward((node) =>
-                      node.children(CaretRight(h, { element: h.svg.class(slots.trailing()) }))
-                    ),
                   shortcut: (element) =>
                     styled(KbdGroup(h, { element }), slots.trailing(), {
                       "data-slot": "command-shortcut",
@@ -647,11 +695,27 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                     keyHint(["↵"], hintOptions.label ?? strings.format("select")),
                   closeHint: (hintOptions = {}) =>
                     keyHint(["Esc"], hintOptions.label ?? closeStrings.format("close")),
+                };
+                // Built only for a palette with `pages`.
+                const stackParts = (): CommandStackParts<Msg> => ({
+                  pages,
+                  canGoBack,
+                  back,
+                  pageTrigger: ({ element, value }) =>
+                    pageItem({ element, value }).forward((node) =>
+                      node.children(CaretRight(h, { element: h.svg.class(slots.trailing()) }))
+                    ),
                   backHint: (hintOptions = {}) =>
                     canGoBack ? keyHint(["⌫"], hintOptions.label ?? strings.format("back")) : undefined,
-                };
-                // SAFETY: `parts` holds every part; the props' type decides which of them the view sees.
-                return view(parts as CommandParts<Msg, P>);
+                });
+                // Narrowed on the props: the list parts of a virtualized search or of one that
+                // draws every row, and the stack's parts only with `pages`.
+                const listed =
+                  props.virtualized === true ? { ...base, ...virtualParts() } : { ...base, ...listParts() };
+                const parts = stackEmit === undefined ? listed : { ...listed, ...stackParts() };
+                // SAFETY: `CommandOptions` gives the view the parts of the mode its props name, and
+                // `parts` holds exactly that mode's parts, narrowed on the same props above.
+                return loose.view(parts as never);
               },
             }),
         }),

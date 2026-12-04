@@ -23,11 +23,15 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { LocaleProvider, SupportedLocaleSchema } from "../locale-provider";
+import { excludedPortal, OverlayExclusion } from "./overlay-exclusion";
 import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
 import { styled } from "./styled";
+import { treeOf } from "./tab-stops";
 import { requestTour, Tour, TourRequest } from "./tour-owner";
+import type { TourShared } from "./tour-owner";
 import { TourDefinitionSchema, TourShownStepSchema } from "./tour-schema";
+import { MarkTourTree } from "./tour-tree";
 
 /** The gap between the step's element and the popup that React Fuse's `Tour.Popup` defaults to. */
 const SIDE_OFFSET = 12;
@@ -191,7 +195,8 @@ const PopupBehavior = Mount.makeStream(
     })
 );
 
-// Follows the step's element with a highlight box: the spotlight's lit hole or the ring.
+// Follows the step's element with a highlight box: the spotlight's lit hole or the ring. The element
+// is in the highlight's own tree, where the kit's `Positioning` finds the popup's anchor.
 const FollowHighlight = Mount.make(
   "FuseTourHighlight",
   { args: { target: Schema.NullOr(Schema.String), padding: Schema.Finite } },
@@ -201,7 +206,7 @@ const FollowHighlight = Mount.make(
       Effect.sync(() => {
         stop?.();
         // An element that left the page keeps its last box while the highlight fades.
-        const element = target === null ? null : node.ownerDocument.getElementById(target);
+        const element = target === null ? null : treeOf(node).getElementById(target);
         stop = followTourHighlight(node, element, padding);
       })
     ).pipe(Effect.ensuring(Effect.sync(() => stop?.())), Effect.as(Component.noop));
@@ -217,6 +222,11 @@ export const TourPopupReader = Html.component({
   props: TourPopupProps,
   model: Schema.Struct({
     last: Schema.NullOr(TourShownStepSchema),
+    /**
+     * The `id` of `last`'s element, `null` for a centered step, kept beside the step so a closing
+     * popup stays at it after another tour's step takes the shared target.
+     */
+    anchor: Schema.NullOr(Schema.String),
     failed: Schema.Boolean,
     failures: Schema.Finite,
   }),
@@ -233,19 +243,24 @@ export const TourPopupReader = Html.component({
       onChange: () => TourPopupMessage.ChangedSession(),
     },
     locale: { owner: LocaleProvider, optional: true },
+    // Inside a SkeletonReveal's ghost or leaving content the popup draws no portal, as Popover.
+    exclusion: { owner: OverlayExclusion, optional: true },
   },
   restore: false,
 }).make({
-  init: () => ({ last: null, failed: false, failures: 0 }),
+  init: () => ({ last: null, anchor: null, failed: false, failures: 0 }),
   update: {
     // The parts keep showing the last step while the popup closes. A step that shows after a part
     // failed draws the popup afresh under a new key.
     ChangedSession: ($) => {
-      const shown = $.reads.tour.session.shown;
-      if (shown?.tourId !== $.props.tour.id || shown === $.model.last) return $.model;
+      const { session, target } = $.reads.tour;
+      const shown = session.shown;
+      if (shown?.tourId !== $.props.tour.id) return $.model;
+      const anchor = targetOf(shown, target);
+      if (shown === $.model.last && anchor === $.model.anchor) return $.model;
       return $.model.failed
-        ? $.evolve({ last: shown, failed: false, failures: (count) => count + 1 })
-        : $.evolve({ last: shown });
+        ? $.evolve({ last: shown, anchor, failed: false, failures: (count) => count + 1 })
+        : $.evolve({ last: shown, anchor });
     },
     // A part that throws fails the kit popover's child, which stays blank until its key changes. The
     // run ends as `error`, and the popup draws nothing until another step shows, as React Fuse's
@@ -295,14 +310,8 @@ export const TourPopupReader = Html.component({
     const shared = p.reads.tour;
     const shown = shared.session.shown?.tourId === tour.id ? shared.session.shown : null;
     const view = shown ?? model.last;
-    const target =
-      view !== null &&
-      shared.target !== null &&
-      shared.target.tourId === view.tourId &&
-      shared.target.stepId === view.stepId &&
-      shared.target.index === view.index
-        ? shared.target.id
-        : null;
+    // A shown step points where the tour resolved it; a closing one where it pointed when shown.
+    const target = shown === null ? (view === null ? null : model.anchor) : targetOf(shown, shared.target);
     const centered = view !== null && (target === null || tour.content[view.stepId]?.placement === "center");
     const centerId = p.id("center");
     const showsDone = view === null || view.mode === "step" || view.index === view.count - 1;
@@ -367,11 +376,13 @@ export const TourPopupReader = Html.component({
               spotlight: spotlight === undefined ? null : (spotlight.padding ?? 8),
               ring: ring === undefined || centered ? null : (ring.padding ?? 4),
               center: p.part("div", (b) =>
-                b.attrs({ id: centerId, "aria-hidden": "true", style: CENTER_ANCHOR })
+                b
+                  .attrs({ id: centerId, "aria-hidden": "true", style: CENTER_ANCHOR })
+                  .onMount(MarkTourTree({ tree: shared.tree }))
               ),
               highlight,
               outlined: target !== null && !centered,
-              portal: popover.portal,
+              portal: p.reads.exclusion?.excluded === true ? excludedPortal : popover.portal,
               backdrop: popover.backdrop,
               positioner,
               popup,
@@ -389,6 +400,19 @@ export const TourPopupReader = Html.component({
     });
   },
 });
+
+/** The `id` of `step`'s element, when `target` is where that step resolved. */
+const targetOf = (
+  step: typeof TourShownStepSchema.Type | null,
+  target: typeof TourShared.Type.target
+): string | null =>
+  step !== null &&
+  target !== null &&
+  target.tourId === step.tourId &&
+  target.stepId === step.stepId &&
+  target.index === step.index
+    ? target.id
+    : null;
 
 const viewOf = (
   shown: typeof TourShownStepSchema.Type | null,

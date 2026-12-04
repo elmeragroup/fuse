@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,14 +7,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * field shows nb-NO's message for a missing value, typing fills its status beside the input, and a
  * picked suggestion fills the input, which the form submits, and clears the message.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAutocompleteField(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAutocompleteField({ page, label, root, containing }: CheckContext): Promise<void> {
   const input = root.getByRole("combobox", { name: "By", exact: true });
-  const field = root.locator('[data-slot="field"]', {
-    has: page.getByRole("combobox", { name: "By", exact: true }),
-  });
+  const field = containing(root.locator('[data-slot="field"]'), "combobox", { name: "By", exact: true });
   const alert = field.getByRole("alert");
   assert.equal(await alert.textContent(), "Fyll ut dette feltet.", `${label}: the missing value's message`);
 

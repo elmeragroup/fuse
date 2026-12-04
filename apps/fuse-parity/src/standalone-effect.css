@@ -1,0 +1,17 @@
+/*
+ * Fuse for Effect UI's standalone path from its quick start: its prebuilt, preflight-free
+ * stylesheet and themes alone. Row C shoots Effect UI's side of a standalone case under this sheet
+ * only, so no rule of React Fuse's sheet can hide a utility this sheet lacks.
+ */
+@import "@elmeragroup/fuse-effect/styles.css";
+@import "@elmeragroup/fuse-effect/themes.css";
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  margin: 0;
+}

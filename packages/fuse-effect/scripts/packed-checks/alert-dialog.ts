@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * AlertDialog's `isPerformingAction`: the action is pending, Escape keeps the dialog open while it
  * runs, and once it ends Escape closes the dialog.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkRunningAlertDialog(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkRunningAlertDialog({ page, label, root }: CheckContext): Promise<void> {
   await root.getByRole("button", { name: "Fjern måler", exact: true }).click();
   const confirm = root.getByRole("alertdialog", { name: "Fjerne måleren?" });
   await confirm.waitFor();

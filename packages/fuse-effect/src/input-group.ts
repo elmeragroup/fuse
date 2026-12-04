@@ -50,6 +50,7 @@ import {
 } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 import { inputClass } from "@elmeragroup/fuse-core/components/input/input-class";
 import { textareaClass } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
+import { isElement, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
@@ -71,7 +72,7 @@ const CONTROL_ATTRIBUTE = "data-input-group-control";
  * `data-input-group-control`, and the Root's classes read `data-focus-ring-control` for the focus
  * ring, the disabled and read-only fills, and the invalid look.
  */
-export const INPUT_GROUP_CONTROL_ATTRIBUTES = {
+const INPUT_GROUP_CONTROL_ATTRIBUTES = {
   [CONTROL_ATTRIBUTE]: "",
   "data-focus-ring-control": "",
 } as const;
@@ -158,13 +159,13 @@ const FocusControlFromAddon = Mount.makeStream(
   {},
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
   (addon: unknown) =>
-    addon instanceof HTMLElement
+    isHTMLElement(addon)
       ? Stream.callback<never>(() =>
           Effect.acquireRelease(
             Effect.sync(() => {
               const focus = (event: MouseEvent) => {
                 const target = event.target;
-                if (!(target instanceof Element) || !addon.contains(target)) return;
+                if (!isElement(target) || !addon.contains(target)) return;
                 if (addon.contains(target.closest(OWN_CLICK_SELECTOR))) return;
                 addon.parentElement?.querySelector<HTMLElement>(`:scope > [${CONTROL_ATTRIBUTE}]`)?.focus();
               };

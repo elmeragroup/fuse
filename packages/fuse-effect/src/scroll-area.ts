@@ -35,6 +35,9 @@
  *   the parts for the composition.
  * - The parts' root and viewport always carry the flex column, where React Fuse's composed root is
  *   Base UI's own and the consumer sizes the viewport.
+ * - The viewport takes Fuse's `no-scrollbar` class. Base UI hides the native scrollbar with a
+ *   `::-webkit-scrollbar` rule of its own, and the kit only with an inline `scrollbar-width: none`,
+ *   which Chrome 121 and Safari 18.2 first apply, above this package's floor.
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -150,8 +153,9 @@ const slotted = <B extends View.PartTarget<string>>(
 
 const ROOT_CLASS = cn("relative flex flex-col overflow-hidden");
 // The flex column hands the viewport the root's resolved height, so a max height caps and scrolls
-// like a fixed one.
-const VIEWPORT_CLASS = cn("rounded-[inherit]", overlayFocusRingControlClass, "min-h-0 flex-1");
+// like a fixed one. The kit's inline `scrollbar-width: none` needs Chrome 121 or Safari 18.2, so
+// `no-scrollbar` hides the native scrollbar below them.
+const VIEWPORT_CLASS = cn("no-scrollbar rounded-[inherit]", overlayFocusRingControlClass, "min-h-0 flex-1");
 const THUMB_CLASS = cn("relative flex-1 rounded-full mark-fill-border");
 
 /**

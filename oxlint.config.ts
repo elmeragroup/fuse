@@ -645,6 +645,8 @@ export default defineConfig({
         ],
         "fuse/restricted-imports": restrictModules([TAILWIND_VARIANTS_ORACLE, ...EFFECT_RENDERER_NO_REACT]),
         "fuse/no-kept-window-cleanup": "error",
+        "fuse/reader-family": "error",
+        "fuse/no-realm-instanceof": "error",
         "elmera/no-primitive-colors": "error",
         "elmera/no-local-focus-ring": "error",
         "elmera/no-raw-class-map": "error",
@@ -655,6 +657,14 @@ export default defineConfig({
         "fuse/starting-transform-both-axes": "error",
         "fuse/state-face": "error",
         "fuse/owned-class-tokens": ["error", OVERLAY_AND_MENU_OWNED_TOKENS],
+      },
+    },
+    {
+      // Core's DOM modules run in both renderers' mounts and listeners, which also serve nodes from a
+      // same-origin frame.
+      files: ["packages/fuse-core/src/dom/**/*.ts"],
+      rules: {
+        "fuse/no-realm-instanceof": "error",
       },
     },
     {

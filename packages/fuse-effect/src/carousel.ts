@@ -32,6 +32,10 @@
  *   one dot per page unless the consumer gives it children, and `status` the page count, such as
  *   "3 of 12", unless given children. A slide fully outside the viewport is `inert`, unless it
  *   holds focus.
+ * - Slide state: the viewport's mount writes each slide's `inert` and place name onto the slide's
+ *   element, as React Fuse's slide reads its state for its own element. The renderer moves a keyed
+ *   slide's element with its key, so the state stays with the slide however the key is chained.
+ *   Neither is in server HTML, as in React Fuse, whose slides learn their state once measured.
  * - Focus: the viewport is in the tab order, so the arrow keys scroll it, and it never takes them
  *   from a field inside a slide.
  * - Live regions: the viewport and the status are polite live regions, silent while the pages
@@ -67,8 +71,6 @@
  *   it is inside the carousel and stops rotation, as focus in React Fuse's portals does. A field
  *   React Fuse portals into another frame has no counterpart, since a view draws nothing outside
  *   its own place in the document.
- * - Slides are numbered in the order the view draws them, which is their document order in a
- *   view that draws them in sequence, as React Fuse numbers them.
  * - No kit `Swipe`, `ScrollArea` or `ListNavigation`, decided with the cause for each. `Swipe` is
  *   swipe-to-dismiss, and its documentation rules out content that scrolls along the swipe axis,
  *   which a carousel's viewport is. `ScrollArea` wraps the viewport in a root that carries its own
@@ -200,8 +202,9 @@ export type CarouselParts<Msg> = {
   /**
    * The consumer's `h.div`, drawn as one slide that fills the viewport. Size it with a class such
    * as `basis-1/2` to show more at once, and space the slides with a margin such as
-   * `me-3 last:me-0`. Draw the slides in document order, since each is numbered by the order the
-   * view draws it.
+   * `me-3 last:me-0`. Key each slide when the slides can change, as `slide(h.div.key(id))` or
+   * `slide(h.div).key(id)`. Its state in view, and focus inside it, then stay with its key. An
+   * unkeyed slide is known by its place.
    */
   readonly slide: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn as the centered row the controls sit in. */

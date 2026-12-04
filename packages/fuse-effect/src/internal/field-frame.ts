@@ -49,6 +49,7 @@
  * - Two framed composites in one view each need a `key`, as two kit Fields do.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
+import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 import * as View from "effect/ui/View";
 
@@ -66,10 +67,12 @@ import {
 
 import { Field } from "../field";
 import type { FieldParts } from "../field";
-import { DEFAULT_LOCALE, LocaleReader } from "./locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
 import { phosphorIcon } from "./phosphor-icon";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
+
+const LocaleReader = makeLocaleReader("FieldFrame");
 
 const slots = fieldFrameVariants();
 const legendDescriptionSlots = fieldFrameVariants({ legendDescription: true });
@@ -163,14 +166,19 @@ export type FieldFrameClassNames = {
 };
 
 /**
- * Lays the frame out around the composite's body. With the `own` heading it also takes the
- * control's label part, such as `select.label(h.div)`.
+ * Lays the frame out around the composite's body. With the `own` heading it takes the body and the
+ * control's label part, such as `() => select.label(h.div)`, as functions. The frame builds the
+ * label part only when it has a label, and before the body, because the kit's control points its
+ * parts at the label only once the label part is built, and at a label never drawn otherwise.
  *
  * @template Msg - The message the composite's view sends.
  * @template H - The frame's heading.
  */
 export type FieldFrameDraw<Msg, H extends FieldFrameHeading> = H extends "own"
-  ? <R = never>(body: View.Input<Msg, R>, heading: TagBuilder<Msg, never, "div">) => View.Content<Msg, R>
+  ? <R = never>(
+      body: () => View.Input<Msg, R>,
+      heading: () => TagBuilder<Msg, never, "div">
+    ) => View.Content<Msg, R>
   : <R = never>(body: View.Input<Msg, R>) => View.Content<Msg, R>;
 
 /**
@@ -383,11 +391,14 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
             })
           )
         : null;
-      const layout = <R>(body: View.Input<Msg, R>, own: TagBuilder<Msg, never, "div"> | undefined) => {
+      const layout = <R>(
+        body: () => View.Input<Msg, R>,
+        own: (() => TagBuilder<Msg, never, "div">) | undefined
+      ) => {
         const headingNode = !hasLabel
           ? null
           : own !== undefined
-            ? styled(own, cn(fieldSlots.label(), headingClass), {
+            ? styled(own(), cn(fieldSlots.label(), headingClass), {
                 "data-slot": "field-label",
                 "data-field-heading": "",
               }).children(label)
@@ -404,7 +415,7 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
         // body shares the wrapper's row, so the error goes under the whole wrapper instead.
         const leading = heading === "legend" ? descriptionNode : null;
         const trailing = heading === "legend" ? null : descriptionNode;
-        const inner = [leading, body, descriptionBeside ? null : error, trailing] as const;
+        const inner = [leading, body(), descriptionBeside ? null : error, trailing] as const;
         const content =
           classNames.content === undefined ? inner : [h.div.class(classNames.content).children(...inner)];
         const framed = [labelRow, ...content, descriptionBeside ? error : null] as const;
@@ -418,10 +429,13 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
         return field.root(rootElement.class(cn(slots.root(), className))).children(...framed);
       };
       // SAFETY: TypeScript cannot narrow the conditional draw type by the heading's value. The
-      // closure covers both shapes. The control's own label part arrives second only when the
-      // frame is headed by it, and never under the other headings.
-      const draw = (<R>(body: View.Input<Msg, R>, own?: TagBuilder<Msg, never, "div">) =>
-        layout(body, own)) as FieldFrameDraw<Msg, H>;
+      // closure covers both shapes: under the `own` heading the body and the label part arrive as
+      // functions, and under the others the body arrives as itself. A view input is never a
+      // function, so a function body is the `own` shape.
+      const draw = (<R>(
+        body: View.Input<Msg, R> | (() => View.Input<Msg, R>),
+        own?: () => TagBuilder<Msg, never, "div">
+      ) => layout(() => (Predicate.isFunction(body) ? body() : body), own)) as FieldFrameDraw<Msg, H>;
       return view({ ...field, group, draw });
     },
   });

@@ -32,8 +32,10 @@
  *   offcanvas rail's leave it. The phone Sheet takes focus on open and returns it to the trigger
  *   on close, as Sheet does. The rail strip is out of the tab order, a pointer affordance only.
  * - Forms: the trigger and the rail strip are `type="button"` and submit nothing, unless the
- *   consumer gives the trigger a `type`. Rows and actions are the consumer's `h.button` or `h.a`,
- *   so their `type` is the consumer's, as in React Fuse. `input` takes the consumer's `h.input`, so
+ *   consumer gives the trigger a `type`, on its `h.button` or in its `props`, which also take
+ *   `disabled` and `focusableWhenDisabled`, as Fuse's Button does. A disabled trigger toggles
+ *   nothing, focusable or not. Rows and actions are the consumer's `h.button` or `h.a`, so their
+ *   `type` is the consumer's, as in React Fuse. `input` takes the consumer's `h.input`, so
  *   its `name` and value belong to the consumer's form.
  * - Shortcut: ⌘B on Apple platforms and Ctrl+B elsewhere, unless another handler canceled it,
  *   an input method is composing, or the press is typed into a text field, as core's
@@ -80,7 +82,7 @@
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
-import type { ButtonElement } from "effect/ui/kit";
+import type { ButtonElement, ButtonProps } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
 import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
@@ -132,7 +134,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { Button } from "./button";
 import type { ButtonVariant } from "./button";
 import { guardAriaDisabled } from "./internal/aria-disabled-guard";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseButton } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { SidebarState } from "./internal/sidebar-state";
@@ -151,6 +153,8 @@ export {
   SIDEBAR_COOKIE_NAME,
   SIDEBAR_KEYBOARD_SHORTCUT,
 } from "@elmeragroup/fuse-core/dom/sidebar-shortcut";
+
+const LocaleReader = makeLocaleReader("Sidebar");
 export { SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON, SIDEBAR_WIDTH_MOBILE };
 
 const sidebarSimple = phosphorIcon(SidebarSimple);
@@ -210,8 +214,31 @@ export type SidebarTriggerOptions<Msg, R> = {
   readonly element?: ButtonElement<Msg, R> | undefined;
   /** The button style, `ghost` when left out. */
   readonly variant?: ButtonVariant | undefined;
+  /**
+   * The kit Button's props: `disabled`, `focusableWhenDisabled` and `type`, which is `"button"` when
+   * left out, so the trigger submits no form. A `disabled` or `type` written on `element` counts
+   * too, and these props win over it.
+   */
+  readonly props?: ButtonProps | undefined;
   /** The button's name, which wins over `labels.toggle`. */
   readonly "aria-label"?: string | undefined;
+};
+
+/** Whether a `type` attribute names a button type. */
+const isButtonType = (type: string | undefined): type is NonNullable<ButtonProps["type"]> =>
+  type === "button" || type === "submit" || type === "reset";
+
+/**
+ * The `disabled` and `type` written on the consumer's builder, as the kit Button's props. Button
+ * writes both attributes itself, from its props, so attributes left on the builder would drop.
+ *
+ * @param element - The consumer's `h.button`, if any.
+ * @returns The props the builder's own attributes ask for.
+ */
+const nativeButtonProps = <Msg, R>(element: ButtonElement<Msg, R> | undefined): ButtonProps => {
+  const attributes = element?.elementAttrs ?? {};
+  const { disabled, type } = attributes;
+  return { disabled: disabled === undefined ? undefined : true, type: isButtonType(type) ? type : undefined };
 };
 
 /**
@@ -520,28 +547,31 @@ const sidebarParts = <Msg, RV>(
             )
         );
     },
-    trigger: (trigger = {}) =>
-      Button(h, {
+    trigger: (trigger = {}) => {
+      const props = { ...nativeButtonProps(trigger.element), ...trigger.props };
+      const element = styled(trigger.element ?? h.button, sidebarTriggerClass, {
+        "data-slot": "sidebar-trigger",
+        "aria-label": trigger["aria-label"] ?? labels.toggle,
+      }).forward((node) =>
+        node
+          .attr(
+            "aria-keyshortcuts",
+            // Both modifiers: the server cannot know the platform. The shortcut takes ⌘B on
+            // Apple platforms and Ctrl+B elsewhere. The consumer's own value replaces them.
+            node.elementAttrs["aria-keyshortcuts"] ?? "Meta+B Control+B"
+          )
+          .children(sidebarSimple(h), h.span.class("sr-only").children(labels.toggle))
+      );
+      return Button(h, {
         variant: trigger.variant ?? "ghost",
         size: "icon-sm",
-        element: sidebar.trigger(
-          styled(trigger.element ?? h.button, sidebarTriggerClass, {
-            "data-slot": "sidebar-trigger",
-            "aria-label": trigger["aria-label"] ?? labels.toggle,
-          }).forward((node) =>
-            node
-              // A button without a `type` would submit its form.
-              .attr("type", node.elementAttrs.type ?? "button")
-              .attr(
-                "aria-keyshortcuts",
-                // Both modifiers: the server cannot know the platform. The shortcut takes ⌘B on
-                // Apple platforms and Ctrl+B elsewhere. The consumer's own value replaces them.
-                node.elementAttrs["aria-keyshortcuts"] ?? "Meta+B Control+B"
-              )
-              .children(sidebarSimple(h), h.span.class("sr-only").children(labels.toggle))
-          )
-        ),
-      }),
+        props,
+        // Button cancels a disabled button's activation, but the click still reaches the part's own
+        // handler while `focusableWhenDisabled` keeps it focusable, so a disabled trigger goes
+        // without the part. The part adds only that handler.
+        element: props.disabled === true ? element : sidebar.trigger(element),
+      });
+    },
     rail: (element) =>
       sidebar.rail(
         styled(element, sidebarRailClass, {

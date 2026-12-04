@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Toast entry and the toast helpers: a posted toast at the viewport's corner, and an export's
  * loading toast that becomes its error toast.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkToast(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkToast({ page, label, root }: CheckContext): Promise<void> {
   // The Toast entry: a posted toast shows in the viewport, a region named in the page's nb-NO, in
   // the top layer at the viewport's bottom right corner, out of the transformed, clipping ancestor.
   // Its action sends the page's message with the toast's id, and its corner close button, named in

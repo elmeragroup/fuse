@@ -8,6 +8,14 @@ import { runCommand } from "./run-command.ts";
  */
 export const PUBLISH_GATES = ["package:check", "test:packed-consumer"] as const;
 
+/**
+ * The script every published renderer defines to install, with their system dependencies, the
+ * Playwright browsers its `test:packed-consumer` gate launches and no others. The publish workflow
+ * runs it for the selected package, so a browser one package does not test cannot stop another's
+ * release.
+ */
+export const PACKED_BROWSER_INSTALL = "install:packed-browsers";
+
 /** Runs each publish gate in `packageRoot`, in order. The first failing gate throws. */
 export function runPublishGates(packageRoot: string): void {
   for (const script of PUBLISH_GATES) {

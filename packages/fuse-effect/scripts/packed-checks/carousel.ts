@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Carousel entry: the region and its slides named in the page's nb-NO provider, and a pointer
  * press on Next moving the current indicator through the model.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCarousel(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkCarousel({ root, label }: CheckContext): Promise<void> {
   const region = root.getByRole("region", { name: "Tilbud", exact: true });
   assert.equal(await region.getAttribute("aria-roledescription"), "karusell", `${label}: carousel region`);
   await region.getByRole("group", { name: "1 av 3", exact: true }).waitFor();

@@ -59,9 +59,11 @@ import { sliderVariants } from "@elmeragroup/fuse-core/components/slider/slider-
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Slider");
 
 type KitSliderParts = Component.Headless.Parts<typeof KitSlider>;
 

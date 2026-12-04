@@ -1,13 +1,19 @@
+import * as Effect from "effect/Effect";
+import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
+import { serveAndHydrate } from "./hydrate";
 import {
   countrySearch,
   events,
   mountPhone,
+  PHONE_DEFAULTS,
+  PhoneFixture,
   openPicker,
   pastePhoneText,
   phoneInput,
@@ -610,5 +616,64 @@ describe("PhoneNumberField proposals across new props", () => {
     await pressSteer("Answer");
     await expect.poll(() => phoneInput().value).toBe("0401234567");
     expect(submission().get("phone")).toBe("+358401234567");
+  });
+});
+
+describe("PhoneNumberField hydration", () => {
+  it("renders on the server with a model the client can adopt", async () => {
+    const rendered = await Effect.runPromise(
+      HtmlServer.renderToHtml(PhoneFixture, PHONE_DEFAULTS, { key: "server" })
+    );
+    expect(rendered.failures).toEqual([]);
+    expect(rendered.state["~deferred"] ?? []).toEqual([]);
+  });
+
+  it("adopts its server HTML and keeps a number typed before the client runs", async () => {
+    const { rebuilt } = await serveAndHydrate(
+      (key) => HtmlServer.renderToHtml(PhoneFixture, PHONE_DEFAULTS, { key }),
+      (container, state) => HtmlHydrate.hydrateEffect(PhoneFixture, PHONE_DEFAULTS, container, state),
+      (container) => {
+        const input = container.querySelector('input[inputmode="tel"]');
+        if (!(input instanceof HTMLInputElement)) throw new Error("Expected the server's number input");
+        input.value = "41234567";
+      }
+    );
+    expect(rebuilt()).toEqual([]);
+    expect(phoneInput().value).toBe("41234567");
+    await expect.poll(events).toEqual(["value:+4741234567"]);
+  });
+});
+
+describe("PhoneNumberField and its surroundings", () => {
+  it("takes no pick from a picker left open when a FieldSet around the field turns disabled", async () => {
+    mountPhone({ steers: [{ label: "Lock", fieldDisabled: true }] });
+    await openPicker();
+    await userEvent.fill(countrySearch(), "Sweden");
+    const sweden = page.getByRole("option", { name: /Sweden/ });
+    await expect.element(sweden).toBeInTheDocument();
+    roleNamed("button", "Lock").click();
+    await expect.element(phoneInput()).toBeDisabled();
+    sweden.element().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    // A pick sends `UpdatedCountry` within the click, so a taken pick shows by the next frame.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(events()).toEqual([]);
+  });
+
+  it("keeps its number input when its own locale is added or dropped", async () => {
+    mountPhone({
+      steers: [
+        { label: "Swedish", locale: "sv-SE" },
+        { label: "Provider's", locale: null },
+      ],
+    });
+    const input = phoneInput();
+    await userEvent.type(input, "412");
+    roleNamed("button", "Swedish").click();
+    await expect.element(page.getByRole("button", { name: "+47 Norge" })).toBeInTheDocument();
+    expect(phoneInput()).toBe(input);
+    roleNamed("button", "Provider's").click();
+    await expect.element(page.getByRole("button", { name: "+47 Norway" })).toBeInTheDocument();
+    expect(phoneInput()).toBe(input);
+    expect(input.value).toBe("412");
   });
 });

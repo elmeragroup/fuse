@@ -8,6 +8,7 @@ import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
 
 import { manifest, packageRoot, publishedManifest } from "./manifest.ts";
 import { copyNotices } from "./notices.ts";
+import { writeStandaloneSource } from "./standalone-source.ts";
 
 /**
  * Builds `dist`: the JS entries and their declarations, the core sheets, the standalone
@@ -20,6 +21,7 @@ export function buildPackage(release?: ReleaseStamp): void {
   const dist = join(packageRoot, "dist");
   runCommand("pnpm", ["exec", "tsdown"], packageRoot);
   writeCoreSheets(packageRoot, dist);
+  writeStandaloneSource(dist, join(packageRoot, ".cache/standalone-source"));
   compileStandaloneCss(packageRoot, join(packageRoot, "scripts/standalone.css"), join(dist, "styles.css"));
   writeFileSync(
     join(dist, "package.json"),

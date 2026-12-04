@@ -34,7 +34,7 @@ const STATES: ReadonlyArray<readonly [string, ComboboxFieldFixtureOptions]> = [
  * a sheet that misses InputGroup's recipe fails there.
  *
  * The field box reads its input's states through the kit's form span, whose rules only
- * fuse-effect's sheet has, so the standalone path loads that sheet after React Fuse's.
+ * fuse-effect's sheet has, and the standalone path shoots the Effect UI side under that sheet.
  */
 export const looks: LooksModule = {
   order: 1000,

@@ -39,14 +39,3 @@ export function dragVerdict(
   }
   return "accept";
 }
-
-/**
- * Whether a drag carries files, which browsers list as the `"Files"` type even while they
- * hide the items, as Safari does until the drop.
- *
- * @param dataTransfer - The event's `dataTransfer`, which a synthetic event may lack.
- * @returns `true` for a drag of files or folders from outside the page.
- */
-export function isFileDrag(dataTransfer: { readonly types: readonly string[] } | null): boolean {
-  return dataTransfer?.types.includes("Files") === true;
-}

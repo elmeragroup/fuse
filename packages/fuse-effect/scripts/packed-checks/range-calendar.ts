@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * day's cell paints the recipe's band, which only the wrapper's mapping of the kit's attributes
  * gives it.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkRangeCalendar(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkRangeCalendar({ root, label }: CheckContext): Promise<void> {
   const calendar = root.getByRole("group", { name: "Stay", exact: true });
   await calendar.getByRole("button", { name: "fredag 16. oktober 2026", exact: true }).click();
   await calendar.getByRole("button", { name: "mandag 12. oktober 2026", exact: true }).click();

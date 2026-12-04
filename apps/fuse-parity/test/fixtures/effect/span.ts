@@ -7,7 +7,7 @@ import { Span } from "@elmeragroup/fuse-effect/span";
 
 import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
 
-/** Spans at the default and a large size, and a truncated one. */
+/** Spans at the default and a large size, and a truncated one that ellipsizes. */
 const SpanFixture = Html.component({
   name: "SpanFixture",
   model: Schema.Struct({}),
@@ -19,7 +19,13 @@ const SpanFixture = Html.component({
     h.div.children(
       Span(h).children("Inline note"),
       Span(h, { size: "lg", variant: "primary" }).children("Large note"),
-      h.div.class("w-24").children(Span(h, { truncate: true }).children("A note too long for its box"))
+      // A truncated span ellipsizes only as a block. Inline styles, as the standalone sheets hold
+      // only the classes the package draws.
+      h.div
+        .attr("style", "width: 96px")
+        .children(
+          Span(h, { truncate: true }).attr("style", "display: block").children("A note too long for its box")
+        )
     ),
 });
 

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The SelectionItem entry, imported by its subpath with CheckboxItem: a press on a row's title checks
  * its box, and the checked row takes the shell's tint.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSelectionItem(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSelectionItem({ page, label, root }: CheckContext): Promise<void> {
   const row = root.locator('[data-slot="checkbox-item"]').filter({ hasText: "Packed fixed" });
   const resting = await row.evaluate((element) => getComputedStyle(element).backgroundColor);
   await root.getByText("Packed fixed", { exact: true }).click();

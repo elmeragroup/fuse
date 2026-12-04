@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -13,6 +15,7 @@ import "../dist/themes.css";
 import { Carousel } from "../src/carousel";
 import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import { Popover } from "../src/popover";
+import { serveAndHydrate } from "./hydrate";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's carousel.browser.test.tsx and
@@ -44,6 +47,8 @@ const FixtureProps = Schema.Struct({
   note: Schema.Boolean,
   /** Whether the first slide holds a custom element whose "Code" field is in an open shadow root. */
   shadow: Schema.Boolean,
+  /** Whether each slide's key is chained on the part's result, `slide(h.div).key(id)`. */
+  keyAfter: Schema.Boolean,
 });
 type FixtureOptions = typeof FixtureProps.Type;
 
@@ -57,6 +62,7 @@ const DEFAULTS: FixtureOptions = {
   lateSnap: false,
   note: false,
   shadow: false,
+  keyAfter: false,
 };
 
 const Reason = Schema.Literals(["scroll", "previous", "next", "indicator", "autoplay"]);
@@ -66,6 +72,7 @@ const FixtureMessage = UiSchema.TaggedEnum({
   Jumped: { index: Schema.Finite },
   StartedAutoplay: {},
   ChangedNote: { open: Schema.Boolean },
+  InsertedHiddenLead: {},
 });
 
 /** A custom form control whose field lives in an open shadow root. */
@@ -98,11 +105,19 @@ const Fixture = Html.component({
     index: Schema.Finite,
     autoplay: Schema.Boolean,
     noteOpen: Schema.Boolean,
+    /** Whether a hidden slide, keyed apart from the others, sits before the first. */
+    hiddenLead: Schema.Boolean,
     reports: Schema.Array(Schema.Tuple([Schema.Finite, Reason])),
   }),
   message: FixtureMessage,
 }).make({
-  init: ({ props }) => ({ index: 0, autoplay: props.autoplay, noteOpen: false, reports: [] }),
+  init: ({ props }) => ({
+    index: 0,
+    autoplay: props.autoplay,
+    noteOpen: false,
+    hiddenLead: false,
+    reports: [],
+  }),
   update: {
     Requested: ($, { index, reason }) =>
       $.evolve({
@@ -112,6 +127,7 @@ const Fixture = Html.component({
     Jumped: ($, { index }) => $.evolve({ index }),
     StartedAutoplay: ($) => $.evolve({ autoplay: true }),
     ChangedNote: ($, { open }) => $.evolve({ noteOpen: open }),
+    InsertedHiddenLead: ($) => $.evolve({ hiddenLead: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -137,54 +153,57 @@ const Fixture = Html.component({
         return h.input.attrs({ "aria-label": "Postcode", value: "0150" });
       return h.div.attr("style", "height:80px").children(`Slide body ${String(place + 1)}`);
     };
+    // The key goes on the builder the part takes, or on the builder the part returns.
+    const keyed = <B extends { key: (key: string) => B }>(
+      slide: (element: B) => B,
+      element: B,
+      key: string
+    ) => (p.keyAfter ? slide(element).key(key) : slide(element.key(key)));
     const carousel = Carousel(h, {
       label: "Offers",
       props: { index: model.index, autoplay: model.autoplay ? { delay: DELAY } : undefined },
       onEmit: { RequestedIndex: ({ index, reason }) => FixtureMessage.Requested({ index, reason }) },
       view: (parts) =>
-        parts
-          .root(h.div.attr("style", `width:${String(WIDTH)}px`))
-          .children(
-            parts
-              .controls(h.div)
-              .children(
-                model.autoplay ? parts.autoplay({ element: h.button }) : null,
-                parts.previous({ element: h.button }),
-                p.thumbnails
-                  ? parts
-                      .indicators(h.div)
-                      .children(
-                        COLORS.slice(0, p.count).map((color, index) =>
-                          parts.indicator({ element: h.button.key(color), index }).children(color)
-                        )
+        parts.root(h.div.attr("style", `width:${String(WIDTH)}px`)).children(
+          parts
+            .controls(h.div)
+            .children(
+              model.autoplay ? parts.autoplay({ element: h.button }) : null,
+              parts.previous({ element: h.button }),
+              p.thumbnails
+                ? parts
+                    .indicators(h.div)
+                    .children(
+                      COLORS.slice(0, p.count).map((color, index) =>
+                        parts.indicator({ element: h.button.key(color), index }).children(color)
                       )
-                  : parts.indicators(h.div),
-                parts.next({ element: h.button })
-              ),
-            parts
-              .viewport(h.div)
-              .children(
-                Array.from({ length: p.count }, (_, place) =>
-                  parts
-                    .slide(
-                      p.content === "named" && place === 0
-                        ? h.div.key(String(place)).attr("aria-label", "Welcome")
-                        : p.lateSnap && place >= 2
-                          ? h.div
-                              .key(String(place))
-                              .attr("style", "scroll-snap-align: var(--late-snap, start)")
-                          : h.div.key(String(place))
                     )
-                    .children(slideContent(place))
-                )
-              ),
-            p.thumbnails
-              ? h.div.children(
-                  parts.status(h.div),
-                  h.p.children(`Page ${String(parts.index + 1)} of ${String(parts.pageCount)}`)
-                )
-              : null
+                : parts.indicators(h.div),
+              parts.next({ element: h.button })
+            ),
+          parts.viewport(h.div).children(
+            model.hiddenLead
+              ? keyed(parts.slide, h.div.attr("style", "display:none"), "hidden-lead").children("Hidden")
+              : null,
+            Array.from({ length: p.count }, (_, place) =>
+              keyed(
+                parts.slide,
+                p.content === "named" && place === 0
+                  ? h.div.attr("aria-label", "Welcome")
+                  : p.lateSnap && place >= 2
+                    ? h.div.attr("style", "scroll-snap-align: var(--late-snap, start)")
+                    : h.div,
+                String(place)
+              ).children(slideContent(place))
+            )
           ),
+          p.thumbnails
+            ? h.div.children(
+                parts.status(h.div),
+                h.p.children(`Page ${String(parts.index + 1)} of ${String(parts.pageCount)}`)
+              )
+            : null
+        ),
     });
     return h.div.children(
       h.button
@@ -201,6 +220,10 @@ const Fixture = Html.component({
       p.provider === null
         ? carousel
         : LocaleProvider(h, { props: { locale: p.provider }, view: () => carousel }),
+      h.button
+        .attr("type", "button")
+        .on("click", FixtureMessage.InsertedHiddenLead())
+        .children("Insert hidden slide"),
       h.output.attr("aria-label", "Reports").children(JSON.stringify(model.reports))
     );
   },
@@ -369,6 +392,82 @@ describe("Carousel keyboard and focus", () => {
     expect(document.activeElement).toBe(named("link", "First offer"));
     named("button", "Next slide").focus();
     await pollFrames(inert, [true, false, true]);
+  });
+});
+
+describe("Carousel slide identity", () => {
+  /** Records each time a slide turns inert, by its name, from now on. */
+  const inertTurns = (): (() => string[]) => {
+    const turns: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.target instanceof HTMLElement && record.target.hasAttribute("inert"))
+          turns.push(record.target.textContent);
+      }
+    });
+    observer.observe(viewportOf(), { attributes: true, attributeFilter: ["inert"], subtree: true });
+    return () => {
+      observer.disconnect();
+      return turns;
+    };
+  };
+
+  // React Fuse keeps each slide's state on the slide's own element, so a slide inserted before
+  // another leaves the other's state as it was, wherever the consumer chains the slide's key.
+  it.for([false, true])(
+    "keeps the slide in view reachable when a hidden slide is inserted before it (key chained after: %s)",
+    async (keyAfter) => {
+      mount({ count: 3, content: "links", keyAfter });
+      await expect.element(page.getByRole("group", { name: "3 of 3", exact: true })).toBeInTheDocument();
+      const inert = () =>
+        ["1 of 3", "2 of 3", "3 of 3"].map((name) => named("group", name).hasAttribute("inert"));
+      await pollFrames(inert, [false, true, true]);
+      const turned = inertTurns();
+      // The button's own click, so focus stays where it was.
+      named("button", "Insert hidden slide").click();
+      await pollFrames(() => page.getByText("Hidden", { exact: true }).query() !== null, true);
+      await nextFrames(3);
+      expect(turned()).toEqual([]);
+      expect(inert()).toEqual([false, true, true]);
+    }
+  );
+
+  it.for([false, true])(
+    "keeps focus in the slide out of view that holds it when a hidden slide is inserted before it (key chained after: %s)",
+    async (keyAfter) => {
+      mount({ count: 3, content: "links", keyAfter });
+      await expect.element(page.getByRole("group", { name: "3 of 3", exact: true })).toBeInTheDocument();
+      const inert = () =>
+        ["1 of 3", "2 of 3", "3 of 3"].map((name) => named("group", name).hasAttribute("inert"));
+      await pollFrames(inert, [false, true, true]);
+      const viewport = viewportOf();
+      viewport.scrollTo({ left: WIDTH, behavior: "instant" });
+      await pollFrames(inert, [true, false, true]);
+      named("link", "Second offer").focus();
+      viewport.scrollTo({ left: 0, behavior: "instant" });
+      await pollFrames(inert, [false, false, true]);
+      named("button", "Insert hidden slide").click();
+      await pollFrames(() => page.getByText("Hidden", { exact: true }).query() !== null, true);
+      await nextFrames(3);
+      expect(document.activeElement).toBe(named("link", "Second offer"));
+      expect(inert()).toEqual([false, false, true]);
+    }
+  );
+});
+
+describe("Carousel hydration", () => {
+  // The server draws no slide state, so the client measures the served slides and keeps each
+  // slide's state by its key, as a carousel it drew itself does.
+  it("names the served slides by their place and keeps those out of view inert once it hydrates", async () => {
+    const props = { ...DEFAULTS, count: 3, content: "links" as const };
+    await serveAndHydrate(
+      (key) => HtmlServer.renderToHtml(Fixture, props, { key }),
+      (container, state) => HtmlHydrate.hydrateEffect(Fixture, props, container, state)
+    );
+    await expect.element(page.getByRole("group", { name: "3 of 3", exact: true })).toBeInTheDocument();
+    const inert = () =>
+      ["1 of 3", "2 of 3", "3 of 3"].map((name) => named("group", name).hasAttribute("inert"));
+    await pollFrames(inert, [false, true, true]);
   });
 });
 

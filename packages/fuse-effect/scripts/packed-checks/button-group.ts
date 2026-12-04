@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The ButtonGroup entry, imported by its subpath, laid out by the packed sheet as one row.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkButtonGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkButtonGroup({ label, root }: CheckContext): Promise<void> {
   const group = root.getByRole("group", { name: "Packed amount" });
   assert.equal(await group.getAttribute("data-slot"), "button-group", `${label}: group part`);
   // The recipe lays the group out as `flex`; a sheet without it leaves a block box.

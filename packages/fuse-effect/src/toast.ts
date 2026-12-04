@@ -117,7 +117,7 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import { Button } from "./button";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseButton } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
@@ -141,6 +141,11 @@ export type {
   ToastUpdateOptions,
   ToastUpdateRequest,
 } from "./internal/toast-requests";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
+
+const LocaleReader = makeLocaleReader("Toast");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Toast");
 
 /** The recipe's slots for each status, resolved once, as React Fuse resolves them. */
 const STATUS_SLOTS = {
@@ -297,7 +302,13 @@ export const Toast = <Msg, RV = never, RF = never>(
     view: (provider) =>
       LocaleReader(h, {
         key: "toast-locale",
-        view: (reader) => view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE)),
+        view: (reader) =>
+          // Inside a SkeletonReveal's ghost or leaving content the viewport, the kit's manual popover,
+          // stays hidden, so no second region shows the toasts.
+          OverlayExclusionReader(h, {
+            view: ({ excluded }) =>
+              view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE, excluded)),
+          }),
       }),
   });
 };
@@ -328,9 +339,11 @@ const toastParts = <Msg>(
   h: Html.H<Msg>,
   provider: KitToastParts,
   placement: ToastPlacement,
-  locale: SupportedLocale
+  locale: SupportedLocale,
+  excluded: boolean
 ): ToastParts<Msg> => {
   const viewport: ToastParts<Msg>["viewport"] = (element) => {
+    if (excluded) return excludedLayer(element);
     const named =
       element.elementAttrs["aria-label"] === undefined
         ? element.attr(
