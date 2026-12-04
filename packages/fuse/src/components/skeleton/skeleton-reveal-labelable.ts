@@ -6,7 +6,7 @@ import type { Context, ReactElement } from "react";
 import { LabelableProvider } from "@base-ui/react/internals/labelable-provider";
 import type { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 
-import { isThemeDevelopment } from "../../theme/validate-theme";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 /**
  * What Base UI's labelable context holds: the control, label and message ids of one Field. It is

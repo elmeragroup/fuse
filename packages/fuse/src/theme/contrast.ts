@@ -1,12 +1,12 @@
-import type { ResolvedColorScheme } from "./color-scheme-types";
-import { composeTheme } from "./compose-theme";
-import { cssVarReference } from "./css-values";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import type { ThemeSlug } from "./theme-input";
-import { literalContrast } from "./token-color";
-import { isTokenName } from "./tokens/contract";
-import type { TokenContract, TokenName } from "./tokens/contract";
-import { isPrimitiveName, PRIMITIVES } from "./tokens/primitives";
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { cssVarReference } from "@elmeragroup/fuse-core/theme/css-values";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { literalContrast } from "@elmeragroup/fuse-core/theme/token-color";
+import { isTokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
+import type { TokenContract, TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
+import { isPrimitiveName, PRIMITIVES } from "@elmeragroup/fuse-core/theme/tokens/primitives";
 
 /**
  * The surfaces a chart, syntax or control role must separate itself from: the page, the cards,

@@ -4,7 +4,7 @@
  */
 import { numberFormat, pluralRules } from "../internal/intl-cache";
 import { canonicalSpaces } from "./canonical-spaces";
-import type { SupportedLocale } from "./locale-context";
+import type { SupportedLocale } from "./supported-locale";
 
 /** A word in the singular and plural forms `Intl.PluralRules` selects between. */
 export type Inflected = { readonly one: string; readonly other: string };

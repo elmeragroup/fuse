@@ -4,8 +4,9 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
 
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { avatarFallbackClass, avatarGroupClass, avatarImageClass, avatarRootClass } from "./avatar-class";
 

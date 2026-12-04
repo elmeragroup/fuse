@@ -1,0 +1,40 @@
+{
+  "name": "fuse-parity",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React Fuse as the oracle for @elmeragroup/fuse-effect: element parity, looks on both CSS paths in Chromium and WebKit, and both renderers on one page with one CSS and theme pair.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build --configLoader native",
+    "dev": "vite --configLoader native",
+    "looks": "vitest run --project looks",
+    "test:browser": "vitest run --project browser",
+    "type-check": "tsrs --noEmit && tsrs --noEmit -p test"
+  },
+  "dependencies": {
+    "@elmeragroup/fuse": "workspace:*",
+    "@elmeragroup/fuse-effect": "workspace:*",
+    "effect": "4.2.0",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@elmeragroup/color": "workspace:*",
+    "@elmeragroup/typescript-config": "workspace:*",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "axe-core": "catalog:",
+    "pixelmatch": "catalog:",
+    "playwright": "catalog:",
+    "pngjs": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

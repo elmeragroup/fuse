@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import "../../dist/styles.css";
 import "../../dist/themes.css";
 import { computedColor } from "../../test/assert-invalid-ring";
@@ -12,10 +16,7 @@ import {
   snapshotDocumentTheme,
   stampDocumentTheme,
 } from "../../test/themed-browser-render";
-import { composeTheme } from "./compose-theme";
 import { tokenLiteral } from "./contrast";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import type { ThemeInput } from "./theme-input";
 import { ThemeScope } from "./theme-scope";
 
 /** fkas/company, branded: a segment with its own palette rule and brand-scoped companion. */

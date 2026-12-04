@@ -1,5 +1,5 @@
-import { controlMetrics } from "../../styles/control-size";
-import { tv } from "../../styles/tv";
+import { controlMetrics } from "@elmeragroup/fuse-core/styles/control-size";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * A segmented `ToggleGroup.Item`'s inset at each toggle size. It is module-private and never a

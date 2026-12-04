@@ -1,9 +1,10 @@
-import { cn } from "../../styles/cn";
-import { readOnlyFillCancelClass } from "../../styles/field-box";
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { readOnlyFillCancelClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { textFieldCardShellClass } from "../../styles/inner-corner/card";
-import { tv } from "../../styles/tv";
 import { cardVariants } from "../card/card-variants";
-import { fieldFrameVariants } from "../field/field-frame-variants";
 
 const frame = fieldFrameVariants();
 

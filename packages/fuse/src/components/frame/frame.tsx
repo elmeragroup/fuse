@@ -1,8 +1,9 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Children, Fragment, isValidElement } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { isTextValueNode } from "../../internal/is-text-node";
-import { cn } from "../../styles/cn";
 import { framePanelShellClass, frameShellClass } from "../../styles/inner-corner/frame";
 import { Table, VerticalTable } from "../table/table";
 

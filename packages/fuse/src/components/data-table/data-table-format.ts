@@ -4,8 +4,9 @@
  * cell therefore parses `getValue()` into a {@link CellValue} first, and a cell handed a value of
  * another kind renders its raw text instead of throwing.
  */
-import { numberFormat } from "../../internal/intl-cache";
-import { canonicalSpaces } from "../../intl/canonical-spaces";
+import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+
 import { formatDateTime } from "../../intl/date-time-join";
 import type { SupportedLocale } from "../../intl/locale-context";
 

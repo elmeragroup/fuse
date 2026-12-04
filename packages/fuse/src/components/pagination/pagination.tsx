@@ -2,14 +2,15 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { DotsThree } from "../../icons/generated/dots-three";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import type { ButtonProps } from "../button/button";
-import { buttonVariants } from "../button/button-variants";
 import { paginationStrings } from "./intl";
 import { paginationVariants } from "./pagination-variants";
 

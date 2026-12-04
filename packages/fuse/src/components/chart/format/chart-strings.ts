@@ -3,7 +3,8 @@
  * calls no hook, so a server component reads it too. The polar, scatter and live line families keep
  * their own words in `polar-strings.ts`, `scatter-strings.ts` and `live-strings.ts`.
  */
-import type { Inflected } from "../../../intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+
 import type { SupportedLocale } from "../../../intl/locale-context";
 import type { Interval } from "./time-format";
 

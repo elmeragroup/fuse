@@ -6,15 +6,16 @@ import type { ComponentProps, ReactElement } from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
+import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { CaretUp } from "../../icons/generated/caret-up";
 import { Check } from "../../icons/generated/check";
 import { markChoiceInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { overlayPositionerClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 import { selectContentVariants, selectTriggerVariants } from "./select-variants";

@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The AspectRatio recipe, one fraction utility per ratio string. The fractions are literal, so a

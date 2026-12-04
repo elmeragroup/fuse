@@ -1,6 +1,7 @@
 "use client";
 
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 /**
  * The series adapter, which Radar and ClockChart read their Roots through. It builds a
  * `CartesianModel` over the family's own domain, a category per spoke here, and reuses the

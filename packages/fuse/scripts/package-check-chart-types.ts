@@ -10,12 +10,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
 import { compileTypeCases } from "./packed-type-cases";
 import type { TypeCase } from "./packed-type-cases";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { fail, findTarball } from "./tarball";
+import { fail } from "./tarball";
 
 /**
  * The older consumer compiler, the TypeScript `@microsoft/api-extractor` pins in its own

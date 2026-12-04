@@ -1,7 +1,8 @@
+import { overlayTimedPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { popoverShellClass } from "../../styles/inner-corner/popover";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Popover popup and its header. It is not exported from

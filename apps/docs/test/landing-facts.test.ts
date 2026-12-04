@@ -1,8 +1,8 @@
 /**
- * The landing page states how many locales Fuse ships, read from the `SupportedLocale` union.
- * Every component dictionary ships one row file per supported locale, so the union and the
- * row files are two representations that must agree: the reader is checked against the
- * files, not against itself.
+ * The landing page states how many locales Fuse ships, read from the `SUPPORTED_LOCALES` tuple
+ * that `SupportedLocale` derives from. Every component dictionary, in Fuse's source and in core's,
+ * ships one row file per supported locale, so the tuple and the row files are two representations
+ * that must agree: the reader is checked against the files, not against itself.
  */
 
 import { readdirSync } from "node:fs";
@@ -10,7 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readSupportedLocales } from "../scripts/lib/landing-facts.ts";
-import { fuseSrc } from "../scripts/lib/paths.ts";
+import { librarySources } from "../scripts/lib/paths.ts";
 
 /** The locale row files beside a dictionary's `index.ts`, such as `nb-NO.ts`. */
 function localeRowFiles(intlDir: string): string[] {
@@ -19,23 +19,30 @@ function localeRowFiles(intlDir: string): string[] {
     .map((file) => file.replace(/\.ts$/, ""));
 }
 
-describe("readSupportedLocales", () => {
-  it("lists exactly the locales every component dictionary ships rows for", () => {
-    const components = path.join(fuseSrc, "components");
-    const dictionaries = readdirSync(components)
-      .map((name) => path.join(components, name, "intl"))
-      .filter((dir) => {
-        try {
-          return readdirSync(dir).includes("index.ts");
-        } catch {
-          return false;
-        }
-      });
-    expect(dictionaries.length).toBeGreaterThan(0);
+/** The component dictionaries under one source root: each `components/<name>/intl` with an `index.ts`. */
+function dictionariesUnder(root: string): string[] {
+  const components = path.join(root, "components");
+  return readdirSync(components)
+    .map((name) => path.join(components, name, "intl"))
+    .filter((dir) => {
+      try {
+        return readdirSync(dir).includes("index.ts");
+      } catch {
+        return false;
+      }
+    });
+}
 
-    const locales = [...readSupportedLocales()].sort();
-    for (const dir of dictionaries) {
-      expect(localeRowFiles(dir).sort(), path.relative(fuseSrc, dir)).toEqual(locales);
+describe("readSupportedLocales", () => {
+  it.each(Object.entries(librarySources))(
+    "lists exactly the locales every component dictionary in %s's source ships rows for",
+    (_name, root) => {
+      const dictionaries = dictionariesUnder(root);
+      expect(dictionaries.length).toBeGreaterThan(0);
+      const locales = [...readSupportedLocales()].sort();
+      for (const dir of dictionaries) {
+        expect(localeRowFiles(dir).sort(), path.relative(root, dir)).toEqual(locales);
+      }
     }
-  });
+  );
 });

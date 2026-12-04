@@ -5,11 +5,12 @@ import type { ComponentProps, ReactElement } from "react";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import type { VariantProps } from "tailwind-variants";
 
-import { controlMd } from "../../styles/control-size-md";
+import { controlMd } from "@elmeragroup/fuse-core/styles/control-size-md";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { dataStateFaceClass, nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { tabsTriggerShellClass } from "../../styles/inner-corner/tabs";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
-import { selfFocusRingClass } from "../../styles/utils";
 import { tabsListVariants } from "./tabs-variants";
 
 type TabsListPrimitiveProps = ComponentProps<typeof TabsPrimitive.List>;

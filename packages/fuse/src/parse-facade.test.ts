@@ -9,7 +9,7 @@ describe("parseFacadeValueExports", () => {
       "src/button.ts",
       `export { Button } from "./components/button/button";
 export type { ButtonProps } from "./components/button/button";
-export { buttonVariants } from "./components/button/button-variants";
+export { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 `,
       ["Button", "buttonVariants"],
     ],

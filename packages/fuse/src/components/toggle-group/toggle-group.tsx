@@ -7,7 +7,8 @@ import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { toggleVariants } from "../toggle/toggle-variants";
 import { segmentedItemInset, toggleGroupVariants } from "./toggle-group-variants";

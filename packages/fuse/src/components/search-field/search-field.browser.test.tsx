@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import { withLocale } from "../../../test/locale-matrix";
 import { expectTargetBoxes } from "../../../test/target-size";
@@ -16,7 +18,6 @@ import {
   roleNamed,
   stampDensity,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Button } from "../button/button";
 import { Dialog } from "../dialog";
 import { Field } from "../field";

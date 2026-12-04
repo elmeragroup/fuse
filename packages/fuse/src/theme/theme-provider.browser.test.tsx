@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import { render } from "../../test/browser-render";
 import { CaughtError, caughtError } from "../../test/caught-error";
 import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
@@ -12,7 +14,6 @@ import {
   tkasCompany,
   writeManifest,
 } from "../../test/theme-browser-fixtures";
-import type { ThemeInput } from "./theme-input";
 import { ThemeProvider, useTheme } from "./theme-provider";
 import { ThemeScope } from "./theme-scope";
 

@@ -1,11 +1,12 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
+
 import { buildCss } from "./build-css";
 import { writePublishManifest } from "./generate-exports";
 import type { ReleaseStamp } from "./generate-exports";
 import { packageRootFromScript } from "./paths";
-import { runCommand } from "./run-command";
 
 /**
  * Writes the declarations of each `src/components/<component>/*-namespace.ts` module from its source,

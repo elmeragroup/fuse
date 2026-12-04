@@ -3,8 +3,9 @@
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode, RefCallback } from "react";
 
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import { createCalendarStore, useCalendarSelector } from "../calendar/calendar-store";
 import { createTourController } from "./tour-controller";
 import type {

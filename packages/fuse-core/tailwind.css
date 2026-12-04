@@ -1,0 +1,5 @@
+/* Core's sheet on Tailwind's theme and utilities, as a renderer's standalone build compiles it.
+   `@shadcn/lint` reads it, through components.json, for the classes core's recipes may spell. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+@import "./src/styles/fuse.css";

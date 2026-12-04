@@ -1,0 +1,4 @@
+/* The in-repo target of `@elmeragroup/fuse-effect/css`. An export target cannot leave the package,
+   so this file imports core's sheet, and the build copies core's sheet itself to
+   `dist/styles/fuse.css`. */
+@import "../../../fuse-core/src/styles/fuse.css";

@@ -5,7 +5,8 @@ import type { ComponentProps, ReactElement } from "react";
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { toggleVariants } from "./toggle-variants";
 

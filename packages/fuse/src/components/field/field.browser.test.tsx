@@ -4,6 +4,8 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { withLocale } from "../../../test/locale-matrix";
@@ -24,7 +26,6 @@ import {
   textboxNamed,
 } from "../../../test/themed-browser-render";
 import { wordLineCount } from "../../../test/word-lines";
-import { DENSITIES } from "../../theme/density";
 import { Autocomplete } from "../autocomplete";
 import { AutocompleteField } from "../autocomplete-field/autocomplete-field";
 import { Button } from "../button/button";

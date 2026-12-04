@@ -18,6 +18,9 @@ import type {
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
@@ -26,8 +29,6 @@ import { definedProps } from "../../internal/defined-props";
 import { documentOrder, isElement } from "../../internal/dom-node";
 import { fieldActionName } from "../../internal/field-action-name";
 import { isRenderableNode } from "../../internal/is-renderable-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { ValueKind } from "../../temporal/temporal-value";
 import { Button } from "../button/button";
 import type { LabelButtonProps } from "../button/button";

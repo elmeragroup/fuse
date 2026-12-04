@@ -1,6 +1,6 @@
 import type { ClassValue } from "clsx";
 
-import { mergeClassName } from "../../styles/merge-class-name";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 /**
  * A part's `className`, as Base UI's own parts take it: a string, or a callback of the part's state.

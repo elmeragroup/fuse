@@ -1,0 +1,17 @@
+{
+  "extends": "@elmeragroup/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "target": "es2022",
+    "jsx": "react-jsx",
+    // The page renders React Fuse beside Fuse for Effect UI, and React Fuse's source, which the
+    // package's exports serve, does not type-check under exactOptionalPropertyTypes.
+    // packages/fuse-effect type-checks its own source with the flag on, as Effect's Schema guide asks.
+    "exactOptionalPropertyTypes": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "@elmeragroup/typescript-config/css-custom-properties", "vite/client"]
+  },
+  "include": ["src", "vite.config.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

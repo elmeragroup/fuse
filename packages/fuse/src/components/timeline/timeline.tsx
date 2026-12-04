@@ -1,11 +1,12 @@
 import type { ComponentProps, ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { Check } from "../../icons/generated/check";
 import { X } from "../../icons/generated/x";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import { Badge } from "../badge/badge";
 import type { BadgeProps } from "../badge/badge";
 import { Heading } from "../heading/heading";

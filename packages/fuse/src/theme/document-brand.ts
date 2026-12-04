@@ -2,9 +2,9 @@
 
 import { createContext, useInsertionEffect, useRef } from "react";
 
-import { THEME_ATTRIBUTE_NAMES } from "./theme-attributes";
-import type { ThemeAttributeName, ThemeAttributes } from "./theme-attributes";
-import { isThemeDevelopment } from "./validate-theme";
+import { THEME_ATTRIBUTE_NAMES } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import type { ThemeAttributeName, ThemeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 type DocumentBrandSnapshot = ReadonlyArray<readonly [ThemeAttributeName, string | null]>;
 

@@ -20,13 +20,13 @@
  * Delete the face, and its imports, when {{pascalCase name}} is not an interactive control.
  *
  * TODO({{name}}): fill `base`, and use the appropriate shared focus constant from
- * `../../styles/utils` if this component has a focus receiver.
+ * `@elmeragroup/fuse-core/styles/utils` if this component has a focus receiver.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
-import { cn } from "../../styles/cn";
-import { controlSize } from "../../styles/control-size";
-import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlSize } from "@elmeragroup/fuse-core/styles/control-size";
+import { dataStateFaceClass, nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 
 /** The {{pascalCase name}} recipe: the state face plus one control size per `size`. */
 export const {{camelCase name}}Variants = tv({

@@ -1,7 +1,7 @@
-import { cn } from "../../styles/cn";
-import { readOnlyFillCancelClass } from "../../styles/field-box";
-import { withinStateFaceControlClass } from "../../styles/state-face";
-import { withinFocusRingControlClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { readOnlyFillCancelClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The chrome stripped off the embedded control. The Root draws the border, radius, shadow, rings,

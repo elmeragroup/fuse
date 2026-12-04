@@ -1,0 +1,16 @@
+/* The Tailwind-source path: Tailwind with its preflight, Fuse's source CSS and themes, and an
+   @source on the package so Tailwind compiles the classes of its components and of core. */
+@import "tailwindcss";
+@import "@elmeragroup/fuse-effect/css";
+@import "@elmeragroup/fuse-effect/themes.css";
+@source "../node_modules/@elmeragroup/fuse-effect";
+
+/* The sheet this page loads, which the packed gate reads back. */
+:root {
+  --packed-sheet: tailwind;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

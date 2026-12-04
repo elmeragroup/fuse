@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // The declaration pass emits each core module the package imports, which TypeScript never emits
+    // for a file it reached through `node_modules`. The path mapping reaches core's source directly,
+    // as a file of this program, and a composite program would reject a file outside this folder.
+    "composite": false,
+    "paths": {
+      "@elmeragroup/fuse-core/*": ["../fuse-core/src/*.ts"]
+    }
+  }
+}

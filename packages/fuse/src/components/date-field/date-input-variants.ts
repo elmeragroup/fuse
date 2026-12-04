@@ -1,10 +1,11 @@
-import { cn } from "../../styles/cn";
-import { fieldBoxChromeClass } from "../../styles/field-box";
-import { fieldEntryClass, fieldReads, fieldSize } from "../../styles/field-size";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { fieldBoxChromeClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { fieldEntryClass, fieldReads, fieldSize } from "@elmeragroup/fuse-core/styles/field-size";
+import { dataStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { dateBoxFocusRingClass, withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { dateInputShellClass } from "../../styles/inner-corner/date-field";
-import { dataStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { dateBoxFocusRingClass, withinFocusRingControlClass } from "../../styles/utils";
 
 /**
  * A segment row's inline overflow, shared by DateField's box and a picker's rows. A row narrower

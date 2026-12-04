@@ -3,7 +3,8 @@
  * `Item.Actions` and `Item.Header`. They are package-private and not on the `@elmeragroup/fuse/item`
  * facade.
  */
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { ITEM_DESCRIPTION_CLASSES } from "./item-description-classes";
 
 /**

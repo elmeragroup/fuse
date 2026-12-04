@@ -2,8 +2,9 @@
 
 import type { ReactElement } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { formatCurrencyCell, formatDateCell, formatNumberCell } from "./data-table-format";
 import type { DateFormatOptions, DateTimeFormatOptions, NumberFormatOptions } from "./data-table-format";
 import { dataTableVariants } from "./data-table-variants";

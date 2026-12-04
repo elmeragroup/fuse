@@ -16,13 +16,14 @@ import {
 } from "./packages/fuse/scripts/entries.ts";
 
 const FUSE = "packages/fuse";
+const CORE = "packages/fuse-core";
 /** One route directory per component page — the page, its demos and its `api.json`. */
 const DOCS_ROUTE = "apps/docs/src/app/(docs)/components/{{name}}";
 const TEMPLATES = "plop-templates/component";
 const ENTRIES = `${FUSE}/scripts/entries.ts`;
 const ENTRY_MARKER = "// plop:component-entry";
 /** The density role table: a new component's slot starts with a placeholder role. */
-const DENSITY_ROLES = `${FUSE}/src/theme/tokens/density-roles.ts`;
+const DENSITY_ROLES = `${CORE}/src/theme/tokens/density-roles.ts`;
 const DENSITY_MARKER = "// plop:density-part";
 const RESERVED_NAMES = new Set([
   ...NON_COMPONENT_JS_ENTRIES,

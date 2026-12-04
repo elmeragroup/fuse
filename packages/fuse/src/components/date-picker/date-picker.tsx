@@ -6,9 +6,10 @@ import type { FocusEvent, ReactElement, ReactNode } from "react";
 import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import type { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";
 import { CalendarRoot } from "../calendar/calendar";
 import type { CalendarRootProps, CalendarRootValueChangeEventDetails } from "../calendar/calendar";

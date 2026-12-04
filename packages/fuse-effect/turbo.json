@@ -1,0 +1,32 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The build runs under Fuse's TypeScript loader, which lives in packages/fuse/scripts.
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
+    },
+    // The unit suite holds this package's floor to Fuse's, which it reads from Fuse's scripts. It
+    // reads nothing built.
+    "test": {
+      "dependsOn": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/browser-floor.ts"]
+    },
+    // The suites mount the components from source; the dialog suite loads this package's built
+    // stylesheet, so its scrim covers the page as a consumer's does. They share Fuse's axe helper.
+    "test:browser": {
+      "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/test/axe.ts"]
+    },
+    // The packed gate installs from the registry and drives Chromium and WebKit, so it runs in CI's
+    // browser job, with every other packed-consumer task.
+    "test:packed-consumer": {
+      "dependsOn": ["pack"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
+    },
+    "pack": {
+      "dependsOn": ["build"],
+      "outputs": [".artifacts/**"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
+    }
+  }
+}

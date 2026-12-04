@@ -1,8 +1,12 @@
-import { cn } from "../../styles/cn";
+import {
+  overlayGlidingPopupClass,
+  overlayLayer,
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { popoverShellClass } from "../../styles/inner-corner/popover";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayGlidingPopupClass, overlayLayer } from "../overlay/overlay-classes";
 
 /** The primary-color ring around a step's element, which every highlight of the element shares. */
 const tourOutlineClass = cn("ring-2 ring-primary");

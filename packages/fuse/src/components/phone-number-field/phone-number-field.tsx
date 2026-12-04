@@ -12,6 +12,10 @@ import { useLabelableContext } from "@base-ui/react/internals/labelable-provider
 import type { CountryCode, MetadataJson } from "libphonenumber-js/core";
 import { flushSync } from "react-dom";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import type { FlagAssetCode } from "../../flags";
 import { useEarlyInputValue } from "../../hooks/use-early-input-value";
 import { useFormReset } from "../../hooks/use-form-reset";
@@ -19,9 +23,6 @@ import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
-import { fieldReads } from "../../styles/field-size";
-import { selfFocusRingClass } from "../../styles/utils";
 import { ComboboxContent, ComboboxEmpty, ComboboxItem, ComboboxList } from "../combobox/combobox";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";

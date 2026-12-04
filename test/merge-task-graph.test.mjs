@@ -402,11 +402,14 @@ it("the browser job schedules the browser, e2e and packed-consumer gates", () =>
   expect([...new Set(ids)].sort()).toEqual([
     "@elmeragroup/fuse#test:browser",
     "@elmeragroup/fuse#test:packed-consumer",
+    "@elmeragroup/fuse-effect#test:browser",
+    "@elmeragroup/fuse-effect#test:packed-consumer",
     "@elmeragroup/pr-shots#test:e2e",
     "docs#test:e2e",
     "first-paint-next-pages#test:browser",
     "first-paint-react-router#test:browser",
     "first-paint-tanstack-start#test:browser",
+    "fuse-parity#test:browser",
     "static-theme#test:browser",
   ]);
 }, 30_000);

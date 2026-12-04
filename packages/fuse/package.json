@@ -461,6 +461,7 @@
     "@arethetypeswrong/cli": "catalog:",
     "@arethetypeswrong/core": "catalog:",
     "@elmeragroup/color": "workspace:*",
+    "@elmeragroup/fuse-core": "workspace:*",
     "@elmeragroup/internal": "catalog:",
     "@elmeragroup/typescript-config": "workspace:*",
     "@fontsource/inter": "catalog:",

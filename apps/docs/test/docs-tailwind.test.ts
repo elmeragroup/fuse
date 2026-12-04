@@ -225,7 +225,7 @@ function componentVarFailures(source: string, defined: Set<string>): string[] {
 describe("docs component CSS variables", () => {
   it("references only defined custom properties", () => {
     const globals = readFileSync(join(docsRoot, "src/styles/globals.css"), "utf8");
-    const fuseCss = readFileSync(join(workspaceRoot, "packages/fuse/src/styles/fuse.css"), "utf8");
+    const fuseCss = readFileSync(join(workspaceRoot, "packages/fuse-core/src/styles/fuse.css"), "utf8");
     // The role vocabulary comes from the sheet the app actually imports, not from the
     // library's vitest snapshot: `turbo test` builds `@elmeragroup/fuse` first.
     const themesCss = readFileSync(

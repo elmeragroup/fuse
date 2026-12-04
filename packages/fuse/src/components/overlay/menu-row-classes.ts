@@ -3,7 +3,7 @@
  * row metrics, so they live apart from the overlay chrome in `overlay-classes.ts`.
  */
 
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * Menu-row slots shared by Select, Combobox, Autocomplete, Command, DropdownMenu and the

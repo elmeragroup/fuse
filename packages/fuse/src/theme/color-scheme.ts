@@ -1,11 +1,11 @@
 import type { ScriptHTMLAttributes } from "react";
 
-import { COLOR_SCHEMES } from "./color-scheme-types";
-import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
+import { COLOR_SCHEMES } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
 
 // The axis lives in ./color-scheme-types so theme composition and CSS generation can read it
 // without depending on this React-facing bootstrap module.
-export type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
+export type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
 
 export const COLOR_SCHEME_BOOTSTRAP_MANIFEST_KEY = "__ELMERA_COLOR_SCHEME_BOOTSTRAP__";
 export const COLOR_SCHEME_BOOTSTRAP_SOURCE_DESCRIPTION = "elmera.colorScheme.bootstrapSource";

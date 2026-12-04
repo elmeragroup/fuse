@@ -3,9 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
+
 import { parseScopedDeclarations } from "../../test/css-rules";
 import { consumerBuild } from "../../test/tailwind-consumer-build";
-import { fieldReads } from "./field-size";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const compiledCssPath = join(here, "../../dist/styles.css");

@@ -1,0 +1,14 @@
+/* The standalone path: the prebuilt, preflight-free stylesheet and the themes. */
+@import "@elmeragroup/fuse-effect/styles.css";
+@import "@elmeragroup/fuse-effect/themes.css";
+
+/* The sheet this page loads, which the packed gate reads back. */
+:root {
+  --packed-sheet: standalone;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+}

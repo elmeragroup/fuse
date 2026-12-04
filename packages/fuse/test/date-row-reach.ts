@@ -1,8 +1,9 @@
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { DENSITIES } from "../src/theme/density";
-import type { Density } from "../src/theme/density";
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+
 import { stampDensity } from "./themed-browser-render";
 
 /** Layout rounds lengths to 1/64px, so a part flush against a box's edge may measure a hair past it. */

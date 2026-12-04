@@ -1,8 +1,9 @@
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { itemCompactSmShellClass } from "../../styles/inner-corner/item";
-import { tv } from "../../styles/tv";
 
 /**
  * The `Item.Group` recipe. `root` lays out the group, `item` is what each `Item.Root` inside

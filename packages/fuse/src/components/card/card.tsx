@@ -2,7 +2,8 @@ import type { ComponentProps, HTMLAttributes, ReactElement, ReactNode } from "re
 
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { CardSectionButton } from "./card-section-button";
 import {

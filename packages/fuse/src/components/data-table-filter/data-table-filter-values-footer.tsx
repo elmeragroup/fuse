@@ -7,8 +7,9 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import type { LabelButtonProps } from "../button/button";
 import { chain } from "./chain-handlers";

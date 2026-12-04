@@ -5,7 +5,8 @@
  * Internal composition imports `textVariants` from the Text recipe module, not from a shared
  * styles barrel. Consumers use `@elmeragroup/fuse/span`.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { textVariants } from "../text/text-variants";
 
 export const spanVariants = tv({

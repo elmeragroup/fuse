@@ -23,14 +23,15 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { Funnel } from "../../icons/generated/funnel";
 import { X } from "../../icons/generated/x";
 import { XCircle } from "../../icons/generated/x-circle";
 import { definedProps } from "../../internal/defined-props";
 import { isHTMLElement, isNode } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import { Button } from "../button/button";
 import { SelectRoot } from "../select/select";
 import { chain } from "./chain-handlers";

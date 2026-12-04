@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { cn } from "../../styles/cn";
-import { fieldBox, readOnlyFillCancelClass, readOnlyFillClass } from "../../styles/field-box";
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import {
+  fieldBox,
+  readOnlyFillCancelClass,
+  readOnlyFillClass,
+} from "@elmeragroup/fuse-core/styles/field-box";
+
 import { cardVariants } from "../card/card-variants";
-import { fieldFrameVariants } from "../field/field-frame-variants";
 import { textFieldVariants } from "./text-field-variants";
 
 describe("textFieldVariants", () => {

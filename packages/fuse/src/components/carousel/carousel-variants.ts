@@ -1,7 +1,7 @@
-import { cn } from "../../styles/cn";
-import { labelTypeClass } from "../../styles/label-type";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The Carousel recipe, one slot per styled part. It is package-private. The facade exports the
