@@ -3,4 +3,4 @@
 // change `package.json#exports` and `src/index.ts` only through them. `spanVariants` is public.
 export { Span } from "./components/span/span";
 export type { SpanProps } from "./components/span/span";
-export { spanVariants } from "./components/span/span-variants";
+export { spanVariants } from "@elmeragroup/fuse-core/components/span/span-variants";

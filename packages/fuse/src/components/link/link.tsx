@@ -8,11 +8,10 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { linkVariants } from "@elmeragroup/fuse-core/components/link/link-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
-
-import type { TextColorProps } from "../../styles/typography-fragments";
-import { linkVariants } from "./link-variants";
+import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 type LinkVariantProps = VariantProps<typeof linkVariants>;
 

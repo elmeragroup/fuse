@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { mountSelect } from "../../fixtures/effect/menus";
 import { renderSelectOracle } from "../../fixtures/react/menus";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, forParts, openedDifferences, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_FOCUSABLE } from "../shared-causes";
@@ -26,7 +27,7 @@ async function settledSelect(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
 
 /** The select open over its trigger with an option selected. */

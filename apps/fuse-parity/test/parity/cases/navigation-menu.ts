@@ -11,6 +11,7 @@ import {
   renderNavigationMenuNestedOracle,
   renderNavigationMenuOracle,
 } from "../../fixtures/react/navigation-menu";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, forParts, openedDifferences, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_TRIGGER } from "../shared-causes";
@@ -70,7 +71,7 @@ async function settledNavigationMenu(shown = "Electricity"): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
 
 /** Waits for a trigger with the given name to draw. */

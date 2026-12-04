@@ -617,7 +617,7 @@ export default defineConfig({
         "fuse/skeleton-part-marker": [
           "error",
           {
-            roles: "packages/fuse/src/theme/tokens/skeleton-roles.ts",
+            roles: "packages/fuse-core/src/theme/tokens/skeleton-roles.ts",
           },
         ],
         "fuse/owned-class-tokens": ["error", OVERLAY_AND_MENU_OWNED_TOKENS],

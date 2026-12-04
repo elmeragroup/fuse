@@ -1,13 +1,27 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import {
+  tableBodyClass,
+  tableCaptionClass,
+  tableFooterClass,
+  tableHeadClass,
+  tableHeaderClass,
+  tableRootClass,
+  tableRowClass,
+  verticalTableBodyClass,
+  verticalTableRootClass,
+  verticalTableRowClass,
+  verticalTableSkeletonClass,
+  verticalTableTableClass,
+  verticalTableTbodyClass,
+  verticalTableValueClass,
+} from "@elmeragroup/fuse-core/components/table/table-classes";
+import { verticalTableCellText } from "@elmeragroup/fuse-core/components/table/vertical-table-cell-text";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { frameTableBodyShellClass, frameVerticalTableShellClass } from "../../styles/inner-corner/frame";
 import { Skeleton } from "../skeleton/skeleton";
 import { TableCell } from "./table-cell";
-import { TABLE_EDGE_PADDING_CLASSES } from "./table-cell-classes";
 import { TableContainer } from "./table-container";
-import { verticalTableCellText } from "./vertical-table-cell-text";
 import { VerticalTableHeader } from "./vertical-table-header";
 import { VerticalTableKey } from "./vertical-table-key";
 
@@ -126,122 +140,33 @@ function TableRoot({ className, ...props }: TableRootProps): ReactElement {
       aria-label={props["aria-label"]}
       aria-labelledby={props["aria-labelledby"]}
       tableTabIndex={props.tabIndex}>
-      <table
-        data-slot="table"
-        className={cn(
-          "text-sm w-full caption-bottom framed-table:border-separate framed-table:border-spacing-0",
-          className
-        )}
-        {...props}
-      />
+      <table data-slot="table" className={cn(tableRootClass, className)} {...props} />
     </TableContainer>
   );
 }
 
 function TableHeader({ className, ...props }: TableHeaderProps): ReactElement {
-  return (
-    <thead
-      data-slot="table-header"
-      className={cn(
-        // In forced colors a selected or focused row draws its frame and outline on a positioned
-        // pseudo-element, which would paint over a header a consumer makes sticky with no
-        // z-index. The z-index lifts a positioned header above it, and does nothing otherwise.
-        "forced-colors:z-1",
-        // oxlint-disable-next-line fuse/state-face -- table rows are not controls and have no disabled state
-        "[&_tr]:border-b framed-table:*:[tr]:border-none framed-table:*:[tr]:hover:bg-transparent framed-table:*:[tr]:hover:[--table-row-foreground:currentColor]",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <thead data-slot="table-header" className={cn(tableHeaderClass, className)} {...props} />;
 }
 
 function TableBody({ className, ...props }: TableBodyProps): ReactElement {
-  return (
-    <tbody
-      data-slot="table-body"
-      className={cn(
-        frameTableBodyShellClass,
-        // A framed cell pairs its `panel` fill with `panel-foreground`. The body writes its text
-        // through one plain `text-(color:--table-body-foreground)`, and the framed arm sets only
-        // the property, so a `text-*` in `className` replaces the utility in every state. Cells
-        // inherit the body's and row's color, so a cell's own color wins too.
-        // oxlint-disable-next-line fuse/state-face, fuse/forced-state-arm -- table rows are not controls and have no disabled state; in forced colors the selected row's `Highlight` frame on its `::after` shows the state
-        "before:shadow-[0_1px_--theme(--color-black/6%)] relative text-(color:--table-body-foreground) [--table-body-foreground:currentColor] before:pointer-events-none before:absolute before:inset-px not-framed-table:before:hidden framed-table:shadow-[shadow:0_var(--frame-shadow-y,1px)_var(--frame-shadow-blur,2px)_0_black]/5 framed-table:[--table-body-foreground:--theme(--color-panel-foreground)] [&_tr:last-child]:border-0 framed-table:*:[tr]:border-0 framed-table:*:[tr]:*:[td]:border-b framed-table:*:[tr]:*:[td]:bg-panel framed-table:*:[tr]:*:[td]:bg-clip-padding framed-table:*:[tr]:*:[td]:[--surface-muted-foreground:--theme(--color-muted-foreground)] framed-table:*:[tr]:*:[td]:[--surface:--theme(--color-panel)] framed-table:*:[tr]:*:[td]:first:border-s framed-table:*:[tr]:first:*:[td]:border-t framed-table:*:[tr]:*:[td]:last:border-e framed-table:*:[tr]:hover:*:[td]:bg-transparent framed-table:*:[tr]:data-[state=selected]:*:[td]:bg-muted/72",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <tbody data-slot="table-body" className={cn(tableBodyClass, className)} {...props} />;
 }
 
 function TableFooter({ className, ...props }: TableFooterProps): ReactElement {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn(
-        // oxlint-disable-next-line fuse/state-face -- table rows are not controls and have no disabled state
-        "font-medium border-t bg-muted/72 framed-table:border-none framed-table:bg-transparent framed-table:*:[tr]:hover:bg-transparent framed-table:*:[tr]:hover:[--table-row-foreground:currentColor] [&>tr]:last:border-b-0",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <tfoot data-slot="table-footer" className={cn(tableFooterClass, className)} {...props} />;
 }
 
 function TableRow({ className, ...props }: TableRowProps): ReactElement {
-  return (
-    <tr
-      data-slot="table-row"
-      className={cn(
-        // A hovered or selected row shows `muted`, in its own fill or through a framed cell's, so
-        // its text takes `foreground`, the gated pair on `muted`; at rest it keeps the text around
-        // it. The state arms set only `--table-row-foreground`, which one plain text utility reads,
-        // so a `text-*` in `className` replaces it in every state.
-        // oxlint-disable-next-line fuse/state-face, fuse/forced-state-arm -- table rows are not controls and have no disabled state; in forced colors a selected row draws the `Highlight` frame on its `::after` below
-        "border-b text-(color:--table-row-foreground) transition-colors [--table-row-foreground:currentColor] hover:bg-muted/72 hover:[--table-row-foreground:--theme(--color-foreground)] data-[state=selected]:bg-muted/72 data-[state=selected]:[--table-row-foreground:--theme(--color-foreground)] framed-table:hover:bg-transparent framed-table:data-[state=selected]:bg-transparent",
-        // Forced colors replace the selected fill. A fill in `Highlight` would cover what the
-        // cells draw themselves, such as a Meter's bar, a sticky cell's background or a text
-        // selection, so a selected row draws a 2px `Highlight` frame on its edge instead. Under
-        // keyboard focus it draws a 2px `CanvasText` outline 4px in, inside the frame and inside
-        // the scrolling container, which clips anything drawn outside the row. Both paint on a
-        // pseudo-element over the cells, so a sticky cell without a `z-index` does not cover them
-        // as it covers the row's own outline.
-        "forced-colors:data-[state=selected]:relative forced-colors:data-[state=selected]:after:pointer-events-none forced-colors:data-[state=selected]:after:absolute forced-colors:data-[state=selected]:after:inset-0 forced-colors:data-[state=selected]:after:border-2 forced-colors:data-[state=selected]:after:border-[Highlight]",
-        "forced-colors:focus-visible:relative forced-colors:focus-visible:after:pointer-events-none forced-colors:focus-visible:after:absolute forced-colors:focus-visible:after:inset-0 forced-colors:focus-visible:after:outline-2 forced-colors:focus-visible:after:-outline-offset-6 forced-colors:focus-visible:after:outline-[CanvasText]",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <tr data-slot="table-row" className={cn(tableRowClass, className)} {...props} />;
 }
 
 function TableHead({ className, ...props }: TableHeadProps): ReactElement {
-  return (
-    <th
-      data-slot="table-head"
-      className={cn(
-        TABLE_EDGE_PADDING_CLASSES,
-        "font-medium box-border h-(--row-h-header) text-start align-middle leading-none whitespace-nowrap text-muted-foreground has-[[role=checkbox]]:w-px",
-        className
-      )}
-      scope="col"
-      {...props}
-    />
-  );
+  return <th data-slot="table-head" className={cn(tableHeadClass, className)} scope="col" {...props} />;
 }
 
 function TableCaption({ className, ...props }: TableCaptionProps): ReactElement {
-  return (
-    <caption
-      data-slot="table-caption"
-      className={cn(
-        "text-sm mt-4 px-[var(--table-edge-px,0px)] [text-align:var(--table-caption-align,revert)] text-muted-foreground framed-table:my-4",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <caption data-slot="table-caption" className={cn(tableCaptionClass, className)} {...props} />;
 }
 
 function VerticalTableRoot({
@@ -254,7 +179,7 @@ function VerticalTableRoot({
     <div
       data-slot="vertical-table-root"
       data-variant={variant}
-      className={cn("space-y-3", className)}
+      className={cn(verticalTableRootClass, className)}
       {...props}>
       {children}
     </div>
@@ -270,19 +195,10 @@ function VerticalTableBody({
 }: VerticalTableBodyProps): ReactElement {
   const { className: tableClassName, ...innerTableProps } = tableProps ?? {};
   return (
-    <div
-      data-slot="vertical-table"
-      className={cn(
-        frameVerticalTableShellClass,
-        // The compact box keeps the text around it. Its arm sets only the property the one plain
-        // text utility reads, so a `text-*` in `className` replaces that utility in both variants.
-        "overflow-hidden rounded-md border bg-panel text-(color:--vertical-table-foreground) [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-panel)] [--vertical-table-foreground:--theme(--color-panel-foreground)] in-data-[variant=non-bordered-compact]:border-none in-data-[variant=non-bordered-compact]:bg-inherit in-data-[variant=non-bordered-compact]:[--surface-muted-foreground:inherit] in-data-[variant=non-bordered-compact]:[--surface:inherit] in-data-[variant=non-bordered-compact]:[--vertical-table-foreground:currentColor]",
-        className
-      )}
-      {...props}>
-      <Table.Root className={cn("table-fixed", tableClassName)} {...innerTableProps}>
+    <div data-slot="vertical-table" className={cn(verticalTableBodyClass, className)} {...props}>
+      <Table.Root className={cn(verticalTableTableClass, tableClassName)} {...innerTableProps}>
         {/* The box's own border closes the last row, so the row drops its bottom border. */}
-        <tbody data-slot="vertical-table-body" className="*:last:border-b-0">
+        <tbody data-slot="vertical-table-body" className={verticalTableTbodyClass}>
           {data && data.length > 0
             ? data.map(
                 (
@@ -319,13 +235,7 @@ function VerticalTableRow({
   return (
     <TableRow
       data-font-weight={fontWeight}
-      className={cn(
-        // oxlint-disable-next-line fuse/state-face -- table rows are not controls and have no disabled state
-        "group/vertical-table-row-item *:border-border hover:bg-transparent hover:[--table-row-foreground:currentColor] [&>:not(:last-child)]:border-e",
-        "in-data-[variant=non-bordered-compact]:border-none",
-        { hidden: isHidden },
-        className
-      )}
+      className={cn(verticalTableRowClass, { hidden: isHidden }, className)}
       {...props}>
       {children}
     </TableRow>
@@ -340,19 +250,8 @@ function VerticalTableValue({
   ...props
 }: VerticalTableValueProps): ReactElement {
   return (
-    <TableCell
-      className={cn(
-        "text-sm *:text-sm **:text-sm group-data-[font-weight=bold]/vertical-table-row-item:font-medium group-data-[font-weight=normal]/vertical-table-row-item:font-normal",
-        "in-data-[variant=non-bordered-compact]:border-none in-data-[variant=non-bordered-compact]:bg-inherit in-data-[variant=non-bordered-compact]:py-1 in-data-[variant=non-bordered-compact]:[--table-cell-pe:--spacing(1)] in-data-[variant=non-bordered-compact]:[--table-cell-ps:--spacing(1)]",
-        verticalTableCellText(text),
-        className
-      )}
-      {...props}>
-      {isLoading ? (
-        <Skeleton className="h-4 w-full max-w-24 in-data-[variant=non-bordered-compact]:h-lh" />
-      ) : (
-        children
-      )}
+    <TableCell className={cn(verticalTableValueClass, verticalTableCellText(text), className)} {...props}>
+      {isLoading ? <Skeleton className={verticalTableSkeletonClass} /> : children}
     </TableCell>
   );
 }

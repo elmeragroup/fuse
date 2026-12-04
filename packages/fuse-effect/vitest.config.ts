@@ -26,6 +26,7 @@ const BROWSER_DEPS = {
     "@internationalized/string",
     "clsx",
     "tailwind-merge",
+    "tailwindcss",
     "tailwind-variants/lite",
   ],
 };

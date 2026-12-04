@@ -19,7 +19,7 @@ export type { RampScale, RampStep } from "@elmeragroup/fuse-core/theme/tokens/br
 export { brandRampSeedSteps } from "@elmeragroup/fuse-core/theme/tokens/brand-ramp-layer";
 
 export { CORNER_STEPS } from "@elmeragroup/fuse-core/theme/corners/corners";
-export { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "./corners/radius-scale";
+export { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 export { resolveThemeCatalog } from "./resolve-theme-catalog";
 export { DENSITY_ROLES, PART_DENSITY } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
 export type {
@@ -45,7 +45,7 @@ export type {
 } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 export type { DensityPart, DensityRole } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
 export type { PrimitiveName } from "@elmeragroup/fuse-core/theme/tokens/primitives";
-export type { RadiusRungName } from "./corners/radius-scale";
+export type { RadiusRungName } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 export {
   BRAND_CODES,
   BRANDS,

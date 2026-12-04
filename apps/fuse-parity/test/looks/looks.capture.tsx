@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, server } from "vitest/browser";
 
 import type { ThemeInput } from "@elmeragroup/fuse/theme";
@@ -21,7 +21,9 @@ import type { ColumnsCase, LooksModule, PageCase, SheetName } from "./looks-case
 // them side by side with their pixel difference to `.artifacts/looks/`, and a table of every case to
 // `.artifacts/looks-<browser>.md`. Each component's cases live in `cases/<component>.ts`, gathered
 // here in their modules' order, and each holds its sides to the recipe before it shoots them, since
-// zero differing pixels proves the renderers match, not that either is styled.
+// zero differing pixels proves the renderers match, not that either is styled. Each module runs as a
+// test of its own in each sheet, theme and density, so a cell's time does not grow with the number of
+// components.
 
 const SLUGS = ["neutral-fkas-private", "branded-guen-private"] as const;
 const DENSITIES: ReadonlyArray<Density> = ["dense", "comfortable"];
@@ -33,8 +35,8 @@ const CASES = SHEET_NAMES.flatMap((sheet) =>
   SLUGS.flatMap((slug) => DENSITIES.map((density) => ({ sheet, slug, density }) as const))
 );
 
-/** Every module's cases, in their modules' order, ties broken by path. */
-const LOOKS = Object.entries(
+/** Every module, named after its file, in the modules' order, ties broken by path. */
+const MODULES = Object.entries(
   import.meta.glob<{ readonly looks?: LooksModule }>("./cases/*.ts", { eager: true })
 )
   .map(([path, exports]) => {
@@ -42,10 +44,10 @@ const LOOKS = Object.entries(
     return { path, module: exports.looks };
   })
   .sort((a, b) => a.module.order - b.module.order || a.path.localeCompare(b.path))
-  .flatMap(({ module }) => module.cases);
+  .map(({ path, module }) => ({ name: path.replace(/^\.\/cases\/|\.ts$/gu, ""), cases: module.cases }));
 
 const named = new Set<string>();
-for (const { name } of LOOKS) {
+for (const { name } of MODULES.flatMap(({ cases }) => cases)) {
   if (named.has(name)) throw new Error(`Two looks cases share the name ${name}`);
   named.add(name);
 }
@@ -106,6 +108,32 @@ function column(id: string, slug: string): HTMLElement {
   return element;
 }
 
+/**
+ * Rounds each column's height up to a whole pixel, top to bottom. The columns stack, so a column of
+ * fractional height, such as a heading's 24.75px, would start the next one off the pixel grid, where
+ * its text rasterizes differently from the same text on a whole pixel.
+ *
+ * @param columns - The columns, top to bottom.
+ */
+function onPixelGrid(columns: ReadonlyArray<HTMLElement>): void {
+  for (const column of columns) {
+    const { height } = column.getBoundingClientRect();
+    const style = getComputedStyle(column);
+    const outside =
+      style.boxSizing === "border-box"
+        ? 0
+        : [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth].reduce(
+            (sum, length) => sum + Number.parseFloat(length),
+            0
+          );
+    column.style.height = `${String(Math.ceil(height) - outside)}px`;
+    const box = column.getBoundingClientRect();
+    expect(Number.isInteger(box.top) && Number.isInteger(box.bottom), `${column.id} on the pixel grid`).toBe(
+      true
+    );
+  }
+}
+
 async function compare(name: string, reactShot: string, effectShot: string): Promise<void> {
   const result = await commands.diffShots(reactShot, effectShot, `looks/${name}.png`);
   const pixels = result.differentPixels === null ? "sizes differ" : String(result.differentPixels);
@@ -128,6 +156,7 @@ async function sideBySide(name: string, slug: string, sheet: SheetName, entry: C
     expect(react.querySelector(entry.ready)).not.toBeNull();
   });
   await settled();
+  onPixelGrid([react, effect]);
   entry.check(sheet);
   const reactShot = await commands.shoot(`#react-side ${entry.subject}`, `looks/shots/${name}-react.png`);
   const effectShot = await commands.shoot(`#effect-side ${entry.subject}`, `looks/shots/${name}-effect.png`);
@@ -158,13 +187,15 @@ async function onPage(name: string, theme: ThemeInput, entry: PageCase): Promise
   }
 }
 
-it.each(CASES)("$sheet $slug $density", async ({ sheet, slug, density }) => {
-  const prefix = `${server.browser}/${sheet}/${slug}-${density}`;
-  const theme = themeOf(slug);
-  prepare(sheet, slug, density);
-  for (const entry of LOOKS)
-    if (entry._tag === "columns") await sideBySide(`${prefix}/${entry.name}`, slug, sheet, entry);
-    else await onPage(`${prefix}/${entry.name}`, theme, entry);
+describe.each(CASES)("$sheet $slug $density", ({ sheet, slug, density }) => {
+  it.each(MODULES)("$name", async ({ cases }) => {
+    const prefix = `${server.browser}/${sheet}/${slug}-${density}`;
+    const theme = themeOf(slug);
+    prepare(sheet, slug, density);
+    for (const entry of cases)
+      if (entry._tag === "columns") await sideBySide(`${prefix}/${entry.name}`, slug, sheet, entry);
+      else await onPage(`${prefix}/${entry.name}`, theme, entry);
+  });
 });
 
 // The drawings that define ids paint the same after a copy of each inside `display: none` as they

@@ -17,13 +17,49 @@
       "types": "./src/accordion.ts",
       "import": "./src/accordion.ts"
     },
+    "./action-bar": {
+      "types": "./src/action-bar.ts",
+      "import": "./src/action-bar.ts"
+    },
+    "./alert": {
+      "types": "./src/alert.ts",
+      "import": "./src/alert.ts"
+    },
     "./alert-dialog": {
       "types": "./src/alert-dialog.ts",
       "import": "./src/alert-dialog.ts"
     },
+    "./aspect-ratio": {
+      "types": "./src/aspect-ratio.ts",
+      "import": "./src/aspect-ratio.ts"
+    },
+    "./attachment": {
+      "types": "./src/attachment.ts",
+      "import": "./src/attachment.ts"
+    },
+    "./avatar": {
+      "types": "./src/avatar.ts",
+      "import": "./src/avatar.ts"
+    },
+    "./badge": {
+      "types": "./src/badge.ts",
+      "import": "./src/badge.ts"
+    },
+    "./breadcrumb": {
+      "types": "./src/breadcrumb.ts",
+      "import": "./src/breadcrumb.ts"
+    },
     "./button": {
       "types": "./src/button.ts",
       "import": "./src/button.ts"
+    },
+    "./button-group": {
+      "types": "./src/button-group.ts",
+      "import": "./src/button-group.ts"
+    },
+    "./card": {
+      "types": "./src/card.ts",
+      "import": "./src/card.ts"
     },
     "./checkbox": {
       "types": "./src/checkbox.ts",
@@ -33,9 +69,21 @@
       "types": "./src/checkbox-card.ts",
       "import": "./src/checkbox-card.ts"
     },
+    "./code": {
+      "types": "./src/code.ts",
+      "import": "./src/code.ts"
+    },
+    "./collapsible": {
+      "types": "./src/collapsible.ts",
+      "import": "./src/collapsible.ts"
+    },
     "./confirm-button": {
       "types": "./src/confirm-button.ts",
       "import": "./src/confirm-button.ts"
+    },
+    "./description-list": {
+      "types": "./src/description-list.ts",
+      "import": "./src/description-list.ts"
     },
     "./dialog": {
       "types": "./src/dialog.ts",
@@ -48,6 +96,10 @@
     "./emoji": {
       "types": "./src/emoji.ts",
       "import": "./src/emoji.ts"
+    },
+    "./empty": {
+      "types": "./src/empty.ts",
+      "import": "./src/empty.ts"
     },
     "./field": {
       "types": "./src/field.ts",
@@ -69,6 +121,14 @@
       "types": "./src/form.ts",
       "import": "./src/form.ts"
     },
+    "./frame": {
+      "types": "./src/frame.ts",
+      "import": "./src/frame.ts"
+    },
+    "./heading": {
+      "types": "./src/heading.ts",
+      "import": "./src/heading.ts"
+    },
     "./icons": {
       "types": "./src/icons.ts",
       "import": "./src/icons.ts"
@@ -85,9 +145,29 @@
       "types": "./src/input-group.ts",
       "import": "./src/input-group.ts"
     },
+    "./item": {
+      "types": "./src/item.ts",
+      "import": "./src/item.ts"
+    },
+    "./kbd": {
+      "types": "./src/kbd.ts",
+      "import": "./src/kbd.ts"
+    },
+    "./link": {
+      "types": "./src/link.ts",
+      "import": "./src/link.ts"
+    },
+    "./loader": {
+      "types": "./src/loader.ts",
+      "import": "./src/loader.ts"
+    },
     "./locale-provider": {
       "types": "./src/locale-provider.ts",
       "import": "./src/locale-provider.ts"
+    },
+    "./meter": {
+      "types": "./src/meter.ts",
+      "import": "./src/meter.ts"
     },
     "./navigation-menu": {
       "types": "./src/navigation-menu.ts",
@@ -96,6 +176,10 @@
     "./number-field": {
       "types": "./src/number-field.ts",
       "import": "./src/number-field.ts"
+    },
+    "./pagination": {
+      "types": "./src/pagination.ts",
+      "import": "./src/pagination.ts"
     },
     "./phone-number-field": {
       "types": "./src/phone-number-field.ts",
@@ -113,6 +197,10 @@
       "types": "./src/radio-group.ts",
       "import": "./src/radio-group.ts"
     },
+    "./scroll-area": {
+      "types": "./src/scroll-area.ts",
+      "import": "./src/scroll-area.ts"
+    },
     "./search-field": {
       "types": "./src/search-field.ts",
       "import": "./src/search-field.ts"
@@ -129,17 +217,41 @@
       "types": "./src/selection-item.ts",
       "import": "./src/selection-item.ts"
     },
+    "./separator": {
+      "types": "./src/separator.ts",
+      "import": "./src/separator.ts"
+    },
     "./sheet": {
       "types": "./src/sheet.ts",
       "import": "./src/sheet.ts"
+    },
+    "./skeleton": {
+      "types": "./src/skeleton.ts",
+      "import": "./src/skeleton.ts"
     },
     "./slider": {
       "types": "./src/slider.ts",
       "import": "./src/slider.ts"
     },
+    "./span": {
+      "types": "./src/span.ts",
+      "import": "./src/span.ts"
+    },
     "./switch": {
       "types": "./src/switch.ts",
       "import": "./src/switch.ts"
+    },
+    "./table": {
+      "types": "./src/table.ts",
+      "import": "./src/table.ts"
+    },
+    "./tabs": {
+      "types": "./src/tabs.ts",
+      "import": "./src/tabs.ts"
+    },
+    "./text": {
+      "types": "./src/text.ts",
+      "import": "./src/text.ts"
     },
     "./text-field": {
       "types": "./src/text-field.ts",
@@ -157,6 +269,10 @@
       "types": "./src/theme.ts",
       "import": "./src/theme.ts"
     },
+    "./timeline-list": {
+      "types": "./src/timeline-list.ts",
+      "import": "./src/timeline-list.ts"
+    },
     "./toast": {
       "types": "./src/toast.ts",
       "import": "./src/toast.ts"
@@ -168,6 +284,10 @@
     "./toggle-group": {
       "types": "./src/toggle-group.ts",
       "import": "./src/toggle-group.ts"
+    },
+    "./toolbar": {
+      "types": "./src/toolbar.ts",
+      "import": "./src/toolbar.ts"
     },
     "./tooltip": {
       "types": "./src/tooltip.ts",
@@ -200,6 +320,7 @@
     "@internationalized/string": "catalog:",
     "clsx": "catalog:",
     "libphonenumber-js": "catalog:",
+    "sugar-high": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:",
     "tw-animate-css": "catalog:"
@@ -207,6 +328,7 @@
   "devDependencies": {
     "@elmeragroup/fuse-core": "workspace:*",
     "@elmeragroup/typescript-config": "workspace:*",
+    "@fontsource/inter": "catalog:",
     "@mdn/browser-compat-data": "catalog:",
     "@tailwindcss/cli": "catalog:",
     "@types/node": "catalog:",

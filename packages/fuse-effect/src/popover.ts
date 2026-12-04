@@ -78,6 +78,7 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { styled } from "./internal/styled";
@@ -180,57 +181,62 @@ export const Popover = <Msg, RV = never, RF = never>(
   return KitPopover<Msg, RV, RF>(h, {
     ...kit,
     props: { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET },
+    // Inside a SkeletonReveal's ghost or leaving content the popover draws no portal, as Dialog.
     view: (popover) =>
-      Positioner(h, {
-        view: (adapter) => {
-          // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
-          // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
-          // content's widest size instead, up to the room on its side.
-          const positioner: KitPopoverParts["positioner"] = (element) =>
-            popover.positioner(
-              styled(
-                adapter.root(element, POSITIONER),
-                cn(overlayPositionerClass, "w-max max-w-(--available-width)")
-              )
-            );
-          // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
-          // the recipe measures from React Fuse's unpadded positioner, are measured from the popup
-          // here. It paints no border, so its box is the same.
-          const popup: KitPopoverParts["popup"] = (element) =>
-            popover.popup(
-              styled(element, cn(slots.content(), "relative"), { "data-slot": "popover-content" })
-            );
-          const arrow: KitPopoverParts["arrow"] = (element) =>
-            popover.arrow(styled(element, popoverArrowClass));
-          const parts = { ...popover, positioner, popup, arrow };
-          return view({
-            ...parts,
-            trigger: ({ element, ...hover }) =>
-              popover.trigger({
-                ...hover,
-                element: styled(element.attrs({ "data-slot": "popover-trigger" }), selfFocusRingClass),
-              }),
-            title: (element) =>
-              popover.title(styled(element.attrs({ "data-slot": "popover-title" }), slots.title())),
-            description: (element) =>
-              popover.description(
-                styled(element.attrs({ "data-slot": "popover-description" }), slots.description())
-              ),
-            header: (element) => styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
-            content: (contentOptions, ...body) =>
-              parts
-                .portal(h.div)
-                ?.children(
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          Positioner(h, {
+            view: (adapter) => {
+              // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
+              // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
+              // content's widest size instead, up to the room on its side.
+              const positioner: KitPopoverParts["positioner"] = (element) =>
+                popover.positioner(
+                  styled(
+                    adapter.root(element, POSITIONER),
+                    cn(overlayPositionerClass, "w-max max-w-(--available-width)")
+                  )
+                );
+              // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
+              // the recipe measures from React Fuse's unpadded positioner, are measured from the popup
+              // here. It paints no border, so its box is the same.
+              const popup: KitPopoverParts["popup"] = (element) =>
+                popover.popup(
+                  styled(element, cn(slots.content(), "relative"), { "data-slot": "popover-content" })
+                );
+              const arrow: KitPopoverParts["arrow"] = (element) =>
+                popover.arrow(styled(element, popoverArrowClass));
+              const portal = excluded ? excludedPortal : popover.portal;
+              const parts = { ...popover, portal, positioner, popup, arrow };
+              return view({
+                ...parts,
+                trigger: ({ element, ...hover }) =>
+                  popover.trigger({
+                    ...hover,
+                    element: styled(element.attrs({ "data-slot": "popover-trigger" }), selfFocusRingClass),
+                  }),
+                title: (element) =>
+                  popover.title(styled(element.attrs({ "data-slot": "popover-title" }), slots.title())),
+                description: (element) =>
+                  popover.description(
+                    styled(element.attrs({ "data-slot": "popover-description" }), slots.description())
+                  ),
+                header: (element) => styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
+                content: (contentOptions, ...body) =>
                   parts
-                    .positioner(h.div)
-                    .children(
+                    .portal(h.div)
+                    ?.children(
                       parts
-                        .popup(h.div.attr("aria-label", contentOptions.label).class(contentOptions.class))
-                        .children(...body, contentOptions.showArrow === true ? parts.arrow(h.div) : null)
-                    )
-                ),
-          });
-        },
+                        .positioner(h.div)
+                        .children(
+                          parts
+                            .popup(h.div.attr("aria-label", contentOptions.label).class(contentOptions.class))
+                            .children(...body, contentOptions.showArrow === true ? parts.arrow(h.div) : null)
+                        )
+                    ),
+              });
+            },
+          }),
       }),
   });
 };

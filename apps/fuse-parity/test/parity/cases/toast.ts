@@ -3,6 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 
 import { mountToast } from "../../fixtures/effect/toast";
 import { renderToastOracle } from "../../fixtures/react/toast";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, forParts, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 
@@ -28,7 +29,7 @@ async function postToasts(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
 
 /** A stack of two posted toasts. */

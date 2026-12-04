@@ -11,6 +11,7 @@ import {
   renderNavigationMenuNestedOracle,
   renderNavigationMenuOracle,
 } from "../../fixtures/react/navigation-menu";
+import { animationsSettled, ends } from "../../settled-animations";
 import { pageCase, settled } from "../looks-case";
 import type { LooksModule } from "../looks-case";
 
@@ -47,7 +48,7 @@ async function openNavigation(name: string, side: "react" | "effect") {
 /**
  * `settled` for a menu whose second panel opens while the first one's motion runs: the browser
  * cancels a transition that a later one replaces, and a canceled animation's `finished` rejects,
- * so this waits until none runs.
+ * so this waits until none that ends runs.
  */
 async function settledThroughCancels(): Promise<void> {
   await commands.parkPointer();
@@ -55,9 +56,10 @@ async function settledThroughCancels(): Promise<void> {
     expect(document.querySelector("[data-starting-style], [data-ending-style]")).toBeNull();
   });
   await vi.waitFor(async () => {
-    const running = document.getAnimations();
-    await Promise.allSettled(running.map((animation) => animation.finished));
-    expect(document.getAnimations().filter((animation) => animation.playState === "running")).toEqual([]);
+    await animationsSettled();
+    expect(
+      document.getAnimations().filter((animation) => ends(animation) && animation.playState === "running")
+    ).toEqual([]);
   });
 }
 

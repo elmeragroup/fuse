@@ -7,6 +7,7 @@ import "../../src/standalone.css";
 import "../browser-commands";
 import { stampDocumentPerTest } from "../document-stamp";
 import { mountDialog } from "../fixtures/effect/dialogs";
+import { animationsSettled } from "../settled-animations";
 
 // Row E records, it does not gate. The kit draws its dialog portal as a manual popover in the top
 // layer, and without the Popover API it draws it in place (`effect`'s ui/html/internal/dom.ts reads
@@ -60,7 +61,7 @@ async function record(
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
   const rect = popup.getBoundingClientRect();
   const viewport = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
   const centre = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
