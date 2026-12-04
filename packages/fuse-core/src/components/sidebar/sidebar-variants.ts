@@ -1,10 +1,12 @@
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { controlMetrics } from "@elmeragroup/fuse-core/styles/control-size";
+import {
+  sidebarRowShellClass,
+  sidebarSurfaceShellClass,
+} from "@elmeragroup/fuse-core/styles/inner-corner/sidebar";
 import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
-
-import { sidebarRowShellClass, sidebarSurfaceShellClass } from "../../styles/inner-corner/sidebar";
 
 /**
  * A menu row in the collapsed icon rail: a fixed 32px square padded 8px, so its 16px icon sits

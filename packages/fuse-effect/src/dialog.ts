@@ -22,12 +22,16 @@
  * - Forms: the portal stays where the dialog is drawn, so a dialog drawn inside a `<form>` belongs
  *   to it, and Enter in a dialog field submits that form. React Fuse moves the popup to the end of
  *   its theme scope.
+ * - Moved content: inside a ListDetail's detail, a dialog the consumer's model holds open when the
+ *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
+ *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled dialog closes
+ *   with the Sheet or the pane it was in.
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import { Dialog as KitDialog } from "effect/ui/kit";
+import { DialogEvents, Dialog as KitDialog } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
 import {
@@ -38,7 +42,12 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { cornerCloseButton } from "./internal/overlay-close";
-import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import {
+  dismissedOverlay,
+  excludedPortal,
+  OverlayDismissal,
+  OverlayExclusionReader,
+} from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -120,56 +129,70 @@ export const Dialog = <Msg, RV = never, RF = never>(
     // popup, moves no focus and leaves the page as it is.
     view: (dialog) =>
       OverlayExclusionReader(h, {
-        view: ({ excluded }) =>
-          view({
-            ...dialog,
-            portal: excluded ? excludedPortal : dialog.portal,
-            trigger: (element) =>
-              dialog.trigger(styled(element.attrs({ "data-slot": "dialog-trigger" }), selfFocusRingClass)),
-            title: (element) =>
-              dialog.title(styled(element.attrs({ "data-slot": "dialog-title" }), slots.title())),
-            description: (element) =>
-              dialog.description(
-                styled(element.attrs({ "data-slot": "dialog-description" }), slots.description())
-              ),
-            close: (element) =>
-              dialog.close(styled(element.attrs({ "data-slot": "dialog-close" }), selfFocusRingClass)),
-            header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
-            content: (contentOptions, ...body) => {
-              if (excluded) return undefined;
-              const backdropBlur = contentOptions.backdropBlur ?? true;
-              const closeButton =
-                contentOptions.showCloseButton === false
-                  ? undefined
-                  : cornerCloseButton(h, dialog.close, {
-                      slot: "dialog-close",
-                      key: "dialog-close-label",
-                      closeLabel: contentOptions.closeLabel,
-                      locale,
-                    });
-              return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
-                // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
-                // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no
-                // scrim over it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
-                kit.props.topLayer === false || (kit.props.modal ?? true) !== true
-                  ? undefined
-                  : dialog.backdrop(
-                      styled(
-                        h.div.attrs({ "data-slot": "dialog-overlay" }),
-                        dialogVariants({ backdropBlur }).overlay()
-                      )
-                    ),
-                dialog
-                  .popup(
-                    styled(
-                      h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                      dialogContentVariants({ size: contentOptions.size ?? "md" })
-                    )
-                  )
-                  .children(...body, closeButton)
-              );
+        view: (scope) => {
+          // A dialog drawn open where its content moved draws nothing and asks to close.
+          const excluded = scope.excluded || (scope.dismissing && kit.props.open);
+          return OverlayDismissal(h, {
+            key: "dialog-dismissal",
+            props: { open: kit.props.open, dismissing: scope.dismissing },
+            onEmit: {
+              Dismissed: () =>
+                dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
             },
-          }),
+            view: () =>
+              view({
+                ...dialog,
+                portal: excluded ? excludedPortal : dialog.portal,
+                trigger: (element) =>
+                  dialog.trigger(
+                    styled(element.attrs({ "data-slot": "dialog-trigger" }), selfFocusRingClass)
+                  ),
+                title: (element) =>
+                  dialog.title(styled(element.attrs({ "data-slot": "dialog-title" }), slots.title())),
+                description: (element) =>
+                  dialog.description(
+                    styled(element.attrs({ "data-slot": "dialog-description" }), slots.description())
+                  ),
+                close: (element) =>
+                  dialog.close(styled(element.attrs({ "data-slot": "dialog-close" }), selfFocusRingClass)),
+                header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
+                content: (contentOptions, ...body) => {
+                  if (excluded) return undefined;
+                  const backdropBlur = contentOptions.backdropBlur ?? true;
+                  const closeButton =
+                    contentOptions.showCloseButton === false
+                      ? undefined
+                      : cornerCloseButton(h, dialog.close, {
+                          slot: "dialog-close",
+                          key: "dialog-close-label",
+                          closeLabel: contentOptions.closeLabel,
+                          locale,
+                        });
+                  return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
+                    // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
+                    // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no
+                    // scrim over it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
+                    kit.props.topLayer === false || (kit.props.modal ?? true) !== true
+                      ? undefined
+                      : dialog.backdrop(
+                          styled(
+                            h.div.attrs({ "data-slot": "dialog-overlay" }),
+                            dialogVariants({ backdropBlur }).overlay()
+                          )
+                        ),
+                    dialog
+                      .popup(
+                        styled(
+                          h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
+                          dialogContentVariants({ size: contentOptions.size ?? "md" })
+                        )
+                      )
+                      .children(...body, closeButton)
+                  );
+                },
+              }),
+          });
+        },
       }),
   });
 };

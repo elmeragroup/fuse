@@ -156,6 +156,15 @@ export { Kbd, KbdGroup } from "./kbd";
 export type { KbdElement, KbdOptions } from "./kbd";
 export { Link } from "./link";
 export type { LinkElement, LinkOptions } from "./link";
+export { ListDetail, ListDetailCloseReason, ListDetailEvents } from "./list-detail";
+export type {
+  ListDetailDetailOptions,
+  ListDetailDetailParts,
+  ListDetailLayoutName,
+  ListDetailOptions,
+  ListDetailParts,
+  ListDetailSplit,
+} from "./list-detail";
 export { Loader } from "./loader";
 export type { LoaderElement, LoaderOptions } from "./loader";
 export { LocaleProvider, LocaleProviderProps, SupportedLocaleSchema } from "./locale-provider";
@@ -236,6 +245,30 @@ export { Separator } from "./separator";
 export type { SeparatorOptions } from "./separator";
 export { Sheet, SheetProvider } from "./sheet";
 export type { SheetPanelOptions, SheetParts, SheetProviderProps, SheetSide, SheetSize } from "./sheet";
+export {
+  Sidebar,
+  SIDEBAR_COOKIE_MAX_AGE,
+  SIDEBAR_COOKIE_NAME,
+  SIDEBAR_KEYBOARD_SHORTCUT,
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_ICON,
+  SIDEBAR_WIDTH_MOBILE,
+  SidebarBounds,
+  SidebarEvents,
+  SidebarProps,
+  SidebarToggleReason,
+} from "./sidebar";
+export type {
+  SidebarLabels,
+  SidebarMenuButtonOptions,
+  SidebarMenuSubButtonOptions,
+  SidebarOptions,
+  SidebarParts,
+  SidebarRootOptions,
+  SidebarTooltipOptions,
+  SidebarTooltipParts,
+  SidebarTriggerOptions,
+} from "./sidebar";
 export { makeSkeletonReveal, Skeleton, SkeletonReveal } from "./skeleton";
 export type { SkeletonRevealDataOptions, SkeletonRevealMode, SkeletonRevealOptions } from "./skeleton";
 export { Slider, sliderFrameClass } from "./slider";

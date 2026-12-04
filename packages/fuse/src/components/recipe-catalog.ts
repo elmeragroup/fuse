@@ -23,7 +23,10 @@ export { loaderVariants } from "@elmeragroup/fuse-core/components/loader/loader-
 export { METER_CONSTANTS } from "@elmeragroup/fuse-core/components/meter/meter-constants";
 export { meterToneCell } from "@elmeragroup/fuse-core/components/meter/meter-tone";
 export { radioIconButtonVariants } from "@elmeragroup/fuse-core/components/radio-group/radio-group-variants";
-export { sidebarMenuButtonVariants, sidebarMenuSubButtonVariants } from "./sidebar/sidebar-variants";
+export {
+  sidebarMenuButtonVariants,
+  sidebarMenuSubButtonVariants,
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-variants";
 export { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
 export { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
 export { toggleVariants } from "@elmeragroup/fuse-core/components/toggle/toggle-variants";
