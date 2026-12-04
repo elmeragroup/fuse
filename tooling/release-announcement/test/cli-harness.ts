@@ -28,6 +28,10 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createServer } from "node:http";
 
+import { changelogPath, manifestPath } from "../src/released-package.ts";
+import type { ReleasedPackage } from "../src/released-package.ts";
+import { fusePackage } from "./fixtures.ts";
+
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 /** A step entrypoint. */
@@ -75,13 +79,14 @@ export class ScratchRepository extends Context.Service<
   {
     readonly dir: string;
     /**
-     * Commits the package's changelog, or its removal for none, and its manifest at `version`,
-     * and returns the commit's SHA.
+     * Commits the changelog of `pkg`, Fuse unless given, or its removal for none, and its manifest
+     * at `version`, and returns the commit's SHA.
      */
     readonly commit: (
       subject: string,
       changelog: Option.Option<string>,
-      version?: string
+      version?: string,
+      pkg?: ReleasedPackage
     ) => Effect.Effect<string, Error>;
   }
 >()("test/ScratchRepository") {
@@ -104,20 +109,21 @@ export class ScratchRepository extends Context.Service<
       yield* git("init", "--quiet");
       yield* git("config", "user.email", "ci@example.com");
       yield* git("config", "user.name", "CI");
-      yield* fs.makeDirectory(path.join(dir, "packages/fuse"), { recursive: true });
       const commit = Effect.fnUntraced(function* (
         subject: string,
         changelog: Option.Option<string>,
-        version: string = "0.2.0"
+        version: string = "0.2.0",
+        pkg: ReleasedPackage = fusePackage
       ) {
-        const changelogPath = path.join(dir, "packages/fuse/CHANGELOG.md");
+        yield* fs.makeDirectory(path.join(dir, pkg.directory), { recursive: true });
+        const changelogFile = path.join(dir, changelogPath(pkg));
         yield* Option.match(changelog, {
-          onNone: () => fs.remove(changelogPath, { force: true }),
-          onSome: (text) => fs.writeFileString(changelogPath, text),
+          onNone: () => fs.remove(changelogFile, { force: true }),
+          onSome: (text) => fs.writeFileString(changelogFile, text),
         });
         yield* fs.writeFileString(
-          path.join(dir, "packages/fuse/package.json"),
-          yield* encodeJson({ name: "@elmeragroup/fuse", version })
+          path.join(dir, manifestPath(pkg)),
+          yield* encodeJson({ name: pkg.name, version })
         );
         yield* git("add", "--all");
         yield* git("commit", "--quiet", "--allow-empty", "-m", subject);
@@ -166,7 +172,8 @@ const NOTES_TIME_LIMIT = "45 seconds";
 
 /**
  * Runs the notify step in the scratch repository for `release` against Slack at `url`, with both
- * channels and the token set, and the notes renderer given `NOTES_TIME_LIMIT`.
+ * channels and the token set, Fuse as the released package, and the notes renderer given
+ * `NOTES_TIME_LIMIT`.
  *
  * @param url - Slack's API URL.
  * @param release - The publish job's `release` output.
@@ -187,6 +194,7 @@ export const announceStep = Effect.fnUntraced(function* (
     SLACK_CANARY_CHANNEL: "C0CANARY",
     SLACK_BOT_TOKEN: SLACK_TOKEN,
     RELEASE: release,
+    RELEASE_PACKAGE: yield* encodeJson(fusePackage),
     NOTES_TIME_LIMIT,
     ...overrides,
   });
@@ -469,4 +477,61 @@ export const fakeSlack = Effect.gen(function* () {
 
   const url = `${yield* serve(Layer.mergeAll(history, post))}/api`;
   return { url, held, calls, early, behaviour };
+});
+
+/** A record the GitHub stand-in holds: the engine's intent for a published release. */
+export type HeldRecord = {
+  readonly channel: "stable" | "canary";
+  readonly version: string;
+  readonly commit: string;
+};
+
+/**
+ * GitHub's `GET /repos/{owner}/{repo}/releases/tags/{tag}` for published records, keyed by tag,
+ * answering 404 for any other tag, as GitHub does for a missing release.
+ *
+ * @param records - The published records, by tag.
+ * @returns The API's URL.
+ */
+export const fakeGitHub = Effect.fnUntraced(function* (records: ReadonlyMap<string, HeldRecord>) {
+  const release = HttpRouter.add("GET", "/repos/elmeragroup/fuse/releases/tags/*", (request) =>
+    Effect.gen(function* () {
+      const tag = request.url.split("/").at(-1) ?? "";
+      const record = records.get(tag);
+      if (record === undefined)
+        return HttpServerResponse.jsonUnsafe({ message: "Not Found" }, { status: 404 });
+      return HttpServerResponse.jsonUnsafe({
+        tag_name: tag,
+        html_url: `https://github.com/elmeragroup/fuse/releases/tag/${tag}`,
+        published_at: DateTime.formatIso(DateTime.makeUnsafe(yield* Clock.currentTimeMillis)),
+        body: yield* encodeJson({ schema: 1, owner: "elmera-release", ...record }),
+      });
+    })
+  );
+  return yield* serve(release);
+});
+
+/**
+ * Runs the publish job's release lookup in the scratch repository for a publication of `commit`,
+ * against GitHub at `url`, with Fuse as the released package unless `overrides` names another.
+ *
+ * @param url - GitHub's API URL.
+ * @param commit - The commit the run published.
+ * @param overrides - Settings to change or add.
+ * @returns How the step ended and what it wrote.
+ */
+export const findStep = Effect.fnUntraced(function* (
+  url: string,
+  commit: string,
+  overrides: Readonly<Record<string, string>> = {}
+) {
+  const repo = yield* ScratchRepository;
+  return yield* runStep("find-release", repo.dir, {
+    GITHUB_API_URL: url,
+    GITHUB_REPOSITORY: "elmeragroup/fuse",
+    GH_TOKEN: "ghs-test-token",
+    SOURCE_COMMIT: commit,
+    RELEASE_PACKAGE: yield* encodeJson(fusePackage),
+    ...overrides,
+  });
 });

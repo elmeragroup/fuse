@@ -10,12 +10,12 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkListDetail(page: Page, { label }: CheckContext): Promise<void> {
-  const pane = page.getByRole("complementary", { name: "Packed order detail" });
+async function checkListDetail(page: Page, { root, label }: CheckContext): Promise<void> {
+  const pane = root.getByRole("complementary", { name: "Packed order detail" });
   await pane.waitFor();
   const width = await pane.evaluate((element) => getComputedStyle(element).width);
   assert.equal(width, "352px", `${label}: list-detail pane column`);
-  await page.getByTestId("packed-list-detail").evaluate((frame) => {
+  await root.getByTestId("packed-list-detail").evaluate((frame) => {
     if (frame instanceof HTMLElement) frame.style.width = "600px";
   });
   await pane.waitFor({ state: "detached" });

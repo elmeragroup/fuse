@@ -11,8 +11,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkCalendar(page: Page, { label }: CheckContext): Promise<void> {
-  const calendar = page.getByRole("group", { name: "Booking", exact: true });
+async function checkCalendar(page: Page, { root, label }: CheckContext): Promise<void> {
+  const calendar = root.getByRole("group", { name: "Booking", exact: true });
   const selected = calendar.getByRole("button", { name: "onsdag 14. oktober 2026 valgt", exact: true });
   await selected.waitFor();
   const fills = await selected.evaluate((button) => {
@@ -28,7 +28,7 @@ async function checkCalendar(page: Page, { label }: CheckContext): Promise<void>
   await calendar.getByRole("button", { name: "Neste", exact: true }).click();
   await calendar.getByRole("heading", { name: "november 2026", exact: true }).waitFor();
   await calendar.getByRole("button", { name: "tirsdag 3. november 2026", exact: true }).click();
-  await page
+  await root
     .getByRole("status", { name: "Booked day" })
     .filter({ hasText: /^2026-11-03$/u })
     .waitFor();

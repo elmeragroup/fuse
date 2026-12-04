@@ -17,13 +17,14 @@ type StepPlace = {
  * report the glide's transition finished while the popup's box still lags behind, so the popup rests
  * only once its entrance, its pin and `data-gliding` are all gone.
  *
- * @param held - Whether to return `null` unless the popup rests 12px from the card, to a pixel, so
- *   `waitForFunction` waits for it.
+ * @param query - The tour's family element, which holds the popup and the card, and whether to
+ *   return `null` unless the popup rests 12px from the card, to a pixel, so `waitForFunction` waits
+ *   for it.
  * @returns The popup's place, or `null` when `held` and the popup does not rest 12px from the card.
  */
-function stepPlace(held: boolean): StepPlace | null {
-  const popup = document.querySelector<HTMLElement>('[data-slot="tour-popup"]');
-  const card = [...document.querySelectorAll("p")].find((p) => p.textContent === "Usage card");
+function stepPlace({ family, held }: { readonly family: Element; readonly held: boolean }): StepPlace | null {
+  const popup = family.querySelector<HTMLElement>('[data-slot="tour-popup"]');
+  const card = [...family.querySelectorAll("p")].find((p) => p.textContent === "Usage card");
   if (popup === null || card === undefined) return held ? null : { resting: false, gap: Number.NaN };
   const resting =
     !popup.hasAttribute("data-starting-style") &&
@@ -46,12 +47,12 @@ function stepPlace(held: boolean): StepPlace | null {
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTour(page: Page, { label }: CheckContext): Promise<void> {
+async function checkTour(page: Page, { root, label }: CheckContext): Promise<void> {
   await page.evaluate(() => {
     localStorage.removeItem("fuse-tours");
   });
-  await page.getByRole("button", { name: "Take the tour" }).click();
-  const welcome = page.getByRole("dialog", { name: "Welcome aboard" });
+  await root.getByRole("button", { name: "Take the tour" }).click();
+  const welcome = root.getByRole("dialog", { name: "Welcome aboard" });
   await welcome.waitFor();
   assert.equal(await welcome.getAttribute("data-placement"), "center", `${label}: centered first step`);
   assert.equal(
@@ -60,19 +61,20 @@ async function checkTour(page: Page, { label }: CheckContext): Promise<void> {
     `${label}: tour popup in the top layer`
   );
   await welcome.getByRole("button", { name: "Neste" }).click();
-  const usage = page.getByRole("dialog", { name: "Your usage" });
+  const usage = root.getByRole("dialog", { name: "Your usage" });
   await usage.waitFor();
+  const family = await root.elementHandle();
   // Unit under test: the step's popup place. Oracle: the usage card's box, read from the page, with
   // React Fuse's 12px offset applied by hand on the side the popup names: below the card or,
   // flipped near the page's end, above it. The card scrolls into view and the popup glides there,
   // so the place is read in the frame where the popup first rests there. A popup that never does
   // fails with its last place. A failed wait falls through to that read, which throws on a page
   // that is gone.
-  const held = await page.waitForFunction(stepPlace, true).then(
+  const held = await page.waitForFunction(stepPlace, { family, held: true }).then(
     (handle) => handle.jsonValue(),
     () => null
   );
-  const place = held ?? (await page.evaluate(stepPlace, false));
+  const place = held ?? (await page.evaluate(stepPlace, { family, held: false }));
   assert.ok(
     held !== null,
     `${label}: step popup 12px from its element, got ${String(place?.gap)}${place?.resting === true ? "" : " while it moves"}`

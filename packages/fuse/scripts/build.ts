@@ -2,11 +2,11 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { copyCoreFlags } from "@elmeragroup/fuse-core/scripts/flags";
+import type { ReleaseStamp } from "@elmeragroup/fuse-core/scripts/release-stamp";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
 
 import { buildCss } from "./build-css";
 import { writePublishManifest } from "./generate-exports";
-import type { ReleaseStamp } from "./generate-exports";
 import { packageRootFromScript } from "./paths";
 
 /**

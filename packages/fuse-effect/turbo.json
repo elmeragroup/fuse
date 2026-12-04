@@ -23,6 +23,11 @@
       "dependsOn": ["pack"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
     },
+    // The pack gate reads only the tarball, so it runs wherever the pack does.
+    "package:check": {
+      "dependsOn": ["pack"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
+    },
     "pack": {
       "dependsOn": ["build"],
       "outputs": [".artifacts/**"],

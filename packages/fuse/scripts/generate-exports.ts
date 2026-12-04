@@ -6,6 +6,8 @@ import {
   readWorkspaceCatalog,
 } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import type { Dependencies } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { stampedFields } from "@elmeragroup/fuse-core/scripts/release-stamp";
+import type { ReleaseStamp, StampedFields } from "@elmeragroup/fuse-core/scripts/release-stamp";
 import { ARTIFACTS_DIR } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import {
@@ -217,36 +219,18 @@ function writePublishPackageJson(path: string, manifest: PublishManifest): void 
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-/** The release identity written to, and read back from, the packed `elmeraRelease` field. */
-type ReleaseSource = {
-  readonly commit: string;
-  readonly channel: "canary" | "stable";
-};
-
-/**
- * The release stamp `writePublishManifest` records. The engine's branded `ReleaseIntent`
- * satisfies it; the stamping path only serializes these fields, so it depends on the shape,
- * not on the engine's identity types.
- */
-export type ReleaseStamp = {
-  readonly version: string;
-  readonly commit: string;
-  readonly channel: "canary" | "stable";
-};
-
-type PublishManifest = PackageMetadata & {
-  name: string;
-  version: string;
-  license: string;
-  type: "module";
-  sideEffects: string[];
-  exports: ReturnType<typeof exportBindingsObject>;
-  peerDependencies: WorkspacePeers;
-  peerDependenciesMeta: WorkspaceManifest["peerDependenciesMeta"];
-  dependencies: Dependencies;
-  publishConfig: { access: "public" };
-  elmeraRelease?: ReleaseSource;
-};
+type PublishManifest = PackageMetadata &
+  StampedFields & {
+    name: string;
+    license: string;
+    type: "module";
+    sideEffects: string[];
+    exports: ReturnType<typeof exportBindingsObject>;
+    peerDependencies: WorkspacePeers;
+    peerDependenciesMeta: WorkspaceManifest["peerDependenciesMeta"];
+    dependencies: Dependencies;
+    publishConfig: { access: "public" };
+  };
 
 const ROOT_BARREL_BANNER = `/**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
@@ -306,7 +290,7 @@ export function writePublishManifest(packageRoot: string, release?: ReleaseStamp
 
   const published: PublishManifest = {
     name: workspace.name,
-    version: release?.version ?? workspace.version,
+    ...stampedFields(workspace.version, release),
     ...packageMetadata(workspace),
     license: workspace.license,
     type: "module",
@@ -317,9 +301,6 @@ export function writePublishManifest(packageRoot: string, release?: ReleaseStamp
     dependencies: publishedDependencies(workspace.dependencies, readWorkspaceCatalog()),
     publishConfig: { access: "public" },
   };
-  if (release !== undefined) {
-    published.elmeraRelease = { commit: release.commit, channel: release.channel };
-  }
 
   writePublishPackageJson(join(packageRoot, "dist/package.json"), published);
   copyFileSync(licensePath, join(packageRoot, "dist/LICENSE"));

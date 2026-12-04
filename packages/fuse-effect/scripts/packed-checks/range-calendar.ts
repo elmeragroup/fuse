@@ -11,11 +11,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkRangeCalendar(page: Page, { label }: CheckContext): Promise<void> {
-  const calendar = page.getByRole("group", { name: "Stay", exact: true });
+async function checkRangeCalendar(page: Page, { root, label }: CheckContext): Promise<void> {
+  const calendar = root.getByRole("group", { name: "Stay", exact: true });
   await calendar.getByRole("button", { name: "fredag 16. oktober 2026", exact: true }).click();
   await calendar.getByRole("button", { name: "mandag 12. oktober 2026", exact: true }).click();
-  await page
+  await root
     .getByRole("status", { name: "Stay range" })
     .filter({ hasText: /^2026-10-12\.\.2026-10-16$/u })
     .waitFor();
