@@ -476,8 +476,7 @@ export type FoldingBox = {
  * A flex item's outer size along the row is its margin box (CSS Flexbox 1 §9.2, CSS 2.1 §8.3), so a
  * negative end margin of 4px takes 4px from the room it uses and pulls the next item, or the row's
  * end, 4px nearer its content. A box that paints nothing and hugs its width shows only its content,
- * which sits in the same place when the 4px come off its padding instead, as Input group's trailing
- * addon pulls its button toward the field's edge with `-mr-1`. Across the row the item's outer cross
+ * which sits in the same place when the 4px come off its padding instead. Across the row the item's outer cross
  * size is its margin box too (CSS Flexbox 1 §9.4), which sizes the row's line and places the item in
  * it, so a box that hugs its height with no height limit folds its top and bottom margins alike, as
  * Data table filter's chip strip takes back its 2px focus room with `-m-0.5 p-0.5`. A height or a
