@@ -13,17 +13,47 @@ const BOUNDARY_EVENTS = ["pointerenter", "pointerleave"] as const;
  * them at the position the last `pointermove` reported, or before any, while a real move fires them
  * at a new position before its `pointermove`. Effect UI delivers events from a capture listener on
  * the app's container, so this listens on the document in the capture phase, ahead of it.
+ *
+ * Base UI highlights an option on `mousemove`, so a move inside the option a still pointer rests on
+ * highlights it. The first move over an option whose `pointerenter` was held back sends that event
+ * again, so the kit's hover handler hears it then. The option is held by its id, since a virtual
+ * list draws a new node for an option that scrolls back into its window.
  */
 const holdStillPointer = (popup: HTMLElement) => {
   const document = popup.ownerDocument;
   let last: { readonly x: number; readonly y: number } | undefined;
+  let held: string | undefined;
   const moved = (event: PointerEvent) => {
+    // WebKit sends moves of zero distance from a resting pointer, which Base UI skips too.
+    const still =
+      (event.movementX === 0 && event.movementY === 0) ||
+      (last !== undefined && last.x === event.clientX && last.y === event.clientY);
     last = { x: event.clientX, y: event.clientY };
+    if (still || held === undefined || !(event.target instanceof Element)) return;
+    const option = event.target.closest('[role="option"]');
+    if (option === null || option.id !== held || !popup.contains(option)) return;
+    held = undefined;
+    option.dispatchEvent(
+      new PointerEvent("pointerenter", {
+        pointerId: event.pointerId,
+        pointerType: event.pointerType,
+        isPrimary: event.isPrimary,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      })
+    );
   };
   const boundary = (event: Event) => {
-    if (!(event instanceof PointerEvent) || !(event.target instanceof Element)) return;
+    if (!(event instanceof PointerEvent) || !event.isTrusted || !(event.target instanceof Element)) return;
     if (!popup.contains(event.target) || event.target.getAttribute("role") !== "option") return;
-    if (last === undefined || (last.x === event.clientX && last.y === event.clientY)) event.stopPropagation();
+    const id = event.target.id;
+    if (event.type === "pointerleave") {
+      if (held === id) held = undefined;
+    } else held = undefined;
+    if (last === undefined || (last.x === event.clientX && last.y === event.clientY)) {
+      event.stopPropagation();
+      if (event.type === "pointerenter") held = id;
+    }
   };
   document.addEventListener("pointermove", moved, { capture: true });
   for (const type of BOUNDARY_EVENTS) document.addEventListener(type, boundary, { capture: true });
@@ -47,11 +77,12 @@ const GuardStillPointer = Mount.make("Fuse.GuardStillPointer", {}, (popup: unkno
 
 /**
  * The guard against a list's options taking the highlight from a pointer that has not moved, as a
- * headless part. The kit's select highlights the option a pointer enters. When the arrow keys
- * scroll the list under a still pointer, the browser fires `pointerenter` on the option that comes
- * under it, and the highlight jumps there from the one the keys reached. Base UI's select ignores
- * those, and so does `root`, on the popup. Its mount sits in a layer of its own, so the kit's parts
- * on the same builder keep their slots.
+ * headless part. The kit's lists highlight the option a pointer enters. When a list opens or
+ * scrolls under a still pointer, the browser fires `pointerenter` on the option that comes under
+ * it, and the highlight jumps there from the one the keys or `autoHighlight` chose. Base UI's lists
+ * ignore those, and so does `root`, on the list or its popup, until the pointer moves over the
+ * option. Its mount sits in a layer of its own, so the kit's parts on the same builder keep their
+ * slots.
  */
 export const StillPointerGuard = Html.component({
   name: "FuseStillPointerGuard",

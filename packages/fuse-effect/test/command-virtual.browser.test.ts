@@ -5,6 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Command } from "../src/command";
@@ -115,13 +116,8 @@ const isInView = (element: Element): boolean => {
 
 const ranText = () => page.getByRole("status", { name: "Ran" }).element().textContent;
 
-/**
- * Focuses the input and waits for the first match's highlight. The pointer goes to the page's corner
- * first and focus moves without it: a pointer resting on the input sits just above the inline list,
- * and a layout that settles late can bring a row under it, which takes the highlight on hover.
- */
+/** Focuses the input and waits for the first match's highlight. */
 const focusInput = async (): Promise<void> => {
-  await commands.movePointerTo(0, 0);
   input().element().focus();
   await expect.poll(highlightedText).toBe("Meter point 0001");
 };
@@ -185,6 +181,24 @@ describe("CommandVirtualList", () => {
     expect(rows.length).toBeLessThan(60);
     expect(rows[0]?.getAttribute("aria-setsize")).toBe("1000");
     expect(rows[0]?.getAttribute("aria-posinset")).toBe("1");
+  });
+
+  it("keeps the first match highlighted under a resting pointer, and a move highlights the row under it", async () => {
+    const first = mount();
+    await focusInput();
+    const box = option("Meter point 0002").element().getBoundingClientRect();
+    await first.stop();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await commands.movePointerTo(x, y);
+    mount();
+    await focusInput();
+    // The browser sends the row its `pointerenter` when it takes `:hover`, a frame or so after layout.
+    await expect.poll(() => option("Meter point 0002").element().matches(":hover")).toBe(true);
+    await nextFrames(2);
+    expect(highlightedText()).toBe("Meter point 0001");
+    await commands.movePointerTo(x + 3, y);
+    await expect.poll(highlightedText).toBe("Meter point 0002");
   });
 
   it("wraps ArrowUp from the first row to the last, scrolls it into view and runs it on Enter", async () => {
