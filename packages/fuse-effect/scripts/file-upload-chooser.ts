@@ -1,5 +1,15 @@
 import type { FileChooser, Locator, Page } from "playwright";
 
+/** How long the chooser may take to open after the click, Playwright's default timeout. */
+const CHOOSER_TIMEOUT = 30_000;
+
+/**
+ * How long the click may take to land. It is shorter than `CHOOSER_TIMEOUT`, so a click that never
+ * lands fails as a click, before the chooser's wait, which starts first, reports it as a missed
+ * chooser.
+ */
+const CLICK_TIMEOUT = 10_000;
+
 /**
  * Presses `trigger` and returns the file chooser it opens. The kit opens its picker with
  * `showPicker()` on a detached file input. Playwright's WebKit reports a chooser that `click()`
@@ -24,8 +34,8 @@ export async function openFileChooser(
     });
   }
   const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    trigger.click(position === undefined ? {} : { position }),
+    page.waitForEvent("filechooser", { timeout: CHOOSER_TIMEOUT }),
+    trigger.click(position === undefined ? { timeout: CLICK_TIMEOUT } : { position, timeout: CLICK_TIMEOUT }),
   ]);
   return chooser;
 }

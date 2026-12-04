@@ -12,7 +12,14 @@ import "../dist/themes.css";
 import { NavigationMenu } from "../src/navigation-menu";
 import { betweenDevicePixels } from "./device-pixel";
 import { mountEffect } from "./mount";
-import { mountInline, mountNested, mountTabSite } from "./navigation-menu-fixtures";
+import {
+  centerOf,
+  enterReaching,
+  mountInline,
+  mountNested,
+  mountTabSite,
+  restedOn,
+} from "./navigation-menu-fixtures";
 import type { InlineOptions } from "./navigation-menu-fixtures";
 
 declare module "vitest/browser" {
@@ -306,6 +313,24 @@ describe("NavigationMenu", () => {
     await parkPointer();
     await closed();
     await expect.element(closes()).toHaveTextContent("trigger-hover");
+  });
+
+  // React Fuse leaves a trigger drawn under a resting pointer closed, and opens its panel on the
+  // pointer's first move, so a menu drawn under the mouse opens no panel by itself. The kit opens on
+  // the `pointerenter` that reaches the app, so none may reach it before the move.
+  it("leaves a trigger drawn under a resting pointer closed, and opens its panel when the pointer moves", async () => {
+    const first = mount();
+    const { x, y } = centerOf(elementOf(button("Products")));
+    await first.stop();
+    await commands.movePointerTo(x, y);
+    const { host } = mount();
+    const reached = enterReaching(host, "Products");
+    const products = elementOf(button("Products"));
+    await restedOn(products);
+    expect(reached()).toBe(false);
+    expect(products.getAttribute("aria-expanded")).toBe("false");
+    await commands.movePointerTo(x + 3, y);
+    await openedPopup(products);
   });
 
   it("fades and slides the incoming and outgoing panels when the pointer moves to another trigger", async () => {
@@ -754,6 +779,29 @@ describe("inline NavigationMenu", () => {
 
   // The inline menu's events hold no close, so neither the pointer leaving nor a press on the open
   // trigger can hide a panel; that holds by construction and needs no test.
+  it("keeps the shown panel when a trigger is drawn under a resting pointer, and swaps it when the pointer moves", async () => {
+    const { host } = mountInline();
+    const audiences = await openAudiences();
+    const { x, y } = centerOf(elementOf(button("Businesses")));
+    audiences.focus();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      expect(button("Businesses").query()).toBeNull();
+    });
+    await commands.movePointerTo(x, y);
+    const reached = enterReaching(host, "Businesses");
+    await userEvent.keyboard("{Enter}");
+    await openedPopup(audiences);
+    const businesses = elementOf(button("Businesses"));
+    await restedOn(businesses);
+    expect(reached()).toBe(false);
+    expect(businesses.getAttribute("aria-expanded")).toBe("false");
+    expect(elementOf(button("Homes")).getAttribute("aria-expanded")).toBe("true");
+    await commands.movePointerTo(x + 3, y);
+    await expect.element(link("Fixed price")).toBeVisible();
+    expect(businesses.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("swaps the panel when the mouse rests on a trigger", async () => {
     mountInline();
     await openAudiences();
