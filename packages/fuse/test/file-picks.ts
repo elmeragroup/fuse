@@ -2,7 +2,7 @@
 // and FileTrigger's. One simulation keeps both suites proving the same browser behavior.
 import { vi } from "vitest";
 
-import type { FileRejection } from "../src/components/file-upload/split-files";
+import type { FileRejection } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 
 /**
  * The hidden picker input inside `host`. It is `hidden`, so it is outside the accessibility tree

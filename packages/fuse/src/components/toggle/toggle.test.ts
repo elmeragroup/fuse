@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { toggleVariants } from "@elmeragroup/fuse-core/components/toggle/toggle-variants";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
-
-import { toggleVariants } from "./toggle-variants";
 
 describe("toggleVariants", () => {
   it("keeps the doubled pressed selectors and composes the shared self focus ring", () => {

@@ -21,7 +21,7 @@ export const declaredDensityRole: Rule = {
     docs: { description: "Require a PART_DENSITY role for every data-slot a module writes." },
     messages: {
       undeclared:
-        "Declare a density role for `{{slot}}` in PART_DENSITY (packages/fuse-core/src/theme/tokens/density-roles.ts).",
+        "Declare a density role for `{{slot}}` in its component's packages/fuse-core/src/theme/tokens/density-roles/<component>.ts, then run `pnpm --filter @elmeragroup/fuse-core generate:density-roles`, which writes PART_DENSITY.",
       table: "The density role table cannot be read: {{reason}}",
     },
     schema: [

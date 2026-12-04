@@ -1,6 +1,8 @@
 import { playwright } from "@vitest/browser-playwright";
+import { join } from "node:path";
 import { defineConfig, mergeConfig } from "vitest/config";
 
+import { effectSpecifiers, packageSpecifiers } from "../../packages/fuse-effect/test/effect-specifiers.ts";
 import { pageSizeCommands } from "../../packages/fuse/test/page-size-commands.ts";
 import { pointerCommands } from "../../packages/fuse/test/pointer-commands.ts";
 import { firstPaintCommands } from "./test/first-paint-commands.ts";
@@ -33,7 +35,11 @@ const optimizeDeps = {
     "react-dom",
     "react-dom/client",
     "react/jsx-runtime",
-    "@elmeragroup/fuse > @base-ui/react",
+    // Every Base UI module React Fuse imports, read when the config loads, so a React fixture that
+    // reaches a new one cannot make Vite optimize again mid-run and reload the running file.
+    ...packageSpecifiers([join(import.meta.dirname, "../../packages/fuse/src")], "@base-ui/react").map(
+      (specifier) => `@elmeragroup/fuse > ${specifier}`
+    ),
     "axe-core",
     "@elmeragroup/fuse > clsx",
     "@elmeragroup/fuse > tailwind-merge",
@@ -44,25 +50,16 @@ const optimizeDeps = {
     "@elmeragroup/fuse-effect > clsx",
     "@elmeragroup/fuse-effect > tailwind-merge",
     "@elmeragroup/fuse-effect > tailwind-variants/lite",
-    "effect/Cause",
-    "effect/Effect",
-    "effect/Exit",
-    "effect/Fiber",
-    "effect/Function",
-    "effect/Layer",
-    "effect/Option",
-    "effect/Predicate",
-    "effect/Schema",
-    "effect/Stream",
-    "effect/ui/Command",
-    "effect/ui/Component",
-    "effect/ui/Mount",
-    "effect/ui/UiSchema",
-    "effect/ui/View",
-    "effect/ui/html/BrowserHost",
-    "effect/ui/html/Html",
-    "effect/ui/kit",
-    "effect/ui/kit/ListNavigation",
+    // Every `effect` module the two renderers' Effect sources, this app and its tests import, read
+    // when the config loads, so a component's new import needs no edit here.
+    ...effectSpecifiers(
+      [
+        "packages/fuse-effect/src",
+        "packages/fuse-effect/test",
+        "apps/fuse-parity/src",
+        "apps/fuse-parity/test",
+      ].map((root) => join(import.meta.dirname, "../..", root))
+    ),
     "effect",
   ],
 };

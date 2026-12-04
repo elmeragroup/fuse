@@ -903,6 +903,13 @@ export default defineConfig({
       },
     },
     {
+      // Role tables, not classes: `fixed` and `table` are role and slot names there.
+      files: ["packages/fuse-core/src/theme/tokens/density-roles/*.ts"],
+      rules: {
+        "elmera/no-raw-class-map": "off",
+      },
+    },
+    {
       files: ["packages/fuse-core/src/components/overlay/overlay-classes.ts"],
       rules: {
         "fuse/owned-class-tokens": "off",

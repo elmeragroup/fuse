@@ -6,6 +6,8 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { sliderStrings } from "@elmeragroup/fuse-core/components/slider/intl/index";
+import { sliderVariants } from "@elmeragroup/fuse-core/components/slider/slider-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -15,8 +17,6 @@ import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldLabel } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
-import { sliderStrings } from "./intl";
-import { sliderVariants } from "./slider-variants";
 
 /**
  * The shape of a slider's value: a single number, or one number per thumb for a range. A range

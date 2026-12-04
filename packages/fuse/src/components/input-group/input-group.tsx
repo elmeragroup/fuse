@@ -5,15 +5,15 @@ import type { ComponentProps, ReactElement } from "react";
 import type { VariantProps } from "tailwind-variants";
 
 import { inputClass } from "@elmeragroup/fuse-core/components/input/input-class";
+import { textareaClass } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
+import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
 
-import { OWN_CLICK_SELECTOR } from "../../internal/own-click";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { Button } from "../button/button";
 import { InputControl } from "../input/input";
 import type { InputControlProps } from "../input/input";
-import { textareaClass } from "../textarea/textarea-class";
 import { inputGroupControlClass, inputGroupInputControlClass } from "./input-group-class";
 import {
   inputGroupAddonVariants,

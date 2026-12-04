@@ -3,10 +3,11 @@
 import type { ReactElement, ReactNode } from "react";
 import { Children, Fragment, cloneElement, isValidElement, useState } from "react";
 
+import { confirmButtonVariants } from "@elmeragroup/fuse-core/components/confirm-button/confirm-button-variants";
+
 import { isTextNode, isTextValueNode } from "../../internal/is-text-node";
 import type { ButtonProps } from "../button/button";
 import { Button } from "../button/button";
-import { confirmButtonVariants } from "./confirm-button-variants";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 

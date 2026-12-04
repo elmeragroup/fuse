@@ -22,12 +22,7 @@ const fixtures = [];
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "elmera-component-generator-"));
   fixtures.push(directory);
-  for (const path of [
-    "plopfile.mjs",
-    "plop-templates",
-    "packages/fuse/scripts",
-    "packages/fuse-core/src/theme/tokens/density-roles.ts",
-  ]) {
+  for (const path of ["plopfile.mjs", "plop-templates", "packages/fuse/scripts"]) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     cpSync(join(root, path), join(directory, path), { recursive: true });
   }
@@ -95,8 +90,11 @@ describe("component generator", () => {
     expect(result.status, result.stdout + result.stderr).toBe(0);
     // The new slot starts with a placeholder role the type check rejects.
     expect(
-      readFileSync(join(directory, "packages/fuse-core/src/theme/tokens/density-roles.ts"), "utf8")
-    ).toContain('  "status-light": "TODO",');
+      readFileSync(
+        join(directory, "packages/fuse-core/src/theme/tokens/density-roles/status-light.ts"),
+        "utf8"
+      )
+    ).toContain('    "status-light": "TODO",');
     writeFileSync(join(directory, "packages/fuse/src/index.ts"), "export {};\n");
     const discovery = execFileSync(
       process.execPath,
@@ -132,10 +130,9 @@ describe("component generator", () => {
     // An existing docs page blocks its name, and a missing marker blocks every valid name. Name
     // checks run before the marker check, so each name below fails for its own reason.
     mkdirSync(join(directory, "apps/docs/src/app/(docs)/components/status-light"), { recursive: true });
-    const roles = join(directory, "packages/fuse-core/src/theme/tokens/density-roles.ts");
-    writeFileSync(roles, readFileSync(roles, "utf8").replace("// plop:density-part", ""));
     // No entry is deferred today, so the fixture defers a scratch name to reach that refusal.
     const entries = join(directory, "packages/fuse/scripts/entries.ts");
+    writeFileSync(entries, readFileSync(entries, "utf8").replace("// plop:component-entry", ""));
     const declared = "export const DEFERRED_ENTRIES: readonly string[] = [];";
     expect(readFileSync(entries, "utf8")).toContain(declared);
     writeFileSync(
@@ -166,7 +163,7 @@ describe("component generator", () => {
       "deferred",
       "kebab-case",
       "already has source or documentation",
-      "Expected one // plop:density-part",
+      "Expected one // plop:component-entry",
     ]) {
       expect(output).toContain(reason);
     }

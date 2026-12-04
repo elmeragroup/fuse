@@ -8,7 +8,7 @@ import { cssVarColor, formNamed } from "../../../packages/fuse/test/themed-brows
 import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
 import { mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect/form-controls";
-import { renderSwitchOracle } from "./fixtures/react-fixtures";
+import { renderSwitchOracle } from "./fixtures/react/form-controls";
 
 // Oracle: React Fuse's Switch rendered beside Fuse's for Effect UI under the same sheet and theme.
 // The behavior that needs no React oracle is in packages/fuse-effect's switch suite.
