@@ -1,14 +1,11 @@
 import * as Schema from "effect/Schema";
-// The packed gate. It installs the packed tarball into a fresh pnpm consumer outside the workspace,
-// beside effect 4.2.0 and nothing from React, then builds the consumer's page once per CSS path and
-// drives it in Chromium and WebKit: a Switch in a Field in a Form that `Validation` holds back while
-// it is off and lets submit once it is on, a Dialog under a transformed, clipping ancestor that
-// shows in the top layer with its close button named in the inherited locale and then by an
-// override, an Input, an Accordion from its own entry, and a recipe's computed style. The page
-// imports the root entry too, and type-checks against the packed declarations. Before any of that,
-// the tarball must inline core and carry every file its manifest exports.
+// The packed gate's runner. It installs the packed tarball into a fresh pnpm consumer outside the
+// workspace, beside effect 4.2.0 and nothing from React, then builds the consumer's page once per CSS
+// path, serves it, and runs every family's check in `CHECKS` on it in Chromium and WebKit, in order,
+// on one page per engine and sheet. The page imports the root entry too, and type-checks against the
+// packed declarations. Before any of that, the tarball must inline core and carry every file its
+// manifest exports. Each check lives in `packed-consumer/`, one module per family.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   cpSync,
@@ -28,23 +25,45 @@ import type { BrowserType, Page } from "playwright";
 
 import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
-import { coreInliningFailure, coreSourceRoot } from "@elmeragroup/fuse-core/scripts/source-closure";
+import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
 import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import { sourceClosure } from "./entries.ts";
 import { manifest, packageRoot } from "./manifest.ts";
 import { noticeFailure } from "./notices.ts";
+import { checkAccordion } from "./packed-consumer/accordion.ts";
+import { checkAnchoredPopups } from "./packed-consumer/anchored-popups.ts";
+import { checkArtworkAndFlags } from "./packed-consumer/artwork-and-flags.ts";
+import { SHEETS } from "./packed-consumer/check.ts";
+import type { CheckContext } from "./packed-consumer/check.ts";
+import { checkDialogs } from "./packed-consumer/dialogs.ts";
+import { checkForms } from "./packed-consumer/forms.ts";
+import { checkMenusAndSelect } from "./packed-consumer/menus-and-select.ts";
+import { checkNavigation } from "./packed-consumer/navigation.ts";
+import { checkSheet } from "./packed-consumer/sheet.ts";
+import { checkTheme } from "./packed-consumer/theme.ts";
+import { checkToast } from "./packed-consumer/toast.ts";
 
-/** Norway's flag SVG, as core's PROVENANCE.md pins it for the vendored flag-icons commit. */
-const NORWAY_SHA256 = /^NO\.svg ([0-9a-f]{64})$/mu.exec(
-  readFileSync(join(coreSourceRoot(packageRoot), "flags/PROVENANCE.md"), "utf8")
-)?.[1];
+/**
+ * Each family's check, in the order they run on one page. Order matters: a check starts where the
+ * previous one left the page, its focus, pointer and scroll, and the theme check first waits for the
+ * page to draw.
+ */
+const CHECKS: ReadonlyArray<(page: Page, context: CheckContext) => Promise<void>> = [
+  checkTheme,
+  checkForms,
+  checkDialogs,
+  checkAnchoredPopups,
+  checkMenusAndSelect,
+  checkSheet,
+  checkNavigation,
+  checkToast,
+  checkArtworkAndFlags,
+  checkAccordion,
+];
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
-
-/** The consumer's page for each CSS path. */
-const SHEETS = ["standalone", "tailwind"] as const;
 
 const BROWSERS: ReadonlyArray<readonly [string, BrowserType]> = [
   ["chromium", chromium],
@@ -234,192 +253,6 @@ async function serve(root: string): Promise<{ readonly origin: string } & AsyncD
   return { origin: `http://127.0.0.1:${String(address.port)}`, [Symbol.asyncDispose]: close };
 }
 
-/** The computed value of a theme variable on `<html>`, as a color the browser resolved. */
-async function themeColor(page: Page, variable: string): Promise<string> {
-  return page.evaluate((name) => {
-    const probe = document.createElement("div");
-    probe.style.backgroundColor = `var(${name})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  }, variable);
-}
-
-async function checkPage(page: Page, label: string, sheet: (typeof SHEETS)[number]): Promise<void> {
-  const alerts = page.getByRole("switch", { name: "Email me updates" });
-  await alerts.waitFor();
-
-  // Each page runs its own sheet: the marker its consumer file sets, and whether Tailwind's
-  // preflight zeroed a heading's margin, which only the Tailwind-built sheet does and Fuse's
-  // preflight-free `styles.css` never does.
-  const loaded = await page.evaluate(() => {
-    const probe = document.createElement("h2");
-    document.body.append(probe);
-    const margin = getComputedStyle(probe).marginTop;
-    probe.remove();
-    return {
-      marker: getComputedStyle(document.documentElement).getPropertyValue("--packed-sheet").trim(),
-      preflight: margin === "0px",
-    };
-  });
-  assert.deepEqual(
-    loaded,
-    { marker: sheet, preflight: sheet === "tailwind" },
-    `${label}: the page's own sheet`
-  );
-
-  // The theme entry stamps the document: the first-paint script's forced dark scheme, and the
-  // attributes Fuse's theming guide names for the neutral FKAS private theme at dense density,
-  // written out here. The HTML names none, and
-  // themes.css gives a bare `:root` a primary of its own, so the fill checks below cannot see this.
-  assert.deepEqual(
-    await page.evaluate(() =>
-      Object.fromEntries(
-        [...document.documentElement.attributes]
-          .filter(({ name }) => name.startsWith("data-"))
-          .map(({ name, value }) => [name, value])
-      )
-    ),
-    {
-      "data-theme": "dark",
-      "data-theme-identity": "neutral",
-      "data-theme-brand": "fkas",
-      "data-theme-segment": "private",
-      "data-density": "dense",
-    },
-    `${label}: document theme`
-  );
-
-  // A recipe's computed style: the switch track's 18.4px height and the submit button's fill. An
-  // uncompiled class leaves the track at its content height and the button unfilled.
-  // Layout rounds the 18.4px to the engine's subpixel grid, such as 18.3906px in Chromium.
-  const height = Number.parseFloat(await alerts.evaluate((track) => getComputedStyle(track).height));
-  assert.ok(Math.abs(height - 18.4) < 0.05, `${label}: track height ${String(height)}px`);
-  const save = page.getByRole("button", { name: "Save" });
-  const primary = await themeColor(page, "--primary");
-  // A missing token resolves to transparent on both sides, which would compare equal.
-  assert.notEqual(primary, "rgba(0, 0, 0, 0)", `${label}: the theme sets --primary`);
-  assert.equal(
-    await save.evaluate((button) => getComputedStyle(button).backgroundColor),
-    primary,
-    `${label}: button fill`
-  );
-
-  // An Input renders, named by its Field label, and takes typing.
-  const name = page.getByRole("textbox", { name: "Name" });
-  await name.fill("Ada");
-  assert.equal(await name.inputValue(), "Ada", `${label}: input value`);
-
-  // Validation holds the form back while the required switch is off, shows the error and moves
-  // focus to the switch, then lets it submit once the switch is on.
-  const status = page.getByRole("status", { name: "Status" });
-  const submits = page.getByRole("status", { name: "Submits" });
-  await save.click();
-  await page.getByText("Turn this on to continue.").waitFor();
-  assert.equal(await alerts.getAttribute("aria-invalid"), "true", `${label}: invalid switch`);
-  await submits.filter({ hasText: /^1$/u }).waitFor();
-  assert.equal(await status.textContent(), "Not saved", `${label}: held back`);
-  assert.equal(
-    await alerts.evaluate((track) => track === document.activeElement),
-    true,
-    `${label}: focus on the switch`
-  );
-  await alerts.click();
-  await save.click();
-  // The second submit reached `update`, and `Validation` let it through.
-  await submits.filter({ hasText: /^2$/u }).waitFor();
-  assert.equal(await status.textContent(), "Saved", `${label}: saved`);
-  // `Submitted` carries the named controls, the switch's value among them.
-  const payload: unknown = JSON.parse(
-    (await page.getByRole("status", { name: "Payload" }).textContent()) ?? ""
-  );
-  assert.deepEqual(payload, { name: "Ada", alerts: "on" }, `${label}: submitted fields`);
-  assert.equal(await page.getByText("Turn this on to continue.").count(), 0, `${label}: error cleared`);
-
-  // The dialog under a transformed, clipping ancestor shows in the top layer, whole, and its close
-  // button takes the provider's nb-NO name.
-  await page.getByRole("button", { name: "Open terms" }).click();
-  const terms = page.getByRole("dialog", { name: "Contract terms" });
-  await terms.waitFor();
-  assert.equal(
-    await terms.evaluate(
-      (popup) => popup.closest('[data-slot="dialog-portal"]')?.matches(":popover-open") === true
-    ),
-    true,
-    `${label}: portal in the top layer`
-  );
-  // The title and the body each sit wholly inside the viewport, and the point at each one's centre
-  // hits it: a popup the 200px ancestor clips or covers leaves that point on something else.
-  for (const part of [
-    terms.getByRole("heading", { name: "Contract terms" }),
-    terms.getByText("Read before you sign."),
-  ]) {
-    const shown = await part.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const centre = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return {
-        inViewport:
-          box.width > 0 &&
-          box.left >= 0 &&
-          box.top >= 0 &&
-          box.right <= window.innerWidth &&
-          box.bottom <= window.innerHeight,
-        hit: centre !== null && element.contains(centre),
-        text: element.textContent,
-      };
-    });
-    assert.equal(shown.inViewport, true, `${label}: ${String(shown.text)} inside the viewport`);
-    assert.equal(shown.hit, true, `${label}: ${String(shown.text)} not clipped or covered`);
-  }
-  await terms.getByRole("button", { name: "Lukk", exact: true }).click();
-  await terms.waitFor({ state: "detached" });
-
-  // The override wins over the inherited locale.
-  await page.getByRole("button", { name: "Open notice" }).click();
-  const notice = page.getByRole("dialog", { name: "Notice" });
-  await notice.waitFor();
-  assert.equal(
-    await notice.getByRole("button", { name: "Lukk", exact: true }).count(),
-    0,
-    `${label}: no locale name`
-  );
-  await notice.getByRole("button", { name: "Avslutt", exact: true }).click();
-  await notice.waitFor({ state: "detached" });
-
-  // The icons, emoji, illustrations and flags entries: a titled icon, a labeled face and a titled
-  // illustration are images named by their names, two instances of a drawing that defines ids each
-  // have ids of their own, and a flag's URL loads the packed SVG.
-  await page.getByRole("img", { name: "Done" }).waitFor();
-  await page.getByRole("img", { name: "Party" }).waitFor();
-  await page.getByRole("img", { name: "Meter" }).waitFor();
-  const masks = await page.evaluate(() =>
-    [...document.querySelectorAll('[id^="contract-mask"]')].map((element) => element.id)
-  );
-  assert.equal(new Set(masks).size, 2, `${label}: each Contract has its own mask id`);
-  // The flag's URL loads the packed SVG.
-  await page.waitForFunction(() => {
-    const flag = document.querySelector("#flag");
-    return flag instanceof HTMLImageElement && flag.complete && flag.naturalWidth > 0;
-  });
-  // It is Norway's: the served file's SHA-256 is the one core's PROVENANCE.md pins for NO.svg.
-  const served = await page.evaluate(async () => {
-    const flag = document.querySelector("#flag");
-    return flag instanceof HTMLImageElement ? (await fetch(flag.src)).text() : "";
-  });
-  assert.equal(
-    createHash("sha256").update(served).digest("hex"),
-    NORWAY_SHA256,
-    `${label}: the flag is Norway's`
-  );
-
-  // The Accordion entry, imported by its subpath, toggles its region.
-  const question = page.getByRole("button", { name: "How long does shipping take?" });
-  assert.equal(await question.getAttribute("aria-expanded"), "false", `${label}: accordion closed`);
-  await question.click();
-  await page.getByRole("region", { name: "How long does shipping take?" }).waitFor();
-}
-
 /** The gate. Each resource is disposed with the scope that made it, in reverse order. */
 async function gate(): Promise<void> {
   using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-effect-packed-"));
@@ -438,7 +271,8 @@ async function gate(): Promise<void> {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${server.origin}/${sheet}.html`);
-      await checkPage(page, `${engine} ${sheet}`, sheet);
+      const context = { label: `${engine} ${sheet}`, sheet };
+      for (const check of CHECKS) await check(page, context);
       assert.deepEqual(errors, [], `${engine} ${sheet}: page errors`);
       console.log(`packed fuse-effect: ${engine} ${sheet} passed`);
     }

@@ -67,3 +67,21 @@ export const styled = <B extends View.PartTarget<string>>(
   // builder's `this`, the type its `attr` returns.
   return out as ReturnType<B["attr"]>;
 };
+
+/**
+ * Writes `attributes`, such as a part's `data-slot`, on the builder a part takes, whatever its tag,
+ * for a part the recipe gives no class. It keeps the builder's own type, as `styled` does.
+ *
+ * @param element - The consumer's builder.
+ * @param attributes - The attributes to write.
+ * @returns The builder with the attributes, typed as its `attr` returns it.
+ */
+export const attributed = <B extends View.PartTarget<string>>(
+  element: B,
+  attributes: Readonly<Record<string, string>>
+): ReturnType<B["attr"]> => {
+  if (!(element instanceof View.ElementBuilder))
+    throw new Error("A part takes an element builder, such as h.div");
+  // SAFETY: `attrs` returns a copy of the same builder class and tag, the type its `attr` returns.
+  return element.attrs(attributes) as ReturnType<B["attr"]>;
+};

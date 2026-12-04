@@ -239,6 +239,21 @@ const OVERLAY_OWNED_TOKENS = {
   ],
 };
 
+/** The overlay spellings, and the menu-row spellings both renderers' menus take from core. */
+const OVERLAY_AND_MENU_OWNED_TOKENS = {
+  ...OVERLAY_OWNED_TOKENS,
+  superseded: [
+    {
+      spelling: "pointer-events-none absolute right-2 flex items-center justify-center",
+      replacement: "menuItemIndicatorClass from fuse-core's components/overlay/menu-row-classes.ts",
+    },
+    {
+      spelling: "-mx-1 my-1 h-px bg-border",
+      replacement: "menuSeparatorClass from fuse-core's components/overlay/menu-row-classes.ts",
+    },
+  ],
+};
+
 /** `@elmeragroup/fuse-effect` renders through Effect UI, with no React in its tree. */
 const EFFECT_RENDERER_NO_REACT: ReadonlyArray<RestrictedModule> = [
   {
@@ -605,28 +620,13 @@ export default defineConfig({
             roles: "packages/fuse/src/theme/tokens/skeleton-roles.ts",
           },
         ],
-        "fuse/owned-class-tokens": [
-          "error",
-          {
-            ...OVERLAY_OWNED_TOKENS,
-            // React Fuse's menus only: the Effect UI renderer draws no menu yet.
-            superseded: [
-              {
-                spelling: "pointer-events-none absolute right-2 flex items-center justify-center",
-                replacement: "menuItemIndicatorClass from components/overlay/menu-row-classes.ts",
-              },
-              {
-                spelling: "-mx-1 my-1 h-px bg-border",
-                replacement: "menuSeparatorClass from components/overlay/menu-row-classes.ts",
-              },
-            ],
-          },
-        ],
+        "fuse/owned-class-tokens": ["error", OVERLAY_AND_MENU_OWNED_TOKENS],
         "fuse/restricted-imports": restrictModules([
           TEMPORAL_POLYFILL,
           EFFECT_IN_PUBLISHED,
           TAILWIND_VARIANTS_ORACLE,
         ]),
+        "fuse/starting-transform-both-axes": "error",
         "fuse/state-face": "error",
         "fuse/surface-muted-foreground": "error",
       },
@@ -651,8 +651,9 @@ export default defineConfig({
         // Reads JSX and plain calls; `fuse/effect-ui-classes` runs it on `.class(...)` calls.
         "shadcn/no-unknown-classes": "error",
         "fuse/effect-ui-classes": "error",
+        "fuse/starting-transform-both-axes": "error",
         "fuse/state-face": "error",
-        "fuse/owned-class-tokens": ["error", OVERLAY_OWNED_TOKENS],
+        "fuse/owned-class-tokens": ["error", OVERLAY_AND_MENU_OWNED_TOKENS],
       },
     },
     {

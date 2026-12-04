@@ -17,6 +17,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+import { menuGroupLabelClass } from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
 import { overlayModalPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -40,7 +41,6 @@ import {
   InputGroupRoot,
 } from "../input-group/input-group";
 import { Kbd } from "../kbd/kbd";
-import { menuGroupLabelClass } from "../overlay/menu-row-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
 import { CommandCompositionError } from "./command-error";

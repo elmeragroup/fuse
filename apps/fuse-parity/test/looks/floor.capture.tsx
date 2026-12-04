@@ -6,7 +6,7 @@ import { themeAxisAttributes } from "@elmeragroup/fuse/theme-catalog";
 import "../../src/standalone.css";
 import "../browser-commands";
 import { stampDocumentPerTest } from "../document-stamp";
-import { mountDialog } from "../fixtures/effect-fixtures";
+import { mountDialog } from "../fixtures/effect/dialogs";
 
 // Row E records, it does not gate. The kit draws its dialog portal as a manual popover in the top
 // layer, and without the Popover API it draws it in place (`effect`'s ui/html/internal/dom.ts reads

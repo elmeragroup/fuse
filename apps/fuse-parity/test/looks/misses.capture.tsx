@@ -10,7 +10,8 @@ import { fkasPrivate } from "../../../../packages/fuse/test/theme-fixtures";
 import "../../src/standalone.css";
 import "../browser-commands";
 import { stampDocumentPerTest } from "../document-stamp";
-import { mountDialog, mountSwitch, SWITCH_DEFAULTS } from "../fixtures/effect-fixtures";
+import { mountDialog } from "../fixtures/effect/dialogs";
+import { mountSwitch, SWITCH_DEFAULTS } from "../fixtures/effect/form-controls";
 import { renderDialogOracle, renderSwitchOracle } from "../fixtures/react-fixtures";
 
 // The known misses record what Fuse for Effect UI does where it differs from React Fuse, and gate nothing,

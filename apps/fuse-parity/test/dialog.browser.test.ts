@@ -5,8 +5,8 @@ import { SUPPORTED_LOCALES } from "../../../packages/fuse/test/locale-matrix";
 import { roleNamed } from "../../../packages/fuse/test/themed-browser-render";
 import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
-import { mountDialog } from "./fixtures/effect-fixtures";
-import type { DialogFixtureOptions } from "./fixtures/effect-fixtures";
+import { mountDialog } from "./fixtures/effect/dialogs";
+import type { DialogFixtureOptions } from "./fixtures/effect/dialogs";
 import { renderDialogOracle } from "./fixtures/react-fixtures";
 
 // Expectations come from React Fuse's dialog.browser.test.tsx and alert-dialog.browser.test.tsx:92,

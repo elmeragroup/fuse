@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useRef } from "react";
 
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
+import { enterSlideX } from "../../../test/enter-slide";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Popover } from "./index";
@@ -45,6 +47,66 @@ async function mountedPopover(name?: string): Promise<HTMLElement> {
 async function openPopover(): Promise<HTMLElement> {
   await userEvent.click(page.getByRole("button", { name: "Details", exact: true }).element());
   return mountedPopover();
+}
+
+/** The physical side each logical side shows on, by writing direction, as Base UI maps it. */
+const PHYSICAL_SIDE = {
+  ltr: { "inline-start": "left", "inline-end": "right" },
+  rtl: { "inline-start": "right", "inline-end": "left" },
+} as const;
+
+/**
+ * Where a popup on each physical side starts its enter slide: 8px back toward the trigger, so it
+ * slides in from the trigger's side.
+ */
+const SLIDE_START_X = { left: 8, right: -8 } as const;
+
+/** A 96px popover with an arrow, its trigger centered halfway down, so it fits on either side. */
+function CenteredArrowPopover({
+  side,
+  direction,
+}: {
+  side: NonNullable<PopoverContentProps["side"]>;
+  direction: "ltr" | "rtl";
+}) {
+  return (
+    <DirectionProvider direction={direction}>
+      <div
+        style={{ position: "fixed", top: 400, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
+        <BasicPopover showArrow side={side} style={{ width: 96 }} />
+      </div>
+    </DirectionProvider>
+  );
+}
+
+/** Opens the popover and waits out its enter transition, so its box is at rest. */
+async function openSettled(): Promise<HTMLElement> {
+  const dialog = await openPopover();
+  await expect.poll(() => dialog.hasAttribute("data-starting-style")).toBe(false);
+  await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+  return dialog;
+}
+
+/**
+ * Where an open popup's arrow sits and how it turns: the popup's side of the trigger, the gap from
+ * the popup's edge that faces the trigger to the arrow's far edge, the arrow's vertical center
+ * against the trigger's, and its `rotate`.
+ */
+function arrowFacing(dialog: HTMLElement) {
+  const arrow = dialog.querySelector("[data-side]");
+  const trigger = page.getByRole("button", { name: "Details", exact: true }).element();
+  if (!(arrow instanceof HTMLElement)) throw new Error("expected the arrow");
+  const box = arrow.getBoundingClientRect();
+  const popupBox = dialog.getBoundingClientRect();
+  const triggerBox = trigger.getBoundingClientRect();
+  const popupSide =
+    popupBox.left + popupBox.width / 2 < triggerBox.left + triggerBox.width / 2 ? "left" : "right";
+  return {
+    popupSide,
+    gap: Math.round(popupSide === "left" ? box.right - popupBox.right : popupBox.left - box.left),
+    offCenter: Math.round(box.top + box.height / 2 - (triggerBox.top + triggerBox.height / 2)),
+    rotate: getComputedStyle(arrow).rotate,
+  };
 }
 
 describe("Popover", () => {
@@ -130,6 +192,61 @@ describe("Popover", () => {
     expect(arrow).not.toBeNull();
     expect(arrow?.getAttribute("data-side")).toBe(withArrow.getAttribute("data-side"));
     expect(withArrow.getAttribute("data-side")).toBe("top");
+  });
+
+  it.each([
+    ["inline-start", "ltr"],
+    ["inline-end", "ltr"],
+    ["inline-start", "rtl"],
+    ["inline-end", "rtl"],
+  ] as const)(
+    "draws a %s arrow in %s as it draws the physical side it resolves to",
+    async (side, direction) => {
+      // Unit under test: the arrow on a logical side. Oracle: the arrow on the physical side the
+      // writing direction maps it to, `inline-start` to `left` in LTR and `right` in RTL, drawn in
+      // LTR. Base UI reads the direction from its provider, and the arrow's CSS from `dir`.
+      const physical = PHYSICAL_SIDE[direction][side];
+      const twin = renderThemed(<CenteredArrowPopover side={physical} direction="ltr" />);
+      const expected = arrowFacing(await openSettled());
+      expect(expected.popupSide).toBe(physical);
+      twin.unmount();
+
+      document.documentElement.dir = direction;
+      try {
+        renderThemed(<CenteredArrowPopover side={side} direction={direction} />);
+        const dialog = await openSettled();
+        expect(dialog.getAttribute("data-side")).toBe(side);
+        expect(arrowFacing(dialog)).toEqual(expected);
+      } finally {
+        document.documentElement.removeAttribute("dir");
+      }
+    }
+  );
+
+  it.each([
+    ["inline-start", "ltr"],
+    ["inline-end", "ltr"],
+    ["inline-start", "rtl"],
+    ["inline-end", "rtl"],
+  ] as const)("slides a %s popup in %s in from the trigger's physical side", async (side, direction) => {
+    // Unit under test: the enter slide on a logical side. Oracle: the popup slides 8px in from the
+    // trigger, so a popup that shows on the right starts 8px to the left, and one on the left 8px
+    // to the right. The writing direction maps `inline-start` to `left` in LTR and `right` in RTL.
+    const physical = PHYSICAL_SIDE[direction][side];
+    document.documentElement.dir = direction;
+    try {
+      renderThemed(<CenteredArrowPopover side={side} direction={direction} />);
+      const startX = await enterSlideX(
+        (element) => element.matches('[data-slot="popover-content"]'),
+        openPopover
+      );
+      const dialog = await mountedPopover();
+      expect(dialog.getAttribute("data-side")).toBe(side);
+      expect(arrowFacing(dialog).popupSide).toBe(physical);
+      expect(startX).toBe(SLIDE_START_X[physical]);
+    } finally {
+      document.documentElement.removeAttribute("dir");
+    }
   });
 
   it("places a controlled popover with no trigger against its anchor, and follows the anchor as it moves", async () => {

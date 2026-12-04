@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 
-import { cssVarColor } from "./themed-browser-render";
+import { cssVarColor } from "./css-var-color";
 
 /**
  * A ring layer of a computed `box-shadow`: its spread, its computed color string and whether

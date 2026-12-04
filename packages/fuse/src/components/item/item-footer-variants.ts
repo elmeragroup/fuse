@@ -8,7 +8,10 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 // mode change mid-tween reverses from the current value. `@starting-style` covers only the fade
 // and the slide, so a footer that renders visible does not grow on first paint. The central
 // reduced-motion rule keeps only the fade and cannot zero the slide's offset, so the offset sits
-// under `motion-safe:` and a reduced-motion footer fades in place.
+// under `motion-safe:` and a reduced-motion footer fades in place. The starting slide sets both
+// axes with `translate-0` before moving one: WebKit gives a registered `--tw-*` property no
+// initial value inside `@starting-style`, so a starting `translate` that read the unset x axis
+// would be invalid there, start from `none`, and skip the slide.
 const itemFooterMotionClass = cn(
   "ease-out transition-[grid-template-rows,padding-top,opacity,translate] duration-150"
 );
@@ -45,7 +48,7 @@ export const itemFooterVariants = tv({
         root: cn(
           "translate-y-0 grid-rows-[minmax(0,1fr)] pt-3 opacity-100",
           itemFooterMotionClass,
-          "starting:opacity-0 motion-safe:starting:-translate-y-1.5"
+          "starting:opacity-0 motion-safe:starting:translate-0 motion-safe:starting:-translate-y-1.5"
         ),
         content: itemFooterClipClass,
       },
