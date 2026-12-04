@@ -39,11 +39,10 @@ const Page = Html.component({
     LocaleProvider(h, {
       props: { locale: "nb-NO" },
       view: () =>
-        // A gutter, as a host page has, so that no part reaches past the viewport. An inline-end
-        // InputGroup addon beside a button reaches 3px past its group, and a full-width group at the
-        // viewport's edge would make the page scroll sideways. WebKit then shows a horizontal overlay
-        // scrollbar along the bottom edge after each scroll, and takes a press there as a press on
-        // that scrollbar, which ends in no click. The theme check asserts the page does not scroll.
+        // A gutter, as a host page has. The theme check asserts the page does not scroll sideways:
+        // a page that does gets WebKit's horizontal overlay scrollbar along the bottom edge after
+        // each scroll, and WebKit takes a press there as a press on that scrollbar, which ends in no
+        // click.
         h.main.attr("style", "padding-inline: 1rem").children(
           // Each part sits in an element named after its module, which its check finds its own
           // elements in. `display: contents` gives that element no box, so the layout is the parts'.

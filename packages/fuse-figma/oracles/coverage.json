@@ -2137,7 +2137,7 @@
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>kbd]:not-has-[>button]:mr-[-0.15rem]"
+        "className": "has-[>kbd]:not-has-[>button]:pr-[calc(var(--control-px-icon-md)-0.15rem)]"
       },
       {
         "part": "input-group-addon",
@@ -2149,11 +2149,11 @@
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>button]:-ml-1"
+        "className": "has-[>button]:pl-[calc(var(--control-px-icon-md)-var(--spacing))]"
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>kbd]:not-has-[>button]:ml-[-0.15rem]"
+        "className": "has-[>kbd]:not-has-[>button]:pl-[calc(var(--control-px-icon-md)-0.15rem)]"
       },
       {
         "part": "button",
