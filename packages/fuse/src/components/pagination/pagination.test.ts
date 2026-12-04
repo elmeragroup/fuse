@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { paginationStrings } from "@elmeragroup/fuse-core/components/pagination/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { paginationStrings } from "./intl";
 
 describe("pagination dictionary", () => {
   it("carries no key beyond the six rows owned by Pagination", () => {

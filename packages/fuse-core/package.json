@@ -21,6 +21,7 @@
     "@internationalized/string": "catalog:",
     "clsx": "catalog:",
     "libphonenumber-js": "catalog:",
+    "sugar-high": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:",
     "tw-animate-css": "catalog:"

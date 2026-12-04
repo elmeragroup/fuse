@@ -3,4 +3,4 @@
 // change `package.json#exports` and `src/index.ts` only through them.
 export { Heading } from "./components/heading/heading";
 export type { HeadingProps } from "./components/heading/heading";
-export { headingVariants } from "./components/heading/heading-variants";
+export { headingVariants } from "@elmeragroup/fuse-core/components/heading/heading-variants";

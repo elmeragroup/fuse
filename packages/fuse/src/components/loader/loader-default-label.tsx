@@ -2,8 +2,9 @@
 
 import type { ReactElement } from "react";
 
+import { loaderStrings } from "@elmeragroup/fuse-core/components/loader/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
-import { loaderStrings } from "./intl";
 
 /**
  * The dictionary's "Loading" as visually hidden text, for a Loader that has neither a `label` nor

@@ -7,4 +7,4 @@ export type {
   SkeletonRevealProps,
   SkeletonRevealSharedProps,
 } from "./components/skeleton/skeleton-reveal";
-export type { SkeletonRevealMode } from "./components/skeleton/skeleton-reveal-plan";
+export type { SkeletonRevealMode } from "@elmeragroup/fuse-core/components/skeleton/skeleton-reveal-plan";

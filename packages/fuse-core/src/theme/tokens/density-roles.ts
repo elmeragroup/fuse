@@ -29,6 +29,7 @@ export const PART_DENSITY = {
   "accordion-trigger": "layout",
   "accordion-indicator": "fixed",
   "accordion-content": "layout",
+  "action-bar-region": "layout",
   "action-bar-positioner": "layout",
   "action-bar": "layout",
   "action-bar-status": "fixed",

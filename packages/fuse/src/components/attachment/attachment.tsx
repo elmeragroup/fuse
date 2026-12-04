@@ -6,12 +6,12 @@ import type { ComponentProps, ReactElement } from "react";
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import type { VariantProps } from "tailwind-variants";
 
+import { attachmentVariants } from "@elmeragroup/fuse-core/components/attachment/attachment-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { definedProps } from "../../internal/defined-props";
 import { FocusIndicator, ScrollAreaBar, ViewportElement } from "../scroll-area/scroll-area";
-import { attachmentVariants } from "./attachment-variants";
 
 const styles = attachmentVariants();
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { spanVariants } from "@elmeragroup/fuse-core/components/span/span-variants";
+import { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
+
 import { RAW_PALETTE_RE } from "../../../test/raw-palette";
-import { textVariants } from "../text/text-variants";
-import { spanVariants } from "./span-variants";
 
 const VARIANTS = [
   "default",

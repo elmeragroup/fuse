@@ -2,10 +2,10 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { emptyMediaVariants, emptyVariants } from "@elmeragroup/fuse-core/components/empty/empty-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { emptyMediaVariants, emptyVariants } from "./empty-variants";
 
 type EmptyRootProps = ComponentProps<"div"> & {
   /** The frame. `outline` draws a border around the empty state, and `outline-dashed` a dashed one. */

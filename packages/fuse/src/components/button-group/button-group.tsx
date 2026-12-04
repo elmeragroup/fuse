@@ -6,11 +6,15 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import {
+  buttonGroupSeparatorClass,
+  buttonGroupTextClass,
+} from "@elmeragroup/fuse-core/components/button-group/button-group-classes";
+import { buttonGroupVariants } from "@elmeragroup/fuse-core/components/button-group/button-group-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { Separator } from "../separator/separator";
-import { buttonGroupVariants } from "./button-group-variants";
 
 /** Props for `ButtonGroup.Root`, a native `div`'s props plus the recipe's `orientation`. */
 export type ButtonGroupRootProps = Omit<ComponentProps<"div">, "children"> & {
@@ -67,16 +71,11 @@ export function ButtonGroupSeparator({
   orientation = "vertical",
   ...props
 }: ButtonGroupSeparatorProps): ReactElement {
-  // No inset at either end: Button paints its fill under its border, so a shorter line
-  // would leave a notch of page where it stops.
   return (
     <Separator
       data-slot="button-group-separator"
       orientation={orientation}
-      className={mergeClassName(
-        className,
-        "relative self-stretch mark-fill-input data-horizontal:w-auto data-vertical:h-auto"
-      )}
+      className={mergeClassName(className, buttonGroupSeparatorClass)}
       {...props}
     />
   );
@@ -88,10 +87,7 @@ export function ButtonGroupText({ className, render, ...props }: ButtonGroupText
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
-        className: cn(
-          "text-sm font-medium shadow-xs flex items-center gap-2 rounded-md border bg-muted px-2.5 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
-          className
-        ),
+        className: cn(buttonGroupTextClass, className),
       },
       props
     ),

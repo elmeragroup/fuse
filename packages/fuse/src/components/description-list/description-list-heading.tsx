@@ -5,6 +5,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { descriptionListHeadingClass } from "@elmeragroup/fuse-core/components/description-list/description-list-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /** Props for `DescriptionList.Heading`, a native heading's props and `render`. */
@@ -32,7 +33,7 @@ export function DescriptionListHeading({
     defaultTagName: "h2",
     props: mergeProps<"h2">(
       {
-        className: cn("text-lg leading-snug font-medium font-heading text-inherit", className),
+        className: cn(descriptionListHeadingClass, className),
       },
       props
     ),

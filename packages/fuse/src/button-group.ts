@@ -8,4 +8,4 @@ export type {
   ButtonGroupSeparatorProps,
   ButtonGroupTextProps,
 } from "./components/button-group/button-group";
-export { buttonGroupVariants } from "./components/button-group/button-group-variants";
+export { buttonGroupVariants } from "@elmeragroup/fuse-core/components/button-group/button-group-variants";
