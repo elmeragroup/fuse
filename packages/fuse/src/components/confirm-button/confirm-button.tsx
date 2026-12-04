@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { Children, Fragment, cloneElement, isValidElement, useState } from "react";
 
 import { isTextNode, isTextValueNode } from "../../internal/is-text-node";
@@ -26,7 +26,9 @@ export type ConfirmButtonProps = DistributiveOmit<
    * Called on the second press, after the button disarms. Escape and moving focus away disarm it
    * without calling `onConfirm`, and so does turning on `disabled`, `isPending` or
    * `isVisuallyDisabled`. While armed, the button consumes Escape, so inside a Dialog, Sheet or
-   * Popover the first Escape disarms the button and a second one closes the overlay.
+   * Popover the first Escape disarms the button and a second one closes the overlay. Only the
+   * confirming press runs the button's default action, so a `type="submit"` button submits its
+   * form then. Holding Enter arms the button once and does not confirm it.
    */
   onConfirm: () => void;
   /** The label at rest. */
@@ -127,14 +129,15 @@ export function ConfirmButton({
 
   const isArmed = isArmedRaw && !inert;
 
-  function handlePress() {
-    if (inert) {
-      return;
-    }
+  function handlePress(event: MouseEvent<HTMLElement>) {
     if (isArmed) {
       setIsArmedRaw(false);
       onConfirm();
-    } else {
+      return;
+    }
+    // Only the confirming press may run the native action, such as a `type="submit"` submit.
+    event.preventDefault();
+    if (!inert) {
       setIsArmedRaw(true);
     }
   }
@@ -157,6 +160,11 @@ export function ConfirmButton({
     className: confirmButtonVariants({ variant, className }),
     "aria-label": resolvedAriaLabel,
     onKeyDown: (event) => {
+      // A held Enter repeats its keydown, and each one clicks the button. Cancelling the repeats
+      // keeps one held press from arming and then confirming.
+      if (event.key === "Enter" && event.repeat) {
+        event.preventDefault();
+      }
       if (event.key === "Escape" && isArmed) {
         event.preventDefault();
         // Consume the Escape: Base UI's overlay dismiss ignores defaultPrevented, so an armed button must stop it reaching the popup and the document.
