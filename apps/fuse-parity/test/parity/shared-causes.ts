@@ -36,6 +36,13 @@ export const SCRIM_LAYER =
 export const FOCUS_GUARDS =
   "Base UI's focus guards around the popup; the kit draws none, and row D shows Tab still stays inside";
 
+/**
+ * React Fuse's form, submitted to validate a required field, focuses it; the Effect consumer passes
+ * `invalid`. Base UI writes `data-focused` only while the window has focus.
+ */
+export const SUBMIT_FOCUS =
+  "React Fuse's Form focuses the first invalid control after the submit that validates the field; the Effect consumer passes `invalid` with no submit, so nothing takes focus";
+
 /** Base UI's marker on a focus target. */
 export const BASE_UI_FOCUSABLE = "Base UI's own marker for a focus target";
 

@@ -87,13 +87,23 @@ export const TOPPINGS_VALUE: ReadonlyArray<string> = ["pepperoni"];
 
 const UpdateMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) } });
 
+const CheckboxGroupFixtureProps = Schema.Struct({ framed: Schema.Boolean, invalid: Schema.Boolean });
+
+/** The checkbox group fixture's props: whether the group has its labeled frame, and whether it is invalid. */
+export type CheckboxGroupFixtureOptions = typeof CheckboxGroupFixtureProps.Type;
+
+/** A group with no label, description or error, which is valid. */
+export const CHECKBOX_GROUP_DEFAULTS: CheckboxGroupFixtureOptions = { framed: false, invalid: false };
+
 /**
- * A horizontal Fuse checkbox group, with a parent box named "All toppings" and the
- * `TOPPINGS` members, Olive disabled, whose selection lives in the model, inside a form named
- * "Order" under the name `toppings`.
+ * A horizontal Fuse checkbox group, with a parent box named "All toppings" and the `TOPPINGS`
+ * members, Olive disabled, each a member of the group's field, whose selection lives in the model,
+ * inside a form named "Order" under the name `toppings`. A framed group has the legend "Toppings",
+ * the description "Choose extras." and the error "Pick a topping." while invalid.
  */
 const CheckboxGroupFixture = Html.component({
   name: "CheckboxGroupFixture",
+  props: CheckboxGroupFixtureProps,
   model: Schema.Struct({ value: Schema.Array(Schema.String) }),
   message: UpdateMessage,
 }).make({
@@ -103,6 +113,10 @@ const CheckboxGroupFixture = Html.component({
     h.form.attr("aria-label", "Order").children(
       CheckboxGroup(h, {
         orientation: "horizontal",
+        label: h.props.framed ? "Toppings" : undefined,
+        description: h.props.framed ? "Choose extras." : undefined,
+        errorMessage: h.props.framed ? "Pick a topping." : undefined,
+        invalid: h.props.invalid,
         props: { value: model.value, allValues: TOPPINGS.map(({ value }) => value), name: "toppings" },
         onEmit: { Updated: ({ value }) => UpdateMessage.Updated({ value }) },
         view: (group) =>
@@ -112,7 +126,7 @@ const CheckboxGroupFixture = Html.component({
               props: { parent: true },
               view: (checkbox) =>
                 checkbox
-                  .root(h.button.attr("aria-label", "All toppings"))
+                  .root(group.member(h.button.attr("aria-label", "All toppings")))
                   .children(checkbox.indicator(h.span)),
             }),
             TOPPINGS.map(({ value, name }) =>
@@ -120,7 +134,9 @@ const CheckboxGroupFixture = Html.component({
                 key: value,
                 props: { value, disabled: value === "olive" },
                 view: (checkbox) =>
-                  checkbox.root(h.button.attr("aria-label", name)).children(checkbox.indicator(h.span)),
+                  checkbox
+                    .root(group.member(h.button.attr("aria-label", name)))
+                    .children(checkbox.indicator(h.span)),
               })
             )
           ),
@@ -132,7 +148,14 @@ const CheckboxGroupFixture = Html.component({
  * Mounts the Fuse checkbox group of toppings.
  *
  * @param parent - Where the container goes, the body when left out.
+ * @param options - The fixture's props, a group without its frame when left out.
  * @returns The container and `stop`.
  */
-export const mountCheckboxGroup = (parent?: Element) =>
-  mountEffect((container, key) => BrowserHost.mount(CheckboxGroupFixture, {}, container, { key }), parent);
+export const mountCheckboxGroup = (
+  parent?: Element,
+  options: CheckboxGroupFixtureOptions = CHECKBOX_GROUP_DEFAULTS
+) =>
+  mountEffect(
+    (container, key) => BrowserHost.mount(CheckboxGroupFixture, options, container, { key }),
+    parent
+  );

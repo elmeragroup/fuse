@@ -27,12 +27,14 @@ const PlansMessage = UiSchema.TaggedEnum({
 
 /**
  * A "Before" button, then a form named "Plans" with three Fuse CheckboxCards in a group under the
- * name `plans`: Insurance, tagged "Popular" with a "Details" button outside its label, Roadside on
+ * legend "Plans" and the name `plans`, each a member of the group's field, which shows "Pick a
+ * plan." while invalid: Insurance, tagged "Popular" with a "Details" button outside its label, Roadside on
  * the muted fill with an empty tag list, and Glass, disabled. After the group, a card on its own,
  * Gift wrap, under the name `wrap`.
  */
 const Plans = Html.component({
   name: "Plans",
+  props: Schema.Struct({ invalid: Schema.Boolean }),
   model: Schema.Struct({ value: Schema.Array(Schema.String), wrap: Schema.Boolean }),
   message: PlansMessage,
 }).make({
@@ -46,12 +48,16 @@ const Plans = Html.component({
       h.button.attr("type", "button").children("Before"),
       h.form.attr("aria-label", "Plans").children(
         CheckboxGroup(h, {
+          label: "Plans",
+          errorMessage: "Pick a plan.",
+          invalid: h.props.invalid,
           props: { value: model.value, name: "plans" },
           onEmit: { Updated: ({ value }) => PlansMessage.Updated({ value }) },
           view: (group) =>
             group.root(h.div).children(
               CheckboxCard(h, {
                 key: "insurance",
+                control: group.member(h.button),
                 props: { value: "insurance" },
                 title: "Insurance",
                 tags: ["Popular"],
@@ -60,6 +66,7 @@ const Plans = Html.component({
               }),
               CheckboxCard(h, {
                 key: "roadside",
+                control: group.member(h.button),
                 props: { value: "roadside" },
                 variant: "muted",
                 title: "Roadside",
@@ -68,6 +75,7 @@ const Plans = Html.component({
               }),
               CheckboxCard(h, {
                 key: "glass",
+                control: group.member(h.button),
                 props: { value: "glass", disabled: true },
                 title: "Glass",
                 description: "Windscreen repairs.",
@@ -85,8 +93,8 @@ const Plans = Html.component({
     ),
 });
 
-const mount = (parent?: Element) =>
-  mountEffect((container, key) => BrowserHost.mount(Plans, {}, container, { key }), parent);
+const mount = (parent?: Element, invalid = false) =>
+  mountEffect((container, key) => BrowserHost.mount(Plans, { invalid }, container, { key }), parent);
 
 // Substring match on purpose: the card's name joins its tags, title and description.
 const card = (name: string) => page.getByRole("checkbox", { name, exact: false });
@@ -144,6 +152,15 @@ describe("CheckboxCard", () => {
     await expect.element(card("Glass")).toBeDisabled();
     await userEvent.click(page.getByText("Glass", { exact: true }), { force: true });
     await expect.element(card("Glass")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("marks each card in an invalid group invalid and describes it by the group's error", async () => {
+    mount(undefined, true);
+    for (const name of ["Insurance", "Roadside"]) {
+      await expect.element(card(name)).toHaveAttribute("aria-invalid", "true");
+      await expect.element(card(name)).toHaveAccessibleDescription("Pick a plan.");
+    }
+    await expect.element(card("Gift wrap")).not.toHaveAttribute("aria-invalid");
   });
 
   it("submits a card on its own under its name while checked", async () => {

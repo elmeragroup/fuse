@@ -18,6 +18,17 @@ import {
 /** The parts of the checkbox and the checkbox group. */
 const SLOTS = new Set(["checkbox", "checkbox-indicator", "checkbox-group"]);
 
+/** The checkbox group's frame, the group and its boxes. */
+const FRAME_SLOTS = new Set([
+  "field",
+  "field-set",
+  "field-legend",
+  "field-description",
+  "field-error",
+  "checkbox-group",
+  "checkbox",
+]);
+
 const STATES: ReadonlyArray<readonly [string, CheckboxFixtureOptions]> = [
   ["unchecked", CHECKBOX_DEFAULTS],
   ["checked", { ...CHECKBOX_DEFAULTS, checked: true }],
@@ -29,6 +40,17 @@ const STATES: ReadonlyArray<readonly [string, CheckboxFixtureOptions]> = [
 const NAMES = STATES.map(([state]) => `checkbox/${state}`);
 const GROUP_BOX = "checkbox-group/mixed checkbox";
 const GROUP_INDICATOR = "checkbox-group/mixed checkbox-indicator";
+const FRAMED_BOX = "checkbox-group/framed checkbox";
+const FRAMED_INDICATOR = "checkbox-group/framed checkbox > span";
+
+const LEGEND_STATE =
+  "the kit's Field writes its state on every part it draws, the legend included; Base UI's Fieldset legend sits outside the Field's parts";
+
+const DISABLED_MEMBER_INVALID =
+  "the kit's Field writes aria-invalid on every member of an invalid field, a disabled one included; Base UI's checkbox leaves it off a disabled box, which the recipe dims either way";
+
+const INDICATOR_FIELD_STATE =
+  "Base UI passes the Field's state to every part inside the field, a checkbox's indicator included; the kit's Field writes it on the parts it draws, here each box's root";
 
 /** The Checkbox in a Field in each of its states, and a horizontal CheckboxGroup with a mixed parent. */
 export const parity: ParityModule = {
@@ -43,6 +65,22 @@ export const parity: ParityModule = {
         });
         return compare.differences(compare.describe([oracle], SLOTS), compare.describe([effect], SLOTS));
       })
+    ),
+    differenceCase(
+      "CheckboxGroup, framed and invalid, with a mixed parent",
+      "checkbox-group/framed",
+      async (compare) => {
+        const options = { framed: true, invalid: true };
+        const { host: oracle } = renderCheckboxGroupOracle(undefined, options);
+        const { host: effect } = mountCheckboxGroup(undefined, options);
+        await vi.waitFor(() => {
+          expect(effect.querySelectorAll('[data-slot="checkbox"]')).toHaveLength(4);
+        });
+        return compare.differences(
+          compare.describe([oracle], FRAME_SLOTS),
+          compare.describe([effect], FRAME_SLOTS)
+        );
+      }
     ),
     differenceCase(
       "CheckboxGroup, horizontal, with a mixed parent",
@@ -75,6 +113,10 @@ export const parity: ParityModule = {
     'checkbox-group/mixed checkbox #4: aria-disabled="true" only in React': CHECKBOX_DISABLED,
     ...forParts(GROUP_INDICATOR, upTo(2), 'aria-hidden="true" only in Effect', CHECKBOX_INDICATOR_HIDDEN),
     "checkbox-group/mixed checkbox-indicator: 2 in React, 4 in Effect": CHECKBOX_INDICATOR_KEPT,
+    ...forParts(FRAMED_BOX, upTo(4), "tag span (React) / button (Effect)", CHECKBOX_BUTTON),
+    'checkbox-group/framed checkbox #4: aria-disabled="true" only in React': CHECKBOX_DISABLED,
+    'checkbox-group/framed checkbox #4: aria-invalid="true" only in Effect': DISABLED_MEMBER_INVALID,
+    'checkbox-group/framed field-legend: data-invalid="" only in Effect': LEGEND_STATE,
   },
   recorded: {
     ...forCases(
@@ -93,6 +135,13 @@ export const parity: ParityModule = {
     ...forParts(GROUP_INDICATOR, upTo(2), 'data-filled="" only in React', CHECKBOX_FILLED),
     "checkbox-group/mixed checkbox > input: 0 in React, 1 in Effect": CHECKBOX_INPUT,
     "checkbox-group/mixed checkbox-group > input: 4 in React, 0 in Effect": CHECKBOX_INPUT,
+    "checkbox-group/framed checkbox > input: 0 in React, 1 in Effect": CHECKBOX_INPUT,
+    "checkbox-group/framed checkbox-group > input: 4 in React, 0 in Effect": CHECKBOX_INPUT,
+    "checkbox-group/framed checkbox > span: 2 in React, 4 in Effect": CHECKBOX_INDICATOR_KEPT,
+    ...forParts(FRAMED_INDICATOR, upTo(2), 'aria-hidden="true" only in Effect', CHECKBOX_INDICATOR_HIDDEN),
+    ...forParts(FRAMED_INDICATOR, upTo(2), 'data-filled="" only in React', INDICATOR_FIELD_STATE),
+    ...forParts(FRAMED_INDICATOR, upTo(2), 'data-invalid="" only in React', INDICATOR_FIELD_STATE),
+    'checkbox-group/framed field-legend: data-filled="" only in Effect': LEGEND_STATE,
   },
   idReferences: [],
   gatedData: ["data-indeterminate", "data-direction", "data-parent"],

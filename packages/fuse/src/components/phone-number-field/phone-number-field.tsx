@@ -12,9 +12,21 @@ import { useLabelableContext } from "@base-ui/react/internals/labelable-provider
 import type { CountryCode, MetadataJson } from "libphonenumber-js/core";
 import { flushSync } from "react-dom";
 
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+import {
+  countryNameResolver,
+  sortByCountryName,
+} from "@elmeragroup/fuse-core/components/phone-number-field/country-names";
+import { phoneNumberFieldStrings } from "@elmeragroup/fuse-core/components/phone-number-field/intl/index";
+import type { PhoneNumberCountry } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
+import {
+  phoneCountryFaceClass,
+  phoneCountryTriggerClass,
+  phoneDialCodeClass,
+  phoneNumberInputClass,
+  phoneRowDialCodeClass,
+  phoneRowNameClass,
+  phoneSingleCountryClass,
+} from "@elmeragroup/fuse-core/components/phone-number-field/phone-number-field-classes";
 
 import type { FlagAssetCode } from "../../flags";
 import { useEarlyInputValue } from "../../hooks/use-early-input-value";
@@ -34,11 +46,8 @@ import {
 } from "../input-group/input-group";
 import type { InputGroupRootProps } from "../input-group/input-group";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
-import { countryNameResolver, sortByCountryName } from "./country-names";
 import { Flag } from "./flag";
 import { usePhoneNumberFieldState } from "./hooks/use-phone-number-field-state";
-import { phoneNumberFieldStrings } from "./intl";
-import type { PhoneNumberCountry } from "./phone-engine";
 import { CountryPickerScope, SubmittedValueControl } from "./phone-field-context";
 
 /** The props of {@link PhoneNumberField}. */
@@ -316,15 +325,7 @@ function CountryTrigger({ label, description, isEditable, children }: CountryTri
         // role does not support; the read-only state shows as the inert cursor and the
         // read-only number input.
         aria-readonly={undefined}
-        className={cn(
-          selfFocusRingClass,
-          // No UA button border or fill in a preflight-free host.
-          "flex min-h-[max(1.5rem,24px)] shrink-0 items-center rounded-inner border-0 bg-transparent px-1 transition-[color,background-color,scale] duration-150",
-          isEditable
-            ? // oxlint-disable-next-line fuse/state-face, fuse/forced-state-arm -- the country trigger takes these faces only while the field is editable; the open popup shows the pressed state
-              "cursor-pointer hover:bg-muted active:scale-[0.97] data-pressed:bg-muted"
-            : "cursor-default"
-        )}>
+        className={phoneCountryTriggerClass(isEditable)}>
         {children}
       </ComboboxPrimitive.Trigger>
     </>
@@ -497,14 +498,9 @@ export function PhoneNumberField({
 
   // The flag and dial code: the picker trigger's face, or the plain context of one country.
   const countryFace = (
-    <div className="flex items-center gap-1">
+    <div className={phoneCountryFaceClass}>
       <Flag country={phone.country.code} />
-      {/* The input's font size, touch floor included, so both runs of digits have one size.
-          Leading is `normal` because a text input centers its text on the font's normal
-          metrics whatever its line-height; the dial code centers the same way. */}
-      <span className={cn(fieldReads.entryType(), "font-medium min-w-6 leading-[normal] tabular-nums")}>
-        {phone.country.dialCode}
-      </span>
+      <span className={phoneDialCodeClass}>{phone.country.dialCode}</span>
     </div>
   );
 
@@ -533,7 +529,7 @@ export function PhoneNumberField({
                 only a trailing gap here puts the flag where the trigger's sits. The server's
                 Intl data can name a country differently from the browser's (Hong Kong), so the
                 name may keep the server's text through hydration. */}
-            <div className="flex shrink-0 items-center pr-1">
+            <div className={phoneSingleCountryClass}>
               {countryFace}
               <span className="sr-only" suppressHydrationWarning>
                 {getCountryName(phone.country.code)}
@@ -616,10 +612,8 @@ export function PhoneNumberField({
                   {(country: PhoneNumberCountry) => (
                     <ComboboxItem key={country.code} value={country}>
                       <Flag country={country.code} />
-                      <span className="text-sm leading-tight tabular-nums">{country.dialCode}</span>
-                      <span className="text-sm leading-tight max-w-32 truncate text-ellipsis">
-                        {getCountryName(country.code)}
-                      </span>
+                      <span className={phoneRowDialCodeClass}>{country.dialCode}</span>
+                      <span className={phoneRowNameClass}>{getCountryName(country.code)}</span>
                     </ComboboxItem>
                   )}
                 </ComboboxList>
@@ -658,7 +652,7 @@ export function PhoneNumberField({
             enterKeyHint={enterKeyHint}
             autoComplete={autoComplete}
             required={isRequired}
-            className="shrink tabular-nums"
+            className={phoneNumberInputClass}
             {...ariaProps}
           />
         </SubmittedValueControl>

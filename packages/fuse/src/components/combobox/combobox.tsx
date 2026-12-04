@@ -8,9 +8,14 @@ import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import type { ComboboxRoot as ComboboxRootType } from "@base-ui/react";
 
+import {
+  comboboxChipsVariants,
+  comboboxVariants,
+} from "@elmeragroup/fuse-core/components/combobox/combobox-variants";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { chipRemoveShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/listbox";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { withinFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
@@ -25,7 +30,6 @@ import { definedProps } from "../../internal/defined-props";
 import { isTextValueNode } from "../../internal/is-text-node";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
 import { useLocale } from "../../intl/locale-context";
-import { chipRemoveShellClass } from "../../styles/inner-corner/listbox";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { Button } from "../button/button";
 import {
@@ -38,7 +42,6 @@ import {
 import type { InputGroupRootProps } from "../input-group/input-group";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
-import { comboboxChipsVariants, comboboxVariants } from "./combobox-variants";
 import {
   ChipIndexCommit,
   ChipIndexContext,

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
-
-import { inputGroupButtonVariants } from "../components/input-group/input-group-variants";
+import { inputGroupButtonVariants } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 
 function tokens(classes: string): string[] {
   return classes.split(/\s+/).filter(Boolean);

@@ -64,6 +64,25 @@ CheckboxItemGroup(h, {
     ),
 });
 
+// A group's `member` takes the box's button, and a row takes it as its `control`, which a member
+// `<input>` cannot be.
+CheckboxItemGroup(h, {
+  props: { value: [] },
+  view: (group) => {
+    const input = group.member(h.input);
+    return group.root(h.div).children(
+      CheckboxItem(h, { key: "a", props: { value: "a" }, control: group.member(h.button), children: "A" }),
+      CheckboxItem(h, {
+        key: "b",
+        props: { value: "b" },
+        // @ts-expect-error -- a row's control is a native button.
+        control: input,
+        children: "B",
+      })
+    );
+  },
+});
+
 CheckboxItem(h, {
   props: {},
   // @ts-expect-error -- a SubSection's mode is `default`, `hidden` or `visible`.

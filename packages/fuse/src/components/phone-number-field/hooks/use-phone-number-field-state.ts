@@ -5,13 +5,19 @@ import type { RefObject } from "react";
 
 import type { CountryCode } from "libphonenumber-js/core";
 
+import type {
+  PhoneEdit,
+  PhoneSelection,
+} from "@elmeragroup/fuse-core/components/phone-number-field/phone-caret";
+import { createCountryAnnouncer } from "@elmeragroup/fuse-core/components/phone-number-field/phone-country-notices";
+import * as PhoneEditor from "@elmeragroup/fuse-core/components/phone-number-field/phone-editor";
+import type {
+  PhoneEditorProps,
+  PhoneEditorState,
+  PhoneEditorView,
+} from "@elmeragroup/fuse-core/components/phone-number-field/phone-editor";
+import type { PhoneNumberCountry } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
-
-import type { PhoneEdit, PhoneSelection } from "../phone-caret";
-import { createCountryAnnouncer } from "../phone-country-notices";
-import * as PhoneEditor from "../phone-editor";
-import type { PhoneEditorProps, PhoneEditorState, PhoneEditorView } from "../phone-editor";
-import type { PhoneNumberCountry } from "../phone-engine";
 
 /** The editor's props, the field's two callbacks and the number input it restores the caret in. */
 export type UsePhoneNumberFieldStateOptions = PhoneEditorProps & {

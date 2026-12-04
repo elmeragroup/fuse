@@ -8,8 +8,8 @@ import { Field } from "@elmeragroup/fuse/field";
 import type { ThemeInput } from "@elmeragroup/fuse/theme";
 
 import { fkasPrivate } from "../../../../../packages/fuse/test/theme-fixtures";
-import { TOPPINGS, TOPPINGS_VALUE } from "../effect/checkbox";
-import type { CheckboxFixtureOptions } from "../effect/checkbox";
+import { CHECKBOX_GROUP_DEFAULTS, TOPPINGS, TOPPINGS_VALUE } from "../effect/checkbox";
+import type { CheckboxFixtureOptions, CheckboxGroupFixtureOptions } from "../effect/checkbox";
 import { renderIn } from "../render-in";
 
 function CheckboxOracle(options: CheckboxFixtureOptions): ReactElement {
@@ -41,12 +41,16 @@ function CheckboxOracle(options: CheckboxFixtureOptions): ReactElement {
 export const renderCheckboxOracle = (options: CheckboxFixtureOptions, theme: ThemeInput = fkasPrivate) =>
   renderIn(<CheckboxOracle {...options} />, theme);
 
-function CheckboxGroupOracle(): ReactElement {
+function CheckboxGroupOracle({ framed, invalid }: CheckboxGroupFixtureOptions): ReactElement {
   const [value, setValue] = useState<string[]>([...TOPPINGS_VALUE]);
   return (
     <form aria-label="Order">
       <CheckboxGroup
         orientation="horizontal"
+        label={framed ? "Toppings" : undefined}
+        description={framed ? "Choose extras." : undefined}
+        errorMessage={framed ? "Pick a topping." : undefined}
+        isInvalid={invalid}
         name="toppings"
         value={value}
         onChange={setValue}
@@ -69,7 +73,10 @@ function CheckboxGroupOracle(): ReactElement {
  * Renders React Fuse's CheckboxGroup of toppings, as `mountCheckboxGroup` draws the adapter's.
  *
  * @param theme - The scope's theme.
+ * @param options - The Effect fixture's props, a group without its frame when left out.
  * @returns The container and `unmount`.
  */
-export const renderCheckboxGroupOracle = (theme: ThemeInput = fkasPrivate) =>
-  renderIn(<CheckboxGroupOracle />, theme);
+export const renderCheckboxGroupOracle = (
+  theme: ThemeInput = fkasPrivate,
+  options: CheckboxGroupFixtureOptions = CHECKBOX_GROUP_DEFAULTS
+) => renderIn(<CheckboxGroupOracle {...options} />, theme);

@@ -19,6 +19,8 @@
  * - Forms: the kit's hidden input. A member of a `CheckboxGroup` submits its `value` under the
  *   group's `name`, and a card on its own submits `value`, `"on"` by default, under `name`.
  * - Focus: Fuse's self focus ring on the round checkbox. Space toggles it, and Enter does not.
+ * - Group field: inside a framed `CheckboxGroup`, pass the group's `member(h.button)` as `control`,
+ *   and an invalid group marks the checkbox `aria-invalid` and describes it by the error.
  * - Disabled: `props.disabled` dims the card and shows the `not-allowed` cursor, as React Fuse's
  *   `isDisabled` does, and the checkbox takes no press and leaves the tab order.
  *
@@ -59,6 +61,8 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { checkboxCardContentShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/card";
 
 import { phosphorIcon } from "./internal/phosphor-icon";
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
 
 const circle = phosphorIcon(CircleGlyph);
 const checkCircle = phosphorIcon(CheckCircleGlyph);
@@ -90,6 +94,11 @@ export type CheckboxCardOptions<Msg, RV, RF> = Omit<
   readonly rightContent?: View.Input<NoInfer<Msg>, RV> | undefined;
   /** Extra content below the description, inside the label. */
   readonly children?: View.Input<NoInfer<Msg>, RV> | undefined;
+  /**
+   * The button the checkbox is drawn on, such as a group's `member(h.button)`, so the group's field
+   * marks and describes it. `h.button` when left out.
+   */
+  readonly control?: TagBuilder<Msg, RV, "button"> | undefined;
 };
 
 /**
@@ -107,7 +116,7 @@ export const CheckboxCard = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: CheckboxCardOptions<Msg, RV, RF>
 ) => {
-  const { variant, title, tags, description, rightContent, children, ...kit } = options;
+  const { variant, title, tags, description, rightContent, children, control, ...kit } = options;
   const surface = checkboxCardStyles({
     variant: variant ?? "default",
     isDisabled: kit.props?.disabled === true,
@@ -128,7 +137,8 @@ export const CheckboxCard = <Msg, RV = never, RF = never>(
                 h.label.class(checkboxCardLabelClass).children(
                   checkbox
                     .root(
-                      h.button.class(
+                      styled(
+                        control ?? h.button,
                         cn(checkboxCardControlClass, checkboxCardControlBoxClass, buttonResetClass)
                       )
                     )

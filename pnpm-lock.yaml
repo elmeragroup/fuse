@@ -1002,6 +1002,9 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
+      libphonenumber-js:
+        specifier: 'catalog:'
+        version: 1.13.17
       tailwind-merge:
         specifier: 'catalog:'
         version: 3.7.1
@@ -1030,6 +1033,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
@@ -1060,6 +1066,9 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
+      libphonenumber-js:
+        specifier: 'catalog:'
+        version: 1.13.17
       tailwind-merge:
         specifier: 'catalog:'
         version: 3.7.1

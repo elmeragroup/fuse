@@ -25,8 +25,18 @@
  *   the browser's submit. A disabled box submits nothing.
  * - Field: draw the root on `field.control(h.button)`, and pass `disabled: field.disabled`, as the
  *   kit says. An invalid field writes `aria-invalid` and `data-invalid`, which the recipe's invalid
- *   face selects. A group's frame is the kit Field's `group` and `legend`, with `field.member` on
- *   each box.
+ *   face selects.
+ * - Group frame: CheckboxGroup and CheckboxItemGroup draw their own Fuse Field through Fuse's
+ *   FieldFrame with a legend, as React Fuse's draw their `FieldFrame` with `heading="legend"`: a
+ *   `field-set` fieldset holds the label row, the description, the group and the error. `label` is
+ *   the `field-legend`, which names the fieldset and the group; without it, name the group with an
+ *   `aria-label` on the root's builder. `labelHidden` hides the legend visually and keeps the name.
+ *   The description and the shown error describe the group. The group's `member` part marks each
+ *   box: draw the box's root on it, or pass it as a `CheckboxItem`'s `control`, and an invalid
+ *   field marks the box `aria-invalid` and describes it by the error. `invalid` shows
+ *   `errorMessage`; a `required` group that is invalid with nothing picked shows `requiredMessage`,
+ *   else the locale's message for an unchecked box, which React Fuse shows for a required
+ *   member. A disabled `FieldSet` around the group disables it.
  * - Focus: Fuse's self focus ring on the box. Space toggles it and Enter does not, as for a native
  *   checkbox.
  * - Rows: `CheckboxItem` is a `SelectionItem.Shell` in the `checkbox-item` slot around a Fuse
@@ -40,10 +50,14 @@
  *
  * - The value and the group's selection live in the consumer's model: `Toggled` and `Updated` ask
  *   for the next value. There is no `defaultChecked` or `defaultValue`.
- * - CheckboxGroup and CheckboxItemGroup take `orientation` and the kit's props. The labeled frame,
- *   React Fuse's `label`, `description`, `errorMessage` and `isLabelHidden`, is the consumer's
- *   Field: Fuse's Field for Effect UI does not style the kit's `legend` and `group` yet, which the
- *   field composites add.
+ * - A group call returns the group's Fuse Field, not the kit group's own result, because React
+ *   Fuse's CheckboxGroup is a labeled composite and the frame is the Field around the kit's group.
+ *   Two groups in one view each need a `key`, which names the Field.
+ * - A box joins the group's field through the `member` part, because the kit's Field reaches only
+ *   the builders its parts are applied to. Base UI's Field reaches every checkbox inside it.
+ * - `errorMessage` shows only while `invalid` is set, as Fuse's FieldFrame records, and `required`
+ *   is the group's own option, because the kit's group props have none. React Fuse reads a missing
+ *   value from its required members after a submit.
  * - CheckboxItemGroup draws its list as a part, `list`, which the rows go in. React Fuse's draws it
  *   around its children.
  * - CheckboxItem takes the kit checkbox's `props`, so `disabled` and `readOnly` are the kit's
@@ -72,9 +86,13 @@ import { Check as CheckGlyph } from "@elmeragroup/fuse-core/icons/phosphor/check
 import { Minus as MinusGlyph } from "@elmeragroup/fuse-core/icons/phosphor/minus";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
+import type { FieldParts } from "./field";
+import { FieldFrame } from "./internal/field-frame";
+import type { FieldFrameOptions } from "./internal/field-frame";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { SelectionGroupLayout, selectionListPart } from "./internal/selection-layout";
 import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
 import { SelectionItem } from "./selection-item";
 import type { SelectionItemShellOptions } from "./selection-item";
 
@@ -152,24 +170,51 @@ export type CheckboxGroupOrientation = SelectionItemGroupOrientation;
 
 /**
  * The parts a Fuse checkbox group gives its `view`: the kit group's own parts and state, with the
- * same types, where `root` draws Fuse's group layout.
+ * same types, where `root` draws Fuse's group layout as the frame's group, and the frame's
+ * `member`, which a box's root takes so the field's state and messages reach it.
  */
-export type CheckboxGroupParts = Component.Headless.Parts<typeof KitCheckboxGroup>;
+export type CheckboxGroupParts = Component.Headless.Parts<typeof KitCheckboxGroup> & {
+  /**
+   * Marks a box's root a member of the group's field: it writes `aria-invalid` while the field is
+   * invalid and lists the description and the shown error in `aria-describedby`. Draw each box on
+   * it, as `checkbox.root(group.member(h.button))`, or pass it as a `CheckboxItem`'s `control`.
+   */
+  readonly member: FieldParts["member"];
+};
 
-/** Options for `CheckboxGroup`: the kit's options, Fuse's `orientation`, and a `view` over the styled parts. */
+/**
+ * Options for `CheckboxGroup`: the kit's options, the labeled frame's, Fuse's `orientation`,
+ * `invalid` and `required`, and a `view` over the styled parts.
+ */
 export type CheckboxGroupOptions<Msg, RV, RF> = Omit<
   Parameters<typeof KitCheckboxGroup<Msg, RV, RF>>[1],
   "view"
-> & {
-  /** How the boxes line up. `vertical` when left out. */
-  readonly orientation?: CheckboxGroupOrientation | undefined;
-  readonly view: (parts: CheckboxGroupParts) => View.Content<NoInfer<Msg>, RV>;
-};
+> &
+  Omit<FieldFrameOptions<Msg>, "pending" | "success"> & {
+    /** How the boxes line up. `vertical` when left out. */
+    readonly orientation?: CheckboxGroupOrientation | undefined;
+    /**
+     * Whether the field is invalid: each member is marked `aria-invalid` and takes the invalid
+     * face, and the error shows.
+     */
+    readonly invalid?: boolean | undefined;
+    /**
+     * Whether the group needs a pick. An invalid group with nothing picked shows `requiredMessage`,
+     * else the locale's message for an unchecked box, as React Fuse words a required member.
+     * Mark the members `required` too.
+     */
+    readonly required?: boolean | undefined;
+    readonly view: (parts: CheckboxGroupParts) => View.Content<NoInfer<Msg>, RV>;
+  };
 
-const groupRoot = (parts: CheckboxGroupParts, orientation: CheckboxGroupOrientation) =>
+const groupRoot = (
+  parts: Component.Headless.Parts<typeof KitCheckboxGroup>,
+  group: FieldParts["group"],
+  orientation: CheckboxGroupOrientation
+) =>
   View.wrapPart(parts.root, <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
     parts.root(
-      styled(element, selectionGroupOrientationVariants({ orientation }).group(), {
+      styled(group(element), selectionGroupOrientationVariants({ orientation }).group(), {
         "data-slot": "checkbox-group",
         "data-direction": orientation,
       })
@@ -177,29 +222,82 @@ const groupRoot = (parts: CheckboxGroupParts, orientation: CheckboxGroupOrientat
   );
 
 /**
- * Fuse's CheckboxGroup drawn on the kit's checkbox group. It shares its `orientation` with the
- * `CheckboxItem` rows below it, and returns the kit call's own result.
+ * Draws a checkbox group in its frame: a Fuse Field whose legend is the group's `label`, around the
+ * kit group in Fuse's selection layout. The field's `disabled` covers a disabled `FieldSet` around
+ * it, and the key names the field, so the kit group inside it needs none.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The group's options without its `view`.
+ * @param list - Whether the rows go in a `role="list"`.
+ * @param view - Draws the group's parts.
+ * @returns The kit field around the kit group.
+ */
+const framedGroup = <Msg, RV, RF>(
+  h: Html.H<Msg>,
+  options: Omit<CheckboxGroupOptions<Msg, RV, RF>, "view">,
+  list: boolean,
+  view: (parts: CheckboxGroupParts) => View.Content<NoInfer<Msg>, RV>
+) => {
+  const {
+    orientation = "vertical",
+    invalid = false,
+    required = false,
+    label,
+    labelHidden,
+    description,
+    errorMessage,
+    requiredMessage,
+    key,
+    ...kit
+  } = options;
+  return FieldFrame(h, {
+    key,
+    heading: "legend",
+    options: { label, labelHidden, description, errorMessage, requiredMessage },
+    state: {
+      invalid: invalid ? true : undefined,
+      disabled: kit.props.disabled,
+      filled: kit.props.value.length > 0,
+      required,
+    },
+    missing: "checkbox",
+    view: (frame) =>
+      frame.draw(
+        KitCheckboxGroup<Msg, RV, RF>(h, {
+          ...kit,
+          props: { ...kit.props, disabled: frame.disabled },
+          view: (checkboxGroup) =>
+            SelectionGroupLayout(h, {
+              props: { orientation, list },
+              view: () =>
+                view({
+                  ...checkboxGroup,
+                  root: groupRoot(checkboxGroup, frame.group, orientation),
+                  member: frame.member,
+                }),
+            }),
+        })
+      ),
+  });
+};
+
+/**
+ * Fuse's CheckboxGroup drawn on the kit's checkbox group, inside its own Fuse Field. It shares its
+ * `orientation` with the `CheckboxItem` rows below it, and returns the Field.
  *
  * @template Msg - The message the group's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param options - The kit's options, `orientation` and the `view`.
- * @returns The kit checkbox group.
+ * @param options - The kit's options, the labeled frame's, `orientation`, `invalid`, `required` and the `view`.
+ * @returns The Field around the kit checkbox group.
  */
 export const CheckboxGroup = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: CheckboxGroupOptions<Msg, RV, RF>
 ) => {
-  const { view, orientation = "vertical", ...kit } = options;
-  return KitCheckboxGroup<Msg, RV, RF>(h, {
-    ...kit,
-    view: (checkboxGroup) =>
-      SelectionGroupLayout(h, {
-        props: { orientation, list: false },
-        view: () => view({ ...checkboxGroup, root: groupRoot(checkboxGroup, orientation) }),
-      }),
-  });
+  const { view, ...rest } = options;
+  return framedGroup(h, rest, false, view);
 };
 
 /**
@@ -221,34 +319,27 @@ export type CheckboxItemGroupOptions<Msg, RV, RF> = Omit<CheckboxGroupOptions<Ms
 
 /**
  * A CheckboxGroup for `CheckboxItem` rows, which go in its `list` part. The rows below it read the
- * list's `listitem` role and its `orientation`. It returns the kit call's own result.
+ * list's `listitem` role and its `orientation`. It returns the group's Field.
  *
  * @template Msg - The message the group's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param options - The kit's options, `orientation` and the `view`.
- * @returns The kit checkbox group.
+ * @param options - CheckboxGroup's options.
+ * @returns The Field around the kit checkbox group.
  */
 export const CheckboxItemGroup = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: CheckboxItemGroupOptions<Msg, RV, RF>
 ) => {
-  const { view, orientation = "vertical", ...kit } = options;
-  const list = selectionListPart(orientation);
-  return KitCheckboxGroup<Msg, RV, RF>(h, {
-    ...kit,
-    view: (checkboxGroup) =>
-      SelectionGroupLayout(h, {
-        props: { orientation, list: true },
-        view: () => view({ ...checkboxGroup, root: groupRoot(checkboxGroup, orientation), list }),
-      }),
-  });
+  const { view, ...rest } = options;
+  const list = selectionListPart(rest.orientation ?? "vertical");
+  return framedGroup(h, rest, true, (parts) => view({ ...parts, list }));
 };
 
 /**
- * Options for `CheckboxItem`: the kit checkbox's options, without its `view`, and the row's
- * options from `SelectionItem.Shell`.
+ * Options for `CheckboxItem`: the kit checkbox's options, without its `view`, the button the box is
+ * drawn on, and the row's options from `SelectionItem.Shell`.
  */
 export type CheckboxItemOptions<Msg, RV, RF> = Omit<
   Parameters<typeof KitCheckbox<Msg, RV, RF>>[1],
@@ -257,7 +348,13 @@ export type CheckboxItemOptions<Msg, RV, RF> = Omit<
   Pick<
     SelectionItemShellOptions<Msg, RV>,
     "key" | "controlPosition" | "subSectionSelectable" | "element" | "children" | "subSections"
-  >;
+  > & {
+    /**
+     * The button the box is drawn on, such as a group's `member(h.button)`, so the group's field
+     * marks and describes it. `h.button` when left out.
+     */
+    readonly control?: TagBuilder<Msg, RV, "button"> | undefined;
+  };
 
 /**
  * A labeled checkbox row: a Fuse `Checkbox` in a `SelectionItem.Shell` in the `checkbox-item`
@@ -275,13 +372,14 @@ export const CheckboxItem = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: CheckboxItemOptions<Msg, RV, RF>
 ) => {
-  const { key, controlPosition, subSectionSelectable, element, children, subSections, ...kit } = options;
+  const { key, controlPosition, subSectionSelectable, element, children, subSections, control, ...kit } =
+    options;
   return SelectionItem.Shell<Msg, RV | RF>(h, {
     key,
     slot: "checkbox-item",
     control: Checkbox<Msg, RV, RF>(h, {
       ...kit,
-      view: (checkbox) => checkbox.root(h.button).children(checkbox.indicator(h.span)),
+      view: (checkbox) => checkbox.root(control ?? h.button).children(checkbox.indicator(h.span)),
     }),
     controlPosition,
     disabled: kit.props?.disabled,
