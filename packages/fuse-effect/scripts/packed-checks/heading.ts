@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkHeading(page: Page, { label }: CheckContext): Promise<void> {
-  const heading = page.getByRole("heading", { name: "Pakket overskrift", level: 3, exact: true });
+async function checkHeading(page: Page, { label, root }: CheckContext): Promise<void> {
+  const heading = root.getByRole("heading", { name: "Pakket overskrift", level: 3, exact: true });
   assert.equal(await heading.getAttribute("data-slot"), "heading", `${label}: heading slot`);
   assert.equal(
     await heading.evaluate((element) => getComputedStyle(element).textTransform),

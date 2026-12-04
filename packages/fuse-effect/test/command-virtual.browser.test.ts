@@ -1,0 +1,209 @@
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { describe, expect, it } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
+
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { Command } from "../src/command";
+import { CommandVirtualList } from "../src/command-virtual";
+import { mountEffect } from "./mount";
+
+// Expectations come from React Fuse's command-virtual.browser.test.tsx: a window of rows in
+// Command.List's listbox, each placed in the full list; ArrowUp wrapping to the last row, which
+// scrolls into view and runs on Enter; Enter running the highlighted row after the wheel moved it out
+// of view; typing scrolling back to the first match; a page's search virtualized; and a scroll
+// rendering a bounded window.
+
+const METER_POINTS = Array.from({ length: 1000 }, (_, index) => {
+  const label = `Meter point ${String(index + 1).padStart(4, "0")}`;
+  return { value: label, label };
+});
+
+const AppMessage = UiSchema.TaggedEnum({ Typed: { value: Schema.String }, Ran: { value: Schema.String } });
+
+const App = Html.component({
+  name: "VirtualApp",
+  props: Schema.Struct({ hover: Schema.Boolean, paged: Schema.Boolean }),
+  model: Schema.Struct({ query: Schema.String, ran: Schema.Array(Schema.String) }),
+  message: AppMessage,
+}).make({
+  init: () => ({ query: "", ran: [] }),
+  update: {
+    Typed: ($, { value }) => $.evolve({ query: () => value }),
+    Ran: ($, { value }) => $.evolve({ ran: (ran) => [...ran, value] }),
+  },
+  view: (h, model) => {
+    const onEmit = {
+      Updated: ({ value }: { readonly value: string }) => AppMessage.Typed({ value }),
+      Picked: ({ value }: { readonly value: string }) => AppMessage.Ran({ value }),
+    };
+    const ran = h.output.attr("aria-label", "Ran").children(model.ran.join(","));
+    return h.div.children(
+      h.props.paged
+        ? Command(h, {
+            props: {
+              value: model.query,
+              items: METER_POINTS,
+              virtualized: true,
+              highlightItemOnHover: h.props.hover,
+              pages: ["home", "meters"],
+              pageLabel: "Meter points",
+            },
+            onEmit: { ...onEmit, Pushed: () => undefined, Popped: () => undefined },
+            view: (command) =>
+              h.div.children(
+                command.searchInput(),
+                CommandVirtualList(h, {
+                  command,
+                  row: (item) => command.item({ element: h.div, value: item.value }).children(item.label),
+                })
+              ),
+          })
+        : Command(h, {
+            props: {
+              value: model.query,
+              items: METER_POINTS,
+              virtualized: true,
+              highlightItemOnHover: h.props.hover,
+              label: "Meter points",
+            },
+            onEmit,
+            view: (command) =>
+              h.div.children(
+                command.searchInput(),
+                CommandVirtualList(h, {
+                  command,
+                  row: (item) => command.item({ element: h.div, value: item.value }).children(item.label),
+                })
+              ),
+          }),
+      ran
+    );
+  },
+});
+
+const mount = (props: { readonly hover?: boolean; readonly paged?: boolean } = {}) =>
+  mountEffect((container, key) =>
+    BrowserHost.mount(App, { hover: props.hover ?? true, paged: props.paged ?? false }, container, { key })
+  );
+
+const input = () => page.getByRole("combobox", { name: "Meter points", exact: true });
+
+const listbox = (): HTMLElement => {
+  const element = page.getByRole("listbox").element();
+  if (!(element instanceof HTMLElement)) throw new Error("expected the listbox");
+  return element;
+};
+
+const highlightedText = (): string | null =>
+  page
+    .getByRole("option")
+    .elements()
+    .find((option) => option.hasAttribute("data-highlighted"))?.textContent ?? null;
+
+const option = (name: string) => page.getByRole("option", { name, exact: true });
+
+/** Whether the element's box lies wholly inside the list's scrollport. */
+const isInView = (element: Element): boolean => {
+  const list = listbox().getBoundingClientRect();
+  const row = element.getBoundingClientRect();
+  return row.top >= list.top - 0.5 && row.bottom <= list.bottom + 0.5;
+};
+
+const ranText = () => page.getByRole("status", { name: "Ran" }).element().textContent;
+
+/**
+ * Focuses the input and waits for the first match's highlight. The pointer goes to the page's corner
+ * first and focus moves without it: a pointer resting on the input sits just above the inline list,
+ * and a layout that settles late can bring a row under it, which takes the highlight on hover.
+ */
+const focusInput = async (): Promise<void> => {
+  await commands.movePointerTo(0, 0);
+  input().element().focus();
+  await expect.poll(highlightedText).toBe("Meter point 0001");
+};
+
+/** Highlights the third row with the arrows, then wheels the list far past it. */
+const highlightThirdRowAndWheelAway = async (): Promise<void> => {
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  await expect.poll(highlightedText).toBe("Meter point 0003");
+  await userEvent.wheel(listbox(), { delta: { y: 4000 } });
+  await expect.poll(() => listbox().scrollTop).toBeGreaterThan(2000);
+};
+
+describe("CommandVirtualList", () => {
+  it("renders a window of rows in the search's listbox, each placed in the full list", async () => {
+    mount();
+    await focusInput();
+    expect(listbox().dataset.slot).toBe("command-list");
+    await expect.element(input()).toHaveAttribute("aria-controls", listbox().id);
+    const rows = page.getByRole("option").elements();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThan(60);
+    expect(rows[0]?.getAttribute("aria-setsize")).toBe("1000");
+    expect(rows[0]?.getAttribute("aria-posinset")).toBe("1");
+  });
+
+  it("wraps ArrowUp from the first row to the last, scrolls it into view and runs it on Enter", async () => {
+    mount();
+    await focusInput();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.poll(highlightedText).toBe("Meter point 1000");
+    await expect.poll(() => isInView(option("Meter point 1000").element())).toBe(true);
+    await expect.element(option("Meter point 1000")).toHaveAttribute("aria-posinset", "1000");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(ranText).toBe("Meter point 1000");
+  });
+
+  it("runs the highlighted row on Enter after the wheel scrolls it out of view", async () => {
+    // The wheel needs the pointer over the list, and a hovered row would take the highlight.
+    mount({ hover: false });
+    await focusInput();
+    await highlightThirdRowAndWheelAway();
+    await expect.poll(() => option("Meter point 0004").elements()).toEqual([]);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(ranText).toBe("Meter point 0003");
+  });
+
+  it("runs a row whose label the query spells in full, on Enter and on a click", async () => {
+    mount({ hover: false });
+    await focusInput();
+    // The query equals the row's value, so the kit's pick changes no text.
+    await userEvent.keyboard("Meter point 0003");
+    await expect.poll(highlightedText).toBe("Meter point 0003");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(ranText).toBe("Meter point 0003");
+    await userEvent.click(option("Meter point 0003"));
+    await expect.poll(ranText).toBe("Meter point 0003,Meter point 0003");
+  });
+
+  it("scrolls back to the first match when typing moves the highlight", async () => {
+    mount({ hover: false });
+    await focusInput();
+    await highlightThirdRowAndWheelAway();
+    // "point 0" matches 999 rows, so the list stays long and the first match is far above.
+    await userEvent.keyboard("point 0");
+    await expect.poll(highlightedText).toBe("Meter point 0001");
+    await expect.poll(() => isInView(option("Meter point 0001").element())).toBe(true);
+  });
+
+  it("virtualizes a page's search", async () => {
+    mount({ hover: false, paged: true });
+    await focusInput();
+    expect(page.getByRole("option").elements().length).toBeLessThan(60);
+    await userEvent.keyboard("{ArrowUp}");
+    await expect.poll(() => isInView(option("Meter point 1000").element())).toBe(true);
+  });
+
+  it("keeps the rendered window bounded as the list scrolls", async () => {
+    mount({ hover: false });
+    await focusInput();
+    await userEvent.wheel(listbox(), { delta: { y: 8000 } });
+    await expect.poll(() => listbox().scrollTop).toBeGreaterThan(4000);
+    await expect.poll(() => option("Meter point 0001").elements()).toEqual([]);
+    expect(page.getByRole("option").elements().length).toBeLessThan(60);
+  });
+});

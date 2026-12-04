@@ -257,17 +257,14 @@ const Text = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr
 
 /**
  * Styles an `<input>` builder as the group's control, for a part that wires its input itself, such
- * as a kit combobox's input. It writes the control's slot and marks, Input's `data-skeleton-part`,
- * and Input's look without a size, so the input reads the Root's.
+ * as a kit combobox's input, as React Fuse's `InputGroupPlainInput` does. It writes the control's
+ * slot and marks, and Input's look without a size, so the input reads the Root's.
  *
  * @param element - The consumer's input builder.
  * @returns The builder, styled.
  */
 const Control = <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-  controlled(
-    attributed(element, { "data-skeleton-part": "input" }),
-    cn(inputClass, inputGroupInputControlClass)
-  );
+  controlled(element, cn(inputClass, inputGroupInputControlClass));
 
 /** Options for `InputGroup.Input`: the kit Input's options and Input's `filter`. */
 export type InputGroupInputOptions<Msg, R> = Parameters<typeof KitInput<Msg, R>>[1] & {
@@ -280,8 +277,8 @@ export type InputGroupInputOptions<Msg, R> = Parameters<typeof KitInput<Msg, R>>
 };
 
 /**
- * The group's single-line input: the kit's `Input` on `Control`. It returns the kit call's own
- * result, the `<input>` builder.
+ * The group's single-line input: the kit's `Input` on `Control`, with Input's `data-skeleton-part`,
+ * as React Fuse's renders Fuse's Input. It returns the kit call's own result, the `<input>` builder.
  *
  * @template Msg - The message an edit sends.
  * @template R - The element's requirements.
@@ -294,7 +291,9 @@ const Input = <Msg, R = never>(
   options: InputGroupInputOptions<Msg, R>
 ): InputElement<Msg, R> => {
   const { filter, ...kit } = options;
-  const base: InputElement<Msg, R> = Control(kit.element ?? h.input);
+  const base: InputElement<Msg, R> = Control(
+    attributed(kit.element ?? h.input, { "data-skeleton-part": "input" })
+  );
   return KitInput<Msg, R>(
     h,
     filter === "numeric" ? { ...kit, ...numericInput(base, kit.onUpdate) } : { ...kit, element: base }

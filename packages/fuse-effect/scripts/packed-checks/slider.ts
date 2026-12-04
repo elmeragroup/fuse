@@ -10,9 +10,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSlider(page: Page, { label }: CheckContext): Promise<void> {
-  const low = page.getByRole("slider", { name: "Pris, minimum", exact: true });
-  const high = page.getByRole("slider", { name: "Pris, maksimum", exact: true });
+async function checkSlider(page: Page, { label, root }: CheckContext): Promise<void> {
+  const low = root.getByRole("slider", { name: "Pris, minimum", exact: true });
+  const high = root.getByRole("slider", { name: "Pris, maksimum", exact: true });
   assert.equal(await low.getAttribute("aria-valuetext"), "0,5", `${label}: the low thumb's value text`);
   assert.equal(await high.getAttribute("aria-valuetext"), "2,5", `${label}: the high thumb's value text`);
 
@@ -32,7 +32,7 @@ async function checkSlider(page: Page, { label }: CheckContext): Promise<void> {
 
   await high.focus();
   await page.keyboard.press("ArrowLeft");
-  await page
+  await root
     .getByRole("status", { name: "Committed price" })
     .filter({ hasText: /^0\.5 2$/u })
     .waitFor();

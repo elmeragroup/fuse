@@ -9,10 +9,10 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkLoader(page: Page, { label }: CheckContext): Promise<void> {
-  const toggle = page.getByRole("button", { name: "Vis laster", exact: true });
+async function checkLoader(page: Page, { label, root }: CheckContext): Promise<void> {
+  const toggle = root.getByRole("button", { name: "Vis laster", exact: true });
   await toggle.click();
-  const loader = page.getByTestId("pakket-laster");
+  const loader = root.getByTestId("pakket-laster");
   assert.equal(await loader.getAttribute("role"), "status", `${label}: loader role`);
   assert.equal(await loader.textContent(), "Laster", `${label}: loader label`);
   assert.equal(

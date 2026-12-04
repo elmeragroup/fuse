@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkToggleGroup(page: Page, { label }: CheckContext): Promise<void> {
-  const group = page.getByRole("group", { name: "Text alignment" });
+async function checkToggleGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+  const group = root.getByRole("group", { name: "Text alignment" });
   const start = group.getByRole("button", { name: "Align start", exact: true });
   const end = group.getByRole("button", { name: "Align end", exact: true });
   assert.equal(await start.getAttribute("aria-pressed"), "true", `${label}: start pressed`);

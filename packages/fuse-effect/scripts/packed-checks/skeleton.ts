@@ -10,27 +10,29 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSkeleton(page: Page, { label }: CheckContext): Promise<void> {
-  await page.getByRole("button", { name: "Vis", exact: true }).click();
-  const bar = page.locator("#packed-skeleton");
+async function checkSkeleton(page: Page, { label, root }: CheckContext): Promise<void> {
+  await root.getByRole("button", { name: "Vis", exact: true }).click();
+  const bar = root.locator("#packed-skeleton");
   assert.equal(
     await bar.evaluate((element) => getComputedStyle(element).animationName),
     "pulse",
     `${label}: skeleton pulse`
   );
-  const root = page.locator('[data-slot="skeleton-reveal"]');
-  assert.equal(await root.getAttribute("aria-busy"), "true", `${label}: reveal busy`);
+  const skeletonReveal = root.locator('[data-slot="skeleton-reveal"]');
+  assert.equal(await skeletonReveal.getAttribute("aria-busy"), "true", `${label}: reveal busy`);
   assert.equal(
-    await root.locator('[data-slot="skeleton-reveal-label"]').textContent(),
+    await skeletonReveal.locator('[data-slot="skeleton-reveal-label"]').textContent(),
     "Laster",
     `${label}: reveal label`
   );
-  await root.locator('[data-slot="skeleton-reveal-bones"] > :nth-child(2)').waitFor({ state: "attached" });
-  await page.getByRole("button", { name: "Last inn", exact: true }).click();
-  await page.getByRole("status", { name: "Revealed" }).filter({ hasText: /^1$/u }).waitFor();
-  assert.equal(await root.getAttribute("aria-busy"), "false", `${label}: reveal done`);
+  await skeletonReveal
+    .locator('[data-slot="skeleton-reveal-bones"] > :nth-child(2)')
+    .waitFor({ state: "attached" });
+  await root.getByRole("button", { name: "Last inn", exact: true }).click();
+  await root.getByRole("status", { name: "Revealed" }).filter({ hasText: /^1$/u }).waitFor();
+  assert.equal(await skeletonReveal.getAttribute("aria-busy"), "false", `${label}: reveal done`);
   assert.equal(
-    await root.locator('[data-slot="skeleton-reveal-skeleton"]').count(),
+    await skeletonReveal.locator('[data-slot="skeleton-reveal-skeleton"]').count(),
     0,
     `${label}: skeleton gone`
   );

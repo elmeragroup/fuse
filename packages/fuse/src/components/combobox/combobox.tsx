@@ -12,6 +12,7 @@ import {
   comboboxChipsVariants,
   comboboxVariants,
 } from "@elmeragroup/fuse-core/components/combobox/combobox-variants";
+import { comboboxStrings } from "@elmeragroup/fuse-core/components/combobox/intl/index";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -48,7 +49,6 @@ import {
   createChipIndexRegistry,
   useChipIndex,
 } from "./hooks/use-chip-index";
-import { comboboxStrings } from "./intl";
 
 const comboboxSlots = comboboxVariants();
 /** The chip slot, which no size changes. */

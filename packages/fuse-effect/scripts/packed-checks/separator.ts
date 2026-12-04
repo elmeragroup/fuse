@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSeparator(page: Page, { label }: CheckContext): Promise<void> {
-  const separator = page.locator('[data-slot="separator"]');
+async function checkSeparator(page: Page, { label, root }: CheckContext): Promise<void> {
+  const separator = root.locator('[data-slot="separator"]');
   assert.equal(await separator.getAttribute("role"), "separator", `${label}: separator role`);
   assert.equal(
     await separator.getAttribute("aria-orientation"),

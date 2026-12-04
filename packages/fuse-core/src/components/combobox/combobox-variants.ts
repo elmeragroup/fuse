@@ -1,24 +1,23 @@
-import {
-  menuGroupLabelClass,
-  menuItemClass,
-  menuItemIndicatorClass,
-  menuItemIndicatorRoomClass,
-  menuSeparatorClass,
-} from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
-import { overlayTimedPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
-import { fieldBoxChromeClass } from "@elmeragroup/fuse-core/styles/field-box";
-import { fieldReads, fieldSize } from "@elmeragroup/fuse-core/styles/field-size";
-import { withinStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
-import { triggerCaretClass } from "@elmeragroup/fuse-core/styles/trigger-caret";
-import { tv } from "@elmeragroup/fuse-core/styles/tv";
-import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
-
+import { fieldBoxChromeClass } from "../../styles/field-box";
+import { fieldReads, fieldSize } from "../../styles/field-size";
 import {
   chipShellClass,
   chipsShellClass,
   listboxListShellClass,
   listboxPopupShellClass,
 } from "../../styles/inner-corner/listbox";
+import { withinStateFaceClass } from "../../styles/state-face";
+import { triggerCaretClass } from "../../styles/trigger-caret";
+import { tv } from "../../styles/tv";
+import { withinFocusRingClass } from "../../styles/utils";
+import {
+  menuGroupLabelClass,
+  menuItemClass,
+  menuItemIndicatorClass,
+  menuItemIndicatorRoomClass,
+  menuSeparatorClass,
+} from "../overlay/menu-row-classes";
+import { overlayTimedPopupClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Combobox caret and the parts of its open popup. It is not

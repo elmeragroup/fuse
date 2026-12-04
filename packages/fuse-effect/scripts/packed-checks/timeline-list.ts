@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTimelineList(page: Page, { label }: CheckContext): Promise<void> {
-  const item = page.getByRole("list", { name: "Packed order" }).getByRole("listitem");
+async function checkTimelineList(page: Page, { label, root }: CheckContext): Promise<void> {
+  const item = root.getByRole("list", { name: "Packed order" }).getByRole("listitem");
   assert.equal(await item.getAttribute("data-status"), "complete", `${label}: item status`);
   assert.equal(await item.locator(".sr-only").textContent(), "Completed ", `${label}: status text`);
   // The recipe centers the mark in a `flex` lane; a sheet without it leaves a block box.

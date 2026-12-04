@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTable(page: Page, { label }: CheckContext): Promise<void> {
-  const stop = page.getByRole("group", { name: "Packed readings" });
+async function checkTable(page: Page, { label, root }: CheckContext): Promise<void> {
+  const stop = root.getByRole("group", { name: "Packed readings" });
   await stop.waitFor();
   assert.equal(await stop.getAttribute("tabindex"), "0", `${label}: viewport stop`);
   assert.equal(await stop.getAttribute("data-slot"), "table-viewport", `${label}: viewport part`);

@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkPagination(page: Page, { label }: CheckContext): Promise<void> {
-  const nav = page.getByRole("navigation", { name: "Sidenavigasjon", exact: true });
+async function checkPagination(page: Page, { label, root }: CheckContext): Promise<void> {
+  const nav = root.getByRole("navigation", { name: "Sidenavigasjon", exact: true });
   assert.equal(await nav.getAttribute("data-slot"), "pagination", `${label}: pagination landmark`);
   assert.equal(
     await nav.getByRole("link", { name: "1", exact: true }).getAttribute("aria-current"),
