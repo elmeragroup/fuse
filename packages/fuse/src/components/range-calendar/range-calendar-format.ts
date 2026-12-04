@@ -4,8 +4,9 @@
 
 import type { LocalizedStringDictionary, LocalizedStringFormatter } from "@internationalized/string";
 
+import type { rangeCalendarStrings } from "@elmeragroup/fuse-core/components/range-calendar/intl/index";
+
 import { formatDayName, formatDayNameWithoutYear } from "../calendar/calendar-format";
-import type { rangeCalendarStrings } from "./intl";
 import type { DayRange } from "./range-selection";
 
 /** RangeCalendar's string formatter for one locale. */

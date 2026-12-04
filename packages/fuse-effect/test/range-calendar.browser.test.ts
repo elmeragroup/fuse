@@ -1,0 +1,245 @@
+import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { LocaleProvider } from "../src/locale-provider";
+import { RangeCalendar } from "../src/range-calendar";
+import { calendarView } from "./calendar-view";
+import { mountEffect } from "./mount";
+
+// Expectations come from React Fuse's range-calendar.browser.test.tsx: the anchor on Enter or a
+// press, the range following focus and the pointer, Escape dropping the anchor, the completed range
+// in order, the names of the range's ends, the multiselectable grids, the read-only calendar, and
+// the flags the recipe styles on each cell. The kit's `aria-selected` follows the value, the decided
+// difference, so the shown range is read from the cells' `data-in-range`, React Fuse's styling hook.
+
+const day = (iso: string): DateTime.Utc => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
+
+const FixtureProps = Schema.Struct({
+  start: Schema.NullOr(Schema.String),
+  end: Schema.NullOr(Schema.String),
+  unavailable: Schema.Array(Schema.String),
+  min: Schema.NullOr(Schema.String),
+  readOnly: Schema.Boolean,
+});
+
+type FixtureOptions = typeof FixtureProps.Type;
+
+const DEFAULTS: FixtureOptions = {
+  start: "2026-10-05",
+  end: "2026-10-09",
+  unavailable: [],
+  min: null,
+  readOnly: false,
+};
+
+const Range = Schema.Struct({ start: Schema.DateTimeUtc, end: Schema.DateTimeUtc });
+
+const Message = UiSchema.TaggedEnum({
+  Picked: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
+  RequestedMonth: { month: Schema.DateTimeUtc },
+});
+
+/** A Fuse RangeCalendar whose range and month live in the model, with the last pick printed. */
+const Fixture = Html.component({
+  name: "RangeCalendarFixture",
+  props: FixtureProps,
+  model: Schema.Struct({ value: Schema.NullOr(Range), month: Schema.DateTimeUtc, picked: Schema.String }),
+  message: Message,
+}).make({
+  init: ({ props }) => ({
+    value:
+      props.start === null || props.end === null ? null : { start: day(props.start), end: day(props.end) },
+    month: day("2026-10-01"),
+    picked: "unchanged",
+  }),
+  update: {
+    Picked: ($, { start, end }) =>
+      $.evolve({
+        value: { start, end },
+        picked: `${DateTime.formatIsoDateUtc(start)}..${DateTime.formatIsoDateUtc(end)}`,
+      }),
+    RequestedMonth: ($, { month }) => $.evolve({ month }),
+  },
+  view: (h, model) => {
+    const p = h.props;
+    const unavailable = new Set(p.unavailable);
+    return LocaleProvider(h, {
+      props: { locale: "en-US" },
+      view: () =>
+        h.div.children(
+          h.button.attr("type", "button").children("Before"),
+          RangeCalendar(h, {
+            props: {
+              value: model.value,
+              month: model.month,
+              today: day("2030-06-15"),
+              min: p.min === null ? undefined : day(p.min),
+              readOnly: p.readOnly,
+            },
+            isDateUnavailable: (date) => unavailable.has(DateTime.formatIsoDateUtc(date)),
+            onEmit: {
+              Picked: ({ start, end }) => Message.Picked({ start, end }),
+              RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
+            },
+            view: (parts) => calendarView(h, parts),
+          }),
+          h.output.attr("aria-label", "Picked").children(model.picked)
+        ),
+    });
+  },
+});
+
+const mount = (options: Partial<FixtureOptions> = {}) =>
+  mountEffect((container, key) =>
+    BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key })
+  );
+
+const dayButton = (name: string) => page.getByRole("button", { name, exact: true });
+const picked = () => page.getByRole("status", { name: "Picked" });
+
+/** Put keyboard focus on one day without a pointer over the grid, which would move the preview. */
+const focusDay = async (name: string) => {
+  await userEvent.hover(dayButton("Before"));
+  dayButton(name).element().focus();
+  await expect.element(dayButton(name)).toHaveFocus();
+};
+
+/** The day numbers whose cell carries a data attribute, the recipe's styling hook, in document order. */
+const daysWith = (attribute: string): string[] =>
+  [...document.querySelectorAll(`[data-slot=calendar-day-grid-cell][${attribute}]`)].map(
+    (cell) => cell.textContent
+  );
+
+describe("RangeCalendar selection", () => {
+  it("anchors on Enter, follows focus, drops the anchor on Escape and completes in order", async () => {
+    const { host } = mount();
+    expect(daysWith("data-in-range")).toEqual(["5", "6", "7", "8", "9"]);
+    await focusDay("Monday, October 12, 2026");
+
+    await userEvent.keyboard("{Enter}");
+    expect(daysWith("data-in-range")).toEqual(["12"]);
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(dayButton("Tuesday, October 13, 2026 selected")).toHaveFocus();
+    expect(daysWith("data-in-range")).toEqual(["12", "13"]);
+    expect(daysWith("data-highlighted")).toEqual(["12", "13"]);
+    expect(host.querySelector("[data-slot=range-calendar]")).toHaveAttribute("data-selecting", "");
+    await expect.element(picked()).toHaveTextContent("unchanged");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => daysWith("data-in-range")).toEqual(["5", "6", "7", "8", "9"]);
+    expect(daysWith("data-highlighted")).toEqual([]);
+
+    await userEvent.keyboard("{Enter}{ArrowRight}{ArrowRight}{Enter}");
+    await expect.element(picked()).toHaveTextContent("2026-10-13..2026-10-15");
+    expect(daysWith("data-in-range")).toEqual(["13", "14", "15"]);
+    expect(daysWith("data-selection-start")).toEqual(["13"]);
+    expect(daysWith("data-selection-end")).toEqual(["15"]);
+  });
+
+  it("anchors on a press, previews to the hovered day, and completes earlier day first", async () => {
+    mount();
+    await userEvent.click(dayButton("Thursday, October 22, 2026"));
+    await expect.element(picked()).toHaveTextContent("unchanged");
+
+    await userEvent.hover(dayButton("Monday, October 19, 2026"));
+    await expect.poll(() => daysWith("data-highlighted")).toEqual(["19", "20", "21", "22"]);
+    expect(daysWith("data-selection-start")).toEqual(["19"]);
+    expect(daysWith("data-selection-end")).toEqual(["22"]);
+    // The value's days leave the band while a range is in progress.
+    expect(daysWith("data-selected")).toEqual(["19", "20", "21", "22"]);
+
+    await userEvent.click(dayButton("Monday, October 19, 2026 selected"));
+    await expect.element(picked()).toHaveTextContent("2026-10-19..2026-10-22");
+    expect(daysWith("data-highlighted")).toEqual([]);
+    expect(daysWith("data-in-range")).toHaveLength(4);
+  });
+
+  it("anchors once while Enter is held, so a repeat neither completes nor drops the range", async () => {
+    const { host } = mount();
+    await focusDay("Monday, October 12, 2026");
+
+    await whileKeyHeld("Enter", async (repeat) => {
+      await expect.poll(() => daysWith("data-in-range")).toEqual(["12"]);
+      for (let press = 0; press < 3; press += 1) await repeat();
+    });
+
+    expect(daysWith("data-in-range")).toEqual(["12"]);
+    expect(host.querySelector("[data-slot=range-calendar]")).toHaveAttribute("data-selecting", "");
+    await expect.element(picked()).toHaveTextContent("unchanged");
+  });
+
+  it("anchors nothing while read-only", async () => {
+    mount({ readOnly: true });
+    await userEvent.click(dayButton("Thursday, October 22, 2026"));
+    await userEvent.hover(dayButton("Monday, October 26, 2026"));
+
+    expect(daysWith("data-in-range")).toEqual(["5", "6", "7", "8", "9"]);
+    await expect.element(picked()).toHaveTextContent("unchanged");
+  });
+});
+
+describe("RangeCalendar names", () => {
+  it("names the range ends with the whole range, and a one-day range with its date", async () => {
+    mount();
+    for (const name of [
+      "Selected Range: Monday, October 5 to Friday, October 9, 2026, Monday, October 5, 2026 selected",
+      "Tuesday, October 6, 2026 selected",
+      "Selected Range: Monday, October 5 to Friday, October 9, 2026, Friday, October 9, 2026 selected",
+    ])
+      await expect.element(dayButton(name)).toBeVisible();
+
+    await userEvent.click(dayButton("Tuesday, October 20, 2026"));
+    await userEvent.click(dayButton("Tuesday, October 20, 2026 selected"));
+    await expect
+      .element(dayButton("Selected Date: Tuesday, October 20, 2026, Tuesday, October 20, 2026 selected"))
+      .toBeVisible();
+  });
+
+  it("describes the tab-stop day with the prompt for the next press", async () => {
+    mount();
+    await focusDay("Monday, October 12, 2026");
+    await expect
+      .element(dayButton("Monday, October 12, 2026"))
+      .toHaveAccessibleDescription("Click to start selecting date range");
+
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(dayButton("Monday, October 12, 2026 selected"))
+      .toHaveAccessibleDescription("Click to finish selecting date range");
+  });
+
+  it("marks every grid multiselectable and passes axe", async () => {
+    const { host } = mount();
+    await expect
+      .element(page.getByRole("grid", { name: "October 2026" }))
+      .toHaveAttribute("aria-multiselectable", "true");
+    await assertNoAxeViolations(host);
+  });
+});
+
+describe("RangeCalendar validity", () => {
+  it("marks a value with an end out of bounds invalid, on its days and its root", async () => {
+    const { host } = mount({ min: "2026-10-07" });
+
+    expect(host.querySelector("[data-slot=range-calendar]")).toHaveAttribute("data-invalid", "");
+    expect(daysWith("data-invalid")).toEqual(["7", "8", "9"]);
+    await expect
+      .element(dayButton("Wednesday, October 7, 2026 selected, First available date"))
+      .toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("breaks the band at an unavailable day inside a valid range", () => {
+    mount({ unavailable: ["2026-10-07"] });
+
+    expect(daysWith("data-in-range")).toEqual(["5", "6", "8", "9"]);
+  });
+});

@@ -11,7 +11,7 @@ export const DEFAULT_LOCALE: SupportedLocale = "en-US";
 /**
  * Reads the nearest `LocaleProvider` above it, for a localized leaf such as a dialog's close
  * button. Give each instance a `key`: two leaves in one view are then two distinct children. The
- * closure gets `locale`, the provider's, or `undefined` with none above.
+ * closure gets `locale`, `timeZone` and `today`, the provider's, or `undefined` with none above.
  */
 export const LocaleReader = Html.component({
   name: "FuseLocaleReader",
@@ -21,5 +21,9 @@ export const LocaleReader = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  parts: (p) => ({ locale: p.reads.provider?.locale }),
+  parts: (p) => ({
+    locale: p.reads.provider?.locale,
+    timeZone: p.reads.provider?.timeZone,
+    today: p.reads.provider?.today,
+  }),
 });
