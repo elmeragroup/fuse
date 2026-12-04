@@ -27,7 +27,10 @@
  *   opens the focused trigger's panel in a horizontal menu, Right in a vertical one. Focus stays on
  *   the trigger. The mouse resting on a trigger 50ms opens its panel, and a panel opened by hover
  *   closes 50ms after the pointer leaves the triggers and the popup, as Base UI's defaults do. While a
- *   panel is open, hovering another trigger switches to it.
+ *   panel is open, hovering another trigger switches to it. A trigger drawn under a pointer that has
+ *   not moved stays closed until the pointer moves, as in React Fuse. The kit opens on
+ *   `pointerenter`, which the browser also fires on a trigger drawn under a still pointer, so the root
+ *   holds those back with `StillPointerGuard`.
  * - Keyboard: the arrow keys move focus along the list's triggers and links, Left and Right swapped
  *   in a right-to-left list, by the nearest kit `DirectionProvider` or else the list's CSS
  *   `direction`, as the kit's lists read it. Tab from the open trigger
@@ -139,6 +142,7 @@ import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclu
 import { PanelFocus } from "./internal/panel-focus";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
+import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -295,79 +299,84 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
           PanelFocus(h, {
             view: (focus) =>
               Positioner(h, {
-                view: (adapter) => {
-                  const positioner: KitNavigationMenuParts["positioner"] = (element) =>
-                    menu.positioner(styled(adapter.root(element, POSITIONER), positionerClass));
-                  const popup: KitNavigationMenuParts["popup"] = (element) =>
-                    menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
-                  const viewport: KitNavigationMenuParts["viewport"] = (element) =>
-                    menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
-                  const portal = excluded ? excludedPortal : menu.portal;
-                  return view({
-                    ...menu,
-                    portal,
-                    positioner,
-                    popup,
-                    viewport,
-                    root: (element) =>
-                      menu.root(
-                        styled(element, slots.root(), {
-                          "data-slot": "navigation-menu",
-                          "data-orientation": orientation,
-                        })
-                      ),
-                    list: (element) =>
-                      menu.list(
-                        styled(element, slots.list(), {
-                          "data-slot": "navigation-menu-list",
-                          "data-orientation": orientation,
-                        })
-                      ),
-                    item: (element) =>
-                      menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
-                    trigger: ({ element, value, disabled }) =>
-                      menu.trigger({
-                        element: styled(focus.root(element), slots.trigger({ orientation }), {
-                          "data-slot": "navigation-menu-trigger",
-                        }).forward((node) =>
-                          // The caret follows the consumer's children, as React Fuse's does.
-                          node.children(
-                            CaretDown(h, {
-                              element: h.svg.class(slots.triggerIcon()).attrs({
-                                "aria-hidden": "true",
-                                "data-side": caretSide,
-                              }),
+                view: (adapter) =>
+                  StillPointerGuard(h, {
+                    view: (still) => {
+                      const positioner: KitNavigationMenuParts["positioner"] = (element) =>
+                        menu.positioner(styled(adapter.root(element, POSITIONER), positionerClass));
+                      const popup: KitNavigationMenuParts["popup"] = (element) =>
+                        menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
+                      const viewport: KitNavigationMenuParts["viewport"] = (element) =>
+                        menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
+                      const portal = excluded ? excludedPortal : menu.portal;
+                      return view({
+                        ...menu,
+                        portal,
+                        positioner,
+                        popup,
+                        viewport,
+                        root: (element) =>
+                          menu.root(
+                            styled(still.root(element), slots.root(), {
+                              "data-slot": "navigation-menu",
+                              "data-orientation": orientation,
                             })
-                          )
-                        ),
-                        value,
-                        disabled,
-                      }),
-                    link: ({ element, active, closeOnClick, box = "row" }) =>
-                      menu.link({
-                        element: styled(element, slots.link({ box }), {
-                          "data-slot": "navigation-menu-link",
-                        }),
-                        active,
-                        closeOnClick,
-                      }),
-                    content: (element) =>
-                      styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
-                    indicator: ({ element, value }) =>
-                      styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
-                        .attrs({
-                          "aria-hidden": "true",
-                          "data-popup-open": menu.open && menu.value === value ? "" : undefined,
-                        })
-                        .children(h.span.class(slots.indicatorArrow())),
-                    panelPopup: (popupOptions, ...body) =>
-                      portal(h.div)?.children(
-                        positioner(h.div).children(
-                          popup(h.div.class(popupOptions.class)).children(viewport(h.div).children(...body))
-                        )
-                      ),
-                  });
-                },
+                          ),
+                        list: (element) =>
+                          menu.list(
+                            styled(element, slots.list(), {
+                              "data-slot": "navigation-menu-list",
+                              "data-orientation": orientation,
+                            })
+                          ),
+                        item: (element) =>
+                          menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
+                        trigger: ({ element, value, disabled }) =>
+                          menu.trigger({
+                            element: styled(focus.root(element), slots.trigger({ orientation }), {
+                              "data-slot": "navigation-menu-trigger",
+                            }).forward((node) =>
+                              // The caret follows the consumer's children, as React Fuse's does.
+                              node.children(
+                                CaretDown(h, {
+                                  element: h.svg.class(slots.triggerIcon()).attrs({
+                                    "aria-hidden": "true",
+                                    "data-side": caretSide,
+                                  }),
+                                })
+                              )
+                            ),
+                            value,
+                            disabled,
+                          }),
+                        link: ({ element, active, closeOnClick, box = "row" }) =>
+                          menu.link({
+                            element: styled(element, slots.link({ box }), {
+                              "data-slot": "navigation-menu-link",
+                            }),
+                            active,
+                            closeOnClick,
+                          }),
+                        content: (element) =>
+                          styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
+                        indicator: ({ element, value }) =>
+                          styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
+                            .attrs({
+                              "aria-hidden": "true",
+                              "data-popup-open": menu.open && menu.value === value ? "" : undefined,
+                            })
+                            .children(h.span.class(slots.indicatorArrow())),
+                        panelPopup: (popupOptions, ...body) =>
+                          portal(h.div)?.children(
+                            positioner(h.div).children(
+                              popup(h.div.class(popupOptions.class)).children(
+                                viewport(h.div).children(...body)
+                              )
+                            )
+                          ),
+                      });
+                    },
+                  }),
               }),
           }),
       }),
@@ -437,7 +446,8 @@ type InlineNavigationOptions<Msg, RV, RF> = Parameters<typeof InlineNavigation<M
  * `RequestedOpen` asks for, and the parts take its builders.
  *
  * - Showing a panel: a press, Enter or Space on a trigger, or the mouse resting on it 50ms, asks to
- *   show its panel, as React Fuse's inline Root does. Nothing asks to hide one: a press on the trigger
+ *   show its panel, as React Fuse's inline Root does. A trigger drawn under a pointer that has not
+ *   moved asks for nothing until the pointer moves, as there. Nothing asks to hide one: a press on the trigger
  *   whose panel shows keeps it, and so does the pointer leaving. Give `value` the first item to show
  *   its panel together with the outer panel, as React Fuse's `defaultValue` does.
  * - Keyboard: the arrow keys along the list's axis move focus between its triggers and links without
@@ -491,39 +501,46 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
   return InlineNavigation<Msg, RV, RF>(h, {
     ...headless,
     view: (inline) =>
-      view({
-        value: inline.value,
-        root: (element) =>
-          inline.root(
-            styled(element, slots.root(), { "data-slot": "navigation-menu", "data-orientation": orientation })
-          ),
-        list: (element) =>
-          inline.list(
-            styled(element, slots.list(), {
-              "data-slot": "navigation-menu-list",
-              "data-orientation": orientation,
-            })
-          ),
-        item: (element) =>
-          inline.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
-        trigger: ({ element, value, disabled }) =>
-          inline.trigger({
-            element: styled(element, slots.trigger({ orientation }), {
-              "data-slot": "navigation-menu-trigger",
-            }),
-            value,
-            disabled,
+      StillPointerGuard(h, {
+        view: (still) =>
+          view({
+            value: inline.value,
+            root: (element) =>
+              inline.root(
+                styled(still.root(element), slots.root(), {
+                  "data-slot": "navigation-menu",
+                  "data-orientation": orientation,
+                })
+              ),
+            list: (element) =>
+              inline.list(
+                styled(element, slots.list(), {
+                  "data-slot": "navigation-menu-list",
+                  "data-orientation": orientation,
+                })
+              ),
+            item: (element) =>
+              inline.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
+            trigger: ({ element, value, disabled }) =>
+              inline.trigger({
+                element: styled(element, slots.trigger({ orientation }), {
+                  "data-slot": "navigation-menu-trigger",
+                }),
+                value,
+                disabled,
+              }),
+            link: ({ element, active, box = "row" }) =>
+              inline.link({
+                element: styled(element, slots.link({ box }), { "data-slot": "navigation-menu-link" }),
+                active,
+              }),
+            viewport: (element) =>
+              inline.viewport(
+                styled(element, slots.inlineViewport(), { "data-slot": "navigation-menu-viewport" })
+              ),
+            content: (element) =>
+              styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
           }),
-        link: ({ element, active, box = "row" }) =>
-          inline.link({
-            element: styled(element, slots.link({ box }), { "data-slot": "navigation-menu-link" }),
-            active,
-          }),
-        viewport: (element) =>
-          inline.viewport(
-            styled(element, slots.inlineViewport(), { "data-slot": "navigation-menu-viewport" })
-          ),
-        content: (element) => styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
       }),
   });
 };
