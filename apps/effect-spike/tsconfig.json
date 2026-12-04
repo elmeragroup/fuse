@@ -1,0 +1,15 @@
+{
+  "extends": "@elmeragroup/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "target": "es2022",
+    "jsx": "react-jsx",
+    // Effect's Schema guide asks for it (`SCHEMA.md`), as the Effect UI README did before effect/ui moved into `effect`.
+    "exactOptionalPropertyTypes": true,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "@elmeragroup/typescript-config/css-custom-properties", "vite/client"]
+  },
+  "include": ["src", "vite.config.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

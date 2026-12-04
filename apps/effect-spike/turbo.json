@@ -1,0 +1,11 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The suites import Fuse's standalone sheet from its dist and Fuse's own test helpers, which sit
+    // outside this package, so an edit to them must miss this package's cache.
+    "test:browser": {
+      "dependsOn": ["@elmeragroup/fuse#build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/test/**", "$TURBO_ROOT$/packages/fuse/src/**"]
+    }
+  }
+}

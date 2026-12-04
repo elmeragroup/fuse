@@ -1,0 +1,12 @@
+/* The Tailwind-source path from Fuse's quick start: Tailwind with its preflight, Fuse's source CSS
+   and themes, and an @source on the package root so Tailwind compiles the recipes' classes. */
+@import "tailwindcss";
+@import "@elmeragroup/fuse/css";
+@import "@elmeragroup/fuse/themes.css";
+@source "../node_modules/@elmeragroup/fuse/src";
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

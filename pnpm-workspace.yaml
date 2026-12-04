@@ -162,6 +162,9 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Canary line of the in-house tooling package; each bump names the exact version.
   - "@elmeragroup/internal@0.2.0-canary.25"
+  # The first release with effect/ui, which apps/effect-spike pins. Published 2026-12-02; the entry
+  # does nothing once it passes the three days, and goes when the catalog moves to 4.2.
+  - "effect@4.2.0"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in

@@ -364,14 +364,19 @@ describe("exports map", () => {
       "badgeVariants",
       "buttonVariants",
       "confirmButtonVariants",
+      "dialogContentVariants",
+      "dialogVariants",
+      "fieldVariants",
       "THEMED_HEADING_LEVELS",
       "headingVariants",
+      "inputVariants",
       "itemMediaVariants",
       "itemVariants",
       "linkVariants",
       "loaderVariants",
       "METER_CONSTANTS",
       "meterToneCell",
+      "overlayCornerCloseClass",
       "radioIconButtonVariants",
       "sidebarMenuButtonVariants",
       "sidebarMenuSubButtonVariants",
@@ -380,6 +385,8 @@ describe("exports map", () => {
       "toggleVariants",
       "BESPOKE_ICON_NAMES",
       "PHOSPHOR_ICON_NAMES",
+      "cn",
+      "selfFocusRingClass",
     ]);
   });
 
