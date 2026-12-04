@@ -966,7 +966,9 @@ describe("Tour.Spotlight", () => {
     await dialogNamed("Welcome");
     await userEvent.click(roleNamed("button", "Next"));
     const dialog = await dialogNamed("Usage");
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined))
+    );
     const cutout = cutoutOf();
     const width = (): string => cutout.style.getPropertyValue("--tour-highlight-w");
     const lit = width();
@@ -1019,7 +1021,9 @@ describe("Tour.Spotlight", () => {
     await userEvent.click(roleNamed("button", "Next"));
     const dialog = await dialogNamed("Usage");
     // The step settles first, so no scroll or entrance animation is still moving anything.
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined))
+    );
     const cutout = cutoutOf();
     const ring = document.querySelector<HTMLElement>('[data-slot="tour-ring"]');
     if (ring === null) {
@@ -1373,7 +1377,9 @@ describe("Tour.Beacon", () => {
     );
     await userEvent.click(roleNamed("button", "Show tip"));
     const dialog = await dialogNamed("Export your data");
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined))
+    );
     const cutout = cutoutOf();
     const width = (): string => cutout.style.getPropertyValue("--tour-highlight-w");
     const lit = width();
@@ -1436,7 +1442,9 @@ describe("Tour glide", () => {
     await dialogNamed("Welcome");
     await userEvent.click(roleNamed("button", "Next"));
     const dialog = await dialogNamed("Usage");
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined))
+    );
 
     const pins: string[] = [];
     const observer = new MutationObserver(() => {

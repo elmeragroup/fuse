@@ -24,7 +24,7 @@ export async function checkToast(page: Page, { label }: CheckContext): Promise<v
     () => document.querySelector('[data-slot="toast-root"][data-starting-style]') === null
   );
   await page.evaluate(() =>
-    Promise.all(
+    Promise.allSettled(
       [...document.querySelectorAll('[data-slot="toast-root"]')].flatMap((root) =>
         root.getAnimations().map((animation) => animation.finished)
       )

@@ -21,7 +21,7 @@ export async function checkAnchoredPopups(page: Page, { label }: CheckContext): 
   // The popup slides in from the trigger's side, so it is measured once its transitions finish.
   await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
   await filtersPopup.evaluate((popup) =>
-    Promise.all(popup.getAnimations().map((animation) => animation.finished))
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
   assert.equal(
     await filtersPopup.evaluate(
@@ -95,7 +95,7 @@ export async function checkAnchoredPopups(page: Page, { label }: CheckContext): 
   const copyTip = page.getByRole("tooltip", { name: "Copies the order's link" });
   await copyTip.waitFor();
   await copyTip.evaluate((popup) =>
-    Promise.all(popup.getAnimations().map((animation) => animation.finished))
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
   // Unit under test: the tooltip's enter motion. Oracle: the recipe's transition list, opacity, scale
   // and translate, each running from its starting style as the popup shows.
@@ -149,7 +149,7 @@ export async function checkAnchoredPopups(page: Page, { label }: CheckContext): 
   await rentPopup.waitFor();
   await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
   await rentPopup.evaluate((popup) =>
-    Promise.all(popup.getAnimations().map((animation) => animation.finished))
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
   assert.equal(
     await rentPopup.evaluate(

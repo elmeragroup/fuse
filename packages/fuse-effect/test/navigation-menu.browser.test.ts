@@ -168,7 +168,7 @@ async function openedPopup(trigger: HTMLElement): Promise<HTMLElement> {
   await vi.waitFor(() => {
     expect(popup.parentElement?.parentElement?.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
   return popup;
 }
 

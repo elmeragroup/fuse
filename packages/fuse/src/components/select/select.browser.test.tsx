@@ -143,7 +143,7 @@ async function waitForContentSettled(): Promise<void> {
   await vi.waitFor(() => {
     expect(selectContent().hasAttribute("data-starting-style")).toBe(false);
   });
-  await Promise.all(
+  await Promise.allSettled(
     selectContent()
       .getAnimations()
       .map((animation) => animation.finished)

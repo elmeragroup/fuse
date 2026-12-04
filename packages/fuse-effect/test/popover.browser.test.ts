@@ -134,7 +134,7 @@ async function popup(): Promise<HTMLElement> {
   await vi.waitFor(() => {
     expect(element.hasAttribute("data-starting-style")).toBe(false);
   });
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
   return element;
 }
 

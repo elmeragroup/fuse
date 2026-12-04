@@ -166,7 +166,7 @@ async function shown(name: string): Promise<HTMLElement> {
     expect(tooltip.element().checkVisibility()).toBe(true);
   });
   const element = elementOf(tooltip);
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
   return element;
 }
 

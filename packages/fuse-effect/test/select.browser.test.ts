@@ -245,7 +245,7 @@ async function opened(): Promise<HTMLElement> {
     expect(isOpen()).toBe(true);
     expect(content().hasAttribute("data-starting-style")).toBe(false);
   });
-  await Promise.all(
+  await Promise.allSettled(
     content()
       .getAnimations()
       .map((animation) => animation.finished)

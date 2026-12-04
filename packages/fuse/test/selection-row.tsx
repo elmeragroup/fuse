@@ -26,7 +26,7 @@ export function shellFrom(name: string): HTMLElement {
 
 /** Let the shell's color transition settle, so computed colors are the end state. */
 export async function settled(element: HTMLElement): Promise<void> {
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
 }
 
 export function RowTitle({ children }: { children: string }) {
