@@ -501,6 +501,10 @@ describe("Carousel autoplay", () => {
     // in the top layer, so it stays inside the carousel's element.
     expect(note.closest(":popover-open")).not.toBeNull();
     expect(named("region", "Offers").contains(note)).toBe(true);
+    // The kit moves the popup's initial focus on the frame after it shows, unless focus is already
+    // inside it. Wait for that move, so a test's own focus call cannot be undone by it.
+    const popup = note.closest(":popover-open");
+    await pollFrames(() => popup?.contains(document.activeElement) ?? false, true);
     return note;
   }
 
