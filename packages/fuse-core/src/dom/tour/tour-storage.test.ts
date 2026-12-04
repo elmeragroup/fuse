@@ -5,7 +5,8 @@
 // `localTourStorage` needs a browser and is covered in the tour's browser file.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TourRecord, TourRecords } from "./tour-records";
+import type { TourRecord, TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+
 import { layeredTourStorage, memoryTourStorage, remoteTourStorage } from "./tour-storage";
 import type { TourStorage } from "./tour-storage";
 

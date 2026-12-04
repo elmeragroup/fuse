@@ -4,7 +4,8 @@ import type { ReactElement, ReactNode } from "react";
 
 import { useRender } from "@base-ui/react/use-render";
 
-import type { TourDefinition } from "./tour-definition";
+import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+
 import { useTourStep } from "./tour-provider";
 
 /**

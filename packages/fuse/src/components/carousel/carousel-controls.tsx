@@ -7,6 +7,8 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import type { BaseUIEvent } from "@base-ui/react/types";
 import { useRender } from "@base-ui/react/use-render";
 
+import { carouselVariants } from "@elmeragroup/fuse-core/components/carousel/carousel-variants";
+import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -20,8 +22,6 @@ import { definedProps } from "../../internal/defined-props";
 import { Button } from "../button/button";
 import type { IconButtonProps, IconButtonSize } from "../button/button";
 import { useCarouselContext, useCarouselSnapshot } from "./carousel-context";
-import { carouselVariants } from "./carousel-variants";
-import { carouselStrings } from "./intl";
 
 /** Props for `Carousel.Controls`. It takes a `div`'s props plus Base UI's `render`. */
 export type CarouselControlsProps = Omit<useRender.ComponentProps<"div">, "children"> & {

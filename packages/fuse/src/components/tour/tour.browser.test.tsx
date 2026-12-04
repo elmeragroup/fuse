@@ -11,6 +11,17 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { defineTour } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourError } from "@elmeragroup/fuse-core/components/tour/tour-error";
+import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import {
+  localTourStorage,
+  memoryTourStorage,
+  remoteTourStorage,
+} from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+import type { TourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, pollFrames, recordFrames } from "../../../test/animation-frames";
@@ -27,14 +38,8 @@ import {
 import { Button } from "../button/button";
 import { Tooltip } from "../tooltip";
 import type { TourEvent } from "./tour-controller";
-import { defineTour } from "./tour-definition";
-import type { TourDefinition } from "./tour-definition";
-import type { TourError } from "./tour-error";
 import { Tour } from "./tour-namespace";
 import { useAutoStartTour, useTour, useTourStep, useTourStepDone } from "./tour-provider";
-import type { TourRecords } from "./tour-records";
-import { localTourStorage, memoryTourStorage, remoteTourStorage } from "./tour-storage";
-import type { TourStorage } from "./tour-storage";
 
 const welcome = defineTour({
   id: "welcome",

@@ -18,30 +18,34 @@
 // this file. It stays out of the root barrel while it carries the preview label.
 export { Tour } from "./components/tour/tour-namespace";
 export { useTour, useTourStep, useTourStepDone, useAutoStartTour } from "./components/tour/tour-provider";
-export { defineTour, tourStepKey } from "./components/tour/tour-definition";
+export { defineTour, tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
 export {
   TOUR_COOKIE_NAME,
   mergeTourRecords,
   parseTourCookie,
   parseTourRecords,
   serializeTourCookie,
-} from "./components/tour/tour-records";
+} from "@elmeragroup/fuse-core/components/tour/tour-records";
 export {
   TOUR_STORAGE_KEY,
   layeredTourStorage,
   localTourStorage,
   memoryTourStorage,
   remoteTourStorage,
-} from "./components/tour/tour-storage";
-export { TOUR_STEP_ATTRIBUTE } from "./components/tour/tour-target-dom";
-export { TourError } from "./components/tour/tour-error";
+} from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+export { TOUR_STEP_ATTRIBUTE } from "@elmeragroup/fuse-core/dom/tour/tour-target-dom";
+export { TourError } from "@elmeragroup/fuse-core/components/tour/tour-error";
 export type {
   TourDefinition,
   TourDefinitionInput,
   TourDefinitionStep,
   TourStepPlacement,
-} from "./components/tour/tour-definition";
-export type { TourRecord, TourRecords, TourStatus } from "./components/tour/tour-records";
+} from "@elmeragroup/fuse-core/components/tour/tour-definition";
+export type {
+  TourRecord,
+  TourRecords,
+  TourStatus,
+} from "@elmeragroup/fuse-core/components/tour/tour-records";
 export type {
   TourEndReason,
   TourOrigin,
@@ -49,20 +53,20 @@ export type {
   TourRecordChange,
   TourStartRefusal,
   TourState,
-} from "./components/tour/tour-session";
+} from "@elmeragroup/fuse-core/components/tour/tour-session";
 export type {
   LayeredTourStorageOptions,
   LocalTourStorageOptions,
   RemoteTourStorageOptions,
   TourStorage,
-} from "./components/tour/tour-storage";
+} from "@elmeragroup/fuse-core/dom/tour/tour-storage";
 export type {
   TourEvent,
   TourStartResult,
   TourStepWords,
   TourStorageOperation,
 } from "./components/tour/tour-controller";
-export type { TourErrorSource } from "./components/tour/tour-error";
+export type { TourErrorSource } from "@elmeragroup/fuse-core/components/tour/tour-error";
 export type {
   AutoStartTourOptions,
   TourHandle,

@@ -10,7 +10,11 @@ import {
   overlaySpotlightBackdropClass,
   overlaySpotlightTintClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
-import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourShownStep } from "@elmeragroup/fuse-core/components/tour/tour-session";
+import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
+import { ownsArrowKeys } from "@elmeragroup/fuse-core/dom/tour/tour-keys";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
@@ -22,12 +26,8 @@ import { createCalendarStore, useCalendarStateField } from "../calendar/calendar
 import type { CalendarStore } from "../calendar/calendar-store";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { TourController } from "./tour-controller";
-import { tourStepKey } from "./tour-definition";
-import type { TourDefinition } from "./tour-definition";
 import { TourHighlight } from "./tour-highlight";
 import { useTourController } from "./tour-provider";
-import type { TourShownStep } from "./tour-session";
-import { tourVariants } from "./tour-variants";
 import { useTourGlide } from "./use-tour-glide";
 
 const slots = tourVariants();
@@ -135,20 +135,6 @@ function stepAnchor(element: Element | null): VirtualAnchor {
     },
     contextElement: element,
   };
-}
-
-/**
- * Whether `target` keeps the Arrow keys for itself: any `input`, a `textarea`, a `select`, a
- * `role="textbox"` element or editable content, where the keys move a caret or a value. It is wider
- * than core's `dom/text-entry.ts` `isTextEntry`, which leaves out `select` and the input types that
- * take no typed text, `range` and `radio` among them. It checks the node against its own realm's
- * `HTMLElement`, through `isHTMLElement`.
- */
-function ownsArrowKeys(target: EventTarget | null): boolean {
-  return (
-    isHTMLElement(target) &&
-    (target.isContentEditable || target.matches("input, textarea, select, [role=textbox]"))
-  );
 }
 
 /**

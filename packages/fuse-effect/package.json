@@ -73,6 +73,10 @@
       "types": "./src/card.ts",
       "import": "./src/card.ts"
     },
+    "./carousel": {
+      "types": "./src/carousel.ts",
+      "import": "./src/carousel.ts"
+    },
     "./checkbox": {
       "types": "./src/checkbox.ts",
       "import": "./src/checkbox.ts"
@@ -349,6 +353,10 @@
       "types": "./src/tooltip.ts",
       "import": "./src/tooltip.ts"
     },
+    "./tour": {
+      "types": "./src/tour.ts",
+      "import": "./src/tour.ts"
+    },
     "./css": "./src/styles/fuse.css",
     "./styles.css": "./dist/styles.css",
     "./themes.css": "./dist/themes.css",
@@ -359,7 +367,7 @@
     "generate:exports": "node --import ../fuse/scripts/ts-resolve.mjs scripts/generate-exports.ts",
     "pack": "node --import ../fuse/scripts/ts-resolve.mjs scripts/pack.ts",
     "test": "vitest run --project unit",
-    "test:browser": "vitest run --project browser",
+    "test:browser": "vitest run --project browser --project browser-engines",
     "test:packed-consumer": "node --import ../fuse/scripts/ts-resolve.mjs scripts/packed-consumer.ts",
     "type-check": "tsrs --noEmit && tsrs --noEmit -p scripts && tsrs --noEmit -p test"
   },
