@@ -25,7 +25,9 @@ export async function checkNavigation(page: Page, { label }: CheckContext): Prom
   const fixed = page.getByRole("link", { name: "Fixed price", exact: true });
   await fixed.waitFor();
   await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await page.evaluate(() =>
+    Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+  );
   // Unit under test: the popup's place. Oracle: the trigger's box, read from the page, with React
   // Fuse's 8px offset applied by hand below it, or above where the popup flips, and its start edge.
   const plansPlaced = await plans.evaluate((button) => {

@@ -213,7 +213,7 @@ async function post(options: Partial<NoticesOptions>): Promise<ReturnType<typeof
   const finite = document
     .getAnimations()
     .filter((animation) => animation.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY);
-  await Promise.all(finite.map((animation) => animation.finished));
+  await Promise.allSettled(finite.map((animation) => animation.finished));
   return mounted;
 }
 

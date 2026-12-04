@@ -211,7 +211,7 @@ async function settledMenu(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
 }
 
 /** Waits for the open select's enter transition to finish, so neither side shows its first frame. */
@@ -220,7 +220,7 @@ async function settledSelect(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
 }
 
 /**
@@ -234,7 +234,7 @@ async function settledNavigationMenu(shown = "Electricity"): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
 }
 
 /** Posts the toast fixture's stack and waits for both toasts to finish sliding in. */
@@ -247,7 +247,7 @@ async function postToasts(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
 }
 
 /** Records a case's differences and holds the gated ones to the reviewed list's entries for that case. */

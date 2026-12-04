@@ -77,7 +77,7 @@ async function openSettled(): Promise<{ tooltip: HTMLElement; startX: number }> 
     () => hoverOpen("Hint", "Add to library")
   );
   const tooltip = roleNamed("tooltip", "Add to library");
-  await Promise.all(tooltip.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(tooltip.getAnimations().map((animation) => animation.finished));
   return { tooltip, startX };
 }
 

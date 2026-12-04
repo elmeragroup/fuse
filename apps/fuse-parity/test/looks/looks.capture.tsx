@@ -124,7 +124,7 @@ async function settled(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style], [data-ending-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
 }
 
 /**

@@ -24,7 +24,7 @@ export async function checkMenusAndSelect(page: Page, { label }: CheckContext): 
   await orderMenu.waitFor();
   await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
   await orderMenu.evaluate((popup) =>
-    Promise.all(popup.getAnimations().map((animation) => animation.finished))
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
   assert.equal(
     await orderMenu.evaluate((popup) => popup.parentElement?.matches(":popover-open") === true),
@@ -85,7 +85,7 @@ export async function checkMenusAndSelect(page: Page, { label }: CheckContext): 
   await deliveryList.waitFor();
   await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
   await deliveryList.evaluate((list) =>
-    Promise.all((list.parentElement?.getAnimations() ?? []).map((animation) => animation.finished))
+    Promise.allSettled((list.parentElement?.getAnimations() ?? []).map((animation) => animation.finished))
   );
   assert.equal(
     await deliveryList.evaluate(

@@ -50,7 +50,9 @@ async function settle(): Promise<void> {
   await nextFrames(2);
   // The popup portals to the theme scope container, outside the render host.
   const open = document.querySelector('[data-slot="chart-tooltip"]');
-  await Promise.all(open?.getAnimations({ subtree: true }).map((animation) => animation.finished) ?? []);
+  await Promise.allSettled(
+    open?.getAnimations({ subtree: true }).map((animation) => animation.finished) ?? []
+  );
 }
 
 /** The open popup, which the test keeps to follow through its close and its reopening. */

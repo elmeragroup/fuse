@@ -1086,6 +1086,7 @@ export default defineConfig({
       files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
       rules: {
         "fuse/no-date-only-fake-timers": "error",
+        "fuse/no-all-animations-finished": "error",
       },
     },
     {

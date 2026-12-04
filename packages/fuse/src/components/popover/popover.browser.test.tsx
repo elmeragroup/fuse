@@ -83,7 +83,7 @@ function CenteredArrowPopover({
 async function openSettled(): Promise<HTMLElement> {
   const dialog = await openPopover();
   await expect.poll(() => dialog.hasAttribute("data-starting-style")).toBe(false);
-  await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
   return dialog;
 }
 
@@ -272,7 +272,7 @@ describe("Popover", () => {
     }
     renderThemed(<Anchored />);
     const dialog = await mountedPopover("Anchored");
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
     const anchor = roleNamed("group", "Anchor");
 
     // Unit under test: the popup's placement. Oracle: the anchor's own box, read from the page,
@@ -366,7 +366,7 @@ describe("Popover", () => {
       </div>
     );
     const dialog = await openPopover();
-    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished));
     const trigger = page.getByRole("button", { name: "Details", exact: true }).element();
     // Unit under test: the popup's horizontal placement. Oracle: the trigger pinned at the
     // viewport's left edge, plus the requested 40px. Start alignment alone would line the popup up

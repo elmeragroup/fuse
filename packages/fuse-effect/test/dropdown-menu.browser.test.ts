@@ -233,7 +233,7 @@ async function openedMenu(): Promise<HTMLElement> {
   await vi.waitFor(() => {
     expect(element.hasAttribute("data-starting-style")).toBe(false);
   });
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
   return element;
 }
 
@@ -341,7 +341,7 @@ describe("DropdownMenu", () => {
     // Unit under test: the submenu's placement. Oracle: its trigger row's box, read from the page,
     // with React Fuse's SubContent offsets applied by hand: against the row's end, and 3px up so its
     // first item lines up with the row.
-    await Promise.all(submenu.getAnimations().map((animation) => animation.finished));
+    await Promise.allSettled(submenu.getAnimations().map((animation) => animation.finished));
     await vi.waitFor(() => {
       const row = more.getBoundingClientRect();
       const box = submenu.getBoundingClientRect();
@@ -418,7 +418,7 @@ describe("DropdownMenu", () => {
     await userEvent.keyboard("{End}{ArrowRight}");
     await expect.element(page.getByRole("menuitem", { name: "Team", exact: true })).toHaveFocus();
     const submenu = elementOf(page.getByRole("menu").last());
-    await Promise.all(submenu.getAnimations().map((animation) => animation.finished));
+    await Promise.allSettled(submenu.getAnimations().map((animation) => animation.finished));
     // Oracle: the trigger row's box, with no offset along it, so the submenu's top meets the row's.
     await vi.waitFor(() => {
       expect(submenu.getBoundingClientRect().top).toBeCloseTo(

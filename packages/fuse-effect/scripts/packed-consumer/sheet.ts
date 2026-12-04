@@ -21,7 +21,9 @@ export async function checkSheet(page: Page, { label }: CheckContext): Promise<v
   await page.waitForFunction(
     () => document.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-starting-style") === false
   );
-  await panel.evaluate((popup) => Promise.all(popup.getAnimations().map((animation) => animation.finished)));
+  await panel.evaluate((popup) =>
+    Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
+  );
   const panelPlaced = await panel.evaluate((popup) => {
     const box = popup.getBoundingClientRect();
     return {

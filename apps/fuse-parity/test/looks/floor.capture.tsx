@@ -60,7 +60,7 @@ async function record(
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
   const rect = popup.getBoundingClientRect();
   const viewport = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
   const centre = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);

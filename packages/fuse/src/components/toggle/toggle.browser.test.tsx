@@ -125,7 +125,7 @@ describe("pressed face", () => {
   /** A toggle's fill and text color once its color transition has finished. */
   async function faceOf(name: string): Promise<{ fill: string; text: string }> {
     const toggle = roleNamed("button", name);
-    await Promise.all(toggle.getAnimations().map((animation) => animation.finished));
+    await Promise.allSettled(toggle.getAnimations().map((animation) => animation.finished));
     const style = getComputedStyle(toggle);
     return { fill: style.backgroundColor, text: style.color };
   }
