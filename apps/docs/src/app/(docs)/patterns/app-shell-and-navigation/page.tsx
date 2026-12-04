@@ -149,7 +149,7 @@ export default function AppShellPatternPage(): ReactElement {
             <Part>Skip link.</Part> The first focusable element, pointing at <Code>&lt;main&gt;</Code>.
           </>,
           <>
-            <Part>Navigation.</Part> A labelled <Code>&lt;nav&gt;</Code>, usually a Sidebar, with the current
+            <Part>Navigation.</Part> A labeled <Code>&lt;nav&gt;</Code>, usually a Sidebar, with the current
             section marked <Code>aria-current=&quot;page&quot;</Code>.
           </>,
           <>
@@ -166,9 +166,9 @@ export default function AppShellPatternPage(): ReactElement {
         ]}
       />
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },

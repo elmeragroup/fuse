@@ -95,7 +95,7 @@ export default function DataDisplayPatternPage(): ReactElement {
           </>,
           <>
             <Part>Status.</Part> A <Link href="/components/badge">Badge</Link> whose word says the status, so
-            colour is never the only signal.
+            color is never the only signal.
           </>,
           <>
             <Part>Amounts.</Part> <Code>cell.CurrencyCell</Code> formats for the locale with tabular figures.
@@ -120,13 +120,13 @@ export default function DataDisplayPatternPage(): ReactElement {
         row, and <Code>table.ColumnToggle</Code>, which hides and shows columns.
       </P>
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <P>
         Fuse draws the markup, the sort buttons, pagination, the column menu, selection and the default cells.
         Your app chooses the TanStack features, holds the state and fetches the data.
       </P>
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },

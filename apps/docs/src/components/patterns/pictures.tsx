@@ -2,12 +2,12 @@
 
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Button } from "@elmeragroup/fuse/button";
 import { CheckCircle } from "@elmeragroup/fuse/icons";
 import { Loader } from "@elmeragroup/fuse/loader";
+
+import { tv } from "../../lib/tv";
 
 /**
  * Stills of overlays for the pattern pages' cards. A toast or a dialog cannot render in place

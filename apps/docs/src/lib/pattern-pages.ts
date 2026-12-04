@@ -20,13 +20,13 @@ export const REPO_BLOB_BASE = "https://github.com/elmeragroup/fuse/blob/main";
 const PATTERN_TOC = {
   "/patterns": [
     { id: "patterns", title: "Patterns" },
-    { id: "page-anatomy", title: "What every pattern page covers" },
+    { id: "page-anatomy", title: "What a pattern page covers" },
     { id: "suggest", title: "Suggest a pattern" },
   ],
   "/patterns/forms": [
     { id: "when-to-use", title: "When to use" },
     { id: "anatomy", title: "Anatomy" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -35,7 +35,7 @@ const PATTERN_TOC = {
   "/patterns/feedback": [
     { id: "when-to-use", title: "When to use which" },
     { id: "example", title: "Example" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -44,7 +44,7 @@ const PATTERN_TOC = {
   "/patterns/loading": [
     { id: "when-to-use", title: "When to use which" },
     { id: "example", title: "Example" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -55,7 +55,7 @@ const PATTERN_TOC = {
     { id: "first-use", title: "First use" },
     { id: "anatomy", title: "Anatomy" },
     { id: "no-results", title: "No results" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "failed-load", title: "Failed load" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
@@ -68,7 +68,7 @@ const PATTERN_TOC = {
     { id: "second-press", title: "Second press" },
     { id: "write-the-consequence", title: "Write the consequence" },
     { id: "dialog", title: "Dialog" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -77,7 +77,7 @@ const PATTERN_TOC = {
   "/patterns/data-display": [
     { id: "when-to-use", title: "When to use" },
     { id: "anatomy", title: "Anatomy" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -86,7 +86,7 @@ const PATTERN_TOC = {
   "/patterns/app-shell-and-navigation": [
     { id: "when-to-use", title: "When to use" },
     { id: "anatomy", title: "Anatomy" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },
@@ -96,7 +96,7 @@ const PATTERN_TOC = {
     { id: "when-to-use", title: "When to use" },
     { id: "method-marks", title: "Method marks" },
     { id: "flow", title: "The flow" },
-    { id: "behaviour", title: "Behaviour" },
+    { id: "behavior", title: "Behavior" },
     { id: "do-and-dont", title: "Do and don't" },
     { id: "accessibility", title: "Accessibility" },
     { id: "components-used", title: "Components used" },

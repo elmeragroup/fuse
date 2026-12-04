@@ -2,11 +2,11 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
 import { requireComponent } from "../lib/component-page";
 import { ogComponentPath, ogMetadata } from "../lib/og-metadata";
 import { componentHref } from "../lib/pages";
+import { tv } from "../lib/tv";
 import { requireUsagePage } from "../lib/usage-pages";
 import { ComponentViewTabs } from "./component-view-tabs";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
@@ -203,7 +203,7 @@ type UsageExampleProps = {
   label?: string;
   /** What the example shows. */
   description: ReactNode;
-  /** A Do or Don't example draws a coloured edge on its stage and leads with its verdict. */
+  /** A Do or Don't example draws a colored edge on its stage and leads with its verdict. */
   tone?: "plain" | "do" | "dont";
   /** The staged example: real Fuse components, one subject. */
   children: ReactNode;

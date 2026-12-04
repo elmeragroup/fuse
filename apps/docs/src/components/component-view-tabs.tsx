@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
 import { componentHref } from "../lib/pages";
+import { tv } from "../lib/tv";
 import { usageHref } from "../lib/usage-pages";
 
 /** Which of a component's two pages is on screen. */

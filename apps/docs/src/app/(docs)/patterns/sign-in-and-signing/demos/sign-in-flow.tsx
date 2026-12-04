@@ -25,7 +25,7 @@ export function SignInFlow() {
   const [step, setStep] = useState<Step>("log-in");
   const [handoff, setHandoff] = useState<Handoff>({ action: "log-in", method: "BankID" });
   const [waiting, setWaiting] = useState(false);
-  const [cancelled, setCancelled] = useState<Handoff | null>(null);
+  const [canceled, setCanceled] = useState<Handoff | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // An approval moves to a new step, so the dialog returns focus to its heading. A cancel keeps
   // the step, and focus returns to the button that started the hand-off. A retry keeps the Alert
@@ -39,14 +39,14 @@ export function SignInFlow() {
   }
 
   function cancel() {
-    setCancelled(handoff);
+    setCanceled(handoff);
     setWaiting(false);
   }
 
   // Stands in for the other app: the real flow learns the result from the provider.
   function approve() {
     approved.current = true;
-    setCancelled(null);
+    setCanceled(null);
     setStep(handoff.action === "sign" ? "signed" : "review");
     setWaiting(false);
   }
@@ -57,15 +57,15 @@ export function SignInFlow() {
         {HEADINGS[step]}
       </Heading>
 
-      {cancelled === null ? null : (
+      {canceled === null ? null : (
         <Alert.Root
           variant="warning"
           className="w-full"
           actionLabel="Try again"
-          onAction={() => start(cancelled)}>
-          <Alert.Title>{cancelled.action === "sign" ? "Signing cancelled" : "Login cancelled"}</Alert.Title>
+          onAction={() => start(canceled)}>
+          <Alert.Title>{canceled.action === "sign" ? "Signing canceled" : "Login canceled"}</Alert.Title>
           <Alert.Description>
-            {cancelled.action === "sign"
+            {canceled.action === "sign"
               ? "The agreement is not signed."
               : "You are not logged in. Try again, or choose another method."}
           </Alert.Description>

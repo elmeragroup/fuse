@@ -151,7 +151,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   {
     href: "/patterns/forms",
     label: "Forms",
-    description: "Labelled fields, optional markers, when Form validates and where each error goes.",
+    description: "Labeled fields, optional markers, when Form validates and where each error goes.",
     group: "patterns",
   },
   {

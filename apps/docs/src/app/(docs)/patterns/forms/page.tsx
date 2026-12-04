@@ -8,7 +8,6 @@ import { PatternDemo } from "../../../../components/patterns/pattern-demo";
 import {
   AccessibilitySplit,
   Bullets,
-  Callout,
   Code,
   ComponentsUsed,
   DoDont,
@@ -76,12 +75,12 @@ export default function FormsPatternPage(): ReactElement {
         ]}
       />
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <P>
         <Code>Form</Code> validates on submit by default. This is what happens at each step, and who owns it.
       </P>
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },
@@ -118,11 +117,6 @@ export default function FormsPatternPage(): ReactElement {
           ],
         ]}
       />
-      <Callout tone="warning" title="Date fields are not Fields of the form yet">
-        <Code>DatePicker</Code>, <Code>DateField</Code> and <Code>DateRangePicker</Code> are built on React
-        Aria. Their values are not in <Code>onFormSubmit</Code>, their validation does not block a submit, and
-        Form does not focus them. Validate them in your app until they move to Base UI.
-      </Callout>
 
       <PatternHeading href={HREF} id="do-and-dont" />
       <DoDontGrid>
@@ -175,7 +169,7 @@ export default function FormsPatternPage(): ReactElement {
         fuse={[
           "Linking each label, description and error to its control.",
           "Focusing the first invalid Field on submit.",
-          "An error colour that always comes with a message.",
+          "An error color that always comes with a message.",
         ]}
         app={[
           "Writes a visible label for every control.",

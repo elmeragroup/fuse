@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { REPO_BLOB_BASE, requirePatternSection } from "../../lib/pattern-pages";
+import { tv } from "../../lib/tv";
 import { DemoHydrationMarker } from "../demo-hydration-marker";
 import { LiveCodeBoundary } from "../live-code/live-code-boundary";
 import { RetryBoundary } from "../retry-boundary";
@@ -38,7 +37,7 @@ type PatternDemoProps = {
  * A pattern page's live demo: a section heading, then a bordered panel holding the demo on the
  * preview theme's stage, captioned with that theme, its density and the demo's file.
  *
- * It keeps a component frame's hooks: `data-demo-frame` labelled by its heading, and the
+ * It keeps a component frame's hooks: `data-demo-frame` labeled by its heading, and the
  * hydration marker inside the demo's own boundary, which the browser suites wait on.
  */
 export function PatternDemo({ href, slug, id, file, children }: PatternDemoProps): ReactElement {
