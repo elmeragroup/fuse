@@ -529,11 +529,15 @@ function mountRelayed(
   early: (toaster: Toaster["Service"]) => Effect.Effect<void> = () => Effect.void,
   closeDisabled = false
 ) {
-  let built: Toaster["Service"] | undefined;
+  // Resolves when the layer builds. The region can render before then, so every read awaits it.
+  let resolveBuilt: (toaster: Toaster["Service"]) => void = () => undefined;
+  const built = new Promise<Toaster["Service"]>((resolve) => {
+    resolveBuilt = resolve;
+  });
   const capture = Layer.effectDiscard(
     Effect.gen(function* () {
       const toaster = yield* Toaster;
-      built = toaster;
+      resolveBuilt(toaster);
       yield* early(toaster);
     })
   );
@@ -545,15 +549,18 @@ function mountRelayed(
       { key }
     )
   );
-  const toaster = () => {
-    if (built === undefined) throw new Error("Expected the Toaster to be built");
-    return built;
-  };
+  const toaster = () => built;
   const post = (posting: (toaster: Toaster["Service"]) => Effect.Effect<void>) =>
-    Effect.runPromise(posting(toaster()));
+    built.then((scene) => Effect.runPromise(posting(scene)));
   /** Forks an effect that requires the Toaster, with the scene's. */
   const fork = <A, E>(effect: Effect.Effect<A, E, Toaster>) =>
-    Effect.runFork(Effect.provideService(effect, Toaster, toaster()));
+    Effect.runFork(
+      Effect.provideServiceEffect(
+        effect,
+        Toaster,
+        Effect.promise(() => built)
+      )
+    );
   return { host, post, fork, toaster };
 }
 
@@ -872,7 +879,7 @@ describe("Toast helpers with a Toaster", () => {
     const [published, acknowledged] = await Effect.runPromise(
       Effect.all([Deferred.make<void>(), Deferred.make<void>()], { concurrency: "unbounded" })
     );
-    const scene = toaster();
+    const scene = await toaster();
     const waitingAdd = Toaster.of({
       ...scene,
       add: (toast) =>
