@@ -8,8 +8,8 @@
  *   `value`, a number or `null` for an empty field, and stores what `Updated` asks for. `Committed`
  *   reports the value once the user is done: when the input blurs after typing, after each arrow,
  *   Home or End key, and when a stepper press ends. Enter does not commit, as in React Fuse. It
- *   returns the kit call's own result, or the `LocaleReader` around it when the locale comes from
- *   the nearest `LocaleProvider`.
+ *   returns its Fuse Field, with the kit number field inside it, or the `LocaleReader` around both
+ *   when the locale comes from the nearest `LocaleProvider`.
  * - Parts: `root`, `group`, `input`, `decrement` and `increment` keep the kit's names and
  *   signatures. `group` is the field box, with `data-size` and, with `invalid`, `aria-invalid`.
  *   `input` takes the field's inset and `data-focus-ring-control`. `decrement` and `increment` are
@@ -18,13 +18,18 @@
  *   `steppers` draws React Fuse's row of the two steppers with the `Minus` and `Plus` glyphs, and
  *   `denomination` the muted unit between the input and the steppers.
  * - Names: a stepper's name is its word, `increaseLabel` or `decreaseLabel` when given, else the
- *   locale's, followed by `fieldName`, as in "Increase Quantity". `decrement` and `increment` drawn
+ *   locale's, followed by `fieldName` or `label`, as in "Increase Quantity". `decrement` and `increment` drawn
  *   without `steppers` take the locale's word unless their builder has an `aria-label`. The input's
  *   `aria-roledescription` is the locale's "Number field". The locale is `props.locale`, else the
  *   nearest `LocaleProvider`'s, else `en-US`, and the input formats and reads numbers in it too.
- * - Field: draw the input with `field.control(h.input)` and pass `disabled: field.disabled`, as the
- *   kit documents. The field's label names the input, its description and error describe it, and
- *   an invalid field marks it `aria-invalid`.
+ * - Frame: the number field draws its own Fuse Field, through Fuse's FieldFrame, as React Fuse's
+ *   draws its `FieldFrame`: `label` names the input, `description` and the shown error describe
+ *   it, and `pending` and `success` show the spinner and the check at the end of the label row.
+ *   `invalid` marks the input `aria-invalid` and shows `errorMessage`. A required field that is
+ *   invalid and empty shows `requiredMessage`, else the locale's message for a missing value. The
+ *   `input` part takes the field's `control`, so the consumer draws it with `h.input`, and a
+ *   disabled `FieldSet` around the field disables it. Without `label`, name the input with an
+ *   `aria-label` on its builder.
  * - Forms: the kit's hidden `<input type="number">` after the root's children submits the number
  *   under `name`. `step` is `"any"` unless given, so a typed fraction is not held to a step grid
  *   from `min`, as in React Fuse; the arrows still step by 1.
@@ -34,16 +39,8 @@
  *   its bound, or in a disabled field, takes the recipe's disabled look.
  *
  * - Siblings: give two number fields in one view their own `key`, as two kit components need. The
- *   key names both the number field and, for a locale from the provider, the `LocaleReader` around
- *   it.
- *
- * **Open question**
- *
- * - React Fuse's `NumberField` is a labeled composite that draws its own `FieldFrame`: `label`,
- *   `description`, `errorMessage`, `requiredMessage`, and the `isPending` and `isSuccess` faces in
- *   the label row. Here the field around it is the consumer's `Field`, as the kit composes it, so
- *   the label, description and error are the Field's parts and the error's text is the consumer's.
- *   The label row's pending and success faces and the required message have no counterpart yet.
+ *   key names the number field's Field, or, for a locale from the provider, the `LocaleReader`
+ *   around it.
  *
  * **Decided differences from React Fuse**
  *
@@ -56,11 +53,18 @@
  * - The steppers stay enabled buttons. The kit marks one that cannot step with `aria-disabled` and
  *   `data-disabled`, so a press that reaches the bound is not lost; Base UI disables it natively.
  *   The recipe's `disabled:` look is drawn while the kit marks the stepper `data-disabled`.
- * - `fieldName` is given to the steppers, because the kit's Field label carries no id for them to
- *   reference. React Fuse reads the label's id and lists it in `aria-labelledby`.
+ * - The steppers' names follow their word with `label`, or with `fieldName` when the input is
+ *   named another way, because the kit's Field label carries no id for them to reference. React
+ *   Fuse reads the label's id and lists it in `aria-labelledby`.
+ * - `errorMessage` shows only while `invalid` is set, and a field invalid for no reason the frame
+ *   can word draws its error empty and hidden, as Fuse's FieldFrame records.
  * - No group role. The kit gives the group `role="group"`; the wrapper removes it, as React Fuse
  *   does, because the input is the field's one tab stop and already carries its name.
- * - No `autoFocus` or `id`: write them on the input's builder.
+ * - The call returns the number field's Fuse Field, not the kit number field's own result, because
+ *   React Fuse's NumberField is a labeled composite and the frame is the Field around the kit's
+ *   number field.
+ * - `id` is an option, which the Field writes on the input for its label to point at. No
+ *   `autoFocus`: write it on the input's builder.
  * - The kit's scrub area, wheel stepping, `smallStep`, `largeStep`, `snapOnStep` and
  *   `allowOutOfRange` are available. React Fuse has none of them.
  */
@@ -76,6 +80,8 @@ import { numberFieldVariants } from "@elmeragroup/fuse-core/components/number-fi
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Minus, Plus } from "./icons";
+import { FieldFrame } from "./internal/field-frame";
+import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -138,8 +144,8 @@ type KitParts = Component.Headless.Parts<typeof KitNumberField>;
 /** What `steppers` takes besides the consumer's builder. */
 export type NumberFieldSteppersOptions = {
   /**
-   * The name of the field, its label's text or its `aria-label`. Each stepper's name follows its
-   * word with it, as in "Increase Quantity". The word alone when left out.
+   * The name of the field, such as the input's `aria-label`. Each stepper's name follows its word
+   * with it, as in "Increase Quantity". The field's `label` when left out, else the word alone.
    */
   readonly fieldName?: string | undefined;
   /** The increase stepper's word. The locale's when left out. */
@@ -169,8 +175,8 @@ export type NumberFieldParts<Msg> = KitParts & {
 };
 
 /**
- * Options for a Fuse number field: the kit's, Fuse's `size` and `invalid`, and a `view` over the
- * styled parts.
+ * Options for a Fuse number field: the kit's, the labeled frame's, Fuse's `size` and `invalid`, and
+ * a `view` over the styled parts.
  *
  * @template Msg - The message the number field's view sends.
  * @template RV - What the view requires.
@@ -179,13 +185,19 @@ export type NumberFieldParts<Msg> = KitParts & {
 export type NumberFieldOptions<Msg, RV, RF> = Omit<
   Parameters<typeof KitNumberField<Msg, RV, RF>>[1],
   "view"
-> & {
-  /** The field box's control size, written as the group's `data-size`. `default` when left out. */
-  readonly size?: NumberFieldSize | undefined;
-  /** Whether the field box takes the invalid look, written as the group's `aria-invalid`. */
-  readonly invalid?: boolean | undefined;
-  readonly view: (parts: NumberFieldParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
-};
+> &
+  FieldFrameOptions<Msg> & {
+    /** The field box's control size, written as the group's `data-size`. `default` when left out. */
+    readonly size?: NumberFieldSize | undefined;
+    /**
+     * Whether the field is invalid: the input is marked `aria-invalid`, the field box takes the
+     * invalid look, and the error shows.
+     */
+    readonly invalid?: boolean | undefined;
+    /** The input's id, which the label points at. Generated when left out. */
+    readonly id?: string | undefined;
+    readonly view: (parts: NumberFieldParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
+  };
 
 /** The first locale of the kit's `locale` prop, the one the strings resolve in. */
 const firstLocale = (locale: string | ReadonlyArray<string>): string => [locale].flat()[0] ?? DEFAULT_LOCALE;
@@ -202,95 +214,147 @@ const withoutRole = <T>(element: T): T => {
 };
 
 /**
- * Fuse's NumberField drawn on the kit's number field. It returns the kit call's own result, or the
- * `LocaleReader` that draws it in the nearest provider's locale.
+ * Fuse's NumberField drawn on the kit's number field, inside its own Fuse Field. It returns the
+ * Field, or the `LocaleReader` that draws it in the nearest provider's locale.
  *
  * @template Msg - The message the number field's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
- * @param options - The kit's options, `size`, `invalid` and the `view`.
- * @returns The kit number field, or the `LocaleReader` around it.
+ * @param options - The kit's options, the labeled frame's, `size`, `invalid`, `id` and the `view`.
+ * @returns The Field around the kit number field, or the `LocaleReader` around both.
  */
 export const NumberField = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
   options: NumberFieldOptions<Msg, RV, RF>
 ) => {
-  const { size = "default", invalid = false, view, ...kit } = options;
+  const {
+    size = "default",
+    invalid = false,
+    id,
+    label,
+    labelHidden,
+    description,
+    errorMessage,
+    requiredMessage,
+    pending,
+    success,
+    view,
+    ...kit
+  } = options;
+  const frameOptions: FieldFrameOptions<Msg> = {
+    label,
+    labelHidden,
+    description,
+    errorMessage,
+    requiredMessage,
+    pending,
+    success,
+  };
   const groupAttributes: Readonly<Record<string, string>> = invalid
     ? { "data-size": size, "aria-invalid": "true" }
     : { "data-size": size };
-  const draw = (locale: string | ReadonlyArray<string>) => {
+  const draw = (locale: string | ReadonlyArray<string>, key: string | undefined) => {
     const strings = new LocalizedStringFormatter(firstLocale(locale), numberFieldStrings);
-    // A `step` passed as `undefined` keeps the default too.
-    const props: KitNumberFieldProps = { ...kit.props, step: kit.props.step ?? "any", locale };
-    return KitNumberField<Msg, RV, RF>(h, {
-      ...kit,
-      props,
-      view: (field) => {
-        const slots = numberFieldVariants({ size, isMuted: field.disabled || field.readOnly });
-        const group: KitParts["group"] = View.wrapPart(
-          field.group,
-          <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-            withoutRole(field.group(styled(element, slots.group(), groupAttributes)))
-        );
-        const input: KitParts["input"] = View.wrapPart(
-          field.input,
-          <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-            field.input(
-              styled(element, slots.input(), {
-                "aria-roledescription": strings.format("roleDescription"),
-                "data-focus-ring-control": "",
-              })
-            )
-        );
-        const decrement: KitParts["decrement"] = View.wrapPart(field.decrement, (stepperOptions) =>
-          field.decrement({
-            ...stepperOptions,
-            element: styledStepper(
-              stepperOptions.element,
-              slots.stepper(),
-              "number-field-decrement",
-              strings.format("decrease")
-            ),
+    return FieldFrame<Msg, RV | RF, "label">(h, {
+      key,
+      heading: "label",
+      options: frameOptions,
+      locale: firstLocale(locale),
+      state: {
+        id,
+        invalid: invalid ? true : undefined,
+        disabled: kit.props.disabled,
+        filled: kit.props.value !== null,
+        required: kit.props.required,
+      },
+      view: (frame) => {
+        // A `step` passed as `undefined` keeps the default too. The field's `disabled` covers a
+        // disabled `FieldSet` around it.
+        const props: KitNumberFieldProps = {
+          ...kit.props,
+          step: kit.props.step ?? "any",
+          locale,
+          disabled: frame.disabled,
+        };
+        return frame.draw(
+          KitNumberField<Msg, RV, RF>(h, {
+            ...kit,
+            key: undefined,
+            props,
+            view: (field) => {
+              const slots = numberFieldVariants({ size, isMuted: field.disabled || field.readOnly });
+              const group: KitParts["group"] = View.wrapPart(
+                field.group,
+                <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+                  withoutRole(field.group(styled(element, slots.group(), groupAttributes)))
+              );
+              const input: KitParts["input"] = View.wrapPart(
+                field.input,
+                <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
+                  field.input(
+                    styled(frame.control(element), slots.input(), {
+                      "aria-roledescription": strings.format("roleDescription"),
+                      "data-focus-ring-control": "",
+                    })
+                  )
+              );
+              const decrement: KitParts["decrement"] = View.wrapPart(field.decrement, (stepperOptions) =>
+                field.decrement({
+                  ...stepperOptions,
+                  element: styledStepper(
+                    stepperOptions.element,
+                    slots.stepper(),
+                    "number-field-decrement",
+                    strings.format("decrease")
+                  ),
+                })
+              );
+              const increment: KitParts["increment"] = View.wrapPart(field.increment, (stepperOptions) =>
+                field.increment({
+                  ...stepperOptions,
+                  element: styledStepper(
+                    stepperOptions.element,
+                    slots.stepper(),
+                    "number-field-increment",
+                    strings.format("increase")
+                  ),
+                })
+              );
+              const named = (word: string, fieldName: string | undefined) =>
+                fieldName === undefined || fieldName === "" ? word : `${word} ${fieldName}`;
+              return view({
+                ...field,
+                group,
+                input,
+                decrement,
+                increment,
+                steppers: (element, stepperOptions = {}) =>
+                  styled(element, slots.steppers()).children(
+                    decrement({
+                      element: h.button.attr(
+                        "aria-label",
+                        named(
+                          stepperOptions.decreaseLabel ?? strings.format("decrease"),
+                          stepperOptions.fieldName ?? label
+                        )
+                      ),
+                    }).children(Minus(h, { element: h.svg.class("size-4") })),
+                    increment({
+                      element: h.button.attr(
+                        "aria-label",
+                        named(
+                          stepperOptions.increaseLabel ?? strings.format("increase"),
+                          stepperOptions.fieldName ?? label
+                        )
+                      ),
+                    }).children(Plus(h, { element: h.svg.class("size-4") }))
+                  ),
+                denomination: (element) => styled(element, slots.denomination()),
+              });
+            },
           })
         );
-        const increment: KitParts["increment"] = View.wrapPart(field.increment, (stepperOptions) =>
-          field.increment({
-            ...stepperOptions,
-            element: styledStepper(
-              stepperOptions.element,
-              slots.stepper(),
-              "number-field-increment",
-              strings.format("increase")
-            ),
-          })
-        );
-        const named = (word: string, fieldName: string | undefined) =>
-          fieldName === undefined ? word : `${word} ${fieldName}`;
-        return view({
-          ...field,
-          group,
-          input,
-          decrement,
-          increment,
-          steppers: (element, stepperOptions = {}) =>
-            styled(element, slots.steppers()).children(
-              decrement({
-                element: h.button.attr(
-                  "aria-label",
-                  named(stepperOptions.decreaseLabel ?? strings.format("decrease"), stepperOptions.fieldName)
-                ),
-              }).children(Minus(h, { element: h.svg.class("size-4") })),
-              increment({
-                element: h.button.attr(
-                  "aria-label",
-                  named(stepperOptions.increaseLabel ?? strings.format("increase"), stepperOptions.fieldName)
-                ),
-              }).children(Plus(h, { element: h.svg.class("size-4") }))
-            ),
-          denomination: (element) => styled(element, slots.denomination()),
-        });
       },
     });
   };
@@ -298,6 +362,6 @@ export const NumberField = <Msg, RV = never, RF = never>(
   // provider draws the whole number field inside a `LocaleReader`.
   const locale = kit.props.locale;
   return locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(locale);
+    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE, undefined) })
+    : draw(locale, kit.key);
 };

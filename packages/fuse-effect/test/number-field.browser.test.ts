@@ -8,7 +8,7 @@ import { page, userEvent } from "vitest/browser";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { Field } from "../src/field";
+import { FieldSet } from "../src/field";
 import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import type { SupportedLocale } from "../src/locale-provider";
 import { NumberField } from "../src/number-field";
@@ -55,6 +55,11 @@ const QuantityProps = Schema.Struct({
   decreaseLabel: Schema.NullOr(Schema.String),
   /** Whether the view draws the kit-named steppers itself, without the `steppers` row. */
   bareSteppers: Schema.Boolean,
+  labelHidden: Schema.Boolean,
+  pending: Schema.Boolean,
+  success: Schema.Boolean,
+  required: Schema.Boolean,
+  requiredMessage: Schema.NullOr(Schema.String),
 });
 
 type QuantityOptions = typeof QuantityProps.Type;
@@ -78,6 +83,11 @@ const DEFAULTS: QuantityOptions = {
   increaseLabel: null,
   decreaseLabel: null,
   bareSteppers: false,
+  labelHidden: false,
+  pending: false,
+  success: false,
+  required: false,
+  requiredMessage: null,
 };
 
 const Change = Schema.Struct({
@@ -92,7 +102,7 @@ const QuantityMessage = UiSchema.TaggedEnum({
 });
 
 /**
- * A Fuse NumberField in a Fuse Field inside a form named "Order", whose value lives in the model,
+ * A Fuse NumberField, which draws its own Field, in a Fuse FieldSet inside a form named "Order", whose value lives in the model,
  * with a button that sets it to 7 and the changes it reported. `undefined` stands for each optional
  * prop left out, as a wrapper forwards it.
  */
@@ -120,15 +130,11 @@ const Quantity = Html.component({
       .attr("aria-label", "Order")
       .on("submit", () => undefined, { preventDefault: true })
       .children(
-        Field(h, {
-          props: {
-            invalid: p.invalid ? true : undefined,
-            disabled: p.fieldDisabled ? true : undefined,
-            described: p.description === null ? undefined : true,
-          },
-          view: (field) =>
-            field.root(h.div).children(
-              p.label === null ? null : field.label(h.label).children(p.label),
+        FieldSet(h, {
+          props: { disabled: p.fieldDisabled ? true : undefined },
+          view: (set) =>
+            set.root(h.fieldset).children(
+              set.legend(h.div).children("Order lines"),
               NumberField(h, {
                 props: {
                   value: model.value,
@@ -136,22 +142,26 @@ const Quantity = Html.component({
                   min: p.min ?? undefined,
                   max: p.max ?? undefined,
                   step: p.step ?? undefined,
-                  disabled: p.disabled || field.disabled,
+                  disabled: p.disabled,
                   readOnly: p.readOnly,
+                  required: p.required,
                 },
                 onEmit: {
                   Updated: ({ value }) => QuantityMessage.Updated({ value }),
                   Committed: ({ value }) => QuantityMessage.Committed({ value }),
                 },
+                label: p.label ?? undefined,
+                labelHidden: p.labelHidden,
+                description: p.description ?? undefined,
+                errorMessage: p.error ?? undefined,
+                requiredMessage: p.requiredMessage ?? undefined,
+                pending: p.pending,
+                success: p.success,
                 invalid: p.invalid,
                 view: (parts) =>
                   parts.root(h.div).children(
                     parts.group(h.div).children(
-                      parts.input(
-                        p.ariaLabel === null
-                          ? field.control(h.input)
-                          : field.control(h.input).attr("aria-label", p.ariaLabel)
-                      ),
+                      parts.input(p.ariaLabel === null ? h.input : h.input.attr("aria-label", p.ariaLabel)),
                       p.denomination === null ? null : parts.denomination(h.div).children(p.denomination),
                       p.bareSteppers
                         ? h.div.children(
@@ -159,15 +169,13 @@ const Quantity = Html.component({
                             parts.increment({ element: h.button })
                           )
                         : parts.steppers(h.div, {
-                            fieldName: p.label ?? p.ariaLabel ?? undefined,
+                            fieldName: p.ariaLabel ?? undefined,
                             increaseLabel: p.increaseLabel ?? undefined,
                             decreaseLabel: p.decreaseLabel ?? undefined,
                           })
                     )
                   ),
-              }),
-              p.description === null ? null : field.description(h.p).children(p.description),
-              p.error === null ? null : field.error(h.div)?.children(p.error)
+              })
             ),
         }),
         h.button.attr("type", "button").on("click", QuantityMessage.SetSeven()).children("Set to 7"),
@@ -219,10 +227,16 @@ describe("NumberField", () => {
     textbox("Quantity").element().focus();
     await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(button("Set to 7").element());
-    expect(page.getByRole("group").query()).toBeNull();
+    // The only group is the FieldSet around the field.
+    expect(
+      page
+        .getByRole("group")
+        .elements()
+        .map((group) => group.dataset.slot)
+    ).toEqual(["field-set"]);
   });
 
-  it("describes the input's role and disables it inside a disabled Field", async () => {
+  it("describes the input's role and disables it inside a disabled FieldSet", async () => {
     mount({ fieldDisabled: true });
     await expect.element(textbox("Quantity")).toHaveAttribute("aria-roledescription", "Number field");
     await expect.element(textbox("Quantity")).toBeDisabled();
@@ -396,6 +410,80 @@ describe("NumberField", () => {
     const form = host.querySelector("form");
     if (form === null) throw new Error("Expected the form");
     expect(form.checkValidity()).toBe(true);
+  });
+});
+
+/** The label row: the element around the field's label. */
+const labelRowOf = (name: string): HTMLElement => {
+  const row = page.getByText(name, { exact: true }).element().parentElement;
+  if (row === null) throw new Error(`Expected the label row around ${name}`);
+  return row;
+};
+
+/** The opacity the crossfade gives each of the label row's marks, the spinner first. */
+const markOpacities = (name: string) =>
+  [...labelRowOf(name).querySelectorAll("svg")].map((mark) => getComputedStyle(mark).opacity);
+
+/** Whether the element is visually hidden: one pixel, out of flow and clipped, as `sr-only` draws it. */
+const visuallyHidden = (element: Element): boolean => {
+  const style = getComputedStyle(element);
+  return style.position === "absolute" && style.width === "1px" && style.height === "1px";
+};
+
+describe("NumberField frame", () => {
+  it("draws no label row marks while idle, a decorative spinner while pending, and the check over it on success", async () => {
+    const idle = mount();
+    expect(labelRowOf("Quantity").querySelectorAll("svg")).toHaveLength(0);
+    await idle.stop();
+    const pending = mount({ pending: true });
+    expect(markOpacities("Quantity")).toEqual(["1", "0"]);
+    for (const mark of labelRowOf("Quantity").querySelectorAll("svg"))
+      expect(mark.getAttribute("aria-hidden")).toBe("true");
+    await expect.element(textbox("Quantity")).toHaveAccessibleName("Quantity");
+    await pending.stop();
+    mount({ pending: true, success: true });
+    expect(markOpacities("Quantity")).toEqual(["0", "1"]);
+  });
+
+  it("keeps the label row for a pending field without a label", () => {
+    const { host } = mount({ label: null, ariaLabel: "Infants", pending: true });
+    const marks = host.querySelectorAll('[data-slot="field"] > div > div > svg');
+    expect(marks).toHaveLength(2);
+    expect(host.querySelector('[data-slot="field-label"]')).toBeNull();
+  });
+
+  it("hides a label visually and keeps it as the input's name", async () => {
+    mount({ labelHidden: true });
+    await expect.element(textbox("Quantity")).toHaveAccessibleName("Quantity");
+    expect(visuallyHidden(page.getByText("Quantity", { exact: true }).element())).toBe(true);
+  });
+
+  it.each([
+    ["the locale's message", { requiredMessage: null }, "Fill out this field."],
+    ["requiredMessage", { requiredMessage: "Enter how many." }, "Enter how many."],
+    [
+      "errorMessage over requiredMessage",
+      { requiredMessage: "Enter how many.", error: "Too few." },
+      "Too few.",
+    ],
+  ] as const)("shows %s for an invalid, required, empty field", async (_label, options, message) => {
+    mount({ value: null, required: true, invalid: true, ...options });
+    await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+    await expect.element(textbox("Quantity")).toHaveAccessibleDescription(message);
+  });
+
+  it("words the missing value in the provider's locale", async () => {
+    mount({ value: null, required: true, invalid: true, provider: "nb-NO" });
+    await expect.element(textbox("Quantity")).toHaveAccessibleDescription("Fyll ut dette feltet.");
+    expect(page.getByRole("alert").element().textContent).toBe("Fyll ut dette feltet.");
+  });
+
+  it("draws a filled, invalid field's error hidden and without the alert role when no message applies", () => {
+    mount({ value: 3, required: true, invalid: true, requiredMessage: "Enter how many." });
+    expect(page.getByRole("alert").query()).toBeNull();
+    const errors = document.querySelectorAll('[data-slot="field-error"]');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.hasAttribute("hidden")).toBe(true);
   });
 });
 

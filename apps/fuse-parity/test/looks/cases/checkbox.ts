@@ -58,5 +58,26 @@ export const looks: LooksModule = {
         }
       },
     }),
+    columnsCase({
+      name: "checkbox-group-framed",
+      draw: (react, effect, theme) => {
+        const options = { framed: true, invalid: true };
+        const oracle = renderCheckboxGroupOracle(theme, options);
+        react.append(oracle.host);
+        const fixture = mountCheckboxGroup(effect, options);
+        return async () => {
+          oracle.unmount();
+          await fixture.stop();
+        };
+      },
+      ready: '[data-slot="field-error"]',
+      check: (sheet) => {
+        const sets = document.querySelectorAll('[data-slot="field-set"]');
+        expect(sets.length, `${sheet}: one fieldset per side`).toBe(2);
+        for (const set of sets) {
+          expect(getComputedStyle(set).flexDirection, `${sheet}: the frame's column`).toBe("column");
+        }
+      },
+    }),
   ],
 };

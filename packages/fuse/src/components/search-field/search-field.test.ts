@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { searchFieldStrings } from "@elmeragroup/fuse-core/components/search-field/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { searchFieldStrings } from "./intl";
 
 const CLEAR_COPY = {
   "nb-NO": "Tøm søket",

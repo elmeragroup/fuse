@@ -2,13 +2,13 @@
 
 import type { ChangeEvent, ComponentProps, ReactElement, ReactNode } from "react";
 
+import { textFieldVariants } from "@elmeragroup/fuse-core/components/text-field/text-field-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { Input } from "../input/input";
 import type { InputProps } from "../input/input";
-import { textFieldVariants } from "./text-field-variants";
 
 /** Props for {@link TextField}. */
 export type TextFieldProps = RequiredMessageProps & {

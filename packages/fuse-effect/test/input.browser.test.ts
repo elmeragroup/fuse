@@ -11,17 +11,18 @@ import { Input } from "../src/input";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's input.browser.test.tsx: a textbox named by its Field label
-// whose value follows typing, and that a disabled one leaves out of its form's submission.
+// whose value follows typing, and that a disabled one leaves out of its form's submission. The
+// numeric filter's cases come from its input.clipboard.browser.test.tsx.
 
 const NameMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.String } });
 
 const Profile = Html.component({
   name: "Profile",
-  props: Schema.Struct({ disabled: Schema.Boolean }),
+  props: Schema.Struct({ disabled: Schema.Boolean, numeric: Schema.Boolean }),
   model: Schema.Struct({ name: Schema.String }),
   message: NameMessage,
 }).make({
-  init: () => ({ name: "Ada" }),
+  init: ({ props }) => ({ name: props.numeric ? "" : "Ada" }),
   update: { Updated: ($, { value }) => $.evolve({ name: value }) },
   view: (h, model) =>
     h.form.attr("aria-label", "Profile").children(
@@ -30,8 +31,9 @@ const Profile = Html.component({
           field.root(h.div).children(
             field.label(h.label).children("Name"),
             Input(h, {
-              element: field.control(h.input),
+              element: field.control(h.input.attr("maxlength", h.props.numeric ? "8" : undefined)),
               size: "sm",
+              filter: h.props.numeric ? "numeric" : undefined,
               props: { value: model.name, disabled: h.props.disabled },
               onUpdate: ({ value }) => NameMessage.Updated({ value }),
             }).attr("name", "name")
@@ -41,8 +43,8 @@ const Profile = Html.component({
     ),
 });
 
-const mount = (disabled: boolean) =>
-  mountEffect((container, key) => BrowserHost.mount(Profile, { disabled }, container, { key }));
+const mount = (disabled: boolean, numeric = false) =>
+  mountEffect((container, key) => BrowserHost.mount(Profile, { disabled, numeric }, container, { key }));
 
 function entries(host: Element): Array<[string, string]> {
   const form = host.querySelector("form");
@@ -64,6 +66,17 @@ describe("Input", () => {
     await expect.element(page.getByRole("status", { name: "Saved name" })).toHaveTextContent("Grace");
     expect(entries(host)).toEqual([["name", "Grace"]]);
     await assertNoAxeViolations(host);
+  });
+
+  it("keeps digits only under the numeric filter and counts maxLength in digits", async () => {
+    mount(false, true);
+    const name = page.getByRole("textbox", { name: "Name" });
+    await expect.element(name).toHaveAttribute("inputmode", "numeric");
+    await userEvent.type(name, "ab1");
+    await expect.element(page.getByRole("status", { name: "Saved name" })).toHaveTextContent("1");
+    await userEvent.fill(name, "912 34 567");
+    await expect.element(name).toHaveValue("91234567");
+    await expect.element(page.getByRole("status", { name: "Saved name" })).toHaveTextContent("91234567");
   });
 
   it("is left out of its form's submission while disabled", async () => {

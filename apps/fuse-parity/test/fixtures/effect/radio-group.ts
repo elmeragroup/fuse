@@ -5,7 +5,6 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { Field } from "@elmeragroup/fuse-effect/field";
 import { House, List } from "@elmeragroup/fuse-effect/icons";
 import { RadioGroup } from "@elmeragroup/fuse-effect/radio-group";
 
@@ -31,6 +30,13 @@ const RadioGroupFixtureProps = Schema.Struct({
   secondDisabled: Schema.Boolean,
   invalid: Schema.Boolean,
   orientation: Schema.Literals(["vertical", "horizontal"]),
+  /** The legend, or none, as the group alone. */
+  label: Schema.NullOr(Schema.String),
+  description: Schema.NullOr(Schema.String),
+  errorMessage: Schema.NullOr(Schema.String),
+  pending: Schema.Boolean,
+  required: Schema.Boolean,
+  requiredMessage: Schema.NullOr(Schema.String),
 });
 
 const RadioGroupMessage = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
@@ -46,40 +52,37 @@ const RadioGroupFixture = Html.component({
   update: { Picked: ($, { value }) => $.evolve({ value }) },
   view: (h, model) => {
     const options = h.props.kind === "rows" ? RADIO_CONTRACTS : RADIO_VIEWS;
-    // React Fuse's RadioGroup draws its group in a Field, whose invalid root colors the labels.
     return h.form.attr("aria-label", "Plan").children(
-      Field(h, {
-        props: { invalid: h.props.invalid ? true : undefined },
-        view: (field) =>
-          field.root(h.div).children(
-            RadioGroup(h, {
-              props: {
-                value: model.value,
-                items: options.map(({ value }, index) => ({
-                  value,
-                  disabled: index === 1 && h.props.secondDisabled ? true : undefined,
-                })),
-                name: "choice",
-                invalid: field.invalid,
-              },
-              onEmit: { Picked: ({ value }) => RadioGroupMessage.Picked({ value }) },
-              orientation: h.props.orientation,
-              view: (group) =>
-                group
-                  .root(h.div)
-                  .children(
-                    h.props.kind === "rows"
-                      ? RADIO_CONTRACTS.map(({ value, label }) =>
-                          group.radioRow({ element: h.div, value }, label)
-                        )
-                      : RADIO_VIEWS.map(({ value, label }) =>
-                          group
-                            .iconButton({ element: h.button.attr("aria-label", label), value })
-                            .children(value === "list" ? List(h) : House(h))
-                        )
-                  ),
-            })
-          ),
+      RadioGroup(h, {
+        props: {
+          value: model.value,
+          items: options.map(({ value }, index) => ({
+            value,
+            disabled: index === 1 && h.props.secondDisabled ? true : undefined,
+          })),
+          name: "choice",
+          invalid: h.props.invalid ? true : undefined,
+          required: h.props.required,
+        },
+        onEmit: { Picked: ({ value }) => RadioGroupMessage.Picked({ value }) },
+        orientation: h.props.orientation,
+        label: h.props.label ?? undefined,
+        description: h.props.description ?? undefined,
+        errorMessage: h.props.errorMessage ?? undefined,
+        requiredMessage: h.props.requiredMessage ?? undefined,
+        pending: h.props.pending,
+        view: (group) =>
+          group
+            .root(h.div)
+            .children(
+              h.props.kind === "rows"
+                ? RADIO_CONTRACTS.map(({ value, label }) => group.radioRow({ element: h.div, value }, label))
+                : RADIO_VIEWS.map(({ value, label }) =>
+                    group
+                      .iconButton({ element: h.button.attr("aria-label", label), value })
+                      .children(value === "list" ? List(h) : House(h))
+                  )
+            ),
       })
     );
   },
@@ -88,13 +91,19 @@ const RadioGroupFixture = Html.component({
 /** The radio group fixture's props. */
 export type RadioGroupFixtureOptions = typeof RadioGroupFixtureProps.Type;
 
-/** Two enabled, valid, vertical rows with nothing picked. */
+/** Two enabled, valid, optional, idle, vertical rows with nothing picked, and no legend or messages. */
 export const RADIO_GROUP_DEFAULTS: RadioGroupFixtureOptions = {
   kind: "rows",
   value: null,
   secondDisabled: false,
   invalid: false,
   orientation: "vertical",
+  label: null,
+  description: null,
+  errorMessage: null,
+  pending: false,
+  required: false,
+  requiredMessage: null,
 };
 
 /**

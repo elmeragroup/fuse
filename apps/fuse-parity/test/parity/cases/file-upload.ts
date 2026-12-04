@@ -49,6 +49,7 @@ export const parity: ParityModule = {
       PICKER_INPUT
     ),
     "file-upload/posting file-upload > input: 2 in React, 1 in Effect": PICKER_INPUT,
+    'file-upload/posting file-upload > input #1: aria-hidden="true" only in Effect': `${PICKER_INPUT}. So the record pairs React's hidden picker input, its first, with Effect's posting input, its only one; React's posting input, its second, is aria-hidden too`,
   },
   idReferences: [],
   // The drag states each side writes, absent in both while no drag is over the root.

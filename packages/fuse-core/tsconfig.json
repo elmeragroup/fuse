@@ -14,6 +14,6 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true
   },
-  "include": ["src", "process-env.d.ts", "vitest.config.ts"],
+  "include": ["src", "test", "process-env.d.ts", "vitest.config.ts"],
   "exclude": ["src/dom"]
 }

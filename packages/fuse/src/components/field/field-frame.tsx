@@ -233,11 +233,11 @@ export function FieldFrame({
         ) : null}
         {status}
         {hasCrossfade ? (
-          <div className="relative size-3.5">
+          <div className={fieldFrameSlots.status()}>
             <SpinnerGap
               aria-hidden
               className={cn(
-                "animate-spin absolute inset-0 m-auto size-3",
+                fieldFrameSlots.pendingMark(),
                 iconCrossfadeTransition,
                 isSuccess ? iconCrossfadeHidden : iconCrossfadeShown
               )}
@@ -245,7 +245,7 @@ export function FieldFrame({
             <Check
               aria-hidden
               className={cn(
-                "absolute inset-0 m-auto size-3.5",
+                fieldFrameSlots.successMark(),
                 iconCrossfadeTransition,
                 isSuccess ? iconCrossfadeShown : iconCrossfadeHidden
               )}

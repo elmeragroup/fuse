@@ -11,7 +11,7 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
-import { Field } from "../src/field";
+import { Field, FieldGroup, FieldSet } from "../src/field";
 import { Input } from "../src/input";
 import { mountEffect } from "./mount";
 
@@ -149,5 +149,95 @@ describe("Field", () => {
     expect(alert.bottom).toBeLessThanOrEqual(
       page.getByRole("button", { name: "Next 1" }).element().getBoundingClientRect().top
     );
+  });
+});
+
+const BillingProps = Schema.Struct({
+  disabled: Schema.Boolean,
+  /** The FieldGroup's width in px. */
+  width: Schema.Finite,
+});
+
+/**
+ * A FieldSet named "Billing" with a description, a label-variant legend beside its own, and a
+ * FieldGroup of a responsive Company field and a Tax ID field.
+ */
+const Billing = Html.component({
+  name: "Billing",
+  props: BillingProps,
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    FieldSet(h, {
+      props: { disabled: h.props.disabled },
+      described: true,
+      view: (set) =>
+        set.root(h.fieldset).children(
+          set.legend(h.div).children("Billing"),
+          set.description(h.p).children("Where invoices go."),
+          FieldGroup(h.div.attr("style", `width: ${h.props.width}px`)).children(
+            ["Company", "Tax ID"].map((name) =>
+              Field(h, {
+                key: name,
+                orientation: name === "Company" ? "responsive" : "vertical",
+                legend: "label",
+                view: (field) =>
+                  field.root(h.div).children(field.label(h.label).children(name), field.control(h.input)),
+              })
+            )
+          )
+        ),
+    }),
+});
+
+const mountBilling = (props: { disabled: boolean; width: number }) =>
+  mountEffect((container, key) => BrowserHost.mount(Billing, props, container, { key }));
+
+/** The root of the field whose control is named `name`. */
+const rootOf = (name: string): Element => {
+  const root = page.getByRole("textbox", { name }).element().closest('[data-slot="field"]');
+  if (root === null) throw new Error(`Expected the field around ${name}`);
+  return root;
+};
+
+// Expectations come from React Fuse's field.browser.test.tsx: a fieldset named by its legend and
+// described by the description it holds, a disabled set disabling the fields inside, the legend's
+// 16/24px title at both densities, and the responsive root, vertical until its Field.Group is 28rem
+// (448px) wide.
+describe("FieldSet and FieldGroup", () => {
+  it("names the fieldset by its legend, describes it, writes Fuse's parts, and passes axe", async () => {
+    const { host } = mountBilling({ disabled: false, width: 600 });
+    const set = page.getByRole("group", { name: "Billing", exact: true });
+    await expect.element(set).toHaveAccessibleDescription("Where invoices go.");
+    await expect.element(set).toHaveAttribute("data-slot", "field-set");
+    const legend = page.getByText("Billing", { exact: true });
+    await expect.element(legend).toHaveAttribute("data-slot", "field-legend");
+    await expect.element(legend).toHaveAttribute("data-variant", "legend");
+    const style = getComputedStyle(legend.element());
+    expect([style.fontSize, style.lineHeight]).toEqual(["16px", "24px"]);
+    expect(host.querySelector('[data-slot="field-group"]')).not.toBeNull();
+    await assertNoAxeViolations(host);
+  });
+
+  it("disables every field inside a disabled set", async () => {
+    mountBilling({ disabled: true, width: 600 });
+    await expect.element(page.getByRole("textbox", { name: "Company" })).toBeDisabled();
+    await expect.element(page.getByRole("textbox", { name: "Tax ID" })).toBeDisabled();
+    expect(rootOf("Company").hasAttribute("data-disabled")).toBe(true);
+  });
+
+  it.each([
+    [600, "row"],
+    [400, "column"],
+  ] as const)("lays a responsive field in a %dpx FieldGroup out as a %s", async (width, direction) => {
+    mountBilling({ disabled: false, width });
+    await expect.element(page.getByRole("textbox", { name: "Company" })).toBeInTheDocument();
+    expect(rootOf("Company").getAttribute("data-orientation")).toBe("responsive");
+    expect(getComputedStyle(rootOf("Company")).flexDirection).toBe(direction);
+    // A vertical field beside it stays a column at any width.
+    expect(getComputedStyle(rootOf("Tax ID")).flexDirection).toBe("column");
   });
 });
