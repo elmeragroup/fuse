@@ -4,7 +4,8 @@ import { page, userEvent } from "vitest/browser";
 import { consumerCss } from "../../../packages/fuse/test/tailwind-consumer-build";
 import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
-import { mountDialog, mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect-fixtures";
+import { mountDialog } from "./fixtures/effect/dialogs";
+import { mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect/form-controls";
 import { renderDialogOracle, renderSwitchOracle } from "./fixtures/react-fixtures";
 
 // Row G. Unit under test: the `cn` merge each part registers in `forward`. Oracle: React

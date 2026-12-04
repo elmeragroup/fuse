@@ -5,6 +5,7 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MenuRadioGroupChangeEventDetails } from "@base-ui/react/menu";
 
+import { dropdownMenuVariants } from "@elmeragroup/fuse-core/components/dropdown-menu/dropdown-menu-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
@@ -13,7 +14,6 @@ import { CaretRight } from "../../icons/generated/caret-right";
 import { Check } from "../../icons/generated/check";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
-import { dropdownMenuVariants } from "./dropdown-menu-variants";
 
 const dropdownMenuSlots = dropdownMenuVariants();
 /** The shared item face, module-private, which Item and LinkItem render. */

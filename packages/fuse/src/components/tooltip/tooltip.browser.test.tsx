@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -7,6 +8,7 @@ import "../../../dist/styles.css";
 import { nextFrames, pollFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
 import { hoverHeld } from "../../../test/clock-neutral-input";
+import { enterSlideX } from "../../../test/enter-slide";
 import { withLocale } from "../../../test/locale-matrix";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { Tooltip } from "./index";
@@ -28,6 +30,75 @@ async function mountedTooltip(name?: string): Promise<HTMLElement> {
     throw new Error("expected a tooltip");
   }
   return element;
+}
+
+/** The physical side each logical side shows on, by writing direction, as Base UI maps it. */
+const PHYSICAL_SIDE = {
+  ltr: { "inline-start": "left", "inline-end": "right" },
+  rtl: { "inline-start": "right", "inline-end": "left" },
+} as const;
+
+/**
+ * Where a popup on each physical side starts its enter slide: 8px back toward the trigger, so it
+ * slides in from the trigger's side.
+ */
+const SLIDE_START_X = { left: 8, right: -8 } as const;
+
+/** A tooltip on `side`, its trigger centered halfway down, so it fits on either side. */
+function CenteredTooltip({
+  side,
+  direction,
+}: {
+  side: "left" | "right" | "inline-start" | "inline-end";
+  direction: "ltr" | "rtl";
+}) {
+  return (
+    <DirectionProvider direction={direction}>
+      <div
+        style={{ position: "fixed", top: 400, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
+        <Tooltip.Provider delay={0}>
+          <Tooltip.Root>
+            <Tooltip.Trigger>Hint</Tooltip.Trigger>
+            <Tooltip.Content side={side}>Add to library</Tooltip.Content>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      </div>
+    </DirectionProvider>
+  );
+}
+
+/**
+ * Hovers the trigger, then returns the tooltip once its enter transition has finished, and the
+ * horizontal offset its slide started from.
+ */
+async function openSettled(): Promise<{ tooltip: HTMLElement; startX: number }> {
+  const startX = await enterSlideX(
+    (element) => element.matches('[data-slot="tooltip-content"]'),
+    () => hoverOpen("Hint", "Add to library")
+  );
+  const tooltip = roleNamed("tooltip", "Add to library");
+  await Promise.all(tooltip.getAnimations().map((animation) => animation.finished));
+  return { tooltip, startX };
+}
+
+/**
+ * Where an open tooltip's arrow sits: the tooltip's side of the trigger, the gap from the
+ * tooltip's edge that faces the trigger to the arrow's far edge, and the arrow's vertical center
+ * against the trigger's.
+ */
+function arrowFacing(tooltip: HTMLElement) {
+  const arrow = tooltip.querySelector("[data-side]");
+  if (!(arrow instanceof HTMLElement)) throw new Error("expected the arrow");
+  const box = arrow.getBoundingClientRect();
+  const popupBox = tooltip.getBoundingClientRect();
+  const triggerBox = roleNamed("button", "Hint").getBoundingClientRect();
+  const popupSide =
+    popupBox.left + popupBox.width / 2 < triggerBox.left + triggerBox.width / 2 ? "left" : "right";
+  return {
+    popupSide,
+    gap: Math.round(popupSide === "left" ? box.right - popupBox.right : popupBox.left - box.left),
+    offCenter: Math.round(box.top + box.height / 2 - (triggerBox.top + triggerBox.height / 2)),
+  };
 }
 
 describe("Tooltip", () => {
@@ -193,6 +264,39 @@ describe("Tooltip", () => {
     await expect.poll(() => placed.getAttribute("data-side")).toBe("left");
     expect(placed.getAttribute("data-align")).toBe("start");
   });
+});
+
+describe("Tooltip on a logical side", () => {
+  it.each([
+    ["inline-start", "ltr"],
+    ["inline-end", "ltr"],
+    ["inline-start", "rtl"],
+    ["inline-end", "rtl"],
+  ] as const)(
+    "draws a %s tooltip in %s as it draws the physical side it resolves to, and slides it in from the trigger",
+    async (side, direction) => {
+      // Unit under test: the arrow and the enter slide on a logical side. Oracles: the arrow of the
+      // physical side the writing direction maps it to, `inline-start` to `left` in LTR and `right`
+      // in RTL, drawn in LTR; and an 8px slide in from the trigger, from the left for a tooltip on
+      // the right. Base UI reads the direction from its provider, and the CSS from `dir`.
+      const physical = PHYSICAL_SIDE[direction][side];
+      const twin = renderThemed(<CenteredTooltip side={physical} direction="ltr" />);
+      const expected = arrowFacing((await openSettled()).tooltip);
+      expect(expected.popupSide).toBe(physical);
+      twin.unmount();
+
+      document.documentElement.dir = direction;
+      try {
+        renderThemed(<CenteredTooltip side={side} direction={direction} />);
+        const { tooltip, startX } = await openSettled();
+        expect(tooltip.getAttribute("data-side")).toBe(side);
+        expect(arrowFacing(tooltip)).toEqual(expected);
+        expect(startX).toBe(SLIDE_START_X[physical]);
+      } finally {
+        document.documentElement.removeAttribute("dir");
+      }
+    }
+  );
 });
 
 describe("identity", () => {

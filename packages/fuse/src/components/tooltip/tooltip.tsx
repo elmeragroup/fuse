@@ -6,13 +6,13 @@ import type { ComponentProps, ReactElement } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { tooltipVariants } from "@elmeragroup/fuse-core/components/tooltip/tooltip-variants";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
-import { tooltipVariants } from "./tooltip-variants";
 
 const slots = tooltipVariants();
 

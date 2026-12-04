@@ -13,6 +13,22 @@ import type { VariantProps } from "tailwind-variants";
 
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { toastLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { toastStrings } from "@elmeragroup/fuse-core/components/toast/intl/index";
+import {
+  TOAST_SM_UP_MEDIA_QUERY,
+  toastActionClass,
+  toastCloseClass,
+  toastRowClass,
+  toastStatusOf,
+  toastSwipeDirectionsFor,
+  toastTextClass,
+} from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import type { ToastStatus } from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import {
+  withAddedToastPriority,
+  withUpdatedToastPriority,
+} from "@elmeragroup/fuse-core/components/toast/toast-priority";
+import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
@@ -28,15 +44,11 @@ import { definedProps } from "../../internal/defined-props";
 import { Button } from "../button/button";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
-import { toastStrings } from "./intl";
-import { toastVariants, toastViewportVariants } from "./toast-variants";
 
 /** Resolved once at module scope, because these slots have no status axis. */
 const { content, title, description } = toastVariants();
 
-export type ToastStatus = "error" | "info" | "success" | "warning" | "loading";
-
-type ToastPriority = "low" | "high";
+export type { ToastStatus };
 
 export type ToastManagerAddOptions<Data extends object = object> = Omit<PrimitiveAddOptions<Data>, "type"> & {
   /**
@@ -131,38 +143,16 @@ const STATUS_SLOTS = {
   loading: toastVariants({ status: "loading" }),
 } satisfies Record<keyof typeof STATUS_ICONS, ReturnType<typeof toastVariants>>;
 
-function statusFromType(type: string | undefined): keyof typeof STATUS_ICONS {
-  if (type === "error" || type === "info" || type === "success" || type === "warning" || type === "loading") {
-    return type;
-  }
-  return "neutral";
-}
-
-function derivedPriority(type: string | undefined): ToastPriority {
-  return type === "error" ? "high" : "low";
-}
-
 function adaptAddOptions<Data extends object>(
   options: ToastManagerAddOptions<Data>
 ): PrimitiveAddOptions<Data> {
-  const { priority, ...rest } = options;
-  return {
-    ...rest,
-    priority: priority ?? derivedPriority(options.type),
-  };
+  return withAddedToastPriority(options);
 }
 
 function adaptUpdateOptions<Data extends object>(
   options: ToastManagerUpdateOptions<Data>
 ): PrimitiveUpdateOptions<Data> {
-  if (options.priority !== undefined) {
-    return { ...options };
-  }
-  if (Object.hasOwn(options, "type")) {
-    return { ...options, priority: derivedPriority(options.type) };
-  }
-  const { priority: _priority, ...rest } = options;
-  return rest;
+  return withUpdatedToastPriority(options);
 }
 
 type PromiseStateInput<Value, Data extends object> =
@@ -448,32 +438,14 @@ type ToastPlacement = NonNullable<VariantProps<typeof toastViewportVariants>["pl
 
 type ToastSwipeDirection = NonNullable<ComponentProps<typeof ToastPrimitive.Root>["swipeDirection"]>;
 
-/** Tailwind's `sm:` breakpoint, where a placement starts to move the stack. */
-const SM_UP_MEDIA_QUERY = "(width >= 40rem)";
-
 /**
- * Swipe-to-dismiss directions per anchored edge: toward the horizontal side the stack sits
- * on, or right for a centered stack, and toward the vertical edge. Module constants keep the array
- * identity stable across renders.
- */
-const SWIPE_DIRECTIONS = {
-  "bottom-left": ["down", "left"],
-  "bottom-right": ["down", "right"],
-  "top-left": ["up", "left"],
-  "top-right": ["up", "right"],
-} as const satisfies Record<string, ToastSwipeDirection>;
-
-/**
- * Placement only moves the stack from `sm` up. Below `sm` every placement renders the
- * default bottom stack, so it keeps the default down or right swipe too.
+ * The placement's swipe directions, as Base UI's `swipeDirection` takes them. Core's table holds
+ * module constants, so the array identity stays stable across renders.
  */
 function swipeDirectionFor(placement: ToastPlacement, isSmUp: boolean): ToastSwipeDirection {
-  if (!isSmUp) {
-    return SWIPE_DIRECTIONS["bottom-right"];
-  }
-  const vertical = placement.startsWith("top") ? "top" : "bottom";
-  const horizontal = placement.endsWith("left") ? "left" : "right";
-  return SWIPE_DIRECTIONS[`${vertical}-${horizontal}`];
+  // SAFETY: core's directions are Base UI's swipe direction names, and Base UI reads the array
+  // without changing it.
+  return toastSwipeDirectionsFor(placement, isSmUp) as ToastSwipeDirection;
 }
 
 type ToastPlacementContextValue = {
@@ -484,7 +456,7 @@ type ToastPlacementContextValue = {
 /** The placement `Toast.Root` reads; a root outside a Fuse viewport keeps the bottom-right defaults. */
 const ToastPlacementContext = createContext<ToastPlacementContextValue>({
   placement: "bottom-right",
-  swipeDirection: SWIPE_DIRECTIONS["bottom-right"],
+  swipeDirection: swipeDirectionFor("bottom-right", false),
 });
 
 export type ToastViewportProps = ComponentProps<typeof ToastPrimitive.Viewport> &
@@ -513,7 +485,7 @@ export function ToastViewport({
   ...props
 }: ToastViewportProps): ReactElement | null {
   const strings = useLocalizedStrings(toastStrings);
-  const isSmUp = useMediaQuery(SM_UP_MEDIA_QUERY);
+  const isSmUp = useMediaQuery(TOAST_SM_UP_MEDIA_QUERY);
   const swipeDirection = swipeDirectionFor(placement, isSmUp);
   const placementContext = useMemo(() => ({ placement, swipeDirection }), [placement, swipeDirection]);
   // The provider wraps the part, not its children: a `render` element's own children
@@ -552,7 +524,7 @@ export function ToastRoot({
   ...props
 }: ComponentProps<typeof ToastPrimitive.Root>): ReactElement {
   const { placement, swipeDirection } = use(ToastPlacementContext);
-  const status = statusFromType(toast.type);
+  const status = toastStatusOf(toast.type);
   const { root } = STATUS_SLOTS[status];
   return (
     <ToastPrimitive.Root
@@ -613,7 +585,7 @@ export function ToastAction({
   return (
     <ToastPrimitive.Action
       data-slot="toast-action"
-      className={mergeClassName(className, "mt-2 w-fit")}
+      className={mergeClassName(className, toastActionClass)}
       render={<Button size="sm" variant="outline" />}
       {...props}
     />
@@ -639,7 +611,7 @@ function hasVisibleChildren(children: ReactNode): boolean {
  */
 export function ToastClose({ className, label, children, ...props }: ToastCloseProps): ReactElement {
   const strings = useLocalizedStrings(overlayCloseStrings);
-  const closeClassName = mergeClassName(className, "absolute top-2 right-2 text-muted-foreground");
+  const closeClassName = mergeClassName(className, toastCloseClass);
   if (hasVisibleChildren(children)) {
     return (
       <ToastPrimitive.Close
@@ -678,16 +650,16 @@ function ToastList(): ReactElement {
 }
 
 function BuiltInToast({ toast }: { toast: ToastObject<object> }): ReactElement {
-  const status = statusFromType(toast.type);
+  const status = toastStatusOf(toast.type);
   const { icon } = STATUS_SLOTS[status];
   const Glyph = STATUS_ICONS[status];
 
   return (
     <ToastRoot toast={toast}>
       <ToastContent>
-        <div className="flex items-start gap-2 pr-8">
+        <div className={toastRowClass}>
           {Glyph ? <Glyph data-toast-icon aria-hidden="true" className={icon()} /> : null}
-          <div className="flex min-w-0 flex-col gap-1 overflow-hidden">
+          <div className={toastTextClass}>
             <ToastTitle />
             <ToastDescription />
             <ToastAction />

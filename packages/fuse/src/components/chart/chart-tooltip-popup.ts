@@ -12,9 +12,9 @@ import {
   overlayPositionerClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tooltipShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/tooltip";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
-import { tooltipShellClass } from "../../styles/inner-corner/tooltip";
 import { TOOLTIP_EDGE } from "./layout/tooltip-place";
 import type { PlaceSize } from "./layout/tooltip-place";
 

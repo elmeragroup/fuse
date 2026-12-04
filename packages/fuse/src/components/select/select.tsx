@@ -7,6 +7,11 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import {
+  selectContentVariants,
+  selectTriggerVariants,
+} from "@elmeragroup/fuse-core/components/select/select-variants";
+import { pageList } from "@elmeragroup/fuse-core/dom/list-page";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
@@ -18,7 +23,6 @@ import { definedProps } from "../../internal/defined-props";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
-import { selectContentVariants, selectTriggerVariants } from "./select-variants";
 
 const selectContentSlots = selectContentVariants();
 
@@ -136,12 +140,9 @@ export function SelectContent({
   const listRef = useRef<HTMLDivElement>(null);
   // Base UI focuses the popup while no option is highlighted, as after a mouse open, and leaves
   // PageUp and PageDown to the browser, which scrolls the focused element. The list scrolls here,
-  // not the popup, so the popup pages the list itself and focus stays where Base UI put it. A page
-  // is the list's height less its scroll padding, the arrow at each end, so the row under the down
-  // arrow starts the next page clear of the up arrow. A list no taller than its padding pages by
-  // its whole height. A list that cannot scroll in the key's direction leaves the key to the
-  // browser, which scrolls the page when no scroll lock holds it. A consumer's `preventDefault()` or
-  // `preventBaseUIHandler()` cancels it.
+  // not the popup, so the popup pages the list itself, as core's `pageList` describes, and focus
+  // stays where Base UI put it. A consumer's `preventDefault()` or `preventBaseUIHandler()` cancels
+  // it.
   const handleKeyDown: SelectContentProps["onKeyDown"] = (event) => {
     onKeyDown?.(event);
     const list = listRef.current;
@@ -154,18 +155,7 @@ export function SelectContent({
     ) {
       return;
     }
-    const down = event.key === "PageDown";
-    const style = getComputedStyle(list);
-    const padding =
-      (Number.parseFloat(style.scrollPaddingTop) || 0) + (Number.parseFloat(style.scrollPaddingBottom) || 0);
-    const usable = list.clientHeight - padding;
-    const page = usable > 0 ? usable : list.clientHeight;
-    // Scroll at once and keep the key only if the list moved. Measuring the room left first fails
-    // at a browser zoom, where rounding makes a list at its end report room and one with a sliver
-    // of room report none.
-    const before = list.scrollTop;
-    list.scrollBy({ top: down ? page : -page, behavior: "instant" });
-    if (list.scrollTop !== before) {
+    if (pageList(list, event.key === "PageDown")) {
       event.preventDefault();
     }
   };

@@ -1,0 +1,321 @@
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { AlertDialog } from "../src/alert-dialog";
+import { Form } from "../src/form";
+import { LocaleProvider } from "../src/locale-provider";
+import { mountEffect } from "./mount";
+
+// Expectations come from React Fuse's alert-dialog.browser.test.tsx: the popup is an alertdialog
+// named by its title and described by its body, focus lands on Cancel or the action by variant,
+// Tab stays inside, Escape and Cancel close it and return focus to the trigger, a press on the
+// scrim does not, Cancel is named in each locale, and a held Enter cannot answer it.
+
+const TITLE = "Delete this order?";
+const ACTION = "Delete";
+const BODY = "This permanently removes the order.";
+
+const CANCEL_COPY = { "nb-NO": "Avbryt", "sv-SE": "Avbryt", "en-US": "Cancel", "fi-FI": "Peruuta" } as const;
+const CLOSE_COPY = { "nb-NO": "Lukk", "sv-SE": "Stäng", "en-US": "Close", "fi-FI": "Sulje" } as const;
+const LOCALES = ["nb-NO", "sv-SE", "en-US", "fi-FI"] as const;
+
+const ConfirmMessage = UiSchema.TaggedEnum({
+  RequestedOpen: {},
+  RequestedClose: { reason: Schema.String },
+  Acted: {},
+  Submitted: {},
+  Checked: {},
+});
+
+const ConfirmProps = Schema.Struct({
+  variant: Schema.Literals(["destructive", "neutral"]),
+  isActionDisabled: Schema.Boolean,
+  /** Where the dialog is drawn: beside a "Behind" button, or inside a form that opens it on submit. */
+  inForm: Schema.Boolean,
+  /** Whether an element in the body takes the first focus, marked with the kit's part. */
+  bodyFocus: Schema.Boolean,
+  cancelLabel: Schema.NullOr(Schema.String),
+  /** The dialog's `locale` option. */
+  locale: Schema.NullOr(Schema.Literals(LOCALES)),
+  /** The locale of a `LocaleProvider` around the dialog, or none. */
+  provider: Schema.NullOr(Schema.Literals(LOCALES)),
+});
+
+type ConfirmOptions = typeof ConfirmProps.Type;
+
+const DEFAULTS: ConfirmOptions = {
+  variant: "destructive",
+  isActionDisabled: false,
+  inForm: false,
+  bodyFocus: false,
+  cancelLabel: null,
+  locale: null,
+  provider: null,
+};
+
+/**
+ * A Fuse alert dialog whose open state lives in the model. It prints the close reasons, the
+ * actions, the form's submits and a checkpoint, so a test reads what each input sent.
+ */
+const Confirm = Html.component({
+  name: "Confirm",
+  props: ConfirmProps,
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    closes: Schema.Array(Schema.String),
+    actions: Schema.Finite,
+    submits: Schema.Finite,
+    checked: Schema.Boolean,
+  }),
+  message: ConfirmMessage,
+}).make({
+  init: () => ({ open: false, closes: [], actions: 0, submits: 0, checked: false }),
+  update: {
+    RequestedOpen: ($) => $.evolve({ open: () => true }),
+    RequestedClose: ($, { reason }) => $.evolve({ open: () => false, closes: (all) => [...all, reason] }),
+    Acted: ($) => $.evolve({ actions: (count) => count + 1 }),
+    Submitted: ($) => $.evolve({ open: () => true, submits: (count) => count + 1 }),
+    Checked: ($) => $.evolve({ checked: () => true }),
+  },
+  view: (h, model) => {
+    const props = h.props;
+    const dialog = AlertDialog(h, {
+      props: { open: model.open },
+      locale: props.locale ?? undefined,
+      onEmit: {
+        RequestedOpen: () => ConfirmMessage.RequestedOpen(),
+        RequestedClose: ({ reason }) => ConfirmMessage.RequestedClose({ reason }),
+        Settled: () => undefined,
+      },
+      view: (alert) =>
+        h.div.children(
+          props.inForm ? null : alert.trigger(h.button).children("Delete order"),
+          alert.content(
+            {
+              title: TITLE,
+              actionLabel: ACTION,
+              variant: props.variant,
+              isActionDisabled: props.isActionDisabled,
+              cancelLabel: props.cancelLabel ?? undefined,
+              onAction: ConfirmMessage.Acted(),
+            },
+            props.bodyFocus
+              ? alert.initialFocus(h.span.attr("tabindex", "-1")).children("Custom focus target")
+              : null,
+            BODY
+          )
+        ),
+    });
+    const scene = props.inForm
+      ? Form(h, {
+          onEmit: { Submitted: () => ConfirmMessage.Submitted() },
+          view: (form) =>
+            form
+              .root(h.form.attr("aria-label", "Payment"))
+              .children(
+                h.input.attrs({ "aria-label": "Amount", name: "amount" }),
+                h.button.attr("type", "submit").children("Send"),
+                dialog
+              ),
+        })
+      : h.div.children(h.button.attr("type", "button").children("Behind"), dialog);
+    const body = h.div.children(
+      scene,
+      h.button
+        .attr("type", "button")
+        .on("click", () => ConfirmMessage.Checked())
+        .children("Checkpoint"),
+      h.output
+        .attr("aria-label", "Record")
+        .children(
+          `${model.checked ? "Checked" : "Pending"} closes=${model.closes.join(",")} actions=${String(model.actions)} submits=${String(model.submits)}`
+        )
+    );
+    return props.provider === null
+      ? body
+      : LocaleProvider(h, { props: { locale: props.provider }, view: () => body });
+  },
+});
+
+const mount = (options: Partial<ConfirmOptions> = {}) =>
+  mountEffect((container, key) =>
+    BrowserHost.mount(Confirm, { ...DEFAULTS, ...options }, container, { key })
+  );
+
+async function open(): Promise<HTMLElement> {
+  await userEvent.click(page.getByRole("button", { name: "Delete order", exact: true }));
+  return popup();
+}
+
+async function popup(): Promise<HTMLElement> {
+  const dialog = page.getByRole("alertdialog", { name: TITLE });
+  await expect.element(dialog).toBeInTheDocument();
+  const element = dialog.element();
+  if (!(element instanceof HTMLElement)) throw new Error("Expected the popup");
+  return element;
+}
+
+/**
+ * The record once every message sent so far has landed. A later message marks that moment: the
+ * checkpoint's press while the dialog is closed, or Escape while it is open, since the modal makes
+ * the checkpoint inert. Escape then adds `escape-key` to the closes it prints.
+ */
+async function record(): Promise<string> {
+  const open = page.getByRole("alertdialog").query() !== null;
+  if (open) await userEvent.keyboard("{Escape}");
+  else await userEvent.click(page.getByRole("button", { name: "Checkpoint" }));
+  // Found by its label, not its role: the open modal takes the page out of the accessibility tree.
+  const output = document.querySelector('output[aria-label="Record"]');
+  if (output === null) throw new Error("Expected the record");
+  await vi.waitFor(() => {
+    expect(output.textContent).toMatch(open ? /escape-key actions/ : /^Checked/);
+  });
+  return output.textContent;
+}
+
+const named = (name: string) => page.getByRole("button", { name, exact: true });
+
+describe("AlertDialog", () => {
+  it("opens in the top layer as an alertdialog named by its title and described by its body, and passes axe", async () => {
+    const { host } = mount();
+    const dialog = await open();
+    expect(dialog.getAttribute("data-slot")).toBe("dialog-content");
+    expect(dialog.closest('[data-slot="dialog-portal"]')?.matches(":popover-open")).toBe(true);
+    expect(page.getByRole("dialog").query()).toBeNull();
+    await expect.element(page.getByRole("alertdialog")).toHaveAccessibleDescription(BODY);
+    await assertNoAxeViolations(host);
+    await assertNoAxeViolations(dialog);
+  });
+
+  it("focuses Cancel for a destructive confirmation, keeps Tab inside, and returns focus on Escape", async () => {
+    mount();
+    const dialog = await open();
+    await expect.element(named("Cancel")).toHaveFocus();
+    const buttons = [...dialog.querySelectorAll<HTMLElement>("button")];
+    const first = buttons[0];
+    const last = buttons.at(-1);
+    if (first === undefined || last === undefined || first === last) throw new Error("Expected two buttons");
+    last.focus();
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(first);
+    });
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(last);
+    });
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      expect(page.getByRole("alertdialog").query()).toBeNull();
+    });
+    await expect.element(named("Delete order")).toHaveFocus();
+    expect(await record()).toBe("Checked closes=escape-key actions=0 submits=0");
+  });
+
+  it("sends nothing on a press on the scrim", async () => {
+    mount();
+    const dialog = await open();
+    const scrim = document.querySelector('[data-slot="dialog-overlay"]');
+    if (!(scrim instanceof HTMLElement)) throw new Error("Expected the scrim");
+    // The corner sits clear of the centered popup, so the pointer lands on the scrim.
+    await userEvent.click(scrim, { position: { x: 2, y: 2 } });
+    expect(dialog.hasAttribute("data-open")).toBe(true);
+    // Escape's close is the first: the press on the scrim sent none before it.
+    expect(await record()).toBe("Pending closes=escape-key actions=0 submits=0");
+  });
+
+  it.each([
+    ["the action for a neutral confirmation", { variant: "neutral" }, () => named(ACTION)],
+    [
+      "Cancel for a neutral confirmation whose action is disabled",
+      { variant: "neutral", isActionDisabled: true },
+      () => named("Cancel"),
+    ],
+    [
+      "an element the body marks with initialFocus over the variant's",
+      { bodyFocus: true },
+      () => page.getByText("Custom focus target", { exact: true }),
+    ],
+  ] as const)("focuses %s", async (_label, options, target) => {
+    mount(options);
+    await open();
+    await expect.element(target()).toHaveFocus();
+  });
+
+  it("sends the action's message and stays open, and closes from Cancel with close-press", async () => {
+    mount();
+    await open();
+    await userEvent.click(named(ACTION));
+    expect((await popup()).hasAttribute("data-open")).toBe(true);
+    await userEvent.click(named("Cancel"));
+    await vi.waitFor(() => {
+      expect(page.getByRole("alertdialog").query()).toBeNull();
+    });
+    expect(await record()).toBe("Checked closes=close-press actions=1 submits=0");
+  });
+
+  it("disables the action natively and leaves Cancel enabled", async () => {
+    mount({ isActionDisabled: true });
+    await open();
+    await expect.element(named(ACTION)).toBeDisabled();
+    await expect.element(named("Cancel")).toBeEnabled();
+  });
+
+  it("names Cancel from the nearest LocaleProvider in every locale, and draws no corner close button", async () => {
+    for (const provider of LOCALES) {
+      const { stop } = mount({ provider });
+      await open();
+      await expect.element(named(CANCEL_COPY[provider])).toBeInTheDocument();
+      expect(named(CLOSE_COPY[provider]).query(), provider).toBeNull();
+      await stop();
+    }
+  });
+
+  it.each([
+    ["the locale option over the provider's", { locale: "fi-FI", provider: "nb-NO" }, "Peruuta"],
+    ["cancelLabel over both", { cancelLabel: "Keep it", locale: "fi-FI", provider: "nb-NO" }, "Keep it"],
+    ["en-US with neither", {}, "Cancel"],
+  ] as const)("names Cancel with %s", async (_label, options, name) => {
+    mount(options);
+    await open();
+    await expect.element(named(name)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["destructive", "Cancel"],
+    ["neutral", ACTION],
+  ] as const)(
+    "ignores the repeats of the Enter that opened a %s dialog in a form, and takes a fresh press on %s",
+    async (variant, focused) => {
+      mount({ variant, inForm: true });
+      page.getByRole("textbox", { name: "Amount" }).element().focus();
+      await whileKeyHeld("Enter", async (repeat) => {
+        await expect.element(named(focused)).toHaveFocus();
+        for (let press = 0; press < 3; press += 1) await repeat();
+      });
+      expect((await popup()).hasAttribute("data-open")).toBe(true);
+
+      // A repeat that pressed Cancel would have closed the dialog, and this Enter would land on the
+      // field and submit again; one that pressed the action would count more than one action.
+      // Cancel and the action are `type="button"`, so neither submits the form around them.
+      await userEvent.keyboard("{Enter}");
+      if (variant === "destructive")
+        await vi.waitFor(() => {
+          expect(page.getByRole("alertdialog").query()).toBeNull();
+        });
+      expect(await record()).toBe(
+        variant === "destructive"
+          ? "Checked closes=close-press actions=0 submits=1"
+          : "Pending closes=escape-key actions=1 submits=1"
+      );
+    }
+  );
+});
