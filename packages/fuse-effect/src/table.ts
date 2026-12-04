@@ -63,6 +63,7 @@ import {
   verticalTableValueClass,
 } from "@elmeragroup/fuse-core/components/table/table-classes";
 import { verticalTableCellText } from "@elmeragroup/fuse-core/components/table/vertical-table-cell-text";
+import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { styled } from "./internal/styled";
@@ -124,7 +125,7 @@ const watchStop = (viewport: HTMLElement): (() => void) => {
   return () => {
     sizes.disconnect();
     content.disconnect();
-    if (frame !== null) view.cancelAnimationFrame(frame);
+    if (frame !== null) windowShowing(viewport.ownerDocument)?.cancelAnimationFrame(frame);
   };
 };
 
