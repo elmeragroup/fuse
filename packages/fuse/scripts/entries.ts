@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse-core/icons/roster";
 import {
+  coreSourceRoot,
   fileExists,
   isSkippedSourceFile,
   resolveExistingSource,
@@ -10,7 +12,6 @@ import {
 } from "@elmeragroup/fuse-core/scripts/source-closure";
 import type { CoreSourceFile } from "@elmeragroup/fuse-core/scripts/source-closure";
 
-import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "../src/icons/roster.ts";
 import { requireFlagsDirectory } from "./flag-assets.ts";
 import { parseFacadeValueExports } from "./parse-facade.ts";
 import { packageRootFromScript, toPosix } from "./paths.ts";
@@ -160,7 +161,6 @@ export const runtimeDependencies = [
   "clsx",
   "tailwind-merge",
   "tailwind-variants",
-  "@phosphor-icons/react",
   "@internationalized/string",
   "sugar-high",
   "libphonenumber-js",
@@ -359,13 +359,15 @@ function cssEntries(packageRoot: string): CssExportEntry[] {
 }
 
 function flagAssetPattern(packageRoot: string): AssetPatternExport | undefined {
-  if (requireFlagsDirectory(join(packageRoot, "src/flags")) === "missing") {
+  if (requireFlagsDirectory(join(coreSourceRoot(packageRoot), "flags")) === "missing") {
     return undefined;
   }
+  // The SVGs live in core. In the workspace `flags/` links to core's folder, so the source export
+  // stays inside the package; the build copies them beside core's manifest for the published one.
   return {
     subpath: "flags/*.svg",
-    sourceFile: "src/flags/*.svg",
-    publishFile: "flags/*.svg",
+    sourceFile: "flags/*.svg",
+    publishFile: "core/flags/*.svg",
   };
 }
 

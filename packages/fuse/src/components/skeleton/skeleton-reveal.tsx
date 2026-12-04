@@ -6,11 +6,11 @@ import type { ReactElement, ReactNode } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { windowOf } from "../../internal/dom-node";
 import { skeletonRevealStrings } from "./intl";
 import { SkeletonPane } from "./skeleton-pane";
 import { PaneExclusion } from "./skeleton-reveal-exclusion";

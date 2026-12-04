@@ -7,7 +7,8 @@
  * lends its rounded corners to a block that sits in one. Blocks come from the skeleton roles in
  * `theme/tokens/skeleton-roles.ts` instead of skullet's paint heuristic.
  */
-import { isElement, isText, windowOf } from "../../internal/dom-node";
+import { isElement, isText, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { skeletonRoleOf } from "../../theme/tokens/skeleton-roles";
 import type { SkeletonRole } from "../../theme/tokens/skeleton-roles";
 import { scaleOf } from "./skeleton-geometry";

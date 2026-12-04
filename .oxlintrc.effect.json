@@ -18,6 +18,7 @@
     "apps/first-paint-tanstack-start/src/routeTree.gen.ts",
     "apps/first-paint-react-router/.react-router/**",
     "**/.artifacts/**",
+    "packages/fuse/flags/**",
     "**/.cache/**",
     "**/node_modules/**",
     ".ref/**",

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FocusEvent, PointerEvent, RefObject } from "react";
 
+import { deepActiveElement, hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { deepActiveElement, hasFocus } from "../../internal/active-element";
-import { containsAcrossShadowRoots } from "../../internal/dom-node";
 
 function subscribeToVisibility(onChange: () => void): () => void {
   document.addEventListener("visibilitychange", onChange);

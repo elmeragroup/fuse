@@ -38,17 +38,20 @@ import {
 } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
-import { xGlyph } from "@elmeragroup/fuse-core/icons/glyphs";
+import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { glyph } from "./internal/glyph";
 import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+
+/** The close button's cross, Phosphor's bold `X` as React Fuse draws it. */
+const cross = phosphorIcon(X);
 
 /** The overlay's `close` string in a locale. */
 const closeLabelIn = (locale: SupportedLocale): string =>
@@ -159,7 +162,7 @@ export const Dialog = <Msg, RV = never, RF = never>(
                   )
                 )
               )
-              .children(glyph(h, xGlyph));
+              .children(cross(h));
           const explicit =
             contentOptions.closeLabel ?? (locale === undefined ? undefined : closeLabelIn(locale));
           const closeButton =

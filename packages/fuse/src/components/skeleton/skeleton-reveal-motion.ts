@@ -19,7 +19,8 @@
  * Reduced motion follows Fuse's central rule. The height changes at once and nothing staggers,
  * while the opacity fades stay.
  */
-import { isText, windowOf } from "../../internal/dom-node";
+import { isText, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { localHeight, scaleOf } from "./skeleton-geometry";
 import { RootHeight } from "./skeleton-reveal-height";
 import type { HeightChange } from "./skeleton-reveal-height";

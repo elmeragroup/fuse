@@ -73,7 +73,8 @@
  * a scroll event has come, and input that never scrolls, such as a tap, leaves the end owed to the
  * same scroll.
  */
-import { windowShowing } from "../../internal/dom-node";
+import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { createCarouselInput } from "./carousel-input";
 import { measureCarousel, scrollPositionOf } from "./carousel-measure";
 import type { CarouselOrientation, CarouselReading, Size } from "./carousel-measure";

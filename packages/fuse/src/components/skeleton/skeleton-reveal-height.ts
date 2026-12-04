@@ -4,7 +4,8 @@
  * it eases. It owns the one running ease, the declarations it writes on the root and puts back, and
  * the reader of the root's natural height every ease targets. `RevealMotion` runs the pane fades.
  */
-import { windowOf, windowShowing } from "../../internal/dom-node";
+import { windowOf, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { localHeight, ownHeight } from "./skeleton-geometry";
 import { RESIZE_EASING, RESIZE_MS } from "./skeleton-reveal-plan";
 

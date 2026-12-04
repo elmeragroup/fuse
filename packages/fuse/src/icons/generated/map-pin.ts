@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { MapPin as PhosphorMapPin } from "@phosphor-icons/react/dist/ssr/MapPin";
+import { MapPin as glyph } from "@elmeragroup/fuse-core/icons/phosphor/map-pin";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const MapPin = createElmeraIcon(PhosphorMapPin, "MapPin");
+export const MapPin = createElmeraIcon(glyph, "MapPin");

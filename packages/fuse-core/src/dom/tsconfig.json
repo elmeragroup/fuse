@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  // The browser modules: core's DOM code, which each renderer adapts. A module here may import the
+  // rest of core; the rest of core may not import these.
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  },
+  "include": [".", "../../process-env.d.ts"],
+  "exclude": []
+}

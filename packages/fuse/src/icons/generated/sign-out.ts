@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { SignOut as PhosphorSignOut } from "@phosphor-icons/react/dist/ssr/SignOut";
+import { SignOut as glyph } from "@elmeragroup/fuse-core/icons/phosphor/sign-out";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const SignOut = createElmeraIcon(PhosphorSignOut, "SignOut");
+export const SignOut = createElmeraIcon(glyph, "SignOut");

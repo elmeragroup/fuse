@@ -1,4 +1,4 @@
-import { isHTMLElement } from "./dom-node";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /** Input types that take no typed text, such as a Slider thumb's `range` input. */
 const NON_TEXT_INPUT_TYPES = new Set([

@@ -1,35 +1,28 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "./roster";
-import type { PhosphorIconName } from "./roster";
+import {
+  BESPOKE_ICON_NAMES,
+  iconModuleSlug,
+  LOGO_NAMES,
+  PHOSPHOR_ICON_NAMES,
+} from "@elmeragroup/fuse-core/icons/roster";
+import type { PhosphorIconName } from "@elmeragroup/fuse-core/icons/roster";
 
 const GENERATED_FILE_HEADER = `/**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
 `;
 
-export function iconModuleSlug(name: string): string {
-  let slug = "";
-  let index = 0;
-  for (const letter of name) {
-    const isUpper = letter >= "A" && letter <= "Z";
-    const next = isUpper ? letter.toLowerCase() : letter;
-    slug += index > 0 && isUpper ? `-${next}` : next;
-    index += 1;
-  }
-  return slug;
-}
-
 export function generatedAdapterSource(name: PhosphorIconName): string {
-  return `${GENERATED_FILE_HEADER}import { ${name} as Phosphor${name} } from "@phosphor-icons/react/dist/ssr/${name}";
+  return `${GENERATED_FILE_HEADER}import { ${name} as glyph } from "@elmeragroup/fuse-core/icons/phosphor/${iconModuleSlug(name)}";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const ${name} = createElmeraIcon(Phosphor${name}, "${name}");
+export const ${name} = createElmeraIcon(glyph, "${name}");
 `;
 }
 

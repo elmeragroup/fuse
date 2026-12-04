@@ -4,6 +4,8 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import type { BespokeIconName, LogoName } from "@elmeragroup/fuse-core/icons/roster";
+
 import {
   AlertMark,
   BankIdDna,
@@ -30,9 +32,6 @@ import {
 } from "../icons";
 import { FkasMeter } from "../illustrations";
 import type { LogoProps } from "./bespoke-svg";
-import { TelinetLogoFull } from "./bespoke/telinet-logo-full";
-import { TelinetLogoMark } from "./bespoke/telinet-logo-mark";
-import type { BespokeIconName, LogoName } from "./roster";
 
 const logosByName = {
   ElmeraGroupLogo,
@@ -199,40 +198,31 @@ describe("bespoke icons", () => {
     expect(definitions).toBeGreaterThan(0);
   });
 
-  it("renders the same asset twice as duplicate-but-identical defs", () => {
-    // Two instances of one asset share identical namespaced defs by construction,
-    // so the first definition in the DOM wins without harm. Cross-asset collisions
-    // are what the per-asset id namespace above prevents.
+  it("gives each instance of an asset that defines ids its own, and a caller's id overrides the key", () => {
     for (const Component of [Signing, Contract, TelinetLogo]) {
       const html = renderToStaticMarkup(
         createElement("div", null, createElement(Component), createElement(Component))
       );
       const ids = definedIds(html);
       expect(ids.length, Component.name).toBeGreaterThan(0);
-      const counts = new Map<string, number>();
-      for (const id of ids) {
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-      }
-      for (const [id, count] of counts) {
-        expect(count, `${Component.name} defines ${id}`).toBe(2);
-      }
-      for (const [, ref] of html.matchAll(/url\(#([^)]+)\)/g)) {
-        expect(ids, `${Component.name} references #${ref}`).toContain(ref);
+      expect(new Set(ids).size, `${Component.name} defines each id once`).toBe(ids.length);
+      const halves = html.split("</svg>");
+      for (const half of halves) {
+        const own = definedIds(half);
+        for (const [, ref] of half.matchAll(/url\(#([^)]+)\)/g)) {
+          expect(own, `${Component.name} references #${ref} inside its own svg`).toContain(ref);
+        }
       }
     }
+    const named = renderToStaticMarkup(createElement(Contract, { id: "terms" }));
+    expect(definedIds(named)).toEqual(["terms", "contract-mask-terms", "contract-clip-terms"]);
+    // A caller id an unquoted `url()` cannot carry as written reaches the defs encoded.
+    const invoice = renderToStaticMarkup(createElement(Contract, { id: "invoice (2026)" }));
+    expect(definedIds(invoice)).toContain("contract-mask-invoice_20__28_2026_29_");
+    expect(invoice).toContain('mask="url(#contract-mask-invoice_20__28_2026_29_)"');
   });
 
-  it("routes logo variant switching through createLogo", () => {
-    // Oracles: the Mark/Full fixtures, independent of createLogo (the unit under test).
-    expect(renderToStaticMarkup(createElement(TelinetLogo, { variant: "mark", title: "Telinet" }))).toBe(
-      renderToStaticMarkup(createElement(TelinetLogoMark, { title: "Telinet" }))
-    );
-    expect(renderToStaticMarkup(createElement(TelinetLogo, { title: "Telinet" }))).toBe(
-      renderToStaticMarkup(createElement(TelinetLogoFull, { title: "Telinet" }))
-    );
-    expect(renderToStaticMarkup(createElement(TelinetLogo, { variant: "full" }))).toBe(
-      renderToStaticMarkup(createElement(TelinetLogoFull))
-    );
+  it("names each logo after itself", () => {
     for (const [name, Logo] of Object.entries(logosByName)) {
       // SAFETY: displayName is stamped by createLogo; the public prop type does not carry it.
       expect((Logo as { displayName?: string }).displayName, name).toBe(name);

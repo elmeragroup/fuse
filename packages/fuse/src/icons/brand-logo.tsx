@@ -1,5 +1,11 @@
 import type { ComponentPropsWithoutRef, ReactElement } from "react";
 
+import {
+  BRAND_LOGOS,
+  BRAND_MARK_CLAMP_CLASS,
+  BRAND_MARK_SPAN_CLASS,
+} from "@elmeragroup/fuse-core/icons/brand-logos";
+import type { LogoName } from "@elmeragroup/fuse-core/icons/roster";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { BRANDS } from "@elmeragroup/fuse-core/theme/theme-input";
 import type { BrandCode } from "@elmeragroup/fuse-core/theme/theme-input";
@@ -22,27 +28,15 @@ export type BrandLogoProps = Omit<ComponentPropsWithoutRef<"span">, "children"> 
   title?: string;
 };
 
-const BRAND_MARKS = {
-  fkas: FjordkraftLogo,
-  fkab: FjordkraftForetagLogo,
-  tkas: TrondelagkraftLogo,
-  guen: GudbrandsdalEnergiLogo,
-  fkse: TelinetLogo,
-  elma: null,
-  ngfi: NordicGreenEnergyLogo,
-} satisfies Record<BrandCode, ((props: LogoProps) => ReactElement) | null>;
-
-// The ngfi and fkse svgs have a viewBox but no width or height, so the clamp below would collapse
-// them to 0 by 0 in a span nobody sizes. They fall back to their viewBox extent.
-const MARK_FALLBACK_SIZES = {
-  fkas: null,
-  fkab: null,
-  tkas: null,
-  guen: null,
-  fkse: { width: 83.397, height: 64.796 },
-  elma: null,
-  ngfi: { width: 203, height: 199 },
-} satisfies Record<BrandCode, { readonly width: number; readonly height: number } | null>;
+/** The React logo for each logo name the brands use, drawn from core's brand record. */
+const LOGOS = {
+  FjordkraftForetagLogo,
+  FjordkraftLogo,
+  GudbrandsdalEnergiLogo,
+  NordicGreenEnergyLogo,
+  TelinetLogo,
+  TrondelagkraftLogo,
+} satisfies Partial<Record<LogoName, (props: LogoProps) => ReactElement>>;
 
 /**
  * A brand's logo in a span named as an image. A brand without artwork renders its display name.
@@ -68,24 +62,14 @@ export function BrandLogo({
   if (displayName === undefined) {
     throw new Error(`Unhandled brand: ${String(brand)}`);
   }
-  const Mark = BRAND_MARKS[brand];
-  const drawsMark = Mark !== null && variant === "mark";
-  // A drawn mark's svg is clamped to its span in both directions, so a caller who sizes the span
-  // sizes the artwork. The clamp holds no `size-` class, so a menu row's or button's icon rule
-  // still sizes an unsized mark. `shrink-0` keeps Firefox and WebKit from shrinking the span to
-  // 0px wide in a cramped row, because the clamped svg adds no min-content width. Chromium keeps
-  // the width either way, so no Chromium test can catch its loss. Without preflight, `inline-flex`
-  // would beat the user agent's `[hidden]` rule, so the span re-applies it.
-  const markProps = drawsMark
-    ? { className: "max-h-full min-h-full max-w-full min-w-full", ...MARK_FALLBACK_SIZES[brand] }
-    : null;
+  const logo = BRAND_LOGOS[brand];
+  const Mark = logo === null ? null : LOGOS[logo.name];
+  const drawsMark = logo !== null && variant === "mark";
+  const markProps = drawsMark ? { className: BRAND_MARK_CLAMP_CLASS, ...logo.markSize } : null;
   return (
     <span
       aria-label={ariaLabel ?? title ?? displayName}
-      className={cn(
-        drawsMark && "inline-flex shrink-0 [&[hidden]:not([hidden=until-found])]:hidden",
-        className
-      )}
+      className={cn(drawsMark && BRAND_MARK_SPAN_CLASS, className)}
       {...rest}
       data-variant={variant}
       role="img">

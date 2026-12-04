@@ -2,7 +2,9 @@
   "extends": "@elmeragroup/typescript-config/base.json",
   "compilerOptions": {
     // No DOM and no Node types: core holds no framework or runtime code, so a runtime-specific
-    // global fails the type check here. The language level is Fuse's, whose build emits core.
+    // global fails the type check here. The browser modules in `src/dom` check against the DOM in
+    // `src/dom/tsconfig.json`, and a module here that imports one fails this check. The language
+    // level is Fuse's, whose build emits core.
     "lib": ["ESNext"],
     "types": [],
     // Fuse's build scripts run core's source by stripping types, which cannot run enums or
@@ -12,5 +14,6 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true
   },
-  "include": ["src", "process-env.d.ts", "vitest.config.ts"]
+  "include": ["src", "process-env.d.ts", "vitest.config.ts"],
+  "exclude": ["src/dom"]
 }

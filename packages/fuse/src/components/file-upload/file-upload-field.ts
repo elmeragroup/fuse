@@ -23,7 +23,7 @@ import { useLabelableContext } from "@base-ui/react/internals/labelable-provider
 import { NOOP } from "@base-ui/react/internals/noop";
 import { useValueChanged } from "@base-ui/react/internals/useValueChanged";
 
-import { hasFocus } from "../../internal/active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 
 /** What the Field integration reads from the Root. */
 export type FileUploadFieldOptions = {

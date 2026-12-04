@@ -26,7 +26,6 @@ function fixture() {
     "plopfile.mjs",
     "plop-templates",
     "packages/fuse/scripts",
-    "packages/fuse/src/icons/roster.ts",
     "packages/fuse-core/src/theme/tokens/density-roles.ts",
   ]) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });

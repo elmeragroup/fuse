@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import type { Check as PhosphorCheck } from "@phosphor-icons/react/dist/ssr/Check";
 import { expectTypeOf, test } from "vitest";
 
 import type { BrandLogoProps, ElmeraIconProps } from "../icons";
@@ -77,4 +78,21 @@ test("BrandLogo accepts every brand code including elma, and its other props are
   void _host;
   void _viewBox;
   void _xmlns;
+});
+
+test("declares the props Phosphor's component gave the icons, in both directions", () => {
+  // Oracle: the type `ElmeraIconProps` had when it derived from Phosphor's component, `ref` included.
+  type PhosphorDerivedIconProps = Omit<ComponentProps<typeof PhosphorCheck>, "alt" | "weight"> & {
+    title?: string;
+    weight?: "regular" | "bold" | "fill";
+  };
+  expectTypeOf<ElmeraIconProps>().toExtend<PhosphorDerivedIconProps>();
+  expectTypeOf<PhosphorDerivedIconProps>().toExtend<ElmeraIconProps>();
+  // Assignability alone admits a missing optional prop, so the keys and each Phosphor prop's type
+  // are held equal too.
+  expectTypeOf<keyof ElmeraIconProps>().toEqualTypeOf<keyof PhosphorDerivedIconProps>();
+  expectTypeOf<ElmeraIconProps["ref"]>().toEqualTypeOf<PhosphorDerivedIconProps["ref"]>();
+  expectTypeOf<ElmeraIconProps["size"]>().toEqualTypeOf<PhosphorDerivedIconProps["size"]>();
+  expectTypeOf<ElmeraIconProps["color"]>().toEqualTypeOf<PhosphorDerivedIconProps["color"]>();
+  expectTypeOf<ElmeraIconProps["mirrored"]>().toEqualTypeOf<PhosphorDerivedIconProps["mirrored"]>();
 });

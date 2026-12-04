@@ -10,8 +10,8 @@ import {
 } from "libphonenumber-js/core";
 import defaultMetadata from "libphonenumber-js/metadata.min.json";
 
-import { flagAssets } from "../../src/flags";
-import type { FlagAssetCode } from "../../src/flags";
+import { flagAssets } from "@elmeragroup/fuse-core/flags/manifest";
+import type { FlagAssetCode } from "@elmeragroup/fuse-core/flags/manifest";
 
 /** Product/compliance exclusion copied from the reference. */
 const PRODUCT_EXCLUDED_COUNTRY_CODES = new Set<CountryCode>([

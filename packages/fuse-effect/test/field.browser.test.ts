@@ -1,11 +1,18 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { Button } from "../src/button";
 import { Field } from "../src/field";
+import { Input } from "../src/input";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's field.browser.test.tsx: the label names the control, the
@@ -33,6 +40,60 @@ const Email = Html.component({
             field.error(h.div)?.children("Enter an email address.")
           ),
     }),
+});
+
+const NameMessage = UiSchema.TaggedEnum({
+  Typed: { value: Schema.String },
+  Blurred: {},
+  Pressed: {},
+  Mounted: {},
+});
+
+/** The consumer's own mount on the field root, which reports that it ran. */
+const MarkMounted = Mount.make("Test.MarkMounted", {}, () => Effect.succeed(NameMessage.Mounted()));
+
+/**
+ * A name field that validates on blur, as React Fuse's `validationMode="onBlur"` case does, with a
+ * button below it that counts its clicks.
+ */
+const Name = Html.component({
+  name: "Name",
+  model: Schema.Struct({
+    value: Schema.String,
+    blurred: Schema.Boolean,
+    clicks: Schema.Finite,
+    mounted: Schema.Boolean,
+  }),
+  message: NameMessage,
+}).make({
+  init: () => ({ value: "", blurred: false, clicks: 0, mounted: false }),
+  update: {
+    Typed: ($, { value }) => $.evolve({ value: () => value }),
+    Blurred: ($) => $.evolve({ blurred: () => true }),
+    Pressed: ($) => $.evolve({ clicks: (count) => count + 1 }),
+    Mounted: ($) => $.evolve({ mounted: () => true }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      Field(h, {
+        props: { invalid: model.blurred && model.value.length < 3 },
+        view: (field) =>
+          // The consumer's own mount on the root, beside the press layout hold's.
+          field.root(h.div.onMount(MarkMounted())).children(
+            field.label(h.label).children("Name"),
+            Input(h, {
+              element: field.control(h.input.on("blur", () => NameMessage.Blurred())),
+              props: { value: model.value },
+              onUpdate: ({ value }) => NameMessage.Typed({ value }),
+            }),
+            field.error(h.div)?.children("Use at least 3 characters.")
+          ),
+      }),
+      Button(h)
+        .on("click", () => NameMessage.Pressed())
+        .children(`Next ${String(model.clicks)}`),
+      h.output.attr("aria-label", "Root mount").children(model.mounted ? "Ran" : "Pending")
+    ),
 });
 
 const mount = (props: { invalid: boolean; disabled: boolean }) =>
@@ -65,5 +126,28 @@ describe("Field", () => {
     mount({ invalid: true, disabled: true });
     await expect.element(page.getByRole("textbox", { name: "Email" })).toBeDisabled();
     expect(page.getByRole("alert").query()).toBeNull();
+  });
+
+  // React Fuse's field.browser.test.tsx case from #1344, the oracle for the press layout hold.
+  it("keeps a press on a button below a click when the press's blur shows the field's error", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Name, {}, container, { key }));
+    const input = page.getByRole("textbox", { name: "Name" });
+    const root = input.element().closest('[data-slot="field"]');
+    if (root === null) throw new Error("Expected the field root");
+    // The consumer's mount on the root ran, beside the hold's.
+    await expect.element(page.getByRole("status", { name: "Root mount" })).toHaveTextContent("Ran");
+    await userEvent.type(input, "Al");
+
+    // The press blurs the input, and the blur shows the error above the button before the release.
+    await userEvent.click(page.getByRole("button", { name: "Next 0" }));
+
+    await expect.element(input).toHaveAccessibleDescription("Use at least 3 characters.");
+    await expect.element(page.getByRole("button", { name: "Next 1" })).toBeInTheDocument();
+    // Once the click has run, the field takes its own size again.
+    await expect.poll(() => root.hasAttribute("data-press-layout-hold")).toBe(false);
+    const alert = page.getByRole("alert").element().getBoundingClientRect();
+    expect(alert.bottom).toBeLessThanOrEqual(
+      page.getByRole("button", { name: "Next 1" }).element().getBoundingClientRect().top
+    );
   });
 });
