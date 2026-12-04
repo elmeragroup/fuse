@@ -100,6 +100,7 @@ export const PART_DENSITY = {
   "date-picker-preset-item": "row",
   "date-range-picker-separator": "fixed",
   "date-input-segment": "fixed",
+  "date-field-input": "fixed",
   card: "layout",
   "card[data-direction=horizontal]": "surface",
   "card-header": "surface",
@@ -732,6 +733,7 @@ export const PART_DENSITY = {
   "data-table-filter-select-all": "control",
   "data-table-filter-clear-values": "control",
   "data-table-filter-done": "control",
+  "time-field-input": "control",
 } as const satisfies Readonly<Record<string, DensityRole>>;
 
 /** A `PART_DENSITY` key: a `data-slot`, or the slot followed by a CSS selector suffix. */

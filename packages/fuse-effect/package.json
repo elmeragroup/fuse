@@ -65,6 +65,10 @@
       "types": "./src/button-group.ts",
       "import": "./src/button-group.ts"
     },
+    "./calendar": {
+      "types": "./src/calendar.ts",
+      "import": "./src/calendar.ts"
+    },
     "./card": {
       "types": "./src/card.ts",
       "import": "./src/card.ts"
@@ -104,6 +108,18 @@
     "./confirm-button": {
       "types": "./src/confirm-button.ts",
       "import": "./src/confirm-button.ts"
+    },
+    "./date-field": {
+      "types": "./src/date-field.ts",
+      "import": "./src/date-field.ts"
+    },
+    "./date-picker": {
+      "types": "./src/date-picker.ts",
+      "import": "./src/date-picker.ts"
+    },
+    "./date-range-picker": {
+      "types": "./src/date-range-picker.ts",
+      "import": "./src/date-range-picker.ts"
     },
     "./description-list": {
       "types": "./src/description-list.ts",
@@ -225,6 +241,10 @@
       "types": "./src/radio-group.ts",
       "import": "./src/radio-group.ts"
     },
+    "./range-calendar": {
+      "types": "./src/range-calendar.ts",
+      "import": "./src/range-calendar.ts"
+    },
     "./scroll-area": {
       "types": "./src/scroll-area.ts",
       "import": "./src/scroll-area.ts"
@@ -300,6 +320,10 @@
     "./theme": {
       "types": "./src/theme.ts",
       "import": "./src/theme.ts"
+    },
+    "./time-field": {
+      "types": "./src/time-field.ts",
+      "import": "./src/time-field.ts"
     },
     "./timeline-list": {
       "types": "./src/timeline-list.ts",

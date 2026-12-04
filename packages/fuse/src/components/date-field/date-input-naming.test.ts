@@ -1,6 +1,8 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import { describe, expect, it } from "vitest";
 
+import { dateFieldStrings } from "@elmeragroup/fuse-core/components/date-field/intl/index";
+
 /**
  * Unit under test: the date input's naming in `date-input-naming.ts`. Oracle: the ARIA rules the
  * input documents, written out. A screen reader reads the group's description in id order, so the
@@ -13,7 +15,6 @@ import "../../temporal-polyfill";
 import type { FieldFormat } from "./date-field-format";
 import { nameDateInput, segmentName } from "./date-input-naming";
 import type { DateInputNamingOptions } from "./date-input-naming";
-import { dateFieldStrings } from "./intl";
 
 const strings = new LocalizedStringFormatter("en-US", dateFieldStrings);
 

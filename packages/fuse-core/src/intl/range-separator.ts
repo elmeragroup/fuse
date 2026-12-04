@@ -4,7 +4,7 @@
  * October to December 2026 as `loka–joulukuu 2026`, and Chromium and WebKit as
  * `lokakuu 2026–joulukuu 2026`.
  */
-import type { SupportedLocale } from "./locale-context";
+import type { SupportedLocale } from "./supported-locale";
 
 /**
  * CLDR's interval fallback pattern in each locale Fuse supports: `{0} – {1}` in en-US and

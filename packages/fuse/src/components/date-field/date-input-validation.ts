@@ -7,13 +7,14 @@
 
 import type { LocalizedStringDictionary, LocalizedStringFormatter } from "@internationalized/string";
 
+import type { dateFieldStrings } from "@elmeragroup/fuse-core/components/date-field/intl/index";
+
 import { checkBounds } from "../../temporal/bounds";
 import type { Bounds } from "../../temporal/bounds";
 import type { TemporalValue } from "../../temporal/temporal-value";
 import type { CalendarValidationError } from "../calendar/calendar-change-details";
 import type { FieldFormat } from "./date-field-format";
 import { formatBound } from "./date-field-format";
-import type { dateFieldStrings } from "./intl";
 
 /**
  * Why a date input fails: Calendar's words for a value against the rules, plus the input's own.

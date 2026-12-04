@@ -4,12 +4,12 @@
 // is not passed to `Intl` directly: a polyfilled Temporal's objects only format through the
 // polyfill's replacement `Intl.DateTimeFormat`, which a host may not have installed.
 
+import { weekdayStyle } from "@elmeragroup/fuse-core/components/calendar/weekday-style";
 import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
 
 import type { SupportedLocale } from "../../intl/locale-context";
-import { rangeSeparator } from "../../intl/range-separator";
-import { weekdayStyle } from "./weekday-style";
 
 /** The instant at a day's UTC midnight, for `Intl` to format in UTC. */
 function utcMidnight(date: { readonly year: number; readonly month: number; readonly day: number }): Date {

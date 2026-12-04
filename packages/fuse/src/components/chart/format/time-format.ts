@@ -1,4 +1,5 @@
 import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
+import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
 
 /**
  * Time labels for chart axes, tooltips, aria text and tables.
@@ -8,7 +9,6 @@ import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
  */
 import { asksForTime, formatDateTime } from "../../../intl/date-time-join";
 import type { SupportedLocale } from "../../../intl/locale-context";
-import { rangeSeparator } from "../../../intl/range-separator";
 import { makeFormattedText } from "./formatted-text";
 import type { FormattedText, LabelRole } from "./formatted-text";
 import { CHART_WORDS } from "./words";

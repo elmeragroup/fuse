@@ -6,6 +6,8 @@ import type { FocusEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { calendarVariants } from "@elmeragroup/fuse-core/components/calendar/calendar-variants";
+import { rangeCalendarStrings } from "@elmeragroup/fuse-core/components/range-calendar/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -23,10 +25,8 @@ import {
 } from "../calendar/calendar-input";
 import type { CalendarViewProps, RangePropEnds } from "../calendar/calendar-input";
 import { createCalendarStore, useCalendarSelector } from "../calendar/calendar-store";
-import { calendarVariants } from "../calendar/calendar-variants";
 import { initialSharedState, useCalendarNavigation } from "../calendar/use-calendar-navigation";
 import { useViewFollowsValue } from "../calendar/use-view-follows-value";
-import { rangeCalendarStrings } from "./intl";
 import { anchoredBounds, orderedRange, unavailableFor } from "./range-selection";
 import type {
   DayRange,
