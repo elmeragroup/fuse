@@ -1,10 +1,12 @@
+import * as Effect from "effect/Effect";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { expect, it } from "vitest";
 
-import { PUBLISH_GATES } from "../packages/fuse/scripts/release-pack.ts";
+import { PUBLISH_GATES } from "../packages/fuse-core/scripts/release-gates.ts";
+import { releasePackage } from "../scripts/release-package.ts";
 import { asRecord, asRecordArray, asString } from "./json-object.mjs";
 import { repoRoot } from "./repo-tree.mjs";
 import { readWorkflow, requiredJobSteps, requiredRunStep, turboTasks } from "./workflow.mjs";
@@ -153,17 +155,64 @@ it("splits the ci:checks aggregate exactly between the checks, browser, figma-co
   expect([...new Set(scheduled)].sort()).toEqual([...new Set(aggregate)].sort());
 }, 30_000);
 
-it("schedules every publish gate through the ci:checks aggregate", () => {
-  // The release engine runs these gates before it publishes. A local `pnpm ci:checks` fans out
-  // to them directly or through the `check` gate it includes.
+it("schedules the released package's publish gates through the ci:checks aggregate", () => {
+  // The release reruns the selected package's own gates before it publishes. A local
+  // `pnpm ci:checks` fans out to them directly or through the `check` gate it includes.
   expect([...PUBLISH_GATES]).toEqual(["package:check", "test:packed-consumer"]);
+  const released = Effect.runSync(releasePackage(repoRoot));
   const scheduled = executableTaskIds(resolvedTasks(["run", "ci:checks"]));
   for (const gate of PUBLISH_GATES) {
     expect(scheduled, `${gate} must also run in the ci:checks aggregate`).toContain(
-      `@elmeragroup/fuse#${gate}`
+      `${released.packageName}#${gate}`
     );
   }
 }, 30_000);
+
+it("installs for and announces the package the release CLI selects", () => {
+  // Unit under test: publish-release.yml's publish and notify jobs. Oracle: the CLI's `package`
+  // command, which prints the selected package, is the only source of the package the job installs
+  // for and the announcement names. A package named in the workflow would install for it, and the
+  // announcement would name it, whichever package releases. The selection runs on the publish and
+  // retry paths alike, since notify announces both.
+  const jobs = asRecord(readWorkflow("publish-release").jobs, "workflow jobs");
+  const publish = asRecord(jobs.publish, "publish");
+  const steps = asRecordArray(publish.steps, "publish steps");
+  const select = asRecord(
+    steps.find((step) => step.id === "package"),
+    "the package selection step"
+  );
+  expect(asString(select.run, "selection run")).toContain("$(pnpm --silent release package)");
+  expect(select.if, "the selection runs on every path").toBeUndefined();
+  const selection = "${{ steps.package.outputs.package }}";
+  expect(asRecord(publish.outputs, "publish outputs").package).toBe(selection);
+  const find = asRecord(
+    steps.find((step) => step.id === "release"),
+    "the release lookup step"
+  );
+  expect(asRecord(find.env, "release lookup env").RELEASE_PACKAGE).toBe(selection);
+  const announce = asRecord(
+    asRecordArray(asRecord(jobs.notify, "notify").steps, "notify steps").find(
+      (step) => step.id === "announce"
+    ),
+    "the announce step"
+  );
+  expect(asRecord(announce.env, "announce env").RELEASE_PACKAGE).toBe("${{ needs.publish.outputs.package }}");
+  const filters = steps.flatMap((step) =>
+    step.run === undefined
+      ? []
+      : [...asString(step.run, "step run").matchAll(/--filter[= ](\S+)/g)].map((match) => ({
+          step,
+          value: match[1],
+        }))
+  );
+  expect(filters.length).toBeGreaterThan(0);
+  for (const { step, value } of filters) {
+    expect(value, "the publish job filters by the selected package only").toBe('"$PACKAGE"');
+    expect(asRecord(step.env, "filtering step env").PACKAGE).toBe(
+      "${{ fromJSON(steps.package.outputs.package).name }}"
+    );
+  }
+});
 
 it("the local check gate is ci:checks without the e2e and packed-artifact tier", () => {
   // Unit under test: turbo.json's `check` aggregate. Oracle: the resolved ci:checks graph minus

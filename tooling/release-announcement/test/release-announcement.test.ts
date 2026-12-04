@@ -26,6 +26,7 @@ import {
   canaryRelease,
   changelog,
   commit,
+  fusePackage,
   olderCommit,
   releasesChannel,
   repository,
@@ -152,6 +153,7 @@ class FakeSlack {
 }
 
 const settings = {
+  package: fusePackage,
   repository,
   channels: { Stable: Option.some(releasesChannel), Canary: Option.some(canaryChannel) },
 } as const;

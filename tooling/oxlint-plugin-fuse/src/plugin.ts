@@ -26,6 +26,7 @@ import { noUseClient } from "./rules/no-use-client.ts";
 import { oneBrowserTestPerModule } from "./rules/one-browser-test-per-module.ts";
 import { overlayRootOverrideLast } from "./rules/overlay-root-override-last.ts";
 import { ownedClassTokens } from "./rules/owned-class-tokens.ts";
+import { packedCheckRoot } from "./rules/packed-check-root.ts";
 import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
 import { sideOverlayState } from "./rules/side-overlay-state.ts";
@@ -67,6 +68,7 @@ const plugin: Plugin = {
     "no-use-client": noUseClient,
     "one-browser-test-per-module": oneBrowserTestPerModule,
     "overlay-root-override-last": overlayRootOverrideLast,
+    "packed-check-root": packedCheckRoot,
     "owned-class-tokens": ownedClassTokens,
     "render-element-wiring": renderElementWiring,
     "restricted-imports": restrictedImports,
