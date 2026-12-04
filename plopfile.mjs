@@ -22,9 +22,8 @@ const DOCS_ROUTE = "apps/docs/src/app/(docs)/components/{{name}}";
 const TEMPLATES = "plop-templates/component";
 const ENTRIES = `${FUSE}/scripts/entries.ts`;
 const ENTRY_MARKER = "// plop:component-entry";
-/** The density role table: a new component's slot starts with a placeholder role. */
-const DENSITY_ROLES = `${CORE}/src/theme/tokens/density-roles.ts`;
-const DENSITY_MARKER = "// plop:density-part";
+/** The component's density role module: its slot starts with a placeholder role. */
+const DENSITY_MODULE = `${CORE}/src/theme/tokens/density-roles/{{name}}.ts`;
 const RESERVED_NAMES = new Set([
   ...NON_COMPONENT_JS_ENTRIES,
   ...TOOLING_ONLY_JS_ENTRIES.map((entry) => entry.subpath),
@@ -65,17 +64,16 @@ function preflight(answers, _config, plop) {
   if (result !== true) {
     throw new Error(result);
   }
-  for (const [file, marker] of [
-    [ENTRIES, ENTRY_MARKER],
-    [DENSITY_ROLES, DENSITY_MARKER],
-  ]) {
-    const source = readFileSync(join(root, file), "utf8");
-    if (source.split(marker).length !== 2) {
-      throw new Error(`Expected one ${marker} marker in ${file}. No files were generated.`);
-    }
-    if (source.includes(`"${answers.name}"`)) {
-      throw new Error(`"${answers.name}" already appears in ${file}. No files were generated.`);
-    }
+  const source = readFileSync(join(root, ENTRIES), "utf8");
+  if (source.split(ENTRY_MARKER).length !== 2) {
+    throw new Error(`Expected one ${ENTRY_MARKER} marker in ${ENTRIES}. No files were generated.`);
+  }
+  if (source.includes(`"${answers.name}"`)) {
+    throw new Error(`"${answers.name}" already appears in ${ENTRIES}. No files were generated.`);
+  }
+  const densityModule = DENSITY_MODULE.replace("{{name}}", answers.name);
+  if (existsSync(join(root, densityModule))) {
+    throw new Error(`${densityModule} already exists. No files were generated.`);
   }
   return "name and registration targets checked";
 }
@@ -105,19 +103,12 @@ export default function plopfile(plop) {
       add("demo.tsx.hbs", `${DOCS_ROUTE}/demos/{{name}}-basic.tsx`),
       add("page.mdx.hbs", `${DOCS_ROUTE}/page.mdx`),
       add("facade.ts.hbs", `${FUSE}/src/{{name}}.ts`),
+      add("density-roles.ts.hbs", DENSITY_MODULE),
       {
         type: "append",
         path: ENTRIES,
         pattern: ENTRY_MARKER,
         template: '  "{{name}}",',
-      },
-      {
-        type: "append",
-        path: DENSITY_ROLES,
-        pattern: DENSITY_MARKER,
-        // Not a role: the type check rejects it until the implementer declares a role for each
-        // data-slot the component writes.
-        template: `  "{{name}}": "TODO", // TODO({{name}}): declare the density role of every data-slot (CONTEXT.md, Density role)`,
       },
       // Template line breaks cannot know how long a component name is, so the emitted
       // TypeScript is normalised here — `oxfmt --check` is part of the merge gate.
@@ -141,6 +132,7 @@ export default function plopfile(plop) {
         [
           "next steps",
           `  1. Implement ${answers.name} using AGENTS.md; replace every failing placeholder.`,
+          "     pnpm --filter @elmeragroup/fuse-core generate:density-roles  # writes PART_DENSITY from density-roles/",
           "  2. pnpm --filter @elmeragroup/fuse generate:exports  # rewrites tracked package.json#exports and src/index.ts",
           "  3. pnpm --filter @elmeragroup/fuse build             # dist + publish manifest; does not rewrite source exports",
           "  4. Author the page and demos. Add the title and demo files to apps/docs/test/fixtures/component-inventory.json.",

@@ -20,8 +20,8 @@
  *   one, or to Cancel while `isActionDisabled` is set, as in React Fuse. The kit focuses the first
  *   element marked with its `initialFocus` part, so an element in the body marked that way wins, as
  *   React Fuse's `initialFocus` does. Tab stays inside, and focus returns to the trigger on close.
- * - Dismissal: Escape and Cancel send `RequestedClose`, with `escape-key` and `close-press`. A press
- *   outside, the scrim's included, sends nothing.
+ * - Dismissal: Escape and Cancel send `RequestedClose`, with `escape-key` and `close-press`, except
+ *   while `isPerformingAction` is set. A press outside, the scrim's included, sends nothing.
  * - Forms: the portal stays where the dialog is drawn, so a dialog drawn inside a `<form>` belongs
  *   to it. Cancel and the action are `type="button"` and submit nothing. The popup cancels each
  *   auto-repeat of a held Enter, so the Enter that submitted a form and opened the dialog cannot
@@ -36,14 +36,20 @@
  *   with `close-press`.
  * - No `isAutomaticallyCloseOnActionEnabled`, for the same reason. The action sends `onAction`, and the consumer's
  *   `update` sets `open` to `false` for it when the dialog should close.
- * - `isPerformingAction` arrives in layer 3 of the stack, with Button's pending state, which its
- *   pending action button needs. Until then a consumer whose action runs ignores `RequestedClose`,
- *   and the kit keeps the dialog open until `open` changes.
+ * - `isPerformingAction` is an option of `AlertDialog`, beside `locale`, where React Fuse has it on
+ *   `AlertDialog.Content`. The hold drops the kit's `RequestedClose` events, which reach the
+ *   consumer through the `onEmit` of the `AlertDialog` call, and `content` reads the same value.
+ *   While it is set, the action is a pending Button and Cancel is disabled and stays focusable, as
+ *   in React Fuse. Escape, Cancel and, on Android, the back gesture send nothing, so the dialog
+ *   stays open until the consumer sets `open` to `false` or clears `isPerformingAction`. The kit's
+ *   close part still hears a press on the disabled Cancel, which is why the hold sits on the events
+ *   and not on the button.
  * - No `actionsRef`: the consumer closes the dialog by setting `open`.
  */
+import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 import { AlertDialog as KitAlertDialog } from "effect/ui/kit";
-import type { AlertDialogParts as KitAlertDialogParts } from "effect/ui/kit";
+import type { DialogEvents, AlertDialogParts as KitAlertDialogParts } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
 import { alertDialogVariants } from "@elmeragroup/fuse-core/components/alert-dialog/alert-dialog-variants";
@@ -98,7 +104,10 @@ export type AlertDialogContentOptions<Msg> = {
    * `open` to `false` once the action is done.
    */
   readonly onAction?: Msg | undefined;
-  /** Whether the action button is disabled. Cancel stays enabled. */
+  /**
+   * Whether the action button is disabled. Cancel stays enabled, unless the dialog's
+   * `isPerformingAction` is also set.
+   */
   readonly isActionDisabled?: boolean | undefined;
   /** Cancel's text, which wins over every locale's. */
   readonly cancelLabel?: string | undefined;
@@ -129,6 +138,26 @@ export type AlertDialogParts<Msg> = Omit<KitAlertDialogParts, "trigger"> & {
   ) => TagBuilder<Msg, View.Requirements<C[number]>, "div"> | undefined;
 };
 
+type KitAlertDialogOptions<Msg, RV, RF> = Parameters<typeof KitAlertDialog<Msg, RV, RF>>[1];
+
+type AlertDialogEmit<Msg> = KitAlertDialogOptions<Msg, never, never>["onEmit"];
+
+/** The consumer's event handling with every `RequestedClose` dropped, for an action that runs. */
+const holdingClose =
+  <Msg>(onEmit: AlertDialogEmit<Msg>): AlertDialogEmit<Msg> =>
+  (event: DialogEvents) => {
+    if (onEmit === undefined) return undefined;
+    if (Predicate.isFunction(onEmit)) return event._tag === "RequestedClose" ? undefined : onEmit(event);
+    switch (event._tag) {
+      case "RequestedClose":
+        return undefined;
+      case "RequestedOpen":
+        return onEmit.RequestedOpen(event);
+      case "Settled":
+        return onEmit.Settled(event);
+    }
+  };
+
 /**
  * Fuse's AlertDialog drawn on the kit's alert dialog. It returns the kit call's own result.
  *
@@ -141,16 +170,26 @@ export type AlertDialogParts<Msg> = Omit<KitAlertDialogParts, "trigger"> & {
  */
 export const AlertDialog = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
-  options: Omit<Parameters<typeof KitAlertDialog<Msg, RV, RF>>[1], "view"> & {
+  options: Omit<KitAlertDialogOptions<Msg, RV, RF>, "view"> & {
     /** The locale Cancel is named in, over the nearest `LocaleProvider`'s. */
     readonly locale?: SupportedLocale | undefined;
+    /**
+     * Whether the action is running. The action button shows as pending, as Button's `pending`
+     * does, and Cancel is disabled. Both stay focusable. While it is set, Escape, Cancel and, on
+     * Android, the back gesture send no `RequestedClose`, so the dialog stays open. Setting `open`
+     * to `false` still closes it. Clear it when the action settles, on failure as well as on
+     * success, and Escape and Cancel close the dialog again.
+     */
+    readonly isPerformingAction?: boolean | undefined;
     readonly view: (parts: AlertDialogParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
   }
 ) => {
-  const { locale, view, ...kit } = options;
+  const { locale, view, isPerformingAction, ...kit } = options;
+  const performing = isPerformingAction ?? false;
   const slots = dialogVariants();
   return KitAlertDialog<Msg, RV, RF>(h, {
     ...kit,
+    onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
     view: (dialog) =>
       EnterRepeatGuard(h, {
         view: (guard) =>
@@ -180,6 +219,7 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                     element: focusesCancel ? dialog.initialFocus(close) : close,
                     variant: "ghost",
                     size: "sm",
+                    props: { disabled: performing, focusableWhenDisabled: performing },
                   }).children(label);
                 }
               );
@@ -188,6 +228,7 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                 element: focusesCancel ? actionElement : dialog.initialFocus(actionElement),
                 variant: variant === "destructive" ? "destructive" : "default",
                 size: "sm",
+                pending: performing,
                 props: { disabled: isActionDisabled },
                 onPress: contentOptions.onAction,
               }).children(contentOptions.actionLabel);

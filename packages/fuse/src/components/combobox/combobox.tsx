@@ -9,6 +9,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import type { ComboboxRoot as ComboboxRootType } from "@base-ui/react";
 
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { withinStateFaceControlClass } from "@elmeragroup/fuse-core/styles/state-face";
@@ -23,7 +24,6 @@ import { markChoiceInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
 import { isTextValueNode } from "../../internal/is-text-node";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
-import { pressesRegion } from "../../internal/own-click";
 import { useLocale } from "../../intl/locale-context";
 import { chipRemoveShellClass } from "../../styles/inner-corner/listbox";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";

@@ -140,7 +140,7 @@ function stepAnchor(element: Element | null): VirtualAnchor {
 /**
  * Whether `target` keeps the Arrow keys for itself: any `input`, a `textarea`, a `select`, a
  * `role="textbox"` element or editable content, where the keys move a caret or a value. It is wider
- * than `internal/text-entry.ts`'s `isTextEntry`, which leaves out `select` and the input types that
+ * than core's `dom/text-entry.ts` `isTextEntry`, which leaves out `select` and the input types that
  * take no typed text, `range` and `radio` among them. It checks the node against its own realm's
  * `HTMLElement`, through `isHTMLElement`.
  */

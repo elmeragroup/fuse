@@ -1,2 +1,2 @@
 export { Item } from "./components/item";
-export { itemVariants } from "./components/item/item-variants";
+export { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";

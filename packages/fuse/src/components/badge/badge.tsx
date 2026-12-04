@@ -2,10 +2,10 @@ import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { badgeVariants } from "@elmeragroup/fuse-core/components/badge/badge-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { badgeVariants } from "./badge-variants";
 
 /** Props for `Badge`, a native `span`'s props plus the recipe's `variant` and `size`. */
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {

@@ -43,6 +43,7 @@ const InfoProps = Schema.Struct({
   /** Whether the button sits in a Field's label beside its text, before the Field's input. */
   inLabel: Schema.Boolean,
   disabled: Schema.Boolean,
+  pending: Schema.Boolean,
   /** The button's own `locale` option, which wins over the provider's. */
   localeOption: Schema.optional(SupportedLocaleSchema),
   /** The popover's `sideOffset`, always passed, so a left-out value reaches it as `undefined`. */
@@ -68,11 +69,12 @@ const Info = Html.component({
   init: () => ({ open: false }),
   update: { Requested: ($, { open }) => $.evolve({ open }) },
   view: (h, model) => {
-    const { locale, titled, inLabel, disabled, localeOption, side, sideOffset, ...named } = h.props;
+    const { locale, titled, inLabel, disabled, pending, localeOption, side, sideOffset, ...named } = h.props;
     const info = PopoverInfoButton(h, {
       ...named,
       locale: localeOption,
       disabled,
+      pending,
       props: { open: model.open, side, sideOffset },
       onEmit: {
         RequestedOpen: () => InfoMessage.Requested({ open: true }),
@@ -114,7 +116,13 @@ const Info = Html.component({
   },
 });
 
-const DEFAULTS: InfoOptions = { locale: "en-US", titled: false, inLabel: false, disabled: false };
+const DEFAULTS: InfoOptions = {
+  locale: "en-US",
+  titled: false,
+  inLabel: false,
+  disabled: false,
+  pending: false,
+};
 
 const mount = (options: Partial<InfoOptions> = {}) =>
   mountEffect((container, key) => BrowserHost.mount(Info, { ...DEFAULTS, ...options }, container, { key }));
@@ -224,6 +232,29 @@ describe("PopoverInfoButton", () => {
     await userEvent.click(trigger, { force: true });
     await userEvent.click(page.getByText("Outside", { exact: true }));
     expect(page.getByRole("dialog").query()).toBeNull();
+  });
+
+  // Oracle: React Fuse's popover-info-button and button suites: a pending Button stays focusable,
+  // announces busy and cancels its press, so the popup stays closed. Playwright waits for an
+  // `aria-disabled` element to enable, so the press is forced.
+  it("stays focusable and opens nothing from a press, Enter or Space while pending", async () => {
+    mount({ pending: true });
+    const trigger = elementOf(named("More information"));
+    expect(trigger.getAttribute("aria-busy")).toBe("true");
+    expect(trigger.getAttribute("aria-disabled")).toBe("true");
+    expect(trigger.hasAttribute("disabled")).toBe(false);
+    expect(trigger.getAttribute("data-pending")).toBe("true");
+    expect(trigger.querySelector('[data-slot="button-pending-indicator"]')).not.toBeNull();
+
+    await userEvent.click(trigger, { force: true });
+    trigger.focus();
+    await expect.element(named("More information")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    // A frame for a popup that would open to draw.
+    await new Promise(requestAnimationFrame);
+    expect(page.getByRole("dialog").query()).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).not.toBe("true");
   });
 
   // Oracle: the label's line height from the density metrics, `--label-leading`. The trigger sits

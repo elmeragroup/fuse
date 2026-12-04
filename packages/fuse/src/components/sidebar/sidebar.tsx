@@ -23,6 +23,7 @@ import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
 import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
+import { isTextEntry } from "@elmeragroup/fuse-core/dom/text-entry";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
@@ -34,7 +35,6 @@ import { useStableCallback } from "../../hooks/use-stable-callback";
 import { SidebarSimple } from "../../icons/generated/sidebar-simple";
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
-import { isTextEntry } from "../../internal/text-entry";
 import { sidebarMenuActionShellClass } from "../../styles/inner-corner/sidebar";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";

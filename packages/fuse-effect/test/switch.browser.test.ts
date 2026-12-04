@@ -6,12 +6,18 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { withForcedColors } from "../../fuse/test/media-emulation.ts";
+import { differsFromCanvas, middleOf } from "../../fuse/test/screenshot-pixels.ts";
+import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
 import { Field } from "../src/field";
 import { Switch } from "../src/switch";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's switch.browser.test.tsx: a switch named by its Field label,
-// its value in the form data only while on, and nothing submitted while disabled.
+// its value in the form data only while on, nothing submitted while disabled, and a thumb that
+// shows on and off in forced-colors mode.
 
 const SwitchMessage = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } });
 
@@ -108,4 +114,45 @@ describe("Switch", () => {
       await expect.element(control).toHaveAttribute("aria-checked", String(to));
     }
   );
+});
+
+/** Two switches, "On" checked and "Off" not, 8px inside a host. */
+const Pair = Html.component({
+  name: "SwitchPair",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div.attr("style", "padding: 8px").children(
+      Switch(h, {
+        props: { checked: true },
+        view: (parts) => parts.root(h.button.attr("aria-label", "On")).children(parts.thumb(h.span)),
+      }),
+      Switch(h, {
+        props: { checked: false },
+        view: (parts) => parts.root(h.button.attr("aria-label", "Off")).children(parts.thumb(h.span)),
+      })
+    ),
+});
+
+describe("Switch in forced-colors mode", () => {
+  it("draws the thumb on and off", async () => {
+    await withForcedColors("active", async () => {
+      const { host } = mountEffect((container, key) => BrowserHost.mount(Pair, {}, container, { key }));
+      stampTheme(host, fkasPrivate);
+      await expect.element(page.getByRole("switch", { name: "Off", exact: true })).toBeInTheDocument();
+      for (const animation of document.getAnimations()) animation.finish();
+      const thumbs = ["On", "Off"].map((name) => {
+        const thumb = page
+          .getByRole("switch", { name, exact: true })
+          .element()
+          .querySelector('[data-slot="switch-thumb"]');
+        if (thumb === null) throw new Error(`Expected a thumb inside ${name}`);
+        return middleOf(thumb, 4);
+      });
+      expect(await differsFromCanvas(host, thumbs)).toEqual([true, true]);
+    });
+  });
 });

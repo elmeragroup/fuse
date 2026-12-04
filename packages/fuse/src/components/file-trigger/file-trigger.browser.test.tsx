@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import type { FileRejection } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
@@ -16,7 +17,6 @@ import { Paperclip } from "../../icons/generated/paperclip";
 import { ThemeScope } from "../../theme/theme-scope";
 import { ButtonGroup } from "../button-group";
 import { Button } from "../button/button";
-import type { FileRejection } from "../file-upload/split-files";
 import { FileTrigger } from "./file-trigger";
 import type { FileTriggerProps } from "./file-trigger";
 

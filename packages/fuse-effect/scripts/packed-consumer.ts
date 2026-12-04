@@ -1,10 +1,12 @@
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 // The packed gate's runner. It installs the packed tarball into a fresh pnpm consumer outside the
 // workspace, beside effect 4.2.0 and nothing from React, then builds the consumer's page once per CSS
-// path, serves it, and runs every family's check in `CHECKS` on it in Chromium and WebKit, in order,
-// on one page per engine and sheet. The page imports the root entry too, and type-checks against the
-// packed declarations. Before any of that, the tarball must inline core and carry every file its
-// manifest exports. Each check lives in `packed-consumer/`, one module per family.
+// path, serves it, and runs every family's check on it in Chromium and WebKit, in order, on one page
+// per engine and sheet. The page imports the root entry too, and type-checks against the packed
+// declarations. Before any of that, the tarball must inline core and carry every file its manifest
+// exports. Each check is a module in `packed-checks/` and each part of the page a module in
+// `test/packed-consumer/app/families/`, so a family adds one of each and edits no list.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import {
@@ -20,8 +22,9 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
-import type { BrowserType, Page } from "playwright";
+import type { BrowserType } from "playwright";
 
 import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
@@ -31,36 +34,38 @@ import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarb
 import { sourceClosure } from "./entries.ts";
 import { manifest, packageRoot } from "./manifest.ts";
 import { noticeFailure } from "./notices.ts";
-import { checkAccordion } from "./packed-consumer/accordion.ts";
-import { checkAnchoredPopups } from "./packed-consumer/anchored-popups.ts";
-import { checkArtworkAndFlags } from "./packed-consumer/artwork-and-flags.ts";
-import { SHEETS } from "./packed-consumer/check.ts";
-import type { CheckContext } from "./packed-consumer/check.ts";
-import { checkDialogs } from "./packed-consumer/dialogs.ts";
-import { checkForms } from "./packed-consumer/forms.ts";
-import { checkMenusAndSelect } from "./packed-consumer/menus-and-select.ts";
-import { checkNavigation } from "./packed-consumer/navigation.ts";
-import { checkSheet } from "./packed-consumer/sheet.ts";
-import { checkTheme } from "./packed-consumer/theme.ts";
-import { checkToast } from "./packed-consumer/toast.ts";
+import { SHEETS } from "./packed-check.ts";
+import type { PackedCheck } from "./packed-check.ts";
+
+const PackedCheckModule = Schema.Struct({
+  check: Schema.Struct({
+    order: Schema.Finite,
+    run: Schema.declare((input): input is PackedCheck["run"] => Predicate.isFunction(input)),
+  }),
+});
 
 /**
- * Each family's check, in the order they run on one page. Order matters: a check starts where the
- * previous one left the page, its focus, pointer and scroll, and the theme check first waits for the
- * page to draw.
+ * Every module's check in `packed-checks/`, by `order` and then by file name. Order matters: a check
+ * starts where the previous one left the page, its focus, pointer and scroll, and the theme check
+ * first waits for the page to draw.
+ *
+ * @returns The checks, in the order they run on one page.
  */
-const CHECKS: ReadonlyArray<(page: Page, context: CheckContext) => Promise<void>> = [
-  checkTheme,
-  checkForms,
-  checkDialogs,
-  checkAnchoredPopups,
-  checkMenusAndSelect,
-  checkSheet,
-  checkNavigation,
-  checkToast,
-  checkArtworkAndFlags,
-  checkAccordion,
-];
+async function loadChecks(): Promise<ReadonlyArray<PackedCheck>> {
+  const folder = join(packageRoot, "scripts/packed-checks");
+  const files = readdirSync(folder).filter((name) => name.endsWith(".ts"));
+  const loaded = await Promise.all(
+    files.map(async (file) => {
+      const module: unknown = await import(pathToFileURL(join(folder, file)).href);
+      const parsed = Schema.decodeUnknownExit(PackedCheckModule)(module);
+      if (parsed._tag === "Failure") throw new Error(`packed-checks/${file} exports no check { order, run }`);
+      return { file, check: parsed.value.check };
+    })
+  );
+  return loaded
+    .toSorted((left, right) => left.check.order - right.check.order || left.file.localeCompare(right.file))
+    .map(({ check }) => check);
+}
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
@@ -173,9 +178,10 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
         moduleResolution: "Bundler",
         target: "ES2022",
         lib: ["DOM", "DOM.Iterable", "ES2022"],
-        types: [],
+        // `import.meta.glob`, which gathers the page's families.
+        types: ["vite/client"],
       },
-      include: ["src/main.ts"],
+      include: ["src"],
     })
   );
   cpSync(join(packageRoot, "test/packed-consumer/app"), join(consumer, "src"), { recursive: true });
@@ -255,6 +261,7 @@ async function serve(root: string): Promise<{ readonly origin: string } & AsyncD
 
 /** The gate. Each resource is disposed with the scope that made it, in reverse order. */
 async function gate(): Promise<void> {
+  const checks = await loadChecks();
   using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-effect-packed-"));
   const packed = findTarball(packageRoot);
   mkdirSync(join(scratch.path, "extracted"));
@@ -272,7 +279,7 @@ async function gate(): Promise<void> {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${server.origin}/${sheet}.html`);
       const context = { label: `${engine} ${sheet}`, sheet };
-      for (const check of CHECKS) await check(page, context);
+      for (const check of checks) await check.run(page, context);
       assert.deepEqual(errors, [], `${engine} ${sheet}: page errors`);
       console.log(`packed fuse-effect: ${engine} ${sheet} passed`);
     }
