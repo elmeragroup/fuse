@@ -16,8 +16,11 @@
 
    - On an Item: `timeline-alternate`, `timeline-horizontal`, `timeline-opposite`
      (a vertical list with an opposite cell on any shown Item), `timeline-dated` (the Item has
-     an opposite cell of its own), and `timeline-first-item`, `timeline-last-item` and
-     `timeline-even-item`, which count only shown Items.
+     an opposite cell of its own), `timeline-tall-badges` (a Badges row that leads the Item's
+     Content shows an `lg` Badge), and `timeline-first-item`, `timeline-last-item` and
+     `timeline-even-item`, which count only shown Items. A Badges row leads when no part but
+     another Badges row, a `template` or a `hidden` part comes before it, as in
+     `timeline-leading-line`; a `hidden` Badge, which takes no box, counts as none.
    - On an Item's cells: `timeline-placed` (every list whose cells sit on a template:
      alternate, horizontal, or one with an opposite cell; a plain vertical Item is a flex row),
      `timeline-alternate-cell`, `timeline-even-cell` (an even shown Item in an
@@ -66,6 +69,17 @@
 }
 @custom-variant timeline-dated {
   &:has(> [data-timeline-part="opposite"]:not(:empty, [hidden])) {
+    @slot;
+  }
+}
+@custom-variant timeline-tall-badges {
+  &:has(
+    > [data-timeline-part="content"]
+      > [data-timeline-part="badges"]:not([hidden]):not(
+        :not(template, [hidden], [data-timeline-part="badges"]) ~ *
+      )
+      > [data-timeline-part="badge-line"][data-size="lg"]:not([hidden])
+  ) {
     @slot;
   }
 }

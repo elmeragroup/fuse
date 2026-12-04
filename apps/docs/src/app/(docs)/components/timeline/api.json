@@ -17,7 +17,7 @@
           "type": "\"dot\" | \"lg\" | \"md\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"dot\"",
-          "description": "The size of the lane every `Timeline.Item`'s indicator sits in: `dot` is 8px, `md` 24px and `lg` 32px. The status marks fill the lane, and at `md` and `lg` the complete and error marks carry a check and a cross. An Item without `status` keeps the 8px dot when its `Timeline.Indicator` shows the default `Timeline.Mark`. A node in the Indicator shows in place of the dot, and an Indicator of `null` shows no mark. In a vertical or alternate list the mark centers on the Item's leading line, 22px tall: a `Timeline.Badges` row, a `Timeline.Title` from level 3 down, or a `Timeline.Time` or `Timeline.Description` that leads. A title at level 1 or 2 does not center on the mark. In a horizontal list the text sits under the rail, its start on the mark's start.",
+          "description": "The size of the lane every `Timeline.Item`'s indicator sits in: `dot` is 8px, `md` 24px and `lg` 32px. The status marks fill the lane, and at `md` and `lg` the complete and error marks carry a check and a cross. An Item without `status` keeps the 8px dot when its `Timeline.Indicator` shows the default `Timeline.Mark`. A node in the Indicator shows in place of the dot, and an Indicator of `null` shows no mark. In a vertical or alternate list the mark centers on the Item's leading line, 22px tall: a `Timeline.Badges` row, 30px when it shows an `lg` badge, a `Timeline.Title` from level 3 down, or a `Timeline.Time` or `Timeline.Description` that leads. A title at level 1 or 2 does not center on the mark. In a horizontal list the text sits under the rail, its start on the mark's start.",
           "required": false,
           "values": [
             "dot",
@@ -192,7 +192,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The event's `Timeline.Badge`s. Render the Badges first in the `Timeline.Content`, before the `Timeline.Title`: each row is at least 22px tall, the Title's line, and a one-line badge centers on it, so the mark centers on the first row. The badges wrap onto more rows when they do not fit. A label too long for the column wraps inside its badge and grows its row downward, while the mark stays on the first line. A row that is `hidden`, or whose badges are all `hidden` or not rendered, takes no room, and the part after it leads. A class that hides a badge, such as `hidden md:inline-flex`, keeps its line. In a wide alternate list the row lines up at the end on the Items whose body sits before the rail.",
+          "description": "The event's `Timeline.Badge`s. Render the Badges first in the `Timeline.Content`, before the `Timeline.Title`: each row is at least 22px tall, the Title's line, or 30px when the leading Badges row shows an `lg` badge, and a one-line badge centers on it, so the mark centers on the first row. The badges wrap onto more rows when they do not fit. A label too long for the column wraps inside its badge and grows its row downward, while the mark stays on the first line. A row that is `hidden`, or whose badges are all `hidden` or not rendered, takes no room, and the part after it leads. A class that hides a badge, such as `hidden md:inline-flex`, keeps its line. In a wide alternate list the row lines up at the end on the Items whose body sits before the rail.",
           "required": false
         }
       ]
@@ -218,13 +218,14 @@
         {
           "name": "size",
           "origin": "declared",
-          "type": "\"default\" | \"sm\" | undefined",
+          "type": "\"default\" | \"lg\" | \"sm\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The text size and padding: `sm`, 20px tall, or `default`, 22px tall. Both fit the `Timeline.Badges` row's 22px line on one line of text. Badge's `lg`, 30px tall, does not, so the part does not take it.",
+          "description": "The text size and padding: `sm`, 20px tall, `default`, 22px, or `lg`, 30px, on one line of text. `sm` and `default` fit the `Timeline.Badges` row's 22px line. An `lg` badge in the leading row makes every line of that row 30px tall, and the mark and the row's other badges center on it; in a row after the `Timeline.Title` it grows only its own line.",
           "required": false,
           "values": [
             "default",
+            "lg",
             "sm"
           ]
         },
