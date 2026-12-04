@@ -2,13 +2,14 @@
  * The `llms.txt` site index.
  *
  * Generated at docs build from the inventories the SideNav and the studio render: the authored
- * page manifest, the studio page manifest and the component pages the generation pass globbed
- * off the route group.
+ * page manifest, the studio page manifest, the component pages the generation pass globbed
+ * off the route group, and the data endpoints the tokens handbook lists.
  * Nothing here is hand-listed, so a new component page appears in the AI index the moment
  * its `page.mdx` lands, and its markdown endpoint is linked from the same row. An authored page
  * written as `page.mdx` links its markdown endpoint the same way.
  */
 
+import { DATA_ENDPOINTS } from "../../src/lib/data-endpoints.ts";
 import type { DocsComponent } from "../../src/lib/docs-model.ts";
 import type { StaticPage } from "../../src/lib/pages.ts";
 import { HOME_PAGE, staticPagesIn } from "../../src/lib/pages.ts";
@@ -58,6 +59,7 @@ export function renderLlmsTxt(
       )
     ),
     ...section("Blocks", staticPagesIn("blocks").map(authoredRow)),
+    ...section("Data", DATA_ENDPOINTS.map(pageRow)),
   ];
   return finishMarkdown(lines);
 }

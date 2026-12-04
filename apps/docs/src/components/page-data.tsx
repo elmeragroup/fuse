@@ -9,6 +9,7 @@ import { blockRouteTable } from "../app/(docs)/blocks/app-shell/block-files";
 import { APP_SHELL_ROUTES } from "../generated/app-shell-routes";
 import { DENSITY_CATALOG } from "../generated/density-catalog";
 import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
+import { DATA_ENDPOINTS } from "../lib/data-endpoints";
 import { INSTALL_COMMAND } from "../lib/docs-model";
 import type { BrandColumn, BrandRow, CuratedIconName, ProseTable } from "../lib/page-data";
 import {
@@ -250,6 +251,34 @@ export function OtherRoleTable({ labelledBy }: TableProps): ReactElement {
                 <code>{token.name}</code>
               </DocsTable.BodyCell>
               <DocsTable.BodyCell>{token.description}</DocsTable.BodyCell>
+            </tr>
+          ))}
+        </tbody>
+      </DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/** The data endpoints `llms.txt` also indexes, from the same list. */
+export function DataEndpointTable({ labelledBy }: TableProps): ReactElement {
+  return (
+    <DocsTable.Wrap aria-labelledby={labelledBy}>
+      <DocsTable.Root>
+        <thead>
+          <tr>
+            <DocsTable.HeaderCell scope="col">Endpoint</DocsTable.HeaderCell>
+            <DocsTable.HeaderCell scope="col">Contents</DocsTable.HeaderCell>
+          </tr>
+        </thead>
+        <tbody>
+          {DATA_ENDPOINTS.map(({ href, description }) => (
+            <tr key={href}>
+              <DocsTable.BodyCell>
+                <a href={href}>
+                  <code>{href}</code>
+                </a>
+              </DocsTable.BodyCell>
+              <DocsTable.BodyCell>{description}</DocsTable.BodyCell>
             </tr>
           ))}
         </tbody>

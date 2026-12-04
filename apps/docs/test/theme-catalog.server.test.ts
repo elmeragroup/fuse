@@ -131,3 +131,17 @@ describe("GET /api/themes", () => {
     expect(body).toEqual(THEME_CATALOG);
   });
 });
+
+describe("GET /api/themes/figma", () => {
+  it("lists one DTCG file per legal theme", async () => {
+    // Unit under test: the Figma index route. Oracle: the theme catalog's slugs, which the
+    // payload tests above check against the 24 legal themes.
+    const response = await fetch(new URL("/api/themes/figma", docsBaseUrl()));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    // SAFETY: the content type is checked above, and `files` is optional, so a payload of another
+    // shape reads as `undefined` and fails the equality below.
+    const body = (await response.json()) as { files?: { slug?: unknown }[] };
+    expect(body.files?.map((file) => file.slug)).toEqual(THEME_CATALOG.themes.map((theme) => theme.slug));
+  });
+});

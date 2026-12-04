@@ -15,6 +15,7 @@ import {
   readBlockFiles,
 } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
 import type { BlockRoute } from "../../src/app/(docs)/blocks/app-shell/block-files.ts";
+import { DATA_ENDPOINTS } from "../../src/lib/data-endpoints.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { DensityCatalogRole, TokenRef } from "../../src/lib/docs-model.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
@@ -90,6 +91,14 @@ export const PAGE_DATA_MARKDOWN: ReadonlyMap<string, () => string> = new Map([
   [
     "ResponsibilitySplitTable",
     () => markdownTable(RESPONSIBILITY_SPLIT_TABLE.headers, RESPONSIBILITY_SPLIT_TABLE.rows),
+  ],
+  [
+    "DataEndpointTable",
+    () =>
+      markdownTable(
+        ["Endpoint", "Contents"],
+        DATA_ENDPOINTS.map(({ href, description }) => [code(href), escapeProse(description)])
+      ),
   ],
   ["BrandSiteFontTable", () => markdownTable(BRAND_SITE_FONTS_TABLE.headers, BRAND_SITE_FONTS_TABLE.rows)],
   [
