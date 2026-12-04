@@ -18,13 +18,16 @@ const CLEANUP_MESSAGES: ReadonlyMap<string, "keptWindow" | "keptTimer" | "keptLi
 ]);
 
 /** The module of Fuse's `windowOf` and `windowShowing`, as a path resolved from the linted file. */
-const DOM_NODE = /\/packages\/fuse\/src\/internal\/dom-node(?:\.[jt]s)?$/;
+const DOM_NODE = /\/packages\/fuse-core\/src\/dom\/dom-node(?:\.[jt]s)?$/;
+
+/** The same module named by its package specifier, as Fuse and fuse-effect import it. */
+const DOM_NODE_SPECIFIER = "@elmeragroup/fuse-core/dom/dom-node";
 
 /**
  * A node's window, kept from setup, may show another document by the time cleanup runs. A cancel
  * or clear through it then hits that document's frame or timer with the same id, and these cleanup
  * calls on it throw once the document is cross-origin. Fuse cancels a frame through `windowShowing(document)`
- * from `src/internal/dom-node.ts`, called at cleanup time. This rule flags a cleanup call on any value
+ * from core's `dom/dom-node.ts`, called at cleanup time. This rule flags a cleanup call on any value
  * the shared resolver reads as `.defaultView`, as a call to that module's `windowOf`, or as a call
  * to its `windowShowing` made in a function around the cleanup's own. It flags a
  * `removeEventListener` on any of these, a `windowShowing(...)` called in the cleanup included. A
@@ -34,8 +37,8 @@ const DOM_NODE = /\/packages\/fuse\/src\/internal\/dom-node(?:\.[jt]s)?$/;
  * one-shot timeout whose callback does nothing once the cleanup has cleared the variable that holds
  * it. A `clearInterval` through any `windowShowing(...)` is flagged too, since the interval keeps
  * running there; a guarded `clearTimeout` of such a one-shot timeout is allowed. The rule matches `windowOf` and `windowShowing` imported from Fuse's
- * `packages/fuse/src/internal/dom-node.ts`, resolving a relative specifier from the linted file. The
- * config scopes the rule to `packages/fuse/src`.
+ * `packages/fuse-core/src/dom/dom-node.ts`, by its package specifier or a relative specifier. The
+ * config scopes the rule to the source of fuse, fuse-core and fuse-effect.
  *
  * The rule reads where a `windowShowing` call sits, not when it runs. It flags a cleanup in a
  * callback that runs at once, such as one passed to a helper that calls it before returning, so a
@@ -51,9 +54,9 @@ export const noKeptWindowCleanup: Rule = {
     },
     messages: {
       keptWindow:
-        "Call `{{name}}` through `windowShowing(document)` from `src/internal/dom-node.ts`, called in the cleanup. A node's window may show another document by cleanup time, where this call hits that document's frame or throws across origins.",
+        "Call `{{name}}` through `windowShowing(document)` from core's `dom/dom-node.ts`, called in the cleanup. A node's window may show another document by cleanup time, where this call hits that document's frame or throws across origins.",
       keptTimer:
-        "Set this timer on the host's `window`, or set a one-shot timeout whose callback returns early once the cleanup has cleared the variable that holds it, as `src/components/skeleton/skeleton-font-watch.ts` does. A node's window may show another document by cleanup time, where `{{name}}` hits that document's timer or throws across origins. A reused initial about:blank window keeps running the timer, and `windowShowing` returns null for it, so a guarded `{{name}}` leaks it.",
+        "Set this timer on the host's `window`, or set a one-shot timeout whose callback returns early once the cleanup has cleared the variable that holds it, as core's `dom/skeleton/skeleton-font-watch.ts` does. A node's window may show another document by cleanup time, where `{{name}}` hits that document's timer or throws across origins. A reused initial about:blank window keeps running the timer, and `windowShowing` returns null for it, so a guarded `{{name}}` leaks it.",
       keptListener:
         "Pass an `AbortController`'s `signal` when you add this listener, and call `abort()` in the cleanup. A window that shows another document by cleanup time still holds the listener, and `windowShowing` returns null for it, so a guarded remove leaks it.",
     },
@@ -93,8 +96,9 @@ function keptWindow(receiver: Alt, cleanup: ESTree.Node, alwaysLeaks: boolean, f
   );
 }
 
-/** Whether a specifier, relative to `filename`, names Fuse's `src/internal/dom-node.ts`. */
+/** Whether a specifier, relative to `filename`, names Fuse's `dom/dom-node.ts` in core. */
 function fromDomNode(specifier: string, filename: string): boolean {
+  if (specifier === DOM_NODE_SPECIFIER) return true;
   const path = relativeImportPath(filename, specifier);
   return path !== undefined && DOM_NODE.test(path);
 }
