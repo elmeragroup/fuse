@@ -65,10 +65,11 @@
  * fraction of a pixel, and an alternate list's tracks can split a fractional width, so the page can
  * still place the mark off the pixel grid. Rounding up keeps the leading cell's top padding,
  * `lead - head / 2` or `lead - line / 2`, at or above 0, so its first line still centers on the
- * lead. A custom property that holds `round()` turns invalid wherever it is read in a browser
- * without it, so the rounded values sit in an `@supports` block, and older browsers keep the
- * unrounded ones. At dot size the error square is 6px and the current mark's inner dot 2px, so each
- * sits an even number of pixels smaller than the 8px dot and centers in it.
+ * lead. A folded alternate list's dated Item, whose anchor is the line, gives its Content no top
+ * padding instead. A custom property that holds `round()` turns invalid wherever it is read in a
+ * browser without it, so the rounded values sit in an `@supports` block, and older browsers keep
+ * the unrounded ones. At dot size the error square is 6px and the current mark's inner dot 2px, so
+ * each sits an even number of pixels smaller than the 8px dot and centers in it.
  *
  * - A horizontal list is the grid that owns the rows, and each Item spans them with a row
  *   subgrid, so a date that wraps moves every rail alike. Below Chrome 117 each Item lays out its

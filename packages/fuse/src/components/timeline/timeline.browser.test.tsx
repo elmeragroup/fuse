@@ -810,10 +810,16 @@ describe("Timeline geometry", () => {
       </>,
     ]);
     const [item] = itemsIn(0, 0);
-    const pill = box(leadOf(item));
-    const off = Math.abs(centerY(pill) - centerY(box(markOf(item))));
-    expect(off, "badge on the mark").toBeLessThanOrEqual(LAYOUT_UNIT);
-    expect(pill.left, "no indent").toBe(box(contentOf(item)).left);
+    const mark = centerY(box(markOf(item)));
+    // Each size sits by its own one-line height, so the 20px sm badge centers too.
+    const offs = [...contentOf(item).querySelectorAll("[data-slot=timeline-badge]")].map((badge) =>
+      Math.abs(centerY(box(badge)) - mark)
+    );
+    expect(
+      offs.map((off) => off <= LAYOUT_UNIT),
+      "each badge on the mark"
+    ).toEqual([true, true]);
+    expect(box(leadOf(item)).left, "no indent").toBe(box(contentOf(item)).left);
   });
 
   it("lets the Time or Description after a hidden, all-hidden or empty Badges row lead", () => {
@@ -1145,8 +1151,17 @@ describe("Timeline geometry", () => {
           <Timeline.Badge size="lg">Spot</Timeline.Badge>
         </Timeline.Badges>
       </>,
+      <>
+        <Timeline.Title>Fixed price</Timeline.Title>
+        <Timeline.Badges>
+          <Timeline.Badge>Bulk</Timeline.Badge>
+          <Timeline.Badge size="lg" hidden>
+            Spot
+          </Timeline.Badge>
+        </Timeline.Badges>
+      </>,
     ]);
-    const [tall, after] = itemsIn(0, 0, 1);
+    const [tall, after, hidden] = itemsIn(0, 0, 1, 2);
     const lines = (item: HTMLElement): DOMRect[] =>
       [...contentOf(item).querySelectorAll("[data-slot=timeline-badge-line]")].map(box);
     const title = px(getComputedStyle(titleOf(tall)).lineHeight);
@@ -1154,6 +1169,8 @@ describe("Timeline geometry", () => {
       lines(tall).map((line) => line.height),
       "the later row on the Title's line"
     ).toEqual([30, title]);
+    const [shown] = lines(hidden);
+    expect(required(shown, "a shown box").height, "a hidden lg badge adds no height").toBe(title);
     const [bulk, spot] = [...contentOf(after).querySelectorAll("[data-slot=timeline-badge]")].map(box);
     const off = Math.abs(centerY(required(bulk, "a default badge")) - centerY(required(spot, "an lg badge")));
     expect(off, "the default badge on the lg one").toBeLessThanOrEqual(LAYOUT_UNIT);
