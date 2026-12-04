@@ -112,6 +112,20 @@ describe("Sidebar toggle paths", () => {
     expect(sidebarRoot().getAttribute("data-state")).toBe("expanded");
   });
 
+  it("toggles from a press in a select, which takes no typed text", async () => {
+    renderThemed(
+      <>
+        <Frame />
+        <select aria-label="Team">
+          <option>Design</option>
+          <option>Engineering</option>
+        </select>
+      </>
+    );
+    expect((await pressB({ metaKey: true }, roleNamed("combobox", "Team"))).defaultPrevented).toBe(true);
+    expect(sidebarRoot().getAttribute("data-state")).toBe("collapsed");
+  });
+
   it("toggles from the Trigger, named by the dictionary, and runs the caller's onClick first", async () => {
     const order: string[] = [];
     renderThemed(
