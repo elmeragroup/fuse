@@ -2,11 +2,10 @@
 
 import type { ReactElement, ReactNode } from "react";
 
-import { tv } from "tailwind-variants";
-
 import { densityAttributes, ThemeScope } from "@elmeragroup/fuse/theme";
 
 import { docsDensityFor } from "../../lib/theme";
+import { tv } from "../../lib/tv";
 import { usePreviewTheme } from "../preview-theme";
 
 const patternStage = tv({

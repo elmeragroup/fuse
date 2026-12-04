@@ -498,7 +498,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "true",
-          "description": "Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner.",
+          "description": "Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner. When it is `false`, keep another `Dialog.Close` inside the dialog, such as a Cancel button in `Dialog.Footer`.",
           "required": false
         },
         {

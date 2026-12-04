@@ -98,9 +98,9 @@ export default function SignInPatternPage(): ReactElement {
         ]}
       />
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },
@@ -114,7 +114,7 @@ export default function SignInPatternPage(): ReactElement {
             "Your app opens it; Fuse traps focus",
           ],
           [
-            "Cancelled or failed",
+            "Canceled or failed",
             <>
               Close the dialog and show an Alert whose <Code>actionLabel</Code> is “Try again”. Keep anything
               people typed before they started.

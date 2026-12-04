@@ -9,7 +9,12 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 
-import { DESKTOP_VIEWPORT, waitForBlockPreviewHydration, waitForDocsShellHydration } from "./demo-page";
+import {
+  DESKTOP_VIEWPORT,
+  waitForBlockPreviewHydration,
+  waitForDocsShellHydration,
+  waitForEveryDemoHydration,
+} from "./demo-page";
 import { docsBaseUrl, prerenderedRoutes } from "./docs-server";
 import { collectPageErrors, waitForLandingHydration } from "./landing-page";
 import { isFocused, waitForStudioReady } from "./studio/page";
@@ -65,11 +70,7 @@ async function waitForHydration(page: Page, route: string): Promise<void> {
   if ((await page.getByRole("navigation", { name: "Main navigation" }).count()) > 0) {
     await waitForDocsShellHydration(page);
   }
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll("[data-demo-frame]")].every((frame) =>
-      frame.hasAttribute("data-demo-hydrated")
-    )
-  );
+  await waitForEveryDemoHydration(page);
 }
 
 /**

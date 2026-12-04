@@ -127,9 +127,9 @@ export default function FeedbackPatternPage(): ReactElement {
         ]}
       />
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },

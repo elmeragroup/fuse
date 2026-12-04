@@ -30,7 +30,7 @@ type Invoice = {
   readonly amount: number;
 };
 
-/** Each status's badge tone. The badge carries the word, so colour is never the only signal. */
+/** Each status's badge tone. The badge carries the word, so color is never the only signal. */
 const STATUS_VARIANTS = {
   Paid: "soft-success",
   Open: "soft-info",

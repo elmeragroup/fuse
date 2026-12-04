@@ -119,9 +119,9 @@ export default function EmptyAndErrorStatesPatternPage(): ReactElement {
         <Code>outline-dashed</Code>. Inside a card or table that already has an edge, use the default.
       </P>
 
-      <PatternHeading href={HREF} id="behaviour" />
+      <PatternHeading href={HREF} id="behavior" />
       <PatternTable
-        labelledBy="behaviour"
+        labelledBy="behavior"
         columns={[
           { label: "Moment", width: "w-[22%]" },
           { label: "What happens" },

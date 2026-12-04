@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import Link from "next/link";
 
 import { Button } from "@elmeragroup/fuse/button";
-import { ArrowRight, Gear, Plus } from "@elmeragroup/fuse/icons";
+import { ArrowRight, Plus } from "@elmeragroup/fuse/icons";
 
 import {
   ExampleGrid,
@@ -15,6 +15,7 @@ import {
   usageMetadata,
   WhenToUse,
 } from "../../../../../components/usage-page";
+import { IconOnlyButton } from "./examples";
 
 const SLUG = "button";
 
@@ -131,16 +132,17 @@ export default function ButtonUsagePage(): ReactElement {
             <ArrowRight data-icon="inline-end" />
           </Button>
         </UsageExample>
-        <UsageExample id="icon-only" label="Icon only" description="Named Settings for screen readers.">
-          <Button variant="outline" size="icon" aria-label="Settings">
-            <Gear />
-          </Button>
+        <UsageExample
+          id="icon-only"
+          label="Icon only"
+          description="Named Settings for screen readers, with a tooltip in the same words.">
+          <IconOnlyButton />
         </UsageExample>
       </ExampleGrid>
       <ul>
         <li>
           <RuleText level="should">
-            Add an icon when it makes the action quicker to recognise, not for decoration.
+            Add an icon when it makes the action quicker to recognize, not for decoration.
           </RuleText>
         </li>
         <li>
@@ -151,7 +153,12 @@ export default function ButtonUsagePage(): ReactElement {
                 Checked by TypeScript: the icon sizes require <code>aria-label</code>.
               </>
             }>
-            An icon-only button has a name that screen readers say, and a tooltip with the same words.
+            An icon-only button has a name that screen readers say.
+          </RuleText>
+        </li>
+        <li>
+          <RuleText level="should">
+            Give an icon-only button a tooltip with the same words as its name.
           </RuleText>
         </li>
       </ul>

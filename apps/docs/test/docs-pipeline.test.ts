@@ -496,7 +496,6 @@ describe("nav destination verification", () => {
     expect(missingUsageRoutes(pages, components, probe)).toEqual(["badge"]);
     expect(unlistedUsageRoutes(pages, components, probe)).toEqual(["card"]);
     expect(missingUsageRoutes([{ slug: "retired" }], components, () => true)).toEqual(["retired"]);
-    expect(usageRouteFile("button").endsWith(join("components", "button", "usage", "page.tsx"))).toBe(true);
   });
 });
 

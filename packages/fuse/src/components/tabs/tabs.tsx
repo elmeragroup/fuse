@@ -14,15 +14,23 @@ import { tabsListVariants } from "./tabs-variants";
 
 type TabsListPrimitiveProps = ComponentProps<typeof TabsPrimitive.List>;
 
+type TabsRootPrimitiveProps = ComponentProps<typeof TabsPrimitive.Root>;
+
+type TabsRootProps = Omit<TabsRootPrimitiveProps, "defaultValue"> & {
+  /**
+   * The value of the tab that opens first, when the tabs are not controlled. Defaults to `0`.
+   * `null` opens no tab. When the first tab is disabled, pass the value of the tab to open first.
+   * Base UI moves the selection off a disabled tab only in the browser after hydration, so the
+   * server HTML does not show the right tab open.
+   */
+  defaultValue?: TabsRootPrimitiveProps["defaultValue"];
+};
+
 /**
  * Tabs that switch between panels, built on Base UI's tabs. Root writes `data-orientation` into
  * the server HTML, so the `data-horizontal:flex-col` layout applies on first paint.
  */
-export function TabsRoot({
-  className,
-  orientation = "horizontal",
-  ...props
-}: ComponentProps<typeof TabsPrimitive.Root>): ReactElement {
+export function TabsRoot({ className, orientation = "horizontal", ...props }: TabsRootProps): ReactElement {
   return (
     <TabsPrimitive.Root
       data-slot="tabs"

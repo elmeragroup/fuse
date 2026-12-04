@@ -70,7 +70,7 @@ export default function TabsUsagePage(): ReactElement {
           <strong>List.</strong> The strip of tabs. In the default style it sits on a muted track.
         </li>
         <li>
-          <strong>Tab.</strong> One per panel. The active tab is filled, the others read in a quieter colour.
+          <strong>Tab.</strong> One per panel. The active tab is filled, the others read in a quieter color.
         </li>
         <li>
           <strong>Panel.</strong> The content of the active tab. Only one panel shows at a time.

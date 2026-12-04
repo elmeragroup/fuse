@@ -182,10 +182,17 @@ export default function AlertDialogUsagePage(): ReactElement {
         <li>A destructive dialog opens on Cancel, so pressing Enter right away does not delete anything.</li>
         <li>Cancel comes translated in English, Norwegian, Swedish and Finnish.</li>
         <li>
-          <RuleText level="must" check="Checked by TypeScript.">
-            It stays modal: it cannot be made non-modal or closed by a backdrop click.
+          <RuleText
+            level="must"
+            check={
+              <>
+                Checked by TypeScript: AlertDialog takes no <code>modal</code> prop.
+              </>
+            }>
+            It stays modal.
           </RuleText>
         </li>
+        <li>A backdrop click does not close it.</li>
       </ul>
     </UsagePage>
   );

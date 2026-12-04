@@ -52,13 +52,11 @@ export default function DesignResourcesPage(): ReactElement {
             </tr>
             <tr>
               <DocsTable.BodyCell>
-                <a href="/api/themes/figma">
-                  <code>/api/themes/figma</code>
-                </a>
+                <Link href="/handbook/tokens#tokens-as-data">Theme data endpoints</Link>
               </DocsTable.BodyCell>
               <DocsTable.BodyCell>
-                One DTCG token file per theme, 24 in all, for Figma&apos;s native variable import. Light
-                scheme only.
+                Every theme&apos;s token values as JSON, including one DTCG file per theme for Figma&apos;s
+                native variable import.
               </DocsTable.BodyCell>
             </tr>
             <tr>

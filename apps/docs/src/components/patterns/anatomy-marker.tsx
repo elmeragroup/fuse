@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { tv } from "tailwind-variants";
+import { tv } from "../../lib/tv";
 
 const anatomyMarker = tv({
   // It sits in the gutter at the start of its part's row; the part's wrapper is `relative`, and

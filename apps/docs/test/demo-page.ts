@@ -15,6 +15,18 @@ export async function waitForDemoHydration(demo: Locator): Promise<void> {
 }
 
 /**
+ * Waits until every demo frame on the page has hydrated, by the same `data-demo-hydrated` stamp
+ * `waitForDemoHydration` reads. A page with no demo frame passes at once.
+ */
+export async function waitForEveryDemoHydration(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("[data-demo-frame]")].every((frame) =>
+      frame.hasAttribute("data-demo-hydrated")
+    )
+  );
+}
+
+/**
  * Waits until a block preview page has hydrated: `PreviewHydrationMarker` stamps
  * `data-preview-hydrated` on `<html>` from an effect once the page it follows is live.
  */

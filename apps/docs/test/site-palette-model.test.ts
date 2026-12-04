@@ -176,3 +176,35 @@ describe("the site palette's first page as the user types", () => {
     ]);
   });
 });
+
+// Unit under test: `tocForPath`'s routing, past the component pages, to a Usage page's sections
+// and a pattern page's TOC. Oracle: the section ids each page was reviewed with, written out here.
+describe("the on-page TOC off the component pages", () => {
+  it("lists a Usage page's sections, not its component page's", () => {
+    expect(tocForPath("/components/button/usage").map((item) => item.id)).toEqual([
+      "when-to-use-it",
+      "choose-a-variant",
+      "size",
+      "icons",
+      "states",
+      "write-the-label",
+      "accessibility",
+    ]);
+  });
+
+  it("lists a pattern page's sections", () => {
+    expect(tocForPath("/patterns/loading").map((item) => item.id)).toEqual([
+      "when-to-use",
+      "example",
+      "behavior",
+      "do-and-dont",
+      "accessibility",
+      "components-used",
+      "related",
+    ]);
+  });
+
+  it("lists nothing for a page with neither", () => {
+    expect(tocForPath("/handbook/theming")).toEqual([]);
+  });
+});

@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
 import Link from "next/link";
-import { tv } from "tailwind-variants";
 
 import { Alert } from "@elmeragroup/fuse/alert";
 import { Breadcrumb } from "@elmeragroup/fuse/breadcrumb";
@@ -9,12 +8,13 @@ import { Check, CheckCircle, Minus, XCircle } from "@elmeragroup/fuse/icons";
 
 import { requireStaticPage } from "../../lib/pages";
 import { PATTERNS_HREF, REPO_BLOB_BASE, requirePatternSection } from "../../lib/pattern-pages";
+import { tv } from "../../lib/tv";
 import { DocsPageTitle } from "../docs-page-title";
 import { SCROLLER_FOCUS_RING } from "../scroller-focus-ring";
 
 /**
  * The parts a pattern page is built from: its head, section headings, body copy, the decision
- * cards, behaviour tables, notes, Do and Don't pairs, the accessibility split, and the Components
+ * cards, behavior tables, notes, Do and Don't pairs, the accessibility split, and the Components
  * used and Related links. Only the pages under `/patterns` render them.
  */
 const patternKit = tv({
@@ -235,7 +235,7 @@ type PatternTableProps = {
   rows: readonly (readonly ReactNode[])[];
 };
 
-/** A bordered table with a muted header row, such as Behaviour's moments and owners. */
+/** A bordered table with a muted header row, such as Behavior's moments and owners. */
 export function PatternTable({ labelledBy, columns, rows }: PatternTableProps): ReactElement {
   return (
     // A wide table scrolls sideways at phone width, so the wrap is a named tab stop, as DocsTable's is.

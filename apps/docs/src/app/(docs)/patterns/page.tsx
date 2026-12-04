@@ -50,12 +50,16 @@ export default function PatternsPage(): ReactElement {
       <PatternCards items={PATTERNS} />
 
       <PatternHeading href={HREF} id="page-anatomy" />
+      <P>
+        Every pattern page covers Behavior, Do and don&apos;t, Accessibility and Components used. Most open
+        with When to use, and some name each part of a live demo under Anatomy.
+      </P>
       <CoverageList
         items={[
           { title: "When to use", description: "The problem it solves, and what to use instead." },
           { title: "Anatomy", description: "A live demo built from Fuse components, with each part named." },
           {
-            title: "Behaviour",
+            title: "Behavior",
             description: "What happens at each step, and whether Fuse or your app owns it.",
           },
           { title: "Do and don't", description: "Paired guidance." },

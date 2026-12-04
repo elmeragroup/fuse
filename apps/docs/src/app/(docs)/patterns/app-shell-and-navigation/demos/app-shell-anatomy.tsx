@@ -26,7 +26,7 @@ export function AppShellAnatomy() {
   return (
     // The markers number the parts the page lists under the demo; the skip link, part 1, is the app's.
     <div className="sm:flex-row flex flex-col gap-4 ps-10">
-      {/* Stands in for Sidebar, which the app-shell block shows in full. A labelled <nav> of links,
+      {/* Stands in for Sidebar, which the app-shell block shows in full. A labeled <nav> of links,
           the current one marked with aria-current. */}
       <nav aria-label="Back office" className="sm:w-40 relative shrink-0">
         <AnatomyMarker n={2} />
