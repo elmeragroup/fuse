@@ -1,10 +1,10 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import { commandVariants } from "@elmeragroup/fuse-core/components/command/command-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { KbdGroup } from "../kbd/kbd";
 import type { KbdGroupProps } from "../kbd/kbd";
-import { commandVariants } from "./command-variants";
 
 // The palette's stateless markup. These parts hold no state and read no context, so they stay
 // server components that a server tree can render inside the client palette.

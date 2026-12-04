@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkBadge(page: Page, { label }: CheckContext): Promise<void> {
-  const badge = page.getByText("Packed overdue", { exact: true });
+async function checkBadge(page: Page, { label, root }: CheckContext): Promise<void> {
+  const badge = root.getByText("Packed overdue", { exact: true });
   assert.equal(await badge.getAttribute("data-slot"), "badge", `${label}: badge slot`);
   const style = await badge.evaluate((element) => {
     const computed = getComputedStyle(element);

@@ -11,18 +11,18 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkRadioGroup(page: Page, { label }: CheckContext): Promise<void> {
-  const group = page.getByRole("radiogroup", { name: "Delivery" });
-  const picked = page.getByRole("status", { name: "Delivery picked" });
+async function checkRadioGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+  const group = root.getByRole("radiogroup", { name: "Delivery" });
+  const picked = root.getByRole("status", { name: "Delivery picked" });
   const standard = group.getByRole("radio", { name: "Standard", exact: true });
   const express = group.getByRole("radio", { name: "Express", exact: true });
 
   assert.equal(
-    await page.getByRole("group", { name: "Delivery", exact: true }).getAttribute("data-slot"),
+    await root.getByRole("group", { name: "Delivery", exact: true }).getAttribute("data-slot"),
     "field-set",
     `${label}: the fieldset named by the legend`
   );
-  const legend = page.locator('[data-slot="field-legend"]', { hasText: "Delivery" });
+  const legend = root.locator('[data-slot="field-legend"]', { hasText: "Delivery" });
   assert.equal(
     await legend.evaluate((element) => getComputedStyle(element).fontWeight),
     "500",

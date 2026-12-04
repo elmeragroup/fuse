@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSpan(page: Page, { label }: CheckContext): Promise<void> {
-  const span = page.getByText("Et pakket notat for langt for boksen", { exact: true });
+async function checkSpan(page: Page, { label, root }: CheckContext): Promise<void> {
+  const span = root.getByText("Et pakket notat for langt for boksen", { exact: true });
   assert.equal(await span.getAttribute("data-slot"), "span", `${label}: span slot`);
   assert.equal(
     await span.evaluate((element) => getComputedStyle(element).textOverflow),

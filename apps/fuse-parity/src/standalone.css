@@ -1,6 +1,10 @@
-/* The standalone path from Fuse's quick start: the prebuilt, preflight-free stylesheet and themes. */
+/*
+ * The standalone path from each renderer's quick start: Fuse's prebuilt, preflight-free stylesheet
+ * and themes, then fuse-effect's prebuilt sheet, so each renderer is judged under the sheet it ships.
+ */
 @import "@elmeragroup/fuse/styles.css";
 @import "@elmeragroup/fuse/themes.css";
+@import "@elmeragroup/fuse-effect/styles.css";
 
 html,
 body {

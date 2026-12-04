@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTabs(page: Page, { label }: CheckContext): Promise<void> {
-  const list = page.getByRole("tablist", { name: "Usage period" });
+async function checkTabs(page: Page, { label, root }: CheckContext): Promise<void> {
+  const list = root.getByRole("tablist", { name: "Usage period" });
   const day = list.getByRole("tab", { name: "Day", exact: true });
   assert.equal(await day.getAttribute("aria-selected"), "true", `${label}: tabs start on Day`);
   // The recipe fills the active tab of a default list; a sheet without it leaves it transparent.
@@ -20,7 +20,7 @@ async function checkTabs(page: Page, { label }: CheckContext): Promise<void> {
   await day.focus();
   await page.keyboard.press("ArrowRight");
   await list.getByRole("tab", { name: "Week", selected: true }).waitFor();
-  await page.getByRole("tabpanel", { name: "Week" }).waitFor();
+  await root.getByRole("tabpanel", { name: "Week" }).waitFor();
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

@@ -12,8 +12,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkFileUpload(page: Page, { label }: CheckContext): Promise<void> {
-  const trigger = page.getByRole("button", { name: "Choose photos" });
+async function checkFileUpload(page: Page, { label, root }: CheckContext): Promise<void> {
+  const trigger = root.getByRole("button", { name: "Choose photos" });
   assert.equal(await trigger.getAttribute("data-slot"), "file-upload-trigger", `${label}: trigger slot`);
   const description = await trigger.evaluate(
     (button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent
@@ -27,15 +27,15 @@ async function checkFileUpload(page: Page, { label }: CheckContext): Promise<voi
     { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("txt") },
   ]);
   // `Rejected` follows `Picked` in the same batch, so the outcome ends at the rejection.
-  await page
+  await root
     .getByRole("status", { name: "Upload outcome" })
     .filter({ hasText: "Rejected invalid-type" })
     .waitFor();
 
-  const dropzone = page.locator('[data-slot="file-upload-dropzone"]');
+  const dropzone = root.locator('[data-slot="file-upload-dropzone"]');
   const fromSurface = await openFileChooser(page, dropzone, { x: 4, y: 4 });
   await fromSurface.setFiles({ name: "gauge.png", mimeType: "image/png", buffer: Buffer.from("png") });
-  await page
+  await root
     .getByRole("status", { name: "Upload outcome" })
     .filter({ hasText: "Picked gauge.png" })
     .waitFor();

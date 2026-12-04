@@ -10,9 +10,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkCard(page: Page, { label }: CheckContext): Promise<void> {
-  await page.getByRole("heading", { name: "Packed card", level: 3 }).waitFor();
-  const button = page.getByRole("button", { name: "Packed change plan", exact: true });
+async function checkCard(page: Page, { label, root }: CheckContext): Promise<void> {
+  await root.getByRole("heading", { name: "Packed card", level: 3 }).waitFor();
+  const button = root.getByRole("button", { name: "Packed change plan", exact: true });
   assert.equal(await button.getAttribute("type"), "button", `${label}: section button type`);
   assert.equal(
     await button.evaluate((element) => getComputedStyle(element).borderTopWidth),

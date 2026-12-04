@@ -9,10 +9,10 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkEmpty(page: Page, { label }: CheckContext): Promise<void> {
-  const title = page.getByText("Ingen ordrer", { exact: true });
+async function checkEmpty(page: Page, { label, root }: CheckContext): Promise<void> {
+  const title = root.getByText("Ingen ordrer", { exact: true });
   assert.equal(await title.getAttribute("data-slot"), "empty-title", `${label}: empty title slot`);
-  const media = page.locator('[data-slot="empty-media"]');
+  const media = root.locator('[data-slot="empty-media"]');
   assert.equal(
     await media.evaluate((element) => getComputedStyle(element).width),
     "40px",

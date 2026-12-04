@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkToolbar(page: Page, { label }: CheckContext): Promise<void> {
-  const bar = page.getByRole("toolbar", { name: "Invoice" });
+async function checkToolbar(page: Page, { label, root }: CheckContext): Promise<void> {
+  const bar = root.getByRole("toolbar", { name: "Invoice" });
   // The recipe draws the bar with a 1px border; a sheet without it leaves a bare `<div>`.
   const border = await bar.evaluate((element) => getComputedStyle(element).borderTopWidth);
   assert.equal(border, "1px", `${label}: toolbar border`);

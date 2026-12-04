@@ -24,6 +24,16 @@ export type {
   AttachmentSize,
   AttachmentState,
 } from "./attachment";
+export { Autocomplete } from "./autocomplete";
+export type {
+  AutocompleteContentOptions,
+  AutocompleteInputOptions,
+  AutocompleteOptions,
+  AutocompleteParts,
+  AutocompleteSize,
+} from "./autocomplete";
+export { AutocompleteField } from "./autocomplete-field";
+export type { AutocompleteFieldOptions } from "./autocomplete-field";
 export { Avatar, AvatarGroup } from "./avatar";
 export type { AvatarOptions, AvatarParts } from "./avatar";
 export { Badge } from "./badge";
@@ -61,6 +71,33 @@ export { Code } from "./code";
 export type { CodeElement, CodeOptions } from "./code";
 export { Collapsible } from "./collapsible";
 export type { CollapsibleParts } from "./collapsible";
+export { Combobox, makeCombobox } from "./combobox";
+export type {
+  ComboboxChipOptions,
+  ComboboxContentOptions,
+  ComboboxInputOptions,
+  ComboboxOptions,
+  ComboboxParts,
+  ComboboxSize,
+} from "./combobox";
+export { ComboboxField, makeComboboxField } from "./combobox-field";
+export type { ComboboxFieldOptions } from "./combobox-field";
+export { Command, CommandCompositionError, CommandDialog, CommandEvents } from "./command";
+export type {
+  CommandDialogContentOptions,
+  CommandDialogParts,
+  CommandEmit,
+  CommandGroupedItem,
+  CommandHintOptions,
+  CommandItem,
+  CommandOptions,
+  CommandParts,
+  CommandProps,
+  CommandSearchInputOptions,
+  CommandVirtualSource,
+} from "./command";
+export { CommandVirtualList } from "./command-virtual";
+export type { CommandVirtualListOptions } from "./command-virtual";
 export { ConfirmButton } from "./confirm-button";
 export type { ConfirmButtonOptions } from "./confirm-button";
 export { DescriptionList } from "./description-list";

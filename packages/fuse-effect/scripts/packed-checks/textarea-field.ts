@@ -10,9 +10,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTextareaField(page: Page, { label }: CheckContext): Promise<void> {
-  const bio = page.getByRole("textbox", { name: "Om deg", exact: true });
-  const field = page.locator('[data-slot="field"]', { has: bio });
+async function checkTextareaField(page: Page, { label, root }: CheckContext): Promise<void> {
+  const bio = root.getByRole("textbox", { name: "Om deg", exact: true });
+  const field = root.locator('[data-slot="field"]', {
+    has: page.getByRole("textbox", { name: "Om deg", exact: true }),
+  });
   assert.equal(await bio.getAttribute("maxlength"), "40", `${label}: native maxlength`);
   assert.equal(
     await bio.evaluate((area) => getComputedStyle(area).minHeight),

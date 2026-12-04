@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkText(page: Page, { label }: CheckContext): Promise<void> {
-  const text = page.getByText("Pakket tekst", { exact: true });
+async function checkText(page: Page, { label, root }: CheckContext): Promise<void> {
+  const text = root.getByText("Pakket tekst", { exact: true });
   assert.equal(await text.getAttribute("data-slot"), "text", `${label}: text slot`);
   assert.equal(await text.evaluate((element) => element.tagName), "SPAN", `${label}: text element`);
   assert.equal(

@@ -10,9 +10,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkRunningAlertDialog(page: Page, { label }: CheckContext): Promise<void> {
-  await page.getByRole("button", { name: "Fjern måler", exact: true }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Fjerne måleren?" });
+async function checkRunningAlertDialog(page: Page, { label, root }: CheckContext): Promise<void> {
+  await root.getByRole("button", { name: "Fjern måler", exact: true }).click();
+  const confirm = root.getByRole("alertdialog", { name: "Fjerne måleren?" });
   await confirm.waitFor();
   await confirm.getByRole("button", { name: "Fjern", exact: true }).click();
   await confirm.locator('[data-pending="true"]').waitFor();

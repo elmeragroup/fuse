@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkKbd(page: Page, { label }: CheckContext): Promise<void> {
-  const group = page.locator('kbd[aria-label="Pakket snarvei"]');
+async function checkKbd(page: Page, { label, root }: CheckContext): Promise<void> {
+  const group = root.locator('kbd[aria-label="Pakket snarvei"]');
   assert.equal(await group.getAttribute("data-slot"), "kbd-group", `${label}: kbd group slot`);
   const caps = group.locator('kbd[data-slot="kbd"]');
   assert.equal(await caps.count(), 2, `${label}: kbd caps`);

@@ -10,21 +10,24 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkNavigation(page: Page, { label }: CheckContext): Promise<void> {
+async function checkNavigation(page: Page, { label, root }: CheckContext): Promise<void> {
   // The NavigationMenu entry: Enter on its trigger opens the panel in a popup in the top layer, out
   // of the transformed, clipping ancestor, 8px below the trigger and lined up with its start, with
   // focus left on the trigger. Escape from a link in the panel closes it and returns focus to the
   // trigger.
-  const plans = page.getByRole("button", { name: "Plans", exact: true });
+  const plans = root.getByRole("button", { name: "Plans", exact: true });
   await page.mouse.move(1, 1);
   await plans.evaluate((button) => {
     button.scrollIntoView({ block: "center" });
   });
   await plans.focus();
   await page.keyboard.press("Enter");
-  const fixed = page.getByRole("link", { name: "Fixed price", exact: true });
+  const fixed = root.getByRole("link", { name: "Fixed price", exact: true });
   await fixed.waitFor();
-  await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
+  await page.waitForFunction(
+    (family) => family.querySelector("[data-starting-style]") === null,
+    await root.elementHandle()
+  );
   await page.evaluate(() =>
     Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
   );
@@ -74,12 +77,15 @@ async function checkNavigation(page: Page, { label }: CheckContext): Promise<voi
   // The submenu in the Plans panel: Enter on its trigger opens its own popup in the top layer, to
   // the right of the trigger, with the outer panel left open; Tab goes to its first link, and Escape
   // from there closes only the submenu and returns focus to its trigger.
-  const north = page.getByRole("button", { name: "North", exact: true });
+  const north = root.getByRole("button", { name: "North", exact: true });
   await north.focus();
   await page.keyboard.press("Enter");
-  const tromso = page.getByRole("link", { name: "Tromsø", exact: true });
+  const tromso = root.getByRole("link", { name: "Tromsø", exact: true });
   await tromso.waitFor();
-  await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
+  await page.waitForFunction(
+    (family) => family.querySelector("[data-starting-style]") === null,
+    await root.elementHandle()
+  );
   const northPlaced = await north.evaluate((button) => {
     const id = button.getAttribute("aria-controls");
     const popup = id === null ? null : document.getElementById(id);
@@ -111,13 +117,13 @@ async function checkNavigation(page: Page, { label }: CheckContext): Promise<voi
   // The inline menu in the Plans panel: Homes's panel shows in the viewport beside the list. Tab from
   // the submenu's trigger goes to Homes, ArrowDown to Businesses, and Enter shows its panel in place
   // of Homes's. Escape from there closes the Plans panel and returns focus to its trigger.
-  const charger = page.getByRole("link", { name: "Home charger", exact: true });
+  const charger = root.getByRole("link", { name: "Home charger", exact: true });
   assert.equal(
     await charger.evaluate((link) => link.closest('[data-slot="navigation-menu-viewport"]') !== null),
     true,
     `${label}: the inline panel in its viewport`
   );
-  const businesses = page.getByRole("button", { name: "Businesses", exact: true });
+  const businesses = root.getByRole("button", { name: "Businesses", exact: true });
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowDown");
   assert.equal(
@@ -126,10 +132,10 @@ async function checkNavigation(page: Page, { label }: CheckContext): Promise<voi
     `${label}: Tab and ArrowDown to the inline menu's second trigger`
   );
   await page.keyboard.press("Enter");
-  await page.getByRole("link", { name: "Fleet", exact: true }).waitFor();
+  await root.getByRole("link", { name: "Fleet", exact: true }).waitFor();
   await charger.waitFor({ state: "detached" });
   assert.equal(
-    await page.getByRole("button", { name: "Homes", exact: true }).getAttribute("aria-expanded"),
+    await root.getByRole("button", { name: "Homes", exact: true }).getAttribute("aria-expanded"),
     "false",
     `${label}: the inline menu's Homes panel hidden`
   );
@@ -150,13 +156,16 @@ async function checkNavigation(page: Page, { label }: CheckContext): Promise<voi
   // engines with the panel left open: the module record keeps both differences.
   const webkitTab =
     process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit";
-  const menuNav = page.getByRole("navigation", { name: "Plans", exact: true });
-  const tariffs = page.getByRole("button", { name: "Tariffs", exact: true });
+  const menuNav = root.getByRole("navigation", { name: "Plans", exact: true });
+  const tariffs = root.getByRole("button", { name: "Tariffs", exact: true });
   await tariffs.focus();
   await page.keyboard.press("Enter");
-  const hourly = page.getByRole("link", { name: "Hourly", exact: true });
+  const hourly = root.getByRole("link", { name: "Hourly", exact: true });
   await hourly.waitFor();
-  await page.waitForFunction(() => document.querySelector("[data-starting-style]") === null);
+  await page.waitForFunction(
+    (family) => family.querySelector("[data-starting-style]") === null,
+    await root.elementHandle()
+  );
   await page.keyboard.press("Tab");
   assert.equal(
     await hourly.evaluate((link) => link === document.activeElement),
