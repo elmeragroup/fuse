@@ -1,23 +1,34 @@
-// Fuse's TimelineList for Effect UI, for parity and looks.
+// Fuse's Timeline for Effect UI, for parity and looks.
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 
 import { Check } from "@elmeragroup/fuse-effect/icons";
-import { TimelineList } from "@elmeragroup/fuse-effect/timeline-list";
+import { Timeline } from "@elmeragroup/fuse-effect/timeline";
 
 import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
 
-const TimelineListFixtureProps = Schema.Struct({
+const TimelineFixtureProps = Schema.Struct({
   layout: Schema.Literals(["vertical", "alternate", "horizontal"]),
   indicatorSize: Schema.Literals(["dot", "md", "lg"]),
+  badges: Schema.Boolean,
 });
 
-/** The timeline list fixture's props. */
-export type TimelineListFixtureOptions = typeof TimelineListFixtureProps.Type;
+/** The timeline fixture's props. */
+export type TimelineFixtureOptions = typeof TimelineFixtureProps.Type;
 
-/** A vertical list with medium marks. */
-export const TIMELINE_LIST_DEFAULTS: TimelineListFixtureOptions = { layout: "vertical", indicatorSize: "md" };
+/** A vertical list with medium marks and no badges. */
+export const TIMELINE_DEFAULTS: TimelineFixtureOptions = {
+  layout: "vertical",
+  indicatorSize: "md",
+  badges: false,
+};
+
+/** The badge row each event leads with when the fixture draws badges: a filled and a soft badge at both sizes. */
+export const TIMELINE_BADGES = [
+  { label: "Start product", variant: "info", size: "sm" },
+  { label: "Spot", variant: "soft-info", size: "default" },
+] as const;
 
 /** The events both renderers draw, each in a status, one with a custom mark and one without a rail mark. */
 export const TIMELINE_EVENTS = [
@@ -32,9 +43,9 @@ export const TIMELINE_EVENTS = [
  * whole-pixel height, set inline so the standalone sheet keeps it too: looks stacks its two
  * columns, so a fractional height would start the second on a half pixel.
  */
-const TimelineListFixture = Html.component({
-  name: "TimelineListFixture",
-  props: TimelineListFixtureProps,
+const TimelineFixture = Html.component({
+  name: "TimelineFixture",
+  props: TimelineFixtureProps,
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({
@@ -45,7 +56,7 @@ const TimelineListFixture = Html.component({
       .class("w-[40rem]")
       .attr("style", "height: 32rem")
       .children(
-        TimelineList(h, {
+        Timeline(h, {
           layout: h.props.layout,
           indicatorSize: h.props.indicatorSize,
           view: (list) =>
@@ -66,6 +77,18 @@ const TimelineListFixture = Html.component({
                     list
                       .content(h.div)
                       .children(
+                        h.props.badges
+                          ? list
+                              .badges(h.div)
+                              .children(
+                                TIMELINE_BADGES.map((badge) =>
+                                  list
+                                    .badge(h.span, { variant: badge.variant, size: badge.size })
+                                    .key(badge.label)
+                                    .children(badge.label)
+                                )
+                              )
+                          : null,
                         list.title(h.h3).children(event.title),
                         list.description(h.div).children(`The order was ${event.title.toLowerCase()}.`)
                       )
@@ -77,14 +100,11 @@ const TimelineListFixture = Html.component({
 });
 
 /**
- * Mounts a Fuse timeline list.
+ * Mounts a Fuse timeline.
  *
  * @param options - The fixture's props.
  * @param parent - Where the container goes, the body when left out.
  * @returns The container and `stop`, which unmounts the list before the test ends.
  */
-export const mountTimelineList = (options: TimelineListFixtureOptions, parent?: Element) =>
-  mountEffect(
-    (container, key) => BrowserHost.mount(TimelineListFixture, options, container, { key }),
-    parent
-  );
+export const mountTimeline = (options: TimelineFixtureOptions, parent?: Element) =>
+  mountEffect((container, key) => BrowserHost.mount(TimelineFixture, options, container, { key }), parent);

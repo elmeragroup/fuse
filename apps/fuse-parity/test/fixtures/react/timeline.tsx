@@ -6,14 +6,14 @@ import type { ThemeInput } from "@elmeragroup/fuse/theme";
 import { Timeline } from "@elmeragroup/fuse/timeline";
 
 import { fkasPrivate } from "../../../../../packages/fuse/test/theme-fixtures";
-import { TIMELINE_EVENTS } from "../effect/timeline-list";
-import type { TimelineListFixtureOptions } from "../effect/timeline-list";
+import { TIMELINE_BADGES, TIMELINE_EVENTS } from "../effect/timeline";
+import type { TimelineFixtureOptions } from "../effect/timeline";
 import { renderIn } from "../render-in";
 
-// React Fuse drawing the timeline list of `../effect/timeline-list.ts`. Its status text needs a
+// React Fuse drawing the timeline of `../effect/timeline.ts`. Its status text needs a
 // LocaleProvider, so the list draws inside one, in the Effect fixture's default locale.
 
-function TimelineListOracle({ layout, indicatorSize }: TimelineListFixtureOptions): ReactElement {
+function TimelineOracle({ layout, indicatorSize, badges }: TimelineFixtureOptions): ReactElement {
   return (
     <LocaleProvider locale="en-US">
       <div className="w-[40rem]" style={{ height: "32rem" }}>
@@ -35,6 +35,15 @@ function TimelineListOracle({ layout, indicatorSize }: TimelineListFixtureOption
                 <Timeline.Indicator>{null}</Timeline.Indicator>
               )}
               <Timeline.Content>
+                {badges ? (
+                  <Timeline.Badges>
+                    {TIMELINE_BADGES.map((badge) => (
+                      <Timeline.Badge key={badge.label} variant={badge.variant} size={badge.size}>
+                        {badge.label}
+                      </Timeline.Badge>
+                    ))}
+                  </Timeline.Badges>
+                ) : null}
                 <Timeline.Title>{event.title}</Timeline.Title>
                 <Timeline.Description>{`The order was ${event.title.toLowerCase()}.`}</Timeline.Description>
               </Timeline.Content>
@@ -47,13 +56,11 @@ function TimelineListOracle({ layout, indicatorSize }: TimelineListFixtureOption
 }
 
 /**
- * Renders React Fuse's Timeline, as `mountTimelineList` draws the adapter's.
+ * Renders React Fuse's Timeline, as `mountTimeline` draws the adapter's.
  *
  * @param options - The Effect fixture's props.
  * @param theme - The scope's theme.
  * @returns The container and `unmount`.
  */
-export const renderTimelineListOracle = (
-  options: TimelineListFixtureOptions,
-  theme: ThemeInput = fkasPrivate
-) => renderIn(<TimelineListOracle {...options} />, theme);
+export const renderTimelineOracle = (options: TimelineFixtureOptions, theme: ThemeInput = fkasPrivate) =>
+  renderIn(<TimelineOracle {...options} />, theme);
