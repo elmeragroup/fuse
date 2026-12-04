@@ -7,9 +7,14 @@
 // one inside a guard, falls back to memory and reports `storage:error`, so a failing adapter never
 // reaches the host.
 
-import { mergeTourRecords, NO_TOUR_RECORDS, parseTourRecords, parseTourRecordsJson } from "./tour-records";
-import type { TourRecords } from "./tour-records";
-import type { TourRecordChange } from "./tour-session";
+import {
+  mergeTourRecords,
+  NO_TOUR_RECORDS,
+  parseTourRecords,
+  parseTourRecordsJson,
+} from "@elmeragroup/fuse-core/components/tour/tour-records";
+import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import type { TourRecordChange } from "@elmeragroup/fuse-core/components/tour/tour-session";
 
 /**
  * Where a `Tour.Provider` keeps tour records. Implement it to keep records on a backend, or use

@@ -5,7 +5,7 @@ import { noKeptWindowCleanup } from "./no-kept-window-cleanup.ts";
 const DOM_NODE = 'import { windowOf, windowShowing } from "../../internal/dom-node";';
 
 /** A file two folders below `packages/fuse/src`, from which `DOM_NODE` reaches Fuse's module. */
-const FILE = "/repo/packages/fuse/src/components/carousel/carousel-engine.ts";
+const FILE = "/repo/packages/fuse-core/src/dom/carousel/carousel-engine.ts";
 
 ruleTester.run("no-kept-window-cleanup", noKeptWindowCleanup, {
   valid: [

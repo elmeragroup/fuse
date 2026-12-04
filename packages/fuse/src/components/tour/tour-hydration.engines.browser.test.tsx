@@ -9,13 +9,14 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
+import { defineTour } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import { memoryTourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+
 import "../../../dist/styles.css";
 import { withLocale } from "../../../test/locale-matrix";
-import { defineTour } from "./tour-definition";
 import { Tour } from "./tour-namespace";
 import { useTour } from "./tour-provider";
-import type { TourRecords } from "./tour-records";
-import { memoryTourStorage } from "./tour-storage";
 
 const welcome = defineTour({ id: "welcome", steps: ["intro"], content: { intro: { title: "Welcome" } } });
 

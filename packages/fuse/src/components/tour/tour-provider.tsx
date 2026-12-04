@@ -3,6 +3,18 @@
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode, RefCallback } from "react";
 
+import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourError } from "@elmeragroup/fuse-core/components/tour/tour-error";
+import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import {
+  initialTourSession,
+  isTourStepDone,
+  tourDoneCount,
+  tourStateOf,
+} from "@elmeragroup/fuse-core/components/tour/tour-session";
+import type { TourState } from "@elmeragroup/fuse-core/components/tour/tour-session";
+import type { TourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
@@ -15,13 +27,6 @@ import type {
   TourStepHandle,
   TourStepWords,
 } from "./tour-controller";
-import { tourStepKey } from "./tour-definition";
-import type { TourDefinition } from "./tour-definition";
-import type { TourError } from "./tour-error";
-import type { TourRecords } from "./tour-records";
-import { initialTourSession, isTourStepDone, tourDoneCount, tourStateOf } from "./tour-session";
-import type { TourState } from "./tour-session";
-import type { TourStorage } from "./tour-storage";
 
 const TourControllerContext = createContext<TourController | null>(null);
 
