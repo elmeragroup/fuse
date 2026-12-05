@@ -143,12 +143,13 @@ export async function checkNavigation(page: Page, { label }: CheckContext): Prom
   );
 
   // Tab out of the panel of Tariffs, the trigger before Plans. Tab from the open trigger goes to its
-  // first link, Hourly. From there Chromium's Tab goes through Night to Plans. WebKit's Tab skips
-  // links, and the kit leaves the step from Hourly to the browser, since Night is the next stop in
-  // the page's order, so WebKit goes past the menu. Both close the panel. React Fuse's focus guard
-  // lands on Plans in both engines with the panel left open: the module record keeps both
-  // differences.
-  const webkitTab = page.context().browser()?.browserType().name() === "webkit";
+  // first link, Hourly. From there Chromium's Tab goes through Night to Plans, and so does WebKit's
+  // on Linux. WebKit's Tab on macOS skips links, as Safari's does by default, and the kit leaves the
+  // step from Hourly to the browser, since Night is the next stop in the page's order, so WebKit on
+  // macOS goes past the menu. Both close the panel. React Fuse's focus guard lands on Plans in both
+  // engines with the panel left open: the module record keeps both differences.
+  const webkitTab =
+    process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit";
   const menuNav = page.getByRole("navigation", { name: "Plans", exact: true });
   const tariffs = page.getByRole("button", { name: "Tariffs", exact: true });
   await tariffs.focus();
