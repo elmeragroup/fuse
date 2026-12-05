@@ -5,6 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
+import { nextFrames, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
@@ -15,12 +16,14 @@ import { mountEffect } from "./mount";
 import {
   centerOf,
   enterReaching,
+  leaveReaching,
   mountInline,
   mountNested,
   mountTabSite,
   restedOn,
 } from "./navigation-menu-fixtures";
 import type { InlineOptions } from "./navigation-menu-fixtures";
+import { byText, shadowRoot } from "./shadow-root";
 
 declare module "vitest/browser" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
@@ -331,6 +334,28 @@ describe("NavigationMenu", () => {
     expect(products.getAttribute("aria-expanded")).toBe("false");
     await commands.movePointerTo(x + 3, y);
     await openedPopup(products);
+  });
+
+  // Base UI cancels a hover's opening delay when the pointer leaves the trigger, a leave from a
+  // layout shift included, so the panel stays closed. The guard holds back a still pointer's enter,
+  // and the leave that matches an enter the app already heard must reach the app too.
+  it("keeps the panel closed when the trigger shifts out from under the pointer during the hover delay", async () => {
+    const { host } = mount();
+    await parkPointer();
+    // The hover's opening delay waits on this clock, so it ends only when the test moves it.
+    useFakeTimeouts();
+    const products = elementOf(button("Products"));
+    const { x, y } = centerOf(products);
+    await commands.movePointerTo(x, y);
+    await pollFrames(() => products.matches(":hover"), true);
+    const left = leaveReaching(host, "Products");
+    // The menu moves down past the pointer, which stays where it was.
+    host.style.paddingTop = "200px";
+    await pollFrames(() => products.matches(":hover"), false);
+    expect(left()).toBe(true);
+    vi.advanceTimersByTime(1000);
+    await nextFrames(2);
+    expect(products.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("fades and slides the incoming and outgoing panels when the pointer moves to another trigger", async () => {
@@ -873,29 +898,6 @@ describe("inline NavigationMenu", () => {
     expect(await presses("{Tab}", 1)).toEqual(["Compare plans"]);
   });
 });
-
-/** An open shadow root on a fresh host in the body, holding copies of the page's style sheets. */
-function shadowRoot(): ShadowRoot {
-  const host = document.createElement("div");
-  document.body.append(host);
-  onTestFinished(() => {
-    host.remove();
-  });
-  const shadow = host.attachShadow({ mode: "open" });
-  for (const sheet of document.head.querySelectorAll("style, link[rel='stylesheet']")) {
-    shadow.append(sheet.cloneNode(true));
-  }
-  return shadow;
-}
-
-/** The element in `tree` matched by `selector` whose text is `text`. */
-function byText(tree: ParentNode, selector: string, text: string): HTMLElement {
-  const found = Array.from(tree.querySelectorAll<HTMLElement>(selector)).find(
-    (element) => element.textContent.trim() === text
-  );
-  if (found === undefined) throw new Error(`Expected ${selector} "${text}"`);
-  return found;
-}
 
 /** Mounts the inline site with `options` and opens its Audiences panel by a press, the pointer parked. */
 async function openInline(initial: string | null, options: InlineOptions): Promise<ParentNode> {

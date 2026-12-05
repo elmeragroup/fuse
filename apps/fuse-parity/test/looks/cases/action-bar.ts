@@ -11,6 +11,11 @@ const STATES: ReadonlyArray<readonly [string, ActionBarFixtureOptions]> = [["ope
 /**
  * The ActionBar over three selected rows. Zero differing pixels proves the renderers match, not that either is styled, so each case
  * first holds both sides to the recipe: the positioner places the bar absolutely, which a sheet that misses the recipe leaves in the flow.
+ *
+ * Chromium's standalone rows differ at the exact level only, 0 at the 0.1 threshold: 6 pixels in the
+ * neutral themes and 14 in the branded ones, one or two levels apart on the top edge of the bar's
+ * shadow. The cause is the page position, not the renderer: a scratch capture that drew React Fuse
+ * in both columns gave the same counts. WebKit shows 0.
  */
 export const looks: LooksModule = {
   order: 1000,

@@ -3,12 +3,14 @@
 // reports the slides in view and the page a scroll lands on, and scrolls to the page the consumer
 // holds. The root's mount runs rotation: it reads hover, keyboard focus, the document's visibility
 // and the motion preference, and counts out each page's delay.
+import { LocalizedStringFormatter } from "@internationalized/string";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
+import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
 import { createCarouselEngine } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 import type { CarouselEngine, CarouselSnapshot } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 import {
@@ -19,7 +21,9 @@ import {
 } from "@elmeragroup/fuse-core/dom/carousel/carousel-rotation-focus";
 import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
+import { SupportedLocaleSchema } from "../locale-provider";
 import { CarouselMessage, CarouselOrientation } from "./carousel-model";
+import { focusedFrom } from "./tab-stops";
 
 const SLIDE = '[data-slot="carousel-slide"]';
 const VIEWPORT = '[data-slot="carousel-viewport"]';
@@ -40,7 +44,12 @@ const ViewportArgs = {
   orientation: CarouselOrientation,
   /** The `seq` of the press or turn waiting for a measurement, or 0 with none. */
   pending: Schema.Finite,
+  /** The locale of the slides' place names. */
+  locale: SupportedLocaleSchema,
 };
+
+/** What the viewport's mount last wrote on a slide, so it never takes over the consumer's own. */
+type Written = { inert: boolean; label: string | null };
 
 /**
  * Runs core's engine on the viewport. The engine reads its slides from a set this mount keeps
@@ -49,6 +58,13 @@ const ViewportArgs = {
  * A new `index` or `settled` is the commit React Fuse's Root makes, and a new orientation makes a
  * new engine, as React Fuse's does. A new `pending` measures first, as React Fuse's Root does before
  * it resolves a press, and sends `Resolved` with the fresh page count.
+ *
+ * It writes each slide's state onto the slide's element, as React Fuse's Slide reads it for its own
+ * element: `inert` while the slide is measured, out of view and holds no focus, and the place name,
+ * such as "3 of 6", while the slide is measured and has no `aria-label` or `aria-labelledby` of the
+ * consumer's. The renderer moves a keyed slide's element with its key, so the state stays with the
+ * slide however the consumer chains the key, and the renderer leaves alone attributes the view never
+ * names.
  */
 export const TrackViewport = Mount.makeStream(
   "Fuse.Carousel.TrackViewport",
@@ -56,46 +72,92 @@ export const TrackViewport = Mount.makeStream(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (node: unknown, args, changes) =>
     Stream.callback<CarouselMessage>((queue) => {
-      if (!(node instanceof HTMLElement)) return Effect.void;
+      if (!isHTMLElement(node)) return Effect.void;
       const viewport = node;
       const send = (message: CarouselMessage) => Queue.offerUnsafe(queue, message);
       const members = new Set<HTMLElement>();
-      const refill = (): ReadonlyArray<HTMLElement> => {
+      /** Refills `members` from the viewport, and says whether the slides or their order changed. */
+      const refill = (): boolean => {
         const slides = slidesOf(viewport);
+        const changed =
+          slides.length !== members.size || [...members].some((slide, place) => slides[place] !== slide);
         members.clear();
         for (const slide of slides) members.add(slide);
-        return slides;
+        return changed;
       };
-      const report = (snapshot: CarouselSnapshot) =>
+      let latest: CarouselSnapshot | null = null;
+      let current = args;
+      let strings = new LocalizedStringFormatter(current.locale, carouselStrings);
+      const written = new WeakMap<HTMLElement, Written>();
+      /** Writes one slide's state, leaving an attribute the mount did not write to its owner. */
+      const write = (slide: HTMLElement, number: number | null, inert: boolean, count: number) => {
+        const before = written.get(slide) ?? { inert: false, label: null };
+        const ownInert = before.inert || !slide.hasAttribute("inert");
+        if (ownInert) slide.toggleAttribute("inert", inert);
+        const label = slide.getAttribute("aria-label");
+        // A label the mount did not write is the consumer's, and so is any `aria-labelledby`.
+        const consumers = label !== null && label !== before.label;
+        const next =
+          consumers || slide.hasAttribute("aria-labelledby") || number === null
+            ? null
+            : strings.format("slideLabel", { position: number + 1, count });
+        if (!consumers && next !== label) {
+          if (next === null) slide.removeAttribute("aria-label");
+          else slide.setAttribute("aria-label", next);
+        }
+        written.set(slide, { inert: ownInert && inert, label: next });
+      };
+      /**
+       * Writes each slide's state from the latest measurement, with the slide that holds `active`
+       * reachable out of view. Visibility and focus come from the same list of slides, so neither
+       * can name a slide the other has moved past.
+       */
+      const apply = (active: EventTarget | null = focusedFrom(viewport)) => {
+        if (latest === null) return;
+        const snapshot = latest;
+        for (const slide of slidesOf(viewport)) {
+          const number = snapshot.numbers.get(slide) ?? null;
+          const holding = isNode(active) && slide.contains(active);
+          write(
+            slide,
+            number,
+            number !== null && !snapshot.visible.has(slide) && !holding,
+            snapshot.slides.length
+          );
+        }
+      };
+      /** Writes each slide's state and reports the latest measurement. */
+      const report = () => {
+        if (latest === null) return;
+        const snapshot = latest;
+        apply();
         send(
           CarouselMessage.Measured({
             pageCount: snapshot.pages.positions.length,
             slideCount: snapshot.slides.length,
             leading: [...snapshot.pages.leadingSlides],
-            slides: slidesOf(viewport).map((slide) => ({
-              number: snapshot.numbers.get(slide) ?? null,
-              visible: snapshot.visible.has(slide),
-            })),
           })
         );
-      // The drawn slide that holds `target`, by its place among the viewport's slides.
-      const slideHolding = (target: EventTarget | null): number | null => {
-        if (!isNode(target)) return null;
-        const place = slidesOf(viewport).findIndex((slide) => slide.contains(target));
-        return place < 0 ? null : place;
       };
-      const onFocusIn = (event: FocusEvent) =>
-        send(CarouselMessage.FocusedSlide({ slide: slideHolding(event.target) }));
-      const onFocusOut = (event: FocusEvent) => {
-        if (slideHolding(event.relatedTarget) === null) send(CarouselMessage.FocusedSlide({ slide: null }));
-      };
+      const onFocusIn = (event: FocusEvent) => apply(event.target);
+      const onFocusOut = (event: FocusEvent) => apply(event.relatedTarget);
       const view = viewport.ownerDocument.defaultView;
-      const observer = view === null ? null : new view.MutationObserver(() => refill());
-      let current = args;
+      // A slide that joins, leaves or moves reports again, as the engine counts the new slides. A
+      // consumer's name that goes away leaves the slide to its place name.
+      const observer =
+        view === null
+          ? null
+          : new view.MutationObserver((records) => {
+              if (refill()) report();
+              else if (records.some((record) => record.type === "attributes")) apply();
+            });
       let engine: CarouselEngine | null = null;
       const start = () => {
         engine = createCarouselEngine(viewport, current.orientation, members, {
-          onSnapshot: report,
+          onSnapshot: (snapshot) => {
+            latest = snapshot;
+            report();
+          },
           onPage: (page, pageCount) => send(CarouselMessage.Scrolled({ page, pageCount })),
           onInteract: () => send(CarouselMessage.Interacted()),
           onSettle: () => send(CarouselMessage.Settled()),
@@ -105,8 +167,13 @@ export const TrackViewport = Mount.makeStream(
       };
       const follow = (next: typeof args) => {
         const reoriented = next.orientation !== current.orientation;
+        const relabeled = next.locale !== current.locale;
         const previous = current.pending;
         current = next;
+        if (relabeled) {
+          strings = new LocalizedStringFormatter(next.locale, carouselStrings);
+          apply();
+        }
         if (reoriented) {
           engine?.destroy();
           start();
@@ -120,7 +187,12 @@ export const TrackViewport = Mount.makeStream(
       };
       return Effect.acquireRelease(
         Effect.sync(() => {
-          observer?.observe(viewport, { childList: true, subtree: true });
+          observer?.observe(viewport, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["aria-label", "aria-labelledby"],
+          });
           viewport.addEventListener("focusin", onFocusIn);
           viewport.addEventListener("focusout", onFocusOut);
           start();
@@ -163,7 +235,7 @@ export const TrackRotation = Mount.makeStream(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (node: unknown, args, changes) =>
     Stream.callback<CarouselMessage>((queue) => {
-      if (!(node instanceof HTMLElement)) return Effect.void;
+      if (!isHTMLElement(node)) return Effect.void;
       const root = node;
       const doc = root.ownerDocument;
       const view = doc.defaultView;

@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
-import { openFileChooser } from "../file-upload-chooser.ts";
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
@@ -9,17 +7,16 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * the browser's picker with `capture`, a pick splits by `accept`, and a click on the dropzone's
  * empty surface opens the real picker too, so the user's action reaches it.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkFileUpload(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkFileUpload({ label, root, openFileChooser }: CheckContext): Promise<void> {
   const trigger = root.getByRole("button", { name: "Choose photos" });
   assert.equal(await trigger.getAttribute("data-slot"), "file-upload-trigger", `${label}: trigger slot`);
   const description = await trigger.evaluate(
     (button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent
   );
   assert.equal(description, "Images only", `${label}: described trigger`);
-  const chooser = await openFileChooser(page, trigger);
+  const chooser = await openFileChooser(trigger);
   assert.equal(chooser.isMultiple(), true, `${label}: multiple picker`);
   assert.equal(await chooser.element().getAttribute("capture"), "environment", `${label}: capture`);
   await chooser.setFiles([
@@ -33,7 +30,7 @@ async function checkFileUpload(page: Page, { label, root }: CheckContext): Promi
     .waitFor();
 
   const dropzone = root.locator('[data-slot="file-upload-dropzone"]');
-  const fromSurface = await openFileChooser(page, dropzone, { x: 4, y: 4 });
+  const fromSurface = await openFileChooser(dropzone, { x: 4, y: 4 });
   await fromSurface.setFiles({ name: "gauge.png", mimeType: "image/png", buffer: Buffer.from("png") });
   await root
     .getByRole("status", { name: "Upload outcome" })

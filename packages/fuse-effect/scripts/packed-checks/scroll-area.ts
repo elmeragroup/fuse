@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The ScrollArea entry, imported by its subpath: the area measures its overflow, the packed sheet
  * lays out its scrollbar beside the viewport, and the viewport scrolls on the keyboard.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkScrollArea(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkScrollArea({ page, label, root }: CheckContext): Promise<void> {
   const viewport = root.locator('[data-slot="scroll-area-viewport"]', { hasText: "Packed row 1" });
   const scrollArea = root.locator('[data-slot="scroll-area"]', { hasText: "Packed row 1" });
   await root.locator('[data-slot="scroll-area"][data-has-overflow-y]', { hasText: "Packed row 1" }).waitFor();

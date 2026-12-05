@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Accordion entry, imported by its subpath, toggling its region.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAccordion(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAccordion({ label, root }: CheckContext): Promise<void> {
   // The Accordion entry, imported by its subpath, toggles its region.
   const question = root.getByRole("button", { name: "How long does shipping take?" });
   assert.equal(await question.getAttribute("aria-expanded"), "false", `${label}: accordion closed`);

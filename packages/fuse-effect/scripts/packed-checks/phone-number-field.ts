@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * from the packed asset, a typed number submits in E.164 under the field's name, and a pick from
  * the popup moves the trigger to Sweden and the number to its dial code.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkPhoneNumberField(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkPhoneNumberField({ page, label, root }: CheckContext): Promise<void> {
   const form = root.getByRole("form", { name: "Phone form" });
   const input = root.getByRole("textbox", { name: "Mobile", exact: true });
   const norway = root.getByRole("button", { name: "+47 Norge", exact: true });

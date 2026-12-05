@@ -1,6 +1,8 @@
 /*
- * The standalone path from each renderer's quick start: Fuse's prebuilt, preflight-free stylesheet
- * and themes, then fuse-effect's prebuilt sheet, so each renderer is judged under the sheet it ships.
+ * Both renderers' standalone paths on one page, for the suites that draw both at once and compare
+ * their markup: Fuse's prebuilt, preflight-free stylesheet and themes, then fuse-effect's prebuilt
+ * sheet. Row C's captures shoot each side under its own renderer's sheet alone, from
+ * `standalone-react.css` and `standalone-effect.css`.
  */
 @import "@elmeragroup/fuse/styles.css";
 @import "@elmeragroup/fuse/themes.css";

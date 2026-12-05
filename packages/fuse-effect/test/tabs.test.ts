@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { Tabs } from "../src/tabs";
 
 // Expectations come from React Fuse's tabs.test.ts: the server markup carries the root's slot and
-// orientation and the list's slot and variant before anything hydrates.
+// orientation on the root itself and the list's slot and variant before anything hydrates.
 
 const Sections = Html.component({
   name: "TabsServer",
@@ -43,8 +43,9 @@ describe("Tabs server markup", () => {
   it("stamps data-orientation on the root in server markup before hydration", async () => {
     const rendered = await Effect.runPromise(HtmlServer.renderToHtml(Sections, {}));
     expect(rendered.failures).toEqual([]);
-    expect(rendered.html).toContain('data-slot="tabs"');
-    expect(rendered.html).toContain('data-orientation="vertical"');
+    // The list writes its own `data-orientation`, so only the root's opening tag can show the root's.
+    const root = /<[a-z]+\b[^>]*\bdata-slot="tabs"[^>]*>/u.exec(rendered.html)?.[0];
+    expect(root).toContain('data-orientation="vertical"');
     expect(rendered.html).toContain('data-slot="tabs-list"');
     expect(rendered.html).toContain('data-variant="default"');
   });

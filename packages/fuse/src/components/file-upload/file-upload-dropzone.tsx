@@ -8,11 +8,12 @@ import { useRender } from "@base-ui/react/use-render";
 
 import { fileUploadVariants } from "@elmeragroup/fuse-core/components/file-upload/file-upload-variants";
 import { isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+import { isFileDrag } from "@elmeragroup/fuse-core/dom/file-upload/document-drop-guard";
 import { read } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { dragVerdict, isFileDrag } from "./drag-verdict";
+import { dragVerdict } from "./drag-verdict";
 import { useFileUploadContext } from "./file-upload-context";
 
 const styles = fileUploadVariants();

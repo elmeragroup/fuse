@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The DescriptionList entry: the heading and the inline list, whose row sets its details at the
  * row's end beside the term.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkDescriptionList(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkDescriptionList({ label, root }: CheckContext): Promise<void> {
   const heading = root.getByRole("heading", { name: "Kvittering", exact: true });
   assert.equal(await heading.getAttribute("data-slot"), "description-list-heading", `${label}: heading`);
   const term = root.getByText("Sum", { exact: true });

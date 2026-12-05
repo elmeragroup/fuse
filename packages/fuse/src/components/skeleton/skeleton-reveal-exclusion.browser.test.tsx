@@ -302,7 +302,11 @@ describe("SkeletonReveal outgoing content", () => {
       await page.getByRole("radio", { name: "Spot" }).click();
       expect(roleNamed("radio", "Spot")).toMatchObject({ checked: true });
 
-      const forms = document.forms.length;
+      // The page's forms, but a ghost's own, which goes with the skeleton.
+      const pageForms = () =>
+        [...document.forms].filter((each) => each.closest('[data-slot="skeleton-reveal-ghost"]') === null)
+          .length;
+      const forms = pageForms();
       // A refetch: the ghost renders a copy of the group, with Fixed checked, before the outgoing
       // content, which stays on screen through the skeleton's hold and then fades.
       rerender(view(true));
@@ -371,7 +375,7 @@ describe("SkeletonReveal outgoing content", () => {
         outside: outsideChecked(),
         incoming: incoming === null ? null : radioIn(incoming, "fixed").checked,
       }).toEqual({ outside: expected.outside, incoming: incoming === null ? null : true });
-      expect(document.forms.length, "forms after the exit").toBe(forms);
+      expect(pageForms(), "forms after the exit").toBe(forms);
     }
   );
 
@@ -441,6 +445,54 @@ describe("SkeletonReveal outgoing content", () => {
     expect(spot.checked).toBe(true);
     expect(spot.matches(":enabled")).toBe(true);
   });
+});
+
+describe("SkeletonReveal ghost radios", () => {
+  // The ghost's copy of the loading content goes in checked. Sharing a group with a live radio, it
+  // would uncheck that radio as it connects, before any observer of the ghost runs.
+  it.for([
+    { inForm: true, start: "refetch" },
+    { inForm: false, start: "refetch" },
+    { inForm: true, start: "loading" },
+  ] as const)(
+    "keeps the live radio checked when the ghost draws a checked copy of its group (in a form: $inForm, $start)",
+    async ({ inForm, start }) => {
+      const view = (loading: boolean) => {
+        const body = (
+          <>
+            <input type="radio" name="plan" value="live" defaultChecked aria-label="Live plan" />
+            <SkeletonReveal loading={loading} label="Henter">
+              {loading ? (
+                <input type="radio" name="plan" value="sample" defaultChecked aria-label="Sample plan" />
+              ) : (
+                <p>Fixed price</p>
+              )}
+            </SkeletonReveal>
+          </>
+        );
+        return inForm ? <form aria-label="Plans">{body}</form> : <div>{body}</div>;
+      };
+      // Records the moment the live radio is unchecked, whatever restores it later.
+      let unchecked = false;
+      const observer = new MutationObserver(() => {
+        const live = document.querySelector('input[value="live"]');
+        if (live instanceof HTMLInputElement && !live.checked) unchecked = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      onTestFinished(() => observer.disconnect());
+      const { rerender } = renderThemed(view(start === "loading"));
+      const live = roleNamed("radio", "Live plan");
+      if (!(live instanceof HTMLInputElement)) throw new Error("expected the live radio");
+      if (start === "refetch") {
+        expect(live.checked).toBe(true);
+        rerender(view(true));
+      }
+      await expect.poll(() => slot("skeleton-reveal-ghost").querySelector("input")).not.toBeNull();
+      await nextFrames(2);
+      expect(unchecked, "the live radio was unchecked").toBe(false);
+      expect(live.checked, "the live radio").toBe(true);
+    }
+  );
 });
 
 describe("SkeletonReveal Fields", () => {

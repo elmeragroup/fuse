@@ -387,6 +387,7 @@
     "build": "node --import ../fuse/scripts/ts-resolve.mjs scripts/build.ts",
     "generate:exports": "node --import ../fuse/scripts/ts-resolve.mjs scripts/generate-exports.ts",
     "pack": "node --import ../fuse/scripts/ts-resolve.mjs scripts/pack.ts",
+    "install:packed-browsers": "playwright install --with-deps chromium webkit",
     "package:check": "node --import ../fuse/scripts/ts-resolve.mjs scripts/package-check.ts",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser --project browser-engines",
@@ -413,6 +414,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@effect/platform-node": "catalog:",
     "@elmeragroup/fuse-core": "workspace:*",
     "@elmeragroup/typescript-config": "workspace:*",
     "@fontsource/inter": "catalog:",
@@ -422,6 +424,7 @@
     "@vitest/browser-playwright": "catalog:",
     "axe-core": "catalog:",
     "effect": "4.2.0",
+    "oxc-parser": "catalog:",
     "playwright": "catalog:",
     "publint": "catalog:",
     "tailwindcss": "catalog:",

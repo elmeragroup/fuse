@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * A DatePicker in the page's nb-NO provider: the trigger, named in nb-NO's words, opens the popup
  * on the selected day, and a day press picks it, closes the popup and returns focus to the trigger.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkDatePicker(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkDatePicker({ page, root, label }: CheckContext): Promise<void> {
   const trigger = root.getByRole("button", { name: "Kalender Departure", exact: true });
   await trigger.click();
   const popup = root.getByRole("dialog", { name: "Kalender Departure" });

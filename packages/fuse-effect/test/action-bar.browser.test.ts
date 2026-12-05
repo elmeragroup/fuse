@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -126,6 +126,43 @@ describe("ActionBar", () => {
     await expect.poll(() => document.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
     await userEvent.click(button("Select"));
     await expect.element(page.getByRole("toolbar", { name: "Bulk actions" })).toBeVisible();
+  });
+
+  // React Fuse reads focus through core's root-aware helpers, and a document's `activeElement`
+  // names only the shadow host for focus inside a shadow root.
+  it("returns focus to where it came from inside a shadow root", async () => {
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    onTestFinished(() => {
+      outer.remove();
+    });
+    const shadow = outer.attachShadow({ mode: "open" });
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(
+      [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n")
+    );
+    shadow.adoptedStyleSheets = [styles];
+    mountEffect(
+      (container, key) => BrowserHost.mount(Bar, { locale: "en-US", labelledBy: false }, container, { key }),
+      shadow
+    );
+    const inShadow = (name: string): HTMLButtonElement => {
+      const found = [...shadow.querySelectorAll("button")].find(
+        (candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === name
+      );
+      if (found === undefined) throw new Error(`Expected a button named ${name}`);
+      return found;
+    };
+    await expect.poll(() => shadow.querySelector("button")).not.toBeNull();
+    const select = inShadow("Select");
+    for (const _ of [1, 2, 3]) select.click();
+    await expect.poll(() => shadow.querySelector('[data-slot="action-bar"]')).not.toBeNull();
+    select.focus();
+    await userEvent.tab();
+    expect(shadow.activeElement).toBe(inShadow("Clear selection"));
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => shadow.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
+    expect(shadow.activeElement).toBe(select);
   });
 
   it("reads its strings in the given locale", async () => {

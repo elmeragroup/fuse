@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * selected day takes the recipe's filled circle through the wrapper's mapping, Neste pages, and a
  * press picks a day.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCalendar(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkCalendar({ root, label }: CheckContext): Promise<void> {
   const calendar = root.getByRole("group", { name: "Booking", exact: true });
   const selected = calendar.getByRole("button", { name: "onsdag 14. oktober 2026 valgt", exact: true });
   await selected.waitFor();
@@ -21,8 +19,19 @@ async function checkCalendar(page: Page, { root, label }: CheckContext): Promise
     button.append(swatch);
     const primary = getComputedStyle(swatch).backgroundColor;
     swatch.remove();
-    return { day: getComputedStyle(button).backgroundColor, primary };
+    // The probe's alpha, painted on a canvas: an unset `--primary` leaves both fills transparent,
+    // and equal fills would then prove nothing.
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("no 2D canvas context");
+    context.fillStyle = primary;
+    context.fillRect(0, 0, 1, 1);
+    const alpha = context.getImageData(0, 0, 1, 1).data[3];
+    return { day: getComputedStyle(button).backgroundColor, primary, alpha };
   });
+  assert.equal(fills.alpha, 255, `${label}: the --primary probe is opaque`);
   assert.equal(fills.day, fills.primary, `${label}: the selected day's fill`);
 
   await calendar.getByRole("button", { name: "Neste", exact: true }).click();

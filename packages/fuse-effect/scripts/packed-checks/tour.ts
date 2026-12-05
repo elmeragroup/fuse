@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -44,10 +43,9 @@ function stepPlace({ family, held }: { readonly family: Element; readonly held: 
  * element, and Done, which completes the tour and saves it in localStorage. The page's nb-NO
  * LocaleProvider names the buttons.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkTour(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkTour({ page, root, label }: CheckContext): Promise<void> {
   await page.evaluate(() => {
     localStorage.removeItem("fuse-tours");
   });

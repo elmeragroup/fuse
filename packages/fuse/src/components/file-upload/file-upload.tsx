@@ -11,6 +11,7 @@ import { fileUploadVariants } from "@elmeragroup/fuse-core/components/file-uploa
 import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
 import { isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
 import * as Accept from "@elmeragroup/fuse-core/dom/file-upload/accept";
+import { registerDocumentDropGuard } from "@elmeragroup/fuse-core/dom/file-upload/document-drop-guard";
 import { expand, read } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
 import type { ReadEntry } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
 import { split } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
@@ -26,7 +27,6 @@ import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme"
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useFieldDisabled } from "../../internal/field-set-disabled";
-import { registerDocumentDropGuard } from "./document-drop-guard";
 import { FileUploadContext } from "./file-upload-context";
 import type { FileUploadActions, FileUploadContextValue, FileUploadState } from "./file-upload-context";
 import { useFileUploadField } from "./file-upload-field";

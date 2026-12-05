@@ -23,9 +23,10 @@
  *   to it, and Enter in a dialog field submits that form. React Fuse moves the popup to the end of
  *   its theme scope.
  * - Moved content: inside a ListDetail's detail, a dialog the consumer's model holds open when the
- *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
- *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled dialog closes
- *   with the Sheet or the pane it was in.
+ *   layout changes sends `RequestedClose` with the reason `focus-out`, the nearest in the kit's
+ *   closed set, while the old detail is still drawn, as React Fuse's uncontrolled dialog closes with
+ *   the Sheet or the pane it was in. A consumer that ignores it keeps the dialog open in the new
+ *   layout.
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  */
@@ -45,11 +46,13 @@ import { cornerCloseButton } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
+  makeOverlayExclusionReader,
   OverlayDismissal,
-  OverlayExclusionReader,
 } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Dialog");
 
 type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 
@@ -130,11 +133,12 @@ export const Dialog = <Msg, RV = never, RF = never>(
     view: (dialog) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
-          // A dialog drawn open where its content moved draws nothing and asks to close.
-          const excluded = scope.excluded || (scope.dismissing && kit.props.open);
+          // A dialog open where its content moves asks to close through `OverlayDismissal`, in the
+          // same loop as every other overlay in that content, a dialog nested in it included.
+          const excluded = scope.excluded;
           return OverlayDismissal(h, {
             key: "dialog-dismissal",
-            props: { open: kit.props.open, dismissing: scope.dismissing },
+            props: { open: kit.props.open },
             onEmit: {
               Dismissed: () =>
                 dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),

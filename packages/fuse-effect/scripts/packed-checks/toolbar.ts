@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Toolbar entry, imported by its subpath, drawn by the packed sheet as a bordered bar, and
  * walked with the arrow keys onto a disabled item that stays focusable.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkToolbar(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkToolbar({ page, label, root }: CheckContext): Promise<void> {
   const bar = root.getByRole("toolbar", { name: "Invoice" });
   // The recipe draws the bar with a 1px border; a sheet without it leaves a bare `<div>`.
   const border = await bar.evaluate((element) => getComputedStyle(element).borderTopWidth);

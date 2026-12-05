@@ -58,7 +58,6 @@
  * - `labelHidden`, `pending` and `success` are the frame's, which React Fuse's SelectField does
  *   not pass on. They draw as they do on Fuse's other labeled composites.
  */
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 import type { SelectProps as KitSelectProps } from "effect/ui/kit";
@@ -86,8 +85,15 @@ export type SelectFieldOptions<V extends string, Msg, RV, RF> = Omit<
   "props" | "view"
 > &
   FieldFrameOptions<Msg> & {
-    /** The Select's props. The field takes one value, so `multiple` is left out. */
-    readonly props: Omit<KitSelectProps<V>, "multiple">;
+    /**
+     * The Select's props. The field takes one value, so `multiple` is left out and `value` holds one
+     * value or none.
+     */
+    readonly props: Omit<KitSelectProps<V>, "multiple" | "value"> & {
+      /** The selected value. `null`, `undefined` and `""` select nothing, as the kit reads them. */
+      readonly value?: V | null | undefined;
+      readonly multiple?: undefined;
+    };
     /**
      * Whether the field is invalid: the trigger is marked `aria-invalid` and takes the invalid look,
      * and the error shows.
@@ -111,13 +117,13 @@ export type SelectFieldOptions<V extends string, Msg, RV, RF> = Omit<
   };
 
 /**
- * Whether a select holds a value: a selected one, or a non-empty list of them.
+ * Whether a select field holds a value. The kit reads `""` as no selection, as for its form value.
  *
- * @param value - The select's value.
- * @returns `false` for `undefined`, `null` and an empty list.
+ * @param value - The field's value.
+ * @returns `false` for `undefined`, `null` and `""`.
  */
-const holdsValue = (value: KitSelectProps["value"]): boolean =>
-  value !== undefined && value !== null && (Predicate.isString(value) || value.length > 0);
+const holdsValue = (value: string | null | undefined): boolean =>
+  value !== undefined && value !== null && value !== "";
 
 /**
  * Creates Fuse's SelectField for the values a string-encoded schema describes, on Fuse's Select that
@@ -165,11 +171,12 @@ export const makeSelectField = <V extends string>(options: { readonly value: Sch
         FuseSelect<Msg, RV, RF>(h, {
           ...kit,
           key: undefined,
-          // The field's `disabled` covers a disabled `FieldSet` around it.
-          props: { ...props, disabled: frame.disabled },
+          // The field's `disabled` covers a disabled `FieldSet` around it. `multiple` stays off even
+          // when a cast set it, since the field holds one value.
+          props: { ...props, disabled: frame.disabled, multiple: false },
           view: (select) =>
             frame.draw(
-              [
+              () => [
                 select
                   // The trigger's recipe merges the builder's class after its own `w-fit`, so the
                   // width goes on the builder's class, ahead of the consumer's, as React Fuse's
@@ -188,12 +195,13 @@ export const makeSelectField = <V extends string>(options: { readonly value: Sch
               ],
               // Base UI's Field marks its label with the field's state; the kit's select label
               // carries none, so the field writes it.
-              select.label(
-                h.div.attrs({
-                  "data-invalid": invalid ? "" : undefined,
-                  "data-disabled": frame.disabled ? "" : undefined,
-                })
-              )
+              () =>
+                select.label(
+                  h.div.attrs({
+                    "data-invalid": invalid ? "" : undefined,
+                    "data-disabled": frame.disabled ? "" : undefined,
+                  })
+                )
             ),
         }),
     });

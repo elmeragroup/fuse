@@ -36,8 +36,10 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { InputSize } from "./input";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("TimeField");
 
 /** Props for `TimeField`: the kit's, with `locale` one of Fuse's. */
 export type TimeFieldProps = Omit<KitTimeFieldProps, "locale"> & {

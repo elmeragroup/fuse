@@ -56,24 +56,31 @@ export type ListDetailEvents = typeof ListDetailEvents.Type;
 
 const LayoutMessage = UiSchema.TaggedEnum({
   Measured: { layout: ListDetailLayoutName, focused: Schema.Boolean, rising: Schema.Boolean },
-  DrewDetail: {},
+  Departed: {},
 });
 
 type LayoutMessage = typeof LayoutMessage.Type;
 
-/** The selector of the pane and of the Sheet's popup, which both carry the detail's slot. */
-const DETAIL = '[data-slot="list-detail-detail"]';
-const LIST = '[data-slot="list-detail-list"]';
-const ROOT = '[data-slot="list-detail"]';
+/**
+ * The attributes that mark one ListDetail's list and detail, the pane or the Sheet's popup, with the
+ * instance's id. They are private to Fuse, so a consumer that renames a part's `data-slot` keeps
+ * them, and a ListDetail nested in another marks its parts with its own id.
+ */
+export const LIST_MARK = "data-fuse-list-detail-list";
+export const DETAIL_MARK = "data-fuse-list-detail-detail";
 
-/** The elements of `root`'s own slot, leaving those of a ListDetail nested in it. */
-const own = (root: HTMLElement, selector: string): ReadonlyArray<HTMLElement> =>
-  [...root.querySelectorAll<HTMLElement>(selector)].filter((element) => element.closest(ROOT) === root);
+/** The elements under `root` that carry `mark` with the instance's `id`. */
+const marked = (root: HTMLElement, mark: string, id: string): ReadonlyArray<HTMLElement> => [
+  ...root.querySelectorAll<HTMLElement>(`[${mark}="${CSS.escape(id)}"]`),
+];
 
 /** Whether focus is in the root's detail, the pane or the Sheet, or in a popup drawn inside it. */
-const focusInDetail = (root: HTMLElement): boolean => {
+const focusInDetail = (root: HTMLElement, id: string): boolean => {
   const active = activeElementFrom(root);
-  return active !== null && own(root, DETAIL).some((detail) => containsAcrossShadowRoots(detail, active));
+  return (
+    active !== null &&
+    marked(root, DETAIL_MARK, id).some((detail) => containsAcrossShadowRoots(detail, active))
+  );
 };
 
 /** Whether nothing holds focus, as after the focused element left the page. */
@@ -98,25 +105,28 @@ const nextFrame = (root: HTMLElement, f: () => void): void => {
  */
 const TrackLayout = Mount.makeStream(
   "Fuse.ListDetail.TrackLayout",
-  { args: { open: Schema.Boolean, split: ListDetailSplit, opened: Schema.Boolean } },
+  { args: { id: Schema.String, open: Schema.Boolean, split: ListDetailSplit, opened: Schema.Boolean } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (root: unknown, args, changes) =>
     Stream.callback<LayoutMessage>((queue) => {
-      if (!(root instanceof HTMLElement)) return Effect.void;
+      if (!isHTMLElement(root)) return Effect.void;
       let current = args;
       let wasOpen = args.open;
       let listFocus: HTMLElement | null = null;
       const probe = root.lastElementChild;
       const measure = (): void => {
-        if (!(probe instanceof HTMLElement)) return;
+        if (!isHTMLElement(probe)) return;
         const layout = getComputedStyle(probe).display === "none" ? "overlay" : "split";
         const rising = current.open && !wasOpen;
         wasOpen = current.open;
-        Queue.offerUnsafe(queue, LayoutMessage.Measured({ layout, focused: focusInDetail(root), rising }));
+        Queue.offerUnsafe(
+          queue,
+          LayoutMessage.Measured({ layout, focused: focusInDetail(root, args.id), rising })
+        );
       };
       // The list item that last held focus, or else the list's first Tab stop, or else the list.
       const returnToList = (): void => {
-        const list = own(root, LIST)[0];
+        const list = marked(root, LIST_MARK, args.id)[0];
         const target =
           listFocus?.isConnected === true
             ? listFocus
@@ -128,7 +138,7 @@ const TrackLayout = Mount.makeStream(
       const onFocusIn = (event: FocusEvent): void => {
         const target = event.composedPath()[0] ?? null;
         if (!isHTMLElement(target)) return;
-        const list = own(root, LIST)[0];
+        const list = marked(root, LIST_MARK, args.id)[0];
         if (list !== undefined && containsAcrossShadowRoots(list, target)) listFocus = target;
       };
       const onChange = (next: typeof args): void => {
@@ -138,7 +148,7 @@ const TrackLayout = Mount.makeStream(
         // the closing panel inert, focus still in it, or lost with it, goes back to the list.
         if (previous.open && !next.open && previous.opened)
           nextFrame(root, () => {
-            if (focusInDetail(root) || focusLost(root)) returnToList();
+            if (focusInDetail(root, args.id) || focusLost(root)) returnToList();
           });
         measure();
       };
@@ -146,7 +156,7 @@ const TrackLayout = Mount.makeStream(
       return Effect.acquireRelease(
         Effect.sync(() => {
           root.addEventListener("focusin", onFocusIn, { capture: true });
-          if (probe instanceof HTMLElement) observer.observe(probe);
+          if (isHTMLElement(probe)) observer.observe(probe);
           measure();
         }).pipe(
           Effect.andThen(
@@ -173,8 +183,7 @@ const FocusPane = Mount.make(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (pane: unknown, args) =>
     Effect.sync(() => {
-      if (args.focus && pane instanceof HTMLElement)
-        nextFrame(pane, () => nextFrame(pane, () => pane.focus()));
+      if (args.focus && isHTMLElement(pane)) nextFrame(pane, () => nextFrame(pane, () => pane.focus()));
       return Component.noop;
     })
 );
@@ -183,23 +192,29 @@ const FocusPane = Mount.make(
  * The layout as a headless part, as the kit draws its own behavior. `root` adds the tracking mount,
  * `pane` the focus a widening carries into the pane. The parts also return the layout, whether the
  * client has read it, whether the open Sheet is one the root opened on narrowing, whether the
- * detail was just drawn anew in another layout, and an id for the title.
+ * detail drawn is departing, the instance's id for the private marks, and an id for the title.
+ *
+ * A change of layout takes two steps. The reading that finds it keeps the old detail drawn and
+ * marks it departing, so the dialogs open in it ask to close while they are still mounted. On the
+ * next frame `Departed` draws the detail in the new layout, and nothing of the departing mark stays
+ * to reach a dialog opened later.
  */
 export const ListDetailLayout = Html.component({
   name: "FuseListDetailLayout",
   props: Schema.Struct({ open: Schema.Boolean, split: ListDetailSplit }),
   model: Schema.Struct({
     read: Schema.NullOr(ListDetailLayoutName),
+    /** The layout the root is moving to, while the old detail is still drawn, or `null`. */
+    departing: Schema.NullOr(ListDetailLayoutName),
     opened: Schema.Boolean,
     requested: Schema.Boolean,
     focusPane: Schema.Boolean,
-    dismissing: Schema.Boolean,
   }),
   message: LayoutMessage,
   events: ListDetailEvents,
   restore: false,
 }).make({
-  init: () => ({ read: null, opened: false, requested: false, focusPane: false, dismissing: false }),
+  init: () => ({ read: null, departing: null, opened: false, requested: false, focusPane: false }),
   update: {
     Measured: ($, { layout, focused, rising }) => {
       const open = $.props.open;
@@ -223,32 +238,31 @@ export const ListDetailLayout = Html.component({
       // A widening with focus in the Sheet focuses the pane as it mounts. Several readings can land
       // before it does, so the request holds until the layout leaves the split.
       const focusPane = layout === "split" && (crossed || $.model.focusPane);
-      // The detail is drawn anew in the other layout, so a dialog open in the old one closes with
-      // it, as React Fuse's unmounts with the Sheet or the pane.
-      const dismissing = (previous !== null && previous !== layout) || $.model.dismissing;
-      return $.set({ read: layout, opened, requested, focusPane, dismissing }).emit(...events);
+      // The first reading draws its layout at once; a change keeps the old detail for one frame.
+      const read = previous ?? layout;
+      const departing = read === layout ? null : layout;
+      return $.set({ read, departing, opened, requested, focusPane }).emit(...events);
     },
-    DrewDetail: ($) => $.evolve({ dismissing: () => false }),
+    Departed: ($) => $.evolve({ read: (read) => $.model.departing ?? read, departing: () => null }),
   },
-  // The frame after the detail drew in the new layout, the pane or an open Sheet, its dialogs have
-  // asked to close, and a dialog opened from then on keeps its state. A Sheet that opens later
-  // closes the dialogs in it as it opens.
-  subscriptions: ({ model, props }) => [
-    model.dismissing &&
-      (model.read === "split" || props.open) &&
-      HtmlSubscription.onAnimationFrame(() => LayoutMessage.DrewDetail()),
+  // The frame after the departing detail was drawn, its dialogs have asked to close, so the new
+  // layout's detail replaces it.
+  subscriptions: ({ model }) => [
+    model.departing !== null && HtmlSubscription.onAnimationFrame(() => LayoutMessage.Departed()),
   ],
   parts: (p, model) => {
     const { open, split } = p.props;
+    const id = p.id("list-detail");
     // Split on the server and until the client reads the query, as the pane's own CSS is.
     const layout: ListDetailLayoutName = model.read ?? (split === "never" ? "overlay" : "split");
     return {
       layout,
       settled: model.read !== null,
       opened: model.opened,
-      dismissing: model.dismissing,
+      departing: model.departing !== null,
+      id,
       titleId: p.id("title"),
-      root: p.part((b) => b.onMount(TrackLayout({ open, split, opened: model.opened }))),
+      root: p.part((b) => b.onMount(TrackLayout({ id, open, split, opened: model.opened }))),
       pane: p.part((b) => b.onMount(FocusPane({ focus: model.focusPane }))),
     };
   },

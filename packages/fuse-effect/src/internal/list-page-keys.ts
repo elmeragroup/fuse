@@ -4,6 +4,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { pageList } from "@elmeragroup/fuse-core/dom/list-page";
 
 /** The list inside the popup, the listbox that scrolls. */
@@ -29,7 +30,7 @@ const pageOnKey = (popup: HTMLElement) => (event: KeyboardEvent) => {
 // an HTML element, which a div always is in a browser host.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 const PageListOnKeys = Mount.make("Fuse.PageListOnKeys", {}, (popup: unknown) =>
-  popup instanceof HTMLElement
+  isHTMLElement(popup)
     ? Effect.acquireRelease(
         Effect.sync(() => {
           const listener = pageOnKey(popup);

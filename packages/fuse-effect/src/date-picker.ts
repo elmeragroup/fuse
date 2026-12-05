@@ -8,9 +8,11 @@
  *   and `month`, and stores the `date` of `Picked`, the request of `RequestedOpen` and
  *   `RequestedClose`, and the `month` of `RequestedMonth`. The kit composes its own `DateField` and
  *   `Calendar`: the input commits typed text on blur or Enter, and a day press emits `Picked`, then
- *   `RequestedClose`, as React Fuse's `shouldCloseOnSelect` does by default. It returns its Fuse
- *   Field, with the kit picker inside it, or the `LocaleReader` around both when the locale or
- *   today comes from the nearest `LocaleProvider`.
+ *   `RequestedClose`, as React Fuse's `shouldCloseOnSelect` does by default. A Fuse core owns the
+ *   kit picker and the picker keys, so one press can emit more than one event, as the kit's own
+ *   picker emits `Picked` and `RequestedMonth` together. It returns its Fuse Field, with the core
+ *   inside it, or the `LocaleReader` around both when the locale or today comes from the nearest
+ *   `LocaleProvider`.
  * - Values: the kit's `DateTime`. Every date prop takes any `DateTime`, and `Picked` carries a
  *   `DateTime.Utc` at midnight UTC, which denotes a civil day, not an instant. Today is
  *   `props.today`, else the provider's today, which moves at midnight, else the clock in the
@@ -27,7 +29,9 @@
  * - Presets: a preset's radio is checked while the value is its day. Every press on it emits
  *   `Picked` with its day, also on the checked one, and Enter on it applies it instead of
  *   submitting the form around the picker, as React Fuse's preset does. A Fuse part takes these
- *   presses, so the consumer adds no handler.
+ *   presses, so the consumer adds no handler. A preset's day outside the shown months also emits
+ *   `RequestedMonth`, as the kit asks after a typed day. The radios belong to no form, so a form
+ *   around the picker submits none of them.
  * - Names: the trigger and the popup are named "Calendar" and the label, such as "Calendar Moving
  *   date", in the locale's words, as React Fuse names them. The trigger has `aria-haspopup="dialog"`
  *   and `aria-expanded`; the popup is the kit's `dialog`. Days are named as Fuse's Calendar names
@@ -46,7 +50,15 @@
  *   does; a Fuse part takes the key, since the kit's input has none. Opening moves
  *   focus to the calendar's focused day, the selected one or today. Picking a day, Escape, a press
  *   outside or focus leaving the picker requests a close. When the popup closes with focus inside,
- *   focus returns to the trigger.
+ *   focus returns to the trigger. A close other than a day press also emits `RequestedMonth` for
+ *   the value's month when the calendar has paged away from it, so the popup opens on the value,
+ *   as React Fuse's does.
+ * - Disabled while open: the popup stays open, and Escape, a press outside it or focus leaving it
+ *   still requests a close, as React Fuse's popover takes them. The kit's picker drops these
+ *   requests while disabled, so Fuse's core listens for them itself, and takes Escape with focus
+ *   on no control, where disabling the focused control leaves it. Inside a shadow root, open or
+ *   closed, the root that holds the popup and each root around it listen, and the innermost root
+ *   an event passes through decides it, as React Fuse's range calendar settles an outside press.
  * - Top layer and placement: the positioner is the kit's manual popover in the top layer, its box
  *   reset inline and its place rounded to the device pixel through Fuse's positioner adapter. It
  *   anchors to the trigger and opens 4px below it, aligned to its end, as React Fuse's popup does,
@@ -75,6 +87,9 @@
  * - No `defaultValue`, `defaultOpen`, `onChange`, `onOpenChange`, `shouldCloseOnSelect` or
  *   `container`: the model owns the value and the open state, and the positioner is in the top
  *   layer.
+ * - A popup the consumer closes itself, or a value it sets while the popup is closed, opens on the
+ *   consumer's `month`, as the kit's picker does: the picker asks for the value's month only as it
+ *   asks to close. React Fuse's popup always opens on the value.
  * - `RequestedOpen` also carries `"keyboard"`, which the kit's reasons lack, so `onEmit` takes
  *   Fuse's `DatePickerEvents`, a wider type than the kit's.
  * - A preset's radio takes no `change` handler: the picker emits `Picked` for each press, so a
@@ -84,13 +99,14 @@
  * - `errorMessage` shows only while the field is invalid, as Fuse's FieldFrame records.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
-import * as DateTime from "effect/DateTime";
+import type * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import { DatePicker as KitDatePicker, DatePickerEvents as KitDatePickerEvents } from "effect/ui/kit";
+import type { DatePicker as KitDatePicker } from "effect/ui/kit";
 import type {
   DatePickerChangeReason as KitDatePickerChangeReason,
+  DatePickerEvents as KitDatePickerEvents,
   DatePickerProps as KitDatePickerProps,
 } from "effect/ui/kit";
 import * as View from "effect/ui/View";
@@ -111,16 +127,21 @@ import {
 import type { GridParts, TodaySource } from "./internal/calendar-grid";
 import { dateValidation, timeInputOf } from "./internal/date-entry";
 import type { TimeEntry, TimeInputBuilder } from "./internal/date-entry";
+import { datePickerCore } from "./internal/date-picker-core";
 import { pickerShellParts } from "./internal/date-picker-shell";
 import type { PickerShellParts } from "./internal/date-picker-shell";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
-import { PickerKeys } from "./internal/picker-keys";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
+import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import type { OnEmit } from "./internal/picker-keys";
 import { Positioner } from "./internal/positioner";
 import { styled } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("DatePicker");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("DatePicker");
 
 export type { DatePickerPresetOptions } from "./internal/date-picker-shell";
 
@@ -310,31 +331,24 @@ export const DatePicker = <Msg, RV = never, RF = never>(
           sideOffset: props.sideOffset ?? 4,
         };
         return frame.draw(
-          KitDatePicker<Msg, RV, RF>(h, {
+          datePickerCore<Msg, RV, RF>(h, {
             ...kit,
             key: undefined,
             props: kitProps,
-            // Fuse's events widen the kit's, so each kit event is one the consumer's handlers take.
+            // Fuse's events widen the kit's, so each event is one the consumer's handlers take.
             onEmit: (event) => emitTo(onEmit, event),
+            // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as Popover.
             view: (picker) =>
-              PickerKeys(h, {
-                props: { open: picker.open, disabled, readOnly: props.readOnly === true },
-                onEmit: {
-                  RequestedOpen: () => emitTo(onEmit, { _tag: "RequestedOpen", reason: "keyboard" }),
-                  PressedPreset: ({ value: iso }) =>
-                    emitTo(
-                      onEmit,
-                      KitDatePickerEvents.Picked({ date: DateTime.makeUnsafe(`${iso}T00:00:00Z`) })
-                    ),
-                },
-                view: (keys) =>
+              OverlayExclusionReader(h, {
+                view: ({ excluded }) =>
                   Positioner(h, {
                     view: (adapter) =>
                       // A held Enter would pick again on each repeat, so the calendar's root cancels
                       // repeats, as Fuse's Calendar does.
                       EnterRepeatGuard(h, {
                         view: (guard) => {
-                          const calendar = fuseCalendarParts(h, picker, {
+                          const { keys, dismissal, ...kitParts } = picker;
+                          const calendar = fuseCalendarParts(h, kitParts, {
                             locale,
                             min,
                             max,
@@ -352,27 +366,28 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                             },
                           });
                           const root: KitParts["root"] = View.wrapPart(
-                            picker.root,
+                            kitParts.root,
                             <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
                               guard.root(
-                                picker.root(
+                                kitParts.root(
                                   styledRoot(styled(element, styles.calendar()), "calendar", {
                                     "data-invalid": value !== null && failure !== null,
                                   })
                                 )
                               )
                           );
-                          const shell = pickerShellParts(h, picker, {
+                          const shell = pickerShellParts(h, kitParts, {
                             frame,
                             adapter,
                             keys,
+                            dismissal,
                             inputId,
                             triggerId,
                             name,
                             size,
                             value,
                             presetsName: strings.format("presets"),
-                            open: picker.open,
+                            open: kitParts.open,
                             described:
                               description !== undefined && description !== null && description !== false,
                             state: {
@@ -381,9 +396,10 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                               readOnly: props.readOnly === true,
                               required: props.required === true,
                             },
+                            excluded,
                           });
                           return view({
-                            ...picker,
+                            ...kitParts,
                             ...calendar,
                             ...shell,
                             root,

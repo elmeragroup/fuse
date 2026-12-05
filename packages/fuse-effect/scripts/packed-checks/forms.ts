@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * An Input named by its Field label, and `Validation` holding the Form back while the required
  * Switch is off, then letting it submit with the named controls.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkForms(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkForms({ label, root }: CheckContext): Promise<void> {
   const alerts = root.getByRole("switch", { name: "Email me updates" });
   const save = root.getByRole("button", { name: "Save" });
 

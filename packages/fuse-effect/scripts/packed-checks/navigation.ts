@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The NavigationMenu: a panel and a submenu in the top layer, the inline menu in the panel, and
  * Tab and Escape between triggers and panels.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkNavigation(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkNavigation({ page, engine, label, root }: CheckContext): Promise<void> {
   // The NavigationMenu entry: Enter on its trigger opens the panel in a popup in the top layer, out
   // of the transformed, clipping ancestor, 8px below the trigger and lined up with its start, with
   // focus left on the trigger. Escape from a link in the panel closes it and returns focus to the
@@ -154,8 +152,7 @@ async function checkNavigation(page: Page, { label, root }: CheckContext): Promi
   // step from Hourly to the browser, since Night is the next stop in the page's order, so WebKit on
   // macOS goes past the menu. Both close the panel. React Fuse's focus guard lands on Plans in both
   // engines with the panel left open: the module record keeps both differences.
-  const webkitTab =
-    process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit";
+  const webkitTab = process.platform === "darwin" && engine === "webkit";
   const menuNav = root.getByRole("navigation", { name: "Plans", exact: true });
   const tariffs = root.getByRole("button", { name: "Tariffs", exact: true });
   await tariffs.focus();

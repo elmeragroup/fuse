@@ -173,7 +173,7 @@ export { Heading } from "./heading";
 export type { HeadingElement, HeadingLevel, HeadingOptions, HeadingTag } from "./heading";
 export { Input } from "./input";
 export type { InputOptions, InputSize } from "./input";
-export { INPUT_GROUP_CONTROL_ATTRIBUTES, InputGroup } from "./input-group";
+export { InputGroup } from "./input-group";
 export type {
   InputGroupAddonAlign,
   InputGroupAddonOptions,

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Card entry: a section button of `type="button"` below a section, with the 1px divider the
  * section recipe draws above it.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCard(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCard({ label, root }: CheckContext): Promise<void> {
   await root.getByRole("heading", { name: "Packed card", level: 3 }).waitFor();
   const button = root.getByRole("button", { name: "Packed change plan", exact: true });
   assert.equal(await button.getAttribute("type"), "button", `${label}: section button type`);

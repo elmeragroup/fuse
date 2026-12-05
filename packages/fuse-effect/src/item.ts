@@ -94,17 +94,25 @@ const ItemGroupLayout = Html.component({
   update: ($) => $.model,
 });
 
-/** Reads the nearest `Item.Group`'s variant, `undefined` outside any group. */
-const ItemGroupReader = Html.component({
-  name: "FuseItemGroupReader",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-  reads: { group: { owner: ItemGroupLayout, optional: true } },
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  parts: (p) => ({ group: p.reads.group }),
-});
+/**
+ * Makes a reader of the nearest `Item.Group`'s variant, `undefined` outside any group. Root and
+ * Separator each make their own, so an unkeyed row and an unkeyed rule in one view are two paths.
+ */
+const makeItemGroupReader = <const Part extends string>(part: Part) =>
+  Html.component({
+    name: `Fuse${part}GroupReader`,
+    model: Schema.Struct({}),
+    message: Schema.Never,
+    reads: { group: { owner: ItemGroupLayout, optional: true } },
+  }).make({
+    init: () => ({}),
+    update: ($) => $.model,
+    parts: (p) => ({ group: p.reads.group }),
+  });
+
+const RootGroupReader = makeItemGroupReader("ItemRoot");
+
+const SeparatorGroupReader = makeItemGroupReader("ItemSeparator");
 
 /** Options for `Item.Group`. */
 export type ItemGroupOptions<Msg, RV> = {
@@ -218,7 +226,7 @@ const Root = <Msg, RV = never, T extends keyof HTMLElementTagNameMap = "div">(
   h: Html.H<Msg>,
   options: ItemRootOptions<Msg, RV, T>
 ) =>
-  ItemGroupReader(h, {
+  RootGroupReader(h, {
     key: options.key,
     view: ({ group }) =>
       options.element === undefined
@@ -248,7 +256,7 @@ export type ItemSeparatorOptions<Msg, R> = {
  * @returns The rule.
  */
 const ItemSeparator = <Msg, R = never>(h: Html.H<Msg>, options: ItemSeparatorOptions<Msg, R> = {}) =>
-  ItemGroupReader(h, {
+  SeparatorGroupReader(h, {
     key: options.key,
     view: ({ group }) => {
       const element: TagBuilder<Msg, R, "div"> = options.element ?? h.div;

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Dialog under a transformed, clipping ancestor in the top layer, its close button named by
  * the locale and then by an override, and the AlertDialog entry.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkDialogs(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkDialogs({ page, label, root }: CheckContext): Promise<void> {
   // The dialog under a transformed, clipping ancestor shows in the top layer, whole, and its close
   // button takes the provider's nb-NO name.
   await root.getByRole("button", { name: "Open terms" }).click();

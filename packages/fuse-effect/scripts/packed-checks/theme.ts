@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
-import { familyRoot } from "../packed-check.ts";
-import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import type { CheckPage, PackedPageCheck, PageCheckContext } from "../packed-check.ts";
 
 /** The computed value of a theme variable on `<html>`, as a color the browser resolved. */
-async function themeColor(page: Page, variable: string): Promise<string> {
+async function themeColor(page: CheckPage, variable: string): Promise<string> {
   return page.evaluate((name) => {
     const probe = document.createElement("div");
     probe.style.backgroundColor = `var(${name})`;
@@ -17,17 +15,28 @@ async function themeColor(page: Page, variable: string): Promise<string> {
 }
 
 /**
- * The page's own stylesheet, the document theme the first-paint script and the theme entry stamp,
+ * The page's width within the viewport, its own stylesheet, the document theme the first-paint script and the theme entry stamp,
  * and a recipe's computed style under that theme: the switch track's height and the submit fill.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - Any family's element, and the page as the previous check left it.
  */
-async function checkTheme(page: Page, { label, sheet }: CheckContext): Promise<void> {
+async function checkTheme({ page, familyRoot, label, sheet }: PageCheckContext): Promise<void> {
   // The page has no family of its own: it reads the forms family's switch and submit button.
-  const forms = familyRoot(page, "forms");
+  const forms = familyRoot("forms");
   const alerts = forms.getByRole("switch", { name: "Email me updates" });
   await alerts.waitFor();
+
+  // A page that scrolls sideways gets WebKit's horizontal overlay scrollbar along the viewport's
+  // bottom edge after each scroll, and a check's press that lands there clicks nothing. The page's
+  // gutter in `main.ts` keeps every part inside the viewport.
+  const width = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  assert.ok(
+    width.scroll <= width.client,
+    `${label}: the page scrolls sideways, ${String(width.scroll)}px wide in ${String(width.client)}px`
+  );
 
   // Each page runs its own sheet: the marker its consumer file sets, and whether Tailwind's
   // preflight zeroed a heading's margin, which only the Tailwind-built sheet does and Fuse's
@@ -87,4 +96,4 @@ async function checkTheme(page: Page, { label, sheet }: CheckContext): Promise<v
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */
-export const check: PackedCheck = { order: 10, run: checkTheme };
+export const check: PackedPageCheck = { order: 10, scope: "page", run: checkTheme };

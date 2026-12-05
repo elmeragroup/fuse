@@ -15,8 +15,10 @@ It skips every package whose manifest sets `"private": true`. When one package i
 package releases whether or not changesets are pending, because a canary publishes on every
 push to `main` and a stable version commit has consumed its notes by the time it publishes.
 Today that package is `@elmeragroup/fuse`; `@elmeragroup/fuse-effect` stays private until its
-release step. When more than one package is public, the public packages that pending changesets
-name would release. `pnpm release package` prints the choice as JSON, its name and directory. The
+release step. The CLI reads no changeset in that case. When more than one package is public, the
+public packages that pending changesets name would release; the CLI reads the notes then, through
+the `@changesets/parse` version that `@changesets/cli` runs, so a note Changesets accepts never
+fails selection. `pnpm release retry` reads no notes, so it refuses more than one public package. `pnpm release package` prints the choice as JSON, its name and directory. The
 publish workflow installs the gates' browsers for that package, and the Slack announcement names
 it and reads its changelog.
 
@@ -30,8 +32,11 @@ Until it lands, keep every package but one private. The retry input in
 change with it.
 
 The selected package must define the `package:check` and `test:packed-consumer` scripts that
-[release-gates.ts](../packages/fuse-core/scripts/release-gates.ts) lists, and a pack adapter at
-`scripts/release-pack.ts` that exports `pack`. The CLI fails when it lacks either.
+[release-gates.ts](../packages/fuse-core/scripts/release-gates.ts) lists, an
+`install:packed-browsers` script that installs the Playwright browsers its packed gate launches,
+and a pack adapter at `scripts/release-pack.ts` that exports `pack`. The CLI fails when it lacks
+one. The publish workflow runs the selected package's browser install, so Fuse's release installs
+only Chromium.
 `@elmeragroup/fuse-effect` has both gates and its adapter, and its build stamps the release into
 its published manifest as Fuse's does. Once #1385 lands, releasing it takes only dropping
 `"private": true` from its `package.json`.

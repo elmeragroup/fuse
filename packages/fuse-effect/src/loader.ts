@@ -23,10 +23,13 @@ import { loaderVariants } from "@elmeragroup/fuse-core/components/loader/loader-
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
+import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("Loader");
 
 const spinner = phosphorIcon(SpinnerGap);
 
@@ -98,6 +101,7 @@ export const Loader = <Msg, R = never>(
       localizedLabel(
         h,
         {
+          reader: LocaleReader,
           key: readerKey(key ?? node.elementKey ?? node.elementAttrs.id),
           explicit: label ?? node.elementAttrs["aria-label"],
           locale,

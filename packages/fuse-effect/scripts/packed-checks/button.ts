@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * Button's pending state: a press turns Save pending, and it keeps focus, announces busy, shows the
  * spinner and sends nothing more until the action ends.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkPendingButton(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkPendingButton({ page, label, root }: CheckContext): Promise<void> {
   await root.getByRole("button", { name: "Lagre", exact: true }).focus();
   await page.keyboard.press("Enter");
   const saving = root.getByRole("button", { name: "Lagrer", exact: true });

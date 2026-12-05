@@ -72,6 +72,7 @@ import {
   subClusterClass,
   subSectionBandClass,
 } from "@elmeragroup/fuse-core/components/selection-item/selection-item-classes";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { selectFromSubSection } from "@elmeragroup/fuse-core/dom/sub-section-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selectionItemShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/item";
@@ -83,7 +84,7 @@ import type { TagBuilder } from "./internal/styled";
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
 const RouteSubSectionClicks = Mount.make("Fuse.SelectionItem.RouteSubSectionClicks", {}, (row: unknown) =>
-  row instanceof HTMLElement
+  isHTMLElement(row)
     ? Effect.acquireRelease(
         Effect.sync(() => {
           const route = (event: MouseEvent) => selectFromSubSection(event, row);
@@ -179,8 +180,10 @@ const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptio
   const rowCluster = h.div.class(cn(rowClusterClass, rowCell)).children(options.children);
   const spacer = h.span.attr("aria-hidden", "true");
   const subCluster = h.div.class(subClusterClass).children(...bands);
+  // One reader serves every family's rows, so its key starts with the row's slot: an unkeyed
+  // checkbox row and an unkeyed radio row in one view are then two paths.
   return SelectionLayoutReader(h, {
-    key: options.key,
+    key: options.key === undefined ? options.slot : `${options.slot}:${options.key}`,
     view: ({ layout }) => {
       const connectedStack = layout?.orientation !== "horizontal";
       const attributes: ShellAttributes = { "data-slot": options.slot, "data-selection-item": "" };

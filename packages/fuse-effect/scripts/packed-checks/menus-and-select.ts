@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The DropdownMenu and the Select, each opened from the keyboard in the top layer, placed against
  * its trigger, and picking a value.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkMenusAndSelect(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkMenusAndSelect({ page, label, root }: CheckContext): Promise<void> {
   // The DropdownMenu entry: ArrowDown on its trigger opens a menu in the top layer, out of the
   // clipping ancestor, 4px below the trigger and lined up with its start, with focus on the first
   // item. Picking the second item sends its value, closes the menu and returns focus to the trigger.

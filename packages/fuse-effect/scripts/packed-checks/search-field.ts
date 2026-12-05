@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * to `onSubmit` with the value, the clear button named in nb-NO and hidden while the field is empty,
  * and Escape that clears the text.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSearchField(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSearchField({ page, label, root, containing }: CheckContext): Promise<void> {
   const search = root.getByRole("searchbox", { name: "Søk måler", exact: true });
   const submitted = root.getByRole("status", { name: "Submitted query" });
   const clear = root.getByRole("button", { name: "Tøm søket", exact: true });
@@ -30,11 +28,10 @@ async function checkSearchField(page: Page, { label, root }: CheckContext): Prom
     await root.locator('input[type="search"][name="q"]').elementHandle()
   );
   // A hidden button leaves the accessibility tree, so the empty field's is found by its markup.
-  const hiddenClear = root
-    .locator('[data-slot="input-group"]', {
-      has: page.getByRole("searchbox", { name: "Søk måler", exact: true }),
-    })
-    .locator("button");
+  const hiddenClear = containing(root.locator('[data-slot="input-group"]'), "searchbox", {
+    name: "Søk måler",
+    exact: true,
+  }).locator("button");
   assert.equal(
     await hiddenClear.evaluate((button) => getComputedStyle(button).visibility),
     "hidden",
