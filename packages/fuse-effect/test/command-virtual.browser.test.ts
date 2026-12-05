@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 import "../dist/styles.css";
@@ -133,6 +133,20 @@ const highlightThirdRowAndWheelAway = async (): Promise<void> => {
   await userEvent.wheel(listbox(), { delta: { y: 4000 } });
   await expect.poll(() => listbox().scrollTop).toBeGreaterThan(2000);
 };
+
+declare module "vitest/browser" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
+  interface BrowserCommands {
+    /** Moves the pointer off the page, from `../../fuse/test/pointer-commands.ts`. */
+    parkPointer: () => Promise<void>;
+  }
+}
+
+// Each test starts with the pointer off the page. A pointer that an earlier test file left where a
+// row is drawn would hover that row as the list mounts, and the row would take the highlight.
+beforeEach(async () => {
+  await commands.parkPointer();
+});
 
 describe("CommandVirtualList", () => {
   it("mounted inside a frame, starts observing its viewport and rows with no ResizeObserver loop", async () => {
