@@ -11,6 +11,7 @@ import { page } from "vitest/browser";
 
 import { nextFrames, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { clickHeld } from "../../fuse/test/clock-neutral-input.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Button } from "../src/button";
@@ -250,17 +251,23 @@ describe("SkeletonReveal", () => {
   });
 
   it("lands content at once when it beats the smart hold", async () => {
+    // The planner times the skeleton on the page's `performance` clock, which holds still here, so
+    // the content beats the hold however slowly the runner presses Load.
+    vi.useFakeTimers({ toFake: ["performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     mount();
-    await expect.poll(() => querySlot("skeleton-reveal-skeleton")).not.toBeNull();
+    await pollFrames(() => querySlot("skeleton-reveal-skeleton") !== null, true);
     const skeleton = slot("skeleton-reveal-skeleton");
     // The space is reserved, but nothing shows yet.
     expect(skeleton.getBoundingClientRect().height).toBeGreaterThan(0);
     for (const animation of skeleton.getAnimations()) animation.pause();
-    await press("Load");
+    await clickHeld(page.getByRole("button", { name: "Load", exact: true }).element());
     const content = slot("skeleton-reveal-content");
     expect(content.getAnimations({ subtree: true })).toEqual([]);
-    await expect.poll(() => querySlot("skeleton-reveal-skeleton")).toBeNull();
-    await expect.element(page.getByRole("status", { name: "Revealed" })).toHaveTextContent("1");
+    await pollFrames(() => querySlot("skeleton-reveal-skeleton"), null);
+    await pollFrames(() => page.getByRole("status", { name: "Revealed" }).element().textContent, "1");
   });
 
   it("draws a block part as one bone of its size", async () => {
