@@ -230,8 +230,7 @@ export const Sheet = <Msg, RV = never, RF = never>(
       virtualKeyboard: props.virtualKeyboard ?? true,
     },
     // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Open
-    // where its content moves, it asks to close and keeps its portal until that content leaves, as
-    // Dialog.
+    // where its content moves, it asks to close, as Dialog.
     view: (drawer) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
@@ -262,7 +261,7 @@ export const Sheet = <Msg, RV = never, RF = never>(
             drawer.content(styled(element, sheetContentInnerClass, { "data-slot": "sheet-content-inner" }));
           return OverlayDismissal(h, {
             key: "sheet-dismissal",
-            props: { open: props.open, dismissing: scope.dismissing },
+            props: { open: props.open },
             onEmit: {
               Dismissed: () =>
                 dismissedOverlay(kit.onEmit, DrawerEvents.RequestedClose({ reason: "focus-out" })),

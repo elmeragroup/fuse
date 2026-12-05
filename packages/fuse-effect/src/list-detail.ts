@@ -30,13 +30,12 @@
  *   that last held focus. These hold inside a shadow root too.
  * - Dialogs in the detail: a Fuse Dialog, AlertDialog or Sheet open in the detail when the layout
  *   changes sends its `RequestedClose`, with the reason `focus-out`, as React Fuse's nested dialog
- *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing,
- *   so the dialogs open in it ask while they are still mounted, and then the new layout draws.
- *   Each keeps its portal until then, so a dialog nested in one of them is still mounted and asks
- *   too. Focus then moves as above. A dialog opened after that keeps its state, whether or not a
- *   Sheet opened. A dialog drawn only in a SkeletonReveal's
- *   skeleton or leaving content asks nothing, as it never opened there. Popovers and menus close as
- *   focus leaves them.
+ *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing.
+ *   Every dialog open in it asks in the flush that draws it departing, a dialog nested in another
+ *   one included, before any of their portals leave, and the new layout draws on the next frame.
+ *   Focus then moves as above. A dialog opened after that keeps its state, whether or not a Sheet
+ *   opened. A dialog drawn only in a SkeletonReveal's skeleton or leaving content asks nothing, as
+ *   it never opened there. Popovers and menus close as focus leaves them.
  * - Top layer: the Sheet's, as Fuse's Sheet for Effect UI draws it.
  * - Strings: the Sheet's corner close button is named by `closeLabel`, else by the `close` string
  *   in `locale`, else in the nearest `LocaleProvider`'s locale, else in `en-US`.

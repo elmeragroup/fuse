@@ -1,8 +1,6 @@
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
-import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
@@ -16,10 +14,10 @@ const Scope = Schema.Struct({ excluded: Schema.Boolean, dismissing: Schema.Boole
  *
  * `dismissing` marks content about to leave for another place, as ListDetail marks its departing
  * detail for one frame when the layout changes: a Fuse dialog or sheet open in it asks to close, as
- * a React dialog that unmounts with its old place loses its open state. The overlay keeps its portal
- * while it asks, so every overlay mounted in the departing content, a dialog nested in another one
- * included, asks before the content and its portals leave. Content that is excluded is never
- * dismissing, so a dialog drawn there asks nothing.
+ * a React dialog that unmounts with its old place loses its open state. Every overlay mounted in the
+ * scope, a dialog nested in another one included, asks in the flush that marks it, through
+ * `OverlayDismissal`. Content that is excluded is never dismissing, so a dialog drawn there asks
+ * nothing.
  */
 export const OverlayExclusion = Html.component({
   name: "FuseOverlayExclusion",
@@ -49,8 +47,8 @@ export const OverlayExclusion = Html.component({
  * Makes the reader of the nearest `OverlayExclusion` above it for one overlay family, for a Fuse
  * overlay that draws its portal or its top-layer parts. Inside an excluded scope the overlay draws
  * no portal, popover or backdrop, so no popup, focus move, scroll lock or inert page comes of it.
- * The closure gets `excluded` and `dismissing`, both `false` with no scope above. Each family makes
- * its own, once at module scope, as `makeLocaleReader` explains.
+ * The closure gets `excluded`, `false` with no scope above. Each family makes its own, once at
+ * module scope, as `makeLocaleReader` explains.
  *
  * @param family - The family's name, in PascalCase, starting with its module's name.
  * @returns The family's reader component.
@@ -66,7 +64,6 @@ export const makeOverlayExclusionReader = <const Family extends string>(family: 
     update: ($) => $.model,
     parts: (p) => ({
       excluded: p.reads.scope?.excluded === true,
-      dismissing: p.reads.scope?.dismissing === true,
     }),
   });
 
@@ -99,24 +96,35 @@ const DismissalEvents = UiSchema.TaggedEnum({ Dismissed: {} });
 const DismissalMessage = UiSchema.TaggedEnum({ Dismiss: {} });
 
 /**
- * Asks a dialog or a sheet to close while it is open in a dismissing scope: it sends `Dismissed`
- * once, as it is drawn there, whether it was open before the scope began dismissing or opened in
- * it. Content drawn after the scope stops dismissing keeps its state. Draw it keyed beside the
- * dialog's parts, so it lives as long as they do.
+ * Asks a dialog or a sheet to close when the scope it is mounted in starts dismissing: it sends
+ * `Dismissed` once if the overlay is open then. An overlay that opens while the scope is dismissing,
+ * or is drawn after it stops, keeps its state. Draw it keyed beside the dialog's parts, so it lives
+ * as long as they do.
+ *
+ * It reads the scope with `onChange`, so the runtime sends `Dismiss` to every overlay mounted in the
+ * scope in one loop, inside the flush whose render marked the scope, before the host commits. A
+ * closed kit overlay keeps its portal until its exit transition ends, which a later task reports, so
+ * a dialog nested in an overlay that closes earlier in that loop is still mounted when its turn
+ * comes. A departing ListDetail detail leaves on a later frame, so every overlay in it has asked by
+ * then.
  */
 export const OverlayDismissal = Html.component({
   name: "FuseOverlayDismissal",
-  props: Schema.Struct({ open: Schema.Boolean, dismissing: Schema.Boolean }),
+  props: Schema.Struct({ open: Schema.Boolean }),
   model: Schema.Struct({}),
   message: DismissalMessage,
   events: DismissalEvents,
+  reads: {
+    scope: {
+      owner: OverlayExclusion,
+      optional: true,
+      onChange: (scope) => (scope.dismissing ? DismissalMessage.Dismiss() : undefined),
+    },
+  },
 }).make({
   init: () => ({}),
-  update: { Dismiss: ($) => $.emit(DismissalEvents.Dismissed()) },
-  // Keyed on the pair, so it sends once each time an open overlay finds itself dismissing.
-  subscriptions: ({ props }) => [
-    props.open && props.dismissing && Subscription.make("dismiss", Stream.make(DismissalMessage.Dismiss())),
-  ],
+  // The runtime renders the models above first, so `open` is the consumer's current state.
+  update: { Dismiss: ($) => ($.props.open ? $.emit(DismissalEvents.Dismissed()) : $.model) },
   parts: () => ({}),
 });
 
