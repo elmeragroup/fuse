@@ -4,36 +4,24 @@ import * as Schema from "effect/Schema";
 // workspace, beside effect 4.2.0 and nothing from React, then builds the consumer's page once per CSS
 // path, serves it, and runs every family's check on it in Chromium and WebKit, in order, on one page
 // per engine and sheet. The page imports the root entry too, and type-checks against the packed
-// declarations. Before any of that, the tarball must inline core and carry every file its manifest
-// exports. Each check is a module in `packed-checks/` and each part of the page a module in
-// `test/packed-consumer/app/families/`, so a family adds one of each and edits no list.
+// declarations. `package-check.ts` checks the tarball's own layout: its manifest, exports, core
+// inlining and notices. Each check is a module in `packed-checks/` and each part of the page a
+// module in `test/packed-consumer/app/families/`, so a family adds one of each and edits no list.
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
 import type { BrowserType } from "playwright";
 
 import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
-import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
-import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
-import { sourceClosure } from "./entries.ts";
-import { manifest, packageRoot } from "./manifest.ts";
-import { noticeFailure } from "./notices.ts";
+import { packageRoot } from "./manifest.ts";
 import { SHEETS, familyRoot } from "./packed-check.ts";
 import type { PackedCheck } from "./packed-check.ts";
 
@@ -81,68 +69,6 @@ const BROWSERS: ReadonlyArray<readonly [string, BrowserType]> = [
 /** A command's captured output, failing loudly on a spawn error or a non-zero exit. */
 async function output(command: string, args: readonly string[], cwd: string): Promise<string> {
   return (await runCommandAsync(command, args, { cwd })).stdout;
-}
-
-const PackedExports = Schema.Struct({
-  exports: Schema.Record(
-    Schema.String,
-    Schema.Union([Schema.String, Schema.Struct({ types: Schema.String, import: Schema.String })])
-  ),
-});
-
-/** Fails unless the tarball inlines core and holds every file its manifest exports. */
-function checkTarball(packed: string, extracted: string): void {
-  const failure = coreInliningFailure(
-    packed,
-    extracted,
-    sourceClosure().coreSourceFiles.map(({ stem }) => stem)
-  );
-  assert.equal(failure, undefined, failure);
-  const notices = noticeFailure(extracted);
-  assert.equal(notices, undefined, `Packed notices: ${String(notices)}`);
-  const { exports } = Schema.decodeUnknownSync(PackedExports)(
-    JSON.parse(readFileSync(join(extracted, "package.json"), "utf8"))
-  );
-  // The workspace manifest is the oracle: a key the build drops would leave its own targets unchecked.
-  assert.deepEqual(
-    Object.keys(exports).toSorted(),
-    Object.keys(manifest.exports).toSorted(),
-    "packed export keys"
-  );
-  for (const [key, source] of Object.entries(manifest.exports)) {
-    const expected = expectedTargets(source);
-    assert.deepEqual(exports[key], expected, `export ${key} points where its workspace entry builds to`);
-    for (const file of Schema.is(Schema.String)(expected) ? [expected] : [expected.types, expected.import]) {
-      const path = join(extracted, file);
-      // A pattern export names a folder of files: at least one regular file must match it.
-      const star = path.indexOf("*");
-      const present =
-        star === -1
-          ? existsSync(path) && statSync(path).isFile()
-          : readdirSync(dirname(path)).some(
-              (name) => name.endsWith(path.slice(star + 1)) && statSync(join(dirname(path), name)).isFile()
-            );
-      assert.ok(present, `export ${key} names ${file}, no file in the tarball`);
-    }
-  }
-}
-
-/**
- * Where a workspace export's target lands in the tarball, written out from the layout rather than
- * read from the build: a `src/<name>.ts` entry builds to `<name>.js` and `<name>.d.ts` at the
- * package root, a `dist/` file is published from the root, and a `src/` stylesheet keeps its path.
- */
-function expectedTargets(
-  source: (typeof manifest.exports)[string]
-): string | { readonly types: string; readonly import: string } {
-  if (!Schema.is(Schema.String)(source)) {
-    const name = /^\.\/src\/([a-z-]+)\.ts$/u.exec(source.import)?.[1];
-    if (name === undefined) throw new Error(`Workspace export ${source.import} is no src/<name>.ts entry`);
-    return { types: `./${name}.d.ts`, import: `./${name}.js` };
-  }
-  if (source.startsWith("./dist/")) return `./${source.slice("./dist/".length)}`;
-  if (source.startsWith("./src/") && source.endsWith(".css")) return `./${source.slice("./src/".length)}`;
-  throw new Error(`Workspace export ${source} has no published place`);
 }
 
 /** Installs the tarball into a fresh consumer, checks its tree holds no React, and builds its pages. */
@@ -267,8 +193,6 @@ async function gate(): Promise<void> {
   const checks = await loadChecks();
   using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-effect-packed-"));
   const packed = findTarball(packageRoot);
-  mkdirSync(join(scratch.path, "extracted"));
-  checkTarball(packed, extractTarball(packed, join(scratch.path, "extracted")));
   const consumer = join(scratch.path, "consumer");
   mkdirSync(consumer);
   await using server = await serve(await buildConsumer(packed, consumer));

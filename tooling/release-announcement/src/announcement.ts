@@ -19,17 +19,13 @@ import { PathSegment, under } from "./addresses.ts";
 import { escapeText, link } from "./mrkdwn.ts";
 import { stableTag, tagOf } from "./release-record.ts";
 import type { Canary, CanaryVersion, RecordTag, Release, Stable, StableVersion } from "./release-record.ts";
+import { changelogPath } from "./released-package.ts";
+import type { ReleasedPackage } from "./released-package.ts";
 import type { VersionNotes } from "./render-protocol.ts";
 import { cutText } from "./text-cut.ts";
 
-const PACKAGE_NAME = "@elmeragroup/fuse";
-
-/** The changelog `changeset version` writes, read at the release commit. */
-export const CHANGELOG_PATH = "packages/fuse/CHANGELOG.md";
-
-/** The path segments of links this module builds, all constant. */
-const CHANGELOG_SEGMENTS = CHANGELOG_PATH.split("/").map((segment) => PathSegment.make(segment));
-const PACKAGE_SEGMENTS = ["package", ...PACKAGE_NAME.split("/")].map((segment) => PathSegment.make(segment));
+/** The constant path segments of links this module builds. */
+const PACKAGE = PathSegment.make("package");
 const BLOB = PathSegment.make("blob");
 const PULL = PathSegment.make("pull");
 const COMMIT = PathSegment.make("commit");
@@ -111,14 +107,20 @@ export type Message = {
  * linked.
  *
  * @param release - The stable release.
+ * @param pkg - The package it released.
  * @param notes - Its version's notes, or why there are none.
  * @param repository - The repository's web URL, such as `https://github.com/elmeragroup/fuse`.
  * @returns The message.
  */
-export function stable(release: Stable, notes: VersionNotes, repository: URL): Message {
+export function stable(release: Stable, pkg: ReleasedPackage, notes: VersionNotes, repository: URL): Message {
   const { version } = release;
+  const { name } = pkg;
   // A stable tag is letters, digits and dots, so it is a path segment as it stands.
-  const changelog = under(repository, [BLOB, PathSegment.make(stableTag(version)), ...CHANGELOG_SEGMENTS]);
+  const changelog = under(repository, [
+    BLOB,
+    PathSegment.make(stableTag(version)),
+    ...pathSegments(changelogPath(pkg)),
+  ]);
   const changelogUrl = changelog.href;
   // GitHub anchors a `## 1.2.0` heading as `#120`.
   const fullNotes = Url.setHash(changelog, version.replaceAll(".", "")).href;
@@ -139,18 +141,18 @@ export function stable(release: Stable, notes: VersionNotes, repository: URL): M
     notes._tag === "Notes" && notes.extent._tag === "Shortened"
       ? [context(`These notes are shortened. ${slackLink(fullNotes, "Read them in full")}.`)]
       : [];
-  const links = [slackLink(release.url, "GitHub release"), slackLink(npmUrl(version), "npm")];
+  const links = [slackLink(release.url, "GitHub release"), slackLink(npmUrl(name, version), "npm")];
   return {
-    text: escapeText(`${PACKAGE_NAME} ${version} is released`),
+    text: escapeText(`${name} ${version} is released`),
     blocks: [
       {
         type: "header",
-        text: { type: "plain_text", text: shorten(`${PACKAGE_NAME} ${version}`, HEADER_TEXT_LIMIT) },
+        text: { type: "plain_text", text: shorten(`${name} ${version}`, HEADER_TEXT_LIMIT) },
       },
       ...noteBlocks,
       ...shortened,
       context(links.join(" · ")),
-      context(`\`pnpm add ${PACKAGE_NAME}@${version}\``),
+      context(`\`pnpm add ${name}@${version}\``),
     ],
   };
 }
@@ -160,12 +162,14 @@ export function stable(release: Stable, notes: VersionNotes, repository: URL): M
  * the commit, and the install command.
  *
  * @param release - The canary release.
+ * @param pkg - The package it released.
  * @param subject - The release commit's subject, a squash merge's `<PR title> (#<number>)`.
  * @param repository - The repository's web URL, such as `https://github.com/elmeragroup/fuse`.
  * @returns The message.
  */
-export function canary(release: Canary, subject: string, repository: URL): Message {
+export function canary(release: Canary, pkg: ReleasedPackage, subject: string, repository: URL): Message {
   const { version, commit } = release;
+  const { name } = pkg;
   const squash = squashSubject(subject);
   const title = shorten(
     Option.match(squash, { onNone: () => subject, onSome: (s) => s.title }),
@@ -181,12 +185,10 @@ export function canary(release: Canary, subject: string, repository: URL): Messa
     commit.slice(0, 7)
   );
   return {
-    text: escapeText(`${PACKAGE_NAME} ${version}: ${title}`),
+    text: escapeText(`${name} ${version}: ${title}`),
     blocks: [
-      mrkdwnSection(
-        `*${slackLink(npmUrl(version), `${PACKAGE_NAME} ${version}`)}*\n${change} · ${commitLink}`
-      ),
-      context(`\`pnpm add ${PACKAGE_NAME}@${version}\``),
+      mrkdwnSection(`*${slackLink(npmUrl(name, version), `${name} ${version}`)}*\n${change} · ${commitLink}`),
+      context(`\`pnpm add ${name}@${version}\``),
     ],
   };
 }
@@ -205,9 +207,17 @@ function squashSubject(subject: string): Option.Option<SquashSubject> {
     : Option.none();
 }
 
-/** A version's page on npm. Versions are digits, dots, dashes and letters, so path segments. */
-function npmUrl(version: StableVersion | CanaryVersion): string {
-  return under(NPM, [...PACKAGE_SEGMENTS, V, PathSegment.make(version)]).href;
+/**
+ * A package version's page on npm. Versions are digits, dots, dashes and letters, and a package
+ * name's parts are letters, digits and `@ . _ -`, so each is a path segment.
+ */
+function npmUrl(name: string, version: StableVersion | CanaryVersion): string {
+  return under(NPM, [PACKAGE, ...pathSegments(name), V, PathSegment.make(version)]).href;
+}
+
+/** The `/`-separated parts of a package name or directory as path segments. */
+function pathSegments(path: string): PathSegment[] {
+  return path.split("/").map((segment) => PathSegment.make(segment));
 }
 
 function mrkdwnSection(text: string): SlackBlock {

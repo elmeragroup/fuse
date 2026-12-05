@@ -11,17 +11,17 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkDateRangePicker(page: Page, { label }: CheckContext): Promise<void> {
-  const value = page.getByRole("status", { name: "Stay value" });
-  const end = page.getByRole("textbox", { name: "Sluttdato, Stay", exact: true });
+async function checkDateRangePicker(page: Page, { root, label }: CheckContext): Promise<void> {
+  const value = root.getByRole("status", { name: "Stay value" });
+  const end = root.getByRole("textbox", { name: "Sluttdato, Stay", exact: true });
   assert.equal(await end.inputValue(), "09.10.2026", `${label}: nb-NO's date order`);
   await end.fill("12.10.2026");
   await end.press("Enter");
   await value.filter({ hasText: /^2026-10-05\.\.2026-10-12$/u }).waitFor();
 
-  const trigger = page.getByRole("button", { name: "Kalender Stay", exact: true });
+  const trigger = root.getByRole("button", { name: "Kalender Stay", exact: true });
   await trigger.click();
-  const popup = page.getByRole("dialog", { name: "Kalender Stay" });
+  const popup = root.getByRole("dialog", { name: "Kalender Stay" });
   await popup.waitFor();
   await popup.getByRole("button", { name: /^mandag 19\. oktober 2026$/u }).click();
   await popup.getByRole("button", { name: /^fredag 23\. oktober 2026$/u }).click();

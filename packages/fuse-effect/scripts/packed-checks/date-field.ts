@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkDateField(page: Page, { label }: CheckContext): Promise<void> {
-  const input = page.getByRole("textbox", { name: "Moving day", exact: true });
+async function checkDateField(page: Page, { root, label }: CheckContext): Promise<void> {
+  const input = root.getByRole("textbox", { name: "Moving day", exact: true });
   assert.equal(await input.inputValue(), "14.10.2026", `${label}: nb-NO's date order`);
   const box = await input.evaluate((element) => {
     const parent = element.closest('[data-slot="field-group"]');
@@ -20,7 +20,7 @@ async function checkDateField(page: Page, { label }: CheckContext): Promise<void
   assert.ok(box !== null && box >= 24, `${label}: the date box's height`);
   await input.fill("02.11.2026");
   await input.press("Enter");
-  await page
+  await root
     .getByRole("status", { name: "Moving day value" })
     .filter({ hasText: /^2026-11-02$/u })
     .waitFor();

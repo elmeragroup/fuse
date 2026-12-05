@@ -658,6 +658,14 @@ export default defineConfig({
       },
     },
     {
+      // Every family's check runs on one shared consumer page, so each searches inside its own
+      // family element, `CheckContext.root`.
+      files: ["packages/fuse-effect/scripts/packed-checks/*.ts"],
+      rules: {
+        "fuse/packed-check-root": "error",
+      },
+    },
+    {
       // Core's SVG trees write theme classes, such as `fill-secondary-soft`, as `class` entries.
       files: [
         "packages/fuse-core/src/icons/**/*.ts",

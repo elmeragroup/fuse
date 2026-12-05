@@ -2,7 +2,7 @@
  * The package's license and third-party notices: the MIT `LICENSE`, the Phosphor path data and
  * Twemoji faces core inlines, with Phosphor's MIT text and Twemoji's CC BY 4.0 text, and the flags'
  * license, which ships in `core/flags/` beside them. The build copies them into `dist`, and the packed gate
- * checks the tarball carries them, as Fuse does for its Twemoji notices.
+ * `package:check` checks the tarball carries them, as Fuse does for its Twemoji notices.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
