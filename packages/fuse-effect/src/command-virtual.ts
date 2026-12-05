@@ -19,6 +19,13 @@
  *   match after typing, brings it into view. A wheel scroll moves no highlight, so it scrolls freely.
  * - Padding: the list keeps `Command.List`'s padding, the small surface gap, on its scroll element,
  *   where React Fuse's virtualizer adds the same padding to its scroll space.
+ * - First measure: the kit's list observes only itself when it mounts, and finds its viewport, its
+ *   rows and the elements beside it on its first sync. That sync comes from a forked fiber, so a
+ *   frame can run first, and then it comes from the list's first resize notification. The viewport
+ *   it starts observing there sits above the list, and the browser reports the notification it
+ *   cannot deliver as a "ResizeObserver loop" error. The list rewrites its own `style` in a
+ *   microtask after it mounts, so the kit's mutation observer runs the first sync before that
+ *   notification; see the upstream report.
  *
  * **Decided differences from React Fuse**
  *
@@ -34,8 +41,11 @@
  *   them throws a `CommandCompositionError` instead, as React Fuse's
  *   `virtual-list-without-virtualized` and `virtualized-list-without-render` do.
  */
+import * as Effect from "effect/Effect";
+import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { VirtualList, VirtualListScrollTarget } from "effect/ui/kit";
+import * as Mount from "effect/ui/Mount";
 
 import { CommandCompositionError } from "./command";
 import type { CommandItem, CommandVirtualSource } from "./command";
@@ -44,6 +54,26 @@ import type { TagBuilder } from "./internal/styled";
 
 /** React Fuse's dense row height, the estimate for a row the list has not measured, in px. */
 const DENSE_ROW = 32;
+
+/**
+ * Rewrites the kit list's `style` with its own value in a microtask after the list mounts. The kit
+ * attaches its observers in the same commit, and its mutation observer watches the list's `style`,
+ * so the rewrite runs the kit's sync, which starts observing the viewport, the rows and the list's
+ * neighbors before the list's first resize notification.
+ */
+const SyncBeforeFirstResize = Mount.make(
+  "Fuse.CommandVirtualList.SyncBeforeFirstResize",
+  {},
+  (list: HTMLDivElement) =>
+    Effect.sync(() => {
+      const rewrite = () => {
+        const style = list.getAttribute("style");
+        if (list.isConnected && style !== null) list.setAttribute("style", style);
+      };
+      (list.ownerDocument.defaultView ?? window).queueMicrotask(rewrite);
+      return Component.noop;
+    })
+);
 
 /**
  * Options for `CommandVirtualList`.
@@ -123,7 +153,7 @@ export const CommandVirtualList = <Msg, R = never>(
         .children(
           items.length === 0
             ? null
-            : list.list(h.div.attr("role", "presentation")).children(
+            : list.list(h.div.attr("role", "presentation").onMount(SyncBeforeFirstResize())).children(
                 list.items.map((index) => {
                   const item = items[index];
                   return item === undefined
