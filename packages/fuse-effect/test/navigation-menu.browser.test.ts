@@ -2,8 +2,8 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
 
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -14,6 +14,14 @@ import { betweenDevicePixels } from "./device-pixel";
 import { mountEffect } from "./mount";
 import { mountInline, mountNested, mountTabSite } from "./navigation-menu-fixtures";
 import type { InlineOptions } from "./navigation-menu-fixtures";
+
+declare module "vitest/browser" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
+  interface BrowserCommands {
+    /** Moves the pointer off the page, from `../../fuse/test/pointer-commands.ts`. */
+    parkPointer: () => Promise<void>;
+  }
+}
 
 // Expectations come from React Fuse's navigation-menu.browser.test.tsx: the root is a named
 // navigation landmark whose trigger starts collapsed; a press, hover, Enter or ArrowDown on a trigger
@@ -183,6 +191,12 @@ async function closed(): Promise<void> {
 async function parkPointer(): Promise<void> {
   await userEvent.hover(elementOf(button("Before")));
 }
+
+// Each test starts with the pointer off the page, so no trigger is drawn under the spot a previous
+// test left it on, and only the test's own moves hover one.
+beforeEach(async () => {
+  await commands.parkPointer();
+});
 
 describe("NavigationMenu", () => {
   it("draws a named navigation landmark with Fuse's slots, its triggers collapsed and no panel, and passes axe", async () => {
