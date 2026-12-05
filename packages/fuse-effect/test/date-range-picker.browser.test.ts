@@ -708,9 +708,11 @@ const onLineOf = (inner: DOMRect, outer: DOMRect): boolean => {
 // Flex lines break where the next item would not fit (CSS Flexbox 1 §9.3). Measured in a wide box,
 // the ends, the separator and the trigger give three widths: all four fit, the ends fit and the
 // trigger does not, or the end does not fit beside the start, as React Fuse's suite measures its
-// segment rows. Each end is one input as wide as its date. At the dense density both ends fit the
-// box's 208px floor, so there the end never wraps under the start: below the floor the box keeps
-// its width and draws past its parent, as React Fuse's box does.
+// segment rows. Each end is one input as wide as its date. Below the box's 208px floor the box keeps
+// its width and draws past its parent, as React Fuse's box does. Whether both ends fit that floor
+// depends on the platform's text metrics: at the dense density they fit it on macOS and outgrow it
+// on Linux. So the wide box decides whether the end wraps under the start in the narrowest room,
+// and the comfortable ends outgrow the floor everywhere, so each run checks the wrap.
 describe("DateRangePicker in a narrow box", () => {
   const FLOOR = 208;
 
@@ -730,15 +732,16 @@ describe("DateRangePicker in a narrow box", () => {
         measured.end.getBoundingClientRect().width;
       const trigger = measured.button.getBoundingClientRect().width;
       await wide.stop();
-      const wraps = density === "comfortable";
-      expect(rows + chrome > FLOOR, `${density}: the ends outgrow the floor`).toBe(wraps);
+      const wraps = rows + chrome > FLOOR;
+      if (density === "comfortable") expect(wraps, `${density}: the ends outgrow the floor`).toBe(true);
       for (const [placement, room] of [
         ["one line", rows + trigger + 8],
         ["trigger under the ends", rows + trigger / 2],
         [wraps ? "end under the start" : "floor", rows - 8],
       ] as const) {
         const label = `${density} ${placement}`;
-        const { host, stop } = mount({ width: Math.ceil(room + chrome) });
+        const width = Math.ceil(room + chrome);
+        const { host, stop } = mount({ width });
         const { box, start, end, button } = boxParts(host);
         const startBox = start.getBoundingClientRect();
         const endBox = end.getBoundingClientRect();
@@ -752,7 +755,7 @@ describe("DateRangePicker in a narrow box", () => {
             placement === "one line"
           );
         }
-        if (placement === "floor") expect(box.offsetWidth, `${label}: the box`).toBe(FLOOR);
+        if (width < FLOOR) expect(box.offsetWidth, `${label}: the box`).toBe(FLOOR);
         expect(box.scrollHeight, `${label}: the box holds every line`).toBeLessThanOrEqual(box.clientHeight);
         expect(box.scrollWidth, `${label}: nothing reaches past the box`).toBeLessThanOrEqual(
           box.clientWidth
