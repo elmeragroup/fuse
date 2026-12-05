@@ -4,11 +4,12 @@
 // neither stall nor end a run for it.
 import { describe, expect, it } from "vitest";
 
+import { defineTour } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import { tourStateOf } from "@elmeragroup/fuse-core/components/tour/tour-session";
+
 import { createTourController } from "./tour-controller";
 import type { TourEvent } from "./tour-controller";
-import { defineTour } from "./tour-definition";
-import type { TourRecords } from "./tour-records";
-import { tourStateOf } from "./tour-session";
 
 const welcome = defineTour({
   id: "welcome",

@@ -644,6 +644,7 @@ export default defineConfig({
           },
         ],
         "fuse/restricted-imports": restrictModules([TAILWIND_VARIANTS_ORACLE, ...EFFECT_RENDERER_NO_REACT]),
+        "fuse/no-kept-window-cleanup": "error",
         "elmera/no-primitive-colors": "error",
         "elmera/no-local-focus-ring": "error",
         "elmera/no-raw-class-map": "error",

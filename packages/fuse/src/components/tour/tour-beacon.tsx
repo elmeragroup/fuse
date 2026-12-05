@@ -2,6 +2,10 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { tourStrings } from "@elmeragroup/fuse-core/components/tour/intl/index";
+import type { TourDefinition } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import { tourStateOf } from "@elmeragroup/fuse-core/components/tour/tour-session";
+import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -9,12 +13,8 @@ import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { Button } from "../button/button";
 import { useCalendarSelector } from "../calendar/calendar-store";
-import { tourStrings } from "./intl";
-import type { TourDefinition } from "./tour-definition";
 import { composeClick } from "./tour-parts";
 import { useTourController, useTourStep } from "./tour-provider";
-import { tourStateOf } from "./tour-session";
-import { tourVariants } from "./tour-variants";
 
 const slots = tourVariants();
 

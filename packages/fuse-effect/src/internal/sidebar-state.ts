@@ -107,10 +107,12 @@ const TrackRail = Mount.makeStream(
       };
       const onWindow = hear(true);
       const onWrapper = hear(false);
+      // The window may show another document by cleanup time, so the listeners leave by their signal.
+      const listening = new AbortController();
       return Effect.acquireRelease(
         Effect.sync(() => {
-          view?.addEventListener("keydown", onWindow);
-          wrapper.addEventListener("keydown", onWrapper);
+          view?.addEventListener("keydown", onWindow, { signal: listening.signal });
+          wrapper.addEventListener("keydown", onWrapper, { signal: listening.signal });
         }).pipe(
           Effect.andThen(
             Effect.forkScoped(
@@ -129,8 +131,7 @@ const TrackRail = Mount.makeStream(
         ),
         () =>
           Effect.sync(() => {
-            view?.removeEventListener("keydown", onWindow);
-            wrapper.removeEventListener("keydown", onWrapper);
+            listening.abort();
           })
       );
     })
