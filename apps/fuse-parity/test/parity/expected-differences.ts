@@ -39,6 +39,9 @@ const MENU_PORTAL =
 const MENU_PORTAL_INSIDE =
   "the elements Base UI draws in a menu's portal: its positioner, its internal backdrop and its focus guards. The kit's positioner is drawn in place with no portal";
 
+/** Base UI's own test for an Apple platform, where it expects VoiceOver (`@base-ui/utils/platform`). */
+const APPLE_PLATFORM = /^(mac|i(os$|p))/.test(navigator.platform.toLowerCase());
+
 const NAVIGATION_POPUP_PORTAL =
   "React Fuse portals the navigation menu's positioner and popup into its theme scope; the kit draws its portal, a manual popover in the top layer, and the positioner inside the root, after the list";
 const BASE_UI_OPEN_ROOT =
@@ -160,8 +163,10 @@ export const EXPECTED_DIFFERENCES = {
     "the kit keeps a closed submenu's positioner and popup in the page, as a hidden popover; Base UI unmounts them",
   "dropdown-menu/open dropdown-menu-item: 3 in React, 4 in Effect":
     "the closed submenu's item, Team, inside the popup the kit keeps hidden in the page",
-  'dropdown-menu/submenu dropdown-menu-sub-trigger: aria-expanded="true" only in Effect':
-    "the kit marks a submenu trigger expanded while its submenu is open; Base UI writes aria-haspopup only",
+  ...(APPLE_PLATFORM && {
+    'dropdown-menu/submenu dropdown-menu-sub-trigger: aria-expanded="true" only in Effect':
+      "the kit marks a submenu trigger expanded while its submenu is open. On an Apple platform Base UI drops aria-expanded from a submenu opened from the keyboard, so VoiceOver announces the submenu's first item, and writes aria-haspopup only; elsewhere both write it",
+  }),
   'dropdown-menu/submenu dropdown-menu-sub-trigger: data-highlighted="" only in Effect':
     "the kit keeps the sub-trigger highlighted while focus is in its submenu; Base UI moves the highlight there. The recipe fills an open sub-trigger from data-popup-open, which both write",
   // The toasts' roles, labels, statuses, placement and stack state match, apart from how each
