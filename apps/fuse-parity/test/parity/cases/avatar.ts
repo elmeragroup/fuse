@@ -20,9 +20,12 @@ export const parity: ParityModule = {
     differenceCase(`Avatar ${state}`, `avatar/${state}`, async (compare) => {
       const { host: oracle } = renderAvatarOracle(options);
       const { host: effect } = mountAvatar(options);
+      // A loaded image fades in, so each side is compared once its enter transition has started.
       await vi.waitFor(() => {
         expect(oracle.querySelector(ready)).not.toBeNull();
         expect(effect.querySelector(ready)).not.toBeNull();
+        expect(oracle.querySelector("[data-starting-style]")).toBeNull();
+        expect(effect.querySelector("[data-starting-style]")).toBeNull();
       });
       return compare.differences(compare.describe([oracle], SLOTS), compare.describe([effect], SLOTS));
     })
