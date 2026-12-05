@@ -15,9 +15,11 @@ const Scope = Schema.Struct({ excluded: Schema.Boolean, dismissing: Schema.Boole
  * pane, and keyed scopes also keep two copies of the same content at distinct paths.
  *
  * `dismissing` marks content about to leave for another place, as ListDetail marks its departing
- * detail for one frame when the layout changes: a Fuse dialog or sheet open in it draws nothing and
- * asks to close, as a React dialog that unmounts with its old place loses its open state. Content
- * that is excluded is never dismissing, so a dialog drawn there asks nothing.
+ * detail for one frame when the layout changes: a Fuse dialog or sheet open in it asks to close, as
+ * a React dialog that unmounts with its old place loses its open state. The overlay keeps its portal
+ * while it asks, so every overlay mounted in the departing content, a dialog nested in another one
+ * included, asks before the content and its portals leave. Content that is excluded is never
+ * dismissing, so a dialog drawn there asks nothing.
  */
 export const OverlayExclusion = Html.component({
   name: "FuseOverlayExclusion",

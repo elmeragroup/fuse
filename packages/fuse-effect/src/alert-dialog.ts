@@ -30,10 +30,10 @@
  * - Strings: Cancel's text is `cancelLabel` when given, else the `cancel` string in the `locale`
  *   option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, an alert the consumer's model holds open when the
- *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
- *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled alert closes
- *   with the Sheet or the pane it was in. It sends it even while `isPerformingAction` holds, as the
- *   React alert unmounts.
+ *   layout changes sends `RequestedClose` with the reason `focus-out`, the nearest in the kit's
+ *   closed set, while the old detail is still drawn, as React Fuse's uncontrolled alert closes with
+ *   the Sheet or the pane it was in. It sends it even while `isPerformingAction` holds, as the React
+ *   alert unmounts. A consumer that ignores it keeps the alert open in the new layout.
  *
  * **Decided differences from React Fuse**
  *
@@ -210,9 +210,10 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
     view: (dialog) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
-          // An alert drawn open where its content moved draws nothing and asks to close, even while
-          // its action runs, as a React alert that unmounts with its old place closes.
-          const excluded = scope.excluded || (scope.dismissing && kit.props.open);
+          // An alert open where its content moves asks to close, even while its action runs, as a
+          // React alert that unmounts with its old place closes. It keeps its portal until the
+          // departing content leaves, so a dialog nested in it is still mounted to ask too.
+          const excluded = scope.excluded;
           return OverlayDismissal(h, {
             key: "alert-dialog-dismissal",
             props: { open: kit.props.open, dismissing: scope.dismissing },

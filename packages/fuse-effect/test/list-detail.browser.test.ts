@@ -61,6 +61,8 @@ const HarnessProps = Schema.Struct({
   around: Schema.NullOr(Schema.String),
   /** A `data-slot` the consumer gives the root in place of `list-detail`, or `null`. */
   rootSlot: Schema.NullOr(Schema.String),
+  /** Keeps the alert open when it asks to close because its content moved. */
+  keepsAlert: Schema.Boolean,
 });
 
 type HarnessOptions = typeof HarnessProps.Type;
@@ -72,6 +74,7 @@ const DEFAULTS: HarnessOptions = {
   titled: true,
   around: null,
   rootSlot: null,
+  keepsAlert: false,
 };
 
 /**
@@ -189,7 +192,10 @@ const Harness = Html.component({
               props: { open: model.confirm },
               onEmit: {
                 RequestedOpen: () => HarnessMessage.RequestedConfirm({ open: true }),
-                RequestedClose: () => HarnessMessage.RequestedConfirm({ open: false }),
+                RequestedClose: ({ reason }) =>
+                  props.keepsAlert && reason === "focus-out"
+                    ? undefined
+                    : HarnessMessage.RequestedConfirm({ open: false }),
                 Settled: () => undefined,
               },
               view: (alert) =>
@@ -672,6 +678,26 @@ describe("ListDetail", () => {
         expect(earlier.elements()).toHaveLength(0);
       }
     );
+
+    // An outer overlay whose consumer ignores its close stays open, and the dialog nested in it
+    // still asks, since it is mounted when the departing detail asks.
+    it("closes a dialog nested in an alert dialog the consumer keeps open when the root narrows", async () => {
+      mount({ keepsAlert: true });
+      await userEvent.click(named("button", "Cancel order"));
+      const outer = page.getByRole("alertdialog", { name: "Cancel order 4012?" });
+      await expect.element(outer).toBeVisible();
+      await userEvent.click(named("button", "Earlier notes"));
+      const earlier = page.getByRole("dialog", { name: "Earlier notes on order 4012" });
+      await expect.element(earlier).toBeVisible();
+
+      resize(SPLIT_PX - 1);
+
+      await expect.element(page.getByRole("dialog", { name: "Henrik Aasen" })).toBeVisible();
+      await frames();
+      await frames();
+      expect(outer.elements()).toHaveLength(1);
+      expect(earlier.elements()).toHaveLength(0);
+    });
 
     it.each([
       ["drawn only in a loading reveal's skeleton", false, "0"],
