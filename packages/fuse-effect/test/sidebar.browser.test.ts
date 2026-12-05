@@ -91,7 +91,11 @@ const rail = (root: ParentNode = document) => bySlot("sidebar", root);
 /** The requests the fixture's model heard, in order. */
 const record = () => page.getByRole("status", { name: "Record" }).element().textContent;
 
-/** Dispatches a B keydown on `target` and waits two frames, so a toggle it causes has committed. */
+/**
+ * Dispatches a B keydown on `target` and waits two frames. A toggle the press causes can commit
+ * later, while the page still runs a fresh mount's work, so a test polls for the toggle and reads
+ * state that must stay put after the wait.
+ */
 async function pressB(
   init: KeyboardEventInit,
   target: EventTarget = document.body,
@@ -121,10 +125,10 @@ describe("Sidebar toggle paths", () => {
     await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
     const collapse = await pressB({ metaKey: true });
     expect(collapse.defaultPrevented).toBe(true);
-    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
     expect(rail().getAttribute("data-collapsible")).toBe("offcanvas");
     await pressB({ metaKey: true });
-    expect(rail().getAttribute("data-state")).toBe("expanded");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
     expect(rail().getAttribute("data-collapsible")).toBe("");
     expect((await pressB({})).defaultPrevented).toBe(false);
     expect(record()).toBe("desktop false shortcut, desktop true shortcut");
@@ -138,7 +142,7 @@ describe("Sidebar toggle paths", () => {
 
     Object.defineProperty(navigator, "platform", { value: "Win32", configurable: true });
     expect((await pressB({ ctrlKey: true })).defaultPrevented).toBe(true);
-    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
     expect((await pressB({ metaKey: true })).defaultPrevented).toBe(false);
     expect(rail().getAttribute("data-state")).toBe("collapsed");
   });
@@ -181,7 +185,7 @@ describe("Sidebar toggle paths", () => {
     onTestFinished(() => range.remove());
     await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
     expect((await pressB({ metaKey: true }, range)).defaultPrevented).toBe(true);
-    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
   });
 
   // React Fuse's shortcut skips only a field that takes typed text, as core's `isTextEntry` reads
@@ -195,7 +199,7 @@ describe("Sidebar toggle paths", () => {
     onTestFinished(() => select.remove());
     await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
     expect((await pressB({ metaKey: true }, select)).defaultPrevented).toBe(true);
-    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
   });
 
   it("toggles from the trigger, named by the dictionary, and names both shortcuts", async () => {
@@ -363,7 +367,7 @@ describe("Sidebar in a bounded container", () => {
     expect(rail().getAttribute("data-state")).toBe("expanded");
     const inside = await pressB({ metaKey: true }, roleNamed("button", "After"));
     expect(inside.defaultPrevented).toBe(true);
-    expect(rail().getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
   });
 
   it("takes ⌘B inside itself and leaves it to the page Sidebar everywhere else", async () => {
@@ -376,11 +380,11 @@ describe("Sidebar in a bounded container", () => {
     await vi.waitFor(() => roleNamed("button", "Pane menu"));
 
     await pressB({ metaKey: true }, roleNamed("button", "Pane menu"));
-    expect(paneRoot()?.getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => paneRoot()?.getAttribute("data-state")).toBe("collapsed");
     expect(pageRoot()?.getAttribute("data-state")).toBe("expanded");
 
     await pressB({ metaKey: true }, roleNamed("button", "Page menu"));
-    expect(pageRoot()?.getAttribute("data-state")).toBe("collapsed");
+    await expect.poll(() => pageRoot()?.getAttribute("data-state")).toBe("collapsed");
     expect(paneRoot()?.getAttribute("data-state")).toBe("collapsed");
   });
 });
