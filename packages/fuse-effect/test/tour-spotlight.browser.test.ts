@@ -155,7 +155,10 @@ describe("Tour checklist", () => {
   it("marks tasks done, ends the shown task's run, and completes the tour with the last task", async () => {
     const { storage } = mountTour({ checklist: true });
     await userEvent.click(roleNamed("button", "Show the usage tip"));
-    await dialogNamed("Usage");
+    const dialog = await dialogNamed("Usage");
+    // The popup takes focus a moment after it shows, so the test waits for that before it moves
+    // focus to the task's control, as a user's next key would come after it.
+    await pollFrames(() => dialog.contains(document.activeElement), true);
     roleNamed("button", "Finish usage").focus();
     await userEvent.keyboard("{Enter}");
     await expectNoDialog();
