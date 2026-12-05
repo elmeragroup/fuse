@@ -1,7 +1,8 @@
 import { tv } from "../../styles/tv";
 
 /**
- * Package-private FieldFrame layout. Its one axis, `legendDescription`, reduces the space between a
+ * Package-private FieldFrame layout. `status` holds the label row's pending and success marks,
+ * which `pendingMark` and `successMark` place on top of each other for their crossfade. Its one axis, `legendDescription`, reduces the space between a
  * visible legend and its description. TextField's public recipe composes these slots under its own
  * names, and `field-frame.tsx` creates both sets of slots at module scope. It lives apart from the
  * frame, which imports icons, so TextField's recipe stays runtime-free.
@@ -13,6 +14,9 @@ export const fieldFrameVariants = tv({
     label: "",
     content: "flex flex-col gap-1",
     description: "text-pretty",
+    status: "relative size-3.5",
+    pendingMark: "animate-spin absolute inset-0 m-auto size-3",
+    successMark: "absolute inset-0 m-auto size-3.5",
   },
   variants: {
     /**

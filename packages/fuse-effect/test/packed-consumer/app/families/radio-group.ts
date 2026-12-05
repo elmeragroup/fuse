@@ -14,7 +14,7 @@ const DELIVERIES = [
 
 const DeliveryMessage = UiSchema.TaggedEnum({ PickedDelivery: { value: Schema.String } });
 
-/** A radio group named "Delivery" of labeled rows, with the picked value beside it. */
+/** A radio group under the legend "Delivery", of labeled rows, with the picked value beside it. */
 const Delivery = Html.component({
   name: "PackedDelivery",
   model: Schema.Struct({ delivery: Schema.NullOr(Schema.String) }),
@@ -27,9 +27,10 @@ const Delivery = Html.component({
       RadioGroup(h, {
         props: { value: model.delivery, items: DELIVERIES.map(({ value }) => ({ value })), name: "delivery" },
         onEmit: { Picked: ({ value }) => DeliveryMessage.PickedDelivery({ value }) },
+        label: "Delivery",
         view: (group) =>
           group
-            .root(h.div.attr("aria-label", "Delivery"))
+            .root(h.div)
             .children(DELIVERIES.map(({ value, label }) => group.radioRow({ element: h.div, value }, label))),
       }),
       h.output.attr("aria-label", "Delivery picked").children(model.delivery ?? "none")

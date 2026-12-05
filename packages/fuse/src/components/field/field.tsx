@@ -216,16 +216,7 @@ export function FieldLegend({ className, variant = "legend", ...props }: FieldLe
  * `orientation="responsive"` reads its width.
  */
 export function FieldGroup({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return (
-    <div
-      data-slot="field-group"
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-(--surface-gap-xl) *:data-[slot=checkbox-group]:gap-(--surface-gap-md) *:data-[slot=field-group]:gap-(--surface-gap-lg) *:data-[slot=radio-group]:gap-(--surface-gap-md)",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <div data-slot="field-group" className={cn(fieldGroupClassName, className)} {...props} />;
 }
 
 /** A column for a `Field.Title` and `Field.Description` beside a control in a horizontal root. */
@@ -240,6 +231,7 @@ export function FieldContent({ className, ...props }: ComponentProps<"div">): Re
 }
 
 const fieldSetClassName = fieldVariants().set();
+const fieldGroupClassName = fieldVariants().group();
 
 const fieldTitleClassName = fieldVariants().title();
 

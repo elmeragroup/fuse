@@ -4,6 +4,15 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import {
+  inputGroupControlClass,
+  inputGroupInputControlClass,
+} from "@elmeragroup/fuse-core/components/input-group/input-group-class";
+import {
+  inputGroupAddonVariants,
+  inputGroupButtonVariants,
+  inputGroupRootVariants,
+} from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 import { inputClass } from "@elmeragroup/fuse-core/components/input/input-class";
 import { textareaClass } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
 import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
@@ -14,12 +23,6 @@ import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { Button } from "../button/button";
 import { InputControl } from "../input/input";
 import type { InputControlProps } from "../input/input";
-import { inputGroupControlClass, inputGroupInputControlClass } from "./input-group-class";
-import {
-  inputGroupAddonVariants,
-  inputGroupButtonVariants,
-  inputGroupRootVariants,
-} from "./input-group-variants";
 
 /**
  * The empty attribute on the group's own control. The addon finds the control by it rather than

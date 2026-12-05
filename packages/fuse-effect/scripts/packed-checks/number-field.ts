@@ -4,9 +4,9 @@ import type { Page } from "playwright";
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
- * A NumberField named by its Field label, in the page's nb-NO provider: its names and its number
+ * A NumberField named by its label and described by its description, in the page's nb-NO provider: its names and its number
  * are nb-NO's, its stepper steps to the bound and commits, the stepper at the bound takes the
- * recipe's disabled fill, and the arrow keys step back.
+ * recipe's disabled fill, the label row's check shows once it commits, and the arrow keys step back.
  *
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
@@ -22,11 +22,26 @@ async function checkNumberField(page: Page, { label }: CheckContext): Promise<vo
     `${label}: decrease stepper`
   );
   assert.equal(await input.getAttribute("aria-roledescription"), "Tallfelt", `${label}: role description`);
+  assert.equal(
+    await input.evaluate((element) => element.getAttribute("aria-describedby")?.split(" ").length),
+    1,
+    `${label}: described by the field's description`
+  );
 
   await increase.click();
   await committed.filter({ hasText: /^3$/u }).waitFor();
   assert.equal(await input.inputValue(), "3", `${label}: stepped to the bound`);
   assert.equal(await increase.getAttribute("aria-disabled"), "true", `${label}: stepper at the bound`);
+  // The frame's crossfade shows the check, the row's second mark, at full opacity once it commits.
+  const marks = page.locator('[data-slot="field"]', { has: input }).locator("svg.absolute");
+  await marks.nth(1).evaluate(async (mark) => {
+    await Promise.allSettled(mark.getAnimations().map((animation) => animation.finished));
+  });
+  assert.equal(
+    await marks.nth(1).evaluate((mark) => getComputedStyle(mark).opacity),
+    "1",
+    `${label}: the label row's check`
+  );
   // The recipe's disabled fill on the kit's `data-disabled`, in the sheet the page was built with.
   // The recipe's `transition-colors` eases the fill in, so the check reads it once that ends.
   await increase.evaluate(async (stepper) => {

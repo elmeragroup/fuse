@@ -6,6 +6,7 @@ import type { ChangeEvent, ComponentProps, ReactElement } from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
 import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
+import { insertDigitsOnly, stripNonDigits } from "@elmeragroup/fuse-core/dom/numeric-insert";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
@@ -38,56 +39,6 @@ export type InputControlProps = Omit<ComponentProps<"input">, "type" | "autoComp
    */
   filter?: "numeric";
 };
-
-/** One normalizer for the warning guards and the change handler, so they cannot drift. */
-function stripNonDigits(value: string): string {
-  return value.replace(/\D/g, "");
-}
-
-/**
- * Under the numeric filter, this listener replaces an insertion that mixes digits with other
- * characters, such as a pasted `912 34 567`, with its digits before the browser applies
- * `maxlength`, so the limit counts digits rather than separators. The digits that fit land at the
- * caret, and the caret ends after them. An insertion of digits only, or of no digits at all, keeps
- * the native path, where `maxlength` still blocks a full field and the change handler strips the
- * rest. So do a read-only or disabled input, to which Chromium still sends `beforeinput` before it
- * refuses the edit, an input type without a selection API, such as `email`, where `setRangeText` throws, and
- * an insertion another listener has already canceled. A host veto has to run before this
- * listener, in the capture phase or on the input before it mounts. Once this listener has run,
- * it has canceled the event and inserted the digits.
- */
-function insertDigitsOnly(event: InputEvent): void {
-  const input = event.currentTarget;
-  if (
-    !(input instanceof HTMLInputElement) ||
-    !event.cancelable ||
-    event.defaultPrevented ||
-    !event.inputType.startsWith("insert")
-  ) {
-    return;
-  }
-  const start = input.selectionStart;
-  const end = input.selectionEnd;
-  if (input.readOnly || input.disabled || start === null || end === null) {
-    return;
-  }
-  const inserted = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
-  const digits = stripNonDigits(inserted);
-  if (digits === "" || digits === inserted) {
-    return;
-  }
-  event.preventDefault();
-  const room = input.maxLength < 0 ? digits.length : input.maxLength - input.value.length + (end - start);
-  const accepted = digits.slice(0, Math.max(0, room));
-  if (accepted === "") {
-    return;
-  }
-  input.setRangeText(accepted, start, end, "end");
-  // setRangeText fires no input event; React and Base UI read the edit from this one.
-  input.dispatchEvent(
-    new InputEvent("input", { bubbles: true, composed: true, inputType: event.inputType, data: accepted })
-  );
-}
 
 /** Attaches {@link insertDigitsOnly} while the numeric filter is on. */
 function listenForMixedInsertions(input: HTMLInputElement | null): (() => void) | undefined {

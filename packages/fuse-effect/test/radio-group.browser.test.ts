@@ -13,7 +13,7 @@ import { differsFromCanvas, middleOf } from "../../fuse/test/screenshot-pixels.t
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { Field } from "../src/field";
+import { FieldSet } from "../src/field";
 import { List } from "../src/icons";
 import { RadioGroup, RadioItemGroup } from "../src/radio-group";
 import type { RadioGroupParts } from "../src/radio-group";
@@ -63,7 +63,7 @@ const PlanMessage = UiSchema.TaggedEnum({
   Cleared: {},
 });
 
-/** A form with a contract group in a Field, a view group of icon buttons, and buttons around them. */
+/** A form with a contract group named by its legend, a view group of icon buttons, and buttons around them. */
 const Plan = Html.component({
   name: "RadioGroupPlan",
   props: PlanProps,
@@ -80,38 +80,32 @@ const Plan = Html.component({
     h.div.children(
       h.button.attr("type", "button").children("Before"),
       h.form.attr("aria-label", "Plan form").children(
-        Field(h, {
-          props: { invalid: h.props.invalid ? true : undefined },
-          view: (field) =>
-            field.root(h.div).children(
-              field.legend(h.div).children("Contract"),
-              RadioGroup(h, {
-                props: {
-                  value: model.contract,
-                  items: CONTRACTS.map(({ value }) => ({
-                    value,
-                    disabled: value === "spot" && h.props.spotDisabled ? true : undefined,
-                  })),
-                  name: "contract",
-                  readOnly: h.props.readOnly,
-                  required: h.props.required,
-                  invalid: field.invalid,
-                },
-                onEmit: { Picked: ({ value }) => PlanMessage.PickedContract({ value }) },
-                view: (group) =>
-                  group
-                    .root(field.group(h.div))
-                    .children(
-                      CONTRACTS.map(({ value, label }) =>
-                        group.radioRow({ element: h.div, value, control: field.member(h.button) }, label)
-                      )
-                    ),
-              }),
-              field.error(h.div)?.children("Pick a contract.")
-            ),
+        RadioGroup(h, {
+          props: {
+            value: model.contract,
+            items: CONTRACTS.map(({ value }) => ({
+              value,
+              disabled: value === "spot" && h.props.spotDisabled ? true : undefined,
+            })),
+            name: "contract",
+            readOnly: h.props.readOnly,
+            required: h.props.required,
+            invalid: h.props.invalid ? true : undefined,
+          },
+          onEmit: { Picked: ({ value }) => PlanMessage.PickedContract({ value }) },
+          key: "contract",
+          label: "Contract",
+          errorMessage: "Pick a contract.",
+          view: (group) =>
+            group
+              .root(h.div)
+              .children(
+                CONTRACTS.map(({ value, label }) => group.radioRow({ element: h.div, value }, label))
+              ),
         }),
         RadioGroup(h, {
           props: { value: model.view, items: VIEWS.map(({ value }) => ({ value })), name: "view" },
+          key: "view",
           onEmit: { Picked: ({ value }) => PlanMessage.PickedView({ value }) },
           orientation: "horizontal",
           view: (group) =>
@@ -166,7 +160,7 @@ function effectiveOpacity(from: Element): number {
 }
 
 describe("RadioGroup", () => {
-  it("is named by its Field legend, picks from a click on a row's label text, and passes axe", async () => {
+  it("is named by its legend, picks from a click on a row's label text, and passes axe", async () => {
     const { host } = mount();
     await expect.element(page.getByRole("radiogroup", { name: "Contract", exact: true })).toBeVisible();
     await expect.element(radio("Fixed")).toHaveAttribute("aria-checked", "false");
@@ -574,9 +568,13 @@ const Forwarded = Html.component({
       },
       orientation: undefined,
       pending: undefined,
+      label: undefined,
+      labelHidden: undefined,
+      description: undefined,
+      errorMessage: undefined,
+      requiredMessage: undefined,
       view: (group) =>
         group.root(h.div.attr("aria-label", "Undefined")).children(
-          group.pendingRow(h.div),
           group.radioRow({ element: h.div, value: "row", control: undefined }, "Defaulted"),
           group
             .iconButton({
@@ -634,8 +632,8 @@ const PendingProps = Schema.Struct({
 });
 
 /**
- * A radio group of one row, `pending` or not, in a Field, named by a legend `label` or by nothing.
- * The legend goes in the pending row while there is one, as React Fuse's header row holds it.
+ * A radio group of one row, `pending` or not, named by a legend `label` or by nothing. The legend
+ * goes in the label row with the spinner, as React Fuse's header row holds it.
  */
 const Pending = Html.component({
   name: "RadioGroupPending",
@@ -646,25 +644,12 @@ const Pending = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
-    Field(h, {
-      view: (field) =>
-        field.root(h.div).children(
-          RadioGroup(h, {
-            props: { value: null, items: [{ value: "fixed" }] },
-            pending: h.props.pending,
-            view: (group) => {
-              const label = h.props.label;
-              const legend = label === null ? null : field.legend(h.div).children(label);
-              const row = group.pendingRow(h.div);
-              return h.div.children(
-                row === null ? legend : row.children(legend),
-                group
-                  .root(label === null ? h.div : field.group(h.div))
-                  .children(group.radioRow({ element: h.div, value: "fixed" }, h.props.option))
-              );
-            },
-          })
-        ),
+    RadioGroup(h, {
+      props: { value: null, items: [{ value: "fixed" }] },
+      pending: h.props.pending,
+      label: h.props.label ?? undefined,
+      view: (group) =>
+        group.root(h.div).children(group.radioRow({ element: h.div, value: "fixed" }, h.props.option)),
     }),
 });
 
@@ -712,5 +697,145 @@ describe("RadioGroup pending", () => {
     await expect.element(page.getByRole("radiogroup", { name: "Contract", exact: true })).toBeInTheDocument();
     expect(page.getByRole("img").query()).toBeNull();
     expect(page.getByRole("status").query()).toBeNull();
+  });
+});
+
+const FramedProps = Schema.Struct({
+  label: Schema.NullOr(Schema.String),
+  labelHidden: Schema.Boolean,
+  description: Schema.NullOr(Schema.String),
+  errorMessage: Schema.NullOr(Schema.String),
+  requiredMessage: Schema.NullOr(Schema.String),
+  value: Schema.NullOr(Schema.String),
+  invalid: Schema.Boolean,
+  required: Schema.Boolean,
+  setDisabled: Schema.Boolean,
+});
+
+type FramedOptions = typeof FramedProps.Type;
+
+const FRAMED: FramedOptions = {
+  label: "Contract",
+  labelHidden: false,
+  description: null,
+  errorMessage: null,
+  requiredMessage: null,
+  value: null,
+  invalid: false,
+  required: false,
+  setDisabled: false,
+};
+
+/** A radio group of two rows with its labeled options, in a Fuse FieldSet that can disable it. */
+const Framed = Html.component({
+  name: "RadioGroupFramed",
+  props: FramedProps,
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    FieldSet(h, {
+      props: { disabled: h.props.setDisabled ? true : undefined },
+      view: (set) =>
+        set.root(h.fieldset).children(
+          set.legend(h.div).children("Billing"),
+          RadioGroup(h, {
+            props: {
+              value: h.props.value,
+              items: CONTRACTS.slice(0, 2).map(({ value }) => ({ value })),
+              invalid: h.props.invalid ? true : undefined,
+              required: h.props.required,
+            },
+            label: h.props.label ?? undefined,
+            labelHidden: h.props.labelHidden,
+            description: h.props.description ?? undefined,
+            errorMessage: h.props.errorMessage ?? undefined,
+            requiredMessage: h.props.requiredMessage ?? undefined,
+            view: (group) =>
+              group
+                .root(h.props.label === null ? h.div.attr("aria-label", "Unlabeled") : h.div)
+                .children(
+                  CONTRACTS.slice(0, 2).map(({ value, label }) =>
+                    group.radioRow({ element: h.div, value }, label)
+                  )
+                ),
+          })
+        ),
+    }),
+});
+
+const mountFramed = (options: Partial<FramedOptions> = {}) => {
+  const mounted = mountEffect((container, key) =>
+    BrowserHost.mount(Framed, { ...FRAMED, ...options }, container, { key })
+  );
+  stampTheme(mounted.host, fkasPrivate);
+  return mounted;
+};
+
+// Expectations come from React Fuse's field-frame.browser.test.tsx and radio-group.browser.test.tsx:
+// the legend names the fieldset and the radiogroup, the description and the error describe them,
+// a group without a label points at no legend, and a required group left empty words the missing
+// choice.
+describe("RadioGroup frame", () => {
+  it("names the fieldset and the radiogroup by the legend, describes the group and its radios, and passes axe", async () => {
+    const { host } = mountFramed({
+      description: "Billed monthly.",
+      invalid: true,
+      errorMessage: "Pick one.",
+    });
+    const group = page.getByRole("radiogroup", { name: "Contract", exact: true });
+    await expect.element(group).toHaveAccessibleDescription("Billed monthly. Pick one.");
+    await expect.element(radio("Fixed")).toHaveAccessibleDescription("Billed monthly. Pick one.");
+    await expect
+      .element(page.getByRole("group", { name: "Contract", exact: true }))
+      .toHaveAttribute("data-slot", "field-set");
+    const legend = page.getByText("Contract", { exact: true });
+    await expect.element(legend).toHaveAttribute("data-slot", "field-legend");
+    await expect.element(legend).toHaveAttribute("data-variant", "label");
+    // The description opens the fieldset under the legend, and the error follows the group.
+    const fieldset = element(page.getByRole("group", { name: "Contract", exact: true }));
+    expect([...fieldset.children].map((child) => child.getAttribute("data-slot") ?? child.tagName)).toEqual([
+      "DIV",
+      "field-description",
+      "radio-group",
+      "field-error",
+    ]);
+    await assertNoAxeViolations(host);
+  });
+
+  it("points an unlabeled group at no legend and draws no label row", async () => {
+    mountFramed({ label: null });
+    const group = page.getByRole("radiogroup", { name: "Unlabeled", exact: true });
+    await expect.element(group).toBeInTheDocument();
+    expect(element(group).getAttribute("aria-labelledby")).toBeNull();
+    expect(element(group).previousElementSibling).toBeNull();
+  });
+
+  it("hides the legend visually and keeps it as the group's name", async () => {
+    mountFramed({ labelHidden: true });
+    await expect.element(page.getByRole("radiogroup", { name: "Contract", exact: true })).toBeInTheDocument();
+    const style = getComputedStyle(element(page.getByText("Contract", { exact: true })));
+    // Visually hidden as `sr-only` draws it: one pixel, out of flow.
+    expect([style.position, style.width, style.height]).toEqual(["absolute", "1px", "1px"]);
+  });
+
+  it.each([
+    ["the locale's message for a choice", {}, "Choose an option."],
+    ["requiredMessage", { requiredMessage: "Pick a contract." }, "Pick a contract."],
+  ] as const)(
+    "shows %s for an invalid, required group with nothing picked",
+    async (_label, options, message) => {
+      mountFramed({ required: true, invalid: true, ...options });
+      await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+      await expect.element(radio("Fixed")).toHaveAccessibleDescription(message);
+    }
+  );
+
+  it("disables every radio inside a disabled FieldSet", async () => {
+    mountFramed({ setDisabled: true });
+    await expect.element(radio("Fixed")).toBeDisabled();
+    await expect.element(radio("Spot")).toBeDisabled();
   });
 });

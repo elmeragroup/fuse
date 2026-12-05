@@ -28,8 +28,15 @@ export { Dialog } from "./dialog";
 export type { DialogContentOptions, DialogParts, DialogSize } from "./dialog";
 export { DropdownMenu } from "./dropdown-menu";
 export type { DropdownMenuContentOptions, DropdownMenuItemVariant, DropdownMenuParts } from "./dropdown-menu";
-export { Field } from "./field";
-export type { FieldOptions, FieldOrientation, FieldParts } from "./field";
+export { Field, FieldGroup, FieldSet } from "./field";
+export type {
+  FieldLegendVariant,
+  FieldOptions,
+  FieldOrientation,
+  FieldParts,
+  FieldSetOptions,
+  FieldSetParts,
+} from "./field";
 export { FileTrigger } from "./file-trigger";
 export type { FileTriggerOptions, FileTriggerParts, FileTriggerProps, FileTriggerSize } from "./file-trigger";
 export { FileUpload } from "./file-upload";
@@ -38,6 +45,17 @@ export { Form } from "./form";
 export type { FormParts } from "./form";
 export { Input } from "./input";
 export type { InputOptions, InputSize } from "./input";
+export { INPUT_GROUP_CONTROL_ATTRIBUTES, InputGroup } from "./input-group";
+export type {
+  InputGroupAddonAlign,
+  InputGroupAddonOptions,
+  InputGroupButtonOptions,
+  InputGroupButtonSize,
+  InputGroupInputOptions,
+  InputGroupRootOptions,
+  InputGroupSize,
+  InputGroupTextareaOptions,
+} from "./input-group";
 export { LocaleProvider, LocaleProviderProps, SupportedLocaleSchema } from "./locale-provider";
 export type { SupportedLocale } from "./locale-provider";
 export { NavigationMenu, NavigationMenuInline } from "./navigation-menu";
@@ -54,6 +72,17 @@ export type {
   NumberFieldSize,
   NumberFieldSteppersOptions,
 } from "./number-field";
+export {
+  PhoneCountryCodeSchema,
+  PhoneNumberField,
+  PhoneNumberFieldEvents,
+  PhoneNumberFormatSchema,
+} from "./phone-number-field";
+export type {
+  PhoneNumberFieldOptions,
+  PhoneNumberFieldProps,
+  PhoneNumberFieldSize,
+} from "./phone-number-field";
 export { Popover, PopoverTrigger } from "./popover";
 export type { PopoverContentOptions, PopoverParts, PopoverTriggerOptions } from "./popover";
 export { PopoverInfoButton } from "./popover-info-button";
@@ -72,6 +101,8 @@ export type {
   RadioItemGroupParts,
   RadioItemOptions,
 } from "./radio-group";
+export { SearchField } from "./search-field";
+export type { SearchFieldOptions, SearchFieldProps } from "./search-field";
 export { makeSelect, Select } from "./select";
 export type {
   SelectContentOptions,
@@ -80,6 +111,8 @@ export type {
   SelectSize,
   SelectTriggerOptions,
 } from "./select";
+export { makeSelectField, SelectField } from "./select-field";
+export type { SelectFieldOptions } from "./select-field";
 export { SelectionItem } from "./selection-item";
 export type {
   SelectionItemControlPosition,
@@ -92,8 +125,12 @@ export { Slider, sliderFrameClass } from "./slider";
 export type { SliderOptions, SliderOrientation, SliderParts } from "./slider";
 export { Switch } from "./switch";
 export type { SwitchOptions, SwitchSize } from "./switch";
+export { TextField } from "./text-field";
+export type { TextFieldOptions, TextFieldProps, TextFieldVariant } from "./text-field";
 export { Textarea } from "./textarea";
 export type { TextareaElement, TextareaOptions, TextareaProps, TextareaSize } from "./textarea";
+export { TextareaField } from "./textarea-field";
+export type { TextareaFieldOptions, TextareaFieldProps } from "./textarea-field";
 export {
   BRAND_CODES,
   BRANDS,

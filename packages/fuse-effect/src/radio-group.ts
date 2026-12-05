@@ -9,7 +9,7 @@
  *   `makeRadioGroup` creates for that schema, and `RadioGroup` is
  *   `makeRadioGroup({ value: Schema.String })`. The consumer owns `value` and stores what `Picked`
  *   asks for. `items` lists every radio in navigation order, with its `disabled` and `readOnly`
- *   flags. Each call returns the kit call's own result.
+ *   flags. Each call returns the group's Fuse Field, with the kit group inside it.
  * - Parts and their `data-slot`: `root` is `radio-group` with `data-direction`, laid out by the
  *   group's `orientation`. `radio` is the 16px circle, `radio-group-item` with its skeleton part,
  *   and `indicator` is `radio-group-indicator`, as React Fuse writes them. The kit's radio is a
@@ -24,18 +24,25 @@
  *   below it, so a vertical group joins them into one card. `makeRadioItemGroup` and
  *   `RadioItemGroup` draw React Fuse's `RadioItemGroup`: the same group, whose `list` part is the
  *   `role="list"` its rows are items of.
- * - Pending: `pending` is React Fuse's `isPending`. It writes `aria-busy` on the radiogroup, and the
- *   `pendingRow` part draws the header row with its decorative spinner, which the consumer draws
- *   before the root, as React Fuse's frame draws it before the radiogroup.
+ * - Frame: the group draws its own Fuse Field through Fuse's FieldFrame with a legend, as React
+ *   Fuse's draws its `FieldFrame` with `heading="legend"`: a `field-set` fieldset holds the label
+ *   row, the description, the radiogroup and the error. `label` is the `field-legend` at the label
+ *   text size, which names the fieldset and the radiogroup; without it, name the radiogroup with an
+ *   `aria-label` on the root's builder. The description and the shown error describe the
+ *   radiogroup and each radio. `labelHidden` hides the legend visually and keeps the name.
+ * - Pending: `pending` is React Fuse's `isPending`. It writes `aria-busy` on the radiogroup and
+ *   shows a decorative spinner at the end of the label row, which shows even without `label`.
  * - Indicator: the kit draws it only while its radio is checked or animating out, as Base UI mounts
  *   it only while checked.
- * - Field and forms: name the group with the kit Field's `group` and `legend`, or an `aria-label`,
- *   and draw each radio on `field.member`, as the kit documents. `radioRow` takes that button as its
- *   `control`. An invalid group writes `aria-invalid` on the radiogroup and `data-invalid` on the
- *   radiogroup, each radio, its indicator and each row, as Base UI's Field does. The recipe's
- *   invalid face selects it on the radio. With `name`, the kit keeps the picked value in one hidden
- *   input inside the radiogroup, drawn from the model, so a native form reset cannot move it away
- *   from what the group shows. React Fuse resyncs Base UI's inputs after a reset instead.
+ * - Field and forms: the root is the field's `group` and each radio one of its `member`s, as the
+ *   kit documents, so the consumer draws them on plain builders. `invalid` writes `aria-invalid`
+ *   on the radiogroup and `data-invalid` on the radiogroup, each radio, its indicator and each
+ *   row, as Base UI's Field does, and shows `errorMessage`. The recipe's invalid face selects it on
+ *   the radio. A required group that is invalid with nothing picked shows `requiredMessage`, else
+ *   the locale's message for a missing choice. A disabled `FieldSet` around the group disables
+ *   it. With `name`, the kit keeps the picked value in one hidden input inside the radiogroup,
+ *   drawn from the model, so a native form reset cannot move it away from what the group shows.
+ *   React Fuse resyncs Base UI's inputs after a reset instead.
  * - Focus and keys: the kit's roving tab stop. Arrow keys move focus and pick the next enabled
  *   radio, wrapping at the ends, and Tab leaves the group, as in React Fuse. A read-only group moves
  *   focus without picking.
@@ -45,9 +52,10 @@
  * - The value lives in the consumer's model: `Picked` asks for the next value. There is no
  *   `defaultValue` or `onChange`, and `items` lists the radios, because the kit reads no options
  *   from the page. A radio drawn for a value that is not in `items` throws.
- * - The labeled frame, React Fuse's `label`, `description`, `errorMessage` and `isLabelHidden`,
- *   is the consumer's Field: Fuse's Field for Effect UI does not style the kit's `legend` and
- *   `group` yet, which the field composites add. The consumer draws `pendingRow` and the legend.
+ * - `errorMessage` shows only while `invalid` is set, as Fuse's FieldFrame records.
+ * - A call returns the group's Fuse Field, not the kit group's own result, because React Fuse's
+ *   RadioGroup is a labeled composite and the frame is the Field around the kit's group. Two groups
+ *   in one view each need a `key`, which names the Field.
  * - `required` writes `aria-required` and leaves the check to the form: an empty required group
  *   fails through `Validation` in the consumer's `update`, where React Fuse's blocks the browser's
  *   submit.
@@ -71,7 +79,6 @@ import type {
 } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
 import {
   radioIconButtonVariants,
   radioRowVariants,
@@ -81,6 +88,8 @@ import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/compon
 import type { SelectionItemGroupOrientation } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 
+import { FieldFrame } from "./internal/field-frame";
+import type { FieldFrameOptions, FieldFrameParts } from "./internal/field-frame";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { SelectionGroupLayout, selectionListPart } from "./internal/selection-layout";
 import { styled } from "./internal/styled";
@@ -90,7 +99,6 @@ import type { SelectionItemShellOptions } from "./selection-item";
 
 const slots = radioVariants();
 const rowSlots = radioRowVariants();
-const pendingRowClass = fieldFrameVariants().labelRow();
 const spinner = phosphorIcon(SpinnerGap);
 
 /** How the radios line up: stacked `--surface-gap-sm` apart, or wrapped in a row `--surface-gap-lg` apart. */
@@ -120,7 +128,7 @@ export type RadioItemOptions<Msg, R, V extends string> = Pick<
 > & {
   /** The value the group takes when this row is picked. */
   readonly value: V;
-  /** The button the circle is drawn on, such as `field.member(h.button)`. `h.button` when left out. */
+  /** The button the circle is drawn on. `h.button` when left out. */
   readonly control?: TagBuilder<Msg, R, "button"> | undefined;
 };
 
@@ -128,7 +136,8 @@ export type RadioItemOptions<Msg, R, V extends string> = Pick<
  * The parts a Fuse radio group gives its `view`: the kit group's state and its `root`, `radio` and
  * `indicator` parts drawn from Fuse's recipe, with the same names and signatures, and
  * `radioWithDot`, `radioRow`, `iconButton` and `radioItem`, which draw React Fuse's
- * `RadioGroupItem`, `Radio`, `RadioIconButton` and `RadioItem`, and `pendingRow`.
+ * `RadioGroupItem`, `Radio`, `RadioIconButton` and `RadioItem`. `root` is the field's group and
+ * each radio one of its members.
  *
  * @template Msg - The message the group's view sends.
  * @template V - The values the group holds.
@@ -151,7 +160,7 @@ export type RadioGroupParts<Msg, V extends string = string> = KitParts<V> & {
     options: {
       readonly element: TagBuilder<Msg, R, "div">;
       readonly value: V;
-      /** The button the circle is drawn on, such as `field.member(h.button)`. `h.button` when left out. */
+      /** The button the circle is drawn on. `h.button` when left out. */
       readonly control?: TagBuilder<Msg, R, "button"> | undefined;
     },
     ...label: C
@@ -175,17 +184,11 @@ export type RadioGroupParts<Msg, V extends string = string> = KitParts<V> & {
   readonly radioItem: <R = never>(
     options: RadioItemOptions<Msg, R, V>
   ) => ReturnType<typeof SelectionItem.Shell<Msg, R>>;
-  /**
-   * The consumer's `h.div`, drawn as the header row React Fuse's pending group shows above its
-   * radios: a decorative spinner at the row's end. It is `null` while the group is not `pending`.
-   * Draw it before the root, and draw the group's legend in it when the group has one.
-   */
-  readonly pendingRow: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div"> | null;
 };
 
 /**
- * Options for a Fuse radio group: the kit's, Fuse's `orientation` and `pending`, and a `view` over
- * the styled parts.
+ * Options for a Fuse radio group: the kit's, the labeled frame's, Fuse's `orientation`, and a `view`
+ * over the styled parts.
  *
  * @template V - The values the group holds.
  * @template Msg - The message the group's view sends.
@@ -196,18 +199,19 @@ export type RadioGroupOptions<V extends string, Msg, RV, RF> = View.Child.Option
   KitRadioGroupProps<V>,
   KitRadioGroupEvents<V>,
   NoInfer<Msg>
-> & {
-  /** Shown if the group fails, until its key changes, as the kit's. It does not depend on the values. */
-  readonly fallback?: Parameters<typeof KitStringRadioGroup<Msg, never, RF>>[1]["fallback"];
-  /** How the radios line up. `vertical` when left out. */
-  readonly orientation?: RadioGroupOrientation | undefined;
-  /**
-   * Whether the options are still loading. A pending group writes `aria-busy` on its radiogroup,
-   * and its `pendingRow` part draws the spinner row.
-   */
-  readonly pending?: boolean | undefined;
-  readonly view: (parts: RadioGroupParts<Msg, V>) => View.Content<NoInfer<Msg>, RV>;
-};
+> &
+  Omit<FieldFrameOptions<Msg>, "pending" | "success"> & {
+    /** Shown if the group fails, until its key changes, as the kit's. It does not depend on the values. */
+    readonly fallback?: Parameters<typeof KitStringRadioGroup<Msg, never, RF>>[1]["fallback"];
+    /** How the radios line up. `vertical` when left out. */
+    readonly orientation?: RadioGroupOrientation | undefined;
+    /**
+     * Whether the options are still loading. A pending group writes `aria-busy` on its radiogroup and
+     * shows a decorative spinner at the end of the label row, which shows even without `label`.
+     */
+    readonly pending?: boolean | undefined;
+    readonly view: (parts: RadioGroupParts<Msg, V>) => View.Content<NoInfer<Msg>, RV>;
+  };
 
 /**
  * The parts a Fuse radio item group gives its `view`: the group's parts, and `list`, the
@@ -237,12 +241,14 @@ export type RadioItemGroupOptions<V extends string, Msg, RV, RF> = Omit<
  *
  * @param h - The consumer's view helper.
  * @param group - The kit group's parts.
+ * @param frame - The frame's parts: the group is the field's group, and each radio a member.
  * @param options - The group's props, its orientation and whether it is pending.
  * @returns The parts a Fuse radio group gives its view.
  */
 const fuseParts = <V extends string, Msg>(
   h: Html.H<Msg>,
   group: KitParts<V>,
+  frame: FieldFrameParts<Msg>,
   options: {
     readonly props: KitRadioGroupProps<V>;
     readonly orientation: RadioGroupOrientation;
@@ -257,7 +263,7 @@ const fuseParts = <V extends string, Msg>(
   const busy: Readonly<Record<string, string>> = pending ? { "aria-busy": "true" } : {};
   const root: KitParts<V>["root"] = (element) =>
     group.root(
-      styled(element, selectionGroupOrientationVariants({ orientation }).group(), {
+      styled(frame.group(element), selectionGroupOrientationVariants({ orientation }).group(), {
         ...invalidState,
         ...busy,
         "data-slot": "radio-group",
@@ -267,7 +273,7 @@ const fuseParts = <V extends string, Msg>(
   const radio: KitParts<V>["radio"] = (radioOptions) =>
     group.radio({
       ...radioOptions,
-      element: styled(radioOptions.element, slots.root(), {
+      element: styled(frame.member(radioOptions.element), slots.root(), {
         ...invalidState,
         "data-slot": "radio-group-item",
         "data-skeleton-part": "radio-group-item",
@@ -302,7 +308,7 @@ const fuseParts = <V extends string, Msg>(
       ),
     iconButton: ({ element, value, size = "icon" }) =>
       group.radio({
-        element: styled(element, radioIconButtonVariants({ size }), {
+        element: styled(frame.member(element), radioIconButtonVariants({ size }), {
           ...invalidState,
           "data-slot": "radio-icon-button",
         }),
@@ -329,13 +335,66 @@ const fuseParts = <V extends string, Msg>(
         children,
         subSections,
       }),
-    pendingRow: (element) =>
-      pending
-        ? styled(element, pendingRowClass).children(
-            spinner(h, { element: h.svg.class("animate-spin size-3") })
-          )
-        : null,
   };
+};
+
+/**
+ * Draws a radio group in its frame: a Fuse Field whose legend is the group's `label`, around the kit
+ * group in Fuse's selection layout. The field's `disabled` covers a disabled `FieldSet` around it,
+ * and the key names the field, so the kit group inside it needs none.
+ *
+ * @param h - The consumer's view helper.
+ * @param KitRadioGroup - The kit group for the values.
+ * @param options - The group's options without its `view`.
+ * @param list - Whether the rows go in a `role="list"`.
+ * @param view - Draws the group's parts.
+ * @returns The kit field around the kit group.
+ */
+const framedGroup = <V extends string, Msg, RV, RF>(
+  h: Html.H<Msg>,
+  KitRadioGroup: KitRadioGroupOf<V>,
+  options: Omit<RadioGroupOptions<V, Msg, RV, RF>, "view">,
+  list: boolean,
+  view: (parts: RadioGroupParts<Msg, V>) => View.Content<NoInfer<Msg>, RV>
+) => {
+  const {
+    orientation = "vertical",
+    pending = false,
+    label,
+    labelHidden,
+    description,
+    errorMessage,
+    requiredMessage,
+    key,
+    ...kit
+  } = options;
+  return FieldFrame(h, {
+    key,
+    heading: "legend",
+    options: { label, labelHidden, description, errorMessage, requiredMessage },
+    state: {
+      invalid: kit.props.invalid,
+      disabled: kit.props.disabled,
+      filled: kit.props.value !== null,
+      required: kit.props.required,
+    },
+    status: pending ? spinner(h, { element: h.svg.class("animate-spin size-3") }) : undefined,
+    missing: "choice",
+    view: (frame) => {
+      const props: KitRadioGroupProps<V> = { ...kit.props, disabled: frame.disabled };
+      return frame.draw(
+        KitRadioGroup<Msg, RV, RF>(h, {
+          ...kit,
+          props,
+          view: (group) =>
+            SelectionGroupLayout(h, {
+              props: { orientation, list },
+              view: () => view(fuseParts(h, group, frame, { props, orientation, pending })),
+            }),
+        })
+      );
+    },
+  });
 };
 
 /**
@@ -346,20 +405,13 @@ const fuseParts = <V extends string, Msg>(
  *
  * @template V - The values the group holds.
  * @param options - The schema of the group's values.
- * @returns The radio group, a function that returns the kit call's own result.
+ * @returns The radio group, a function that returns its Fuse Field around the kit group.
  */
 export const makeRadioGroup = <V extends string>(options: { readonly value: Schema.Codec<V, string> }) => {
   const KitRadioGroup = makeKitRadioGroup(options);
   return <Msg, RV = never, RF = never>(h: Html.H<Msg>, groupOptions: RadioGroupOptions<V, Msg, RV, RF>) => {
-    const { orientation = "vertical", pending = false, view, ...kit } = groupOptions;
-    return KitRadioGroup<Msg, RV, RF>(h, {
-      ...kit,
-      view: (group) =>
-        SelectionGroupLayout(h, {
-          props: { orientation, list: false },
-          view: () => view(fuseParts(h, group, { props: kit.props, orientation, pending })),
-        }),
-    });
+    const { view, ...rest } = groupOptions;
+    return framedGroup(h, KitRadioGroup, rest, false, (parts) => view(parts));
   };
 };
 
@@ -373,7 +425,7 @@ export const RadioGroup = makeRadioGroup({ value: Schema.String });
  *
  * @template V - The values the group holds.
  * @param options - The schema of the group's values.
- * @returns The radio item group, a function that returns the kit call's own result.
+ * @returns The radio item group, a function that returns its Fuse Field around the kit group.
  */
 export const makeRadioItemGroup = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
@@ -383,16 +435,9 @@ export const makeRadioItemGroup = <V extends string>(options: {
     h: Html.H<Msg>,
     groupOptions: RadioItemGroupOptions<V, Msg, RV, RF>
   ) => {
-    const { orientation = "vertical", pending = false, view, ...kit } = groupOptions;
-    const list = selectionListPart(orientation);
-    return KitRadioGroup<Msg, RV, RF>(h, {
-      ...kit,
-      view: (group) =>
-        SelectionGroupLayout(h, {
-          props: { orientation, list: true },
-          view: () => view({ ...fuseParts(h, group, { props: kit.props, orientation, pending }), list }),
-        }),
-    });
+    const { view, ...rest } = groupOptions;
+    const list = selectionListPart(rest.orientation ?? "vertical");
+    return framedGroup(h, KitRadioGroup, rest, true, (parts) => view({ ...parts, list }));
   };
 };
 

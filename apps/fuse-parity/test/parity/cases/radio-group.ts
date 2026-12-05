@@ -2,7 +2,7 @@ import { expect, vi } from "vitest";
 
 import { mountRadioGroup, RADIO_GROUP_DEFAULTS } from "../../fixtures/effect/radio-group";
 import type { RadioGroupFixtureOptions } from "../../fixtures/effect/radio-group";
-import { renderRadioGroupOracle } from "../../fixtures/react/radio-group";
+import { renderRadioGroupOracle, submitRadioGroupOracle } from "../../fixtures/react/radio-group";
 import { differenceCase, forCases, forParts } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import {
@@ -19,6 +19,11 @@ const SLOTS = new Set([
   "radio-group-indicator",
   "radio-icon-button",
   "field-item",
+  "field",
+  "field-set",
+  "field-legend",
+  "field-description",
+  "field-error",
 ]);
 
 const STATES: ReadonlyArray<readonly [string, RadioGroupFixtureOptions]> = [
@@ -27,10 +32,48 @@ const STATES: ReadonlyArray<readonly [string, RadioGroupFixtureOptions]> = [
   ["disabled", { ...RADIO_GROUP_DEFAULTS, value: "fixed", secondDisabled: true }],
   ["invalid", { ...RADIO_GROUP_DEFAULTS, value: "fixed", invalid: true }],
   ["icons", { ...RADIO_GROUP_DEFAULTS, kind: "icons", value: "list", orientation: "horizontal" }],
+  ["labeled", { ...RADIO_GROUP_DEFAULTS, label: "Contract", description: "Billed monthly." }],
+  ["pending", { ...RADIO_GROUP_DEFAULTS, label: "Contract", pending: true }],
+  [
+    "invalid-message",
+    {
+      ...RADIO_GROUP_DEFAULTS,
+      value: "fixed",
+      label: "Contract",
+      invalid: true,
+      errorMessage: "Pick again.",
+    },
+  ],
+  [
+    "required",
+    {
+      ...RADIO_GROUP_DEFAULTS,
+      label: "Contract",
+      required: true,
+      invalid: true,
+      requiredMessage: "Pick a contract.",
+    },
+  ],
 ];
 
-const ROWS = ["empty", "picked", "disabled", "invalid"].map((state) => `radio-group/${state}`);
-const PICKED_ROWS = ["picked", "disabled", "invalid"].map((state) => `radio-group/${state}`);
+const ROWS = [
+  "empty",
+  "picked",
+  "disabled",
+  "invalid",
+  "labeled",
+  "pending",
+  "invalid-message",
+  "required",
+].map((state) => `radio-group/${state}`);
+const PICKED_ROWS = ["picked", "disabled", "invalid", "invalid-message"].map(
+  (state) => `radio-group/${state}`
+);
+const INVALID = ["invalid", "invalid-message", "required"].map((state) => `radio-group/${state}`);
+const LABELED_INVALID = ["invalid-message", "required"].map((state) => `radio-group/${state}`);
+
+const UNWORDED_ERROR =
+  "an invalid group with no message for its state draws its error hidden and without the alert role, because the kit's control points at the error's id while the field is invalid; Base UI omits the error and the reference";
 const PICKED = [...PICKED_ROWS, "radio-group/icons"];
 
 /** Every case's entries for both numbered parts under one key, with one cause. */
@@ -54,6 +97,14 @@ export const parity: ParityModule = {
       await vi.waitFor(() => {
         expect(effect.querySelector('[data-slot="radio-group"]')).not.toBeNull();
       });
+      if (options.required) {
+        submitRadioGroupOracle(oracle);
+        await vi.waitFor(() => {
+          expect(oracle.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+            options.requiredMessage
+          );
+        });
+      }
       return compare.differences(compare.describe([oracle], SLOTS), compare.describe([effect], SLOTS));
     })
   ),
@@ -73,10 +124,23 @@ export const parity: ParityModule = {
     ),
     'radio-group/disabled radio-group-item #2: aria-disabled="true" only in React': RADIO_DISABLED,
     ...forBoth(
-      ["radio-group/invalid"],
+      INVALID,
       "radio-group-item",
       'aria-invalid="true" only in React',
       "the kit keeps aria-invalid on the radiogroup and removes it from each radio; the radios carry data-invalid, which the recipe's invalid face selects"
+    ),
+    "radio-group/invalid field-error: 0 in React, 1 in Effect": UNWORDED_ERROR,
+    'radio-group/invalid radio-group: aria-describedby="→field-error" only in Effect': UNWORDED_ERROR,
+    ...forBoth(
+      ["radio-group/invalid"],
+      "radio-group-item",
+      'aria-describedby="→field-error" only in Effect',
+      UNWORDED_ERROR
+    ),
+    ...forCases(
+      LABELED_INVALID,
+      'field-legend: data-invalid="" only in Effect',
+      "the kit's Field writes its state on every part it draws, the legend included; Base UI's Fieldset legend sits outside the Field's parts"
     ),
   },
   recorded: {
@@ -101,7 +165,7 @@ export const parity: ParityModule = {
       "Base UI's Field label points at the radio's hidden input; the kit's radio is a button inside the label, which the label activates without for"
     ),
     ...forBoth(
-      ["radio-group/invalid"],
+      INVALID,
       "field-item > label",
       'data-invalid="" only in React',
       "Base UI's Field writes its state on its label; the label inside a row is plain markup here"
@@ -119,6 +183,24 @@ export const parity: ParityModule = {
     ...forBoth(["radio-group/icons"], "radio-icon-button", 'data-filled="" only in React', RADIO_FILLED),
     ...forBoth(PICKED_ROWS, "field-item", 'data-filled="" only in React', RADIO_FILLED),
     ...forBoth(PICKED_ROWS, "field-item > label", 'data-filled="" only in React', RADIO_FILLED),
+    'radio-group/invalid-message field-legend: data-filled="" only in Effect':
+      "the kit's Field writes its state on every part it draws, the legend included; Base UI's Fieldset legend sits outside the Field's parts",
+    ...Object.fromEntries(
+      [
+        "field",
+        "field-error",
+        "radio-group",
+        "field-item #1",
+        "field-item #2",
+        "field-item > label #1",
+        "field-item > label #2",
+        "radio-group-item #1",
+        "radio-group-item #2",
+      ].map((part) => [
+        `radio-group/required ${part}: data-focused="" only in React`,
+        "React Fuse's Form focuses the first invalid control after the submit that validates the group; the Effect consumer passes `invalid` with no submit, so nothing takes focus",
+      ])
+    ),
   },
   idReferences: [],
   gatedData: ["data-direction"],

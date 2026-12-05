@@ -1,9 +1,10 @@
 /**
  * Runtime-free Field recipes. The public entry does not export them, since there is no proven
- * recipe-borrowing use. `fieldVariants` holds the `root`, `title`, `label`, `description`, `error`
- * and `set` slots, and its `orientation` axis styles `root`. The Title and the Label share their
+ * recipe-borrowing use. `fieldVariants` holds the `root`, `title`, `label`, `description`, `error`,
+ * `group` and `set` slots, and its `orientation` axis styles `root`. The Title and the Label share their
  * heading classes: `title` puts its centering before them, and `label` its composition arms.
- * `description` and `error` are the other text parts. `set` stacks a `Field.Set`'s parts, closer
+ * `description` and `error` are the other text parts. `group` is a column of fields, the container a
+ * responsive root reads. `set` stacks a `Field.Set`'s parts, closer
  * around a checkbox or radio group. `field.tsx` resolves the slots of the parts without an axis
  * once at module scope. `fieldLegendVariants` is Legend's own recipe, whose `variant` sets its text
  * size. The headings, the description and the error read the label type pair, as a label-variant
@@ -46,6 +47,8 @@ export const fieldVariants = tv({
       "font-normal text-left text-pretty wrap-anywhere text-muted-foreground group-has-data-horizontal/field:text-balance last:mt-0 [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary [[data-variant=legend]+&]:-mt-1.5",
     ],
     error: [labelTypeClass, "font-normal wrap-anywhere text-error"],
+    group:
+      "group/field-group @container/field-group flex w-full flex-col gap-(--surface-gap-xl) *:data-[slot=checkbox-group]:gap-(--surface-gap-md) *:data-[slot=field-group]:gap-(--surface-gap-lg) *:data-[slot=radio-group]:gap-(--surface-gap-md)",
     set: "flex flex-col gap-(--surface-gap-xl) has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md) has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)",
   },
   variants: {

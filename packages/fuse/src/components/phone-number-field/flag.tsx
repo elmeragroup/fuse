@@ -1,5 +1,10 @@
+import type { PhoneCountryCode } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
+import {
+  phoneFlagBoxClass,
+  phoneFlagImageClass,
+} from "@elmeragroup/fuse-core/components/phone-number-field/phone-number-field-classes";
+
 import { flagAssets } from "../../flags";
-import type { PhoneCountryCode } from "./phone-engine";
 
 export type FlagProps = {
   country: PhoneCountryCode;
@@ -11,7 +16,7 @@ export type FlagProps = {
  */
 export function Flag({ country }: FlagProps) {
   return (
-    <span className="inline-flex h-[15px] w-5 shrink-0 items-center">
+    <span className={phoneFlagBoxClass}>
       <img
         src={flagAssets[country]}
         alt=""
@@ -21,7 +26,7 @@ export function Flag({ country }: FlagProps) {
         loading="lazy"
         decoding="async"
         draggable={false}
-        className="block h-auto w-full"
+        className={phoneFlagImageClass}
       />
     </span>
   );

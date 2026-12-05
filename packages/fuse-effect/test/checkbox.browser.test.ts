@@ -14,7 +14,13 @@ import { cssVarColor } from "../../fuse/test/css-var-color.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { Checkbox, CheckboxDescription, CheckboxGroup, CheckboxItem } from "../src/checkbox";
+import {
+  Checkbox,
+  CheckboxDescription,
+  CheckboxGroup,
+  CheckboxItem,
+  CheckboxItemGroup,
+} from "../src/checkbox";
 import { Field } from "../src/field";
 import { SelectionItem } from "../src/selection-item";
 import { mountEffect } from "./mount";
@@ -239,6 +245,7 @@ describe("Checkbox", () => {
 const ToppingsProps = Schema.Struct({
   orientation: Schema.Literals(["vertical", "horizontal"]),
   invalid: Schema.Boolean,
+  described: Schema.Boolean,
 });
 
 const ToppingsMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) } });
@@ -250,9 +257,9 @@ const TOPPINGS = [
 ] as const;
 
 /**
- * A Fuse checkbox group drawn as a kit Field's group under the legend "Toppings", in a form named
- * "Order" under the name `toppings`: a parent box, then Pepperoni, Mushroom and a disabled Olive,
- * each named by a wrapping label. The selection starts at Pepperoni.
+ * A Fuse checkbox group in its own frame under the legend "Toppings", in a form named "Order" under
+ * the name `toppings`: a parent box, then Pepperoni, Mushroom and a disabled Olive, each a member
+ * of the group's field and named by a wrapping label. The selection starts at Pepperoni.
  */
 const Toppings = Html.component({
   name: "Toppings",
@@ -264,40 +271,36 @@ const Toppings = Html.component({
   update: { Updated: ($, { value }) => $.evolve({ value }) },
   view: (h, model) =>
     h.form.attr("aria-label", "Order").children(
-      Field(h, {
-        props: { invalid: h.props.invalid ? true : undefined },
-        view: (field) =>
-          field.root(h.div).children(
-            field.legend(h.div).children("Toppings"),
-            CheckboxGroup(h, {
-              orientation: h.props.orientation,
-              props: { value: model.value, allValues: TOPPINGS.map(({ value }) => value), name: "toppings" },
-              onEmit: { Updated: ({ value }) => ToppingsMessage.Updated({ value }) },
-              view: (group) =>
-                group.root(field.group(h.div)).children(
-                  h.label.children(
-                    Checkbox(h, {
-                      key: "all",
-                      props: { parent: true },
-                      view: (checkbox) =>
-                        checkbox.root(field.member(h.button)).children(checkbox.indicator(h.span)),
-                    }),
-                    "All toppings"
-                  ),
-                  TOPPINGS.map(({ value, name }) =>
-                    h.label.key(value).children(
-                      Checkbox(h, {
-                        key: value,
-                        props: { value, disabled: value === "olive" },
-                        view: (checkbox) =>
-                          checkbox.root(field.member(h.button)).children(checkbox.indicator(h.span)),
-                      }),
-                      name
-                    )
-                  )
-                ),
-            }),
-            field.error(h.div)?.children("Pick a topping")
+      CheckboxGroup(h, {
+        label: "Toppings",
+        description: h.props.described ? "Choose extras." : undefined,
+        errorMessage: "Pick a topping",
+        invalid: h.props.invalid,
+        orientation: h.props.orientation,
+        props: { value: model.value, allValues: TOPPINGS.map(({ value }) => value), name: "toppings" },
+        onEmit: { Updated: ({ value }) => ToppingsMessage.Updated({ value }) },
+        view: (group) =>
+          group.root(h.div).children(
+            h.label.children(
+              Checkbox(h, {
+                key: "all",
+                props: { parent: true },
+                view: (checkbox) =>
+                  checkbox.root(group.member(h.button)).children(checkbox.indicator(h.span)),
+              }),
+              "All toppings"
+            ),
+            TOPPINGS.map(({ value, name }) =>
+              h.label.key(value).children(
+                Checkbox(h, {
+                  key: value,
+                  props: { value, disabled: value === "olive" },
+                  view: (checkbox) =>
+                    checkbox.root(group.member(h.button)).children(checkbox.indicator(h.span)),
+                }),
+                name
+              )
+            )
           ),
       })
     ),
@@ -305,17 +308,23 @@ const Toppings = Html.component({
 
 const mountToppings = (options: Partial<typeof ToppingsProps.Type> = {}) =>
   mountEffect((container, key) =>
-    BrowserHost.mount(Toppings, { orientation: "vertical", invalid: false, ...options }, container, { key })
+    BrowserHost.mount(
+      Toppings,
+      { orientation: "vertical", invalid: false, described: false, ...options },
+      container,
+      { key }
+    )
   );
 
 const box = (name: string) => page.getByRole("checkbox", { name, exact: true });
 
+/** The options group named "Toppings", inside the frame's fieldset of the same name. */
+const toppingsGroup = () => page.getByRole("group", { name: "Toppings" }).last();
+
 describe("CheckboxGroup", () => {
   it("is named by its legend, mixes the parent over a partial selection, then checks the free members and clears them", async () => {
     const { host } = mountToppings();
-    await expect
-      .element(page.getByRole("group", { name: "Toppings" }))
-      .toHaveAttribute("data-slot", "checkbox-group");
+    await expect.element(toppingsGroup()).toHaveAttribute("data-slot", "checkbox-group");
     const states = () =>
       ["All toppings", "Pepperoni", "Mushroom", "Olive"].map((name) =>
         element(box(name)).getAttribute("aria-checked")
@@ -351,6 +360,18 @@ describe("CheckboxGroup", () => {
     }
   });
 
+  it("names its fieldset and its group by the legend, and describes the group by the description and the error", async () => {
+    const { host } = mountToppings({ invalid: true, described: true });
+    const fieldset = host.querySelector<HTMLElement>("fieldset");
+    if (fieldset === null) throw new Error("Expected the frame's fieldset");
+    await expect.element(fieldset).toHaveAccessibleName("Toppings");
+    const group = host.querySelector<HTMLElement>('[data-slot="checkbox-group"]');
+    if (group === null) throw new Error("Expected the checkbox group");
+    await expect.element(group).toHaveAccessibleName("Toppings");
+    await expect.element(group).toHaveAccessibleDescription("Choose extras. Pick a topping");
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Pick a topping");
+  });
+
   // Oracle: the orientation recipe's documented layout. A vertical group stacks its rows, and a
   // horizontal one sets them side by side on one line.
   it.each([
@@ -358,12 +379,72 @@ describe("CheckboxGroup", () => {
     ["horizontal", "row"],
   ] as const)("lays a %s group out in a %s", async (orientation, direction) => {
     mountToppings({ orientation });
-    const group = page.getByRole("group", { name: "Toppings" });
+    const group = toppingsGroup();
     await expect.element(group).toHaveAttribute("data-direction", orientation);
     expect(getComputedStyle(element(group)).flexDirection).toBe(direction);
     const tops = ["Pepperoni", "Mushroom"].map((name) => element(box(name)).getBoundingClientRect().top);
     expect(tops[0] === tops[1]).toBe(orientation === "horizontal");
   });
+});
+
+const ExtrasProps = Schema.Struct({ requiredMessage: Schema.NullOr(Schema.String) });
+
+/**
+ * A required, invalid Fuse CheckboxItemGroup named "Extras" with nothing picked, whose rows are
+ * members of the group's field through their `control`.
+ */
+const Extras = Html.component({
+  name: "Extras",
+  props: ExtrasProps,
+  model: Schema.Struct({ value: Schema.Array(Schema.String) }),
+  message: ToppingsMessage,
+}).make({
+  init: () => ({ value: [] }),
+  update: { Updated: ($, { value }) => $.evolve({ value }) },
+  view: (h, model) =>
+    CheckboxItemGroup(h, {
+      label: "Extras",
+      invalid: true,
+      required: true,
+      requiredMessage: h.props.requiredMessage ?? undefined,
+      props: { value: model.value },
+      onEmit: { Updated: ({ value }) => ToppingsMessage.Updated({ value }) },
+      view: (group) =>
+        group.root(h.div).children(
+          group.list(h.div).children(
+            ["Cheese", "Bacon"].map((name) =>
+              CheckboxItem(h, {
+                key: name,
+                props: { value: name, required: true },
+                control: group.member(h.button),
+                children: SelectionItem.Content(h.div).children(SelectionItem.Title(h.div).children(name)),
+              })
+            )
+          )
+        ),
+    }),
+});
+
+const mountExtras = (requiredMessage: string | null) =>
+  mountEffect((container, key) => BrowserHost.mount(Extras, { requiredMessage }, container, { key }));
+
+// Expectations come from React Fuse's CheckboxGroup suite: a required group left empty shows the
+// locale's message for an unchecked box, or `requiredMessage`, and its members are invalid.
+describe("CheckboxItemGroup", () => {
+  it.each([
+    [null, "Check this box to continue."],
+    ["Pick at least one extra.", "Pick at least one extra."],
+  ])(
+    "shows the missing pick's message %s and marks each row's box invalid",
+    async (requiredMessage, message) => {
+      mountExtras(requiredMessage);
+      await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+      for (const name of ["Cheese", "Bacon"]) {
+        await expect.element(box(name)).toHaveAttribute("aria-invalid", "true");
+        await expect.element(box(name)).toHaveAccessibleDescription(message);
+      }
+    }
+  );
 });
 
 const NoteProps = Schema.Struct({
