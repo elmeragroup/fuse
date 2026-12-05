@@ -5,6 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -177,6 +178,10 @@ describe("Table", () => {
     });
     const other = frame.contentDocument;
     if (other === null) throw new Error("expected a same-origin frame");
+    // The frame's layout may resize the table, which schedules a measure before the spies watch. The
+    // resize observer runs after a frame's animation callbacks and the measure on the frame after it,
+    // so the third frame starts with no measure pending.
+    await nextFrames(3);
     const request = vi.spyOn(window, "requestAnimationFrame");
     const cancel = vi.spyOn(window, "cancelAnimationFrame");
     onTestFinished(() => {
