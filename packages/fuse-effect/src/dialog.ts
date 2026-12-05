@@ -38,6 +38,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { cornerCloseButton } from "./internal/overlay-close";
+import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -115,53 +116,60 @@ export const Dialog = <Msg, RV = never, RF = never>(
   const slots = dialogVariants();
   return KitDialog<Msg, RV, RF>(h, {
     ...kit,
+    // Inside a SkeletonReveal's ghost or leaving content the dialog draws no portal, so it opens no
+    // popup, moves no focus and leaves the page as it is.
     view: (dialog) =>
-      view({
-        ...dialog,
-        trigger: (element) =>
-          dialog.trigger(styled(element.attrs({ "data-slot": "dialog-trigger" }), selfFocusRingClass)),
-        title: (element) =>
-          dialog.title(styled(element.attrs({ "data-slot": "dialog-title" }), slots.title())),
-        description: (element) =>
-          dialog.description(
-            styled(element.attrs({ "data-slot": "dialog-description" }), slots.description())
-          ),
-        close: (element) =>
-          dialog.close(styled(element.attrs({ "data-slot": "dialog-close" }), selfFocusRingClass)),
-        header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
-        content: (contentOptions, ...body) => {
-          const backdropBlur = contentOptions.backdropBlur ?? true;
-          const closeButton =
-            contentOptions.showCloseButton === false
-              ? undefined
-              : cornerCloseButton(h, dialog.close, {
-                  slot: "dialog-close",
-                  key: "dialog-close-label",
-                  closeLabel: contentOptions.closeLabel,
-                  locale,
-                });
-          return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
-            // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
-            // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no
-            // scrim over it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
-            kit.props.topLayer === false || (kit.props.modal ?? true) !== true
-              ? undefined
-              : dialog.backdrop(
-                  styled(
-                    h.div.attrs({ "data-slot": "dialog-overlay" }),
-                    dialogVariants({ backdropBlur }).overlay()
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          view({
+            ...dialog,
+            portal: excluded ? excludedPortal : dialog.portal,
+            trigger: (element) =>
+              dialog.trigger(styled(element.attrs({ "data-slot": "dialog-trigger" }), selfFocusRingClass)),
+            title: (element) =>
+              dialog.title(styled(element.attrs({ "data-slot": "dialog-title" }), slots.title())),
+            description: (element) =>
+              dialog.description(
+                styled(element.attrs({ "data-slot": "dialog-description" }), slots.description())
+              ),
+            close: (element) =>
+              dialog.close(styled(element.attrs({ "data-slot": "dialog-close" }), selfFocusRingClass)),
+            header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
+            content: (contentOptions, ...body) => {
+              if (excluded) return undefined;
+              const backdropBlur = contentOptions.backdropBlur ?? true;
+              const closeButton =
+                contentOptions.showCloseButton === false
+                  ? undefined
+                  : cornerCloseButton(h, dialog.close, {
+                      slot: "dialog-close",
+                      key: "dialog-close-label",
+                      closeLabel: contentOptions.closeLabel,
+                      locale,
+                    });
+              return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
+                // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
+                // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no
+                // scrim over it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
+                kit.props.topLayer === false || (kit.props.modal ?? true) !== true
+                  ? undefined
+                  : dialog.backdrop(
+                      styled(
+                        h.div.attrs({ "data-slot": "dialog-overlay" }),
+                        dialogVariants({ backdropBlur }).overlay()
+                      )
+                    ),
+                dialog
+                  .popup(
+                    styled(
+                      h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
+                      dialogContentVariants({ size: contentOptions.size ?? "md" })
+                    )
                   )
-                ),
-            dialog
-              .popup(
-                styled(
-                  h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                  dialogContentVariants({ size: contentOptions.size ?? "md" })
-                )
-              )
-              .children(...body, closeButton)
-          );
-        },
+                  .children(...body, closeButton)
+              );
+            },
+          }),
       }),
   });
 };

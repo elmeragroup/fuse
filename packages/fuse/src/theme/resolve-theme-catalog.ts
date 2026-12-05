@@ -15,6 +15,8 @@ import type { Srgb } from "@elmeragroup/color/srgb";
 import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
 import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
 import { buttonLabelPxMinOf } from "@elmeragroup/fuse-core/theme/corners/corners";
+import { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
+import type { RadiusRungName } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 import {
   cssFontWeight,
   cssLengthToPx,
@@ -61,9 +63,6 @@ import {
   PRIMITIVES,
 } from "@elmeragroup/fuse-core/theme/tokens/primitives";
 import type { PrimitiveName } from "@elmeragroup/fuse-core/theme/tokens/primitives";
-
-import { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "./corners/radius-scale";
-import type { RadiusRungName } from "./corners/radius-scale";
 
 /**
  * The design-tool value each token kind resolves to. Dimensions are px at the 16px root, and

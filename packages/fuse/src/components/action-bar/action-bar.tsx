@@ -7,6 +7,8 @@ import { useOpenChangeComplete } from "@base-ui/react/internals/useOpenChangeCom
 import { useTransitionStatus } from "@base-ui/react/internals/useTransitionStatus";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
+import { actionBarVariants } from "@elmeragroup/fuse-core/components/action-bar/action-bar-variants";
+import { actionBarStrings } from "@elmeragroup/fuse-core/components/action-bar/intl/index";
 import { deepActiveElement } from "@elmeragroup/fuse-core/dom/active-element";
 import {
   containsAcrossShadowRoots,
@@ -21,8 +23,6 @@ import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { X } from "../../icons/generated/x";
 import { Button } from "../button/button";
-import { actionBarVariants } from "./action-bar-variants";
-import { actionBarStrings } from "./intl";
 
 const slots = actionBarVariants();
 

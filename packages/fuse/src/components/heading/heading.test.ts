@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { typographyFragments } from "../../styles/typography-fragments";
-import { headingVariants } from "./heading-variants";
+import { headingVariants } from "@elmeragroup/fuse-core/components/heading/heading-variants";
+import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 const VARIANTS = [
   "default",

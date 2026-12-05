@@ -4,9 +4,11 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 
+import {
+  collapsibleContentClass,
+  collapsibleTriggerClass,
+} from "@elmeragroup/fuse-core/components/collapsible/collapsible-classes";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
-import { panelHeightTransition } from "@elmeragroup/fuse-core/styles/panel-height";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 type CollapsiblePanelProps = ComponentProps<typeof CollapsiblePrimitive.Panel>;
 
@@ -27,7 +29,7 @@ export function CollapsibleTrigger({
   return (
     <CollapsiblePrimitive.Trigger
       data-slot="collapsible-trigger"
-      className={mergeClassName(className, selfFocusRingClass)}
+      className={mergeClassName(className, collapsibleTriggerClass)}
       {...props}
     />
   );
@@ -49,7 +51,7 @@ export function CollapsibleContent({
   return (
     <CollapsiblePrimitive.Panel
       data-slot="collapsible-content"
-      className={mergeClassName(className, panelHeightTransition, "h-(--collapsible-panel-height)")}
+      className={mergeClassName(className, collapsibleContentClass)}
       {...props}
     />
   );

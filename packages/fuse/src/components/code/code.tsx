@@ -1,23 +1,15 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { parse, render } from "sugar-high/core";
-import { tokenize } from "sugar-high/lang/javascript";
+import { render } from "sugar-high/core";
 
+import { parseCode } from "@elmeragroup/fuse-core/components/code/code-highlight";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { definedProps } from "../../internal/defined-props";
 
-/**
- * The JavaScript and JSX highlighter, built from sugar-high's granular entries. The package root
- * would bundle every language preset, and `Code` has no `lang` prop, so it needs only the
- * JavaScript tokenizer.
- *
- * The preset runs without parse-level overrides. Its own defaults scan JSX, regular expressions
- * and template literals, and its packaged types do not accept `parse`'s options object. The same
- * function is in `apps/docs/src/components/docs-code-block.tsx`.
- */
+/** The JavaScript and JSX highlighter: core's parse, rendered to sugar-high's HTML. */
 function highlight(source: string): string {
-  return render(parse(source, { tokenize: (code) => tokenize(code, undefined) }));
+  return render(parseCode(source));
 }
 
 /** Props for `Code`, which takes a native `pre` element's props, without `children`, plus the source text. */

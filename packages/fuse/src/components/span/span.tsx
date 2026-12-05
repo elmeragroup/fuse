@@ -6,10 +6,9 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { spanVariants } from "@elmeragroup/fuse-core/components/span/span-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-
-import type { TextColorProps } from "../../styles/typography-fragments";
-import { spanVariants } from "./span-variants";
+import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 /** Props for `Span`: a native span's props, the recipe axes and `render`. */
 export type SpanProps = ComponentPropsWithoutRef<"span"> &

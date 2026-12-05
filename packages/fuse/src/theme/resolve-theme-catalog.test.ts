@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import * as Oklch from "@elmeragroup/color/oklch";
 import { getOrThrow } from "@elmeragroup/color/result";
+import { RADIUS_RUNG_NAMES } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 import { TOKEN_NAMES } from "@elmeragroup/fuse-core/theme/tokens/contract";
 import { DENSITY_METRIC_NAMES } from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
 import { PRIMITIVE_NAMES } from "@elmeragroup/fuse-core/theme/tokens/primitives";
 
 import { resolveThemeCatalog } from "./catalog";
 import type { ResolvedScheme, ResolvedTheme } from "./catalog";
-import { RADIUS_RUNG_NAMES } from "./corners/radius-scale";
 
 // The unit under test is the resolved catalog. Every expected value below is written by hand
 // from the token sources and fuse.css, never read back through the resolver.

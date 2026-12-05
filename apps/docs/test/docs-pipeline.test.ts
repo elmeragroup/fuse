@@ -976,8 +976,8 @@ describe("Collapsible settle override (Collapsible.Content className)", () => {
       /export const panelHeightTransition = cn\(\s*"([^"]+)"/
     ),
     readOne(
-      "packages/fuse/src/components/collapsible/collapsible.tsx",
-      /mergeClassName\(className, panelHeightTransition, "([^"]+)"\)/
+      "packages/fuse-core/src/components/collapsible/collapsible-classes.ts",
+      /collapsibleContentClass = cn\(panelHeightTransition, "([^"]+)"\)/
     ),
   ].join(" ");
 

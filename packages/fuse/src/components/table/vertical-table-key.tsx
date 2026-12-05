@@ -5,12 +5,15 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import {
+  verticalTableKeyClass,
+  verticalTableSkeletonClass,
+} from "@elmeragroup/fuse-core/components/table/table-classes";
+import { verticalTableCellText } from "@elmeragroup/fuse-core/components/table/vertical-table-cell-text";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Skeleton } from "../skeleton/skeleton";
 import { TableCell } from "./table-cell";
-import { TABLE_CELL_CLASSES } from "./table-cell-classes";
-import { verticalTableCellText } from "./vertical-table-cell-text";
 
 /** Props for `VerticalTable.Key`, a native `td`'s props, its text wrapping, a loading state and `render`. */
 export type VerticalTableKeyProps = ComponentProps<"td"> & {
@@ -44,21 +47,11 @@ export function VerticalTableKey({
       "data-slot": "table-cell",
       ...mergeProps<"td">(
         {
-          className: cn(
-            TABLE_CELL_CLASSES,
-            "text-sm font-medium *:text-sm **:text-sm group-data-[font-weight=bold]/vertical-table-row-item:font-medium group-data-[font-weight=normal]/vertical-table-row-item:font-normal bg-muted/50 text-start",
-            "in-data-[variant=non-bordered-compact]:border-none in-data-[variant=non-bordered-compact]:bg-inherit in-data-[variant=non-bordered-compact]:py-1 in-data-[variant=non-bordered-compact]:[--table-cell-pe:0px] in-data-[variant=non-bordered-compact]:[--table-cell-ps:0px]",
-            verticalTableCellText(text),
-            className
-          ),
+          className: cn(verticalTableKeyClass, verticalTableCellText(text), className),
         },
         props
       ),
-      children: isLoading ? (
-        <Skeleton className="h-4 w-full max-w-24 in-data-[variant=non-bordered-compact]:h-lh" />
-      ) : (
-        children
-      ),
+      children: isLoading ? <Skeleton className={verticalTableSkeletonClass} /> : children,
     },
     render: render ?? <TableCell />,
   });

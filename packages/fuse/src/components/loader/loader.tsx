@@ -2,12 +2,12 @@ import type { HTMLAttributes, ReactElement } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { loaderVariants } from "@elmeragroup/fuse-core/components/loader/loader-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { LoaderDefaultLabel } from "./loader-default-label";
-import { loaderVariants } from "./loader-variants";
 
 /** Props for `Loader`. It takes a native `div`'s props, the recipe's axes and the announced `label`. */
 export type LoaderProps = HTMLAttributes<HTMLDivElement> & {

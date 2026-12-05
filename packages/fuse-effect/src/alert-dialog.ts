@@ -68,6 +68,7 @@ import { Button } from "./button";
 import type { DialogSize } from "./dialog";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
 import { localizedLabel } from "./internal/overlay-close";
+import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -190,92 +191,98 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
   return KitAlertDialog<Msg, RV, RF>(h, {
     ...kit,
     onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
+    // Inside a SkeletonReveal's ghost or leaving content the dialog draws no portal, as Dialog.
     view: (dialog) =>
-      EnterRepeatGuard(h, {
-        view: (guard) =>
-          view({
-            ...dialog,
-            trigger: (element) =>
-              dialog.trigger(
-                styled(element.attrs({ "data-slot": "alert-dialog-trigger" }), selfFocusRingClass)
-              ),
-            content: (contentOptions, ...body) => {
-              const variant = contentOptions.variant ?? "destructive";
-              const isActionDisabled = contentOptions.isActionDisabled ?? false;
-              const alert = alertDialogVariants({ variant });
-              const focusesCancel = variant === "destructive" || isActionDisabled;
-              const cancel = localizedLabel(
-                h,
-                {
-                  key: "alert-dialog-cancel-label",
-                  explicit: contentOptions.cancelLabel,
-                  locale,
-                  strings: alertDialogStrings,
-                  name: "cancel",
-                },
-                (label) => {
-                  const close = dialog.close(h.button.attr("data-dialog-action-type", "secondary"));
-                  return Button(h, {
-                    element: focusesCancel ? dialog.initialFocus(close) : close,
-                    variant: "ghost",
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          EnterRepeatGuard(h, {
+            view: (guard) =>
+              view({
+                ...dialog,
+                portal: excluded ? excludedPortal : dialog.portal,
+                trigger: (element) =>
+                  dialog.trigger(
+                    styled(element.attrs({ "data-slot": "alert-dialog-trigger" }), selfFocusRingClass)
+                  ),
+                content: (contentOptions, ...body) => {
+                  if (excluded) return undefined;
+                  const variant = contentOptions.variant ?? "destructive";
+                  const isActionDisabled = contentOptions.isActionDisabled ?? false;
+                  const alert = alertDialogVariants({ variant });
+                  const focusesCancel = variant === "destructive" || isActionDisabled;
+                  const cancel = localizedLabel(
+                    h,
+                    {
+                      key: "alert-dialog-cancel-label",
+                      explicit: contentOptions.cancelLabel,
+                      locale,
+                      strings: alertDialogStrings,
+                      name: "cancel",
+                    },
+                    (label) => {
+                      const close = dialog.close(h.button.attr("data-dialog-action-type", "secondary"));
+                      return Button(h, {
+                        element: focusesCancel ? dialog.initialFocus(close) : close,
+                        variant: "ghost",
+                        size: "sm",
+                        props: { disabled: performing, focusableWhenDisabled: performing },
+                      }).children(label);
+                    }
+                  );
+                  const actionElement = h.button.attr("data-dialog-action-type", "primary");
+                  const action = Button(h, {
+                    element: focusesCancel ? actionElement : dialog.initialFocus(actionElement),
+                    variant: variant === "destructive" ? "destructive" : "default",
                     size: "sm",
-                    props: { disabled: performing, focusableWhenDisabled: performing },
-                  }).children(label);
-                }
-              );
-              const actionElement = h.button.attr("data-dialog-action-type", "primary");
-              const action = Button(h, {
-                element: focusesCancel ? actionElement : dialog.initialFocus(actionElement),
-                variant: variant === "destructive" ? "destructive" : "default",
-                size: "sm",
-                pending: performing,
-                props: { disabled: isActionDisabled },
-                onPress: contentOptions.onAction,
-              }).children(contentOptions.actionLabel);
-              const icon =
-                contentOptions.icon ??
-                (variant === "destructive" ? warningIcon : infoIcon)(h, {
-                  element: h.svg.class(alert.icon()),
-                });
-              return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
-                dialog.backdrop(
-                  styled(
-                    h.div.attrs({ "data-slot": "dialog-overlay" }),
-                    dialogVariants({ backdropBlur: contentOptions.backdropBlur ?? true }).overlay()
-                  )
-                ),
-                guard
-                  .root(
-                    dialog.popup(
+                    pending: performing,
+                    props: { disabled: isActionDisabled },
+                    onPress: contentOptions.onAction,
+                  }).children(contentOptions.actionLabel);
+                  const icon =
+                    contentOptions.icon ??
+                    (variant === "destructive" ? warningIcon : infoIcon)(h, {
+                      element: h.svg.class(alert.icon()),
+                    });
+                  return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
+                    dialog.backdrop(
                       styled(
-                        h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                        dialogContentVariants({ size: contentOptions.size ?? "md" })
+                        h.div.attrs({ "data-slot": "dialog-overlay" }),
+                        dialogVariants({ backdropBlur: contentOptions.backdropBlur ?? true }).overlay()
                       )
-                    )
-                  )
-                  .children(
-                    h.div
-                      .attrs({ "data-slot": "dialog-header" })
-                      .class(cn(slots.header(), alert.header()))
+                    ),
+                    guard
+                      .root(
+                        dialog.popup(
+                          styled(
+                            h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
+                            dialogContentVariants({ size: contentOptions.size ?? "md" })
+                          )
+                        )
+                      )
                       .children(
+                        h.div
+                          .attrs({ "data-slot": "dialog-header" })
+                          .class(cn(slots.header(), alert.header()))
+                          .children(
+                            dialog
+                              .title(styled(h.h2.attrs({ "data-slot": "dialog-title" }), slots.title()))
+                              .class(alert.title())
+                              .children(contentOptions.title),
+                            h.div.class(alert.titleLine()).children(icon)
+                          ),
                         dialog
-                          .title(styled(h.h2.attrs({ "data-slot": "dialog-title" }), slots.title()))
-                          .class(alert.title())
-                          .children(contentOptions.title),
-                        h.div.class(alert.titleLine()).children(icon)
-                      ),
-                    dialog
-                      .description(
-                        styled(h.p.attrs({ "data-slot": "dialog-description" }), slots.description())
+                          .description(
+                            styled(h.p.attrs({ "data-slot": "dialog-description" }), slots.description())
+                          )
+                          .children(...body),
+                        h.div
+                          .attrs({ "data-slot": "dialog-footer" })
+                          .class(slots.footer())
+                          .children(cancel, action)
                       )
-                      .children(...body),
-                    h.div
-                      .attrs({ "data-slot": "dialog-footer" })
-                      .class(slots.footer())
-                      .children(cancel, action)
-                  )
-              );
-            },
+                  );
+                },
+              }),
           }),
       }),
   });

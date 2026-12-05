@@ -3,6 +3,7 @@ import { page, userEvent, utils } from "vitest/browser";
 
 import { mountDropdownMenu } from "../../fixtures/effect/menus";
 import { renderDropdownMenuOracle } from "../../fixtures/react/menus";
+import { animationsSettled } from "../../settled-animations";
 import { checkCase, differenceCase, forCases, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_FOCUSABLE, BASE_UI_MODAL, KIT_TRIGGER } from "../shared-causes";
@@ -50,7 +51,7 @@ async function settledMenu(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
 
 const openTrigger = () => expect.element(page.getByRole("button", { name: "Open" })).toBeInTheDocument();

@@ -6,6 +6,8 @@ export const density: DensityRoleModule = {
   parts: {
     // The bar is Toolbar's bar, with its fixed 4px padding and gap; Clear and the buttons render
     // Button and read its control metrics. The count is `text-xs`; the live region is visually hidden.
+    // fuse-effect draws the live region and the positioner in one `display: contents` region.
+    "action-bar-region": "layout",
     "action-bar-positioner": "layout",
     "action-bar": "layout",
     "action-bar-status": "fixed",
