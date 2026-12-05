@@ -11,21 +11,21 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkMeter(page: Page, { label }: CheckContext): Promise<void> {
-  const meter = page.getByRole("meter", { name: "Lagring", exact: true });
+async function checkMeter(page: Page, { label, root }: CheckContext): Promise<void> {
+  const meter = root.getByRole("meter", { name: "Lagring", exact: true });
   assert.equal(await meter.getAttribute("aria-valuetext"), "85 %", `${label}: nb-NO value text`);
   assert.equal(
-    await page.getByRole("img", { name: "Advarsel", exact: true }).count(),
+    await root.getByRole("img", { name: "Advarsel", exact: true }).count(),
     1,
     `${label}: warning glyph`
   );
-  const fill = await meter.evaluate((root) => {
-    const bar = root.querySelector<HTMLElement>('[data-slot="meter-bar"]');
-    const indicator = root.querySelector<HTMLElement>('[data-slot="meter-bar-fill"]');
+  const fill = await meter.evaluate((element) => {
+    const bar = element.querySelector<HTMLElement>('[data-slot="meter-bar"]');
+    const indicator = element.querySelector<HTMLElement>('[data-slot="meter-bar-fill"]');
     if (bar === null || indicator === null) throw new Error("expected the bar and its fill");
     const swatch = document.createElement("div");
     swatch.style.backgroundColor = "var(--warning)";
-    root.append(swatch);
+    element.append(swatch);
     const warning = getComputedStyle(swatch).backgroundColor;
     swatch.remove();
     return {

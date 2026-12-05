@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkItem(page: Page, { label }: CheckContext): Promise<void> {
-  const list = page.getByRole("list", { name: "Packed items" });
+async function checkItem(page: Page, { label, root }: CheckContext): Promise<void> {
+  const list = root.getByRole("list", { name: "Packed items" });
   assert.equal(await list.getByRole("listitem").count(), 2, `${label}: item listitems`);
   assert.equal(
     await list.getByRole("listitem").getByRole("link", { name: "Packed link row" }).count(),

@@ -10,12 +10,12 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkCollapsible(page: Page, { label }: CheckContext): Promise<void> {
-  const trigger = page.getByRole("button", { name: "Delivery window", exact: true });
+async function checkCollapsible(page: Page, { label, root }: CheckContext): Promise<void> {
+  const trigger = root.getByRole("button", { name: "Delivery window", exact: true });
   assert.equal(await trigger.getAttribute("aria-expanded"), "false", `${label}: collapsible closed`);
   await trigger.click();
-  await page.getByRole("button", { name: "Delivery window", expanded: true }).waitFor();
-  const panel = page.locator('[data-slot="collapsible-content"]');
+  await root.getByRole("button", { name: "Delivery window", expanded: true }).waitFor();
+  const panel = root.locator('[data-slot="collapsible-content"]');
   await panel.waitFor();
   // The shared height transition clips the panel; a sheet without it leaves `visible`.
   const overflow = await panel.evaluate((element) => getComputedStyle(element).overflow);

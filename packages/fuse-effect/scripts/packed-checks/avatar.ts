@@ -10,17 +10,17 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkAvatar(page: Page, { label }: CheckContext): Promise<void> {
-  const initials = page.getByText("AL", { exact: true });
+async function checkAvatar(page: Page, { label, root }: CheckContext): Promise<void> {
+  const initials = root.getByText("AL", { exact: true });
   await initials.waitFor();
   assert.equal(await initials.getAttribute("data-slot"), "avatar-fallback", `${label}: fallback part`);
-  assert.equal(await page.getByRole("img", { name: "Ada Lovelace" }).count(), 0, `${label}: no image`);
+  assert.equal(await root.getByRole("img", { name: "Ada Lovelace" }).count(), 0, `${label}: no image`);
   // The root's `size-8` circle; a sheet without it leaves an inline span the width of the initials.
   const box = await initials.evaluate((fallback) => {
-    const root = fallback.closest('[data-slot="avatar"]');
-    if (root === null) throw new Error("expected the avatar root");
-    const { width, height } = root.getBoundingClientRect();
-    return { width, height, radius: getComputedStyle(root).borderTopLeftRadius };
+    const avatar = fallback.closest('[data-slot="avatar"]');
+    if (avatar === null) throw new Error("expected the avatar root");
+    const { width, height } = avatar.getBoundingClientRect();
+    return { width, height, radius: getComputedStyle(avatar).borderTopLeftRadius };
   });
   assert.deepEqual([box.width, box.height], [32, 32], `${label}: 32px avatar`);
   assert.notEqual(box.radius, "0px", `${label}: round avatar`);

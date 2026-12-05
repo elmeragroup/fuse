@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkLink(page: Page, { label }: CheckContext): Promise<void> {
-  const link = page.getByRole("link", { name: "Pakket lenke", exact: true });
+async function checkLink(page: Page, { label, root }: CheckContext): Promise<void> {
+  const link = root.getByRole("link", { name: "Pakket lenke", exact: true });
   assert.equal(await link.getAttribute("data-slot"), "link", `${label}: link slot`);
   assert.equal(
     await link.evaluate((element) => getComputedStyle(element).textDecorationLine),

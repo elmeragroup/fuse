@@ -11,10 +11,10 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSearchField(page: Page, { label }: CheckContext): Promise<void> {
-  const search = page.getByRole("searchbox", { name: "Søk måler", exact: true });
-  const submitted = page.getByRole("status", { name: "Submitted query" });
-  const clear = page.getByRole("button", { name: "Tøm søket", exact: true });
+async function checkSearchField(page: Page, { label, root }: CheckContext): Promise<void> {
+  const search = root.getByRole("searchbox", { name: "Søk måler", exact: true });
+  const submitted = root.getByRole("status", { name: "Submitted query" });
+  const clear = root.getByRole("button", { name: "Tøm søket", exact: true });
   assert.equal(await search.inputValue(), "735", `${label}: starting value`);
   await search.focus();
   await page.keyboard.press("Enter");
@@ -25,12 +25,16 @@ async function checkSearchField(page: Page, { label }: CheckContext): Promise<vo
     `${label}: clear shown`
   );
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => {
-    const input = document.querySelector('input[type="search"][name="q"]');
-    return input instanceof HTMLInputElement && input.value === "";
-  });
+  await page.waitForFunction(
+    (input) => input instanceof HTMLInputElement && input.value === "",
+    await root.locator('input[type="search"][name="q"]').elementHandle()
+  );
   // A hidden button leaves the accessibility tree, so the empty field's is found by its markup.
-  const hiddenClear = page.locator('[data-slot="input-group"]', { has: search }).locator("button");
+  const hiddenClear = root
+    .locator('[data-slot="input-group"]', {
+      has: page.getByRole("searchbox", { name: "Søk måler", exact: true }),
+    })
+    .locator("button");
   assert.equal(
     await hiddenClear.evaluate((button) => getComputedStyle(button).visibility),
     "hidden",

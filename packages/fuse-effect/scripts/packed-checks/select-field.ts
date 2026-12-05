@@ -11,21 +11,23 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSelectField(page: Page, { label }: CheckContext): Promise<void> {
-  const trigger = page.getByRole("combobox", { name: "Shipping", exact: true });
-  const field = page.locator('[data-slot="field"]', { has: trigger });
+async function checkSelectField(page: Page, { label, root }: CheckContext): Promise<void> {
+  const trigger = root.getByRole("combobox", { name: "Shipping", exact: true });
+  const field = root.locator('[data-slot="field"]', {
+    has: page.getByRole("combobox", { name: "Shipping", exact: true }),
+  });
   const alert = field.getByRole("alert");
   assert.equal(await alert.textContent(), "Velg et alternativ.", `${label}: the missing choice's message`);
   assert.equal(await trigger.getAttribute("aria-invalid"), "true", `${label}: the invalid trigger`);
-  const widths = await field.evaluate((root) => {
-    const button = root.querySelector('[data-slot="select-trigger"]');
-    return { field: root.getBoundingClientRect().width, trigger: button?.getBoundingClientRect().width };
+  const widths = await field.evaluate((element) => {
+    const button = element.querySelector('[data-slot="select-trigger"]');
+    return { field: element.getBoundingClientRect().width, trigger: button?.getBoundingClientRect().width };
   });
   assert.equal(widths.trigger, widths.field, `${label}: the trigger fills the field`);
 
   await trigger.click();
-  await page.getByRole("option", { name: "Express", exact: true }).click();
-  await page.getByRole("listbox").waitFor({ state: "detached" });
+  await root.getByRole("option", { name: "Express", exact: true }).click();
+  await root.getByRole("listbox").waitFor({ state: "detached" });
   assert.match((await trigger.textContent()) ?? "", /^Express/u, `${label}: the picked option`);
   await alert.waitFor({ state: "detached" });
   assert.equal(

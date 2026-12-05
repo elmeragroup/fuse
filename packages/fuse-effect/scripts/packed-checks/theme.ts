@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
+import { familyRoot } from "../packed-check.ts";
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /** The computed value of a theme variable on `<html>`, as a color the browser resolved. */
@@ -23,7 +24,9 @@ async function themeColor(page: Page, variable: string): Promise<string> {
  * @param context - The engine and sheet the page runs.
  */
 async function checkTheme(page: Page, { label, sheet }: CheckContext): Promise<void> {
-  const alerts = page.getByRole("switch", { name: "Email me updates" });
+  // The page has no family of its own: it reads the forms family's switch and submit button.
+  const forms = familyRoot(page, "forms");
+  const alerts = forms.getByRole("switch", { name: "Email me updates" });
   await alerts.waitFor();
 
   // Each page runs its own sheet: the marker its consumer file sets, and whether Tailwind's
@@ -72,7 +75,7 @@ async function checkTheme(page: Page, { label, sheet }: CheckContext): Promise<v
   // Layout rounds the 18.4px to the engine's subpixel grid, such as 18.3906px in Chromium.
   const height = Number.parseFloat(await alerts.evaluate((track) => getComputedStyle(track).height));
   assert.ok(Math.abs(height - 18.4) < 0.05, `${label}: track height ${String(height)}px`);
-  const save = page.getByRole("button", { name: "Save" });
+  const save = forms.getByRole("button", { name: "Save" });
   const primary = await themeColor(page, "--primary");
   // A missing token resolves to transparent on both sides, which would compare equal.
   assert.notEqual(primary, "rgba(0, 0, 0, 0)", `${label}: the theme sets --primary`);

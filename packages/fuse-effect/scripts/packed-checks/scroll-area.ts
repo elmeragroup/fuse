@@ -10,13 +10,13 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkScrollArea(page: Page, { label }: CheckContext): Promise<void> {
-  const viewport = page.locator('[data-slot="scroll-area-viewport"]', { hasText: "Packed row 1" });
-  const root = page.locator('[data-slot="scroll-area"]', { hasText: "Packed row 1" });
-  await page.locator('[data-slot="scroll-area"][data-has-overflow-y]', { hasText: "Packed row 1" }).waitFor();
+async function checkScrollArea(page: Page, { label, root }: CheckContext): Promise<void> {
+  const viewport = root.locator('[data-slot="scroll-area-viewport"]', { hasText: "Packed row 1" });
+  const scrollArea = root.locator('[data-slot="scroll-area"]', { hasText: "Packed row 1" });
+  await root.locator('[data-slot="scroll-area"][data-has-overflow-y]', { hasText: "Packed row 1" }).waitFor();
   assert.equal(await viewport.getAttribute("tabindex"), "0", `${label}: focusable viewport`);
   // The recipe's 10px track; a sheet without it leaves the scrollbar 0px wide.
-  const bar = await root.evaluate((area) => {
+  const bar = await scrollArea.evaluate((area) => {
     const scrollbar = area.querySelector('[data-slot="scroll-area-scrollbar"]');
     if (scrollbar === null) throw new Error("expected the scrollbar");
     return { width: scrollbar.getBoundingClientRect().width, opacity: getComputedStyle(scrollbar).opacity };

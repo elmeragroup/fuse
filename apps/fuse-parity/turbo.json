@@ -1,7 +1,7 @@
 {
   "extends": ["//"],
   "tasks": {
-    // The suites render both renderers from source and React Fuse's standalone sheet from its dist,
+    // The suites render both renderers from source and each renderer's standalone sheet from its dist,
     // so they wait for every dependency's build, whose hash covers each renderer and core. They
     // also read Fuse's own test helpers and the Tailwind sheet that sources core, outside this
     // package, so an edit to those must miss this package's cache too.

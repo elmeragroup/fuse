@@ -37,6 +37,14 @@
       "types": "./src/attachment.ts",
       "import": "./src/attachment.ts"
     },
+    "./autocomplete": {
+      "types": "./src/autocomplete.ts",
+      "import": "./src/autocomplete.ts"
+    },
+    "./autocomplete-field": {
+      "types": "./src/autocomplete-field.ts",
+      "import": "./src/autocomplete-field.ts"
+    },
     "./avatar": {
       "types": "./src/avatar.ts",
       "import": "./src/avatar.ts"
@@ -76,6 +84,22 @@
     "./collapsible": {
       "types": "./src/collapsible.ts",
       "import": "./src/collapsible.ts"
+    },
+    "./combobox": {
+      "types": "./src/combobox.ts",
+      "import": "./src/combobox.ts"
+    },
+    "./combobox-field": {
+      "types": "./src/combobox-field.ts",
+      "import": "./src/combobox-field.ts"
+    },
+    "./command": {
+      "types": "./src/command.ts",
+      "import": "./src/command.ts"
+    },
+    "./command-virtual": {
+      "types": "./src/command-virtual.ts",
+      "import": "./src/command-virtual.ts"
     },
     "./confirm-button": {
       "types": "./src/confirm-button.ts",

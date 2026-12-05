@@ -10,11 +10,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkDialogs(page: Page, { label }: CheckContext): Promise<void> {
+async function checkDialogs(page: Page, { label, root }: CheckContext): Promise<void> {
   // The dialog under a transformed, clipping ancestor shows in the top layer, whole, and its close
   // button takes the provider's nb-NO name.
-  await page.getByRole("button", { name: "Open terms" }).click();
-  const terms = page.getByRole("dialog", { name: "Contract terms" });
+  await root.getByRole("button", { name: "Open terms" }).click();
+  const terms = root.getByRole("dialog", { name: "Contract terms" });
   await terms.waitFor();
   assert.equal(
     await terms.evaluate(
@@ -50,8 +50,8 @@ async function checkDialogs(page: Page, { label }: CheckContext): Promise<void> 
   await terms.waitFor({ state: "detached" });
 
   // The override wins over the inherited locale.
-  await page.getByRole("button", { name: "Open notice" }).click();
-  const notice = page.getByRole("dialog", { name: "Notice" });
+  await root.getByRole("button", { name: "Open notice" }).click();
+  const notice = root.getByRole("dialog", { name: "Notice" });
   await notice.waitFor();
   assert.equal(
     await notice.getByRole("button", { name: "Lukk", exact: true }).count(),
@@ -64,9 +64,9 @@ async function checkDialogs(page: Page, { label }: CheckContext): Promise<void> 
   // The AlertDialog entry: an alertdialog in the top layer that opens on Cancel, named in the
   // provider's nb-NO, ignores a press outside, sends the action's message and stays open, and
   // closes on Escape with focus back on its trigger.
-  const discard = page.getByRole("button", { name: "Discard draft" });
+  const discard = root.getByRole("button", { name: "Discard draft" });
   await discard.click();
-  const confirm = page.getByRole("alertdialog", { name: "Discard draft?" });
+  const confirm = root.getByRole("alertdialog", { name: "Discard draft?" });
   await confirm.waitFor();
   assert.equal(
     await confirm.evaluate(
@@ -83,7 +83,7 @@ async function checkDialogs(page: Page, { label }: CheckContext): Promise<void> 
   );
   await page.mouse.click(2, 2);
   await confirm.getByRole("button", { name: "Discard", exact: true }).click();
-  await page.locator('output[aria-label="Discards"]').filter({ hasText: /^1$/u }).waitFor();
+  await root.locator('output[aria-label="Discards"]').filter({ hasText: /^1$/u }).waitFor();
   assert.equal(await confirm.isVisible(), true, `${label}: open after a press outside and the action`);
   await page.keyboard.press("Escape");
   await confirm.waitFor({ state: "detached" });

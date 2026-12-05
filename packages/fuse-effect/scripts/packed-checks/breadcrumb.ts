@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkBreadcrumb(page: Page, { label }: CheckContext): Promise<void> {
-  const nav = page.getByRole("navigation", { name: "Brødsmuler", exact: true });
+async function checkBreadcrumb(page: Page, { label, root }: CheckContext): Promise<void> {
+  const nav = root.getByRole("navigation", { name: "Brødsmuler", exact: true });
   assert.equal(await nav.getAttribute("data-slot"), "breadcrumb", `${label}: breadcrumb landmark`);
   assert.equal(await nav.getByText("Mer", { exact: true }).count(), 1, `${label}: breadcrumb ellipsis`);
   const current = nav.getByRole("link", { name: "Faktura 1042", exact: true });

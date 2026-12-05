@@ -11,13 +11,13 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkNumberField(page: Page, { label }: CheckContext): Promise<void> {
-  const input = page.getByRole("textbox", { name: "Packs", exact: true });
-  const increase = page.getByRole("button", { name: "Øk Packs", exact: true });
-  const committed = page.getByRole("status", { name: "Committed packs" });
+async function checkNumberField(page: Page, { label, root }: CheckContext): Promise<void> {
+  const input = root.getByRole("textbox", { name: "Packs", exact: true });
+  const increase = root.getByRole("button", { name: "Øk Packs", exact: true });
+  const committed = root.getByRole("status", { name: "Committed packs" });
   assert.equal(await input.inputValue(), "2", `${label}: starting value`);
   assert.equal(
-    await page.getByRole("button", { name: "Reduser Packs", exact: true }).count(),
+    await root.getByRole("button", { name: "Reduser Packs", exact: true }).count(),
     1,
     `${label}: decrease stepper`
   );
@@ -33,7 +33,9 @@ async function checkNumberField(page: Page, { label }: CheckContext): Promise<vo
   assert.equal(await input.inputValue(), "3", `${label}: stepped to the bound`);
   assert.equal(await increase.getAttribute("aria-disabled"), "true", `${label}: stepper at the bound`);
   // The frame's crossfade shows the check, the row's second mark, at full opacity once it commits.
-  const marks = page.locator('[data-slot="field"]', { has: input }).locator("svg.absolute");
+  const marks = root
+    .locator('[data-slot="field"]', { has: page.getByRole("textbox", { name: "Packs", exact: true }) })
+    .locator("svg.absolute");
   await marks.nth(1).evaluate(async (mark) => {
     await Promise.allSettled(mark.getAnimations().map((animation) => animation.finished));
   });

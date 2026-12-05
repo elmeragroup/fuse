@@ -10,11 +10,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkCheckboxCard(page: Page, { label }: CheckContext): Promise<void> {
-  const box = page.getByRole("checkbox", { name: /Packed insurance/ });
+async function checkCheckboxCard(page: Page, { label, root }: CheckContext): Promise<void> {
+  const box = root.getByRole("checkbox", { name: /Packed insurance/ });
   assert.equal(await box.getAttribute("aria-checked"), "false", `${label}: card unchecked`);
-  await page.getByText("Packed insurance", { exact: true }).click();
-  await page.getByRole("checkbox", { name: /Packed insurance/, checked: true }).waitFor();
+  await root.getByText("Packed insurance", { exact: true }).click();
+  await root.getByRole("checkbox", { name: /Packed insurance/, checked: true }).waitFor();
   const size = await box.evaluate((element) => element.getBoundingClientRect().width);
   assert.equal(size, 24, `${label}: the card checkbox's 24px box`);
 }
