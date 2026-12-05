@@ -133,12 +133,12 @@ export const Dialog = <Msg, RV = never, RF = never>(
     view: (dialog) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
-          // A dialog open where its content moves asks to close and keeps its portal until the
-          // departing content leaves, so a dialog nested in it is still mounted to ask too.
+          // A dialog open where its content moves asks to close through `OverlayDismissal`, in the
+          // same loop as every other overlay in that content, a dialog nested in it included.
           const excluded = scope.excluded;
           return OverlayDismissal(h, {
             key: "dialog-dismissal",
-            props: { open: kit.props.open, dismissing: scope.dismissing },
+            props: { open: kit.props.open },
             onEmit: {
               Dismissed: () =>
                 dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),

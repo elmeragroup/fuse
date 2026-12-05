@@ -211,12 +211,12 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
       OverlayExclusionReader(h, {
         view: (scope) => {
           // An alert open where its content moves asks to close, even while its action runs, as a
-          // React alert that unmounts with its old place closes. It keeps its portal until the
-          // departing content leaves, so a dialog nested in it is still mounted to ask too.
+          // React alert that unmounts with its old place closes. It asks through `OverlayDismissal`,
+          // in the same loop as every other overlay in that content.
           const excluded = scope.excluded;
           return OverlayDismissal(h, {
             key: "alert-dialog-dismissal",
-            props: { open: kit.props.open, dismissing: scope.dismissing },
+            props: { open: kit.props.open },
             onEmit: {
               Dismissed: () =>
                 dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
