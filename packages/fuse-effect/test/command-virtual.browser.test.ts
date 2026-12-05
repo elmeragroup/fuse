@@ -135,6 +135,32 @@ const highlightThirdRowAndWheelAway = async (): Promise<void> => {
 };
 
 describe("CommandVirtualList", () => {
+  it("mounted inside a frame, starts observing its viewport and rows with no ResizeObserver loop", async () => {
+    // The browser reports a loop as a window error event, which fails no test by itself.
+    const loops: string[] = [];
+    const listen = (event: ErrorEvent): void => {
+      if (event.message.includes("ResizeObserver loop")) loops.push(event.message);
+    };
+    window.addEventListener("error", listen);
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    try {
+      // Mounted in a frame's callbacks, the list gets its first resize notification in that frame,
+      // before the kit's forked first sync runs.
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => {
+          mount();
+          resolve();
+        })
+      );
+      await focusInput();
+      await frame();
+      await frame();
+    } finally {
+      window.removeEventListener("error", listen);
+    }
+    expect(loops).toEqual([]);
+  });
+
   it("renders a window of rows in the search's listbox, each placed in the full list", async () => {
     mount();
     await focusInput();
