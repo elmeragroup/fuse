@@ -77,7 +77,7 @@ function actionContrast(action: HTMLElement, root: HTMLElement): number {
 
 /** Lets the action's color transition settle, so computed colors are the hover end state. */
 async function settled(element: HTMLElement): Promise<void> {
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
 }
 
 describe("Alert", () => {

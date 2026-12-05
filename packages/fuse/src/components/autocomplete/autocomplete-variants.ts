@@ -1,9 +1,9 @@
+import { menuItemClass } from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
 import { overlayTimedPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 import { listboxPopupShellClass } from "../../styles/inner-corner/listbox";
 import { comboboxVariants } from "../combobox/combobox-variants";
-import { menuItemClass } from "../overlay/menu-row-classes";
 
 const comboboxSlots = comboboxVariants();
 

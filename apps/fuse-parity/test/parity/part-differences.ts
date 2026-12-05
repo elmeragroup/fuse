@@ -25,12 +25,35 @@ const ID_REFERENCES = new Set([
   "data-dialog-trigger",
   "data-dialog-portal",
   "data-dialog-backdrop",
+  // The kit's marker that pairs a tooltip's trigger with its tooltip: a generated key that no element
+  // carries as its id, which would otherwise print the mount's key.
+  "data-tooltip-trigger",
+  // Base UI's marker on a menu popup that names its root menu's generated id, which would otherwise
+  // print a different id each run.
+  "data-rootownerid",
+  // The kit's marker that pairs a menu trigger with its popup.
+  "data-menu-trigger",
+  // The kit's markers that pair a drawer's popup and backdrop: a generated key that no element
+  // carries as its id, which would otherwise print the mount's key.
+  "data-drawer-popup",
+  "data-drawer-backdrop",
+  // The kit's markers that scope a navigation menu's root and the triggers and links of its list: a
+  // generated key that no element carries as its id, which would otherwise print the mount's key.
+  "data-navigation-menu",
+  "data-navigation-item",
+  // Fuse's inline navigation menu's markers that scope its list's triggers and links and its
+  // viewport to one menu, the same kind of generated key.
+  "data-navigation-inline-item",
+  "data-navigation-inline-viewport",
+  // The kit's marker that ties a toast to its provider's viewport: a generated key that no element
+  // carries as its id, which would otherwise print the mount's key.
+  "data-toast-root",
 ]);
 
 /**
  * The `data-*` attributes Fuse writes on its parts, and the state attributes that the classes on
- * the switch, accordion, dialog and field parts select, `group-data-[panel-open]` on the trigger's
- * caret included.
+ * the switch, accordion, dialog, menu, navigation menu, toast and field parts select, `group-data-[panel-open]` on the
+ * trigger's caret included.
  */
 const GATED_DATA = new Set([
   "data-slot",
@@ -38,6 +61,8 @@ const GATED_DATA = new Set([
   "data-skeleton-part",
   "data-orientation",
   "data-field-heading",
+  "data-dialog-action-type",
+  "data-side",
   "data-checked",
   "data-unchecked",
   "data-disabled",
@@ -45,6 +70,19 @@ const GATED_DATA = new Set([
   "data-panel-open",
   "data-starting-style",
   "data-ending-style",
+  "data-variant",
+  "data-inset",
+  "data-highlighted",
+  "data-popup-open",
+  "data-active",
+  // Toast's: the status and placement Fuse writes, and the stack's state the root and content
+  // recipes select.
+  "data-status",
+  "data-placement",
+  "data-expanded",
+  "data-behind",
+  "data-limited",
+  "data-swipe-direction",
 ]);
 
 const gatedAttribute = (name: string): boolean =>
@@ -126,7 +164,9 @@ function group(parts: ReadonlyArray<PartDescription>): Map<string, Array<PartDes
 
 /**
  * The differences between React Fuse's parts and Fuse's for Effect UI, one line each, such as
- * `switch: tag span (React) / button (Effect)` or `switch: data-unchecked only in React`.
+ * `switch: tag span (React) / button (Effect)` or `switch: data-unchecked only in React`. A part that
+ * shares its key with others is numbered by its place among them in document order, such as
+ * `dropdown-menu-item #2`.
  *
  * @param react - React Fuse's parts.
  * @param effect - Fuse's parts for Effect UI.
@@ -149,19 +189,23 @@ export function partDifferences(
     const theirs = right.get(key) ?? [];
     if (ours.length !== theirs.length)
       add(`${key}: ${ours.length} in React, ${theirs.length} in Effect`, slotted);
+    // Two parts under one key, such as two triggers, are told apart by their place among them, so
+    // a difference on one cannot fold into the same line from the other.
+    const repeated = Math.max(ours.length, theirs.length) > 1;
     for (let index = 0; index < Math.min(ours.length, theirs.length); index += 1) {
       const a = ours[index];
       const b = theirs[index];
       if (a === undefined || b === undefined) continue;
-      if (a.tag !== b.tag) add(`${key}: tag ${a.tag} (React) / ${b.tag} (Effect)`, slotted);
+      const part = repeated ? `${key} #${String(index + 1)}` : key;
+      if (a.tag !== b.tag) add(`${part}: tag ${a.tag} (React) / ${b.tag} (Effect)`, slotted);
       for (const name of new Set([...a.attributes.keys(), ...b.attributes.keys()])) {
         const x = a.attributes.get(name);
         const y = b.attributes.get(name);
         if (x === y) continue;
         const gated = slotted && gatedAttribute(name);
-        if (y === undefined) add(`${key}: ${name}="${x}" only in React`, gated);
-        else if (x === undefined) add(`${key}: ${name}="${y}" only in Effect`, gated);
-        else add(`${key}: ${name}="${x}" (React) / "${y}" (Effect)`, gated);
+        if (y === undefined) add(`${part}: ${name}="${x}" only in React`, gated);
+        else if (x === undefined) add(`${part}: ${name}="${y}" only in Effect`, gated);
+        else add(`${part}: ${name}="${x}" (React) / "${y}" (Effect)`, gated);
       }
     }
   }

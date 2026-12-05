@@ -17,6 +17,10 @@
       "types": "./src/accordion.ts",
       "import": "./src/accordion.ts"
     },
+    "./alert-dialog": {
+      "types": "./src/alert-dialog.ts",
+      "import": "./src/alert-dialog.ts"
+    },
     "./button": {
       "types": "./src/button.ts",
       "import": "./src/button.ts"
@@ -24,6 +28,10 @@
     "./dialog": {
       "types": "./src/dialog.ts",
       "import": "./src/dialog.ts"
+    },
+    "./dropdown-menu": {
+      "types": "./src/dropdown-menu.ts",
+      "import": "./src/dropdown-menu.ts"
     },
     "./emoji": {
       "types": "./src/emoji.ts",
@@ -57,6 +65,26 @@
       "types": "./src/locale-provider.ts",
       "import": "./src/locale-provider.ts"
     },
+    "./navigation-menu": {
+      "types": "./src/navigation-menu.ts",
+      "import": "./src/navigation-menu.ts"
+    },
+    "./popover": {
+      "types": "./src/popover.ts",
+      "import": "./src/popover.ts"
+    },
+    "./popover-info-button": {
+      "types": "./src/popover-info-button.ts",
+      "import": "./src/popover-info-button.ts"
+    },
+    "./select": {
+      "types": "./src/select.ts",
+      "import": "./src/select.ts"
+    },
+    "./sheet": {
+      "types": "./src/sheet.ts",
+      "import": "./src/sheet.ts"
+    },
     "./switch": {
       "types": "./src/switch.ts",
       "import": "./src/switch.ts"
@@ -64,6 +92,14 @@
     "./theme": {
       "types": "./src/theme.ts",
       "import": "./src/theme.ts"
+    },
+    "./toast": {
+      "types": "./src/toast.ts",
+      "import": "./src/toast.ts"
+    },
+    "./tooltip": {
+      "types": "./src/tooltip.ts",
+      "import": "./src/tooltip.ts"
     },
     "./css": "./src/styles/fuse.css",
     "./styles.css": "./dist/styles.css",

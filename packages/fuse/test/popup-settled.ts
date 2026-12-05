@@ -32,7 +32,7 @@ export async function waitForPopupSettled(
       !element.hasAttribute("data-starting-style")
     ) {
       // An animation canceled by a close rejects `finished`; the popup is then no longer opening.
-      await Promise.all(
+      await Promise.allSettled(
         element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))
       );
       return element;

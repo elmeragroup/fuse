@@ -15,11 +15,19 @@ import type { ComponentProps, ReactElement, ReactNode, TransitionEvent } from "r
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
 import {
+  menuGroupLabelClass,
+  menuItemClass,
+  menuItemIndicatorClass,
+  menuItemIndicatorRoomClass,
+  menuSeparatorClass,
+} from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
+import {
   overlayPositionerClass,
   overlayResizingPopupClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { menuPopupShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/menu";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
@@ -29,15 +37,7 @@ import { Check } from "../../icons/generated/check";
 import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { definedProps } from "../../internal/defined-props";
 import { finalFocusUnlessMoved } from "../../internal/final-focus";
-import { menuPopupShellClass } from "../../styles/inner-corner/menu";
 import { InputGroupAddon, InputGroupPlainInput, InputGroupRoot } from "../input-group/input-group";
-import {
-  menuGroupLabelClass,
-  menuItemClass,
-  menuItemIndicatorClass,
-  menuItemIndicatorRoomClass,
-  menuSeparatorClass,
-} from "../overlay/menu-row-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import {
   EditorTargetContext,

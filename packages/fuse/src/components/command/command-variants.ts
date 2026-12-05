@@ -1,7 +1,6 @@
+import { menuItemClass } from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
-
-import { menuItemClass } from "../overlay/menu-row-classes";
 
 /**
  * The module-private recipe for the palette's parts. The palette box pads nothing. The input sits
