@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 
+import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
+import { datePickerStrings } from "@elmeragroup/fuse-core/components/date-picker/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -19,8 +21,6 @@ import { DateInputResetContext } from "../date-field/date-input-reset";
 import { DateInputScopeContext } from "../date-field/date-input-scope";
 import type { DateInputScope } from "../date-field/date-input-scope";
 import type { KindFromValue } from "../date-field/date-kind-props";
-import { datePickerVariants } from "./date-picker-variants";
-import { datePickerStrings } from "./intl";
 import { endDay, endKind, endTime } from "./picker-draft";
 import type { EndpointDraft } from "./picker-draft";
 import type { PickerInputPartProps, PickerTimeSettings } from "./picker-root";

@@ -10,8 +10,9 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import { describe, expect, it } from "vitest";
 
+import { rangeCalendarStrings } from "@elmeragroup/fuse-core/components/range-calendar/intl/index";
+
 import "../../temporal-polyfill";
-import { rangeCalendarStrings } from "./intl";
 import { selectedRangeDescription } from "./range-calendar-format";
 
 const range = (start: string, end: string) => ({

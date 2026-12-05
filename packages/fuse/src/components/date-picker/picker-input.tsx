@@ -3,6 +3,8 @@
 import { useLayoutEffect } from "react";
 import type { ReactElement } from "react";
 
+import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
+
 import { definedProps } from "../../internal/defined-props";
 import { DateInputRoot } from "../date-field/date-input";
 import type { DateInputRootProps, DateInputValue } from "../date-field/date-input";
@@ -10,7 +12,6 @@ import { DateInputBoundaryContext } from "../date-field/date-input-boundary";
 import { DateInputKindContext } from "../date-field/date-input-kind";
 import { DateInputResetContext } from "../date-field/date-input-reset";
 import type { KindFromValue } from "../date-field/date-kind-props";
-import { datePickerVariants } from "./date-picker-variants";
 import { stateClassName } from "./picker-class-name";
 import { endKind, endOfValue } from "./picker-draft";
 import { usePickerShellContext } from "./picker-shell";

@@ -14,6 +14,8 @@ import { useFormContext } from "@base-ui/react/internals/form-context";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
+import { datePickerStrings } from "@elmeragroup/fuse-core/components/date-picker/intl/index";
 import { fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 import { fieldStrings } from "@elmeragroup/fuse-core/components/field/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -22,8 +24,6 @@ import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
 import { isRenderableNode } from "../../internal/is-renderable-node";
 import { CalendarViewFollowContext } from "../calendar/use-view-follows-value";
-import { datePickerVariants } from "../date-picker/date-picker-variants";
-import { datePickerStrings } from "../date-picker/intl";
 import { stateClassName } from "../date-picker/picker-class-name";
 import { PickerDateInput } from "../date-picker/picker-input";
 import type { PickerInputPartProps, PickerOwnedCalendarProp } from "../date-picker/picker-root";

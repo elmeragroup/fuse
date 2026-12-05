@@ -8,5 +8,8 @@ export const density: DensityRoleModule = {
     // control metrics. At both densities a segment keeps one 2px padding, and a focusable segment
     // keeps one 24px target floor.
     "date-input-segment": "fixed",
+    // fuse-effect's one text input in place of the segments: it fills the box's row and keeps the
+    // segments' 2px padding at both densities.
+    "date-field-input": "fixed",
   },
 };
