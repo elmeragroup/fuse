@@ -6,7 +6,8 @@ import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
 import { mountDialog } from "./fixtures/effect/dialogs";
 import { mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect/form-controls";
-import { renderDialogOracle, renderSwitchOracle } from "./fixtures/react-fixtures";
+import { renderDialogOracle } from "./fixtures/react/dialogs";
+import { renderSwitchOracle } from "./fixtures/react/form-controls";
 
 // Row G. Unit under test: the `cn` merge each part registers in `forward`. Oracle: React
 // Fuse given the same class through `className`, whose parts merge it after the recipe.

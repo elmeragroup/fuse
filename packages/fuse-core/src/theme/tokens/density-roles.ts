@@ -1,4 +1,8 @@
 /**
+ * AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. `pnpm --filter @elmeragroup/fuse-core generate:density-roles`
+ * writes it from the modules in `density-roles/`. Declare a component's parts in
+ * `density-roles/<component>.ts`, whose `DensityRoleModule` type says how the modules are ordered.
+ *
  * Every part declares a density role: which density metrics it reads. A part is a `data-slot` the
  * package writes. Where one slot renders with two roles, an override key sets the role for the
  * instances that `[data-slot="slot"]` plus its suffix matches. An override key is the slot followed
@@ -11,12 +15,10 @@
  * as `--surface-pad-sm`. A `layout` or `fixed` part reads none. The `fuse/declared-density-role`
  * lint rule requires every literal `data-slot` a library module writes to be a key here.
  */
+import type { DensityRole } from "./density-role";
 
-/** The density roles, in the order CONTEXT.md defines them. */
-export const DENSITY_ROLES = ["control", "row", "surface", "label", "layout", "fixed"] as const;
-
-/** The metrics a part reads, or `layout` and `fixed` for a part that reads none. */
-export type DensityRole = (typeof DENSITY_ROLES)[number];
+export { DENSITY_ROLES } from "./density-role";
+export type { DensityRole } from "./density-role";
 
 /** Every part's density role, keyed by `data-slot` or by an override key. */
 // oxlint-disable-next-line elmera/no-raw-class-map -- a role table, not classes: `fixed` is a role name
@@ -27,9 +29,6 @@ export const PART_DENSITY = {
   "accordion-trigger": "layout",
   "accordion-indicator": "fixed",
   "accordion-content": "layout",
-
-  // The bar is Toolbar's bar, with its fixed 4px padding and gap; Clear and the buttons render
-  // Button and read its control metrics. The count is `text-xs`; the live region is visually hidden.
   "action-bar-positioner": "layout",
   "action-bar": "layout",
   "action-bar-status": "fixed",
@@ -38,12 +37,9 @@ export const PART_DENSITY = {
   "action-bar-button": "control",
   "action-bar-button-label": "layout",
   "action-bar-separator": "fixed",
-
   "alert-icon": "fixed",
   "alert-dialog-trigger": "control",
-
   "aspect-ratio": "layout",
-
   attachment: "surface",
   "attachment-group": "layout",
   "attachment-group-viewport": "layout",
@@ -57,17 +53,12 @@ export const PART_DENSITY = {
   "attachment-actions": "layout",
   "attachment-action": "control",
   "attachment-trigger": "layout",
-  // `Dialog.Trigger render={<Attachment.Trigger />}` writes the dialog's slot onto the trigger,
-  // which covers the attachment and reads no control metric.
   "dialog-trigger:where([data-slot=attachment] > *)": "layout",
-
   avatar: "fixed",
   "avatar-image": "fixed",
   "avatar-fallback": "fixed",
   "avatar-group": "fixed",
-
   badge: "fixed",
-
   breadcrumb: "fixed",
   "breadcrumb-list": "fixed",
   "breadcrumb-item": "fixed",
@@ -75,17 +66,12 @@ export const PART_DENSITY = {
   "breadcrumb-page": "fixed",
   "breadcrumb-separator": "fixed",
   "breadcrumb-ellipsis": "fixed",
-
   button: "control",
   "button[data-size=icon-inline]": "fixed",
   "button-pending-indicator": "fixed",
-
   "button-group": "layout",
   "button-group-separator": "layout",
   "button-group-text": "layout",
-
-  // The day circles and the weekday labels keep one 36px size at both densities, above the 24px
-  // target floor; the card pads with the small surface tier.
   calendar: "surface",
   "calendar-header": "layout",
   "calendar-decrement-month": "control",
@@ -102,30 +88,17 @@ export const PART_DENSITY = {
   "calendar-day-grid-row": "layout",
   "calendar-day-grid-cell": "layout",
   "calendar-day-button": "fixed",
-  // RangeCalendar's Root, the same card as Calendar's; its parts are Calendar's.
   "range-calendar": "surface",
-
-  // The date pickers. The Roots only stack their parts; the group is the `field-group` box
-  // (Field's row), the input row pads with the md control inset inside it, and the trigger is the
-  // field's inner square. The popup drops Popover's padding, since the calendar and the preset pane
-  // pad themselves; the preset pane pads with the small surface tier and each preset is a ghost sm
-  // button row. The range separator is a glyph.
   "date-picker": "layout",
   "date-range-picker": "layout",
   "date-picker-input": "control",
-  // The popup's time input is a DateInput box of its own: the field height and inset.
   "date-picker-time-input": "control",
   "date-picker-trigger": "control",
   "date-picker-popup": "layout",
   "date-picker-presets": "surface",
   "date-picker-preset-item": "row",
   "date-range-picker-separator": "fixed",
-
-  // DateInput's segments are text runs inside the field box, whose `field-group` slot reads the
-  // control metrics. At both densities a segment keeps one 2px padding, and a focusable segment
-  // keeps one 24px target floor.
   "date-input-segment": "fixed",
-
   card: "layout",
   "card[data-direction=horizontal]": "surface",
   "card-header": "surface",
@@ -142,7 +115,6 @@ export const PART_DENSITY = {
   "card-section": "surface",
   "card-section-button": "surface",
   "card-section-media": "fixed",
-
   carousel: "surface",
   "carousel-viewport": "layout",
   "carousel-slide": "layout",
@@ -150,13 +122,9 @@ export const PART_DENSITY = {
   "carousel-previous": "control",
   "carousel-next": "control",
   "carousel-autoplay": "control",
-  // The dots and their 24px targets keep one size at both densities, as the design draws them.
   "carousel-indicators": "fixed",
   "carousel-indicator": "fixed",
   "carousel-status": "label",
-
-  // Each chart layer declares the slots it writes, in the change that writes them. Chart text
-  // reads 12 px on a 16 px line at both densities, so the text slots are fixed.
   chart: "layout",
   "chart-frame": "layout",
   "chart-panel": "layout",
@@ -344,19 +312,15 @@ export const PART_DENSITY = {
   "sparkline-crosshair": "fixed",
   "sparkline-glide": "fixed",
   "sparkline-hover": "layout",
-
   checkbox: "fixed",
   "checkbox-indicator": "fixed",
   "checkbox-group": "surface",
   "checkbox-group[data-direction=vertical]:has(> [data-selection-item])": "layout",
   "checkbox-item": "surface",
-
   code: "fixed",
-
   collapsible: "fixed",
   "collapsible-trigger": "fixed",
   "collapsible-content": "fixed",
-
   "combobox-value": "layout",
   "combobox-trigger": "fixed",
   "combobox-clear": "control",
@@ -373,7 +337,6 @@ export const PART_DENSITY = {
   "combobox-chip-remove": "fixed",
   "combobox-chip-input": "layout",
   "input-group-button": "control",
-
   "autocomplete-trigger": "fixed",
   "autocomplete-clear": "control",
   "autocomplete-content": "layout",
@@ -385,7 +348,6 @@ export const PART_DENSITY = {
   "autocomplete-label": "row",
   "autocomplete-item": "row",
   "autocomplete-separator": "fixed",
-
   "command-trigger": "control",
   "command-content": "layout",
   "command-input": "control",
@@ -402,7 +364,6 @@ export const PART_DENSITY = {
   "command-shortcut": "fixed",
   "command-footer": "row",
   "command-hint": "fixed",
-
   "data-table-header": "layout",
   "data-table-head-content": "layout",
   "data-table-head-label": "row",
@@ -425,7 +386,6 @@ export const PART_DENSITY = {
   "data-table-pagination": "layout",
   "data-table-page-status": "fixed",
   "data-table-page-controls": "layout",
-
   "description-list": "layout",
   "description-list-heading": "fixed",
   "description-list-content": "layout",
@@ -436,7 +396,6 @@ export const PART_DENSITY = {
   "description-list-term:where([data-layout=inline] > * > *)": "layout",
   "description-list-details": "row",
   "description-list-details:where([data-layout=inline] > * > *)": "layout",
-
   dialog: "layout",
   "dialog-trigger": "control",
   "dialog-portal": "layout",
@@ -447,7 +406,6 @@ export const PART_DENSITY = {
   "dialog-description": "fixed",
   "dialog-footer": "layout",
   "dialog-close": "control",
-
   "dropdown-menu-trigger": "control",
   "dropdown-menu-portal": "layout",
   "dropdown-menu-content": "surface",
@@ -464,19 +422,13 @@ export const PART_DENSITY = {
   "dropdown-menu-separator": "fixed",
   "dropdown-menu-shortcut": "fixed",
   "dropdown-menu-sub-trigger": "row",
-
   emoji: "fixed",
-
   empty: "surface",
   "empty-header": "layout",
   "empty-media": "fixed",
   "empty-title": "fixed",
   "empty-description": "fixed",
   "empty-content": "layout",
-
-  // A vertical root stacks its parts 4px apart. A horizontal one, and a responsive one past the
-  // field group's md width, line the control up `--surface-gap-md` from its label. TextField's card
-  // root pads as a card.
   field: "layout",
   "field[data-orientation=horizontal]": "surface",
   "field[data-orientation=responsive]": "surface",
@@ -494,82 +446,61 @@ export const PART_DENSITY = {
   "field-separator": "fixed",
   "field-separator-content": "fixed",
   "field-error": "label",
-
   "file-trigger": "control",
   "file-upload": "surface",
   "file-upload-dropzone": "surface",
   "file-upload-trigger": "control",
   "file-upload-description": "label",
-
   form: "layout",
-
   frame: "surface",
-  // A flush Frame drops its padding, so its own box reads no metric.
   "frame[data-layout=flush]": "layout",
   "frame-panel": "surface",
-  // A panel whose only child is a Table element holds no padding.
   "frame-panel[data-sole-table=true]": "layout",
   "frame-panel-header": "surface",
-  // A header that holds a Collapsible trigger hands the trigger its padding, so the trigger pads
-  // the band with the large tier.
   "frame-panel-header:has(> [data-slot=collapsible-trigger])": "layout",
   "collapsible-trigger:where([data-slot=frame-panel-header] > *)": "surface",
   "frame-panel-title": "fixed",
   "frame-panel-description": "fixed",
   "frame-panel-footer": "surface",
-
   heading: "fixed",
-
   input: "control",
-
   "input-group": "control",
   "input-group:is(:has(> textarea), :has(> [data-align^=block]))": "layout",
   "input-group-addon": "control",
   "input-group-text": "control",
   "input-group-control": "control",
-
   item: "surface",
   "item-group": "surface",
   "item-group[data-variant=compact]": "layout",
   "item-group[data-direction=vertical]": "layout",
   "item-separator": "fixed",
   "item-listitem": "layout",
-  // Alert.Root's icon media beside a description is one line of its title tall, a line of the
-  // label text: the same described-row condition as Item.Media's own line rule.
   "item-media:where([data-alert]:has(> [data-slot=item-content] > [data-slot=item-description]) > *)":
     "label",
   "item-media": "fixed",
   "item-content": "layout",
-  // Alert.Title and Alert.Description read the label text in Alert.Root's content.
   "item-title:where([data-alert] > [data-slot=item-content] > *)": "label",
   "item-title": "fixed",
   "item-description:where([data-alert] > [data-slot=item-content] > *)": "label",
   "item-description": "fixed",
   "item-actions": "layout",
-  // SelectionItem.Actions is one first line of its row tall, a line of the label text.
   "item-actions:where([data-selection-item] > label *)": "label",
   "item-header": "layout",
   "item-footer": "layout",
   "item-footer-content": "layout",
-
   kbd: "fixed",
   "kbd-group": "fixed",
-
   link: "fixed",
-
   "list-detail": "layout",
   "list-detail-list": "layout",
   "list-detail-detail": "layout",
   "list-detail-title": "fixed",
-
   loader: "fixed",
-
   meter: "fixed",
   "meter-label": "fixed",
   "meter-value": "fixed",
   "meter-bar": "fixed",
   "meter-bar-fill": "fixed",
-
   "navigation-menu": "layout",
   "navigation-menu-list": "layout",
   "navigation-menu-item": "layout",
@@ -579,11 +510,8 @@ export const PART_DENSITY = {
   "navigation-menu-indicator": "fixed",
   "navigation-menu-viewport": "layout",
   "navigation-menu-popup": "layout",
-
-  // Each stepper is as wide as `--control-h-xs`, floored at 24px.
   "number-field-decrement": "control",
   "number-field-increment": "control",
-
   pagination: "layout",
   "pagination-content": "layout",
   "pagination-item": "layout",
@@ -591,36 +519,26 @@ export const PART_DENSITY = {
   "pagination-previous": "control",
   "pagination-next": "control",
   "pagination-ellipsis": "control",
-
-  // The country trigger's height and inset are fixed (`min-h-[max(1.5rem,24px)] px-1`), like
-  // Combobox's trigger.
   "phone-number-field-country-trigger": "fixed",
-
   "popover-trigger": "control",
   "popover-trigger[data-size=icon-inline]": "fixed",
   "popover-content": "surface",
   "popover-header": "layout",
   "popover-title": "fixed",
   "popover-description": "fixed",
-
-  // Steps its blocks by `--surface-gap-sm` through their own top margins, so the body itself
-  // reads no metric.
   "popover-info-button-body": "layout",
-
   "radio-group": "surface",
   "radio-group[data-direction=vertical]:has(> [data-selection-item])": "layout",
   "radio-group-item": "fixed",
   "radio-group-indicator": "fixed",
   "radio-icon-button": "control",
   "radio-item": "surface",
-
   "scroll-area": "fixed",
   "scroll-area-viewport": "fixed",
   "scroll-area-focus-indicator": "fixed",
   "scroll-area-content": "fixed",
   "scroll-area-scrollbar": "fixed",
   "scroll-area-thumb": "fixed",
-
   "select-trigger": "control",
   "select-value": "layout",
   "select-content": "layout",
@@ -630,14 +548,11 @@ export const PART_DENSITY = {
   "select-separator": "fixed",
   "select-scroll-up-button": "fixed",
   "select-scroll-down-button": "fixed",
-
   "selection-item-control": "surface",
   "selection-item-title": "label",
   "selection-item-description": "label",
   "selection-item-sub-sections": "layout",
-
   separator: "fixed",
-
   "sheet-trigger": "control",
   "sheet-portal": "layout",
   "sheet-overlay": "fixed",
@@ -650,7 +565,6 @@ export const PART_DENSITY = {
   "sheet-body": "surface",
   "sheet-footer": "surface",
   "sheet-close": "control",
-
   sidebar: "layout",
   "sidebar-wrapper": "layout",
   "sidebar-gap": "layout",
@@ -689,7 +603,6 @@ export const PART_DENSITY = {
   "sidebar-menu-sub": "layout",
   "sidebar-menu-sub-item": "layout",
   "sidebar-menu-sub-button": "row",
-
   skeleton: "fixed",
   "skeleton-reveal": "layout",
   "skeleton-reveal-label": "fixed",
@@ -699,19 +612,15 @@ export const PART_DENSITY = {
   "skeleton-reveal-ghost": "layout",
   "skeleton-reveal-bones": "layout",
   "skeleton-reveal-bone": "fixed",
-
   slider: "layout",
   "slider-control": "control",
   "slider-track": "fixed",
   "slider-indicator": "fixed",
   "slider-thumb": "fixed",
   "slider-value": "label",
-
   span: "fixed",
-
   switch: "fixed",
   "switch-thumb": "fixed",
-
   "table-container": "layout",
   "table-viewport": "layout",
   "table-focus-indicator": "fixed",
@@ -723,25 +632,19 @@ export const PART_DENSITY = {
   "table-head": "row",
   "table-cell": "row",
   "table-caption": "fixed",
-  // A caption in a framed Table or a padless panel's Table pads with the `--table-edge-px` its
-  // Frame or panel sets, a surface tier.
   "table-caption:where([data-slot=frame] > [data-slot=table-container] > [data-slot=table-viewport] > table > *, [data-slot=frame] > [data-slot=collapsible] > [data-slot=collapsible-content] > [data-slot=table-container] > [data-slot=table-viewport] > table > *, [data-slot=frame-panel][data-sole-table=true] > [data-slot=table-container] > [data-slot=table-viewport] > table > *)":
     "surface",
   "vertical-table-root": "layout",
   "vertical-table": "layout",
   "vertical-table-body": "layout",
   "vertical-table-header": "fixed",
-
   tabs: "layout",
   "tabs-list": "control",
   "tabs-list[data-orientation=vertical]": "layout",
   "tabs-trigger": "control",
   "tabs-content": "layout",
-
   text: "fixed",
-
   textarea: "control",
-
   timeline: "fixed",
   "timeline-item": "fixed",
   "timeline-opposite": "layout",
@@ -750,15 +653,12 @@ export const PART_DENSITY = {
   "timeline-lane": "fixed",
   "timeline-mark": "fixed",
   "timeline-content": "layout",
-  // The row is a fixed 4px gap and margin around line-tall boxes, each holding a badge that reads
-  // no density metric.
   "timeline-badges": "fixed",
   "timeline-badge-line": "fixed",
   "timeline-badge": "fixed",
   "timeline-title": "fixed",
   "timeline-time": "fixed",
   "timeline-description": "fixed",
-
   "toast-viewport": "layout",
   "toast-root": "surface",
   "toast-content": "layout",
@@ -766,26 +666,17 @@ export const PART_DENSITY = {
   "toast-description": "fixed",
   "toast-action": "control",
   "toast-close": "control",
-
   toggle: "control",
-
   "toggle-group": "layout",
   "toggle-group-item": "control",
-
-  // The bar pads and spaces its items by a fixed 4px. An item renders the control that gives it
-  // its look, such as a Button or an Input, and reads that control's metrics.
   toolbar: "layout",
   "toolbar-group": "layout",
   "toolbar-button": "control",
   "toolbar-link": "control",
   "toolbar-input": "control",
   "toolbar-separator": "fixed",
-
   "tooltip-trigger": "control",
   "tooltip-content": "surface",
-
-  // The popup pads with the Popover shell's surface tier; the step buttons and the close button
-  // render Button. The progress is `text-xs`, and the live region is visually hidden.
   "tour-target": "layout",
   "tour-beacon": "control",
   "tour-popup": "surface",
@@ -801,7 +692,6 @@ export const PART_DENSITY = {
   "tour-skip": "control",
   "tour-prev": "control",
   "tour-next": "control",
-
   "data-table-filter-bar": "layout",
   "data-table-filter-bar-row": "surface",
   "data-table-filter-trigger": "control",
@@ -841,7 +731,6 @@ export const PART_DENSITY = {
   "data-table-filter-select-all": "control",
   "data-table-filter-clear-values": "control",
   "data-table-filter-done": "control",
-  // plop:density-part
 } as const satisfies Readonly<Record<string, DensityRole>>;
 
 /** A `PART_DENSITY` key: a `data-slot`, or the slot followed by a CSS selector suffix. */

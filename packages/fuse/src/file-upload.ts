@@ -8,4 +8,4 @@ export type { FileUploadDescriptionProps } from "./components/file-upload/file-u
 export type { FileUploadDropzoneProps } from "./components/file-upload/file-upload-dropzone";
 export type { FileUploadRootProps } from "./components/file-upload/file-upload";
 export type { FileUploadTriggerProps } from "./components/file-upload/file-upload-trigger";
-export type { FileRejection } from "./components/file-upload/split-files";
+export type { FileRejection } from "@elmeragroup/fuse-core/dom/file-upload/split-files";

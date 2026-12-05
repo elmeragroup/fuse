@@ -4,28 +4,45 @@
  * **Compatibility with React Fuse**
  *
  * - Kit shape: a view function that returns the `<button>` builder, so the consumer chains the
- *   label with `.children(...)`. React Fuse's Button is a component with children.
- * - Parts: `button`, with `data-size` and `data-skeleton-part`, as React Fuse writes them. Composed
- *   on another part, such as `dialog.trigger`, the button keeps that part's slot, as React Fuse's
- *   `render={<Button />}` does.
+ *   label with `.children(...)`. React Fuse's Button is a component with children. It takes the
+ *   consumer's whole `h`, where the kit's takes `{ button }`, because the pending spinner draws a
+ *   `<span>` and an `<svg>`.
+ * - Parts: `button`, with `data-size` and `data-skeleton-part`, as React Fuse writes them, and
+ *   `button-pending-indicator` while pending. Composed on another part, such as `dialog.trigger`,
+ *   the button keeps that part's slot, as React Fuse's `render={<Button />}` does.
  * - Forms: `type` is `"button"` unless `props.type` says otherwise, as in React Fuse.
  * - Focus: `focusableWhenDisabled` keeps a disabled button in the tab order with `aria-disabled`.
- *   React Fuse's `pending` state and its indicator are not here yet.
+ * - Pending: `pending` is React Fuse's `isPending`, drawn with the kit's own pending pattern, a
+ *   disabled button with `focusableWhenDisabled`. The button keeps focus, sends no press, and
+ *   writes `data-pending`, `aria-busy` and, while an indicator shows, `data-pending-indicator`.
+ *   The spinner is the indicator's default, at the leading edge, as in React Fuse.
+ *   `props.focusableWhenDisabled: false` takes a pending button out of the tab order, as React
+ *   Fuse's `focusableWhenDisabled={false}` does. As the kit says, a form's `requestSubmit()`, its
+ *   other submit buttons, and a press before the button mounts are not canceled, so the
+ *   consumer's `update` ignores a submit while the action runs.
+ * - No `isVisuallyDisabled`, `onIntent` or `predictionZoneSize`: the kit's Button has no
+ *   counterpart, and no component of this package needs one yet.
  * - Composed with another part, a decided difference from React Fuse: a part stacked under the
  *   button, such as `dialog.trigger`, handles the click on its own layer, and the kit's parts read
  *   only the native `disabled` an element has when the part is applied. So a button disabled with
- *   `focusableWhenDisabled` still opens a dialog from Space, Enter or a click, in the kit alone as
- *   here. Write the native `disabled` before the part, and this Button removes it again and keeps
- *   `aria-disabled`: `Button(h, { element: dialog.trigger(h.button.attr("disabled", "")), props:
- *   { disabled: true, focusableWhenDisabled: true } })`. React Fuse's trigger reads the disabled
- *   state itself.
+ *   `focusableWhenDisabled`, or pending, still opens a dialog from Space, Enter or a click, in the
+ *   kit alone as here. Write the native `disabled` before the part, and this Button removes it again
+ *   and keeps `aria-disabled`: `Button(h, { element: dialog.trigger(h.button.attr("disabled", "")),
+ *   props: { disabled: true, focusableWhenDisabled: true } })`. React Fuse's trigger reads the
+ *   disabled state itself.
  */
+import type * as Html from "effect/ui/html/Html";
 import { Button as KitButton } from "effect/ui/kit";
 import type { ButtonElement } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 
+import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
+
+const spinner = phosphorIcon(SpinnerGap);
 
 type ButtonRecipe = NonNullable<Parameters<typeof buttonVariants>[0]>;
 
@@ -35,12 +52,28 @@ export type ButtonVariant = NonNullable<ButtonRecipe["variant"]>;
 /** Fuse's button size, `xs` to `lg`, and the square icon sizes. */
 export type ButtonSize = NonNullable<ButtonRecipe["size"]>;
 
-/** Options for `Button`: the kit's options, and Fuse's `variant` and `size`. */
+/** Options for `Button`: the kit's options, Fuse's `variant` and `size`, and the pending state. */
 export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg, R>>[1]> & {
   /** The style. `default` when left out. */
   readonly variant?: ButtonVariant | undefined;
   /** The size. `default` when left out. */
   readonly size?: ButtonSize | undefined;
+  /**
+   * Whether an action is in flight. A pending button sends no press, dims, and writes
+   * `data-pending` and `aria-busy`. It stays in the tab order, so a keyboard user is still on it
+   * when the result arrives, unless `props.focusableWhenDisabled` is `false`. `aria-busy` announces
+   * nothing, so say what is happening in the label, such as "Saving", or in a `role="status"`
+   * element drawn before the action starts. A form's `requestSubmit()` and its other submit buttons
+   * still submit, so the consumer's `update` ignores a submit while the action runs.
+   */
+  readonly pending?: boolean | undefined;
+  /**
+   * What a pending button shows in its leading icon place. When left out, a spinner shows there
+   * and the button's leading and bare icons hide, while an icon marked `data-icon="inline-end"`
+   * stays. Content given here replaces the spinner and does not spin. `null` or `false` shows
+   * nothing and hides nothing, so the view draws its own pending state.
+   */
+  readonly pendingIndicator?: View.Input<Msg> | undefined;
 };
 
 /**
@@ -50,26 +83,57 @@ export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg,
  * @template Msg - The message a press sends.
  * @template R - The element's requirements.
  * @param h - The consumer's view helper.
- * @param options - The kit's options, `variant` and `size`. All are optional, as the kit's are.
+ * @param options - The kit's options, `variant`, `size` and the pending state. All are optional,
+ *   as the kit's are.
  * @returns The `<button>` builder.
  */
 export const Button = <Msg, R = never>(
-  h: { readonly button: ButtonElement<Msg> },
+  h: Html.H<Msg>,
   options: ButtonOptions<Msg, R> = {}
 ): ButtonElement<Msg, R> => {
-  const { variant = "default", size = "default", element, ...kit } = options;
+  const { variant, size, pending, pendingIndicator, element, props, ...kit } = options;
+  const resolvedSize = size ?? "default";
+  const isPending = pending ?? false;
+  // `null` and `false` opt out of the indicator and of the recipe's icon swap; `undefined` is the
+  // spinner.
+  const showsIndicator = isPending && pendingIndicator !== null && pendingIndicator !== false;
   const base: ButtonElement<Msg, R> = element ?? h.button;
   return KitButton<Msg, R>(h, {
     ...kit,
+    // The kit's pending pattern: disabled, and focusable unless the consumer says otherwise.
+    props: isPending
+      ? { ...props, disabled: true, focusableWhenDisabled: props?.focusableWhenDisabled ?? true }
+      : props,
     element: styled(
       base
-        .attrs({ "data-size": size, "data-skeleton-part": "button" })
+        .attrs({
+          "data-size": resolvedSize,
+          "data-skeleton-part": "button",
+          "data-pending": isPending ? "true" : undefined,
+          "data-pending-indicator": showsIndicator ? "true" : undefined,
+          "aria-busy": isPending ? "true" : undefined,
+        })
         // A part the button is composed on keeps its own slot, as `dialog-trigger` does under React
-        // Fuse's `render={<Button />}`.
-        .forward((node) =>
-          node.elementAttrs["data-slot"] === undefined ? node.attr("data-slot", "button") : node
-        ),
-      buttonVariants({ variant, size })
+        // Fuse's `render={<Button />}`. The indicator comes after the consumer's children, and
+        // `order-first` draws it at the leading edge, as React Fuse's does. It is decorative: the
+        // label and `aria-busy` carry the state.
+        .forward((node) => {
+          const slotted =
+            node.elementAttrs["data-slot"] === undefined ? node.attr("data-slot", "button") : node;
+          return showsIndicator
+            ? slotted.children(
+                h.span
+                  .attrs({
+                    "data-slot": "button-pending-indicator",
+                    "data-icon": "inline-start",
+                    "aria-hidden": "true",
+                  })
+                  .class("pointer-events-none order-first inline-flex shrink-0 items-center justify-center")
+                  .children(pendingIndicator ?? spinner(h, { element: h.svg.class("animate-spin") }))
+              )
+            : slotted;
+        }),
+      buttonVariants({ variant: variant ?? "default", size: resolvedSize })
     ),
   });
 };

@@ -25,6 +25,18 @@
       "types": "./src/button.ts",
       "import": "./src/button.ts"
     },
+    "./checkbox": {
+      "types": "./src/checkbox.ts",
+      "import": "./src/checkbox.ts"
+    },
+    "./checkbox-card": {
+      "types": "./src/checkbox-card.ts",
+      "import": "./src/checkbox-card.ts"
+    },
+    "./confirm-button": {
+      "types": "./src/confirm-button.ts",
+      "import": "./src/confirm-button.ts"
+    },
     "./dialog": {
       "types": "./src/dialog.ts",
       "import": "./src/dialog.ts"
@@ -40,6 +52,14 @@
     "./field": {
       "types": "./src/field.ts",
       "import": "./src/field.ts"
+    },
+    "./file-trigger": {
+      "types": "./src/file-trigger.ts",
+      "import": "./src/file-trigger.ts"
+    },
+    "./file-upload": {
+      "types": "./src/file-upload.ts",
+      "import": "./src/file-upload.ts"
     },
     "./flags": {
       "types": "./src/flags.ts",
@@ -69,6 +89,10 @@
       "types": "./src/navigation-menu.ts",
       "import": "./src/navigation-menu.ts"
     },
+    "./number-field": {
+      "types": "./src/number-field.ts",
+      "import": "./src/number-field.ts"
+    },
     "./popover": {
       "types": "./src/popover.ts",
       "import": "./src/popover.ts"
@@ -77,17 +101,33 @@
       "types": "./src/popover-info-button.ts",
       "import": "./src/popover-info-button.ts"
     },
+    "./radio-group": {
+      "types": "./src/radio-group.ts",
+      "import": "./src/radio-group.ts"
+    },
     "./select": {
       "types": "./src/select.ts",
       "import": "./src/select.ts"
+    },
+    "./selection-item": {
+      "types": "./src/selection-item.ts",
+      "import": "./src/selection-item.ts"
     },
     "./sheet": {
       "types": "./src/sheet.ts",
       "import": "./src/sheet.ts"
     },
+    "./slider": {
+      "types": "./src/slider.ts",
+      "import": "./src/slider.ts"
+    },
     "./switch": {
       "types": "./src/switch.ts",
       "import": "./src/switch.ts"
+    },
+    "./textarea": {
+      "types": "./src/textarea.ts",
+      "import": "./src/textarea.ts"
     },
     "./theme": {
       "types": "./src/theme.ts",
@@ -96,6 +136,14 @@
     "./toast": {
       "types": "./src/toast.ts",
       "import": "./src/toast.ts"
+    },
+    "./toggle": {
+      "types": "./src/toggle.ts",
+      "import": "./src/toggle.ts"
+    },
+    "./toggle-group": {
+      "types": "./src/toggle-group.ts",
+      "import": "./src/toggle-group.ts"
     },
     "./tooltip": {
       "types": "./src/tooltip.ts",
@@ -108,6 +156,7 @@
   },
   "scripts": {
     "build": "node --import ../fuse/scripts/ts-resolve.mjs scripts/build.ts",
+    "generate:exports": "node --import ../fuse/scripts/ts-resolve.mjs scripts/generate-exports.ts",
     "pack": "node --import ../fuse/scripts/ts-resolve.mjs scripts/pack.ts",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",

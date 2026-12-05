@@ -14,7 +14,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import * as CssColor from "@elmeragroup/color/css-color";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
@@ -26,6 +25,7 @@ import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
 import { LocaleProvider } from "../src/intl/locale-context";
 import { ThemeScope } from "../src/theme/theme-scope";
 import { render } from "./browser-render";
+import { toSrgb } from "./computed-srgb";
 import { fkasBranded, fkasPrivate } from "./theme-fixtures";
 import { cssVarColor, roleNamed, snapshotDocumentTheme, stampDensity } from "./themed-browser-render";
 
@@ -68,10 +68,7 @@ export async function shown(role: ShownRole, name: string): Promise<HTMLElement>
   return roleNamed(role, name);
 }
 
-/** A computed color in sRGB. */
-export function toSrgb(serialized: string): Srgb.Srgb {
-  return CssColor.toSrgb(getOrThrow(CssColor.parse(serialized)));
-}
+export { toSrgb };
 
 /** A color in sRGB, rounded so two serializations of one color compare equal. */
 function rounded({ r, g, b, alpha }: Srgb.Srgb): readonly number[] {

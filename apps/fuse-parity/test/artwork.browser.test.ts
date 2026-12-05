@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import "../src/standalone.css";
 import { mountArtwork, mountDefs } from "./fixtures/effect/artwork";
-import { renderArtworkOracle, renderDefsOracle } from "./fixtures/react-fixtures";
+import { renderArtworkOracle, renderDefsOracle } from "./fixtures/react/artwork";
 
 // Unit under test: fuse-effect's icons, logos, emoji and illustration, drawn from core's data.
 // Oracle: React Fuse's DOM for the same artwork, whose markup `markup-oracle.test.ts` holds to its

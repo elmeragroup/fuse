@@ -7,7 +7,7 @@ import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
 import { mountDialog } from "./fixtures/effect/dialogs";
 import type { DialogFixtureOptions } from "./fixtures/effect/dialogs";
-import { renderDialogOracle } from "./fixtures/react-fixtures";
+import { renderDialogOracle } from "./fixtures/react/dialogs";
 
 // Expectations come from React Fuse's dialog.browser.test.tsx and alert-dialog.browser.test.tsx:92,
 // or from React Fuse's Dialog rendered before Fuse's for Effect UI in the same test.

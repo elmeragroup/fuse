@@ -11,8 +11,8 @@ import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
 
-import { toSrgb } from "./surface-paint";
-import { cssVarColor } from "./themed-browser-render";
+import { toSrgb } from "./computed-srgb";
+import { cssVarColor } from "./css-var-color";
 
 /** A point in an element's screenshot, as a column and a row in CSS pixels from its top left corner. */
 export type Point = readonly [column: number, row: number];

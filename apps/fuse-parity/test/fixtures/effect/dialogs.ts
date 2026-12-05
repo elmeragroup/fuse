@@ -79,6 +79,8 @@ const AlertDialogMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boole
 const AlertDialogFixtureProps = Schema.Struct({
   variant: Schema.Literals(["destructive", "neutral"]),
   locale: Schema.Literals(["nb-NO", "sv-SE", "en-US", "fi-FI"]),
+  /** Whether the action runs, so the action is pending and Cancel is held. */
+  performing: Schema.Boolean,
 });
 
 /** A button behind the dialog, then a Fuse alert dialog that asks to delete an order. */
@@ -99,6 +101,7 @@ const AlertDialogFixture = Html.component({
       AlertDialog(h, {
         props: { open: model.open },
         locale: h.props.locale,
+        isPerformingAction: h.props.performing,
         onEmit: {
           RequestedOpen: () => AlertDialogMessage.Requested({ open: true }),
           RequestedClose: () => AlertDialogMessage.Requested({ open: false }),

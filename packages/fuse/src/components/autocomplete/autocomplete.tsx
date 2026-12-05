@@ -8,6 +8,7 @@ import { Autocomplete as AutocompletePrimitive } from "@base-ui/react";
 import type { AutocompleteRootProps as AutocompletePrimitiveRootProps } from "@base-ui/react";
 
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
@@ -16,7 +17,6 @@ import { CaretDown } from "../../icons/generated/caret-down";
 import { X } from "../../icons/generated/x";
 import { definedProps } from "../../internal/defined-props";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
-import { pressesRegion } from "../../internal/own-click";
 import { useLocale } from "../../intl/locale-context";
 import {
   InputGroupAddon,

@@ -6,6 +6,9 @@ import type { ReactElement, ReactNode } from "react";
 import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
 
+import { numberFieldStrings } from "@elmeragroup/fuse-core/components/number-field/intl/index";
+import { numberFieldVariants } from "@elmeragroup/fuse-core/components/number-field/number-field-variants";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useResetRemount } from "../../hooks/use-reset-remount";
 import { Minus } from "../../icons/generated/minus";
@@ -15,8 +18,6 @@ import { fieldActionName } from "../../internal/field-action-name";
 import { useLocale } from "../../intl/locale-context";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
-import { numberFieldStrings } from "./intl";
-import { numberFieldVariants } from "./number-field-variants";
 
 /** Props for {@link NumberField}. */
 export type NumberFieldProps = RequiredMessageProps & {

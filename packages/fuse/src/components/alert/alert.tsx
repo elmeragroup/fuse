@@ -2,6 +2,8 @@ import type { AriaRole, ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
+import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CheckCircle } from "../../icons/generated/check-circle";
@@ -9,9 +11,7 @@ import { Info } from "../../icons/generated/info";
 import { Warning } from "../../icons/generated/warning";
 import { WarningOctagon } from "../../icons/generated/warning-octagon";
 import { Button } from "../button/button";
-import { ITEM_DESCRIPTION_CLASSES } from "../item/item-description-classes";
 import { ItemActions, ItemContent, ItemMedia, ItemRootElement } from "../item/item-markup";
-import { ITEM_TITLE_CLASSES } from "../item/item-title-classes";
 import { alertVariants } from "./alert-variants";
 
 type AlertVariant = NonNullable<VariantProps<typeof alertVariants>["variant"]>;

@@ -1,0 +1,218 @@
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { cssVarColor } from "../../fuse/test/css-var-color.ts";
+import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { CheckboxItem, CheckboxItemGroup } from "../src/checkbox";
+import { SelectionItem } from "../src/selection-item";
+import { mountEffect } from "./mount";
+
+// Expectations come from React Fuse's selection-item.browser.test.tsx: a row named by its label
+// row, toggled from that row and not from a SubSection unless the SubSection is selectable, a
+// selectable SubSection that focuses the control and leaves a link its own click, the disabled
+// row's fill, hatch, text role and cursor, the checked row's tint, the list and listitem roles of
+// an item group, and a hidden SubSection that is inert.
+
+const PlansProps = Schema.Struct({
+  orientation: Schema.Literals(["vertical", "horizontal"]),
+  selectable: Schema.Boolean,
+  controlPosition: Schema.Literals(["start", "end"]),
+});
+
+type PlansOptions = typeof PlansProps.Type;
+
+const PlansMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) } });
+
+/**
+ * A CheckboxItemGroup named "Plans" in a form named "Order", under the name `plans`: "Fixed price"
+ * with a description and a SubSection holding text and a link, a disabled "Variable price" with a
+ * SubSection, and "Spot price" with a hidden SubSection.
+ */
+const Plans = Html.component({
+  name: "Plans",
+  props: PlansProps,
+  model: Schema.Struct({ value: Schema.Array(Schema.String) }),
+  message: PlansMessage,
+}).make({
+  init: () => ({ value: [] }),
+  update: { Updated: ($, { value }) => $.evolve({ value }) },
+  view: (h, model) =>
+    h.form.attr("aria-label", "Order").children(
+      CheckboxItemGroup(h, {
+        orientation: h.props.orientation,
+        props: { value: model.value, name: "plans" },
+        onEmit: { Updated: ({ value }) => PlansMessage.Updated({ value }) },
+        view: (group) =>
+          group.root(h.div.attr("aria-label", "Plans")).children(
+            group.list(h.div).children(
+              CheckboxItem(h, {
+                key: "fixed",
+                props: { value: "fixed" },
+                controlPosition: h.props.controlPosition,
+                subSectionSelectable: h.props.selectable,
+                children: SelectionItem.Content(h.div).children(
+                  SelectionItem.Title(h.div).children("Fixed price"),
+                  SelectionItem.Description(h.p).children("Twelve months")
+                ),
+                subSections: [
+                  SelectionItem.SubSection(h, {
+                    children: [
+                      h.p.children("Locked for twelve months."),
+                      h.a.attr("href", "#price-terms").children("Price terms"),
+                    ],
+                  }),
+                ],
+              }),
+              CheckboxItem(h, {
+                key: "variable",
+                props: { value: "variable", disabled: true },
+                subSectionSelectable: h.props.selectable,
+                children: SelectionItem.Title(h.div).children("Variable price"),
+                subSections: [SelectionItem.SubSection(h, { children: "Follows the market." })],
+              }),
+              CheckboxItem(h, {
+                key: "spot",
+                props: { value: "spot" },
+                children: SelectionItem.Title(h.div).children("Spot price"),
+                subSections: [SelectionItem.SubSection(h, { mode: "hidden", children: "Spot details" })],
+              })
+            )
+          ),
+      })
+    ),
+});
+
+const PLANS: PlansOptions = { orientation: "vertical", selectable: false, controlPosition: "start" };
+
+/** Mounts the plans in a scope themed fkas/private, neutral, so role tokens resolve. */
+function mountPlans(options: Partial<PlansOptions> = {}) {
+  const scope = document.createElement("div");
+  stampTheme(scope, fkasPrivate);
+  document.body.append(scope);
+  onTestFinished(() => scope.remove());
+  return mountEffect(
+    (container, key) => BrowserHost.mount(Plans, { ...PLANS, ...options }, container, { key }),
+    scope
+  );
+}
+
+function element(locator: { element: () => Element }): HTMLElement {
+  const found = locator.element();
+  if (!(found instanceof HTMLElement)) throw new Error("Expected an HTML element");
+  return found;
+}
+
+const plan = (name: string) => page.getByRole("checkbox", { name, exact: true });
+const text = (value: string) => element(page.getByText(value, { exact: true }));
+
+/** The row around a title. */
+function rowOf(title: string): HTMLElement {
+  const row = text(title).closest("[data-selection-item]");
+  if (!(row instanceof HTMLElement)) throw new Error(`Expected the row around ${title}`);
+  return row;
+}
+
+function submitted(host: Element): Array<string> {
+  const form = host.querySelector("form");
+  if (form === null) throw new Error("Expected the form");
+  return [...new FormData(form).getAll("plans")].map(String);
+}
+
+/** Lets the row's color transition finish, so computed colors are the end state. */
+async function settled(row: HTMLElement): Promise<void> {
+  await Promise.allSettled(row.getAnimations().map((animation) => animation.finished));
+}
+
+describe("SelectionItem", () => {
+  it("names each checkbox by its label row, lists the rows, and toggles from the row but not the SubSection", async () => {
+    const { host } = mountPlans();
+    await expect.element(plan("Fixed price Twelve months")).toHaveAttribute("aria-checked", "false");
+    expect(page.getByRole("list").elements()).toHaveLength(1);
+    expect(page.getByRole("listitem").elements()).toHaveLength(3);
+    expect(text("Locked for twelve months.").closest("label")).toBeNull();
+
+    await userEvent.click(page.getByText("Fixed price", { exact: true }));
+    await expect.element(plan("Fixed price Twelve months")).toHaveAttribute("aria-checked", "true");
+    expect(submitted(host)).toEqual(["fixed"]);
+
+    await userEvent.click(page.getByText("Locked for twelve months.", { exact: true }));
+    await expect.element(plan("Fixed price Twelve months")).toHaveAttribute("aria-checked", "true");
+    await assertNoAxeViolations(host);
+  });
+
+  it("toggles and focuses the control from a selectable SubSection's text, and leaves a link its own click", async () => {
+    mountPlans({ selectable: true });
+    const fixed = plan("Fixed price Twelve months");
+    await userEvent.click(page.getByText("Locked for twelve months.", { exact: true }));
+    await expect.element(fixed).toHaveAttribute("aria-checked", "true");
+    await expect.element(fixed).toHaveFocus();
+    await userEvent.keyboard(" ");
+    await expect.element(fixed).toHaveAttribute("aria-checked", "false");
+
+    await userEvent.click(page.getByRole("link", { name: "Price terms" }));
+    await expect.element(fixed).toHaveAttribute("aria-checked", "false");
+    expect(getComputedStyle(text("Locked for twelve months.")).cursor).toBe("pointer");
+    expect(getComputedStyle(text("Follows the market.")).cursor).toBe("not-allowed");
+  });
+
+  // Oracle: the theme's documented roles. A disabled row fills with `--selection-disabled-background`
+  // under the 45° hatch and takes `--selection-disabled-foreground`; a resting row fills with
+  // `--card`, and a checked one with `--muted`.
+  it("draws the disabled row, which ignores a press, and tints a checked row", async () => {
+    mountPlans();
+    const disabled = rowOf("Variable price");
+    await settled(disabled);
+    const style = getComputedStyle(disabled);
+    expect(style.backgroundColor).toBe(cssVarColor(disabled, "--selection-disabled-background"));
+    expect(style.backgroundImage).toMatch(/^repeating-linear-gradient\(45deg, /);
+    expect(style.cursor).toBe("not-allowed");
+    expect(getComputedStyle(text("Variable price")).color).toBe(
+      cssVarColor(disabled, "--selection-disabled-foreground")
+    );
+    await userEvent.click(page.getByText("Variable price", { exact: true }), { force: true });
+    await expect.element(plan("Variable price")).toHaveAttribute("aria-checked", "false");
+
+    const fixed = rowOf("Fixed price");
+    expect(getComputedStyle(fixed).backgroundColor).toBe(cssVarColor(fixed, "--card"));
+    expect(getComputedStyle(fixed).backgroundImage).toBe("none");
+    await userEvent.click(page.getByText("Fixed price", { exact: true }));
+    await expect.element(plan("Fixed price Twelve months")).toHaveAttribute("aria-checked", "true");
+    await settled(fixed);
+    expect(getComputedStyle(fixed).backgroundColor).toBe(cssVarColor(fixed, "--muted"));
+  });
+
+  it("makes a hidden SubSection inert and a shown one not", async () => {
+    mountPlans();
+    await expect.element(plan("Spot price")).toBeInTheDocument();
+    expect(text("Spot details").closest("[inert]")).not.toBeNull();
+    expect(text("Locked for twelve months.").closest("[inert]")).toBeNull();
+  });
+
+  // Oracle: the shell's documented layout. A vertical group joins its rows into one card, so only
+  // the outer corners round; a horizontal group makes each row a card of its own on one line.
+  it.each([
+    ["vertical", false],
+    ["horizontal", true],
+  ] as const)("lays a %s group's rows out as one card or as their own", async (orientation, own) => {
+    mountPlans({ orientation });
+    await expect.element(plan("Spot price")).toBeInTheDocument();
+    const middle = getComputedStyle(rowOf("Variable price"));
+    expect(middle.borderTopLeftRadius !== "0px").toBe(own);
+    const tops = ["Fixed price", "Spot price"].map((title) => rowOf(title).getBoundingClientRect().top);
+    expect(tops[0] === tops[1]).toBe(own);
+  });
+
+  it("puts the control after the label row at end", async () => {
+    mountPlans({ controlPosition: "end" });
+    await expect.element(plan("Fixed price Twelve months")).toBeVisible();
+    const control = element(plan("Fixed price Twelve months")).getBoundingClientRect();
+    expect(control.left).toBeGreaterThan(text("Fixed price").getBoundingClientRect().right);
+  });
+});

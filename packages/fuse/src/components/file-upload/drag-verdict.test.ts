@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import * as Accept from "./accept";
+import * as Accept from "@elmeragroup/fuse-core/dom/file-upload/accept";
+
 import { dragVerdict } from "./drag-verdict";
 import type { DragVerdict } from "./drag-verdict";
 
