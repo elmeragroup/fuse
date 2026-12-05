@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+
+/**
+ * What a reveal that never reported shows: the count, whether it is busy, its panes and the
+ * animations still running in it, so a failure names the step `Revealed` waits on.
+ */
+async function revealState(reveal: Locator, revealed: Locator): Promise<string> {
+  const count = await revealed.textContent();
+  const state = await reveal.evaluate((element) => ({
+    busy: element.getAttribute("aria-busy"),
+    panes: [...element.children].map((child) => child.getAttribute("data-slot")),
+    height: element.style.height,
+    animations: element
+      .getAnimations({ subtree: true })
+      .map((animation) => `${animation.playState} ${String(animation.currentTime)}`),
+  }));
+  return `Revealed ${String(count)}, ${JSON.stringify(state)}`;
+}
 
 /**
  * The Skeleton entry: the bar's pulse, a reveal busy and labelled in the page's nb-NO provider
@@ -29,7 +46,14 @@ async function checkSkeleton(page: Page, { label, root }: CheckContext): Promise
     .locator('[data-slot="skeleton-reveal-bones"] > :nth-child(2)')
     .waitFor({ state: "attached" });
   await root.getByRole("button", { name: "Last inn", exact: true }).click();
-  await root.getByRole("status", { name: "Revealed" }).filter({ hasText: /^1$/u }).waitFor();
+  const revealed = root.getByRole("status", { name: "Revealed" });
+  try {
+    await revealed.filter({ hasText: /^1$/u }).waitFor();
+  } catch (error) {
+    // A page too stuck to read keeps the timeout as the failure.
+    const state = await revealState(skeletonReveal, revealed).catch(() => "Its state could not be read.");
+    throw new Error(`${label}: no reveal reported. ${state}`, { cause: error });
+  }
   assert.equal(await skeletonReveal.getAttribute("aria-busy"), "false", `${label}: reveal done`);
   assert.equal(
     await skeletonReveal.locator('[data-slot="skeleton-reveal-skeleton"]').count(),

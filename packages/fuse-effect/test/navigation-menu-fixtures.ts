@@ -3,7 +3,9 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import { DirectionProvider } from "effect/ui/kit";
 import * as UiSchema from "effect/ui/UiSchema";
+import { expect } from "vitest";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { NavigationMenu, NavigationMenuInline } from "../src/navigation-menu";
 import { mountEffect } from "./mount";
 
@@ -359,3 +361,42 @@ export const mountInline = (initial: string | null = "homes", options: InlineOpt
   };
   return mountEffect((container, key) => BrowserHost.mount(InlineSite, props, container, { key }), parent);
 };
+
+/** The center of `element`'s box, where a test rests the pointer. */
+export const centerOf = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/**
+ * Follows whether a `pointerenter` on the trigger named `name` reaches `host`, the app's container,
+ * where Effect UI delivers the events the menu opens on. Start it before the pointer can enter the
+ * trigger.
+ *
+ * @returns Whether one has reached it so far.
+ */
+export const enterReaching = (host: HTMLElement, name: string): (() => boolean) => {
+  let reached = false;
+  host.addEventListener(
+    "pointerenter",
+    (event) => {
+      if (event.target instanceof HTMLButtonElement && event.target.textContent === name) reached = true;
+    },
+    { capture: true }
+  );
+  return () => reached;
+};
+
+/**
+ * Waits until the pointer resting on `trigger` hovers it. Chromium updates `:hover` and sends the
+ * trigger its `pointerenter` at the start of a frame, and a headless page draws a frame only when one
+ * is asked for, so each poll asks for one.
+ */
+export async function restedOn(trigger: HTMLElement): Promise<void> {
+  await expect
+    .poll(async () => {
+      await nextFrames(1);
+      return trigger.matches(":hover");
+    })
+    .toBe(true);
+}

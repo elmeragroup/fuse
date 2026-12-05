@@ -37,6 +37,10 @@
  *   for the page below, unless an input method is composing text. The first match stays
  *   highlighted (`autoHighlight: "always"`), and the highlight stays when the pointer leaves the
  *   list (`keepHighlight: true`).
+ * - Pointer: a row takes the highlight when the pointer moves over it, as in Base UI, so a list
+ *   drawn or scrolled under a resting pointer keeps the highlight where it was. The kit's rows take
+ *   it on `pointerenter`, which the browser also fires on a row that comes under a still pointer,
+ *   so the list holds that event back until the pointer moves, as Fuse's Select does.
  * - Pages: with `pages`, the palette has a stack, the consumer's, and `pageTrigger`, `back` and
  *   `backHint` exist. The consumer draws the top page's items and passes its `pageLabel`. The
  *   input stays mounted from page to page, so it keeps focus, and takes it back when the top page
@@ -104,6 +108,7 @@ import { ArrowLeft, CaretRight, MagnifyingGlass } from "./icons";
 import { InputGroup } from "./input-group";
 import { CommandPageKeys } from "./internal/command-page-keys";
 import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { Kbd, KbdGroup } from "./kbd";
@@ -477,168 +482,178 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
         Highlighted: ({ index, value }) => onEmit.Highlighted?.(CommandEvents.Highlighted({ index, value })),
       },
       view: (search) =>
-        CommandPageKeys(h, {
-          props: { canGoBack, queryEmpty: props.value === "", top: pages.at(-1) ?? "" },
-          onEmit: { Popped: () => onEmit.Popped(CommandEvents.Popped()) },
-          view: (pageKeys) => {
-            const items = search.items.flatMap((item) => byValue.get(item.value) ?? []);
-            const keyCap = <R>(element: TagBuilder<Msg, R, "kbd">) => Kbd<Msg, R>(h, { element });
-            const hint = <R>(element: TagBuilder<Msg, R, "span">) =>
-              styled(element, slots.hint(), { "data-slot": "command-hint", "aria-hidden": "true" });
-            const keyHint = (keys: ReadonlyArray<string>, label: string) =>
-              hint(h.span).children(
-                ...keys.map((cap) => keyCap(h.kbd).children(cap)),
-                h.span.children(label)
-              );
-            const back = <R>(element: TagBuilder<Msg, R, "button">) =>
-              canGoBack
-                ? InputGroup.Button<Msg, R>(h, {
-                    size: "icon-sm",
-                    element: element.attrs({
-                      "data-slot": "command-back",
-                      "aria-label": strings.format("back"),
-                    }),
-                    onPress: onEmit.Popped(CommandEvents.Popped()),
-                  }).children(ArrowLeft(h))
-                : undefined;
-            const addon = <R>(element: TagBuilder<Msg, R, "div">) => InputGroup.Addon<Msg, R>(element);
-            const inputGroup: KitParts["inputGroup"] = View.wrapPart(
-              search.inputGroup,
-              <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                search.inputGroup(
-                  styled(InputGroup.Root(element), slots.input(), { "data-slot": "command-input" })
-                )
-            );
-            const input: KitParts["input"] = View.wrapPart(
-              search.input,
-              <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-                search.input(
-                  pageKeys.input(
-                    InputGroup.Control(
-                      attributed(element, {
-                        "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
-                        placeholder: props.placeholder ?? strings.format("placeholder"),
-                      })
-                    )
-                  )
-                )
-            );
-            const slottedItem = (slot: string): KitParts["item"] =>
-              View.wrapPart(
-                search.item,
-                <B extends View.PartTarget<"div">>(options: {
-                  readonly element: B;
-                  readonly value: string;
-                }): ReturnType<B["attr"]> =>
-                  search.item({
-                    ...options,
-                    element: styled(options.element, slots.item(), { "data-slot": slot }),
-                  })
-              );
-            const item = slottedItem("command-item");
-            const pageItem = slottedItem("command-page-trigger");
-            const list: KitParts["list"] = View.wrapPart(
-              search.list,
-              <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> => {
-                if (props.virtualized === true)
-                  throw new CommandCompositionError(
-                    "Command's list draws every row, and a virtualized search draws only the rows in view, by index. Draw its rows with CommandVirtualList, or drop `virtualized`."
+        StillPointerGuard(h, {
+          view: (still) =>
+            CommandPageKeys(h, {
+              props: { canGoBack, queryEmpty: props.value === "", top: pages.at(-1) ?? "" },
+              onEmit: { Popped: () => onEmit.Popped(CommandEvents.Popped()) },
+              view: (pageKeys) => {
+                const items = search.items.flatMap((item) => byValue.get(item.value) ?? []);
+                const keyCap = <R>(element: TagBuilder<Msg, R, "kbd">) => Kbd<Msg, R>(h, { element });
+                const hint = <R>(element: TagBuilder<Msg, R, "span">) =>
+                  styled(element, slots.hint(), { "data-slot": "command-hint", "aria-hidden": "true" });
+                const keyHint = (keys: ReadonlyArray<string>, label: string) =>
+                  hint(h.span).children(
+                    ...keys.map((cap) => keyCap(h.kbd).children(cap)),
+                    h.span.children(label)
                   );
-                return search.list(
-                  styled(element, cn(slots.list(), commandListShellClass), { "data-slot": "command-list" })
+                const back = <R>(element: TagBuilder<Msg, R, "button">) =>
+                  canGoBack
+                    ? InputGroup.Button<Msg, R>(h, {
+                        size: "icon-sm",
+                        element: element.attrs({
+                          "data-slot": "command-back",
+                          "aria-label": strings.format("back"),
+                        }),
+                        onPress: onEmit.Popped(CommandEvents.Popped()),
+                      }).children(ArrowLeft(h))
+                    : undefined;
+                const addon = <R>(element: TagBuilder<Msg, R, "div">) => InputGroup.Addon<Msg, R>(element);
+                const inputGroup: KitParts["inputGroup"] = View.wrapPart(
+                  search.inputGroup,
+                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                    search.inputGroup(
+                      styled(InputGroup.Root(element), slots.input(), { "data-slot": "command-input" })
+                    )
                 );
-              }
-            );
-            const empty: KitParts["empty"] = View.wrapPart(
-              search.empty,
-              <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                search.empty(styled(element, slots.empty(), { "data-slot": "command-empty" }))
-            );
-            const status: KitParts["status"] = View.wrapPart(
-              search.status,
-              <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                search.status(styled(element, slots.status(), { "data-slot": "command-status" }))
-            );
-            const group: KitParts["group"] = View.wrapPart(
-              search.group,
-              <B extends View.PartTarget<"div">>(options: {
-                readonly element: B;
-                readonly group: string;
-              }): ReturnType<B["attr"]> =>
-                search.group({
-                  ...options,
-                  element: styled(options.element, "", { "data-slot": "command-group" }),
-                })
-            );
-            const groupLabel: KitParts["groupLabel"] = View.wrapPart(
-              search.groupLabel,
-              <B extends View.PartTarget<"div">>(options: {
-                readonly element: B;
-                readonly group: string;
-              }): ReturnType<B["attr"]> =>
-                search.groupLabel({
-                  ...options,
-                  element: styled(options.element, menuGroupLabelClass, { "data-slot": "command-label" }),
-                })
-            );
-            const parts: CommandBaseParts<Msg> &
-              CommandStackParts<Msg> &
-              CommandListPart & { readonly virtual: CommandVirtualSource | undefined } = {
-              items,
-              groups: groupsOf(items),
-              highlighted: search.highlighted,
-              listEmpty: search.listEmpty,
-              pages,
-              canGoBack,
-              inputGroup,
-              input,
-              addon,
-              back,
-              searchInput: (inputOptions = {}, ...addons) =>
-                inputGroup(h.div.class(inputOptions.class)).children(
-                  input(h.input),
-                  ...(addons.length > 0
-                    ? addons
-                    : [addon(h.div).children(back(h.button) ?? MagnifyingGlass(h))])
-                ),
-              list,
-              virtual:
-                props.virtualized === true
-                  ? {
-                      kitList: search.list,
-                      listClass: cn(slots.list(), commandListShellClass),
-                      highlightedIndex: items.findIndex((entry) => entry.value === search.highlighted),
-                    }
-                  : undefined,
-              empty,
-              emptyMessage: () => empty(h.div).children(strings.format("empty")),
-              status,
-              group,
-              groupLabel,
-              item,
-              pageTrigger: ({ element, value }) =>
-                pageItem({ element, value }).forward((node) =>
-                  node.children(CaretRight(h, { element: h.svg.class(slots.trailing()) }))
-                ),
-              shortcut: (element) =>
-                styled(KbdGroup(h, { element }), slots.trailing(), {
-                  "data-slot": "command-shortcut",
-                  "aria-hidden": "true",
-                }),
-              key: keyCap,
-              footer: (element) => styled(element, slots.footer(), { "data-slot": "command-footer" }),
-              hint,
-              navigateHint: (hintOptions = {}) =>
-                keyHint(["↑", "↓"], hintOptions.label ?? strings.format("navigate")),
-              selectHint: (hintOptions = {}) => keyHint(["↵"], hintOptions.label ?? strings.format("select")),
-              closeHint: (hintOptions = {}) =>
-                keyHint(["Esc"], hintOptions.label ?? closeStrings.format("close")),
-              backHint: (hintOptions = {}) =>
-                canGoBack ? keyHint(["⌫"], hintOptions.label ?? strings.format("back")) : undefined,
-            };
-            // SAFETY: `parts` holds every part; the props' type decides which of them the view sees.
-            return view(parts as CommandParts<Msg, P>);
-          },
+                const input: KitParts["input"] = View.wrapPart(
+                  search.input,
+                  <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
+                    search.input(
+                      pageKeys.input(
+                        InputGroup.Control(
+                          attributed(element, {
+                            "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
+                            placeholder: props.placeholder ?? strings.format("placeholder"),
+                          })
+                        )
+                      )
+                    )
+                );
+                const slottedItem = (slot: string): KitParts["item"] =>
+                  View.wrapPart(
+                    search.item,
+                    <B extends View.PartTarget<"div">>(options: {
+                      readonly element: B;
+                      readonly value: string;
+                    }): ReturnType<B["attr"]> =>
+                      search.item({
+                        ...options,
+                        element: styled(options.element, slots.item(), { "data-slot": slot }),
+                      })
+                  );
+                const item = slottedItem("command-item");
+                const pageItem = slottedItem("command-page-trigger");
+                const list: KitParts["list"] = View.wrapPart(
+                  search.list,
+                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> => {
+                    if (props.virtualized === true)
+                      throw new CommandCompositionError(
+                        "Command's list draws every row, and a virtualized search draws only the rows in view, by index. Draw its rows with CommandVirtualList, or drop `virtualized`."
+                      );
+                    return search.list(
+                      styled(still.root(element), cn(slots.list(), commandListShellClass), {
+                        "data-slot": "command-list",
+                      })
+                    );
+                  }
+                );
+                const empty: KitParts["empty"] = View.wrapPart(
+                  search.empty,
+                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                    search.empty(styled(element, slots.empty(), { "data-slot": "command-empty" }))
+                );
+                const status: KitParts["status"] = View.wrapPart(
+                  search.status,
+                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                    search.status(styled(element, slots.status(), { "data-slot": "command-status" }))
+                );
+                const group: KitParts["group"] = View.wrapPart(
+                  search.group,
+                  <B extends View.PartTarget<"div">>(options: {
+                    readonly element: B;
+                    readonly group: string;
+                  }): ReturnType<B["attr"]> =>
+                    search.group({
+                      ...options,
+                      element: styled(options.element, "", { "data-slot": "command-group" }),
+                    })
+                );
+                const groupLabel: KitParts["groupLabel"] = View.wrapPart(
+                  search.groupLabel,
+                  <B extends View.PartTarget<"div">>(options: {
+                    readonly element: B;
+                    readonly group: string;
+                  }): ReturnType<B["attr"]> =>
+                    search.groupLabel({
+                      ...options,
+                      element: styled(options.element, menuGroupLabelClass, { "data-slot": "command-label" }),
+                    })
+                );
+                const parts: CommandBaseParts<Msg> &
+                  CommandStackParts<Msg> &
+                  CommandListPart & { readonly virtual: CommandVirtualSource | undefined } = {
+                  items,
+                  groups: groupsOf(items),
+                  highlighted: search.highlighted,
+                  listEmpty: search.listEmpty,
+                  pages,
+                  canGoBack,
+                  inputGroup,
+                  input,
+                  addon,
+                  back,
+                  searchInput: (inputOptions = {}, ...addons) =>
+                    inputGroup(h.div.class(inputOptions.class)).children(
+                      input(h.input),
+                      ...(addons.length > 0
+                        ? addons
+                        : [addon(h.div).children(back(h.button) ?? MagnifyingGlass(h))])
+                    ),
+                  list,
+                  virtual:
+                    props.virtualized === true
+                      ? {
+                          kitList: View.wrapPart(
+                            search.list,
+                            <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                              search.list(still.root(element))
+                          ),
+                          listClass: cn(slots.list(), commandListShellClass),
+                          highlightedIndex: items.findIndex((entry) => entry.value === search.highlighted),
+                        }
+                      : undefined,
+                  empty,
+                  emptyMessage: () => empty(h.div).children(strings.format("empty")),
+                  status,
+                  group,
+                  groupLabel,
+                  item,
+                  pageTrigger: ({ element, value }) =>
+                    pageItem({ element, value }).forward((node) =>
+                      node.children(CaretRight(h, { element: h.svg.class(slots.trailing()) }))
+                    ),
+                  shortcut: (element) =>
+                    styled(KbdGroup(h, { element }), slots.trailing(), {
+                      "data-slot": "command-shortcut",
+                      "aria-hidden": "true",
+                    }),
+                  key: keyCap,
+                  footer: (element) => styled(element, slots.footer(), { "data-slot": "command-footer" }),
+                  hint,
+                  navigateHint: (hintOptions = {}) =>
+                    keyHint(["↑", "↓"], hintOptions.label ?? strings.format("navigate")),
+                  selectHint: (hintOptions = {}) =>
+                    keyHint(["↵"], hintOptions.label ?? strings.format("select")),
+                  closeHint: (hintOptions = {}) =>
+                    keyHint(["Esc"], hintOptions.label ?? closeStrings.format("close")),
+                  backHint: (hintOptions = {}) =>
+                    canGoBack ? keyHint(["⌫"], hintOptions.label ?? strings.format("back")) : undefined,
+                };
+                // SAFETY: `parts` holds every part; the props' type decides which of them the view sees.
+                return view(parts as CommandParts<Msg, P>);
+              },
+            }),
         }),
     });
   };
