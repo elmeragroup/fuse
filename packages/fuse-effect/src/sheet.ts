@@ -38,9 +38,10 @@
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, a sheet the consumer's model holds open when the
- *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
- *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled sheet closes
- *   with the Sheet or the pane it was in.
+ *   layout changes sends `RequestedClose` with the reason `focus-out`, the nearest in the kit's
+ *   closed set, while the old detail is still drawn, as React Fuse's uncontrolled sheet closes with
+ *   the Sheet or the pane it was in. A consumer that ignores it keeps the sheet open in the new
+ *   layout.
  *
  * **Decided differences from React Fuse**
  *
@@ -228,12 +229,13 @@ export const Sheet = <Msg, RV = never, RF = never>(
       swipeDirection: SIDE_TO_SWIPE_DIRECTION[side],
       virtualKeyboard: props.virtualKeyboard ?? true,
     },
-    // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Drawn
-    // open where its content moved, it draws nothing and asks to close, as Dialog.
+    // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Open
+    // where its content moves, it asks to close and keeps its portal until that content leaves, as
+    // Dialog.
     view: (drawer) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
-          const excluded = scope.excluded || (scope.dismissing && props.open);
+          const excluded = scope.excluded;
           const portal: KitDrawerParts["portal"] = excluded
             ? excludedPortal
             : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));

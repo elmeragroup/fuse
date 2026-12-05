@@ -32,8 +32,9 @@
  *   changes sends its `RequestedClose`, with the reason `focus-out`, as React Fuse's nested dialog
  *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing,
  *   so the dialogs open in it ask while they are still mounted, and then the new layout draws.
- *   Focus then moves as above. A dialog opened after that keeps its state, whether or not a Sheet
- *   opened. A dialog nested in one of them asks too. A dialog drawn only in a SkeletonReveal's
+ *   Each keeps its portal until then, so a dialog nested in one of them is still mounted and asks
+ *   too. Focus then moves as above. A dialog opened after that keeps its state, whether or not a
+ *   Sheet opened. A dialog drawn only in a SkeletonReveal's
  *   skeleton or leaving content asks nothing, as it never opened there. Popovers and menus close as
  *   focus leaves them.
  * - Top layer: the Sheet's, as Fuse's Sheet for Effect UI draws it.
