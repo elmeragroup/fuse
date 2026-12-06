@@ -20,6 +20,15 @@ export type { Coordinates };
 const POPOVER_BOX_RESET = "overflow:visible;background:transparent;border:0;padding:0";
 
 /**
+ * The browser's own width for a popover, set inline on a positioner that is one. The positioner
+ * stays where it is drawn, so a rule of its parent's that sizes each child, such as the Field root's
+ * full-width children, would stretch it to the viewport, and the kit would then shift the wide box
+ * to the viewport's edge, away from its anchor. A family's `style` and the consumer's inline style
+ * still come after it.
+ */
+const POPOVER_WIDTH = "width:fit-content";
+
+/**
  * How one overlay family draws its positioner. Each family states every setting.
  */
 export type PositionerSettings = {
@@ -86,7 +95,8 @@ const PlacePositioner = Mount.make(
  * settings, so a consumer who composes the kit-named parts gets what the wrapper's own composition
  * gets:
  *
- * - The browser's popover box is reset inline on a positioner that is the kit's manual popover.
+ * - The browser's popover box is reset inline on a positioner that is the kit's manual popover,
+ *   and its width is held to the browser's popover width.
  * - The popup's painted place is rounded to the device pixel each time the kit places it, padding
  *   included, as Floating UI rounds Base UI's positioners, unless the family keeps the kit's exact
  *   coordinates.
@@ -109,7 +119,7 @@ export const Positioner = Html.component({
   update: ($) => $.model,
   parts: (p) => ({
     root: p.part((b, settings: PositionerSettings) => {
-      const own = [settings.popoverBox ? POPOVER_BOX_RESET : undefined, settings.style]
+      const own = [settings.popoverBox ? `${POPOVER_BOX_RESET};${POPOVER_WIDTH}` : undefined, settings.style]
         .filter((declarations) => declarations !== undefined)
         .join(";");
       const placed = b.onMount(

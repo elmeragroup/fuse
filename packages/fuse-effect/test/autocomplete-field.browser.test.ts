@@ -237,6 +237,20 @@ describe("AutocompleteField", () => {
     expect(fieldBoxOf(input()).getBoundingClientRect().width).toBe(field.getBoundingClientRect().width);
   });
 
+  // The list's positioner stays in the Field root, whose rule widens every child to the full width,
+  // so a field away from the viewport's start had its list shifted to the viewport's edge.
+  it("opens the suggestions under its field box when the field sits away from the viewport's start", async () => {
+    const { host } = mountFruit();
+    host.style.marginInlineStart = "180px";
+    host.style.width = "200px";
+    await userEvent.fill(input(), "Ban");
+    await expect.element(page.getByRole("listbox")).toBeInTheDocument();
+    const box = fieldBoxOf(input()).getBoundingClientRect();
+    await expect
+      .poll(() => Math.abs(page.getByRole("listbox").element().getBoundingClientRect().left - box.left))
+      .toBeLessThanOrEqual(8);
+  });
+
   it("submits the typed text once under its name, and the text of a picked suggestion", async () => {
     mountFruit();
     await userEvent.fill(input(), "Kiwi");
