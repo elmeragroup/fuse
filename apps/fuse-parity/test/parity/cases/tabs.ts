@@ -43,10 +43,10 @@ export const parity: ParityModule = {
     ...ENABLED_TAB("tabs/default", 3),
     ...ENABLED_TAB("tabs/line vertical", 3),
     ...ENABLED_TAB("tabs/disabled tab", 2),
-    'tabs/line vertical tabs-content: data-index="0" (React) / "1" (Effect)':
-      "Base UI numbers a panel among the panels it has mounted; the kit numbers it by its tab's place in `tabs`. No Fuse class selects data-index",
   },
   recorded: {
+    'tabs/line vertical tabs-content: data-index="0" (React) / "1" (Effect)':
+      "Base UI numbers a panel among the panels it has mounted; the kit numbers it by its tab's place in `tabs`. No Fuse class selects data-index",
     ...Object.fromEntries(
       [
         "tabs/default tabs-trigger #1",

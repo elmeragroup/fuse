@@ -6,6 +6,7 @@ import { renderComboboxFieldOracle, submitComboboxFieldOracle } from "../../fixt
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { LABELLED_BY, SUBMIT_FOCUS } from "../shared-causes";
+import { COMBOBOX_GATED_DATA } from "./combobox";
 
 /** The frame around the combobox, and the closed field box with its input and its buttons. */
 const SLOTS = new Set([
@@ -139,6 +140,11 @@ export const parity: ParityModule = {
       ])
     ),
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: [
+    "data-combobox-inside",
+    "data-combobox-group",
+    "data-combobox-input",
+    "data-combobox-trigger",
+  ],
+  gatedData: COMBOBOX_GATED_DATA,
 };

@@ -7,8 +7,8 @@
  * - Kit shape: no kit module. Built as the kit builds its `Input`: a view function whose value lives
  *   in the consumer's model. `onUpdate` reports each edit, `onSubmit` a plain Enter, and `onClear`
  *   the clear button or Escape. It returns a headless component that holds the value the field
- *   mounted with, around its Fuse Field, or around the `LocaleReader` that draws the Field when the
- *   locale comes from the nearest `LocaleProvider`.
+ *   mounted with, around the `LocaleReader` that draws its Fuse Field, so a `locale` that arrives
+ *   later keeps the input and the Field's touched and dirty state.
  * - Parts: React Fuse's markup, drawn from `InputGroup`: the Root at `size`, an inline-start addon
  *   with the `MagnifyingGlass`, the input with the native cancel button hidden, and an inline-end
  *   addon with an `icon-sm` clear button and the `X`. The Field's root writes `data-empty` while the
@@ -243,14 +243,14 @@ const MountedValue = Html.component({
 });
 
 /**
- * Fuse's SearchField, inside its own Fuse Field. It returns the Field, or the `LocaleReader` that
- * draws it in the nearest provider's locale.
+ * Fuse's SearchField, inside its own Fuse Field. It returns the component that holds the mounted
+ * value, around the `LocaleReader` that draws the Field.
  *
  * @template Msg - The message the field sends.
  * @template R - The input element's requirements.
  * @param h - The consumer's view helper.
  * @param options - The value, the messages, the frame's options, `size`, `invalid` and `clearLabel`.
- * @returns The component that holds the mounted value, around the Field or the `LocaleReader`.
+ * @returns The component that holds the mounted value, around the `LocaleReader` and the Field.
  */
 export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchFieldOptions<Msg, R>) => {
   const {
@@ -266,23 +266,7 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
     id,
     locale,
     className,
-    label,
-    labelHidden,
-    description,
-    errorMessage,
-    requiredMessage,
-    pending,
-    success,
   } = options;
-  const frameOptions: FieldFrameOptions<Msg> = {
-    label,
-    labelHidden,
-    description,
-    errorMessage,
-    requiredMessage,
-    pending,
-    success,
-  };
   const readOnly = props.readOnly === true;
   const required = props.required === true;
   // The message a clear sends, read when the press or the key happens.
@@ -290,7 +274,7 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
   const draw = (resolved: string, initial: string) =>
     FieldFrame<Msg, R, "label">(h, {
       heading: "label",
-      options: frameOptions,
+      options,
       locale: resolved,
       empty: props.value === "",
       className,
@@ -326,15 +310,17 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
           onUpdate,
         });
         const strings = new LocalizedStringFormatter(resolved, searchFieldStrings);
+        const inert = readOnly || disabled;
         const clear = InputGroup.Button(h, {
           size: "icon-sm",
           element: h.button
             .attrs({ "aria-label": clearLabel ?? strings.format("clear"), tabindex: "-1" })
             // Hidden while the field is empty, keeping its space so the text does not shift.
             .class("group-data-empty/field:invisible")
-            .onMount(FocusInputOnClear()),
-          props: { disabled: readOnly || disabled },
-          onPress: cleared(),
+            .onMount(FocusInputOnClear())
+            // The message is asked for when the press happens, not while the view draws.
+            .on("click", () => (inert ? undefined : cleared())),
+          props: { disabled: inert },
         }).children(X(h, { element: h.svg }));
         return frame.draw(
           InputGroup.Root(h.div, { size }).children(
@@ -347,14 +333,12 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
         );
       },
     });
-  // The clear button's name needs the locale before the frame draws, so a locale from the nearest
-  // provider draws the whole field inside a `LocaleReader`.
+  // The clear button's name needs the locale before the frame draws, so the whole field is drawn
+  // inside a `LocaleReader`, whether or not `locale` is given, and adding it keeps the field.
   return MountedValue(h, {
     key,
     props: { value: props.value },
     view: ({ initial }) =>
-      locale === undefined
-        ? LocaleReader(h, { view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE, initial) })
-        : draw(locale, initial),
+      LocaleReader(h, { view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE, initial) }),
   });
 };

@@ -80,10 +80,13 @@ export type AutocompleteFieldOptions<Msg, RV, RF> = Omit<AutocompleteOptions<Msg
   FieldFrameOptions<Msg> &
   Pick<AutocompleteInputOptions, "showTrigger" | "showClear" | "clearLabel" | "triggerLabel"> & {
     /**
-     * The Autocomplete's props. The field always draws its popup, so `inline` and `inputInPopup` are
-     * left out.
+     * The Autocomplete's props. The field always draws its popup under the input, so `inline` and
+     * `inputInPopup` cannot be set.
      */
-    readonly props: Omit<KitAutocompleteProps, "inline" | "inputInPopup">;
+    readonly props: Omit<KitAutocompleteProps, "inline" | "inputInPopup"> & {
+      readonly inline?: undefined;
+      readonly inputInPopup?: undefined;
+    };
     /**
      * Whether the field is invalid: the input is marked `aria-invalid`, the field box takes the
      * invalid look, and the error shows.
@@ -170,8 +173,9 @@ export const AutocompleteField = <Msg, RV = never, RF = never>(
         ...kit,
         key: undefined,
         size,
-        // The field's `disabled` covers a disabled `FieldSet` around it.
-        props: { ...props, disabled: frame.disabled },
+        // The field's `disabled` covers a disabled `FieldSet` around it. Props built ahead of the
+        // call can still carry `inline` or `inputInPopup`, so both are written off here.
+        props: { ...props, disabled: frame.disabled, inline: false, inputInPopup: false },
         view: (autocomplete) =>
           frame.draw([
             autocomplete.inputWithButtons(frame.control(input), {

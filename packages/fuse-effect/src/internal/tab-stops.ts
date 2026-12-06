@@ -1,7 +1,7 @@
 /**
- * The navigation menu's one Tab-stop adapter: which elements Tab stops on, in what order, and
- * which element has focus, read in the element's own tree so that a menu inside a shadow root
- * works. Every Tab path in Fuse's navigation menus goes through it.
+ * The navigation menu's one Tab-stop adapter: which elements Tab stops on, and in what order, read
+ * in the element's own tree so that a menu inside a shadow root works. Every Tab path in Fuse's
+ * navigation menus goes through it.
  *
  * It applies the kit's own filtering, from `effect/ui/kit`'s `internal/dom.ts` (effect 4.2.0),
  * which the package does not export: the same candidates, `tabindex` order, and the elements Tab
@@ -96,18 +96,5 @@ export const tabStopsIn = (root: ParentNode): ReadonlyArray<HTMLElement> => {
     ...found.filter((element) => tabOrder(element) > 0).sort((a, b) => tabOrder(a) - tabOrder(b)),
     ...found.filter((element) => tabOrder(element) === 0),
   ];
-};
-
-/**
- * The element with focus as `node`'s tree sees it, followed into open shadow roots below it. In a
- * shadow root that focus has left, it is the document's.
- *
- * @param node - A node in the tree to read.
- * @returns The focused element, or `null`.
- */
-export const focusedFrom = (node: Node): Element | null => {
-  let active = treeOf(node).activeElement ?? node.ownerDocument?.activeElement ?? null;
-  while (active?.shadowRoot?.activeElement != null) active = active.shadowRoot.activeElement;
-  return active;
 };
 import { isFocusRoot, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";

@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../dist/styles.css";
@@ -63,6 +63,10 @@ const HarnessProps = Schema.Struct({
   rootSlot: Schema.NullOr(Schema.String),
   /** Keeps the alert open when it asks to close because its content moved. */
   keepsAlert: Schema.Boolean,
+  /** Adds a trailing notice through the consumer's root builder. */
+  trailingNotice: Schema.optional(Schema.Boolean),
+  /** Ignores the automatic open and provides an opener outside the list. */
+  manualOpen: Schema.optional(Schema.Boolean),
 });
 
 type HarnessOptions = typeof HarnessProps.Type;
@@ -148,14 +152,15 @@ const Harness = Html.component({
     const listDetail = ListDetail(h, {
       props: { open: model.open, split: model.view ?? undefined },
       onEmit: {
-        RequestedOpen: () => HarnessMessage.RequestedOpen(),
+        RequestedOpen: () => (props.manualOpen ? undefined : HarnessMessage.RequestedOpen()),
         RequestedClose: ({ reason }) => HarnessMessage.RequestedClose({ reason }),
       },
-      view: (parts) =>
-        (props.rootSlot === null
-          ? parts.root(h.div.class("flex-1"))
-          : parts.root(h.div.class("flex-1")).attr("data-slot", props.rootSlot)
-        ).children(
+      view: (parts) => {
+        const root = props.trailingNotice
+          ? h.div.forward((node) => node.children(h.span.children("Draft saved")))
+          : h.div;
+        const styled = parts.root(root.class("flex-1"));
+        return (props.rootSlot === null ? styled : styled.attr("data-slot", props.rootSlot)).children(
           parts
             .list(h.div)
             .children(
@@ -244,7 +249,8 @@ const Harness = Html.component({
             }),
             detail.close(h.button)?.children("Close details"),
           ])
-        ),
+        );
+      },
     });
     const frame = h.div
       .attrs({
@@ -252,7 +258,9 @@ const Harness = Html.component({
         style: `width: ${String(props.width)}px; height: 400px; display: flex`,
       })
       .children(listDetail);
-    return h.div.attr("style", props.around ?? undefined).children(frame);
+    return h.div
+      .attr("style", props.around ?? undefined)
+      .children(props.manualOpen ? button("Open from outside", HarnessMessage.OpenedItem()) : null, frame);
   },
 });
 
@@ -397,6 +405,39 @@ const frames = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 describe("ListDetail", () => {
+  it("follows the breakpoint when the consumer appends a child to the root", async () => {
+    mount({ width: SPLIT_PX - 1, trailingNotice: true, initiallyOpen: true });
+    await expect.element(page.getByText("Draft saved")).toBeInTheDocument();
+    await expect
+      .poll(() => frameIn().querySelector('[data-slot="list-detail"]')?.getAttribute("data-layout"))
+      .toBe("overlay");
+    await expect.element(page.getByRole("dialog", { name: "Henrik Aasen" })).toBeVisible();
+  });
+
+  it("forgets an ignored narrowing request once the split returns", async () => {
+    mount({ manualOpen: true });
+    await expect.element(complementary()).toBeVisible();
+    named("textbox", "Comment").focus();
+
+    resize(SPLIT_PX - 1);
+    await expect.poll(() => complementary().elements()).toHaveLength(0);
+    expect(dialog().elements()).toHaveLength(0);
+    resize(SPLIT_PX);
+    await expect.element(complementary()).toBeVisible();
+
+    const opener = named("button", "Open from outside");
+    opener.focus();
+    resize(SPLIT_PX - 1);
+    await expect.poll(() => complementary().elements()).toHaveLength(0);
+    await userEvent.click(opener);
+    await expect.element(dialog()).toBeVisible();
+    await expect.poll(() => dialog().element().contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => dialog().elements()).toHaveLength(0);
+    await expect.poll(() => document.activeElement?.textContent).toBe("Open from outside");
+  });
+
   it("shows the detail as a complementary pane named by its title from the breakpoint", async () => {
     mount();
 
@@ -485,6 +526,97 @@ describe("ListDetail", () => {
   });
 
   describe("crossing the breakpoint", () => {
+    it("keeps focus moved to the list when the pane takes over the detail", async () => {
+      const { host } = mount({ width: SPLIT_PX - 1 });
+      await userEvent.click(named("button", "Order 4012"));
+      await expect.element(dialog()).toBeVisible();
+      await userEvent.click(named("textbox", "Comment"));
+      const refresh = named("button", "Refresh");
+
+      // Focus a list control as soon as the pane has joined the page, before its delayed handoff.
+      const moved = new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (host.querySelector("aside") === null) return;
+          observer.disconnect();
+          refresh.focus();
+          resolve();
+        });
+        observer.observe(host, { childList: true, subtree: true });
+        onTestFinished(() => observer.disconnect());
+      });
+      resize(SPLIT_PX);
+      await moved;
+      expect(document.activeElement).toBe(refresh);
+      await frames();
+      expect(document.activeElement).toBe(refresh);
+    });
+
+    it("keeps focus the app moves into the pane as it joins the page", async () => {
+      const { host } = mount({ width: SPLIT_PX - 1 });
+      await userEvent.click(named("button", "Order 4012"));
+      await expect.element(dialog()).toBeVisible();
+      await userEvent.click(named("textbox", "Comment"));
+
+      // Focus the pane's comment field as soon as it takes focus, before the pane's delayed handoff.
+      const moved = new Promise<HTMLInputElement>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const comment = host.querySelector<HTMLInputElement>("aside input");
+          if (comment === null) return;
+          comment.focus();
+          if (document.activeElement !== comment) return;
+          observer.disconnect();
+          resolve(comment);
+        });
+        observer.observe(host, { childList: true, subtree: true, attributes: true });
+        onTestFinished(() => observer.disconnect());
+      });
+      resize(SPLIT_PX);
+      const comment = await moved;
+      await frames();
+      await frames();
+      expect(document.activeElement).toBe(comment);
+    });
+
+    it("keeps focus moved to the list after the dialog closes and before the pane joins the page", async () => {
+      const { host } = mount({ width: SPLIT_PX - 1 });
+      await userEvent.click(named("button", "Order 4012"));
+      await expect.element(dialog()).toBeVisible();
+      await userEvent.click(named("textbox", "Comment"));
+      const refresh = named("button", "Refresh");
+
+      // Focus a list control once the dialog has closed, while the pane is not yet in the page.
+      let moved = false;
+      const observer = new MutationObserver(() => {
+        if (openState() !== "closed" || host.querySelector("aside") !== null) return;
+        refresh.focus();
+        moved = document.activeElement === refresh;
+        if (moved) observer.disconnect();
+      });
+      observer.observe(host, { childList: true, subtree: true, characterData: true, attributes: true });
+      onTestFinished(() => observer.disconnect());
+
+      resize(SPLIT_PX);
+      await expect.element(complementary()).toBeVisible();
+      expect(moved).toBe(true);
+      await frames();
+      expect(document.activeElement).toBe(refresh);
+    });
+
+    it("moves focus to the pane when the root widens again after a narrowing opened the dialog", async () => {
+      mount();
+      await userEvent.click(named("button", "Order 4012"));
+      await userEvent.click(named("textbox", "Comment"));
+      resize(SPLIT_PX - 1);
+      await expect.element(dialog()).toBeVisible();
+      await userEvent.click(named("textbox", "Comment"));
+
+      resize(SPLIT_PX);
+      const pane = complementary();
+      await expect.element(pane).toBeVisible();
+      await frames();
+      expect(document.activeElement).toBe(pane.element());
+    });
+
     it("moves an open dialog's focus to the pane when the root widens", async () => {
       mount({ width: SPLIT_PX - 1 });
       await userEvent.click(named("button", "Order 4012"));

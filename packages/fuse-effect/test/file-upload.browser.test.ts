@@ -350,6 +350,7 @@ describe("FileUpload pickers", () => {
     await userEvent.click(button("Add files"));
     await vi.waitFor(() => expect(picker.opened).toHaveLength(1));
     expect(picker.opened[0]?.hasAttribute("webkitdirectory")).toBe(true);
+    expect(picker.opened[0]?.multiple).toBe(true);
     picker.choose([png("meter.png"), txt("notes.txt")]);
     await expect.element(log()).toHaveTextContent("picked meter.png | invalid-type notes.txt #0");
   });
@@ -646,6 +647,44 @@ describe("FileUpload Dropzone", () => {
     await expect
       .element(log())
       .toHaveTextContent("picked photos/meter.png,photos/2024/a.png | invalid-type photos/notes.txt #0");
+  });
+
+  it("does not start reading a dropped subfolder after its upload unmounts", async () => {
+    const { host, stop } = mountPosted({ directory: true });
+    let finishRead: (() => void) | undefined;
+    let subfolderReads = 0;
+    dropFolder(slot(host, "file-upload-dropzone"), {
+      name: "photos",
+      children: [{ name: "archive", children: [png("meter.png")], deferRead: () => subfolderReads++ }],
+      deferRead: (deliver) => {
+        finishRead = deliver;
+      },
+    });
+    await expect.poll(() => finishRead !== undefined).toBe(true);
+    await stop();
+    if (finishRead === undefined) throw new Error("Expected the parent folder's read callback");
+    finishRead();
+    await Promise.resolve();
+    expect(subfolderReads).toBe(0);
+  });
+
+  it("takes a later drop while an earlier dropped folder is still being read", async () => {
+    const { host } = mountPosted({ directory: true });
+    // The folder's first batch waits for the test; every later one is handed out at once.
+    let finishRead: (() => void) | undefined;
+    dropFolder(slot(host, "file-upload-dropzone"), {
+      name: "photos",
+      children: [png("meter.png")],
+      deferRead: (deliver) => {
+        if (finishRead === undefined) finishRead = deliver;
+        else deliver();
+      },
+    });
+    await expect.poll(() => finishRead !== undefined).toBe(true);
+    drag(slot(host, "file-upload-dropzone"), [png("loose.png")]);
+    await expect.element(log()).toHaveTextContent("picked loose.png #0");
+    finishRead?.();
+    await expect.element(log()).toHaveTextContent("picked loose.png | picked photos/meter.png #0");
   });
 });
 

@@ -1,5 +1,7 @@
-import type { ESTree, Rule } from "@oxlint/plugins";
+import type { Rule } from "@oxlint/plugins";
 import { plugin as shadcn } from "@shadcn/lint";
+
+import { memberProperty } from "../ast-names.ts";
 
 /** shadcn's unknown-class rule, which reads JSX class attributes and calls to a merge function. */
 const unknownClasses = shadcn.rules["no-unknown-classes"];
@@ -13,17 +15,6 @@ const rawColors = shadcn.rules["no-raw-colors"];
 
 /** The merge function shadcn's rule reads by default, under which a `.class(...)` call is checked. */
 const MERGE_FUNCTION = "cn";
-
-/** Whether `node` calls a builder's `class` method, as Effect UI's `h.div.class("w-full")` does. */
-function isClassCall(node: ESTree.CallExpression): boolean {
-  const { callee } = node;
-  return (
-    callee.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.property.type === "Identifier" &&
-    callee.property.name === "class"
-  );
-}
 
 /**
  * Effect UI writes classes through builder member calls, such as `h.div.class("w-full")`, which
@@ -57,7 +48,7 @@ export const effectUiClasses: Rule = {
     };
     return {
       CallExpression(node) {
-        if (!isClassCall(node)) return;
+        if (memberProperty(node.callee) !== "class") return;
         check({ ...node, callee: { ...node.callee, type: "Identifier", name: MERGE_FUNCTION } });
       },
       Property(node) {

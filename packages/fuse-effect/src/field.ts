@@ -23,8 +23,9 @@
  * - Orientation: `vertical`, `horizontal` or `responsive`, which is vertical until the nearest
  *   `FieldGroup` is 28rem wide, then horizontal, as in React Fuse.
  * - Set and group: `FieldSet` is React Fuse's `Field.Set` on the kit's `Fieldset`: a native
- *   `<fieldset>` named by its legend, which disables every field inside it. `FieldGroup` is React
- *   Fuse's `Field.Group`, a column of fields with no kit module, drawn on the consumer's builder.
+ *   `<fieldset>` named by its legend, which disables every field inside it, and lists its description
+ *   after the ids the consumer's own `aria-describedby` lists. `FieldGroup` is React Fuse's
+ *   `Field.Group`, a column of fields with no kit module, drawn on the consumer's builder.
  * - Press layout hold: as React Fuse's does (#1344), the root holds its height from a press outside
  *   the focused field until that press's click lands, so a message the blur shows or removes, as
  *   the kit's `Validation` does in its `"onBlur"` mode, cannot move the pressed target. Both run
@@ -47,6 +48,7 @@ import * as View from "effect/ui/View";
 
 import { fieldLegendVariants, fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 
+import { describedAfter } from "./internal/described-by";
 import { PressLayoutHold } from "./internal/press-layout-hold";
 import { styled } from "./internal/styled";
 
@@ -187,15 +189,16 @@ export const FieldSet = <Msg, RV = never, RF = never>(
       // The kit keeps the legend's id to itself, and writes it on the legend part, so the
       // description takes an id from it that no other set can have.
       const descriptionId = `${String(set.legend(h.div).elementAttrs.id)}-description`;
-      const describedBy: Readonly<Record<string, string>> = described
-        ? { "aria-describedby": descriptionId }
-        : {};
       return view({
         ...set,
         root: View.wrapPart(
           set.root,
           <B extends View.PartTarget<"fieldset">>(element: B): ReturnType<B["attr"]> =>
-            set.root(styled(element, slots.set(), { ...describedBy, "data-slot": "field-set" }))
+            set.root(
+              styled(described ? describedAfter(element, [descriptionId]) : element, slots.set(), {
+                "data-slot": "field-set",
+              })
+            )
         ),
         legend: View.wrapPart(
           set.legend,

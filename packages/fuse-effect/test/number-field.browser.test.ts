@@ -99,6 +99,7 @@ const QuantityMessage = UiSchema.TaggedEnum({
   Updated: { value: Schema.NullOr(Schema.Finite) },
   Committed: { value: Schema.NullOr(Schema.Finite) },
   SetSeven: {},
+  SetLocale: {},
 });
 
 /**
@@ -109,10 +110,14 @@ const QuantityMessage = UiSchema.TaggedEnum({
 const Quantity = Html.component({
   name: "QuantityFixture",
   props: QuantityProps,
-  model: Schema.Struct({ value: Schema.NullOr(Schema.Finite), changes: Schema.Array(Change) }),
+  model: Schema.Struct({
+    value: Schema.NullOr(Schema.Finite),
+    changes: Schema.Array(Change),
+    override: Schema.Boolean,
+  }),
   message: QuantityMessage,
 }).make({
-  init: ({ props }) => ({ value: props.value, changes: [] }),
+  init: ({ props }) => ({ value: props.value, changes: [], override: false }),
   update: {
     Updated: ($, { value }) =>
       $.evolve({
@@ -122,12 +127,14 @@ const Quantity = Html.component({
     Committed: ($, { value }) =>
       $.evolve({ changes: (changes) => [...changes, { kind: "committed" as const, value }] }),
     SetSeven: ($) => $.evolve({ value: 7 }),
+    SetLocale: ($) => $.evolve({ override: true }),
   },
   view: (h, model) => {
     const p = h.props;
     // The form never navigates, so Enter's implicit submission keeps the page.
     const body = h.form
-      .attr("aria-label", "Order")
+      .attrs({ "aria-label": "Order", "data-override": String(model.override) })
+      .on("keyup", ({ key }) => (key === "F2" ? QuantityMessage.SetLocale() : undefined))
       .on("submit", () => undefined, { preventDefault: true })
       .children(
         FieldSet(h, {
@@ -138,6 +145,7 @@ const Quantity = Html.component({
               NumberField(h, {
                 props: {
                   value: model.value,
+                  locale: model.override ? "en-US" : undefined,
                   name: "qty",
                   min: p.min ?? undefined,
                   max: p.max ?? undefined,
@@ -488,6 +496,33 @@ describe("NumberField frame", () => {
 });
 
 describe("NumberField commits", () => {
+  it("keeps focus and the decimal draft when an equivalent locale override is added", async () => {
+    mount({ value: null });
+    const field = textbox("Quantity");
+    await userEvent.click(field);
+    await userEvent.keyboard("12.");
+    await expect.element(field).toHaveValue("12.");
+    await userEvent.keyboard("{F2}");
+    await expect.element(page.getByRole("form", { name: "Order" })).toHaveAttribute("data-override", "true");
+    expect(field.element()).toHaveValue("12.");
+    expect(field.element()).toHaveFocus();
+  });
+
+  it("drops a draft rather than reading it in a locale that arrives before blur", async () => {
+    // nb-NO writes one and a half as "1,5", where en-US reads the comma as a group separator.
+    mount({ provider: "nb-NO", value: null });
+    const field = textbox("Quantity");
+    await userEvent.click(field);
+    await userEvent.keyboard("1,5");
+    await userEvent.keyboard("{F2}");
+    await expect.element(page.getByRole("form", { name: "Order" })).toHaveAttribute("data-override", "true");
+    // The new locale remounts the input, which shows the model's value in en-US and has no focus.
+    await expect.element(field).toHaveValue("1.5");
+    expect(field.element()).not.toHaveFocus();
+    field.element().blur();
+    expect(changes().filter((change) => change.kind === "committed")).toEqual([]);
+  });
+
   it("commits a typed value once on blur, not on each character or on Enter", async () => {
     mount({ value: null });
     await userEvent.click(textbox("Quantity"));

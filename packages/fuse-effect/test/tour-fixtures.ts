@@ -87,8 +87,11 @@ export const DemoProps = Schema.Struct({
   beacons: Schema.Array(TourDefinitionSchema),
   autoStartCooldownMs: Schema.optional(Schema.Finite),
   initialRecords: Schema.optional(Schema.Record(Schema.String, TourRecordSchema)),
-  /** What the popup's body adds: a "Note" text input, or a part that throws while a step shows. */
-  extras: Schema.Literals(["none", "note", "throwing"]),
+  /**
+   * What the popup's body adds: a "Note" text input, a part that throws while a step shows, or a
+   * second close button named "Dismiss", as a view that draws one per breakpoint.
+   */
+  extras: Schema.Literals(["none", "note", "throwing", "twoCloses"]),
   /** The checklist controls of React Fuse's `Checklist`. */
   checklist: Schema.Boolean,
   /** A hidden "Shift" button that moves the usage card 120px down without changing the page height. */
@@ -99,6 +102,8 @@ export const DemoProps = Schema.Struct({
   tooltip: Boolean$,
   /** Whether the app stops drawing the `Tour` as it hears `Ended`, as an app that navigates away. */
   leaveOnEnd: Boolean$,
+  /** Whether the tours have no Start buttons, so only `autoStart` starts them. */
+  autoOnly: Boolean$,
 });
 
 export type DemoOptions = typeof DemoProps.Type;
@@ -117,6 +122,7 @@ const DEFAULTS: DemoOptions = {
   late: "none",
   tooltip: false,
   leaveOnEnd: false,
+  autoOnly: false,
 };
 
 const popupBody = (
@@ -134,7 +140,13 @@ const popupBody = (
         popup.next(h.button),
       ]
     : [
-        popup.header(h.div).children(popup.progress(h.div), popup.close()),
+        popup
+          .header(h.div)
+          .children(
+            popup.progress(h.div),
+            popup.close(),
+            extras === "twoCloses" ? popup.close({ label: "Dismiss" }) : null
+          ),
         popup.title(h.h2, words?.title),
         popup.description(h.p, words?.description),
         popup.footer(h.div).children(popup.skip(h.button), popup.prev(h.button), popup.next(h.button)),
@@ -212,7 +224,9 @@ const Demo = Html.component({
             h.div
               .key(each.id)
               .children(
-                tour.trigger(h.button, TourRequest.Start({ tour: each })).children(`Start ${each.id}`),
+                h.props.autoOnly
+                  ? null
+                  : tour.trigger(h.button, TourRequest.Start({ tour: each })).children(`Start ${each.id}`),
                 h.output.attr("aria-label", `${each.id} state`).children(tourStateOf(model.session, each.id))
               )
           ),

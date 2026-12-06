@@ -5,7 +5,7 @@ import type { CalendarFixtureOptions } from "../../fixtures/effect/calendar";
 import { renderRangeCalendarOracle } from "../../fixtures/react/calendar";
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
-import { CALENDAR_SLOTS, HEADING_SPAN, calendarCauses } from "./calendar";
+import { CALENDAR_GATED_DATA, CALENDAR_SLOTS, HEADING_SPAN, calendarCauses } from "./calendar";
 
 const KIT_RANGE_ENDS =
   "the kit's own range-end markers stay on the day beside React Fuse's data-selection-start and data-selection-end, which the wrapper writes from them and the recipe styles";
@@ -59,5 +59,5 @@ export const parity: ParityModule = {
     "range-calendar/two-months calendar-month-heading > span: 2 in React, 0 in Effect": HEADING_SPAN,
   },
   idReferences: [],
-  gatedData: [],
+  gatedData: CALENDAR_GATED_DATA,
 };

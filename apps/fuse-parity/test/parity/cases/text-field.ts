@@ -8,6 +8,7 @@ import { renderTextFieldFrameOracle, submitTextFieldOracle } from "../../fixture
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { LABELLED_BY, SUBMIT_FOCUS } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The parts of the Form, Field, Input and Button that the text field fixture draws. */
 const SLOTS = new Set([
@@ -118,5 +119,5 @@ export const parity: ParityModule = {
     ])
   ),
   idReferences: [],
-  gatedData: [],
+  gatedData: BUTTON_GATED_DATA,
 };

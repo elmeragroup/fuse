@@ -18,6 +18,9 @@
  *   bar falls away and leaves the page once its transitions finish. The leaving bar is `inert`, and
  *   its count keeps the last value above zero. If focus was in the bar, as after Clear, it returns
  *   to the element it came from, or leaves the page when that element is gone, as in React Fuse.
+ *   The presence finds the bar by `data-fuse-action-bar`, which carries the bar's own id, so a bar
+ *   whose `data-slot` the consumer renames still settles its exit. React Fuse holds the bar in a
+ *   ref and writes no such attribute. Row F records it without gating.
  * - Announcements: a visually hidden `role="status"` region announces the count, such as
  *   "3 selected", each time it changes. The count part itself is not a live region.
  * - Strings: the bar's name is `aria-label`, else "Bulk actions"; Clear's name is its `label`, else
@@ -132,7 +135,7 @@ const draw = <Msg, RV>(h: Html.H<Msg>, options: ActionBarOptions<Msg, RV>, local
           options.view({
             root: (element) =>
               toolbar.root(
-                styled(element, slots.root(), { "data-slot": "action-bar" }).forward((node) =>
+                presence.bar(styled(element, slots.root(), { "data-slot": "action-bar" })).forward((node) =>
                   node.attrs({
                     "aria-label":
                       options["aria-labelledby"] === undefined

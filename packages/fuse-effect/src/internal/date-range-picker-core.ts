@@ -6,7 +6,6 @@
  * stay in this component's model.
  */
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -16,17 +15,17 @@ import * as Html from "effect/ui/html/Html";
 import { DateField, Fieldset, Popover, RangeCalendar } from "effect/ui/kit";
 import { DateFieldProps, PopoverDismissReason, RangeCalendarProps } from "effect/ui/kit";
 import * as Positioning from "effect/ui/kit/Positioning";
-import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { isFocusRoot, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { LocaleProvider, SupportedLocaleSchema } from "../locale-provider";
 import { outOfRange, todayFrom } from "./calendar-grid";
+import { TrackValidity } from "./date-validity";
 import { DEFAULT_LOCALE } from "./locale-reader";
+import type { OnEmit } from "./picker-keys";
 import { PickerKeys } from "./picker-keys";
 
 /** A range whose ends may be missing: the ends the picker shows. */
@@ -262,58 +261,6 @@ const showing = <S extends { emit: (event: RangeCoreEvents) => S }>(
 const disabledBy = (props: RangeCoreProps, fieldset: { readonly disabled: boolean } | undefined): boolean =>
   props.disabled === true || fieldset?.disabled === true;
 
-const ValidityArgs = Schema.Struct({
-  /** The input's custom validity, `""` while valid. */
-  message: Schema.String,
-  /** The id of the control that takes focus in this input's place, or `""` for the input itself. */
-  focusTo: Schema.String,
-});
-
-/**
- * Sets an input's custom validity to its message, `""` while valid, so the form around the picker
- * refuses to submit ends that make no valid range, as React Fuse's native validation does. The kit's
- * hidden inputs carry the ends' values, and the browser's checks would pass them. With `focusTo`,
- * the input stands in for that control: a focus the form's validation gives it moves on to the
- * control, as React Fuse's hidden end input moves it to the end's first segment.
- */
-const TrackValidity = Mount.makeStream(
-  "Fuse.DateRangePicker.Validity",
-  { args: ValidityArgs },
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-  (input: unknown, args, changes) => {
-    if (!isHTMLElementNamed(input, "input")) return Stream.empty;
-    let focusTo = args.focusTo;
-    const apply = (next: typeof ValidityArgs.Type) =>
-      Effect.sync(() => {
-        focusTo = next.focusTo;
-        input.setCustomValidity(next.message);
-      });
-    const forward = Stream.callback<never>(() =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const controller = new AbortController();
-          input.addEventListener(
-            "focus",
-            () => {
-              const root = input.getRootNode();
-              if (focusTo !== "" && isFocusRoot(root)) root.getElementById(focusTo)?.focus();
-            },
-            { signal: controller.signal }
-          );
-          return controller;
-        }),
-        (controller) => Effect.sync(() => controller.abort())
-      )
-    );
-    const follow = Stream.concat(Stream.make(args), changes).pipe(
-      Stream.tap(apply),
-      Stream.ensuring(Effect.sync(() => input.setCustomValidity(""))),
-      Stream.drain
-    );
-    return Stream.merge(follow, forward);
-  }
-);
-
 /** What the nearest `LocaleProvider` shares. */
 type ProviderValue = Component.Shared.Value<typeof LocaleProvider>;
 
@@ -401,11 +348,17 @@ const DateRangePickerCore = Html.component({
       return showing($, event === null ? step : step.emit(event), range.start);
     },
     // The consumer set a range the draft was not typed against and did not clear: the draft is
-    // spent, also for a `null` the consumer sets later.
-    ObservedValue: ($, { value }) =>
-      $.model.draft === null || liveDraft($.model.draft, value) !== null
-        ? $.model
-        : $.evolve({ draft: null }),
+    // spent, also for a `null` the consumer sets later. A `null` that takes the draft's clear
+    // rebases it on that `null`, so any range the consumer sets after it, the one it held before
+    // too, retires the draft.
+    ObservedValue: ($, { value }) => {
+      const draft = $.model.draft;
+      if (draft === null) return $.model;
+      if (liveDraft(draft, value) === null) return $.evolve({ draft: null });
+      return draft.cleared && value === null && draft.base !== null
+        ? $.evolve({ draft: { ...draft, base: null } })
+        : $.model;
+    },
   },
   subscriptions: ({ props, model }) => {
     const value = valueOf(props);
@@ -422,7 +375,6 @@ const DateRangePickerCore = Html.component({
     const { props } = p;
     const provider = p.reads.provider;
     const locale = props.locale ?? provider?.locale ?? DEFAULT_LOCALE;
-    const today = todayOf(props, provider);
     const ends = shownEnds(model.draft, props);
     const disabled = disabledBy(props, p.reads.fieldset);
     const popupId = p.id("popup");
@@ -439,13 +391,15 @@ const DateRangePickerCore = Html.component({
       readOnly: props.readOnly,
       required: props.required,
     });
+    // Each end is keyed by the locale too, so a new locale remounts it rather than reading its text
+    // in another order.
     return p.child(DateField, {
-      key: "start",
+      key: `start ${locale}`,
       props: fieldProps("start"),
       onEmit: { Committed: ({ date }) => RangeCoreMessage.CommittedStart({ date }) },
       parts: (start) =>
         p.child(DateField, {
-          key: "end",
+          key: `end ${locale}`,
           props: fieldProps("end"),
           onEmit: { Committed: ({ date }) => RangeCoreMessage.CommittedEnd({ date }) },
           parts: (end) =>
@@ -491,7 +445,6 @@ const DateRangePickerCore = Html.component({
                     // so closing changes the key too.
                     session: `${props.open ? "open" : "closed"}:${String(model.presets)}`,
                     locale,
-                    today,
                   }),
                 }),
             }),
@@ -575,8 +528,6 @@ export type RangeCoreParts = Component.Headless.Parts<typeof Popover> & {
   readonly session: string;
   /** The locale: the `locale` prop, else the nearest provider's, else `en-US`. */
   readonly locale: SupportedLocale;
-  /** Today: the `today` prop, else the nearest provider's, else the clock's. */
-  readonly today: DateTime.Utc;
 };
 
 /** The kit RangeCalendar's parts, which the calendar session gives its view. */
@@ -613,7 +564,7 @@ export const dateRangePickerCore = <Msg, RV>(
   options: {
     readonly key: string | undefined;
     readonly props: RangeCoreProps;
-    readonly onEmit: (event: RangeCoreEvents) => Msg | undefined;
+    readonly onEmit: OnEmit<RangeCoreEvents, Msg>;
     readonly view: (parts: RangeCoreParts) => View.Content<NoInfer<Msg>, RV | DateRangePickerCalendarOwner>;
   }
 ): View.Content<Msg, Exclude<RV, DateRangePickerCalendarOwner>> => DateRangePickerCore(h, options);

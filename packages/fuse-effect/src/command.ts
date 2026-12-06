@@ -8,12 +8,12 @@
  * - Kit shape: the kit has no Command module, so this one is built as the kit builds its own. React
  *   Fuse's Command is Base UI's Autocomplete, always open with its list inline, and the kit's
  *   `Autocomplete` with `inline` is the same widget, "as in a command palette", so the search is
- *   that kit call, and `Command` returns its result. Its `ListNavigation` moves the highlight, its
- *   matchers filter, and focus stays in the input while `aria-activedescendant` names the
- *   highlighted row. The consumer's model owns the query, the page stack and the dialog's open
- *   state. `Updated` asks for a new query, `Picked` reports a row run with a click or Enter,
- *   `Pushed` and `Popped` ask for a page to go on or off the stack, and `Highlighted` reports the
- *   highlight.
+ *   that kit call, and `Command` returns it inside its `LocaleReader`. Its `ListNavigation` moves
+ *   the highlight, its matchers filter, and focus stays in the input while
+ *   `aria-activedescendant` names the highlighted row. The consumer's model owns the query, the
+ *   page stack and the dialog's open state. `Updated` asks for a new query, `Picked` reports a row
+ *   run with a click or Enter, `Pushed` and `Popped` ask for a page to go on or off the stack, and
+ *   `Highlighted` reports the highlight.
  * - Parts and their `data-slot`: `inputGroup` is `command-input`, the InputGroup field box, and
  *   `input` is its `input-group-control`, the combobox. `searchInput` draws both with the search
  *   icon, or `back` on a page above the first, as React Fuse's `Command.Input` does. `addon` is
@@ -76,10 +76,11 @@
  *   `pageLabel`, so the input stays mounted across pages, where React Fuse mounts a page's input
  *   and focuses it.
  * - Items are `{ value, label }` records, as the kit's, with `group` for a grouped search and
- *   `page` for a row that opens a page. React Fuse takes any item with `itemToStringValue`, and
- *   groups of items. A row runs through `Picked`, not an `onClick` on the row, and a page trigger
- *   asks for its page through `Pushed`, which the consumer may ignore, where React Fuse's
- *   `preventDefault()` keeps it closed.
+ *   `page` for a row that opens a page. A grouped search draws each group once, where it first
+ *   appears, with all its items, so a group's items need not be next to each other. React Fuse
+ *   takes any item with `itemToStringValue`, and groups of items. A row runs through `Picked`, not
+ *   an `onClick` on the row, and a page trigger asks for its page through `Pushed`, which the
+ *   consumer may ignore, where React Fuse's `preventDefault()` keeps it closed.
  * - `filter` names a matcher, or `"none"` for results the consumer filtered, as the kit's, where
  *   React Fuse takes a function or `null`.
  * - The Dialog is a separate `CommandDialog` around the palette, as Fuse's Dialog for Effect UI, so
@@ -283,9 +284,12 @@ export type CommandHintOptions = {
 
 /** The parts of every palette. */
 type CommandBaseParts<Msg> = {
-  /** The filtered items to draw, in order, as the consumer passed them. */
+  /** The filtered items to draw, in order, as the consumer passed them, each group's together. */
   readonly items: ReadonlyArray<AnyItem>;
-  /** The filtered items split by `group`, in order, dropping groups with nothing left. */
+  /**
+   * The filtered items split by `group`, in the order each group first appears, dropping groups
+   * with nothing left.
+   */
   readonly groups: ReadonlyArray<{ readonly group: string; readonly items: ReadonlyArray<AnyItem> }>;
   /** The value of the highlighted row, or `null`. */
   readonly highlighted: string | null;
@@ -463,6 +467,20 @@ const kitItem = (item: AnyItem): AutocompleteItem => ({
   group: item.group,
 });
 
+/**
+ * The items with each group's together, the groups in the order they first appear and each group's
+ * items in their own order, so a group that comes back later in the list is still one group.
+ */
+const byGroup = (items: ReadonlyArray<AnyItem>): ReadonlyArray<AnyItem> => {
+  const runs = new Map<string | undefined, Array<AnyItem>>();
+  for (const item of items) {
+    const run = runs.get(item.group);
+    if (run === undefined) runs.set(item.group, [item]);
+    else run.push(item);
+  }
+  return [...runs.values()].flat();
+};
+
 /** Splits filtered items into runs of one group, as the kit's `groups` does. */
 const groupsOf = (items: ReadonlyArray<AnyItem>) => {
   const groups: Array<{ group: string; items: Array<AnyItem> }> = [];
@@ -476,14 +494,14 @@ const groupsOf = (items: ReadonlyArray<AnyItem>) => {
 
 /**
  * Fuse's command palette: the kit's inline `Autocomplete` drawn with Fuse's recipes. It returns the
- * kit call's own result.
+ * `LocaleReader` around the kit call, so adding or dropping `props.locale` keeps the search.
  *
  * @template Msg - The message the palette's view sends.
  * @template P - The palette's props.
  * @template RV - What the view requires.
  * @param h - The consumer's view helper.
  * @param options - The props, the event handlers and a `view` over the parts.
- * @returns The kit autocomplete.
+ * @returns The `LocaleReader` around the kit autocomplete.
  */
 export const Command = <Msg, const P extends CommandProps, RV = never>(
   h: Html.H<Msg>,
@@ -501,22 +519,22 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
   const pages: ReadonlyArray<string> = props.pages ?? [];
   const canGoBack = pages.length > 1;
   const byValue = new Map(props.items.map((item) => [item.value, item]));
+  // The rows and the highlight follow the drawn groups.
+  const listed = props.grouped === true ? byGroup(props.items) : props.items;
   const draw = (locale: SupportedLocale) => {
     const strings = new LocalizedStringFormatter(locale, commandStrings);
     const closeStrings = new LocalizedStringFormatter(locale, overlayCloseStrings);
     const matcher = makeAutocompleteFilter(locale);
     const filter = props.filter ?? "contains";
     const filtered =
-      filter === "none"
-        ? props.items
-        : props.items.filter((item) => matcher[filter](item.label, props.value));
+      filter === "none" ? listed : listed.filter((item) => matcher[filter](item.label, props.value));
     return KitAutocomplete<Msg, RV>(h, {
       key,
       props: {
         open: false,
         inline: true,
         value: props.value,
-        items: props.items.map(kitItem),
+        items: listed.map(kitItem),
         filteredItems: filtered.map(kitItem),
         autoHighlight: props.autoHighlight ?? "always",
         keepHighlight: props.keepHighlight ?? true,
@@ -570,95 +588,61 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
                       }).children(ArrowLeft(h))
                     : undefined;
                 const addon = <R>(element: TagBuilder<Msg, R, "div">) => InputGroup.Addon<Msg, R>(element);
-                const inputGroup: KitParts["inputGroup"] = View.wrapPart(
-                  search.inputGroup,
-                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                    search.inputGroup(
-                      styled(InputGroup.Root(element), slots.input(), { "data-slot": "command-input" })
-                    )
-                );
-                const input: KitParts["input"] = View.wrapPart(
-                  search.input,
-                  <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-                    search.input(
-                      pageKeys.input(
-                        InputGroup.Control(
-                          attributed(element, {
-                            "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
-                            placeholder: props.placeholder ?? strings.format("placeholder"),
-                          })
-                        )
+                const inputGroup: KitParts["inputGroup"] = (element) =>
+                  search.inputGroup(
+                    styled(InputGroup.Root(element), slots.input(), { "data-slot": "command-input" })
+                  );
+                const input: KitParts["input"] = (element) =>
+                  search.input(
+                    pageKeys.input(
+                      InputGroup.Control(
+                        attributed(element, {
+                          "aria-label": props.label ?? props.pageLabel ?? strings.format("inputLabel"),
+                          placeholder: props.placeholder ?? strings.format("placeholder"),
+                        })
                       )
                     )
-                );
+                  );
                 const slottedItem = (slot: string): KitParts["item"] =>
-                  View.wrapPart(
-                    search.item,
-                    <B extends View.PartTarget<"div">>(options: {
-                      readonly element: B;
-                      readonly value: string;
-                    }): ReturnType<B["attr"]> =>
-                      search.item({
-                        ...options,
-                        element: styled(options.element, slots.item(), { "data-slot": slot }),
-                      })
+                  View.wrapPart(search.item, (options) =>
+                    search.item({
+                      ...options,
+                      element: styled(options.element, slots.item(), { "data-slot": slot }),
+                    })
                   );
                 const item = slottedItem("command-item");
                 const pageItem = slottedItem("command-page-trigger");
                 // Built only for a search that draws every row; a virtualized one gets `virtual`.
                 const listParts = (): CommandListPart => ({
-                  list: View.wrapPart(
-                    search.list,
-                    <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                      search.list(
-                        styled(still.root(element), cn(slots.list(), commandListShellClass), {
-                          "data-slot": "command-list",
-                        })
-                      )
-                  ),
+                  list: (element) =>
+                    search.list(
+                      styled(still.root(element), cn(slots.list(), commandListShellClass), {
+                        "data-slot": "command-list",
+                      })
+                    ),
                 });
                 const virtualParts = (): CommandVirtualPart => ({
                   virtual: {
-                    kitList: View.wrapPart(
-                      search.list,
-                      <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                        search.list(still.root(element))
-                    ),
+                    kitList: (element) => search.list(still.root(element)),
                     listClass: cn(slots.list(), commandListShellClass),
                     highlightedIndex: items.findIndex((entry) => entry.value === search.highlighted),
                   },
                 });
-                const empty: KitParts["empty"] = View.wrapPart(
-                  search.empty,
-                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                    search.empty(styled(element, slots.empty(), { "data-slot": "command-empty" }))
+                const empty: KitParts["empty"] = (element) =>
+                  search.empty(styled(element, slots.empty(), { "data-slot": "command-empty" }));
+                const status: KitParts["status"] = (element) =>
+                  search.status(styled(element, slots.status(), { "data-slot": "command-status" }));
+                const group: KitParts["group"] = View.wrapPart(search.group, (options) =>
+                  search.group({
+                    ...options,
+                    element: styled(options.element, "", { "data-slot": "command-group" }),
+                  })
                 );
-                const status: KitParts["status"] = View.wrapPart(
-                  search.status,
-                  <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                    search.status(styled(element, slots.status(), { "data-slot": "command-status" }))
-                );
-                const group: KitParts["group"] = View.wrapPart(
-                  search.group,
-                  <B extends View.PartTarget<"div">>(options: {
-                    readonly element: B;
-                    readonly group: string;
-                  }): ReturnType<B["attr"]> =>
-                    search.group({
-                      ...options,
-                      element: styled(options.element, "", { "data-slot": "command-group" }),
-                    })
-                );
-                const groupLabel: KitParts["groupLabel"] = View.wrapPart(
-                  search.groupLabel,
-                  <B extends View.PartTarget<"div">>(options: {
-                    readonly element: B;
-                    readonly group: string;
-                  }): ReturnType<B["attr"]> =>
-                    search.groupLabel({
-                      ...options,
-                      element: styled(options.element, menuGroupLabelClass, { "data-slot": "command-label" }),
-                    })
+                const groupLabel: KitParts["groupLabel"] = View.wrapPart(search.groupLabel, (options) =>
+                  search.groupLabel({
+                    ...options,
+                    element: styled(options.element, menuGroupLabelClass, { "data-slot": "command-label" }),
+                  })
                 );
                 const base: CommandBaseParts<Msg> = {
                   items,
@@ -721,7 +705,7 @@ export const Command = <Msg, const P extends CommandProps, RV = never>(
         }),
     });
   };
-  return props.locale === undefined
-    ? LocaleReader(h, { key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(props.locale);
+  // The reader stays outside whether or not `props.locale` is set, so adding or dropping the
+  // override keeps the search and its typed text.
+  return LocaleReader(h, { key, view: (reader) => draw(props.locale ?? reader.locale ?? DEFAULT_LOCALE) });
 };

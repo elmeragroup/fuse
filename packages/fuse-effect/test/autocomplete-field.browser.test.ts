@@ -55,6 +55,8 @@ const FruitProps = Schema.Struct({
   /** The status Fruit's search shows. */
   status: Schema.NullOr(Schema.String),
   provider: Schema.Boolean,
+  /** A mode the field's type rejects, which a cast gives Fruit's props, as props built for the kit would. */
+  castMode: Schema.NullOr(Schema.Literals(["inline", "inputInPopup"])),
 });
 
 type FruitOptions = typeof FruitProps.Type;
@@ -73,6 +75,7 @@ const DEFAULTS: FruitOptions = {
   snack: false,
   status: null,
   provider: false,
+  castMode: null,
 };
 
 const FruitMessage = UiSchema.TaggedEnum({
@@ -112,18 +115,21 @@ const Fruit = Html.component({
     const p = h.props;
     const field = (kind: "fruit" | "snack") => {
       const state = model[kind];
+      const props = {
+        open: state.open,
+        value: state.value,
+        items: FRUITS,
+        name: kind,
+        id: kind === "fruit" ? (p.id ?? undefined) : undefined,
+        required: p.required,
+        disabled: p.disabled,
+        readOnly: p.readOnly,
+      };
+      // SAFETY: the cast stands in for props built for the kit, which the field's type rejects.
+      const cast = p.castMode === null ? props : ({ ...props, [p.castMode]: true } as never);
       return AutocompleteField(h, {
         key: kind,
-        props: {
-          open: state.open,
-          value: state.value,
-          items: FRUITS,
-          name: kind,
-          id: kind === "fruit" ? (p.id ?? undefined) : undefined,
-          required: p.required,
-          disabled: p.disabled,
-          readOnly: p.readOnly,
-        },
+        props: cast,
         onEmit: {
           RequestedOpen: () => FruitMessage.Requested({ field: kind, open: true }),
           RequestedClose: () => FruitMessage.Requested({ field: kind, open: false }),
@@ -188,6 +194,21 @@ function formEntries(): Array<[string, FormDataEntryValue]> {
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 describe("AutocompleteField", () => {
+  it("keeps its popup under the input, collapsed, when a cast gives its props `inline`", async () => {
+    mountFruit({ castMode: "inline" });
+    await expect.element(combobox()).toBeInTheDocument();
+
+    expect(input()).toHaveAttribute("aria-expanded", "false");
+    expect(page.getByRole("listbox").query()).toBeNull();
+  });
+
+  it("submits its text under its name when a cast gives its props `inputInPopup`", async () => {
+    mountFruit({ castMode: "inputInPopup", value: "Apple" });
+    await expect.element(combobox()).toBeVisible();
+
+    expect(formEntries()).toEqual([["fruit", "Apple"]]);
+  });
+
   it("names the input from its label, which points at the id, and describes it with its description and its error", async () => {
     const { host } = mountFruit({
       id: "fruit-input",

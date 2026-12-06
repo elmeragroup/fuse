@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
 import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
 import { createCarouselEngine } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 import type { CarouselEngine, CarouselSnapshot } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 import {
@@ -19,26 +20,25 @@ import {
   keyboardFocusedElement,
   stillKeyboardFocused,
 } from "@elmeragroup/fuse-core/dom/carousel/carousel-rotation-focus";
-import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+import { containsAcrossShadowRoots, isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { SupportedLocaleSchema } from "../locale-provider";
 import { CarouselMessage, CarouselOrientation } from "./carousel-model";
-import { focusedFrom } from "./tab-stops";
-
-const SLIDE = '[data-slot="carousel-slide"]';
-const VIEWPORT = '[data-slot="carousel-viewport"]';
 
 /**
- * The viewport's slides in document order: the slides whose nearest viewport is this one, so the
- * slides of a carousel nested in a slide stay that carousel's.
+ * The marker the slide part writes, its value the carousel's own id, as the kit's ScrollArea marks
+ * its parts. The consumer may rename a slide's `data-slot`, and a carousel nested in a slide marks
+ * its slides with its own id, so they stay that carousel's.
  */
-const slidesOf = (viewport: HTMLElement): ReadonlyArray<HTMLElement> =>
-  Array.from(viewport.querySelectorAll(SLIDE)).filter(
-    (slide): slide is HTMLElement =>
-      isHTMLElement(slide) && slide.parentElement?.closest(VIEWPORT) === viewport
-  );
+export const SLIDE_MARKER = "data-carousel-slide";
+
+/** The viewport's slides, the ones marked with `owner`, in document order. */
+const slidesOf = (viewport: HTMLElement, owner: string): ReadonlyArray<HTMLElement> =>
+  Array.from(viewport.querySelectorAll(`[${SLIDE_MARKER}="${CSS.escape(owner)}"]`)).filter(isHTMLElement);
 
 const ViewportArgs = {
+  /** The id the carousel's slides are marked with. */
+  owner: Schema.String,
   index: Schema.Finite,
   settled: Schema.Finite,
   orientation: CarouselOrientation,
@@ -76,9 +76,10 @@ export const TrackViewport = Mount.makeStream(
       const viewport = node;
       const send = (message: CarouselMessage) => Queue.offerUnsafe(queue, message);
       const members = new Set<HTMLElement>();
+      let current = args;
       /** Refills `members` from the viewport, and says whether the slides or their order changed. */
       const refill = (): boolean => {
-        const slides = slidesOf(viewport);
+        const slides = slidesOf(viewport, current.owner);
         const changed =
           slides.length !== members.size || [...members].some((slide, place) => slides[place] !== slide);
         members.clear();
@@ -86,7 +87,6 @@ export const TrackViewport = Mount.makeStream(
         return changed;
       };
       let latest: CarouselSnapshot | null = null;
-      let current = args;
       let strings = new LocalizedStringFormatter(current.locale, carouselStrings);
       const written = new WeakMap<HTMLElement, Written>();
       /** Writes one slide's state, leaving an attribute the mount did not write to its owner. */
@@ -112,12 +112,13 @@ export const TrackViewport = Mount.makeStream(
        * reachable out of view. Visibility and focus come from the same list of slides, so neither
        * can name a slide the other has moved past.
        */
-      const apply = (active: EventTarget | null = focusedFrom(viewport)) => {
+      const apply = (active: EventTarget | null = activeElementFrom(viewport)) => {
         if (latest === null) return;
         const snapshot = latest;
-        for (const slide of slidesOf(viewport)) {
+        for (const slide of slidesOf(viewport, current.owner)) {
           const number = snapshot.numbers.get(slide) ?? null;
-          const holding = isNode(active) && slide.contains(active);
+          // Focus inside a shadow root in the slide counts as the slide's.
+          const holding = isNode(active) && containsAcrossShadowRoots(slide, active);
           write(
             slide,
             number,

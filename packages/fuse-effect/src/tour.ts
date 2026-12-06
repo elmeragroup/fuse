@@ -28,6 +28,13 @@
  *   Each storage keeps one line of writes outside every `Tour`, as React Fuse's Provider keeps its
  *   write chain, so a run the app ends by leaving the tour's page still saves. A write goes out once
  *   the storage has answered the one before it, and a failed write drops those queued behind it.
+ *   The line also makes each `Tour`'s read. It knows the storage as the newest read's answer with
+ *   the writes landed since, so records cleared on the backend stay cleared, and it hands each
+ *   write those records with the change applied last. So two `Tour`s on one storage keep each
+ *   other's records, and a `Tour` that mounts while writes are on the way reads them. A `Tour`'s
+ *   changes land in the order it made them, also two made in the same millisecond. After a failed
+ *   write, a `Tour` mounted since keeps its writes until its own read answers, and drops them if
+ *   that read fails, also when it has left the view meanwhile.
  * - Parts: `tour-popup`, `tour-header`, `tour-progress`, `tour-close`, `tour-title`,
  *   `tour-description`, `tour-footer`, `tour-skip`, `tour-prev`, `tour-next`, `tour-backdrop`,
  *   `tour-cutout`, `tour-ring`, `tour-target` and `tour-beacon`, as React Fuse writes them. The
@@ -89,6 +96,9 @@
  *   counts. An Effect UI view draws again when its own Model or what it reads changes.
  * - No `container`: the popup stays where the view draws it, in the top layer, and takes its theme
  *   from its own ancestors, as Fuse's Popover for Effect UI does.
+ * - `TourAutoStart` draws a hidden `span` that marks the `Tour`'s tree, where React Fuse's
+ *   `useAutoStartTour` draws nothing: a reader reports data to its owner, and only a drawn element
+ *   can tell the owner which document or shadow root it is in.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as Clock from "effect/Clock";
@@ -103,6 +113,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import {
   overlaySpotlightBackdropClass,
   overlaySpotlightTintClass,
@@ -115,10 +126,10 @@ import { TOUR_STEP_ATTRIBUTE } from "@elmeragroup/fuse-core/dom/tour/tour-target
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { DEFAULT_LOCALE } from "./internal/locale-reader";
-import { cornerCloseButton } from "./internal/overlay-close";
+import { cornerCloseLeaf } from "./internal/overlay-close";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
-import { Tour, TourRequest, requestTour, tourTargetId } from "./internal/tour-owner";
+import { Tour, TourRequest, requestTour, tourReaderReport, tourTargetId } from "./internal/tour-owner";
 import { TourPopupReader } from "./internal/tour-popup";
 import type { TourPopupProps } from "./internal/tour-popup";
 import { TourDefinitionSchema } from "./internal/tour-schema";
@@ -328,12 +339,14 @@ const popupParts = <Msg>(h: Html.H<Msg>, raw: RawPopupParts): TourPopupParts<Msg
         h.span.attr("aria-live", "polite").class(slots.announcement()).children(format("announcement", vars))
       );
     },
+    // The locale is already resolved, so the button needs no `LocaleReader` and no key. A view may
+    // draw two in one popup, and the button stays mounted when `label` comes or goes.
     close: (options = {}) =>
-      cornerCloseButton(h, raw.close, {
+      cornerCloseLeaf(h, raw.close, {
         slot: "tour-close",
-        key: "tour-close",
-        closeLabel: options.label,
-        locale: raw.locale ?? DEFAULT_LOCALE,
+        label:
+          options.label ??
+          new LocalizedStringFormatter(raw.locale ?? DEFAULT_LOCALE, overlayCloseStrings).format("close"),
         class: "hit-area-1",
       }),
     skip: (element, label) =>
@@ -431,12 +444,7 @@ export const TourTarget = Html.component({
   reads: {
     tour: {
       owner: Tour,
-      report: (_model, props, id) => ({
-        reader: id("tour"),
-        tour: props.tour,
-        candidate: false,
-        dueAt: null,
-      }),
+      report: (_model, props, id) => tourReaderReport(props.tour, id),
     },
   },
 }).make({
@@ -487,12 +495,7 @@ const TourBeaconReader = Html.component({
   reads: {
     tour: {
       owner: Tour,
-      report: (_model, props, id) => ({
-        reader: id("tour"),
-        tour: props.tour,
-        candidate: false,
-        dueAt: null,
-      }),
+      report: (_model, props, id) => tourReaderReport(props.tour, id),
     },
     locale: { owner: LocaleProvider, optional: true },
   },
@@ -589,7 +592,9 @@ const TourAutoStartMessage = UiSchema.TaggedEnum({ BecameDue: { now: Schema.Fini
  * storage answered, while no other tour runs and the `Tour`'s cooldown has passed. It never starts a
  * finished tour, or one an outside press or an error ended on this page, and it tries once per
  * mount. Among tours due at once, the highest `priority` starts. An auto-started run resumes at the
- * step the user last saw. It draws nothing. React Fuse's `useAutoStartTour`.
+ * step the user last saw. It draws a hidden `span`, which marks the tree it is drawn in as the
+ * `Tour`'s, so a tour it starts finds its steps there, in a frame or a shadow root too. React Fuse's
+ * `useAutoStartTour`, which draws nothing.
  */
 export const TourAutoStart = Html.component({
   name: "FuseTourAutoStart",
@@ -624,5 +629,5 @@ export const TourAutoStart = Html.component({
         )
       ),
   ],
-  view: () => View.text(""),
+  view: (h) => h.span.attr("hidden", "").onMount(MarkTourTree({ tree: h.reads.tour.tree })),
 });

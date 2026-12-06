@@ -2,6 +2,7 @@
  * What the packed gate's family checks share. `packed-consumer.ts` runs every module in
  * `packed-checks/`, each of which exports one `check`.
  */
+import assert from "node:assert/strict";
 import type { FileChooser, Locator, Page } from "playwright";
 
 /** The consumer's page for each CSS path. */
@@ -25,6 +26,30 @@ export function familyRoot(page: Page, name: string): Locator {
  * reads only what `packed-check-root` allows, such as focus and animations.
  */
 export type CheckPage = Pick<Page, "evaluate" | "keyboard" | "mouse" | "url" | "waitForFunction">;
+
+/**
+ * Fails unless `locator`'s element holds focus.
+ *
+ * @param locator - The element that should hold focus.
+ * @param message - The assertion's message.
+ */
+export async function assertFocused(locator: Locator, message: string): Promise<void> {
+  assert.equal(await locator.evaluate((element) => element === document.activeElement), true, message);
+}
+
+/**
+ * Waits until no element in the family's `root` carries `data-starting-style`, so every popup in it
+ * has started its entrance.
+ *
+ * @param page - The check's page.
+ * @param root - The check's family element.
+ */
+export async function entered(page: CheckPage, root: Locator): Promise<void> {
+  await page.waitForFunction(
+    (family) => family.querySelector("[data-starting-style]") === null,
+    await root.elementHandle()
+  );
+}
 
 /** The browser engines the gate runs, in order. */
 export const ENGINES = ["chromium", "webkit"] as const;

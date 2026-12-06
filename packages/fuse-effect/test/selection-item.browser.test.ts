@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
@@ -24,6 +24,7 @@ const PlansProps = Schema.Struct({
   orientation: Schema.Literals(["vertical", "horizontal"]),
   selectable: Schema.Boolean,
   controlPosition: Schema.Literals(["start", "end"]),
+  action: Schema.Boolean,
 });
 
 type PlansOptions = typeof PlansProps.Type;
@@ -59,7 +60,12 @@ const Plans = Html.component({
                 subSectionSelectable: h.props.selectable,
                 children: SelectionItem.Content(h.div).children(
                   SelectionItem.Title(h.div).children("Fixed price"),
-                  SelectionItem.Description(h.p).children("Twelve months")
+                  SelectionItem.Description(h.p).children("Twelve months"),
+                  h.props.action
+                    ? SelectionItem.Actions(h.div).children(
+                        h.button.attr("type", "button").children("Edit plan")
+                      )
+                    : null
                 ),
                 subSections: [
                   SelectionItem.SubSection(h, {
@@ -89,7 +95,12 @@ const Plans = Html.component({
     ),
 });
 
-const PLANS: PlansOptions = { orientation: "vertical", selectable: false, controlPosition: "start" };
+const PLANS: PlansOptions = {
+  orientation: "vertical",
+  selectable: false,
+  controlPosition: "start",
+  action: false,
+};
 
 /** Mounts the plans in a scope themed fkas/private, neutral, so role tokens resolve. */
 function mountPlans(options: Partial<PlansOptions> = {}) {
@@ -215,4 +226,62 @@ describe("SelectionItem", () => {
     const control = element(plan("Fixed price Twelve months")).getBoundingClientRect();
     expect(control.left).toBeGreaterThan(text("Fixed price").getBoundingClientRect().right);
   });
+
+  it("names and selects the end-aligned checkbox from its title when an action precedes it", async () => {
+    const { host } = mountPlans({ controlPosition: "end", action: true });
+    // Oracle: the accessible-name computation. A label names the control it points at with all of
+    // its text, the action's included, and leaves the action named by its own text.
+    await expect.element(plan("Fixed price Twelve months Edit plan")).toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Edit plan", exact: true })).toBeInTheDocument();
+    const action = text("Edit plan");
+    const pressed = vi.fn();
+    action.addEventListener("click", pressed);
+    await userEvent.click(page.getByText("Fixed price", { exact: true }));
+    expect([submitted(host), pressed.mock.calls.length]).toEqual([["fixed"], 0]);
+  });
+});
+
+const RenamedMessage = UiSchema.TaggedEnum({ Renamed: {}, Toggled: { checked: Schema.Boolean } });
+
+/**
+ * An end-aligned CheckboxItem whose control id changes on "Rename", written through `props.id` or
+ * on the `control` builder.
+ */
+const Renamed = Html.component({
+  name: "RenamedControl",
+  props: Schema.Struct({ through: Schema.Literals(["props", "control"]) }),
+  model: Schema.Struct({ id: Schema.String, checked: Schema.Boolean }),
+  message: RenamedMessage,
+}).make({
+  init: () => ({ id: "plan-before", checked: false }),
+  update: {
+    Renamed: ($) => $.evolve({ id: () => "plan-after" }),
+    Toggled: ($, { checked }) => $.evolve({ checked: () => checked }),
+  },
+  view: (h, { id, checked }) =>
+    h.div.children(
+      h.button.attr("type", "button").on("click", RenamedMessage.Renamed()).children("Rename"),
+      CheckboxItem(h, {
+        controlPosition: "end",
+        props: h.props.through === "props" ? { id, checked } : { checked },
+        control: h.props.through === "control" ? h.button.attr("id", id) : undefined,
+        onEmit: { Toggled: ({ checked }) => RenamedMessage.Toggled({ checked }) },
+        children: SelectionItem.Title(h.div).children("Monthly plan"),
+      })
+    ),
+});
+
+describe("SelectionItem control id", () => {
+  it.each(["props", "control"] as const)(
+    "names and toggles the end-aligned control after its id changes through %s",
+    async (through) => {
+      mountEffect((container, key) => BrowserHost.mount(Renamed, { through }, container, { key }));
+      const control = page.getByRole("checkbox", { name: "Monthly plan", exact: true });
+      await expect.element(control).toHaveAttribute("id", "plan-before");
+      await userEvent.click(page.getByRole("button", { name: "Rename", exact: true }));
+      await expect.element(control).toHaveAttribute("id", "plan-after");
+      await userEvent.click(page.getByText("Monthly plan", { exact: true }));
+      await expect.element(control).toHaveAttribute("aria-checked", "true");
+    }
+  );
 });

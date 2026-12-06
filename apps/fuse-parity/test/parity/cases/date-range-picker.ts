@@ -8,7 +8,13 @@ import { differenceCase, forCases, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { settledDialog } from "../settle";
 import { BASE_UI_FOCUSABLE, BASE_UI_TRIGGER, FOCUS_GUARDS, KIT_PORTAL, KIT_TRIGGER } from "../shared-causes";
-import { CALENDAR_SLOTS, GRID_NAMED_BY_HEADING, HEADING_SPAN, LIVE_MONTH_HEADING } from "./calendar";
+import {
+  CALENDAR_GATED_DATA,
+  CALENDAR_SLOTS,
+  GRID_NAMED_BY_HEADING,
+  HEADING_SPAN,
+  LIVE_MONTH_HEADING,
+} from "./calendar";
 
 /** The frame, the box and the picker's own parts, as both renderers slot them. */
 const FIELD_SLOTS = new Set([
@@ -130,8 +136,6 @@ export const parity: ParityModule = {
     ),
   ],
   expected: {
-    'date-range-picker/empty date-picker-input #1: data-empty="" only in React': ROW_EMPTY,
-    'date-range-picker/empty date-picker-input #2: data-empty="" only in React': ROW_EMPTY,
     ...forCases(ALL, "date-input-segment: 10 in React, 0 in Effect", SEGMENTS),
     ...forCases(
       states("default", "empty", "disabled", "read-only", "sm", "open"),
@@ -151,7 +155,7 @@ export const parity: ParityModule = {
     ...forCases(ALL, "date-picker-input #2: tag div (React) / input (Effect)", SEGMENTS),
     ...forCases(
       states("default", "empty", "disabled", "read-only", "sm", "open"),
-      'date-picker-trigger: aria-describedby="\u2192span" (React) / "\u2192field-description" (Effect)',
+      'date-picker-trigger: aria-describedby="\u2192field-description > span" (React) / "\u2192field-description" (Effect)',
       TEXT_IDS
     ),
     ...forCases(
@@ -161,17 +165,17 @@ export const parity: ParityModule = {
     ),
     ...forCases(
       ALL,
-      'date-picker-trigger: aria-labelledby="\u2192date-picker-trigger \u2192span" only in React',
+      'date-picker-trigger: aria-labelledby="\u2192date-picker-trigger \u2192field-label > span" only in React',
       NAMED_BY_TEXT
     ),
     ...forCases(ALL, "field-description: tag div (React) / p (Effect)", FIELD_FRAME),
     ...forCases(
       states("default", "empty", "disabled", "read-only", "sm", "open"),
-      'field-group: aria-describedby="\u2192span" (React) / "\u2192field-description" (Effect)',
+      'field-group: aria-describedby="\u2192field-description > span" (React) / "\u2192field-description" (Effect)',
       TEXT_IDS
     ),
     ...forCases(ALL, 'field-group: aria-label="Stay" only in Effect', GROUP_NAMED),
-    ...forCases(ALL, 'field-group: aria-labelledby="\u2192span" only in React', GROUP_NAMED),
+    ...forCases(ALL, 'field-group: aria-labelledby="\u2192field-label > span" only in React', GROUP_NAMED),
     ...forCases(ALL, 'field-label: data-field-heading="" only in Effect', FIELD_FRAME),
     ...forCases(ALL, "field-label: tag span (React) / label (Effect)", FIELD_FRAME),
     ...forCases(ALL, "field: 0 in React, 1 in Effect", FIELD_FRAME),
@@ -185,25 +189,27 @@ export const parity: ParityModule = {
     'date-range-picker/invalid date-picker-input #2: aria-invalid="true" only in Effect': END_DESCRIBED,
     'date-range-picker/invalid date-picker-input #2: data-invalid="true" (React) / "" (Effect)':
       KIT_FIELD_INVALID,
-    'date-range-picker/invalid date-picker-trigger: aria-describedby="\u2192span \u2192span" (React) / "\u2192field-error \u2192field-description" (Effect)':
+    'date-range-picker/invalid date-picker-trigger: aria-describedby="\u2192field-description > span \u2192field-error > span" (React) / "\u2192field-error \u2192field-description" (Effect)':
       TEXT_IDS,
     'date-range-picker/invalid field-description: data-invalid="" only in Effect': KIT_FIELD_STATE,
     'date-range-picker/invalid field-error: data-invalid="" only in Effect': KIT_FIELD_STATE,
-    'date-range-picker/invalid field-group: aria-describedby="\u2192span \u2192span" (React) / "\u2192field-error \u2192field-description" (Effect)':
+    'date-range-picker/invalid field-group: aria-describedby="\u2192field-description > span \u2192field-error > span" (React) / "\u2192field-error \u2192field-description" (Effect)':
       TEXT_IDS,
     'date-range-picker/invalid field-label: data-invalid="" only in Effect': KIT_FIELD_STATE,
     'date-range-picker/disabled field-description: data-disabled="" only in Effect': KIT_FIELD_STATE,
     'date-range-picker/disabled field-label: data-disabled="" only in Effect': KIT_FIELD_STATE,
-    'date-range-picker/open calendar-day-grid: aria-labelledby="\u2192span" (React) / "\u2192calendar-month-heading" (Effect)':
+    'date-range-picker/open calendar-day-grid: aria-labelledby="\u2192calendar-month-heading > span" (React) / "\u2192calendar-month-heading" (Effect)':
       GRID_NAMED_BY_HEADING,
     'date-range-picker/open calendar-month-heading: aria-live="polite" only in Effect': LIVE_MONTH_HEADING,
     'date-range-picker/open calendar-visible-range-heading: aria-live="off" only in React':
       LIVE_MONTH_HEADING,
     'date-range-picker/open date-picker-popup: aria-label="Calendar Stay" only in Effect': NAMED_BY_TEXT,
-    'date-range-picker/open date-picker-popup: aria-labelledby="\u2192date-picker-trigger \u2192span" only in React':
+    'date-range-picker/open date-picker-popup: aria-labelledby="\u2192date-picker-trigger \u2192field-label > span" only in React':
       NAMED_BY_TEXT,
   },
   recorded: {
+    'date-range-picker/empty date-picker-input #1: data-empty="" only in React': ROW_EMPTY,
+    'date-range-picker/empty date-picker-input #2: data-empty="" only in React': ROW_EMPTY,
     ...forCases(
       states("default", "invalid", "disabled", "read-only", "sm", "open"),
       'date-picker-input #1: data-filled="" only in Effect',
@@ -256,7 +262,7 @@ export const parity: ParityModule = {
       'field-label: data-filled="" only in Effect',
       KIT_FILLED
     ),
-    ...forCases(ALL, 'field-label: for="\u2192date-picker-input" only in Effect', FIELD_FRAME),
+    ...forCases(ALL, 'field-label: for="\u2192date-picker-input #1" only in Effect', FIELD_FRAME),
     "date-range-picker/empty field-group > span: 0 in React, 2 in Effect": HIDDEN_ISO_INPUT,
     "date-range-picker/invalid field-error > span: 1 in React, 0 in Effect": TEXT_IDS,
     'date-range-picker/invalid field-error: data-filled="" only in Effect': KIT_FILLED,
@@ -279,6 +285,7 @@ export const parity: ParityModule = {
     "date-range-picker/open field-group > span: 4 in React, 2 in Effect": HIDDEN_ISO_INPUT,
     'date-range-picker/open field-label: data-focused="" only in Effect': FOCUS_IN_POPUP,
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: ["data-dialog-trigger", "data-dialog-portal"],
+  // The open picker's calendar.
+  gatedData: CALENDAR_GATED_DATA,
 };

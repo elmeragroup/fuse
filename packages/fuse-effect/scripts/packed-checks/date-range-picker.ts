@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * A DateRangePicker in the page's nb-NO provider: both ends show nb-NO's date order and are named in
@@ -25,10 +26,7 @@ async function checkDateRangePicker({ root, label }: CheckContext): Promise<void
   await popup.getByRole("button", { name: /^fredag 23\. oktober 2026$/u }).click();
   await value.filter({ hasText: /^2026-10-19\.\.2026-10-23$/u }).waitFor();
   await popup.waitFor({ state: "hidden" });
-  assert.ok(
-    await trigger.evaluate((element) => element === document.activeElement),
-    `${label}: focus back on the trigger`
-  );
+  await assertFocused(trigger, `${label}: focus back on the trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

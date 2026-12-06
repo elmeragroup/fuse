@@ -49,6 +49,7 @@ type SliderFixtureProps = typeof SliderProps.Type;
 const SliderMessage = UiSchema.TaggedEnum({
   Moved: { value: Value },
   Committed: { value: Value },
+  SetLocale: {},
 });
 
 /** The value as text: a number, or a range's numbers joined with commas. */
@@ -61,13 +62,14 @@ const show = (value: typeof Value.Type): string => [value].flat().join(",");
 const Fixture = Html.component({
   name: "SliderFixture",
   props: SliderProps,
-  model: Schema.Struct({ value: Value, commits: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ value: Value, commits: Schema.Array(Schema.String), override: Schema.Boolean }),
   message: SliderMessage,
 }).make({
-  init: ({ props }) => ({ value: props.initial, commits: [] }),
+  init: ({ props }) => ({ value: props.initial, commits: [], override: false }),
   update: {
     Moved: ($, { value }) => ($.props.pinned === true ? $.model : $.evolve({ value: () => value })),
     Committed: ($, { value }) => $.evolve({ commits: (commits) => [...commits, show(value)] }),
+    SetLocale: ($) => $.evolve({ override: true }),
   },
   view: (h, model) => {
     const slider = Field(h, {
@@ -84,6 +86,7 @@ const Fixture = Html.component({
               disabled: field.disabled,
             },
             invalid: field.invalid,
+            locale: model.override ? "en-US" : undefined,
             label: h.props.label,
             thumbLabels: h.props.thumbLabels,
             formatOptions: h.props.percent === true ? { style: "percent" } : undefined,
@@ -119,7 +122,8 @@ const Fixture = Html.component({
         ),
     });
     return h.form
-      .attr("aria-label", "Mixer")
+      .attrs({ "aria-label": "Mixer", "data-override": String(model.override) })
+      .on("keyup", ({ key }) => (key === "F2" ? SliderMessage.SetLocale() : undefined))
       .children(
         h.button.attr("type", "button").children("Before"),
         h.props.locale === undefined
@@ -241,6 +245,29 @@ describe("Slider", () => {
     await expect.element(page.getByRole("status", { name: "Commits" })).not.toHaveTextContent("");
     expect(statusText("Commits").split(" ")).toEqual([statusText("Value")]);
     expect(Number(statusText("Value"))).toBeGreaterThan(50);
+  });
+
+  it("keeps a drag active when an equivalent locale override is added", async () => {
+    const { host } = mount({ label: "Drag", initial: 20 });
+    const control = thumbOf("Drag").parentElement;
+    if (control === null) throw new Error("expected the control");
+    const thumb = thumbOf("Drag").getBoundingClientRect();
+    const box = control.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    await commands.movePointerTo(thumb.left + thumb.width / 2, y);
+    await commands.pointerDown();
+    try {
+      await commands.movePointerTo(box.left + box.width * 0.6, y);
+      await expect.element(control).toHaveAttribute("data-dragging");
+      await userEvent.keyboard("{F2}");
+      await expect
+        .element(page.getByRole("form", { name: "Mixer" }))
+        .toHaveAttribute("data-override", "true");
+      expect(host.querySelector("[data-slider-control]")).toHaveAttribute("data-dragging");
+    } finally {
+      await commands.pointerUp();
+    }
+    await expect.element(page.getByRole("status", { name: "Commits" })).toHaveTextContent("60");
   });
 
   it("shows and announces a formatOptions value after a key step: 25%, not 0.25", async () => {

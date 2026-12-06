@@ -70,3 +70,16 @@ export function propertyKeyName(property: {
 export function moduleExportName(name: ESTree.ModuleExportName): string {
   return name.type === "Literal" ? name.value : name.name;
 }
+
+/**
+ * The property a dotted member read names: `class` for `h.div.class`. A computed read such as
+ * `h.div["class"]` names nothing.
+ *
+ * @param node - Any node, such as a call's callee.
+ * @returns The property's name, or `undefined` for a computed read or a node that is no member read.
+ */
+export function memberProperty(node: ESTree.Node): string | undefined {
+  if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier")
+    return undefined;
+  return node.property.name;
+}

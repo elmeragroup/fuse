@@ -94,6 +94,9 @@ export const PhoneFixtureProps = Schema.Struct({
   autoDetectCountry: Schema.Boolean,
   preserveOnCountryChange: Schema.Boolean,
   name: Schema.NullOr(Schema.String),
+  formId: Schema.optional(Schema.String),
+  /** Whether a `forward` hook on the number input writes `formId`, in place of an attribute on its builder. */
+  formForward: Schema.optional(Schema.Boolean),
   disabled: Schema.Boolean,
   fieldDisabled: Schema.Boolean,
   readOnly: Schema.Boolean,
@@ -262,11 +265,13 @@ export const PhoneFixture = Html.component({
       description: p.description ?? undefined,
       errorMessage: p.error ?? undefined,
       invalid: p.invalid,
-      input: p.labelledBy
-        ? h.input.attr("aria-labelledby", "phone-heading")
-        : p.ariaLabel === null
-          ? h.input
-          : h.input.attr("aria-label", p.ariaLabel),
+      input: h.input
+        .attrs({
+          "aria-labelledby": p.labelledBy ? "phone-heading" : undefined,
+          "aria-label": !p.labelledBy ? (p.ariaLabel ?? undefined) : undefined,
+          form: p.formForward === true ? undefined : p.formId,
+        })
+        .forward((node) => (p.formForward === true ? node.attr("form", p.formId) : node)),
       selectCountryLabel: p.selectCountryLabel ?? undefined,
       searchCountriesLabel: p.searchCountriesLabel ?? undefined,
       noCountriesFoundText: p.noCountriesFoundText ?? undefined,

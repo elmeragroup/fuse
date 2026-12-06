@@ -5,7 +5,7 @@ import type { PartDescription, PartDifference } from "./part-differences";
 // `ParityModule`; `parity.browser.test.ts` gathers them with `import.meta.glob` through
 // `collectParity`, so a new component edits no shared list.
 
-/** Row F's comparison, with every module's attributes added to the shared vocabulary. */
+/** Row F's comparison, with one module's attributes added to the shared vocabulary. */
 export type Comparer = {
   /** Describes the parts under `roots` with the given slots. */
   readonly describe: (roots: ReadonlyArray<Element>, slots: ReadonlySet<string>) => Array<PartDescription>;
@@ -51,20 +51,24 @@ export type ParityModule = {
   readonly recorded: Readonly<Record<string, string>>;
   /**
    * The module's markers that name an element by id or carry a generated key, beyond the ARIA ones,
-   * compared by what they name. Every case reads them.
+   * compared by what they name. The module's own cases read them.
    */
   readonly idReferences: ReadonlyArray<string>;
-  /** The `data-*` attributes the module's parts write or select that row F gates on. Every case gates on them. */
+  /** The `data-*` attributes the module's parts write or select that row F gates on, in the module's own cases. */
   readonly gatedData: ReadonlyArray<string>;
 };
 
-/** Every module's cases in order, with their entries and attributes merged. */
+/** A difference case bound to its module's comparison. */
+export type BoundDifferenceCase = Omit<DifferenceCase, "differences"> & {
+  /** Draws both sides and returns their differences, compared with the case's module's attributes. */
+  readonly differences: () => Promise<ReadonlyArray<PartDifference>>;
+};
+
+/** Every module's cases in order, each bound to its module's comparison, with their entries merged. */
 export type Parity = {
-  readonly cases: ReadonlyArray<ParityCase>;
+  readonly cases: ReadonlyArray<BoundDifferenceCase | CheckCase>;
   readonly expected: ReadonlyMap<string, string>;
   readonly recorded: ReadonlyMap<string, string>;
-  /** Compares with the shared vocabulary and every module's attributes. */
-  readonly compare: Comparer;
 };
 
 /**
@@ -154,8 +158,25 @@ export const forParts = (
   parts: ReadonlyArray<number>,
   detail: string,
   cause: string
+): Readonly<Record<string, string>> => forEachPart(key, parts, () => detail, cause);
+
+/**
+ * The entries for the parts that row F numbers because they share a key, each with its own
+ * difference, as when the difference names an element inside that part, with one cause.
+ *
+ * @param key - The case's name and the part's key.
+ * @param parts - The parts' numbers.
+ * @param detail - Makes the difference after the part from the part's number.
+ * @param cause - The cause.
+ * @returns The entries.
+ */
+export const forEachPart = (
+  key: string,
+  parts: ReadonlyArray<number>,
+  detail: (part: number) => string,
+  cause: string
 ): Readonly<Record<string, string>> =>
-  Object.fromEntries(parts.map((part) => [`${key} #${String(part)}: ${detail}`, cause]));
+  Object.fromEntries(parts.map((part) => [`${key} #${String(part)}: ${detail(part)}`, cause]));
 
 /**
  * The number of each part from the first to `count`.
@@ -170,7 +191,8 @@ export const upTo = (count: number): ReadonlyArray<number> =>
  * Gathers the case modules that `import.meta.glob` found, in order.
  *
  * @param modules - Each module's exports, keyed by its path.
- * @returns The cases in order and the merged entries.
+ * @returns The cases in order, each compared with the shared vocabulary and its own module's
+ * attributes, and the merged entries.
  * @throws When a module exports no `parity`, when two cases share a name or a title, or when an
  * entry's line names no case of its own module. Each is a defect in the registry.
  */
@@ -185,21 +207,30 @@ export function collectParity(modules: Readonly<Record<string, { readonly parity
   const titles = new Map<string, string>();
   const expected = new Map<string, string>();
   const recorded = new Map<string, string>();
-  const idReferences = new Set(BASE_VOCABULARY.idReferences);
-  const gatedData = new Set(BASE_VOCABULARY.gatedData);
+  const cases: Array<BoundDifferenceCase | CheckCase> = [];
   for (const { path, module } of ordered) {
-    for (const name of module.idReferences) idReferences.add(name);
-    for (const name of module.gatedData) gatedData.add(name);
+    const vocabulary = {
+      idReferences: new Set([...BASE_VOCABULARY.idReferences, ...module.idReferences]),
+      gatedData: new Set([...BASE_VOCABULARY.gatedData, ...module.gatedData]),
+    };
+    const compare: Comparer = {
+      describe: (roots, slots) => describeParts(roots, slots, vocabulary),
+      differences: (react, effect) => partDifferences(react, effect, vocabulary),
+    };
     const own: Array<string> = [];
     for (const entry of module.cases) {
       const title = titles.get(entry.title);
       if (title !== undefined) throw new Error(`${path} and ${title} both name a test "${entry.title}"`);
       titles.set(entry.title, path);
-      if (entry._tag === "check") continue;
+      if (entry._tag === "check") {
+        cases.push(entry);
+        continue;
+      }
       const claimed = names.get(entry.name);
       if (claimed !== undefined) throw new Error(`${path} and ${claimed} both claim the case ${entry.name}`);
       names.set(entry.name, path);
       own.push(entry.name);
+      cases.push({ ...entry, differences: () => entry.differences(compare) });
     }
     for (const [entries, into] of [
       [module.expected, expected],
@@ -211,14 +242,5 @@ export function collectParity(modules: Readonly<Record<string, { readonly parity
         into.set(line, cause);
       }
   }
-  const vocabulary = { idReferences, gatedData };
-  return {
-    cases: ordered.flatMap(({ module }) => module.cases),
-    expected,
-    recorded,
-    compare: {
-      describe: (roots, slots) => describeParts(roots, slots, vocabulary),
-      differences: (react, effect) => partDifferences(react, effect, vocabulary),
-    },
-  };
+  return { cases, expected, recorded };
 }

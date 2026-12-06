@@ -13,9 +13,10 @@ import "../dist/themes.css";
 import { DatePicker } from "../src/date-picker";
 import { FieldSet } from "../src/field";
 import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
+import { Tooltip } from "../src/tooltip";
 import { datePickerView } from "./date-picker-view";
 import { mountEffect } from "./mount";
-import { byText } from "./shadow-root";
+import { byText, shadowRoot } from "./shadow-root";
 
 // React Fuse's DatePicker suite is the oracle for the names, open and close, focus return, the
 // calendar inside, the bounds and unavailable days, Field wiring, forms and presets. Its segment
@@ -38,6 +39,8 @@ const FixtureProps = Schema.Struct({
   withTime: Schema.Boolean,
   saveButton: Schema.Boolean,
   disableOnPick: Schema.Boolean,
+  /** Whether the popup stays open when the picker asks to close on focus leaving it. */
+  keepOpenOnBlur: Schema.Boolean,
 });
 
 type FixtureOptions = typeof FixtureProps.Type;
@@ -56,6 +59,7 @@ const DEFAULTS: FixtureOptions = {
   withTime: false,
   saveButton: false,
   disableOnPick: false,
+  keepOpenOnBlur: false,
 };
 
 const Message = UiSchema.TaggedEnum({
@@ -65,6 +69,7 @@ const Message = UiSchema.TaggedEnum({
   RequestedMonth: { month: Schema.DateTimeUtc },
   CommittedTime: { time: Schema.NullOr(TimeOfDay) },
   Submitted: {},
+  SwitchedLocale: {},
 });
 
 const day = (iso: string): DateTime.Utc => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
@@ -81,6 +86,8 @@ const Fixture = Html.component({
     time: Schema.NullOr(TimeOfDay),
     /** Whether a `Picked` disabled the fieldset, with `disableOnPick`. */
     fenced: Schema.Boolean,
+    /** Whether `props.locale` names en-US. */
+    switchedLocale: Schema.Boolean,
     events: Schema.Array(Schema.String),
   }),
   message: Message,
@@ -91,6 +98,7 @@ const Fixture = Html.component({
     open: false,
     time: TimeOfDay.make("14:30"),
     fenced: false,
+    switchedLocale: false,
     events: [],
   }),
   update: {
@@ -103,11 +111,15 @@ const Fixture = Html.component({
     RequestedOpen: ($, { reason }) =>
       $.evolve({ open: true, events: (events) => [...events, `open ${reason}`] }),
     RequestedClose: ($, { reason }) =>
-      $.evolve({ open: false, events: (events) => [...events, `close ${reason}`] }),
+      $.evolve({
+        open: $.props.keepOpenOnBlur && reason === "focus-out",
+        events: (events) => [...events, `close ${reason}`],
+      }),
     RequestedMonth: ($, { month }) => $.evolve({ month }),
     CommittedTime: ($, { time }) =>
       $.evolve({ time, events: (events) => [...events, `time ${time ?? "null"}`] }),
     Submitted: ($) => $.evolve({ events: (events) => [...events, "submit"] }),
+    SwitchedLocale: ($) => $.evolve({ switchedLocale: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -121,6 +133,7 @@ const Fixture = Html.component({
         open: model.open,
         month: model.month,
         today: day("2030-06-15"),
+        locale: model.switchedLocale ? "en-US" : undefined,
         min: p.min === null ? undefined : day(p.min),
         max: p.max === null ? undefined : day(p.max),
         name: "moving",
@@ -173,7 +186,11 @@ const Fixture = Html.component({
         h.button.attr("type", "button").children("After"),
         // A submit button lets Enter in the form submit it, which a preset's Enter must not.
         p.saveButton ? h.button.attr("type", "submit").children("Save") : null,
-        h.output.attr("aria-label", "Events").children(model.events.join(","))
+        h.output.attr("aria-label", "Events").children(model.events.join(",")),
+        h.button
+          .attr("type", "button")
+          .on("click", Message.SwitchedLocale())
+          .children(model.switchedLocale ? "Switched to en-US" : "Switch to en-US")
       );
     return p.provider === null
       ? body
@@ -181,6 +198,21 @@ const Fixture = Html.component({
   },
 });
 
+/** An open tooltip that closes on the request its Escape sends, drawn above the picker. */
+const Hint = Html.component({
+  name: "DatePickerHint",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: UiSchema.TaggedEnum({ Closed: {} }),
+}).make({
+  init: () => ({ open: true }),
+  update: ($) => $.evolve({ open: false }),
+  view: (h, model) =>
+    Tooltip(h, {
+      props: { open: model.open, delay: 0 },
+      onEmit: { RequestedOpen: () => undefined, RequestedClose: () => ({ _tag: "Closed" }) },
+      view: (hint) => h.div.children(hint.trigger(h.button).children("Hint"), hint.content({}, "Help")),
+    }),
+});
 const mount = (options: Partial<FixtureOptions> = {}, parent?: ParentNode) =>
   mountEffect(
     (container, key) => BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key }),
@@ -355,6 +387,13 @@ describe("DatePicker bounds and unavailable days", () => {
       .element(dayButton("Friday, October 15, 2021 selected"))
       .toHaveAttribute("aria-invalid", "true");
   });
+
+  it("blocks a submit of a day the picker marks unavailable", async () => {
+    const { host } = mount({ value: "2021-10-15", unavailable: ["2021-10-15"] });
+    await expect.element(input()).toHaveAttribute("aria-invalid", "true");
+
+    expect(form(host)?.checkValidity()).toBe(false);
+  });
 });
 
 describe("DatePicker Field wiring", () => {
@@ -421,11 +460,106 @@ describe("DatePicker Field wiring", () => {
     }
   );
 
+  it("leaves Escape to a tooltip opened above a picker disabled while open", async () => {
+    mount({ presets: true, disableOnPick: true });
+    await userEvent.click(trigger());
+    await userEvent.click(
+      page.getByRole("radiogroup", { name: "Date presets" }).getByText("Last of the month")
+    );
+    await expect.element(trigger()).toBeDisabled();
+    expect(document.activeElement).toBe(document.body);
+    mountEffect((container, key) => BrowserHost.mount(Hint, {}, container, { key }));
+    const tooltip = page.getByRole("tooltip", { name: "Help" });
+    await expect.element(tooltip).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => tooltip.query()).toBeNull();
+    expect(events().element().textContent).toBe("open trigger-press,picked 2021-10-31");
+    await expect.element(dialog()).toBeVisible();
+  });
+
+  it.each([false, true])(
+    "leaves Escape to a tooltip opened above a picker in a shadow root while focus stays in the popup (disabled while open: %s)",
+    async (disableOnPick) => {
+      const shadow = shadowRoot();
+      mount({ presets: true, disableOnPick }, shadow);
+      const opener = shadow.querySelector<HTMLButtonElement>("[data-slot=date-picker-trigger]");
+      opener?.click();
+      // The kit moves focus to a day once its open picker's listeners have started, which the
+      // open picker's own start with.
+      await expect.poll(() => shadow.activeElement?.getAttribute("data-slot")).toBe("calendar-day-button");
+      if (disableOnPick) {
+        byText(shadow, "label", "Last of the month").click();
+        await expect.poll(() => opener?.disabled).toBe(true);
+      }
+      const group = shadow.querySelector<HTMLElement>("[role=dialog] [tabindex='-1']");
+      group?.focus();
+      expect(shadow.activeElement).toBe(group);
+      const opened = disableOnPick ? "open trigger-press,picked 2021-10-31" : "open trigger-press";
+      mountEffect((container, key) => BrowserHost.mount(Hint, {}, container, { key }));
+      const tooltip = page.getByRole("tooltip", { name: "Help" });
+      await expect.element(tooltip).toBeVisible();
+
+      await userEvent.keyboard("{Escape}");
+
+      await expect
+        .poll(() => ({
+          events: shadow.querySelector("output")?.textContent,
+          tooltip: tooltip.query() !== null,
+        }))
+        .toEqual({ events: opened, tooltip: false });
+      expect(shadow.querySelector("[role=dialog]")?.checkVisibility()).toBe(true);
+    }
+  );
+
+  it("takes Escape in a shadow root ahead of a tooltip opened before the picker", async () => {
+    const shadow = shadowRoot();
+    mount({}, shadow);
+    mountEffect((container, key) => BrowserHost.mount(Hint, {}, container, { key }));
+    const tooltip = page.getByRole("tooltip", { name: "Help" });
+    await expect.element(tooltip).toBeVisible();
+    shadow.querySelector<HTMLButtonElement>("[data-slot=date-picker-trigger]")?.click();
+    await expect.poll(() => shadow.activeElement?.getAttribute("data-slot")).toBe("calendar-day-button");
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .poll(() => shadow.querySelector("output")?.textContent)
+      .toBe("open trigger-press,close escape-key");
+    await expect.element(tooltip).toBeVisible();
+  });
+
+  it("leaves Escape to the tooltip that focus moved to from a shadow-root picker kept open", async () => {
+    const shadow = shadowRoot();
+    mountEffect((container, key) => BrowserHost.mount(Hint, {}, container, { key }), shadow);
+    const tooltip = page.getByRole("tooltip", { name: "Help" });
+    await expect.element(tooltip).toBeVisible();
+    mount({ keepOpenOnBlur: true }, shadow);
+    shadow.querySelector<HTMLButtonElement>("[data-slot=date-picker-trigger]")?.click();
+    await expect.poll(() => shadow.activeElement?.getAttribute("data-slot")).toBe("calendar-day-button");
+    byText(shadow, "button", "Hint").focus();
+    await expect
+      .poll(() => shadow.querySelector("output")?.textContent)
+      .toBe("open trigger-press,close focus-out");
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => tooltip.query()).toBeNull();
+    expect(shadow.querySelector("output")?.textContent).toBe("open trigger-press,close focus-out");
+    expect(shadow.querySelector("[role=dialog]")?.checkVisibility()).toBe(true);
+  });
+
   // A host app may embed the picker in a web component, where a listener outside the shadow root
   // sees the host as the target of every event inside it.
-  it.each(["open", "closed"] as const)(
-    "closes once on Escape inside the popup, and stays open while focus moves inside it, in a %s shadow root",
-    async (mode) => {
+  it.each([
+    ["open", true],
+    ["closed", true],
+    ["open", false],
+    ["closed", false],
+  ] as const)(
+    "closes once on Escape inside the popup, and stays open while focus moves inside it, in a %s shadow root (disabled while open: %s)",
+    async (mode, disableOnPick) => {
       const outer = document.createElement("div");
       document.body.append(outer);
       onTestFinished(() => {
@@ -439,7 +573,7 @@ describe("DatePicker Field wiring", () => {
           .join("\n")
       );
       shadow.adoptedStyleSheets = [styles];
-      mount({ presets: true, disableOnPick: true }, shadow);
+      mount({ presets: true, disableOnPick }, shadow);
       const inShadow = (selector: string): HTMLElement => {
         const element = shadow.querySelector<HTMLElement>(selector);
         if (element === null) throw new Error(`Expected ${selector}`);
@@ -449,21 +583,28 @@ describe("DatePicker Field wiring", () => {
       // Playwright reaches no element in a closed shadow root, so the presses are the elements' own.
       inShadow("[data-slot=date-picker-trigger]").click();
       await expect.poll(() => shadow.querySelector("[role=dialog]")).not.toBeNull();
-      byText(shadow, "label", "Last of the month").click();
-      await expect
-        .poll(() => inShadow("[data-slot=date-picker-trigger]").hasAttribute("disabled"))
-        .toBe(true);
+      if (disableOnPick) {
+        byText(shadow, "label", "Last of the month").click();
+        await expect
+          .poll(() => inShadow("[data-slot=date-picker-trigger]").hasAttribute("disabled"))
+          .toBe(true);
+      }
+      const opened = disableOnPick ? "open trigger-press,picked 2021-10-31" : "open trigger-press";
 
       // The disabled fieldset disables every button in the popup, which leaves its focusable group.
       const group = inShadow("[role=dialog] [tabindex='-1']");
       group.focus();
       expect(shadow.activeElement).toBe(group);
-      expect(log()).toBe("open trigger-press,picked 2021-10-31");
+      expect(log()).toBe(opened);
       await userEvent.keyboard("{Escape}");
 
-      await expect.poll(log).toBe("open trigger-press,picked 2021-10-31,close escape-key");
+      await expect.poll(log).toBe(`${opened},close escape-key`);
       // The kit's popup stays in the page while closed, hidden.
       await expect.poll(() => inShadow("[role=dialog]").checkVisibility()).toBe(false);
+      // A disabled trigger takes no focus.
+      if (!disableOnPick) {
+        expect(shadow.activeElement?.getAttribute("data-slot")).toBe("date-picker-trigger");
+      }
     }
   );
 
@@ -487,6 +628,21 @@ describe("DatePicker Field wiring", () => {
 
     await expect.element(input()).toHaveValue("14.10.2021");
     await expect.element(page.getByRole("button", { name: "Kalender Moving date" })).toBeVisible();
+  });
+
+  it("drops a draft rather than reading it in a locale that arrives before blur", async () => {
+    // nb-NO reads 10.12.2021 as 10 December, where en-US reads it as 12 October.
+    mount({ provider: "nb-NO" });
+    await userEvent.fill(input(), "10.12.2021");
+    // The element's own click leaves focus in the input.
+    const switching = page.getByRole("button", { name: "Switch to en-US" }).element();
+    if (!(switching instanceof HTMLButtonElement)) throw new Error("Expected the switch button");
+    switching.click();
+    await expect.element(page.getByRole("button", { name: "Switched to en-US" })).toBeInTheDocument();
+    input().element().blur();
+    // The new locale remounts the picker, which shows the model's date in en-US.
+    await expect.element(input()).toHaveValue("10/14/2021");
+    expect(events().element().textContent).toBe("");
   });
 });
 

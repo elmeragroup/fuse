@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * Button's pending state: a press turns Save pending, and it keeps focus, announces busy, shows the
@@ -14,11 +15,7 @@ async function checkPendingButton({ page, label, root }: CheckContext): Promise<
   const saving = root.getByRole("button", { name: "Lagrer", exact: true });
   await saving.waitFor();
   assert.equal(await saving.getAttribute("aria-busy"), "true", `${label}: pending button busy`);
-  assert.equal(
-    await saving.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: pending button keeps focus`
-  );
+  await assertFocused(saving, `${label}: pending button keeps focus`);
   assert.equal(
     await saving.locator('[data-slot="button-pending-indicator"] svg').count(),
     1,

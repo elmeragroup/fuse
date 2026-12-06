@@ -6,6 +6,8 @@ import { renderComposedToolbarOracle, renderToolbarOracle } from "../../fixtures
 import { differenceCase, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_TRIGGER, KIT_TRIGGER } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
+import { TOGGLE_GROUP_GATED_DATA } from "./toggle-group";
 
 /** Base UI's `aria-disabled="false"` on an enabled toolbar item. */
 const ENABLED_BUTTON =
@@ -100,6 +102,6 @@ export const parity: ParityModule = {
     'toolbar/composed tooltip-trigger: data-base-ui-tooltip-trigger="" only in React': BASE_UI_TRIGGER,
     'toolbar/composed tooltip-trigger: data-tooltip-trigger="→?" only in Effect': KIT_TRIGGER,
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: ["data-dialog-trigger", "data-tooltip-trigger"],
+  gatedData: [...TOGGLE_GROUP_GATED_DATA, ...BUTTON_GATED_DATA],
 };

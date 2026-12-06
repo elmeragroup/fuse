@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * An Input named by its Field label, and `Validation` holding the Form back while the required
@@ -26,11 +27,7 @@ async function checkForms({ label, root }: CheckContext): Promise<void> {
   assert.equal(await alerts.getAttribute("aria-invalid"), "true", `${label}: invalid switch`);
   await submits.filter({ hasText: /^1$/u }).waitFor();
   assert.equal(await status.textContent(), "Not saved", `${label}: held back`);
-  assert.equal(
-    await alerts.evaluate((track) => track === document.activeElement),
-    true,
-    `${label}: focus on the switch`
-  );
+  await assertFocused(alerts, `${label}: focus on the switch`);
   await alerts.click();
   await save.click();
   // The second submit reached `update`, and `Validation` let it through.

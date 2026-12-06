@@ -11,7 +11,11 @@
  *   `Picked`, the `null` of `Cleared`, the request of `RequestedOpen` and `RequestedClose`, and the
  *   `month` of `RequestedMonth`. It returns its core, a headless component that reads the nearest
  *   `LocaleProvider` for a locale or today the props leave out, with the Fuse Field inside it, so
- *   a `locale` or `today` that comes or goes keeps the typed ends.
+ *   a `locale` or `today` that comes or goes keeps the typed ends. Each end's kit `DateField` is
+ *   keyed by the locale, and the rest of the picker's view is drawn inside them. A different
+ *   locale remounts that view, the popup's content included: text not yet committed in an end is
+ *   dropped, not read in an order it was not typed in, and so is a range in progress in the
+ *   calendar.
  * - Values: the kit's `DateTime`. Every date prop takes any `DateTime`, and `Picked` carries two
  *   `DateTime.Utc` values at midnight UTC, each denoting a civil day, not an instant. Today is
  *   `props.today`, else the provider's, as Fuse's Calendar reads it.
@@ -20,9 +24,10 @@
  *   range. `Picked` carries one ordered range once both ends are valid: a typed commit that
  *   completes one, a range completed in the calendar, or a preset. While the consumer holds a
  *   range and the ends stop making a valid one, the picker emits `Cleared`, as React Fuse reports
- *   `null`; the ends stay shown over that `null`. The typed ends are dropped for good once the
- *   consumer sets a range they were not typed against, also one it took from them, and once it
- *   clears a range after it refused their `Picked`, so a later `null` shows no ends.
+ *   `null`; the ends stay shown over that `null` until the consumer sets a range, the one it held
+ *   before too. The typed ends are dropped for good once the consumer sets a range they were not
+ *   typed against, also one it took from them, and once it clears a range after it refused their
+ *   `Picked`, so a later `null` shows no ends.
  * - Parts: `pickerRoot`, `date-range-picker`, the column around the box, and the field's
  *   `focusWithin`; `group`, `field-group`, the field box, a `group` named by the label and
  *   described by the description and the shown error, with `data-size` and React Fuse's state
@@ -75,19 +80,20 @@
  * - Time: give `startTime` and `endTime` their values and `Committed` handlers, and draw
  *   `startTimeField(h.input)` and `endTimeField(h.input)` under the calendar, where React Fuse draws
  *   its time inputs. Each is Fuse's TimeField, named "Start time" or "End time" and the label. A
- *   time with a `name` submits from an input the field box keeps, open or closed, since the popup
- *   leaves the page while closed; the TimeField in the popup names none and keeps `form`, so a
- *   required time checks the form the picker names while the popup is open. While it is closed,
- *   the kept input carries `required` in its place, and a focus the form's check gives it moves
- *   to the trigger. The kept input is out of the tab order and the accessibility tree, as React
- *   Fuse's hidden end input is.
+ *   time belongs to the form its `form` names, else to the picker's. A time with a `name` submits
+ *   from an input the field box keeps, open or closed, since the popup leaves the page while
+ *   closed; the TimeField in the popup names none and keeps the form, so a required time checks
+ *   that form while the popup is open. While it is closed, the kept input carries `required` in
+ *   its place, and a focus the form's check gives it moves to the trigger. The kept input is out of
+ *   the tab order and the accessibility tree, as React Fuse's hidden end input is.
  * - Top layer and placement: the kit popover's portal is a manual popover in the top layer, and its
  *   positioner is rounded to the device pixel through Fuse's positioner adapter. It opens 4px below
  *   the trigger, aligned to its end, as React Fuse's popup does.
  * - Read-only: the inputs keep focus and selection but commit nothing, and the trigger is disabled.
  *   The form skips a read-only input's checks, so the field box keeps one input per end that
- *   carries the end's message, as React Fuse's never read-only hidden inputs do: a read-only
- *   picker whose range is reversed or out of bounds blocks the submit. A focus the check gives
+ *   carries the end's value, required state and message, as React Fuse's never read-only hidden
+ *   inputs do: a read-only picker whose range is reversed, out of bounds, or empty while required
+ *   blocks the submit. A focus the check gives
  *   that input moves to its end.
  * - Forms: with `startName` and `endName`, each kit input's hidden input submits its end as
  *   `YYYY-MM-DD`, `""` when empty. An end's message is its input's custom validity, so the form
@@ -123,7 +129,6 @@
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as DateTime from "effect/DateTime";
-import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 import type * as Positioning from "effect/ui/kit/Positioning";
 import * as View from "effect/ui/View";
@@ -137,6 +142,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { editBuilt, toDay } from "./internal/calendar-grid";
+import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { TimeEntry, TimeInputBuilder } from "./internal/date-entry";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
@@ -227,9 +233,6 @@ export type DateRangePickerEvents =
   | { readonly _tag: "RequestedClose"; readonly reason: DateRangePickerChangeReason }
   | { readonly _tag: "RequestedMonth"; readonly month: DateTime.Utc };
 
-/** A markup part that takes the consumer's builder of any tag and returns it. */
-type MarkupPart = <B extends View.PartTarget<string>>(element: B) => ReturnType<B["attr"]>;
-
 type PopoverParts = Pick<RangeCoreParts, "portal" | "positioner" | "popup">;
 
 /**
@@ -248,9 +251,9 @@ export type DateRangePickerParts<Msg> = PresetParts<Msg, { readonly range: DateR
       view: (calendar: RangeCalendarParts) => View.Content<Msg, R>
     ) => View.Content<Msg, R | DateRangePickerCalendarOwner>;
     /** The column around the field box, `date-range-picker`, and the field's `focusWithin`. */
-    readonly pickerRoot: MarkupPart;
+    readonly pickerRoot: MarkupPart<string>;
     /** The field box, `field-group`, a `group` named by the label. */
-    readonly group: MarkupPart;
+    readonly group: MarkupPart<string>;
     /** The start's kit input, named "Start Date" and the label. */
     readonly startInput: <B extends View.PartTarget<"input">>(element: B) => ReturnType<B["attr"]>;
     /** The consumer's `h.span`, drawn as the en dash between the inputs, `date-range-picker-separator`. */
@@ -301,33 +304,6 @@ const popoverSlots = popoverVariants();
 
 /** How the picker's positioner is drawn: inside the kit popover's portal, rounded, guarded in a label. */
 const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device-pixel", labelGuard: true };
-
-/**
- * The consumer's message for a picker event.
- *
- * @param onEmit - The consumer's `onEmit`.
- * @param event - The event.
- * @returns The consumer's message, or `undefined` when it handles none.
- */
-const emitTo = <Msg>(
-  onEmit: OnEmit<DateRangePickerEvents, Msg>,
-  event: DateRangePickerEvents
-): Msg | undefined => {
-  if (onEmit === undefined) return undefined;
-  if (Predicate.isFunction(onEmit)) return onEmit(event);
-  switch (event._tag) {
-    case "Picked":
-      return onEmit.Picked(event);
-    case "Cleared":
-      return onEmit.Cleared(event);
-    case "RequestedOpen":
-      return onEmit.RequestedOpen(event);
-    case "RequestedClose":
-      return onEmit.RequestedClose(event);
-    case "RequestedMonth":
-      return onEmit.RequestedMonth(event);
-  }
-};
 
 /** Each end's message, the end's own or its order's, in React Fuse's words, or `null` when valid. */
 type EndMessages = { readonly start: string | null; readonly end: string | null };
@@ -437,36 +413,17 @@ export const DateRangePicker = <Msg, RV = never>(
   return dateRangePickerCore<Msg, RV>(h, {
     key,
     props: {
+      ...props,
       value,
       isDateUnavailable,
-      open: props.open,
       month: toDay(props.month),
-      months: props.months,
       today: props.today === undefined ? undefined : toDay(props.today),
       min: min ?? undefined,
       max: max ?? undefined,
-      firstDayOfWeek: props.firstDayOfWeek,
-      locale: props.locale,
-      disabled: props.disabled,
-      readOnly: props.readOnly,
-      required: props.required,
-      form: props.form,
-      startName: props.startName,
-      endName: props.endName,
-      side: props.side,
       align: props.align ?? "end",
       sideOffset: props.sideOffset ?? 4,
-      alignOffset: props.alignOffset,
-      collisionAvoidance: props.collisionAvoidance,
-      collisionBoundary: props.collisionBoundary,
-      collisionPadding: props.collisionPadding,
-      sticky: props.sticky,
-      positionMethod: props.positionMethod,
-      disableAnchorTracking: props.disableAnchorTracking,
-      anchor: props.anchor,
-      topLayer: props.topLayer,
     },
-    onEmit: (event) => emitTo(onEmit, event),
+    onEmit,
     view: (core) => {
       const { ends, locale } = core;
       const strings = new LocalizedStringFormatter(locale, datePickerStrings);
@@ -543,12 +500,17 @@ export const DateRangePicker = <Msg, RV = never>(
                 ""
               );
             };
+          // A time belongs to the form it names, else to the picker's.
+          const timeForm = (time: TimeEntry<Msg>) => time.props.form ?? props.form;
           const timeField = (end: "start" | "end") => {
             const time = end === "start" ? startTime : endTime;
             return timeInputOf(h, {
               // The kept input in the field box submits the time, so this one names none. It keeps
-              // `form`, so a required time checks the form the picker names while the popup is open.
-              time: time === undefined ? undefined : { ...time, props: { ...time.props, name: undefined } },
+              // the form, so a required time checks the form the picker names while the popup is open.
+              time:
+                time === undefined
+                  ? undefined
+                  : { ...time, props: { ...time.props, name: undefined, form: timeForm(time) } },
               label,
               locale,
               disabled,
@@ -598,7 +560,7 @@ export const DateRangePicker = <Msg, RV = never>(
                   standIn(
                     {
                       name: time.props.name,
-                      form: time.props.form,
+                      form: timeForm(time),
                       value: time.props.value ?? "",
                       required: time.props.required === true && !core.open && !readOnly ? "" : undefined,
                     },
@@ -608,18 +570,29 @@ export const DateRangePicker = <Msg, RV = never>(
                 ]
           );
           // A read-only input is barred from the form's checks, so while the picker is read-only
-          // each end's message goes on a stand-in, and the form refuses ends that make no valid
-          // range, as React Fuse's never read-only hidden inputs do.
+          // each end's value, required state and message go on a stand-in, and the form refuses
+          // ends that are missing or make no valid range, as React Fuse's never read-only hidden
+          // inputs do.
           const readOnlyChecks = readOnly
-            ? (["start", "end"] as const).map((end) =>
-                standIn({}, messages[end] ?? "", end === "start" ? inputId : `${inputId}-end`)
-              )
+            ? (["start", "end"] as const).map((end) => {
+                const day = ends[end];
+                return standIn(
+                  {
+                    value: day === null ? "" : DateTime.formatIsoDateUtc(day),
+                    required: props.required === true ? "" : undefined,
+                  },
+                  messages[end] ?? "",
+                  end === "start" ? inputId : `${inputId}-end`
+                );
+              })
             : [];
           const boxInputs = [...keptTimes, ...readOnlyChecks];
           const presets = presetParts<Msg, { readonly range: DateRangePickerRange }>(
             { keys: core.keys, inputId, presetsName: strings.format("presets"), state },
             ({ range }) => {
-              const days = ordered(range.start, range.end);
+              // Each end keeps its role, so a preset whose start is after its end is refused, as a
+              // typed range is.
+              const days = { start: toDay(range.start), end: toDay(range.end) };
               const checked =
                 ends.start !== null &&
                 ends.end !== null &&

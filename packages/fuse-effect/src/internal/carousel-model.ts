@@ -72,8 +72,6 @@ const PendingChange = Schema.Struct({
 });
 
 export const CarouselModel = Schema.Struct({
-  /** Whether the viewport has been measured, so the slides have numbers and the pages a count. */
-  measured: Schema.Boolean,
   pageCount: Schema.Finite,
   slideCount: Schema.Finite,
   /** For each page, the number of the first slide that snaps to it. */
@@ -122,7 +120,6 @@ export const CarouselMessage = UiSchema.TaggedEnum({
 export type CarouselMessage = typeof CarouselMessage.Type;
 
 export const initialModel: CarouselModel = {
-  measured: false,
   pageCount: 0,
   slideCount: 0,
   leading: [],

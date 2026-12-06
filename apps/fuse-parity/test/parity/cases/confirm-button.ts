@@ -5,6 +5,7 @@ import { mountConfirmButton } from "../../fixtures/effect/confirm-button";
 import { renderConfirmButtonOracle } from "../../fixtures/react/confirm-button";
 import { differenceCase, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
 
 const SLOTS = new Set(["button"]);
 
@@ -31,6 +32,6 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  // The confirm recipe's armed fill selects it.
-  gatedData: ["data-armed"],
+  // The confirm recipe's armed fill selects `data-armed`, and the button recipe the pending state.
+  gatedData: ["data-armed", ...BUTTON_GATED_DATA],
 };

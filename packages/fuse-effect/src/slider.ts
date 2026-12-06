@@ -283,15 +283,15 @@ const fuseParts = (parts: KitSliderParts, drawing: Drawing): SliderParts => {
 };
 
 /**
- * Fuse's Slider drawn on the kit's slider. It returns the kit call's own result, inside a
- * `LocaleReader` when `locale` is left out, so the value text reads the nearest provider's locale.
+ * Fuse's Slider drawn on the kit's slider. It returns the kit call's own result inside a
+ * `LocaleReader`, so the value text reads the nearest provider's locale when `locale` is left out.
  *
  * @template Msg - The message the slider's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the Field's state, the strings and format, and the `view`.
- * @returns The kit slider, or the `LocaleReader` that draws it.
+ * @returns The `LocaleReader` that draws the kit slider.
  */
 export const Slider = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: SliderOptions<Msg, RV, RF>) => {
   const { invalid = false, label, thumbLabels, formatOptions, locale, view, ...kit } = options;
@@ -307,7 +307,6 @@ export const Slider = <Msg, RV = never, RF = never>(h: Html.H<Msg>, options: Sli
     };
     return KitSlider<Msg, RV, RF>(h, { ...kit, view: (parts) => view(fuseParts(parts, drawing)) });
   };
-  return locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(locale);
+  // The reader is drawn whether or not `locale` is given, so adding it keeps the slider and a drag.
+  return LocaleReader(h, { key: kit.key, view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE) });
 };

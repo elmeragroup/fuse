@@ -17,7 +17,6 @@ import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
-import { TourError } from "@elmeragroup/fuse-core/components/tour/tour-error";
 import { parseTourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
 import type { TourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
 import {
@@ -56,6 +55,7 @@ import {
   TourErrorSourceSchema,
   TourEvent,
   TourRecordSchema,
+  TourRunMode,
   TourSession,
 } from "./tour-schema";
 import { MarkTourTree, nextTourTree, tourTree } from "./tour-tree";
@@ -70,8 +70,6 @@ import type { TourWrite } from "./tour-writes";
 export const TourStore = Context.Reference<TourStorage>("@elmeragroup/fuse-effect/TourStore", {
   defaultValue: () => localTourStorage(),
 });
-
-const TourRunMode = Schema.Literals(["sequence", "step"]);
 
 /**
  * What a reader below a `Tour`, or a press on a `trigger`, asks of it: React Fuse's `useTour`
@@ -169,6 +167,12 @@ const TourReport = Schema.Struct({
 
 type TourReport = typeof TourReport.Type;
 
+/** The report of a reader that names `tour` and starts none on its own. */
+export const tourReaderReport = (
+  tour: typeof TourDefinitionSchema.Type,
+  id: (name: string) => string
+): TourReport => ({ reader: id("tour"), tour, candidate: false, dueAt: null });
+
 /** The element a shown step resolved to: its `id`, or `null` for a centered step. */
 const TourTarget = Schema.Struct({
   tourId: Schema.String,
@@ -202,7 +206,7 @@ export const TourShared = Schema.Struct({
 /** The longest delay `setTimeout` keeps, in milliseconds. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 const Stamp = Command.make("FuseTourStamp", { args: { request: TourRequest } }, ({ request }) =>
   Effect.map(Clock.currentTimeMillis, (now) => TourMessage.Stamped({ request, now }))
@@ -212,23 +216,19 @@ const StampEvaluation = Command.make("FuseTourStampEvaluation", {}, () =>
   Effect.map(Clock.currentTimeMillis, (now) => TourMessage.Evaluated({ now }))
 );
 
-// A consumer's storage may answer with whatever its backend returned, such as `null` for a user
-// with no saved tours, so the answer is parsed as the built-in adapters parse theirs. Every method
-// may throw or reject, so each call runs inside `tryPromise`.
-const ReadStorage = Command.make("FuseTourReadStorage", {}, () =>
+// The storage's line reads it, so the read settles the line's held writes even when this tour
+// leaves the view first. The line parses the answer as the built-in adapters parse theirs, since a
+// consumer's storage may answer with whatever its backend returned, such as `null` for a user with
+// no saved tours, and it joins the writes still on the way, so a tour mounted while another's
+// writes are on the way reads them. A read that throws or rejects comes back as a value.
+const ReadStorage = Command.make("FuseTourReadStorage", { args: { owner: Schema.String } }, ({ owner }) =>
   Effect.gen(function* () {
     const storage = yield* TourStore;
-    const answer = yield* Effect.result(
-      Effect.tryPromise({
-        try: async () => storage.read(),
-        catch: (cause) => new TourError("storage", { cause }),
-      })
-    );
+    const read = yield* Effect.promise(() => tourWrites(storage).read(owner));
     const now = yield* Clock.currentTimeMillis;
-    if (answer._tag === "Success") tourWrites(storage).recover();
-    return answer._tag === "Success"
-      ? TourMessage.ReadRecords({ records: parseTourRecords(answer.success), now })
-      : TourMessage.FailedStorage({ operation: "read", cause: answer.failure.cause, now });
+    return read._tag === "Answered"
+      ? TourMessage.ReadRecords({ records: read.records, now })
+      : TourMessage.FailedStorage({ operation: "read", cause: read.cause, now });
   })
 );
 
@@ -238,7 +238,7 @@ const TourRecordChange = Schema.Struct({ tourId: Schema.String, record: TourReco
 // the tour's page still saves, in transition order.
 const QueueWrite = Command.make(
   "FuseTourQueueWrite",
-  { args: { records: TourRecords, change: TourRecordChange } },
+  { args: { owner: Schema.String, records: TourRecords, change: TourRecordChange } },
   (write) =>
     Effect.gen(function* () {
       const storage = yield* TourStore;
@@ -247,31 +247,31 @@ const QueueWrite = Command.make(
     })
 );
 
-// What a write on the storage's line threw, while this tour writes to it.
-const writeFailures = Subscription.make(
-  "FuseTourWriteFailures",
-  Stream.unwrap(
-    Effect.gen(function* () {
-      const storage = yield* TourStore;
-      return Stream.callback<unknown>((queue) =>
-        Effect.acquireRelease(
-          Effect.sync(() =>
-            tourWrites(storage).onFailure((cause) => {
-              Queue.offerUnsafe(queue, cause);
-            })
-          ),
-          (remove) => Effect.sync(remove)
+// What a write on the storage's line threw, while the tour named `owner` writes to it.
+const writeFailures = (owner: string) =>
+  Subscription.make("FuseTourWriteFailures", [owner], ([name]) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const storage = yield* TourStore;
+        return Stream.callback<unknown>((queue) =>
+          Effect.acquireRelease(
+            Effect.sync(() =>
+              tourWrites(storage).onFailure(name, (cause) => {
+                Queue.offerUnsafe(queue, cause);
+              })
+            ),
+            (remove) => Effect.sync(remove)
+          )
+        );
+      })
+    ).pipe(
+      Stream.mapEffect((cause) =>
+        Effect.map(Clock.currentTimeMillis, (now) =>
+          TourMessage.FailedStorage({ operation: "write", cause, now })
         )
-      );
-    })
-  ).pipe(
-    Stream.mapEffect((cause) =>
-      Effect.map(Clock.currentTimeMillis, (now) =>
-        TourMessage.FailedStorage({ operation: "write", cause, now })
       )
     )
-  )
-);
+  );
 
 // Another tab's or device's records, for as long as the storage holds. A subscribe that throws is
 // reported, and the tour goes on without notifications, as in React Fuse.
@@ -419,8 +419,27 @@ const apply = (outcome: Outcome, transition: TourTransition, announce: TourEvent
     ...outcome,
     state,
     events,
-    writes: [...outcome.writes, ...changes.map((change) => ({ records: state.records, change }))],
+    writes: [
+      ...outcome.writes,
+      ...changes.map((change) => ({ owner: outcome.model.tree, records: state.records, change })),
+    ],
   };
+};
+
+// Starts `tour` and announces it, or keeps the outcome when the tour is refused or shows no step.
+const start = (
+  outcome: Outcome,
+  tour: typeof TourDefinitionSchema.Type,
+  options: TourStartOptions
+): Outcome => {
+  const started = startTour(outcome.state, tour, options);
+  return started._tag === "refused" || started.state.pending === null
+    ? outcome
+    : apply(
+        outcome,
+        { state: started.state, ended: null, changes: [] },
+        TourEvent.Started({ tourId: tour.id, stepId: started.state.pending.stepId, origin: options.origin })
+      );
 };
 
 // Starts the due tour of highest priority, once per `TourAutoStart` mount, or waits out the
@@ -451,15 +470,7 @@ const autoStart = (
       ...model.attempted,
       ...due.filter((report) => report.tour.id === picked.id).map((report) => report.reader),
     ];
-    const started = startTour(state, picked, { origin: "auto" });
-    const marked: Outcome = { ...outcome, model: { ...model, attempted, wakeAt: null } };
-    return started._tag === "refused" || started.state.pending === null
-      ? marked
-      : apply(
-          marked,
-          { state: started.state, ended: null, changes: [] },
-          TourEvent.Started({ tourId: picked.id, stepId: started.state.pending.stepId, origin: "auto" })
-        );
+    return start({ ...outcome, model: { ...model, attempted, wakeAt: null } }, picked, { origin: "auto" });
   }
   let wakeAt: number | null = null;
   for (const definition of definitions) {
@@ -489,18 +500,7 @@ const requested = (outcome: Outcome, request: TourRequest, now: number): Outcome
   switch (request._tag) {
     case "Start": {
       const options: TourStartOptions = { origin: "user", mode: request.mode ?? "sequence" };
-      const started = startTour(
-        state,
-        tour,
-        request.at === undefined ? options : { ...options, at: request.at }
-      );
-      return started._tag === "refused" || started.state.pending === null
-        ? outcome
-        : apply(
-            outcome,
-            { state: started.state, ended: null, changes: [] },
-            TourEvent.Started({ tourId: tour.id, stepId: started.state.pending.stepId, origin: "user" })
-          );
+      return start(outcome, tour, request.at === undefined ? options : { ...options, at: request.at });
     }
     case "Next":
       return apply(outcome, nextTourStep(state, tour, now));
@@ -546,10 +546,12 @@ export const Tour = Html.component({
   },
   restore: false,
 }).make({
-  init: ($) =>
-    $.set({ tree: nextTourTree(), memory: false, known: {}, attempted: [], wakeAt: null, target: null }).run(
-      ReadStorage.make()
-    ),
+  init: ($) => {
+    const tree = nextTourTree();
+    return $.set({ tree, memory: false, known: {}, attempted: [], wakeAt: null, target: null }).run(
+      ReadStorage.make({ owner: tree })
+    );
+  },
   update: {
     Requested: ($, { request }) => $.set(knowing($.model, [request.tour])).run(Stamp.make({ request })),
     Stamped: ($, { request, now }) => {
@@ -581,8 +583,8 @@ export const Tour = Html.component({
     },
     FailedStorage: ($, { operation, cause, now }) => {
       // A failed storage's later answers are dropped: the session keeps its records in memory. The
-      // storage's write line is every Tour's on it, so a failed read leaves it to the others. A
-      // failed write has already stopped it, and the line tells every Tour that writes to it.
+      // storage's line is every Tour's on it: a failed read drops only this Tour's held writes, and
+      // a failed write has already stopped the line, which tells every Tour that writes to it.
       if ($.model.memory) return $.model;
       const outcome = outcomeOf($, { ...$.model, memory: true });
       const degraded: Outcome = {
@@ -626,7 +628,7 @@ export const Tour = Html.component({
     const definition = pending === null ? undefined : model.known[pending.tourId];
     return [
       !model.memory && listening,
-      !model.memory && writeFailures,
+      !model.memory && writeFailures(model.tree),
       pending !== null &&
         definition !== undefined &&
         Subscription.make(

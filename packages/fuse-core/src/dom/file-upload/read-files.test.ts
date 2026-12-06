@@ -198,6 +198,34 @@ describe("expand", () => {
     ]);
   });
 
+  it("reads no further batch of a folder once the signal aborts while a batch's files are read", async () => {
+    // The abort lands while the first batch's file is being read, after that batch was handed out.
+    let reads = 0;
+    let deliver: ((file: File) => void) | undefined;
+    const photos: WalkEntry = {
+      name: "photos",
+      isFile: false,
+      isDirectory: true,
+      createReader: () => ({
+        readEntries: (success) => {
+          reads += 1;
+          success(
+            reads === 1
+              ? [{ name: "a.png", isFile: true, isDirectory: false, file: (resolve) => (deliver = resolve) }]
+              : [fileEntry(png("b.png"))]
+          );
+        },
+      }),
+    };
+    const controller = new AbortController();
+    const pending = expand(snapshot([folderItem(photos)]), { directory: true, signal: controller.signal });
+    await expect.poll(() => deliver).toBeTypeOf("function");
+    controller.abort();
+    deliver?.(png("a.png"));
+    await pending;
+    expect(reads).toBe(1);
+  });
+
   it("rejects a folder whose reader fails as unreadable and keeps the batches read before", async () => {
     let call = 0;
     const sub: WalkEntry = {

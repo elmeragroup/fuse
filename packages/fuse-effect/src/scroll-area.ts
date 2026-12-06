@@ -45,9 +45,16 @@ import { ScrollArea as KitScrollArea } from "effect/ui/kit";
 import type { ScrollAreaOrientation } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
+import {
+  scrollAreaBarClass,
+  scrollAreaHorizontalBarClass,
+  scrollAreaThumbClass,
+  scrollAreaVerticalBarClass,
+  scrollAreaViewportClass,
+} from "@elmeragroup/fuse-core/components/scroll-area/scroll-area-classes";
 import { scrollbarTypeVariants } from "@elmeragroup/fuse-core/components/scroll-area/scroll-area-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { overlayFocusRingClass, overlayFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
+import { overlayFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -155,8 +162,7 @@ const ROOT_CLASS = cn("relative flex flex-col overflow-hidden");
 // The flex column hands the viewport the root's resolved height, so a max height caps and scrolls
 // like a fixed one. The kit's inline `scrollbar-width: none` needs Chrome 121 or Safari 18.2, so
 // `no-scrollbar` hides the native scrollbar below them.
-const VIEWPORT_CLASS = cn("no-scrollbar rounded-[inherit]", overlayFocusRingControlClass, "min-h-0 flex-1");
-const THUMB_CLASS = cn("relative flex-1 rounded-full mark-fill-border");
+const VIEWPORT_CLASS = cn("no-scrollbar", scrollAreaViewportClass, "min-h-0 flex-1");
 
 /**
  * The scrollbar track's classes for an orientation and a type.
@@ -167,9 +173,9 @@ const THUMB_CLASS = cn("relative flex-1 rounded-full mark-fill-border");
  */
 const scrollbarClass = (orientation: ScrollAreaOrientation, type: ScrollAreaType): string =>
   cn(
-    "flex touch-none p-px select-none",
-    orientation === "vertical" && "w-2.5 border-l border-l-transparent",
-    orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
+    scrollAreaBarClass,
+    orientation === "vertical" && scrollAreaVerticalBarClass,
+    orientation === "horizontal" && scrollAreaHorizontalBarClass,
     scrollbarTypeVariants({ type })
   );
 
@@ -219,7 +225,7 @@ export const ScrollArea = <Msg, RV = never, RF = never>(
           | undefined =>
           scrollArea.scrollbar({
             element: slotted(element, scrollbarClass(orientation, type), "scroll-area-scrollbar"),
-            thumb: slotted(thumb, THUMB_CLASS, "scroll-area-thumb"),
+            thumb: slotted(thumb, scrollAreaThumbClass, "scroll-area-thumb"),
             orientation,
             keepMounted,
           })

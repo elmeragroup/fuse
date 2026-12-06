@@ -19,6 +19,9 @@ const SLOTS = new Set([
   "card-section-media",
 ]);
 
+/** The Card attributes that the recipes and the density roles select, wherever Card parts are drawn. */
+export const CARD_GATED_DATA = ["data-direction", "data-size"];
+
 /** A vertical card with every header part, a large card of sections, and a horizontal card. */
 export const parity: ParityModule = {
   order: 1000,
@@ -35,6 +38,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  // The recipes and the density roles select these.
-  gatedData: ["data-direction", "data-size"],
+  gatedData: CARD_GATED_DATA,
 };

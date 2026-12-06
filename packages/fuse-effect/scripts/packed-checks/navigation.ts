@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused, entered } from "../packed-check.ts";
 
 /**
  * The NavigationMenu: a panel and a submenu in the top layer, the inline menu in the panel, and
@@ -22,10 +23,7 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
   await page.keyboard.press("Enter");
   const fixed = root.getByRole("link", { name: "Fixed price", exact: true });
   await fixed.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await page.evaluate(() =>
     Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
   );
@@ -66,11 +64,7 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
   // Tab from the open trigger, the last in its list, goes to the panel's first link, in WebKit too,
   // whose Tab skips links as Safari's does by default.
   await page.keyboard.press("Tab");
-  assert.equal(
-    await fixed.evaluate((link) => link === document.activeElement),
-    true,
-    `${label}: Tab from the navigation trigger into its panel`
-  );
+  await assertFocused(fixed, `${label}: Tab from the navigation trigger into its panel`);
 
   // The submenu in the Plans panel: Enter on its trigger opens its own popup in the top layer, to
   // the right of the trigger, with the outer panel left open; Tab goes to its first link, and Escape
@@ -80,10 +74,7 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
   await page.keyboard.press("Enter");
   const tromso = root.getByRole("link", { name: "Tromsø", exact: true });
   await tromso.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   const northPlaced = await north.evaluate((button) => {
     const id = button.getAttribute("aria-controls");
     const popup = id === null ? null : document.getElementById(id);
@@ -98,18 +89,10 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
     `${label}: submenu popup in the top layer to the right of its trigger, got ${JSON.stringify(northPlaced)}`
   );
   await page.keyboard.press("Tab");
-  assert.equal(
-    await tromso.evaluate((link) => link === document.activeElement),
-    true,
-    `${label}: Tab from the submenu trigger into its panel`
-  );
+  await assertFocused(tromso, `${label}: Tab from the submenu trigger into its panel`);
   await page.keyboard.press("Escape");
   await tromso.waitFor({ state: "detached" });
-  assert.equal(
-    await north.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the submenu trigger`
-  );
+  await assertFocused(north, `${label}: focus back on the submenu trigger`);
   assert.equal(await plans.getAttribute("aria-expanded"), "true", `${label}: the Plans panel stays open`);
 
   // The inline menu in the Plans panel: Homes's panel shows in the viewport beside the list. Tab from
@@ -124,11 +107,7 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
   const businesses = root.getByRole("button", { name: "Businesses", exact: true });
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowDown");
-  assert.equal(
-    await businesses.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: Tab and ArrowDown to the inline menu's second trigger`
-  );
+  await assertFocused(businesses, `${label}: Tab and ArrowDown to the inline menu's second trigger`);
   await page.keyboard.press("Enter");
   await root.getByRole("link", { name: "Fleet", exact: true }).waitFor();
   await charger.waitFor({ state: "detached" });
@@ -140,11 +119,7 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
 
   await page.keyboard.press("Escape");
   await fixed.waitFor({ state: "detached" });
-  assert.equal(
-    await plans.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the navigation trigger`
-  );
+  await assertFocused(plans, `${label}: focus back on the navigation trigger`);
 
   // Tab out of the panel of Tariffs, the trigger before Plans. Tab from the open trigger goes to its
   // first link, Hourly. From there Chromium's Tab goes through Night to Plans, and so does WebKit's
@@ -159,16 +134,9 @@ async function checkNavigation({ page, engine, label, root }: CheckContext): Pro
   await page.keyboard.press("Enter");
   const hourly = root.getByRole("link", { name: "Hourly", exact: true });
   await hourly.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await page.keyboard.press("Tab");
-  assert.equal(
-    await hourly.evaluate((link) => link === document.activeElement),
-    true,
-    `${label}: Tab from the Tariffs trigger into its panel`
-  );
+  await assertFocused(hourly, `${label}: Tab from the Tariffs trigger into its panel`);
   const tariffStops: Array<string> = [];
   for (const _ of webkitTab ? [1] : [1, 2]) {
     await page.keyboard.press("Tab");

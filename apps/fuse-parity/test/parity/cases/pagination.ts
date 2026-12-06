@@ -44,6 +44,6 @@ export const parity: ParityModule = {
     'pagination/row pagination-previous: data-navigation-item="→?" only in Effect': KIT_LINK_SCOPE,
     'pagination/row pagination-next: data-navigation-item="→?" only in Effect': KIT_LINK_SCOPE,
   },
-  idReferences: [],
+  idReferences: ["data-navigation-item"],
   gatedData: [],
 };

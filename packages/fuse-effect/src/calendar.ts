@@ -6,8 +6,8 @@
  * - Kit shape: a headless component whose `view` draws the parts. The consumer owns `value` and
  *   `month`, stores the `date` of `Picked` and the `month` of `RequestedMonth`, and draws `root`,
  *   `previous`, `next` and each entry of `months` with its `heading`, `grid`, `cell` and `day`. It
- *   returns the kit call's own result, or the `LocaleReader` around it when the locale or today
- *   comes from the nearest `LocaleProvider`.
+ *   returns the `LocaleReader` around the kit call, which reads the nearest `LocaleProvider` for a
+ *   locale or today the props leave out, so one that comes or goes keeps the calendar.
  * - Values: the kit's `DateTime`. Every date prop takes any `DateTime`, and `Picked` carries a
  *   `DateTime.Utc` at midnight UTC, which denotes a civil day, not an instant. Read its day with
  *   `DateTime.getPartUtc`. A `DateTime.Zoned` prop counts as its calendar day in its own zone.
@@ -83,15 +83,7 @@ import * as View from "effect/ui/View";
 
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
-import {
-  NO_FLAGS,
-  fuseCalendarParts,
-  outOfRange,
-  styledRoot,
-  toDay,
-  NO_PROVIDER,
-  todayFrom,
-} from "./internal/calendar-grid";
+import { fuseCalendarParts, outOfRange, styledRoot, toDay, todayFrom } from "./internal/calendar-grid";
 import type { GridParts, TodaySource } from "./internal/calendar-grid";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
@@ -133,15 +125,15 @@ export type CalendarOptions<Msg, RV, RF> = Omit<
 };
 
 /**
- * Fuse's Calendar drawn on the kit's calendar. It returns the kit call's own result, or the
- * `LocaleReader` that draws it with the nearest provider's locale and today.
+ * Fuse's Calendar drawn on the kit's calendar. It returns the `LocaleReader` that draws it, with
+ * the nearest provider's locale and today where the props leave them out.
  *
  * @template Msg - The message the calendar's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, Fuse's props, `isDateUnavailable` and the `view`.
- * @returns The kit calendar, or the `LocaleReader` around it.
+ * @returns The `LocaleReader` around the kit calendar.
  */
 export const Calendar = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -164,13 +156,6 @@ export const Calendar = <Msg, RV = never, RF = never>(
           min,
           max,
           isDateUnavailable,
-          selection: {
-            flags: (day) =>
-              day.attrs["data-selected"] === undefined
-                ? NO_FLAGS
-                : { ...NO_FLAGS, selected: true, invalid: day.unavailable || outOfRange(day.date, min, max) },
-            namePrefix: () => "",
-          },
         });
         // A held Enter would pick again on each repeat, so the root cancels repeats, as React
         // Fuse's day does.
@@ -187,13 +172,11 @@ export const Calendar = <Msg, RV = never, RF = never>(
       },
     });
   };
-  // The strings and today need the locale and the zone before the kit's call, so either one from
-  // the nearest provider draws the whole calendar inside a `LocaleReader`.
-  const { locale, today } = props;
-  return locale !== undefined && today !== undefined
-    ? draw(locale, NO_PROVIDER)
-    : LocaleReader(h, {
-        key: kit.key,
-        view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE, reader),
-      });
+  // The strings and today need the locale and the zone before the kit's call. The reader stays
+  // outside whether or not the props name them, so a `locale` or `today` that comes or goes keeps
+  // the calendar.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(props.locale ?? reader.locale ?? DEFAULT_LOCALE, reader),
+  });
 };

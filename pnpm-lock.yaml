@@ -438,6 +438,9 @@ importers:
       '@elmeragroup/docs-catalog':
         specifier: workspace:*
         version: link:../../packages/docs-catalog
+      '@elmeragroup/fuse-core':
+        specifier: workspace:*
+        version: link:../../packages/fuse-core
       '@elmeragroup/internal':
         specifier: 'catalog:'
         version: 0.2.0-canary.25

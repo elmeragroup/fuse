@@ -5,6 +5,7 @@ import type { AttachmentFixtureOptions } from "../../fixtures/effect/attachment"
 import { renderAttachmentOracle } from "../../fixtures/react/attachment";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { SCROLL_AREA_GATED_DATA } from "./scroll-area";
 
 const SLOTS = new Set([
   "attachment-group",
@@ -83,5 +84,5 @@ export const parity: ParityModule = {
     "data-scroll-area-scrollbar-x",
     "data-scroll-area-thumb-x",
   ],
-  gatedData: ["data-state"],
+  gatedData: ["data-state", ...SCROLL_AREA_GATED_DATA],
 };

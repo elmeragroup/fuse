@@ -17,7 +17,7 @@ export const TourRecordSchema = Schema.Struct({
 
 const TourOrigin = Schema.Literals(["user", "auto"]);
 
-const TourRunMode = Schema.Literals(["sequence", "step"]);
+export const TourRunMode = Schema.Literals(["sequence", "step"]);
 
 /** The step on screen, as core's `TourShownStep`. */
 export const TourShownStepSchema = Schema.Struct({

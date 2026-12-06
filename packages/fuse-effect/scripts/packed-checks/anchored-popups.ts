@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused, entered } from "../packed-check.ts";
 
 /**
  * The anchored popups out of the clipping ancestor, each placed against its trigger: the
@@ -17,10 +18,7 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
   const filtersPopup = root.getByRole("dialog", { name: "Filter orders" });
   await filtersPopup.waitFor();
   // The popup slides in from the trigger's side, so it is measured once its transitions finish.
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await filtersPopup.evaluate((popup) =>
     Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
@@ -58,11 +56,8 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
     `${label}: popover 4px from its trigger, got ${String(placed.gap)} on ${String(placed.side)}`
   );
   assert.ok(placed.height > 60, `${label}: popover not clipped, got ${String(placed.height)}`);
-  assert.equal(
-    await filtersPopup
-      .getByRole("textbox", { name: "Customer" })
-      .evaluate((input) => input === document.activeElement),
-    true,
+  await assertFocused(
+    filtersPopup.getByRole("textbox", { name: "Customer" }),
     `${label}: focus inside the popover`
   );
   await page.mouse.click(400, 2);
@@ -71,11 +66,7 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
   await filtersPopup.waitFor();
   await page.keyboard.press("Escape");
   await filtersPopup.waitFor({ state: "detached" });
-  assert.equal(
-    await filters.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the popover trigger`
-  );
+  await assertFocused(filters, `${label}: focus back on the popover trigger`);
 
   // The Tooltip entry: hovering its trigger shows a tooltip that describes it, in the top layer, out
   // of the clipping ancestor, placed 4px from the trigger, and Escape hides it. It enters with the
@@ -159,10 +150,7 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
   await rent.click();
   const rentPopup = root.getByRole("dialog", { name: "Mer informasjon", exact: true });
   await rentPopup.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await rentPopup.evaluate((popup) =>
     Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
@@ -203,11 +191,7 @@ async function checkAnchoredPopups({ page, label, root }: CheckContext): Promise
   assert.ok(rentPlaced.width > 200, `${label}: info popover not clipped, got ${String(rentPlaced.width)}`);
   await page.keyboard.press("Escape");
   await rentPopup.waitFor({ state: "detached" });
-  assert.equal(
-    await rent.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the info trigger`
-  );
+  await assertFocused(rent, `${label}: focus back on the info trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

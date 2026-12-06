@@ -19,7 +19,7 @@ import {
   SCRIM_LAYER,
 } from "../shared-causes";
 
-const CASES = ["command/inline", "command/dialog", "command/virtual"];
+const CASES = ["command/inline", "command/empty", "command/dialog", "command/virtual"];
 
 /** The kit's markers that tie an autocomplete's parts to their instance. */
 const KIT_COMBOBOX =
@@ -78,7 +78,17 @@ const highlighted = async (host: Element): Promise<void> => {
   });
 };
 
-/** The palette inline, in its dialog opened from its trigger, and as a virtual list. */
+/** Types a query that matches no row into a palette's search box and waits until its list empties. */
+const emptied = async (host: Element): Promise<void> => {
+  const input = host.querySelector('[role="combobox"]');
+  if (!(input instanceof HTMLElement)) throw new Error("Expected the palette's search box");
+  await userEvent.type(input, "zzz");
+  await vi.waitFor(() => {
+    expect(host.querySelector('[role="option"]')).toBeNull();
+  });
+};
+
+/** The palette inline, also with no results, in its dialog opened from its trigger, and as a virtual list. */
 export const parity: ParityModule = {
   order: 1000,
   cases: [
@@ -87,6 +97,18 @@ export const parity: ParityModule = {
       const { host: effect } = mountCommand({ palette: "inline" });
       await highlighted(oracle);
       await highlighted(effect);
+      return compare.differences(
+        compare.describe([oracle], PALETTE_SLOTS),
+        compare.describe([effect], PALETTE_SLOTS)
+      );
+    }),
+    differenceCase("Command inline, no results", "command/empty", async (compare) => {
+      const { host: oracle } = renderCommandOracle({ palette: "inline" });
+      const { host: effect } = mountCommand({ palette: "inline" });
+      await highlighted(oracle);
+      await highlighted(effect);
+      await emptied(oracle);
+      await emptied(effect);
       return compare.differences(
         compare.describe([oracle], PALETTE_SLOTS),
         compare.describe([effect], PALETTE_SLOTS)
@@ -123,13 +145,14 @@ export const parity: ParityModule = {
     'command/inline command-list: aria-activedescendant="→command-page-trigger" only in React':
       LIST_ACTIVE_DESCENDANT,
     'command/inline input-group-control: data-popup-open="" only in React': INLINE_POPUP_OPEN,
+    'command/empty input-group-control: data-popup-open="" only in React': INLINE_POPUP_OPEN,
     'command/dialog command-list: aria-activedescendant="→command-page-trigger" only in React':
       LIST_ACTIVE_DESCENDANT,
     'command/dialog input-group-control: data-popup-open="" only in React': INLINE_POPUP_OPEN,
     'command/dialog command-content: aria-modal="true" only in Effect': KIT_ARIA_MODAL,
     'command/dialog command-trigger: aria-hidden="true" only in React': BASE_UI_MODAL,
     'command/dialog dialog-overlay: aria-hidden="true" only in React': BASE_UI_MODAL,
-    'command/virtual command-list: aria-activedescendant="→command-item" only in React':
+    'command/virtual command-list: aria-activedescendant="→command-item #1" only in React':
       LIST_ACTIVE_DESCENDANT,
     'command/virtual input-group-control: data-popup-open="" only in React': INLINE_POPUP_OPEN,
   },
@@ -143,6 +166,8 @@ export const parity: ParityModule = {
       'input-group-control: data-pressed="" only in React',
       "Base UI marks the input of an inline list pressed, as an open popup's; the kit writes `data-pressed` from its `open` prop"
     ),
+    'command/empty command-input: data-list-empty="" only in Effect':
+      "the kit marks the autocomplete's group while its list is empty; Base UI marks no part of the palette so, and no Fuse class reads it",
     "command/dialog command-content > div: 0 in React, 1 in Effect":
       "an Effect UI view returns one element, so the fixture's palette parts sit in one element, where React's render a fragment",
     "command/dialog command-content > input: 1 in React, 0 in Effect":
@@ -182,6 +207,12 @@ export const parity: ParityModule = {
     "data-combobox-input",
     "data-virtual-list-viewport",
     "data-virtual-list-item",
+    // The palette dialog's markers, as `dialog.ts` reads them.
+    "data-dialog-trigger",
+    "data-dialog-portal",
+    "data-dialog-backdrop",
   ],
-  gatedData: [],
+  // The list's recipe drops its padding while `data-empty` marks it empty, and both renderers write
+  // each virtual row's `data-index`.
+  gatedData: ["data-empty", "data-index"],
 };

@@ -1,8 +1,8 @@
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
+
+import { mountPart } from "./element-mount";
 
 /** Cancels the default action of an auto-repeated Enter, so a held key cannot press a button. */
 const cancelRepeatedEnter = (event: KeyboardEvent): void => {
@@ -41,13 +41,5 @@ export const GuardRepeatedEnter = Mount.makeStream(
  * and a fresh press still activates. Its mount sits in a layer of its own, so a consumer's or the
  * kit's `onMount` on the same builder keeps its slot and both run.
  */
-export const EnterRepeatGuard = Html.component({
-  name: "FuseEnterRepeatGuard",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  parts: (p) => ({ root: p.part((b) => b.onMount(GuardRepeatedEnter())) }),
-});
+export const EnterRepeatGuard = mountPart("FuseEnterRepeatGuard", GuardRepeatedEnter);
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

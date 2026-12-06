@@ -39,9 +39,6 @@ export type TimeEntry<Msg> = {
   readonly onEmit: TimeFieldOptions<Msg, never, never>["onEmit"];
 };
 
-/** A day: midnight UTC of any `DateTime`'s calendar day, as the kit normalizes it. */
-const toDay = (date: DateTime.DateTime): DateTime.Utc => DateTime.removeTime(date);
-
 /**
  * The message for a value outside its bounds or on an unavailable day, in React Fuse's words, or
  * `null` for a valid value. The bound is written with two-digit month and day and a four-digit year,
@@ -65,10 +62,10 @@ export const dateValidation = (
     day: "2-digit",
     timeZone: "UTC",
   });
-  const written = (bound: DateTime.DateTime) => format.format(DateTime.toDateUtc(toDay(bound)));
-  if (bounds.min !== undefined && DateTime.isLessThan(value, toDay(bounds.min)))
+  const written = (bound: DateTime.DateTime) => format.format(DateTime.toDateUtc(DateTime.removeTime(bound)));
+  if (bounds.min !== undefined && DateTime.isLessThan(value, DateTime.removeTime(bounds.min)))
     return strings.format("rangeUnderflow", { minValue: written(bounds.min) });
-  if (bounds.max !== undefined && DateTime.isGreaterThan(value, toDay(bounds.max)))
+  if (bounds.max !== undefined && DateTime.isGreaterThan(value, DateTime.removeTime(bounds.max)))
     return strings.format("rangeOverflow", { maxValue: written(bounds.max) });
   return bounds.isDateUnavailable?.(value) === true ? strings.format("unavailableDate") : null;
 };

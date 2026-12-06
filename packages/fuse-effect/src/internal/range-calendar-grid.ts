@@ -16,7 +16,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import {
   NO_FLAGS,
-  dayName,
+  dayNameFormat,
   editBuilt,
   fuseCalendarParts,
   outOfRange,
@@ -25,16 +25,11 @@ import {
   toDay,
   withPresent,
 } from "./calendar-grid";
-import type { GridMonth, GridParts, KitDay } from "./calendar-grid";
+import type { GridMonth, GridParts, Keyed, KitDay } from "./calendar-grid";
 import { EnterRepeatGuard } from "./enter-repeat-guard";
 import { styled } from "./styled";
 
 type KitParts = Component.Headless.Parts<typeof KitRangeCalendar>;
-
-/** A builder the kit's keyed parts take: one tag, with `key`. */
-type Keyed<Tag extends string> = View.PartTarget<Tag> & {
-  readonly key: (key: string) => View.PartTarget<Tag>;
-};
 
 /** The parts a Fuse range calendar's `view` draws: the kit's, styled, and the ones Fuse adds. */
 export type RangeCalendarParts = Omit<GridParts, "root"> & {
@@ -50,19 +45,12 @@ export type Range = { readonly start: DateTime.Utc; readonly end: DateTime.Utc }
  * A day's full name without its year, as React Fuse writes a range's start in the year its end
  * writes.
  *
- * @param locale - The locale.
+ * @param format - The format of a day's full name.
  * @param date - The day.
  * @returns The name.
  */
-const dayNameWithoutYear = (locale: string, date: DateTime.Utc): string => {
-  const parts = new Intl.DateTimeFormat(locale, {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    calendar: "gregory",
-    timeZone: "UTC",
-  }).formatToParts(DateTime.toDateUtc(date));
+const dayNameWithoutYear = (format: Intl.DateTimeFormat, date: DateTime.Utc): string => {
+  const parts = format.formatToParts(DateTime.toDateUtc(date));
   const year = parts.findIndex((part) => part.type === "year");
   // The literal before a trailing year, or after a leading one, goes with it.
   const joiner = parts[year - 1]?.type === "literal" ? year - 1 : year + 1;
@@ -76,23 +64,26 @@ const dayNameWithoutYear = (locale: string, date: DateTime.Utc): string => {
  * The description of a range, as React Fuse writes it: "Selected Range: Monday, October 5 to
  * Friday, October 9, 2026", or "Selected Date: …" for a one-day range.
  *
- * @param locale - The locale.
- * @param strings - RangeCalendar's strings in it.
+ * @param format - The format of a day's full name in the locale.
+ * @param strings - RangeCalendar's strings in the locale.
  * @param range - The range.
  * @returns The description.
  */
 const describeRange = (
-  locale: SupportedLocale,
+  format: Intl.DateTimeFormat,
   strings: LocalizedStringFormatter<string, string>,
   range: Range
 ): string => {
   if (sameDay(range.start, range.end))
-    return strings.format("selectedDateDescription", { date: dayName(locale, range.start) });
+    return strings.format("selectedDateDescription", { date: DateTime.formatIntl(range.start, format) });
   const startDate =
     DateTime.getPartUtc(range.start, "year") === DateTime.getPartUtc(range.end, "year")
-      ? dayNameWithoutYear(locale, range.start)
-      : dayName(locale, range.start);
-  const dateRange = strings.format("dateRange", { startDate, endDate: dayName(locale, range.end) });
+      ? dayNameWithoutYear(format, range.start)
+      : DateTime.formatIntl(range.start, format);
+  const dateRange = strings.format("dateRange", {
+    startDate,
+    endDate: DateTime.formatIntl(range.end, format),
+  });
   return strings.format("selectedRangeDescription", { dateRange });
 };
 
@@ -179,7 +170,7 @@ export const rangeCalendarView = <Msg, RV>(
       flags,
       namePrefix: (day) =>
         !choosing && value !== null && (sameDay(day.date, value.start) || sameDay(day.date, value.end))
-          ? describeRange(locale, strings, value)
+          ? describeRange(dayNameFormat(locale), strings, value)
           : "",
     },
   });

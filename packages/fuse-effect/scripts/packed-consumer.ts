@@ -1,10 +1,11 @@
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 // The packed gate's runner. It installs the packed tarball into a fresh pnpm consumer outside the
-// workspace, beside effect 4.2.0 and nothing from React, then builds the consumer's page once per CSS
-// path, serves it, and runs every family's check on it in Chromium and WebKit, in order, on one page
-// per engine and sheet. The page imports the root entry too, and type-checks against the packed
-// declarations. `package-check.ts` checks the tarball's own layout: its manifest, exports, core
+// workspace for each CSS path, beside effect 4.2.0 and nothing from React, builds the consumer's
+// page, serves the pages, and runs every family's check on them in Chromium and WebKit, in order, on
+// one page per engine and sheet. The standalone consumer installs no Tailwind and builds with no
+// Tailwind plugin, so its page shows the shipped stylesheet as a host without Tailwind gets it. The
+// page imports the root entry too, and type-checks against the packed declarations. `package-check.ts` checks the tarball's own layout: its manifest, exports, core
 // inlining and notices. Each check is a module in `packed-checks/` and each part of the page a
 // module in `test/packed-consumer/app/families/`, so a family adds one of each and edits no list.
 import assert from "node:assert/strict";
@@ -25,6 +26,9 @@ import { openFileChooser } from "./file-upload-chooser.ts";
 import { packageRoot } from "./manifest.ts";
 import { ENGINES, SHEETS, familyRoot } from "./packed-check.ts";
 import type { PackedCheck, PackedPageCheck } from "./packed-check.ts";
+
+/** A CSS path, which has a consumer and a page of its own. */
+type Sheet = (typeof SHEETS)[number];
 
 const PackedCheckModule = Schema.Struct({
   // A page check first: a family check's struct would take it too, leaving out its `scope`.
@@ -79,10 +83,37 @@ async function output(command: string, args: readonly string[], cwd: string): Pr
   return (await runCommandAsync(command, args, { cwd })).stdout;
 }
 
-/** Installs the tarball into a fresh consumer, checks its tree holds no React, and builds its pages. */
-async function buildConsumer(packed: string, consumer: string): Promise<string> {
+/** What a sheet's consumer installs and builds with beyond the tarball, effect, TypeScript and Vite. */
+type SheetBuild = {
+  /** The packages it adds, at the catalog's Tailwind version. */
+  readonly packages: ReadonlyArray<string>;
+  /** The Vite config's imports for its plugins. */
+  readonly imports: ReadonlyArray<string>;
+  /** Its Vite plugins, before the first-paint one. */
+  readonly plugins: ReadonlyArray<string>;
+};
+
+/**
+ * Each sheet's build: the Tailwind-source page compiles with Tailwind and its Vite plugin, and the
+ * standalone page's consumer has neither.
+ */
+const SHEET_BUILDS = {
+  standalone: { packages: [], imports: [], plugins: [] },
+  tailwind: {
+    packages: ["tailwindcss", "@tailwindcss/vite"],
+    imports: ['import tailwindcss from "@tailwindcss/vite";'],
+    plugins: ["tailwindcss()"],
+  },
+} as const satisfies Record<Sheet, SheetBuild>;
+
+/**
+ * Installs the tarball into a fresh consumer, checks its tree holds no React, and builds the page of
+ * one sheet into `outDir`.
+ */
+async function buildConsumer(packed: string, consumer: string, sheet: Sheet, outDir: string): Promise<void> {
   const catalog = readWorkspaceCatalog();
   const tailwind = catalogVersion(catalog, "tailwindcss");
+  const build: SheetBuild = SHEET_BUILDS[sheet];
   writeFileSync(
     join(consumer, "package.json"),
     JSON.stringify({
@@ -91,8 +122,7 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
       dependencies: {
         "@elmeragroup/fuse-effect": `file:${packed}`,
         effect: "4.2.0",
-        tailwindcss: tailwind,
-        "@tailwindcss/vite": tailwind,
+        ...Object.fromEntries(build.packages.map((name) => [name, tailwind])),
         typescript: catalogVersion(catalog, "typescript"),
         vite: catalogVersion(catalog, "vite"),
       },
@@ -125,7 +155,7 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
   writeFileSync(
     join(consumer, "vite.config.mjs"),
     [
-      'import tailwindcss from "@tailwindcss/vite";',
+      ...build.imports,
       'import { defineConfig } from "vite";',
       // The host writes the first-paint script from the packed theme entry into each page's head,
       // as a server renders it, with a forced scheme the page check reads back.
@@ -137,8 +167,9 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
       "};",
       "export default defineConfig({",
       '  root: "src",',
-      "  plugins: [tailwindcss(), firstPaint],",
-      '  build: { outDir: "../dist", emptyOutDir: true, rollupOptions: { input: { standalone: "src/standalone.html", tailwind: "src/tailwind.html" } } },',
+      `  plugins: [${[...build.plugins, "firstPaint"].join(", ")}],`,
+      // Both consumers build into the one folder the gate serves, so neither empties it.
+      `  build: { outDir: ${JSON.stringify(outDir)}, emptyOutDir: false, rollupOptions: { input: { ${sheet}: "src/${sheet}.html" } } },`,
       "});",
       "",
     ].join("\n")
@@ -146,7 +177,9 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
   runCommand("pnpm", ["install", "--config.confirmModulesPurge=false"], consumer);
   // `pnpm why` prints nothing for a package outside the tree, so the control proves it reports one inside.
   assert.notEqual((await output("pnpm", ["why", "effect"], consumer)).trim(), "", "pnpm why found no effect");
-  for (const name of ["react", "@types/react"]) {
+  // The standalone page's consumer holds no Tailwind, so nothing but the shipped sheet styles it.
+  const absent = SHEET_BUILDS.tailwind.packages.filter((name) => !build.packages.includes(name));
+  for (const name of ["react", "@types/react", ...absent]) {
     const why = (await output("pnpm", ["why", name], consumer)).trim();
     assert.equal(why, "", `the consumer's tree holds ${name}:\n${why}`);
   }
@@ -154,7 +187,6 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
   // that names core or a missing module fails here.
   runCommand("pnpm", ["exec", "tsc", "-p", "tsconfig.json"], consumer);
   runCommand("pnpm", ["exec", "vite", "build", "--config", "vite.config.mjs"], consumer);
-  return join(consumer, "dist");
 }
 
 const TYPES = new Map([
@@ -201,9 +233,13 @@ async function gate(): Promise<void> {
   const checks = await loadChecks();
   using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-effect-packed-"));
   const packed = findTarball(packageRoot);
-  const consumer = join(scratch.path, "consumer");
-  mkdirSync(consumer);
-  await using server = await serve(await buildConsumer(packed, consumer));
+  const pages = join(scratch.path, "dist");
+  for (const sheet of SHEETS) {
+    const consumer = join(scratch.path, sheet);
+    mkdirSync(consumer);
+    await buildConsumer(packed, consumer, sheet, pages);
+  }
+  await using server = await serve(pages);
   for (const engine of ENGINES) {
     // Closed once its cases end, before the next engine launches.
     await using browser = await BROWSERS[engine].launch({ headless: true });

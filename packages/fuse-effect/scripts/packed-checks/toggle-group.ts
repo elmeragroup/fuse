@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * The ToggleGroup entry, imported by its subpath: one item pressed at a time, the arrow keys moving
@@ -17,10 +18,7 @@ async function checkToggleGroup({ page, label, root }: CheckContext): Promise<vo
   await group.getByRole("button", { name: "Align end", pressed: true }).waitFor();
   assert.equal(await start.getAttribute("aria-pressed"), "false", `${label}: start released`);
   await page.keyboard.press("ArrowLeft");
-  assert.ok(
-    await start.evaluate((button) => button === document.activeElement),
-    `${label}: ArrowLeft moves focus`
-  );
+  await assertFocused(start, `${label}: ArrowLeft moves focus`);
   // The segmented group rounds the first item's outer corner and squares its inner one; a sheet
   // without the recipe leaves both square.
   const corners = await start.evaluate((button) => {

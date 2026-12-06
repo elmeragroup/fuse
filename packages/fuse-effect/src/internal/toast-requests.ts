@@ -231,13 +231,17 @@ export const withToast: {
           : updateToast(loadingId, { ...state, type, timeout: state.timeout });
       };
       const dropLoading = loadingId === undefined ? Effect.void : toaster.close(loadingId);
+      // A cause with a defect or an interruption closes the toast even when it also holds a typed
+      // failure.
       const settled = (exit: Exit.Exit<A, E>) =>
         Exit.isSuccess(exit)
           ? settle(stateFor(options.success, exit.value), "success")
-          : Option.match(Cause.findErrorOption(exit.cause), {
-              onNone: () => dropLoading,
-              onSome: (error) => settle(stateFor(options.error, error), "error"),
-            });
+          : Cause.hasDies(exit.cause) || Cause.hasInterrupts(exit.cause)
+            ? dropLoading
+            : Option.match(Cause.findErrorOption(exit.cause), {
+                onNone: () => dropLoading,
+                onSome: (error) => settle(stateFor(options.error, error), "error"),
+              });
       return yield* Effect.onExit(Effect.andThen(postLoading, self), (exit) =>
         Effect.suspend(() => settled(exit)).pipe(Effect.onError(() => dropLoading))
       );

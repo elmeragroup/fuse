@@ -97,15 +97,19 @@ export function svgValueText(value: SvgValue, idOf: (id: LocalId) => string): st
 }
 
 /**
- * An instance key as text an id and a `url(#…)` fragment can both carry: letters, digits, `-` and
- * `_` stay, and any other character becomes `_` and its code point in hex and `_`, so a caller's id
- * such as `invoice (2026)` cannot end the unquoted `url()` early.
+ * An instance key as text an id and a `url(#…)` fragment can both carry: letters, digits and `-`
+ * stay, `_` doubles, and any other character becomes `_` and its code point in hex and `_`, so a
+ * caller's id such as `invoice (2026)` cannot end the unquoted `url()` early, and two keys never
+ * share an encoding: `invoice.2026` gives `invoice_2e_2026`, and `invoice_2e_2026` gives
+ * `invoice__2e__2026`.
  *
  * @param key - The instance's key.
  * @returns The encoded key.
  */
 export const encodeIdKey = (key: string): string =>
-  key.replaceAll(/[^A-Za-z0-9_-]/gu, (character) => `_${(character.codePointAt(0) ?? 0).toString(16)}_`);
+  key.replaceAll(/[^A-Za-z0-9-]/gu, (character) =>
+    character === "_" ? "__" : `_${(character.codePointAt(0) ?? 0).toString(16)}_`
+  );
 
 /**
  * The id text of a drawn instance: the artwork's name for the id, followed by the instance's

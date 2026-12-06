@@ -18,8 +18,26 @@ ruleTester.run("packed-check-root", packedCheckRoot, {
     'const dots = await root.evaluate((element) => element.querySelectorAll("[data-slot=carousel-indicator]").length);',
     'const probe = await page.evaluate(() => document.body.append(document.createElement("div")));',
     'import type { FileChooser, Locator } from "playwright";',
+    // An id reference through the element's document, as through `document`.
+    'const popup = await trigger.evaluate((button) => button.ownerDocument.getElementById("popup"));',
   ],
   invalid: [
+    {
+      code: 'await root.evaluate((family) => family.ownerDocument.querySelector("[role=listbox]"));',
+      errors: [{ messageId: "documentQuery", data: { chain: "family.ownerDocument.querySelector" } }],
+    },
+    {
+      code: 'await root.evaluate((family) => family.ownerDocument?.body.querySelectorAll("button").length);',
+      errors: [{ messageId: "documentQuery", data: { chain: "family.ownerDocument.body.querySelectorAll" } }],
+    },
+    {
+      code: 'await page.evaluate(() => document.evaluate("//button", document, null, 9, null).singleNodeValue);',
+      errors: [{ messageId: "documentQuery", data: { chain: "document.evaluate" } }],
+    },
+    {
+      code: 'await page.evaluate(() => window.document.getElementsByClassName("listbox").length);',
+      errors: [{ messageId: "documentQuery", data: { chain: "window.document.getElementsByClassName" } }],
+    },
     {
       code: "const browserPage = root.page();",
       errors: [{ messageId: "pageEscape", data: { method: "page" } }],

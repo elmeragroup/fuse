@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { mountAutocomplete } from "../../fixtures/effect/autocomplete";
 import { renderAutocompleteOracle } from "../../fixtures/react/autocomplete";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_FOCUSABLE } from "../shared-causes";
@@ -48,8 +49,11 @@ async function openAutocomplete(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
+
+/** The autocomplete's caret state, which its recipe selects, wherever its parts are drawn. */
+export const AUTOCOMPLETE_GATED_DATA = ["data-pressed"];
 
 /** The autocomplete open on what the user typed, with a suggestion highlighted. */
 export const parity: ParityModule = {
@@ -88,5 +92,5 @@ export const parity: ParityModule = {
     "data-combobox-input",
     "data-combobox-trigger",
   ],
-  gatedData: [],
+  gatedData: AUTOCOMPLETE_GATED_DATA,
 };

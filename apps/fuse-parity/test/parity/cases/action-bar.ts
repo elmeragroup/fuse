@@ -10,6 +10,9 @@ import type { ParityModule } from "../parity-module";
 const KIT_TOOLBAR_ARIA_DISABLED =
   "The kit's Toolbar writes `aria-disabled` only on a disabled, focusable item; Base UI writes `false` on every enabled one, which assistive technology reads as no state.";
 
+const BAR_MARKER =
+  "the region's mount finds its bar by this private marker, the presence's own key, so a bar whose data-slot the consumer renames still settles its exit; React Fuse holds the bar in a ref";
+
 const SLOTS = new Set([
   "action-bar-status",
   "action-bar-positioner",
@@ -44,7 +47,8 @@ export const parity: ParityModule = {
     'action-bar/open action-bar-button #2: aria-disabled="false" only in React': KIT_TOOLBAR_ARIA_DISABLED,
     'action-bar/open action-bar-clear: aria-disabled="false" only in React': KIT_TOOLBAR_ARIA_DISABLED,
   },
-  recorded: {},
-  idReferences: [],
+  recorded: { 'action-bar/open action-bar: data-fuse-action-bar="→?" only in Effect': BAR_MARKER },
+  // The bar marker carries a generated key, which names no element.
+  idReferences: ["data-fuse-action-bar"],
   gatedData: [],
 };

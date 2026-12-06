@@ -89,6 +89,7 @@ import { ToastProvider as KitToastProvider } from "effect/ui/kit";
 import type { ToastItem } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { toastLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { toastStrings } from "@elmeragroup/fuse-core/components/toast/intl/index";
 import {
@@ -118,7 +119,7 @@ import { Button } from "./button";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { cornerCloseButton } from "./internal/overlay-close";
+import { cornerCloseLeaf } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -259,7 +260,7 @@ export type ToastParts<Msg> = Omit<
   readonly closeButton: (
     toast: ToastItem,
     options?: ToastCloseButtonOptions
-  ) => ReturnType<typeof cornerCloseButton<Msg>>;
+  ) => ReturnType<typeof cornerCloseLeaf<Msg>>;
   /**
    * React Fuse's built-in toast: the root and content, the status icon beside the title, the
    * description and the action, and the corner close button.
@@ -418,12 +419,12 @@ const toastParts = <Msg>(
     });
   };
   const closeButton: ToastParts<Msg>["closeButton"] = (toast, closeOptions = {}) =>
-    // The locale is already resolved, so the button draws no `LocaleReader` of its own.
-    cornerCloseButton(h, (element) => provider.close({ element, toast }), {
+    // The locale is already resolved, so the button needs no `LocaleReader` and no key: a view may
+    // draw two for one toast, and `closeLabel` coming or going keeps the button mounted.
+    cornerCloseLeaf(h, (element) => provider.close({ element, toast }), {
       slot: "toast-close",
-      key: `toast-close-${toast.id}`,
-      closeLabel: closeOptions.closeLabel,
-      locale,
+      label:
+        closeOptions.closeLabel ?? new LocalizedStringFormatter(locale, overlayCloseStrings).format("close"),
       class: toastCloseClass,
     });
   const toast: ToastParts<Msg>["toast"] = (item, builtIn = {}) =>

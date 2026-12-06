@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
@@ -52,6 +54,31 @@ const mount = (provider: SupportedLocale = "en-US") =>
 const status = (name: string) => page.getByRole("status", { name, exact: true });
 
 describe("Loader", () => {
+  it("keys each default label reader by its element's key", async () => {
+    const KeyedLoaders = Html.component({
+      name: "KeyedLoadersTest",
+      model: Schema.Null,
+      message: Schema.Never,
+    }).make({
+      init: () => null,
+      update: () => null,
+      view: (h) =>
+        h.div.children(
+          Loader(h, { element: h.div.key("orders") }),
+          Loader(h, { element: h.div.key("invoices") })
+        ),
+    });
+
+    const rendered = await Effect.runPromise(HtmlServer.renderToHtml(KeyedLoaders, {}));
+
+    expect(rendered.failures).toEqual([]);
+    const html = new DOMParser().parseFromString(rendered.html, "text/html");
+    expect([...html.querySelectorAll('[role="status"]')].map((status) => status.textContent)).toEqual([
+      "Loading",
+      "Loading",
+    ]);
+  });
+
   it("is a div status region named by the aria-label, with a hidden spinning icon, and passes axe", async () => {
     const { host } = mount();
     await expect.element(status("Laster")).toHaveAttribute("data-slot", "loader");

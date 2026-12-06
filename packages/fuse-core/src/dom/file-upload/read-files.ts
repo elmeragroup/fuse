@@ -74,6 +74,8 @@ export function read(dataTransfer: { readonly items: ArrayLike<ReadableItem> }):
 export type ExpandOptions = {
   /** Whether folders expand into their files. When off, folders pass through for `split` to reject. */
   readonly directory: boolean;
+  /** Stops the walk: once it aborts, no further folder batch or file is read. */
+  readonly signal?: AbortSignal | undefined;
 };
 
 /**
@@ -83,10 +85,11 @@ export type ExpandOptions = {
  *
  * A file the browser fails to read, for example because it was deleted mid-drop, becomes an
  * `"unreadable"` entry named by its relative path. So does a folder whose reader fails, after
- * the files it listed before the failure. The promise never rejects.
+ * the files it listed before the failure. The promise never rejects. After `signal` aborts it
+ * starts no read and resolves with what it has.
  *
  * @param entries - The entries {@link read} returned.
- * @param options - Whether folders expand.
+ * @param options - Whether folders expand, and the signal that stops the walk.
  * @returns The entries in input order, with each folder's contents in reader order.
  */
 export async function expand(entries: readonly ReadEntry[], options: ExpandOptions): Promise<SplitEntry[]> {
@@ -94,7 +97,9 @@ export async function expand(entries: readonly ReadEntry[], options: ExpandOptio
     return [...entries];
   }
   const expanded = await Promise.all(
-    entries.map((entry) => (entry.kind === "file" ? Promise.resolve([entry]) : walk(entry.entry, entry.name)))
+    entries.map((entry) =>
+      entry.kind === "file" ? Promise.resolve([entry]) : walk(entry.entry, entry.name, options.signal)
+    )
   );
   return expanded.flat();
 }
@@ -105,10 +110,19 @@ const FAILED = Symbol("failed");
  * The files under `folder`, in reader order. Its reader hands out one batch at a time, and `walk`
  * reads every child of a batch at once, so a folder has at most one batch in flight.
  */
-async function walk(folder: FolderEntry, path: string): Promise<SplitEntry[]> {
+async function walk(
+  folder: FolderEntry,
+  path: string,
+  signal: AbortSignal | undefined
+): Promise<SplitEntry[]> {
   const batches: SplitEntry[][] = [];
+  if (signal?.aborted) {
+    return [];
+  }
   const reader = folder.createReader();
-  for (;;) {
+  // Checked before every batch, the one after a batch's children included, so an abort while
+  // those children are read starts no further batch.
+  while (!signal?.aborted) {
     const batch = await readBatch(reader);
     if (batch === FAILED) {
       return [...batches.flat(), { kind: "unreadable", name: path }];
@@ -116,15 +130,25 @@ async function walk(folder: FolderEntry, path: string): Promise<SplitEntry[]> {
     if (batch.length === 0) {
       return batches.flat();
     }
-    const children = await Promise.all(batch.map((child) => readChild(child, `${path}/${child.name}`)));
+    const children = await Promise.all(
+      batch.map((child) => readChild(child, `${path}/${child.name}`, signal))
+    );
     batches.push(children.flat());
   }
+  return batches.flat();
 }
 
 /** A child's entries: a subfolder's files, its file, or none for an entry that is neither. */
-async function readChild(child: WalkEntry, path: string): Promise<SplitEntry[]> {
+async function readChild(
+  child: WalkEntry,
+  path: string,
+  signal: AbortSignal | undefined
+): Promise<SplitEntry[]> {
   if (isFolder(child)) {
-    return walk(child, path);
+    return walk(child, path, signal);
+  }
+  if (signal?.aborted) {
+    return [];
   }
   const file = await readFile(child);
   if (file === FAILED) {

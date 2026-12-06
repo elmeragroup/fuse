@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { entered } from "../packed-check.ts";
 
 /**
  * The Combobox entry: ArrowDown in its input opens a listbox in the top layer, out of the clipping
@@ -21,10 +22,7 @@ async function checkCombobox({ page, label, root }: CheckContext): Promise<void>
   await page.keyboard.press("ArrowDown");
   const list = root.getByRole("listbox");
   await list.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   // The popup grows in from a scale; measure it once its entrance has finished.
   await list.evaluate((element) =>
     Promise.allSettled((element.parentElement?.getAnimations() ?? []).map((animation) => animation.finished))

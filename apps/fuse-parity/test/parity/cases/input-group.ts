@@ -5,6 +5,7 @@ import type { InputGroupFixtureOptions } from "../../fixtures/effect/input-group
 import { renderInputGroupOracle } from "../../fixtures/react/input-group";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The group, its rails, their text and button, and the control. */
 const SLOTS = new Set([
@@ -38,5 +39,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  gatedData: [],
+  gatedData: BUTTON_GATED_DATA,
 };

@@ -379,6 +379,8 @@ const PlansProps = Schema.Struct({
   selectable: Schema.Boolean,
   /** Whether the rows sit in a plain RadioGroup, with no list, instead of a RadioItemGroup. */
   plain: Schema.Boolean,
+  /** Whether each circle sits at its row's end, after an "Edit" button in the label row. */
+  end: Schema.Boolean,
 });
 
 type PlansOptions = typeof PlansProps.Type;
@@ -411,13 +413,19 @@ const Plans = Html.component({
       name: "plan",
     };
     const onEmit = { Picked: ({ value }: { readonly value: string }) => PlansMessage.Picked({ value }) };
+    // The rows take no `key`, so each is told apart by its value.
     const rows = (group: RadioGroupParts<typeof PlansMessage.Type>) =>
       PLANS.map(({ value, title, band }) =>
         group.radioItem({
-          key: value,
           value,
+          controlPosition: h.props.end ? "end" : undefined,
           subSectionSelectable: h.props.selectable,
-          children: SelectionItem.Title(h.div).children(title),
+          children: [
+            SelectionItem.Title(h.div).children(title),
+            h.props.end
+              ? SelectionItem.Actions(h.div).children(h.button.attr("type", "button").children("Edit"))
+              : null,
+          ],
           subSections: [SelectionItem.SubSection(h, { children: band })],
         })
       );
@@ -450,7 +458,7 @@ function mountPlans(options: Partial<PlansOptions> = {}) {
     (container, key) =>
       BrowserHost.mount(
         Plans,
-        { orientation: "vertical", selectable: false, plain: false, ...options },
+        { orientation: "vertical", selectable: false, plain: false, end: false, ...options },
         container,
         { key }
       ),
@@ -491,6 +499,27 @@ describe("RadioItemGroup radioItem", () => {
     await expect.element(fixed).toHaveAttribute("aria-checked", "true");
     expect(entries(host)).toEqual([["plan", "fixed"]]);
     await assertNoAxeViolations(host);
+  });
+
+  // The kit gives a radio no id, so the row gives it one for its label to point at.
+  it("names and picks an end-aligned radio from its title, past the Edit button before it", async () => {
+    mountPlans({ end: true });
+    const edits = vi.fn();
+    for (const edit of page.getByRole("button", { name: "Edit", exact: true }).elements()) {
+      edit.addEventListener("click", edits);
+    }
+    // Oracle: the accessible-name computation. A label names the control it points at with all of
+    // its text, the button's included.
+    const fixed = radio("Fixed price Edit");
+    const spot = radio("Spot price Edit");
+    await userEvent.click(page.getByText("Fixed price", { exact: true }));
+    await expect.element(fixed).toHaveAttribute("aria-checked", "true");
+    // The picks redraw the rows, and the labels still point at their radios.
+    await userEvent.click(page.getByText("Spot price", { exact: true }));
+    await expect.element(spot).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(page.getByText("Fixed price", { exact: true }));
+    await expect.element(fixed).toHaveAttribute("aria-checked", "true");
+    expect(edits).not.toHaveBeenCalled();
   });
 
   it("picks and focuses a radio from its selectable SubSection's text, so the arrow keys carry on", async () => {

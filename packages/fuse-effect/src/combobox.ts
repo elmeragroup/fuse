@@ -9,8 +9,9 @@
  *   `makeCombobox` creates for that schema, and `Combobox` is `makeCombobox({ value: Schema.String })`.
  *   The consumer owns `open`, `value` and `inputValue` and stores what `RequestedOpen`,
  *   `RequestedClose`, `Picked` and `RequestedInputValue` ask for. `items` lists every option with
- *   its label, and the view draws `combobox.items`, the filtered ones. Each call returns the kit
- *   call's own result, or the `LocaleReader` around it when the locale comes from a provider.
+ *   its label, and the view draws `combobox.items`, the filtered ones. Each call returns the
+ *   `LocaleReader` around the kit call, so adding or dropping `props.locale` keeps the input and
+ *   its typed text.
  * - Parts and their `data-slot`: every kit part keeps its name and signature and is drawn from
  *   Fuse's recipe. `inputGroup` is InputGroup's field box, `input-group` with `data-size`, and
  *   `input` its control, `input-group-control`. `trigger` is `combobox-trigger`, `icon` the caret,
@@ -108,16 +109,17 @@ import { CaretDown, Check, X } from "./icons";
 import { InputGroup } from "./input-group";
 import type { InputGroupSize } from "./input-group";
 import {
+  LIST_POSITIONER,
   STATES_THROUGH_FORM_SPAN,
   fieldBoxButton,
   fieldBoxGroup,
   namedByDefault,
   presentational,
+  withListPlacement,
 } from "./internal/combobox-field-box";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
@@ -128,16 +130,6 @@ const OverlayExclusionReader = makeOverlayExclusionReader("Combobox");
 
 const slots = comboboxVariants();
 const chipSlots = comboboxChipsVariants();
-
-/** React Fuse's `Combobox.Content` placement defaults. */
-const PLACEMENT = { side: "bottom", align: "start", sideOffset: 6, alignOffset: 0 } as const;
-
-/** The combobox's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
-const POSITIONER: PositionerSettings = {
-  popoverBox: true,
-  coordinates: "device-pixel",
-  labelGuard: true,
-};
 
 /**
  * React Fuse's `Combobox.ChipsInput` classes: no box of its own, the 16px text-entry floor, and
@@ -285,7 +277,7 @@ export type ComboboxOptions<V extends string, Msg, RV, RF> = View.Child.Options<
  *
  * @template V - The values the combobox holds.
  * @param options - The schema of the combobox's values.
- * @returns The combobox, a function that returns the kit call's own result.
+ * @returns The combobox, a function that returns the `LocaleReader` around the kit call.
  */
 export const makeCombobox = <V extends string>(options: { readonly value: Schema.Codec<V, string> }) => {
   const KitCombobox = makeKitCombobox(options);
@@ -293,15 +285,7 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
     const { view, size = "default", ...kit } = comboboxOptions;
     const draw = (locale: string) => {
       const strings = new LocalizedStringFormatter(locale, comboboxStrings);
-      // A placement passed as `undefined` keeps React Fuse's default too.
-      const props: KitComboboxProps<V> = {
-        ...kit.props,
-        locale,
-        side: kit.props.side ?? PLACEMENT.side,
-        align: kit.props.align ?? PLACEMENT.align,
-        sideOffset: kit.props.sideOffset ?? PLACEMENT.sideOffset,
-        alignOffset: kit.props.alignOffset ?? PLACEMENT.alignOffset,
-      };
+      const props: KitComboboxProps<V> = { ...withListPlacement(kit.props), locale };
       const labels = new Map<string, string>(
         [...(props.filteredItems ?? []), ...props.items].map((item) => [item.value, item.label])
       );
@@ -382,7 +366,7 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
                         ? excludedLayer
                         : (element) =>
                             combobox.positioner(
-                              styled(adapter.root(element, POSITIONER), overlayPositionerClass)
+                              styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass)
                             );
                       const popup: Parts["popup"] = (element) =>
                         combobox.popup(
@@ -545,12 +529,12 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
           }),
       });
     };
-    // The strings and the filter need the locale before the kit's call, so a locale from the
-    // nearest provider draws the whole combobox inside a `LocaleReader`.
-    const locale = kit.props.locale;
-    return locale === undefined
-      ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-      : draw(locale);
+    // The strings and the filter need the locale before the kit's call. The reader stays outside
+    // whether or not `props.locale` is set, so adding or dropping the override keeps the input.
+    return LocaleReader(h, {
+      key: kit.key,
+      view: (reader) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+    });
   };
 };
 

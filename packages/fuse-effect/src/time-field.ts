@@ -12,15 +12,18 @@
  *   `TimeOfDay` or `null` for an empty field, and stores the `time` of `Committed`, which the kit
  *   emits on blur or Enter when the parsed time differs. Text that does not parse reverts on blur.
  *   The parts also expose the kit's `inputValue`, `pattern` (such as `"hh:mm am"`, for a
- *   placeholder), `disabled`, `readOnly` and `required`. It returns the kit call's own result, or
- *   the `LocaleReader` around it when the locale comes from the nearest `LocaleProvider`.
+ *   placeholder), `disabled`, `readOnly` and `required`. It returns the `LocaleReader` around the kit
+ *   call, which reads the nearest `LocaleProvider`, so adding or dropping `props.locale` keeps the
+ *   input and the text typed in it.
  * - Parts: `input`, `time-field-input`, with `data-size`.
  * - Locale: `props.locale`, else the nearest provider's, else `en-US`. It decides 12-hour or
  *   24-hour text unless `hourCycle` is set.
  * - Field: draw the input with `timeField.input(field.control(h.input))` and pass
  *   `disabled: field.disabled`, as the kit documents. The field's label names it, and an invalid
  *   field marks it `aria-invalid`, which takes the recipe's invalid face.
- * - Forms: with `name`, the kit's hidden input submits the `TimeOfDay`, `""` when empty.
+ * - Forms: with `name`, the kit's hidden input submits the `TimeOfDay`, `""` when empty. A
+ *   required field checks the value, not the text, so text that does not parse over an empty
+ *   value blocks the submit with the locale's message for a missing value.
  * - In a box: with `inBox`, the input draws no field box of its own and fills a row of the box
  *   drawn around it, as DateField's time input does in its date box. The box rings while the input
  *   has keyboard focus.
@@ -36,6 +39,8 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { InputSize } from "./input";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
+import { DateValidity } from "./internal/date-validity";
+import { missingValueMessage } from "./internal/field-frame";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
 
@@ -60,15 +65,15 @@ export type TimeFieldOptions<Msg, RV, RF> = Omit<Parameters<typeof KitTimeField<
 };
 
 /**
- * Fuse's TimeField drawn on the kit's time field. It returns the kit call's own result, or the
- * `LocaleReader` that draws it in the nearest provider's locale.
+ * Fuse's TimeField drawn on the kit's time field. It returns the `LocaleReader` that draws it, in
+ * the nearest provider's locale unless `props.locale` names one.
  *
  * @template Msg - The message the field's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, Fuse's props, `size` and the `view`.
- * @returns The kit time field, or the `LocaleReader` around it.
+ * @returns The `LocaleReader` around the kit time field.
  */
 export const TimeField = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -79,21 +84,34 @@ export const TimeField = <Msg, RV = never, RF = never>(
   const attributes = inBox
     ? { "data-slot": "time-field-input", "data-size": size, ...DATE_ENTRY_RING }
     : { "data-slot": "time-field-input", "data-size": size };
+  // The native `required` check reads the input's text, which may be text that does not parse over
+  // an empty value, so a required time with no value also carries the missing value's message.
   const draw = (locale: SupportedLocale) =>
-    KitTimeField<Msg, RV, RF>(h, {
-      ...kit,
-      props: { ...props, locale },
-      view: (field) =>
-        view({
-          ...field,
-          input: View.wrapPart(
-            field.input,
-            <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-              field.input(styled(element, recipe, attributes))
-          ),
+    DateValidity(h, {
+      view: ({ validity }) =>
+        KitTimeField<Msg, RV, RF>(h, {
+          ...kit,
+          props: { ...props, locale },
+          view: (field) =>
+            view({
+              ...field,
+              input: View.wrapPart(
+                field.input,
+                <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
+                  validity(
+                    field.input(styled(element, recipe, attributes)),
+                    props.required === true && props.value === null
+                      ? missingValueMessage(locale, "value")
+                      : ""
+                  )
+              ),
+            }),
         }),
     });
-  return props.locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(props.locale);
+  // The reader stays outside whether or not `props.locale` is set, so adding or dropping the
+  // override keeps the input and the text typed in it.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+  });
 };

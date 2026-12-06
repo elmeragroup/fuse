@@ -35,7 +35,15 @@ import { mountEffect } from "./mount";
 
 const TableMessage = UiSchema.TaggedEnum({ Widened: {}, Renamed: {}, TookFocus: {} });
 
-const Name = Schema.Literals(["label", "labelledby", "caption", "own-tabindex"]);
+const Name = Schema.Literals([
+  "label",
+  "labelledby",
+  "caption",
+  "own-tabindex",
+  "forwarded-tabindex",
+  "forwarded-label",
+  "remounted-table",
+]);
 
 const MeterTable = Html.component({
   name: "TableTest",
@@ -61,7 +69,16 @@ const MeterTable = Html.component({
           ? h.table.attr("aria-labelledby", "meter-heading")
           : name === "own-tabindex"
             ? h.table.attrs({ "aria-label": "Meter readings", tabindex: "0" })
-            : h.table;
+            : name === "forwarded-tabindex"
+              ? h.table.forward((node) => node.attrs({ "aria-label": "Meter readings", tabindex: "0" }))
+              : name === "forwarded-label"
+                ? h.table.forward((node) => node.attr("aria-label", "Meter readings"))
+                : name === "remounted-table"
+                  ? h.table
+                      .attr("aria-label", model.renamed ? "Readings by month" : "Meter readings")
+                      .attr("tabindex", model.ownsFocus ? "0" : undefined)
+                      .forward((node) => node.key(model.ownsFocus ? "interactive" : "static"))
+                  : h.table;
     return h.div.children(
       h.h2.attr("id", "meter-heading").children("Readings in Oslo"),
       h.button.attr("type", "button").on("click", TableMessage.Widened()).children("Before"),
@@ -208,6 +225,34 @@ describe("Table", () => {
     button("Before").focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(page.getByRole("table", { name: "Meter readings" }).element());
+  });
+
+  it("names the scrolling stop after a table that sets its name in a forward hook", async () => {
+    mountTable("forwarded-label");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    expect(page.getByRole("group", { name: "Meter readings", exact: true }).elements()).toHaveLength(1);
+  });
+
+  it("leaves focus to a table that sets its tabindex in a forward hook", async () => {
+    mountTable("forwarded-tabindex");
+    const table = page.getByRole("table", { name: "Meter readings" });
+    await expect.element(table).toHaveAttribute("tabindex", "0");
+    await expect.poll(() => viewport().getAttribute("tabindex")).not.toBeNull();
+    button("Before").focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(table.element());
+  });
+
+  it("follows a table that a forward hook replaces with a new key", async () => {
+    mountTable("remounted-table");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    const original = page.getByRole("table", { name: "Meter readings" }).element();
+
+    await userEvent.click(button("Own focus"));
+    const table = page.getByRole("table", { name: "Meter readings" }).element();
+    expect(table).not.toBe(original);
+    expect(table).toHaveAttribute("tabindex", "0");
+    await expect.poll(stop).toEqual(["-1", null]);
   });
 
   it('writes `scope="col"` on a column header unless it sets its own, and marks a selected row', async () => {

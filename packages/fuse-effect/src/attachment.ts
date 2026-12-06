@@ -23,14 +23,19 @@
  *   `aria-disabled="true"` cancels its own click and middle-click, as React Fuse's does.
  * - Group: a horizontally scrolling list that snaps to each attachment and fades an edge while more
  *   lies past it. The viewport is a tab stop while it overflows, and the scrollbar shows on hover.
- *   An `attachment` element drawn as the list's direct child, with no role of its own, becomes a
- *   `listitem`. React Fuse marks a root inside a group through context, so its root becomes a list
- *   item at any depth; here only a direct child does. The kit's scroll area writes its viewport's
- *   `overflow` and `scrollbar-width` inline, and its root's and content's `position` and
- *   `min-width`, where Base UI writes them through its own styles. `scrollbar-width` needs Chrome
- *   121 or Safari 18.2, above this package's floor, so the viewport also takes Fuse's
- *   `no-scrollbar` utility, which hides the native scrollbar below them too.
+ *   An attachment root drawn as a direct child of the list becomes a `listitem` unless it sets its
+ *   own role, whatever its `data-slot`, built or finished. An app component drawn as a direct
+ *   child sits in a plain list item that snaps as an attachment does, since the group cannot see
+ *   inside it. React Fuse marks a root inside a group through context, so its root becomes a list
+ *   item at any depth. Here a root inside the consumer's own wrapper element does not, so give
+ *   that wrapper `role="listitem"`. The kit's scroll area writes its viewport's `overflow` and
+ *   `scrollbar-width` inline, and its root's and content's `position` and `min-width`, where Base
+ *   UI writes them through its own styles. `scrollbar-width` needs Chrome 121 or Safari 18.2,
+ *   above this package's floor, so the viewport also takes Fuse's `no-scrollbar` utility, which
+ *   hides the native scrollbar below them too.
  */
+import * as Component from "effect/ui/Component";
+import * as Feature from "effect/ui/Feature";
 import type * as Html from "effect/ui/html/Html";
 import { ScrollArea } from "effect/ui/kit";
 import * as View from "effect/ui/View";
@@ -135,6 +140,13 @@ const markup =
     styled(element, recipe, { "data-slot": `attachment-${slot}` });
 
 /**
+ * The attribute records of the attachment roots built so far. A copy of a root element, such as the
+ * one a key gives, keeps its record, so `AttachmentGroup` knows a root under any `data-slot`,
+ * whether the consumer hands it the builder or the finished element.
+ */
+const roots = new WeakSet<object>();
+
+/**
  * Fuse's Attachment. It draws its `view` with the parts and returns the result.
  *
  * @template Msg - The message the attachment's view sends.
@@ -157,6 +169,10 @@ export const Attachment = <Msg, RV = never>(
         "data-state": state,
         "data-size": size,
         "data-orientation": orientation,
+      }).forward((node) => {
+        const built = View.build(node, []);
+        roots.add(built.attrs);
+        return built;
       }),
     media: (element, media = {}) => {
       const variant = media.variant ?? "icon";
@@ -213,11 +229,36 @@ export type AttachmentGroupOptions<Msg, R> = {
   readonly children: View.Children<Msg, R>;
 };
 
-/** Marks an `attachment` element without a role of its own as a list item. */
-const asListItem = <Msg, R>(node: View.Node<Msg, R>): View.Node<Msg, R> =>
-  node._tag === "Element" && node.attrs["data-slot"] === "attachment" && node.attrs.role === undefined
-    ? { ...node, attrs: { ...node.attrs, role: "listitem" } }
-    : node;
+/** A child's component name, which with its key is the child's identity to the kit. */
+const componentName = (component: View.Child<unknown, unknown>["component"]): string => {
+  if (Component.LazyTypeId in component) return component[Component.LazyTypeId].name;
+  if (Feature.TypeId in component) return component[Feature.TypeId].name;
+  return component.definition.name;
+};
+
+/**
+ * The key of the list item around an app component: the component's name and its key, behind a
+ * NUL prefix that app keys do not use. Two components that share a key get two items, and neither
+ * item's key matches a direct attachment root's key.
+ */
+const itemKey = (child: View.Child<unknown, unknown>): string =>
+  `\u0000attachment-item:${JSON.stringify([componentName(child.component), child.key])}`;
+
+/**
+ * Makes one direct child of the list a list item: an attachment root with no role of its own takes
+ * the role, and an app component, which the group cannot see inside, goes in a plain list item
+ * that snaps as an attachment does and moves with the component.
+ */
+const asListItem = <Msg, R>(h: Html.H<Msg>, node: View.Node<Msg, R>): View.Node<Msg, R> => {
+  if (node._tag === "Element")
+    return roots.has(node.attrs) && node.attrs.role === undefined
+      ? { ...node, attrs: { ...node.attrs, role: "listitem" } }
+      : node;
+  if (node._tag !== "Child") return node;
+  // A flex box, so the component's attachment stretches to the row's height as a direct one does.
+  const item = h.div.attrs({ role: "listitem", class: "flex flex-none snap-start" }).key(itemKey(node));
+  return View.build(item, [node]);
+};
 
 /**
  * A horizontally scrolling list of attachments, drawn on the kit's `ScrollArea`. It returns the
@@ -233,7 +274,9 @@ export const AttachmentGroup = <Msg, R = never>(h: Html.H<Msg>, options: Attachm
   ScrollArea(h, {
     key: options.key,
     view: (area) => {
-      const items = View.build(h.div.children(options.children), []).children.map((node) => asListItem(node));
+      const items = View.build(h.div.children(options.children), []).children.map((node) =>
+        asListItem(h, node)
+      );
       // The list's role goes after the kit's part, whose `presentation` would win over it before.
       const list = area
         .content(h.div.attr("data-slot", "attachment-group-list").class(slots.groupList()))

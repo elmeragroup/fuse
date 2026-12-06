@@ -2,7 +2,7 @@ import { expect, vi } from "vitest";
 
 import { mountCheckboxCards } from "../../fixtures/effect/checkbox-card";
 import { renderCheckboxCardsOracle } from "../../fixtures/react/checkbox-card";
-import { differenceCase, forParts, upTo } from "../parity-module";
+import { differenceCase, forEachPart, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import {
   CHECKBOX_BUTTON,
@@ -11,6 +11,8 @@ import {
   CHECKBOX_INPUT_HIDDEN,
   CHECKBOX_WRAPPING_LABEL,
 } from "../shared-causes";
+import { CARD_GATED_DATA } from "./card";
+import { CHECKBOX_GATED_DATA } from "./checkbox";
 
 /** The parts of a CheckboxCard in a group: the group, Card's parts and the badges. The checkbox has no slot. */
 const SLOTS = new Set(["checkbox-group", "card", "card-content", "badge"]);
@@ -36,7 +38,12 @@ export const parity: ParityModule = {
     "checkbox-card/group card-content > span: 3 in React, 0 in Effect": CHECKBOX_BUTTON,
     "checkbox-card/group card-content > input: 3 in React, 1 in Effect": CHECKBOX_INPUT,
     'checkbox-card/group card-content > input #1: aria-hidden="true" only in React': CHECKBOX_INPUT_HIDDEN,
-    ...forParts(LABEL, upTo(3), 'for="→input" only in React', CHECKBOX_WRAPPING_LABEL),
+    ...forEachPart(
+      LABEL,
+      upTo(3),
+      (part) => `for="→card-content #${String(part)} > input" only in React`,
+      CHECKBOX_WRAPPING_LABEL
+    ),
     ...forParts(LABEL, upTo(3), 'data-filled="" only in React', CHECKBOX_FILLED),
     ...forParts(
       "checkbox-card/group checkbox-group > div",
@@ -47,5 +54,5 @@ export const parity: ParityModule = {
     'checkbox-card/group checkbox-group: data-filled="" only in React': CHECKBOX_FILLED,
   },
   idReferences: [],
-  gatedData: ["data-direction"],
+  gatedData: [...CARD_GATED_DATA, ...CHECKBOX_GATED_DATA],
 };

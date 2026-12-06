@@ -6,6 +6,7 @@ import { renderToastOracle } from "../../fixtures/react/toast";
 import { animationsSettled } from "../../settled-animations";
 import { differenceCase, forParts, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The parts of the toast stack, and the Buttons its action and close button are drawn as. */
 const SLOTS = new Set([
@@ -85,5 +86,7 @@ export const parity: ParityModule = {
     "data-behind",
     "data-limited",
     "data-swipe-direction",
+    // The pending state of the Buttons it draws.
+    ...BUTTON_GATED_DATA,
   ],
 };

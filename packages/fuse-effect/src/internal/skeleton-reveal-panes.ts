@@ -96,14 +96,7 @@ const panesOf = (model: PanesModel, props: PanesProps) => {
   };
 };
 
-const TrackRevealArgs = {
-  id: Schema.Finite,
-  kind: Kind,
-  overSkeleton: Schema.Boolean,
-  refetch: Schema.Boolean,
-  leaving: Schema.Finite,
-  reveal: Mode,
-};
+const TrackRevealArgs = { ...Pane.fields, leaving: Schema.Finite, reveal: Mode };
 type TrackRevealArgs = Schema.Struct<typeof TrackRevealArgs>["Type"];
 
 /**
@@ -510,18 +503,11 @@ export const SkeletonRevealPanes = Html.component({
     // Busy from the render the props ask for a skeleton, while the content readies to leave.
     const loading = p.props.loading;
     const root = p.part("div", (b) =>
-      b.attrs({ "data-slot": "skeleton-reveal", "aria-busy": loading ? "true" : "false" }).onMount(
-        TrackReveal({
-          id: current.id,
-          kind: current.kind,
-          overSkeleton: current.overSkeleton,
-          refetch: current.refetch,
-          leaving: exiting.length,
-          reveal: p.props.reveal ?? "smart",
-        })
-      )
+      b
+        .attrs({ "data-slot": "skeleton-reveal", "aria-busy": loading ? "true" : "false" })
+        .onMount(TrackReveal({ ...current, leaving: exiting.length, reveal: p.props.reveal ?? "smart" }))
     );
-    const pane = p.part("div", (b, id: number) => b.onMount(MarkPane({ id })));
+    const pane = p.part("div", (b, drawn: DrawnPane) => b.onMount(MarkPane({ id: drawn.id })));
     const bones = p.part("div", (b) => b.onMount(TrackSkeletonPane()));
     const fieldset = p.part("fieldset", (b, pane: DrawnPane) =>
       b.onMount(ExcludeLeaving({ id: pane.id, isolate: pane.isolating, leaving: pane.leaving }))
@@ -541,21 +527,12 @@ export const SkeletonRevealPanes = Html.component({
       panes,
       root: <Msg, R = never>(element: TagBuilder<Msg, R, "div">): TagBuilder<Msg, R, "div"> => root(element),
       /** A pane, either kind, which the root finds by its id. */
-      pane: <Msg, R = never>(
-        element: TagBuilder<Msg, R, "div">,
-        drawn: DrawnPane
-      ): TagBuilder<Msg, R, "div"> => pane(element, drawn.id),
+      pane,
       /** A skeleton pane's bones layer, after its ghost, which draws the ghost's bones. */
-      bones: <Msg, R = never>(element: TagBuilder<Msg, R, "div">): TagBuilder<Msg, R, "div"> =>
-        bones(element),
-      contentFieldset: <Msg, R = never>(
-        element: TagBuilder<Msg, R, "fieldset">,
-        pane: DrawnPane
-      ): TagBuilder<Msg, R, "fieldset"> => fieldset(element, pane),
+      bones,
+      contentFieldset: fieldset,
       /** A skeleton pane's fieldset, which keeps the ghost's radios out of live groups. */
-      ghostFieldset: <Msg, R = never>(
-        element: TagBuilder<Msg, R, "fieldset">
-      ): TagBuilder<Msg, R, "fieldset"> => ghostFieldset(element),
+      ghostFieldset,
       /**
        * The content a pane draws: `content` while the pane is on screen and stays, else what the
        * pane drew at its last such render.

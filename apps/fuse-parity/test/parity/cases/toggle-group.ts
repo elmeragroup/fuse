@@ -17,6 +17,12 @@ const STATES: ReadonlyArray<readonly [string, ToggleGroupFixtureOptions]> = [
   ],
 ];
 
+/**
+ * The toggle group's layout and its items' pressed state, which their recipes select, wherever a
+ * toggle group is drawn.
+ */
+export const TOGGLE_GROUP_GATED_DATA = ["data-spacing", "data-multiple", "data-pressed"];
+
 /** The ToggleGroup in each of its layouts. */
 export const parity: ParityModule = {
   order: 1000,
@@ -44,5 +50,5 @@ export const parity: ParityModule = {
   ),
   recorded: {},
   idReferences: [],
-  gatedData: ["data-spacing", "data-multiple"],
+  gatedData: TOGGLE_GROUP_GATED_DATA,
 };

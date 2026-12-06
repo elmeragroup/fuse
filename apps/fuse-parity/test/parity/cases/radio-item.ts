@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { mountRadioItems } from "../../fixtures/effect/radio-item";
 import type { RadioItemFixtureOptions } from "../../fixtures/effect/radio-item";
 import { renderRadioItemsOracle } from "../../fixtures/react/radio-item";
-import { differenceCase, forCases, forParts, upTo } from "../parity-module";
+import { differenceCase, forCases, forEachPart, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import {
   RADIO_BUTTON,
@@ -12,6 +12,7 @@ import {
   RADIO_INDICATOR_HIDDEN,
   RADIO_WRAPPING_LABEL,
 } from "../shared-causes";
+import { ITEM_GATED_DATA } from "./item";
 
 /** The rows' parts: the group and its list, each row and its parts, and the radios. */
 const SLOTS = new Set([
@@ -33,6 +34,9 @@ const SLOTS = new Set([
 const ORIENTATIONS: ReadonlyArray<RadioItemFixtureOptions["orientation"]> = ["vertical", "horizontal"];
 
 /** Three RadioItem rows in a RadioItemGroup, stacked and in a line. */
+const CONTROL_AT_END =
+  "at the end the label points `for` at the control, so a button in its label row does not take its activation; Base UI's label points at its hidden input";
+
 export const parity: ParityModule = {
   order: 1000,
   cases: ORIENTATIONS.map((orientation) =>
@@ -50,10 +54,10 @@ export const parity: ParityModule = {
       const name = `radio-item/${orientation}`;
       return [
         forParts(`${name} radio-group-item`, upTo(3), "tag span (React) / button (Effect)", RADIO_BUTTON),
-        forParts(
+        forEachPart(
           `${name} radio-group-item`,
           upTo(3),
-          'aria-labelledby="→label" only in React',
+          (part) => `aria-labelledby="→radio-item #${String(part)} > label" only in React`,
           RADIO_WRAPPING_LABEL
         ),
         forParts(`${name} radio-group-item`, [2], 'aria-disabled="true" only in React', RADIO_DISABLED),
@@ -70,8 +74,14 @@ export const parity: ParityModule = {
         forParts(`${name} radio-item > label`, upTo(3), 'data-filled="" only in React', RADIO_FILLED),
         forParts(
           `${name} radio-item > label`,
-          upTo(3),
-          'for="→input" only in React',
+          [3],
+          'for="→selection-item-control #3 > input" (React) / "→radio-group-item #3" (Effect)',
+          CONTROL_AT_END
+        ),
+        forEachPart(
+          `${name} radio-item > label`,
+          upTo(2),
+          (part) => `for="→selection-item-control #${String(part)} > input" only in React`,
           "Base UI's Field label points at the radio's hidden input; the kit's radio is a button inside the label, which the label activates without for"
         ),
         forCases([name], 'radio-group: data-filled="" only in React', RADIO_FILLED),
@@ -96,11 +106,5 @@ export const parity: ParityModule = {
     }).reduce((all, entries) => ({ ...all, ...entries }), {}),
   },
   idReferences: [],
-  gatedData: [
-    "data-direction",
-    "data-selection-item",
-    "data-selection-item-band",
-    "data-item-footer",
-    "data-mode",
-  ],
+  gatedData: ["data-direction", "data-selection-item", "data-selection-item-band", ...ITEM_GATED_DATA],
 };

@@ -95,6 +95,8 @@ export const Loader = <Msg, R = never>(
   const { element, variant = "default", size = "default", label, locale, key } = options;
   const { base, icon } = loaderVariants({ variant, size });
   const region: LoaderElement<Msg, R> = element ?? h.div;
+  // A forward hook gets the finished builder without its key, so the reader key reads it here.
+  const instance = key ?? region.elementKey;
   return styled(region.attrs({ "data-slot": "loader", role: "status" }), base()).forward((node) =>
     node.attr("data-skeleton-part", "loader").children(
       spinner(h, { element: h.svg.class(icon()) }),
@@ -102,7 +104,7 @@ export const Loader = <Msg, R = never>(
         h,
         {
           reader: LocaleReader,
-          key: readerKey(key ?? node.elementKey ?? node.elementAttrs.id),
+          key: readerKey(instance ?? node.elementAttrs.id),
           explicit: label ?? node.elementAttrs["aria-label"],
           locale,
           strings: loaderStrings,

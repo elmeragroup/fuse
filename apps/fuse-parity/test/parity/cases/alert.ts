@@ -4,6 +4,8 @@ import { mountAlerts } from "../../fixtures/effect/alert";
 import { renderAlertsOracle } from "../../fixtures/react/alert";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
+import { ITEM_GATED_DATA } from "./item";
 
 const SLOTS = new Set([
   "item",
@@ -32,6 +34,7 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  // Core's density roles select the alert's Item parts under it.
-  gatedData: ["data-alert"],
+  // Core's density roles select the alert's Item parts under it. Its Item and Button parts gate
+  // what their own recipes select.
+  gatedData: ["data-alert", ...ITEM_GATED_DATA, ...BUTTON_GATED_DATA],
 };

@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
@@ -66,6 +66,7 @@ const SearchMessage = UiSchema.TaggedEnum({
   Submitted: { value: Schema.String },
   Cleared: {},
   SubmittedForm: {},
+  SetLocale: {},
 });
 
 /**
@@ -75,10 +76,14 @@ const SearchMessage = UiSchema.TaggedEnum({
 const Search = Html.component({
   name: "SearchFieldFixture",
   props: SearchProps,
-  model: Schema.Struct({ value: Schema.String, events: Schema.Array(Schema.String) }),
+  model: Schema.Struct({
+    value: Schema.String,
+    events: Schema.Array(Schema.String),
+    override: Schema.Boolean,
+  }),
   message: SearchMessage,
 }).make({
-  init: ({ props }) => ({ value: props.value, events: [] }),
+  init: ({ props }) => ({ value: props.value, events: [], override: false }),
   update: {
     Updated: ($, { value }) =>
       $.evolve({
@@ -88,6 +93,7 @@ const Search = Html.component({
     Submitted: ($, { value }) => $.evolve({ events: (events) => [...events, `submit:${value}`] }),
     Cleared: ($) => $.evolve({ value: () => "", events: (events) => [...events, "clear"] }),
     SubmittedForm: ($) => $.evolve({ events: (events) => [...events, "form"] }),
+    SetLocale: ($) => $.evolve({ override: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -98,6 +104,7 @@ const Search = Html.component({
       onSubmit: p.submits ? ({ value }) => SearchMessage.Submitted({ value }) : undefined,
       onClear: p.clears ? () => SearchMessage.Cleared() : undefined,
       label: p.label,
+      locale: model.override ? "en-US" : undefined,
       description: p.description ?? undefined,
       errorMessage: p.error ?? undefined,
       invalid: p.invalid,
@@ -115,6 +122,10 @@ const Search = Html.component({
           })
         ),
       h.button.attr("type", "button").children("After"),
+      h.button
+        .attrs({ type: "button", "aria-pressed": model.override ? "true" : "false" })
+        .on("click", SearchMessage.SetLocale())
+        .children("Use English"),
       h.output.attr("aria-label", "Events").children(model.events.join(","))
     );
     return p.provider === null
@@ -326,6 +337,34 @@ describe("SearchField", () => {
     await expect.element(searchbox()).toHaveValue("");
     expect(events()).toBe("update:");
     expect(document.activeElement).toBe(input());
+  });
+
+  it("calls onClear only when the user requests it", async () => {
+    const clear = vi.fn(() => undefined);
+    const Fixture = Html.component({
+      name: "SearchFieldClearCallbackFixture",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) => SearchField(h, { props: { value: "735" }, label: "Meter search", onClear: clear }),
+    });
+    mountEffect((container, key) => BrowserHost.mount(Fixture, {}, container, { key }));
+    await expect.element(button("Clear search")).toBeVisible();
+    expect(clear).toHaveBeenCalledTimes(0);
+    await userEvent.click(button("Clear search"));
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the touched field when an equivalent locale override is added", async () => {
+    mount();
+    await userEvent.click(searchbox());
+    await userEvent.click(button("After"));
+    expect(fieldRoot()).toHaveAttribute("data-touched");
+    await userEvent.click(button("Use English"));
+    await expect.element(button("Use English")).toHaveAttribute("aria-pressed", "true");
+    expect(fieldRoot()).toHaveAttribute("data-touched");
   });
 
   it.each([

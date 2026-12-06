@@ -196,6 +196,13 @@ describe("packed core inlining", () => {
       /theme\.d\.ts names @elmeragroup\/fuse-core/,
     ],
     [
+      "a manifest that names core as a peer",
+      {
+        "package.json": `${JSON.stringify({ name: "x", peerDependencies: { "@elmeragroup/fuse-core": "*" } })}\n`,
+      },
+      /package\.json names @elmeragroup\/fuse-core/,
+    ],
+    [
       "a module emitted under a node_modules segment",
       { "core/node_modules/x.js": `export {};\n` },
       /core\/node_modules has a node_modules segment/,
@@ -207,6 +214,7 @@ describe("packed core inlining", () => {
     ],
   ])("checks core inlining in %s", (_name, extra: Record<string, string>, failure) => {
     const { tarball, extracted } = packed({
+      "package.json": `${JSON.stringify({ name: "x", peerDependencies: { react: "^19" } })}\n`,
       "theme.js": `export * from "./core/theme/density.js";\n`,
       "theme.js.map": `{"sourcesContent":["import \\"@elmeragroup/fuse-core/theme/density\\";"]}\n`,
       "core/theme/density.js": `export const DENSITIES = [];\n`,

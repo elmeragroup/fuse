@@ -523,10 +523,6 @@ export const PhoneNumberFieldCore = Html.component({
         country: shown.country,
         /** The countries the picker offers, in catalog order. */
         countries: shown.countries,
-        /** The text the number input shows. */
-        displayValue: shown.displayValue,
-        /** The number the field submits and reports. */
-        outputValue: shown.outputValue,
         /** The localized name of a country. */
         countryName,
         /** The URL of a country's packaged flag. */
@@ -534,12 +530,11 @@ export const PhoneNumberFieldCore = Html.component({
         /** The dial code of an offered country. */
         dialCode: (code: string) => dialCodes.get(code) ?? "",
         disabled,
-        readOnly,
         /** Whether the field takes edits and picks. */
         editable: !disabled && !readOnly,
         /** The number input. */
         numberInput,
-        /** The hidden input that submits `outputValue` under `name`. */
+        /** The hidden input that submits the number under `name`. */
         submitted,
         /** The field box, which anchors the popup. */
         fieldGroup,

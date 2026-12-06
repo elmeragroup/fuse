@@ -1,8 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
-import { describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
@@ -136,6 +136,24 @@ describe("PhoneNumberField", () => {
     expect(events()).toEqual(["country:SE"]);
   });
 
+  it("returns the highlight to a country when the pointer moves within its row after an arrow key", async () => {
+    mountPhone({ countries: ["DK", "NO", "SE"], defaultCountryCode: "DK" });
+    await openPicker("+45 Denmark");
+    await commands.movePointerTo(1, 1);
+    const sweden = page.getByRole("option", { name: "Sweden", exact: false });
+    await userEvent.hover(sweden);
+    await expect.element(sweden).toHaveAttribute("data-highlighted");
+    await userEvent.keyboard("{ArrowUp}");
+    const norway = page.getByRole("option", { name: "Norway", exact: false });
+    await expect.element(norway).toHaveAttribute("data-highlighted");
+
+    const row = sweden.element().getBoundingClientRect();
+    await commands.movePointerTo(row.left + row.width / 2 + 5, row.top + row.height / 2);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(page.getByRole("listbox").query()).toBeNull());
+    expect(events()).toEqual(["country:SE"]);
+  });
+
   it("opens the popup under the field box, at its start and width, with rows that truncate long names", async () => {
     // Inset from the viewport's edges, so the popup's collision padding does not move it.
     const inset = document.createElement("div");
@@ -180,6 +198,37 @@ describe("PhoneNumberField", () => {
     expect(submission().get("phone-display-value")).toBe("41234567");
     expect(events()).toEqual(["value:+4741234567"]);
   });
+
+  it("does not submit the phone form on Enter with no matching country", async () => {
+    const { host } = mountPhone({ value: "+4741234567", required: true });
+    const form = host.querySelector("form");
+    if (form === null) throw new Error("Expected the phone form");
+    const submitted = vi.fn((event: SubmitEvent) => event.preventDefault());
+    form.addEventListener("submit", submitted);
+    await openPicker();
+    await userEvent.fill(countrySearch("Search countries"), "zzzz");
+    await expect.element(page.getByText("No countries found.")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    expect(submitted).toHaveBeenCalledTimes(0);
+  });
+
+  it.each([
+    ["an attribute on its builder", false],
+    ["a forward hook", true],
+  ])(
+    "posts the canonical number to the same external form as the visible input, named by %s",
+    (_, formForward) => {
+      const form = document.createElement("form");
+      form.id = "external-phone-form";
+      document.body.append(form);
+      onTestFinished(() => form.remove());
+      mountPhone({ formId: form.id, formForward, value: "+4741234567" });
+      expect(phoneInput().form).toBe(form);
+      const data = new FormData(form);
+      expect(data.get("phone-display-value")).toBe("41234567");
+      expect(data.get("phone")).toBe("+4741234567");
+    }
+  );
 
   it("blocks an empty required submit, focuses the number input, and allows it once filled", async () => {
     mountPhone({ required: true });

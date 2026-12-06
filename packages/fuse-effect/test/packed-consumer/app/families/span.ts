@@ -5,7 +5,10 @@ import { Span } from "@elmeragroup/fuse-effect/span";
 
 import type { PageFamily } from "../family";
 
-/** A truncated Span in a narrow box. */
+/**
+ * A truncated Span in a 96px box. A truncated span ellipsizes only as a block, and the box and the
+ * block are inline styles, since the standalone sheet holds only the classes the package draws.
+ */
 const PackedSpan = Html.component({
   name: "PackedSpan",
   model: Schema.Struct({}),
@@ -15,8 +18,12 @@ const PackedSpan = Html.component({
   update: ($) => $.model,
   view: (h) =>
     h.div
-      .class("w-24")
-      .children(Span(h, { truncate: true }).children("Et pakket notat for langt for boksen")),
+      .attr("style", "width: 96px")
+      .children(
+        Span(h, { truncate: true })
+          .attr("style", "display: block")
+          .children("Et pakket notat for langt for boksen")
+      ),
 });
 
 /** The part after the other families. */

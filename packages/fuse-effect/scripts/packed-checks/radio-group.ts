@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * A RadioGroup of labeled rows under its legend: the legend names the group and its fieldset in the
@@ -39,11 +40,7 @@ async function checkRadioGroup({ page, label, root }: CheckContext): Promise<voi
 
   await page.keyboard.press("ArrowDown");
   await picked.filter({ hasText: /^express$/u }).waitFor();
-  assert.equal(
-    await express.evaluate((radio) => radio === document.activeElement),
-    true,
-    `${label}: focus follows the pick`
-  );
+  await assertFocused(express, `${label}: focus follows the pick`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

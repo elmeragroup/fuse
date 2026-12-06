@@ -16,7 +16,10 @@
  *   `item-footer`, from core's recipes and its shell classes.
  * - Name: the `<label>` around the control names it with the label row's text, as React Fuse's
  *   `Field.Label` does. A SubSection sits outside the label, so a field or button in one never
- *   toggles the control.
+ *   toggles the control. At `end`, once mounted, the label points `for` at the control, giving it
+ *   an id when it has none and following a new control or id, so a button in the label row before
+ *   it, such as one in `Actions`, takes neither the label's name nor its clicks. React Fuse's
+ *   label always points at the control's id.
  * - Group layout: a row reads the nearest CheckboxGroup, CheckboxItemGroup, RadioGroup or
  *   RadioItemGroup above it at any depth, as React Fuse's context does. Inside a vertical group,
  *   or outside any group, rows join into one card; inside a horizontal group each row is a card of
@@ -40,16 +43,12 @@
  * - The control a selectable SubSection clicks is the kit's `<button>`, whose click bubbles through
  *   the row as a second click. React Fuse clicks Base UI's hidden input, which dispatches none.
  */
-import * as Effect from "effect/Effect";
-import * as Component from "effect/ui/Component";
+import * as Function from "effect/Function";
 import type * as Html from "effect/ui/html/Html";
-import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
-import { itemContentClass, itemActionsClass } from "@elmeragroup/fuse-core/components/item/item-class";
+import { itemActionsClass } from "@elmeragroup/fuse-core/components/item/item-class";
 import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
-import { itemFooterVariants } from "@elmeragroup/fuse-core/components/item/item-footer-variants";
-import { itemMediaVariants } from "@elmeragroup/fuse-core/components/item/item-media-variants";
 import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
 import {
   connectedStackClass,
@@ -72,29 +71,56 @@ import {
   subClusterClass,
   subSectionBandClass,
 } from "@elmeragroup/fuse-core/components/selection-item/selection-item-classes";
-import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 import { selectFromSubSection } from "@elmeragroup/fuse-core/dom/sub-section-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selectionItemShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/item";
 import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
 
+import { elementMount } from "./internal/element-mount";
 import { SelectionLayoutReader } from "./internal/selection-layout";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+import { Item } from "./item";
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
-const RouteSubSectionClicks = Mount.make("Fuse.SelectionItem.RouteSubSectionClicks", {}, (row: unknown) =>
-  isHTMLElement(row)
-    ? Effect.acquireRelease(
-        Effect.sync(() => {
-          const route = (event: MouseEvent) => selectFromSubSection(event, row);
-          row.addEventListener("click", route);
-          return route;
-        }),
-        (route) => Effect.sync(() => row.removeEventListener("click", route))
-      ).pipe(Effect.as(Component.noop))
-    : Effect.succeed(Component.noop)
-);
+const RouteSubSectionClicks = elementMount("Fuse.SelectionItem.RouteSubSectionClicks", (row) => {
+  const route = (event: MouseEvent) => selectFromSubSection(event, row);
+  row.addEventListener("click", route);
+  return () => row.removeEventListener("click", route);
+});
+
+/** The elements a `<label>` can name, the first of which an unpointed label names. */
+const LABELABLE = "button, input:not([type='hidden']), meter, output, progress, select, textarea";
+
+/** The count of ids given to controls that had none, so each id is unique in the document. */
+let controlIds = 0;
+
+/**
+ * Points the label around the control slot at the control inside it, giving the control an id when
+ * it has none. A label with no `for` names its first labelable descendant, which at `end` is a
+ * button in the label row, such as one in `Actions`, rather than the control. It points again
+ * whenever the slot's control or its id changes.
+ */
+const LabelControl = elementMount("Fuse.SelectionItem.LabelControl", (slot) => {
+  const label = slot.parentElement;
+  if (!isHTMLElementNamed(label, "label")) return Function.constVoid;
+  const point = () => {
+    const control = slot.querySelector(LABELABLE);
+    if (control === null) {
+      label.removeAttribute("for");
+      return;
+    }
+    if (control.id === "") control.id = `fuse-selection-control-${++controlIds}`;
+    if (label.htmlFor !== control.id) label.htmlFor = control.id;
+  };
+  point();
+  const observer = new MutationObserver(point);
+  observer.observe(slot, { subtree: true, childList: true, attributes: true, attributeFilter: ["id"] });
+  return () => {
+    observer.disconnect();
+    label.removeAttribute("for");
+  };
+});
 
 /** Where the control sits in the row: before the content, or after it at `end`. */
 export type SelectionItemControlPosition = "start" | "end";
@@ -169,14 +195,11 @@ const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptio
   const bands = (options.subSections ?? []).filter(isDrawn);
   const hasSubSection = bands.length > 0;
   const rowCell = rowCellClass(hasSubSection);
-  const controlSlot = h.div
-    .attrs({
-      "data-slot": "selection-item-control",
-      "data-variant": "icon",
-      "data-skeleton-part": "item-media",
-    })
-    .class(cn(itemMediaVariants({ variant: "icon" }), cn(rowCell, controlSlotClass)))
-    .children(options.control);
+  const slot = Item.Media(h.div.class(cn(rowCell, controlSlotClass)), { variant: "icon" }).attr(
+    "data-slot",
+    "selection-item-control"
+  );
+  const controlSlot = (position === "end" ? slot.onMount(LabelControl()) : slot).children(options.control);
   const rowCluster = h.div.class(cn(rowClusterClass, rowCell)).children(options.children);
   const spacer = h.span.attr("aria-hidden", "true");
   const subCluster = h.div.class(subClusterClass).children(...bands);
@@ -242,16 +265,6 @@ const Description = <B extends View.PartTarget<string>>(element: B): ReturnType<
   });
 
 /**
- * The column of the title and the description, Item's `item-content`. It takes the row's spare
- * width.
- *
- * @param element - The consumer's builder, such as `h.div`.
- * @returns The builder, styled.
- */
-const Content = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-  styled(element, itemContentClass, { "data-slot": "item-content" });
-
-/**
  * A row's trailing content, such as a price or a badge, at least one first line of the row tall,
  * so one line of text centers on the title's first line.
  *
@@ -282,22 +295,15 @@ const SubSection = <Msg, RV = never>(
 ) => {
   const children = options.children;
   if (!isDrawn(children) || (Array.isArray(children) && children.length === 0)) return null;
-  const mode = options.mode ?? "default";
-  const { root, content } = itemFooterVariants({ mode });
-  return h.div
-    .attrs({
-      "data-slot": "item-footer",
-      "data-mode": mode,
-      "data-item-footer": mode,
-      "data-selection-item-sub-section": "",
-      inert: mode === "hidden" ? "" : undefined,
-    })
-    .class(root())
-    .children(h.div.attr("data-slot", "item-footer-content").class(content()).children(children));
+  return Item.Footer(h, {
+    element: h.div.attr("data-selection-item-sub-section", ""),
+    mode: options.mode,
+    children,
+  });
 };
 
 /**
  * The selectable card row and its parts. CheckboxItem and a radio group's `radioItem` draw their
  * rows with `Shell`, and their content with the same parts.
  */
-export const SelectionItem = { Shell, Title, Description, Content, Actions, SubSection };
+export const SelectionItem = { Shell, Title, Description, Content: Item.Content, Actions, SubSection };

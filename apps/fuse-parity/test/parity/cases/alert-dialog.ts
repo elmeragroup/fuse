@@ -18,6 +18,7 @@ import {
   KIT_TRIGGER,
   SCRIM_LAYER,
 } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The parts of the alert dialog: Dialog's, its footer, and Cancel and the action as Buttons. */
 const SLOTS = new Set([
@@ -83,6 +84,8 @@ export const parity: ParityModule = {
     ...forCases(NAMES, 'dialog-portal: data-base-ui-portal="" only in React', BASE_UI_PORTAL),
     ...forCases(NAMES, 'dialog-portal: data-dialog-portal="→dialog-content" only in Effect', KIT_PORTAL),
   },
-  idReferences: [],
-  gatedData: ["data-dialog-action-type"],
+  // The kit's dialog markers, as `dialog.ts` reads them.
+  idReferences: ["data-dialog-trigger", "data-dialog-portal", "data-dialog-backdrop"],
+  // The action type, and the pending state the button recipe selects on the footer's buttons.
+  gatedData: ["data-dialog-action-type", ...BUTTON_GATED_DATA],
 };

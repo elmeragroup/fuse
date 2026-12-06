@@ -1,21 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins";
 
-/**
- * Whether `callee` is `Promise.all`.
- *
- * @param callee - A call's callee.
- * @returns Whether it reads the `all` property of the global `Promise`.
- */
-function isPromiseAll(callee: ESTree.Node): boolean {
-  return (
-    callee.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.object.type === "Identifier" &&
-    callee.object.name === "Promise" &&
-    callee.property.type === "Identifier" &&
-    callee.property.name === "all"
-  );
-}
+import { nameChain } from "../ast-names.ts";
 
 /**
  * The `Promise.all` call that has `node` inside one of its arguments.
@@ -28,7 +13,7 @@ function enclosingPromiseAll(node: ESTree.Node): ESTree.CallExpression | undefin
   for (let parent = node.parent; parent !== null; child = parent, parent = parent.parent) {
     if (
       parent.type === "CallExpression" &&
-      isPromiseAll(parent.callee) &&
+      nameChain(parent.callee)?.join(".") === "Promise.all" &&
       parent.arguments.some((argument) => argument === child)
     )
       return parent;

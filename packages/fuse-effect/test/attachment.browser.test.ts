@@ -27,7 +27,11 @@ const FILES = ["floor-plan.pdf", "inspection-report.pdf", "meter-photo.jpg"] as 
 
 const Files = Html.component({
   name: "AttachmentTest",
-  props: Schema.Struct({ orientation: Schema.Literals(["horizontal", "vertical"]) }),
+  props: Schema.Struct({
+    orientation: Schema.Literals(["horizontal", "vertical"]),
+    /** A `data-slot` the consumer gives each attachment's root in place of `attachment`. */
+    rootSlot: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({ log: Schema.Array(Schema.String) }),
   message: AttachmentMessage,
 }).make({
@@ -46,8 +50,10 @@ const Files = Html.component({
             state: index === 1 ? "error" : "done",
             orientation: h.props.orientation,
             view: (file) =>
-              file
-                .root(h.div)
+              (h.props.rootSlot === undefined
+                ? file.root(h.div)
+                : file.root(h.div).attr("data-slot", h.props.rootSlot)
+              )
                 .key(name)
                 .children(
                   file.content(h.div).children(file.title(h.span).children(name)),
@@ -99,8 +105,48 @@ const LinkFile = Html.component({
     }),
 });
 
-const mount = (orientation: "horizontal" | "vertical" = "horizontal") =>
-  mountEffect((container, key) => BrowserHost.mount(Files, { orientation }, container, { key }));
+const ComposedFiles = Html.component({
+  name: "ComposedFilesTest",
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    AttachmentGroup(h, { "aria-label": "Files", children: [LinkFile(h, { props: { disabled: false } })] }),
+});
+
+/** An app component that draws one attachment holding a memo field named `label`. */
+const MemoRow = <Name extends string>(name: Name, label: string) =>
+  Html.component({ name, model: Schema.Null, message: Schema.Never }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) =>
+      Attachment(h, { view: (file) => file.root(h.div).children(h.input.attr("aria-label", label)) }),
+  });
+
+const InvoiceRow = MemoRow("InvoiceMemoRow", "Invoice memo");
+const PhotoRow = MemoRow("PhotoMemoRow", "Photo memo");
+
+/** Two rows from different collections that share the id `1`, which Sort reverses. */
+const SortedRows = Html.component({
+  name: "SortedRowsTest",
+  model: Schema.Boolean,
+  message: Schema.Literal("sorted"),
+}).make({
+  init: () => false,
+  update: ($) => !$.model,
+  view: (h, reversed) => {
+    const rows = [InvoiceRow(h, { key: "1" }), PhotoRow(h, { key: "1" })];
+    return h.div.children(
+      h.button.attr("type", "button").on("click", "sorted").children("Sort"),
+      AttachmentGroup(h, { "aria-label": "Files", children: reversed ? rows.toReversed() : rows })
+    );
+  },
+});
+
+const mount = (orientation: "horizontal" | "vertical" = "horizontal", rootSlot?: string) =>
+  mountEffect((container, key) => BrowserHost.mount(Files, { orientation, rootSlot }, container, { key }));
 
 function button(name: string): HTMLElement {
   const found = page.getByRole("button", { name, exact: true }).element();
@@ -109,6 +155,32 @@ function button(name: string): HTMLElement {
 }
 
 describe("Attachment", () => {
+  it("keeps each attachment a list item under a slot the consumer renamed", async () => {
+    mount("horizontal", "file-tile");
+    const list = page.getByRole("list", { name: "Files" });
+    await expect.element(list.getByRole("button", { name: "Preview floor-plan.pdf" })).toBeVisible();
+    expect(list.getByRole("listitem").elements()).toHaveLength(3);
+  });
+
+  it("makes an attachment an app component draws in the list a list item", async () => {
+    mountEffect((container, key) => BrowserHost.mount(ComposedFiles, {}, container, { key }));
+    const list = page.getByRole("list", { name: "Files" });
+    await expect.element(list.getByRole("link", { name: "Open floor-plan.pdf" })).toBeVisible();
+    expect(list.getByRole("listitem").elements()).toHaveLength(1);
+  });
+
+  it("moves an app component's row with what it holds when rows of two components share a key", async () => {
+    mountEffect((container, key) => BrowserHost.mount(SortedRows, {}, container, { key }));
+    const invoice = page.getByRole("textbox", { name: "Invoice memo" });
+    await userEvent.fill(invoice, "Awaiting approval");
+    await userEvent.click(page.getByRole("button", { name: "Sort" }));
+    const memos = page.getByRole("list", { name: "Files" }).getByRole("textbox");
+    await expect
+      .poll(() => memos.elements().map((memo) => memo.getAttribute("aria-label")))
+      .toEqual(["Photo memo", "Invoice memo"]);
+    await expect.element(invoice).toHaveValue("Awaiting approval");
+  });
+
   it("draws a named list whose attachments are list items with their state and orientation", async () => {
     const { host } = mount("vertical");
     const list = page.getByRole("list", { name: "Files" });

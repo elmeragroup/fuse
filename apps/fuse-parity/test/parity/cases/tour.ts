@@ -87,6 +87,7 @@ export const parity: ParityModule = {
     'tour/spotlight tour-ring: data-base-ui-inert="" only in React': BASE_UI_MODAL,
     'tour/spotlight tour-backdrop: data-dialog-backdrop="→tour-popup" only in Effect': KIT_BACKDROP,
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: ["data-dialog-backdrop"],
+  // Both renderers write whether the popup sits at its target or in the middle of the viewport.
+  gatedData: ["data-placement"],
 };

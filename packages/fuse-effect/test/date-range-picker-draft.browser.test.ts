@@ -90,6 +90,19 @@ describe("DateRangePicker typed draft", () => {
     expect(formFields()).toBe("from=&to=");
   });
 
+  it("shows the range the consumer restores after it took the typed ends' clear", async () => {
+    mount();
+    await typeInto(endInput(), "10/01/2026");
+    await expect.poll(() => events().element().textContent).toBe("cleared");
+    await expect.element(endInput()).toHaveValue("10/01/2026");
+
+    await press("F7");
+
+    await expect.element(endInput()).toHaveValue("10/09/2026");
+    expect(formFields()).toBe("from=2026-10-05&to=2026-10-09");
+    expect(form().checkValidity()).toBe(true);
+  });
+
   it("keeps a half-typed range while a locale option replaces the provider's default", async () => {
     mount({ start: null, end: null });
     await typeInto(startInput(), "10/05/2026");
@@ -98,6 +111,23 @@ describe("DateRangePicker typed draft", () => {
     await typeInto(endInput(), "10/09/2026");
 
     await expect.poll(() => events().element().textContent).toBe("picked 2026-10-05..2026-10-09");
+  });
+});
+
+describe("DateRangePicker locale", () => {
+  it("drops a typed end rather than reading it in a locale that arrives before blur", async () => {
+    // nb-NO reads 10.12.2026 as 10 December, where en-US reads it as 12 October.
+    mount({ provider: "nb-NO" });
+    await userEvent.fill(page.getByRole("textbox", { name: "Sluttdato, Stay", exact: true }), "10.12.2026");
+    // F9 on the form passes the en-US locale while the end input keeps focus.
+    form().dispatchEvent(new KeyboardEvent("keydown", { key: "F9", bubbles: true }));
+    await expect
+      .element(page.getByRole("textbox", { name: "End Date, Stay", exact: true }))
+      .toBeInTheDocument();
+    await userEvent.click(after());
+    // The new locale remounts the end, which shows the consumer's range in en-US.
+    await expect.element(endInput()).toHaveValue("10/09/2026");
+    expect(events().element().textContent).toBe("");
   });
 });
 
@@ -122,6 +152,16 @@ describe("DateRangePicker presets", () => {
 
     expect(events().element().textContent).toBe("open trigger-press");
     await expect.element(startInput()).toHaveValue("10/14/2026");
+  });
+
+  it("leaves the range alone when a preset lists its end before its start", async () => {
+    mount({ presets: true, reversedPreset: true });
+    await userEvent.click(trigger());
+
+    await userEvent.click(presetGroup().getByText("This week"));
+
+    expect(events().element().textContent).toBe("open trigger-press");
+    expect(formFields()).toBe("from=2026-10-05&to=2026-10-09");
   });
 
   it("adds no preset to the form's fields", async () => {
@@ -244,6 +284,12 @@ describe("DateRangePicker read-only forms", () => {
 
     expect(form().checkValidity()).toBe(true);
   });
+
+  it("blocks a submit while a read-only required picker holds no range", () => {
+    mount({ start: null, end: null, readOnly: true, required: true });
+
+    expect(form().checkValidity()).toBe(false);
+  });
 });
 
 describe("DateRangePicker time fields", () => {
@@ -271,6 +317,17 @@ describe("DateRangePicker time fields", () => {
 
   it("blocks the named form's submit while the popup is closed and a required time is empty", () => {
     mount({ withTime: true, timeRequired: true, externalForm: true });
+
+    expect(form().checkValidity()).toBe(false);
+  });
+
+  it("checks required times that name no form against the form the picker names", async () => {
+    mount({ withTime: true, timeRequired: true, externalForm: true, inheritTimeForm: true });
+    expect(form().checkValidity()).toBe(false);
+    expect(formFields()).toBe("from=2026-10-05&to=2026-10-09&checkIn=&checkOut=");
+
+    await userEvent.click(trigger());
+    await expect.element(page.getByRole("textbox", { name: "Start time, Stay" })).toBeVisible();
 
     expect(form().checkValidity()).toBe(false);
   });

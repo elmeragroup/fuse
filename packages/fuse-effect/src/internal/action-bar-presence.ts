@@ -15,8 +15,12 @@ const PresenceMessage = UiSchema.TaggedEnum({
 
 type PresenceMessage = typeof PresenceMessage.Type;
 
-/** The bar's selector inside the region, the element whose transitions the exit waits for. */
-const BAR = '[data-slot="action-bar"]';
+/**
+ * The marker the bar part writes, its value the presence's own id, as the kit's ScrollArea marks
+ * its parts. The region finds its own bar, the element whose transitions the exit waits for, under
+ * any `data-slot` the consumer gives it and past another ActionBar drawn in the region.
+ */
+const BAR_MARKER = "data-fuse-action-bar";
 
 /** Whether an animation ends, so the exit can wait for it. An infinite one never settles. */
 const finite = (animation: Animation): boolean =>
@@ -31,7 +35,7 @@ const finite = (animation: Animation): boolean =>
  */
 const TrackPresence = Mount.makeStream(
   "Fuse.ActionBar.TrackPresence",
-  { args: { open: Schema.Boolean, count: Schema.Finite }, beforeCommit: true },
+  { args: { open: Schema.Boolean, count: Schema.Finite, bar: Schema.String }, beforeCommit: true },
   // The region is the wrapper's own element, so the mount takes any node and follows only an HTML
   // element, which the region always is in a browser host.
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
@@ -49,7 +53,8 @@ const TrackPresence = Mount.makeStream(
       let current = args;
       let generation = 0;
       let returnTo: HTMLElement | null = null;
-      const bar = (): HTMLElement | null => region.querySelector<HTMLElement>(BAR);
+      const bar = (): HTMLElement | null =>
+        region.querySelector<HTMLElement>(`[${BAR_MARKER}="${CSS.escape(args.bar)}"]`);
       const onFocusIn = (event: FocusEvent): void => {
         const from = event.relatedTarget;
         const own = bar();
@@ -115,10 +120,10 @@ const TrackPresence = Mount.makeStream(
 
 /**
  * The bar's presence as a headless part, as the kit draws its own transitions: `region` adds the
- * mount to the element that holds the live region and the positioner. The parts also return
- * whether the bar is drawn, `mounted`, the transition status for `data-starting-style` and
- * `data-ending-style`, and `shown`, the count the bar shows, which keeps the last count above zero
- * while the bar leaves.
+ * mount to the element that holds the live region and the positioner, and `bar` marks the bar
+ * with the presence's id. The parts also return whether the bar is drawn, `mounted`, the transition
+ * status for `data-starting-style` and `data-ending-style`, and `shown`, the count the bar shows,
+ * which keeps the last count above zero while the bar leaves.
  */
 export const ActionBarPresence = Html.component({
   name: "FuseActionBarPresence",
@@ -135,12 +140,14 @@ export const ActionBarPresence = Html.component({
   },
   parts: (p, model) => {
     const open = p.props.count > 0;
+    const bar = p.id("bar");
     return {
       open,
       mounted: open || model.mounted,
       status: open ? (model.started ? null : "starting") : model.mounted ? "ending" : null,
       shown: open ? p.props.count : model.shown,
-      region: p.part("div", (b) => b.onMount(TrackPresence({ open, count: p.props.count }))),
+      region: p.part("div", (b) => b.onMount(TrackPresence({ open, count: p.props.count, bar }))),
+      bar: p.part("div", (b) => b.attr(BAR_MARKER, bar)),
     };
   },
 });

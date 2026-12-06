@@ -44,6 +44,7 @@ const InfoProps = Schema.Struct({
   inLabel: Schema.Boolean,
   disabled: Schema.Boolean,
   pending: Schema.Boolean,
+  editableBody: Schema.optional(Schema.Boolean),
   /** The button's own `locale` option, which wins over the provider's. */
   localeOption: Schema.optional(SupportedLocaleSchema),
   /** The popover's `sideOffset`, always passed, so a left-out value reaches it as `undefined`. */
@@ -54,7 +55,23 @@ const InfoProps = Schema.Struct({
 
 type InfoOptions = typeof InfoProps.Type;
 
-const InfoMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
+const InfoMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean }, SetLabel: {} });
+
+const DraftMessage = UiSchema.TaggedEnum({ Edited: { value: Schema.String } });
+const Draft = Html.component({
+  name: "InfoPopoverDraft",
+  model: Schema.Struct({ value: Schema.String }),
+  message: DraftMessage,
+}).make({
+  init: () => ({ value: "" }),
+  update: { Edited: ($, { value }) => $.evolve({ value }) },
+  view: (h, { value }) =>
+    Input(h, {
+      element: h.input.attr("aria-label", "Draft"),
+      props: { value },
+      onUpdate: ({ value }) => DraftMessage.Edited({ value }),
+    }),
+});
 
 /**
  * A "Before" button, then a Fuse PopoverInfoButton whose open state lives in the model, under a
@@ -63,15 +80,26 @@ const InfoMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } })
 const Info = Html.component({
   name: "Info",
   props: InfoProps,
-  model: Schema.Struct({ open: Schema.Boolean }),
+  model: Schema.Struct({ open: Schema.Boolean, override: Schema.Boolean }),
   message: InfoMessage,
 }).make({
-  init: () => ({ open: false }),
-  update: { Requested: ($, { open }) => $.evolve({ open }) },
+  init: () => ({ open: false, override: false }),
+  update: { Requested: ($, { open }) => $.evolve({ open }), SetLabel: ($) => $.evolve({ override: true }) },
   view: (h, model) => {
-    const { locale, titled, inLabel, disabled, pending, localeOption, side, sideOffset, ...named } = h.props;
+    const {
+      locale,
+      titled,
+      inLabel,
+      disabled,
+      pending,
+      localeOption,
+      side,
+      sideOffset,
+      editableBody,
+      label,
+    } = h.props;
     const info = PopoverInfoButton(h, {
-      ...named,
+      label: model.override ? "About rates" : label,
       locale: localeOption,
       disabled,
       pending,
@@ -82,14 +110,16 @@ const Info = Html.component({
         Settled: () => undefined,
       },
       view: (parts) =>
-        titled
-          ? parts
-              .header(h.div)
-              .children(
-                parts.title(h.h2).children("What is grid rent?"),
-                parts.description(h.p).children(EXPLAINER)
-              )
-          : [h.p.children("Grid rent is set by the network operator."), h.p.children(EXPLAINER)],
+        editableBody
+          ? Draft(h, {})
+          : titled
+            ? parts
+                .header(h.div)
+                .children(
+                  parts.title(h.h2).children("What is grid rent?"),
+                  parts.description(h.p).children(EXPLAINER)
+                )
+            : [h.p.children("Grid rent is set by the network operator."), h.p.children(EXPLAINER)],
     });
     const placed = inLabel
       ? Field(h, {
@@ -107,6 +137,7 @@ const Info = Html.component({
       view: () =>
         h.div
           .attr("style", "padding: 120px 16px")
+          .on("keyup", ({ key }) => (key === "F2" ? InfoMessage.SetLabel() : undefined))
           .children(
             h.button.attr("type", "button").children("Before"),
             h.div.children(placed),
@@ -157,6 +188,17 @@ afterEach(() => {
 });
 
 describe("PopoverInfoButton", () => {
+  it("keeps its open popup's draft when an explicit label arrives", async () => {
+    mount({ editableBody: true });
+    await userEvent.click(named("More information"));
+    const draft = page.getByRole("textbox", { name: "Draft" });
+    await userEvent.fill(draft, "Calculate winter rates");
+    await expect.element(draft).toHaveValue("Calculate winter rates");
+    await userEvent.keyboard("{F2}");
+    await expect.element(page.getByRole("dialog", { name: "About rates" })).toBeVisible();
+    expect(draft.element()).toHaveValue("Calculate winter rates");
+  });
+
   // Oracle: the dictionary copy above, written out per locale. The same name labels the trigger
   // and the dialog it opens, because a plain body draws no title.
   it.each(SUPPORTED_LOCALES)(

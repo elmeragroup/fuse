@@ -7,6 +7,12 @@ import type { ParityModule } from "../parity-module";
 
 const SLOTS = new Set(["button", "button-pending-indicator"]);
 
+/**
+ * A Button's pending state, which the recipe's icon swap and the indicator's icon edge select,
+ * wherever a Button is drawn.
+ */
+export const BUTTON_GATED_DATA = ["data-pending", "data-pending-indicator"];
+
 /** A pending Button, its spinner at the leading edge. */
 export const parity: ParityModule = {
   order: 1000,
@@ -23,6 +29,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  // The recipe's icon swap and the indicator's icon edge select these.
-  gatedData: ["data-pending", "data-pending-indicator"],
+  gatedData: BUTTON_GATED_DATA,
 };

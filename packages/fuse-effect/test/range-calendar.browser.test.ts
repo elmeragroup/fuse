@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
+import * as View from "effect/ui/View";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -53,6 +54,7 @@ const Range = Schema.Struct({ start: Schema.DateTimeUtc, end: Schema.DateTimeUtc
 const Message = UiSchema.TaggedEnum({
   Picked: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
   RequestedMonth: { month: Schema.DateTimeUtc },
+  NamedLocale: {},
 });
 
 /** One month's grid with no month heading, each cell holding a badge before its day. */
@@ -90,7 +92,13 @@ const badgedView = <Msg>(h: Html.H<Msg>, calendar: RangeCalendarParts) => {
 const Fixture = Html.component({
   name: "RangeCalendarFixture",
   props: FixtureProps,
-  model: Schema.Struct({ value: Schema.NullOr(Range), month: Schema.DateTimeUtc, picked: Schema.String }),
+  model: Schema.Struct({
+    value: Schema.NullOr(Range),
+    month: Schema.DateTimeUtc,
+    picked: Schema.String,
+    /** Whether `props.locale` names the provider's locale. */
+    namedLocale: Schema.Boolean,
+  }),
   message: Message,
 }).make({
   init: ({ props }) => ({
@@ -98,6 +106,7 @@ const Fixture = Html.component({
       props.start === null || props.end === null ? null : { start: day(props.start), end: day(props.end) },
     month: day("2026-10-01"),
     picked: "unchanged",
+    namedLocale: false,
   }),
   update: {
     Picked: ($, { start, end }) =>
@@ -106,6 +115,7 @@ const Fixture = Html.component({
         picked: `${DateTime.formatIsoDateUtc(start)}..${DateTime.formatIsoDateUtc(end)}`,
       }),
     RequestedMonth: ($, { month }) => $.evolve({ month }),
+    NamedLocale: ($) => $.evolve({ namedLocale: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -118,6 +128,7 @@ const Fixture = Html.component({
           value: model.value,
           month: model.month,
           today: day("2030-06-15"),
+          locale: model.namedLocale ? "en-US" : undefined,
           min: p.min === null ? undefined : day(p.min),
           readOnly: p.readOnly,
         },
@@ -138,7 +149,11 @@ const Fixture = Html.component({
           h.button.attr("type", "button").children("Before"),
           calendar("first"),
           p.badged ? calendar("second") : null,
-          h.output.attr("aria-label", "Picked").children(model.picked)
+          h.output.attr("aria-label", "Picked").children(model.picked),
+          h.button
+            .attr("type", "button")
+            .on("click", Message.NamedLocale())
+            .children(model.namedLocale ? "Locale named" : "Name the locale")
         ),
     });
   },
@@ -166,6 +181,18 @@ const daysWith = (attribute: string): string[] =>
   );
 
 describe("RangeCalendar selection", () => {
+  it("keeps the first pressed day when the props name the provider's locale", async () => {
+    mount();
+    await userEvent.click(dayButton("Monday, October 12, 2026"));
+    expect(daysWith("data-in-range")).toEqual(["12"]);
+
+    await userEvent.click(page.getByRole("button", { name: "Name the locale" }));
+    await expect.element(page.getByRole("button", { name: "Locale named" })).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: /^Thursday, October 15, 2026/u }));
+
+    await expect.element(picked()).toHaveTextContent("2026-10-12..2026-10-15");
+  });
+
   it("anchors on Enter, follows focus, drops the anchor on Escape and completes in order", async () => {
     const { host } = mount();
     expect(daysWith("data-in-range")).toEqual(["5", "6", "7", "8", "9"]);
@@ -301,6 +328,16 @@ describe("RangeCalendar validity", () => {
 
     expect(cellStates()).toEqual(expected);
   });
+
+  it("keeps a day drawn unavailable out of the range when it is the tab stop", async () => {
+    mount({ drawnUnavailable: ["2026-10-07"] });
+    await focusDay("Wednesday, October 7, 2026");
+    await expect.element(dayButton("Wednesday, October 7, 2026")).toHaveAttribute("tabindex", "0");
+
+    expect(daysWith("aria-selected")).toEqual(["5", "6", "8", "9"]);
+    const cell = dayButton("Wednesday, October 7, 2026").element().closest("td");
+    expect(cell?.getAttribute("aria-disabled")).toBe("true");
+  });
 });
 
 describe("RangeCalendar markup", () => {
@@ -318,6 +355,51 @@ describe("RangeCalendar markup", () => {
 
     expect(selected).toEqual(["5", "6", "7", "8", "9", "5", "6", "7", "8", "9"]);
     expect(banded).toEqual(["•5", "•6", "•7", "•8", "•9"]);
+  });
+
+  it("marks a cell by the day it holds when the view builds another copy of that day after it", async () => {
+    const start = day("2026-10-05");
+    const App = Html.component({
+      name: "SpareDayCopy",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        RangeCalendar(h, {
+          props: {
+            value: { start, end: day("2026-10-09") },
+            month: day("2026-10-01"),
+            today: day("2030-06-15"),
+          },
+          view: (parts) => {
+            const [month] = parts.months;
+            const drawn = View.build(month.day({ element: h.button, date: start }), []);
+            // A copy built later and never placed, such as a preview the view keeps aside.
+            View.build(month.day({ element: h.button, date: start, unavailable: true }), []);
+            return parts
+              .root(h.div)
+              .children(
+                month
+                  .grid(h.table)
+                  .children(
+                    h.tbody.children(
+                      h.tr.children(month.cell({ element: h.td, date: start }).children(drawn))
+                    )
+                  )
+              );
+          },
+        }),
+    });
+    mountEffect((container, key) => BrowserHost.mount(App, {}, container, { key }));
+    const cell = () => document.querySelector("[data-slot=calendar-day-grid-cell]");
+    await expect.poll(() => cell()?.querySelector("button")?.getAttribute("tabindex")).toBe("0");
+
+    expect({
+      selected: cell()?.getAttribute("aria-selected"),
+      start: cell()?.hasAttribute("data-selection-start"),
+    }).toEqual({ selected: "true", start: true });
   });
 
   it("gives each calendar's prompt its own id without a month heading", async () => {

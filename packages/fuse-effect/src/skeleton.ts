@@ -44,7 +44,10 @@
  *   after the reveal's first one draws its ghost inside a private `<form>`, as React Fuse does, so
  *   a checked radio the content draws there is in a group of its own as it connects. A radio whose
  *   own `form` attribute names a live form still joins that form's group as it connects, before
- *   the observer runs, and unchecks a live radio of its name, in both renderers.
+ *   the observer runs, and unchecks a live radio of its name, in both renderers. Here, a component
+ *   in leaving content that rewrites a checked radio's `form` to name a live form also unchecks a
+ *   live radio of its name. The radio joins that form's group with the write, before the observer
+ *   points it back.
  * - Overlays: each pane draws the content in a scope of its own. Fuse's Dialog, AlertDialog, Sheet,
  *   Popover, DropdownMenu, Select, Tooltip, NavigationMenu and PhoneNumberField's country list draw
  *   no popup inside the ghost or in leaving content, so they move no focus, lock no scroll and leave the page usable. Keep any
@@ -82,7 +85,8 @@
  *   leaving content, because the kit's controls read the nearest Field above them and a pane
  *   cannot stand in for one. React Fuse hands them a detached Field. Put a Field inside the content
  *   rather than around the reveal.
- * - Siblings: give two reveals in one view their own `key`, as two kit components need.
+ * - Siblings: give two reveals in one view their own `key`, or roots with keys of their own, as two
+ *   kit components need.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as Effect from "effect/Effect";
@@ -92,7 +96,7 @@ import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { skeletonRevealStrings } from "@elmeragroup/fuse-core/components/skeleton/intl/index";
 import { skeletonClass } from "@elmeragroup/fuse-core/components/skeleton/skeleton-class";
@@ -141,7 +145,11 @@ export const Skeleton = <Msg, R = never>(
  * @template RV - What the content requires.
  */
 export type SkeletonRevealOptions<Msg, RV> = {
-  /** Names the reveal, and the `LocaleReader` around one whose label comes from the provider. */
+  /**
+   * Names the reveal and the `LocaleReader` around it. The root `element`'s own key when left out,
+   * such as `h.div.key("orders")`. Give each reveal among siblings a distinct key, one way or the
+   * other.
+   */
   readonly key?: string | undefined;
   readonly props: {
     /** Whether the reveal shows the skeleton drawn from `content` instead of `content` itself. */
@@ -171,6 +179,10 @@ export type SkeletonRevealOptions<Msg, RV> = {
 
 const SKELETON_PANE_CLASS = cn("pointer-events-none relative select-none [overflow-anchor:none]");
 
+/** A reveal's key: the one given, else the root element's own. */
+const revealKey = <Msg, R>(key: string | undefined, element: TagBuilder<Msg, R, "div">): string | undefined =>
+  key ?? (element instanceof View.ElementBuilder ? element.elementKey : undefined);
+
 /**
  * Fuse's SkeletonReveal.
  *
@@ -178,11 +190,11 @@ const SKELETON_PANE_CLASS = cn("pointer-events-none relative select-none [overfl
  * @template RV - What the content requires.
  * @param h - The consumer's view helper.
  * @param options - `loading`, the reveal mode, the label, `onReveal`, the root and the content.
- * @returns The reveal's headless component, or the `LocaleReader` that draws it in the nearest
- *   provider's locale.
+ * @returns The `LocaleReader` that draws the reveal's headless component.
  */
 export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: SkeletonRevealOptions<Msg, RV>) => {
-  const { key, props, label, locale, onReveal, element = h.div, content } = options;
+  const { props, label, locale, onReveal, element = h.div, content } = options;
+  const key = revealKey(options.key, element);
   const draw = (name: string) =>
     SkeletonRevealPanes(h, {
       key,
@@ -197,29 +209,19 @@ export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: Skeleto
             props: { excluded: pane.kind === "skeleton" || pane.leaving },
             view: () => parts.held(pane, content),
           });
-        const fieldset = (pane: DrawnPane) =>
-          pane.kind === "skeleton"
-            ? parts
-                .ghostFieldset(
-                  h.fieldset.attrs({
-                    "data-slot": "skeleton-reveal-fieldset",
-                    role: "none",
-                    disabled: "",
-                    class: "contents",
-                  })
-                )
-                .children(scoped(pane))
-            : parts
-                .contentFieldset(
-                  h.fieldset.attrs({
-                    "data-slot": "skeleton-reveal-fieldset",
-                    role: "none",
-                    inert: pane.leaving ? "" : undefined,
-                    class: "contents",
-                  }),
-                  pane
-                )
-                .children(scoped(pane));
+        const fieldset = (pane: DrawnPane) => {
+          const ghost = pane.kind === "skeleton";
+          const element = h.fieldset.attrs({
+            "data-slot": "skeleton-reveal-fieldset",
+            role: "none",
+            disabled: ghost ? "" : undefined,
+            inert: !ghost && pane.leaving ? "" : undefined,
+            class: "contents",
+          });
+          return (ghost ? parts.ghostFieldset(element) : parts.contentFieldset(element, pane)).children(
+            scoped(pane)
+          );
+        };
         const paneView = (pane: DrawnPane) =>
           pane.kind === "skeleton"
             ? parts
@@ -272,12 +274,19 @@ export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: Skeleto
         );
       },
     });
-  const formatIn = (resolved: SupportedLocale): string =>
-    new LocalizedStringFormatter(resolved, skeletonRevealStrings).format("loading");
-  const known = label ?? (locale === undefined ? undefined : formatIn(locale));
-  return known === undefined
-    ? LocaleReader(h, { key, view: (reader) => draw(formatIn(reader.locale ?? DEFAULT_LOCALE)) })
-    : draw(known);
+  // The reader stays outside whether or not `label` or `locale` is set, so adding or dropping either
+  // keeps the reveal and the content it draws.
+  return LocaleReader(h, {
+    key,
+    view: (reader) =>
+      draw(
+        label ??
+          new LocalizedStringFormatter(
+            locale ?? reader.locale ?? DEFAULT_LOCALE,
+            skeletonRevealStrings
+          ).format("loading")
+      ),
+  });
 };
 
 /**
@@ -288,7 +297,7 @@ export const SkeletonReveal = <Msg, RV = never>(h: Html.H<Msg>, options: Skeleto
  * @template RV - What the content requires.
  */
 export type SkeletonRevealDataOptions<T, Msg, RV> = {
-  /** Names the reveal, as for `SkeletonReveal`. */
+  /** Names the reveal, the root `element`'s own key when left out, as for `SkeletonReveal`. */
   readonly key?: string | undefined;
   readonly props: {
     /** The data to show. The skeleton shows while it is `null`. */
@@ -375,7 +384,8 @@ export const makeSkeletonReveal = <T, E>(options: { readonly data: Schema.Codec<
     },
   });
   return <Msg, RV = never>(h: Html.H<Msg>, revealOptions: SkeletonRevealDataOptions<T, Msg, RV>) => {
-    const { key, props, label, locale, onReveal, element = h.div, render } = revealOptions;
+    const { props, label, locale, onReveal, element = h.div, render } = revealOptions;
+    const key = revealKey(revealOptions.key, element);
     const { data, sample, loading = false, reveal } = props;
     const shown = data !== null && !loading ? data : null;
     return Memory(h, {
