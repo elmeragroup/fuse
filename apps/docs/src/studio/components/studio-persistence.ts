@@ -69,7 +69,7 @@ function writeHash(text: string | undefined): void {
   // Next's patched `replaceState` dispatches a call without its private `__NA` marker as
   // `ACTION_RESTORE`, which cancels a page link the router is still loading. Passing the entry's
   // own state carries the marker through. Next source:
-  // https://github.com/vercel/next.js/blob/v16.4.5/packages/next/src/client/components/app-router.tsx#L374-L389
+  // https://github.com/vercel/next.js/blob/v16.5.0/packages/next/src/client/components/app-router.tsx#L403-L419
   // Guarded by "finishes a page link that is loading when an edit writes its share link" in
   // apps/docs/test/studio/studio.browser.test.ts.
   window.history.replaceState(window.history.state, "", url);
