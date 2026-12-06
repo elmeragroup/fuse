@@ -359,11 +359,6 @@ A run deletes the record only once `next-env.d.ts` is back. When the file can't 
 example after a permission change, the run says so, names the file and keeps the record, and the
 next local run restores the file from it.
 
-One write into `apps/docs/.next` remains. Next's launcher learns the output directory only when the
-server is ready, so a Ctrl-C in the first seconds of a start can leave a telemetry file,
-`.next/cache/_events_<pid>_<hex>.json`. Telemetry being off does not stop it, and no setting moves
-it. It is not a build output, and `docs#test:e2e` ignores it. `src/docs-server.ts` has the details.
-
 The server's output goes to `docs-server.log` in the run's output directory as it arrives, so a run
 that fails after the server came up still leaves it. Each run with a `local` side replaces it. When a
 write to it fails, reading the output fails, or the output does not end within a second of the stop,
