@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { NavigationMenu, NavigationMenuInline } from "@elmeragroup/fuse-effect/navigation-menu";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const NavigationMenuMessage = UiSchema.TaggedEnum({ Requested: { value: Schema.NullOr(Schema.String) } });
 

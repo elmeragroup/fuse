@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Kbd, KbdGroup } from "@elmeragroup/fuse-effect/kbd";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** One key cap and a two-key combination. */
 const KbdFixture = Html.component({

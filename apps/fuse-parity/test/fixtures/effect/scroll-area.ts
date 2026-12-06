@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { ScrollArea } from "@elmeragroup/fuse-effect/scroll-area";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ScrollAreaFixtureProps = Schema.Struct({
   type: Schema.Literals(["hover", "always", "auto"]),

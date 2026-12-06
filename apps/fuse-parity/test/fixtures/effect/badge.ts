@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Badge } from "@elmeragroup/fuse-effect/badge";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A row of badges: the default, a small destructive one, a soft success one and a large outline info one. */
 const BadgeFixture = Html.component({

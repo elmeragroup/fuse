@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { X } from "@elmeragroup/fuse-effect/icons";
 import { InputGroup } from "@elmeragroup/fuse-effect/input-group";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const InputGroupFixtureProps = Schema.Struct({
   size: Schema.Literals(["default", "sm"]),

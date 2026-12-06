@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Card } from "@elmeragroup/fuse-effect/card";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /**
  * The cards: "March usage" with a tag, a description, an action, a content and a footer; a large

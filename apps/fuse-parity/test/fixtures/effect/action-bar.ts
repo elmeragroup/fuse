@@ -8,7 +8,7 @@ import { ActionBar } from "@elmeragroup/fuse-effect/action-bar";
 import { Button } from "@elmeragroup/fuse-effect/button";
 import { Download, Trash } from "@elmeragroup/fuse-effect/icons";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ActionBarFixtureProps = Schema.Struct({ count: Schema.Finite });
 

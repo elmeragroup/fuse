@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Empty } from "@elmeragroup/fuse-effect/empty";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** An outlined empty state with an icon, a title, a description and an action. */
 const EmptyFixture = Html.component({

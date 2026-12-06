@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Collapsible } from "@elmeragroup/fuse-effect/collapsible";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const CollapsibleFixtureProps = Schema.Struct({ open: Schema.Boolean, disabled: Schema.Boolean });
 

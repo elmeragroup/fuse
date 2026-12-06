@@ -8,7 +8,7 @@ import { PartyingFace } from "@elmeragroup/fuse-effect/emoji";
 import * as Icons from "@elmeragroup/fuse-effect/icons";
 import { FkasMeter } from "@elmeragroup/fuse-effect/illustrations";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The artwork the looks compare: Phosphor icons in each weight, a bespoke icon, a logo, a brand logo, an emoji and the illustration. */
 const ArtworkFixture = Html.component({

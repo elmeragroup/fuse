@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { Loader } from "@elmeragroup/fuse-effect/loader";
 import { LocaleProvider } from "@elmeragroup/fuse-effect/locale-provider";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A Loader named by its aria-label, a medium one with a label, and one with the default label under an en-US LocaleProvider, which React Fuse's requires. */
 const LoaderFixture = Html.component({

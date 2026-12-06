@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Text } from "@elmeragroup/fuse-effect/text";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A paragraph, a small muted paragraph and an error span. */
 const TextFixture = Html.component({

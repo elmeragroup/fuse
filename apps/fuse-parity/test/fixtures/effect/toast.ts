@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Toast, ToastProvider } from "@elmeragroup/fuse-effect/toast";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /**
  * The toasts both toast fixtures post, oldest first: a success toast, then an error toast with an

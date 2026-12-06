@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Alert } from "@elmeragroup/fuse-effect/alert";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const AlertMessage = UiSchema.TaggedEnum({ Retried: {} });
 

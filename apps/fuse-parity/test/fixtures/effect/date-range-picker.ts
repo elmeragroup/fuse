@@ -9,7 +9,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { DateRangePicker } from "@elmeragroup/fuse-effect/date-range-picker";
 
 import { dateRangePickerView } from "../../../../../packages/fuse-effect/test/date-range-picker-view.ts";
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 import { calendarDay } from "./calendar";
 
 const DateRangePickerFixtureProps = Schema.Struct({

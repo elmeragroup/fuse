@@ -12,7 +12,7 @@ import type { CalendarParts } from "@elmeragroup/fuse-effect/calendar";
 import { RangeCalendar } from "@elmeragroup/fuse-effect/range-calendar";
 import type { RangeCalendarParts } from "@elmeragroup/fuse-effect/range-calendar";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The day an ISO date names, as the kit's midnight-UTC `DateTime`. */
 export const calendarDay = (iso: string): DateTime.Utc => DateTime.makeUnsafe(`${iso}T00:00:00Z`);

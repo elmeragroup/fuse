@@ -7,7 +7,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Item } from "@elmeragroup/fuse-effect/item";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ItemFixtureProps = Schema.Struct({ group: Schema.Literals(["default", "compact"]) });
 

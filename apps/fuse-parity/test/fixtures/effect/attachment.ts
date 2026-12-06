@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { Attachment, AttachmentGroup } from "@elmeragroup/fuse-effect/attachment";
 import { Paperclip, Trash } from "@elmeragroup/fuse-effect/icons";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const AttachmentFixtureProps = Schema.Struct({
   state: Schema.Literals(["idle", "uploading", "processing", "error", "done"]),

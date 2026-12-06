@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { DescriptionList } from "@elmeragroup/fuse-effect/description-list";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const DescriptionListFixtureProps = Schema.Struct({
   layout: Schema.Literals(["responsive", "inline"]),

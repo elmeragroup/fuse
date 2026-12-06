@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Combobox } from "@elmeragroup/fuse-effect/combobox";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The combobox fixture's options, in the order it draws them, Cherry disabled. */
 export const COMBOBOX_FRUITS = [

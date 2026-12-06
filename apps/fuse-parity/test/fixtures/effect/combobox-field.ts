@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { ComboboxField } from "@elmeragroup/fuse-effect/combobox-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The fixture's fruits, in the order it draws them. */
 export const COMBOBOX_FIELD_FRUITS = [

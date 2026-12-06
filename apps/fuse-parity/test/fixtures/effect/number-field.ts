@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { NumberField } from "@elmeragroup/fuse-effect/number-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const NumberFieldFixtureProps = Schema.Struct({
   value: Schema.NullOr(Schema.Finite),

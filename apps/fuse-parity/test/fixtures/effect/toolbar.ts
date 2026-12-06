@@ -9,7 +9,7 @@ import { ToggleGroup } from "@elmeragroup/fuse-effect/toggle-group";
 import { Toolbar } from "@elmeragroup/fuse-effect/toolbar";
 import { Tooltip } from "@elmeragroup/fuse-effect/tooltip";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ToolbarFixtureProps = Schema.Struct({
   orientation: Schema.Literals(["horizontal", "vertical"]),

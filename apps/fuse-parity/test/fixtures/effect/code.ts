@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Code } from "@elmeragroup/fuse-effect/code";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 import { CODE_SNIPPET } from "./code-snippet";
 
 /** A named JSX snippet and an unnamed line, on the card fill. */

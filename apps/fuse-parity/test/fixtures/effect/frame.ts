@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@elmeragroup/fuse-effect/table";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const FrameFixtureProps = Schema.Struct({ layout: Schema.Literals(["gutter", "stacked", "flush"]) });
 

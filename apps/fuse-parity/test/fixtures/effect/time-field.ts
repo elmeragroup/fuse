@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { TimeField } from "@elmeragroup/fuse-effect/time-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const TimeFieldFixtureProps = Schema.Struct({
   size: Schema.Literals(["default", "sm"]),

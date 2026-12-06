@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { PhoneNumberField } from "@elmeragroup/fuse-effect/phone-number-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const PhoneNumberFieldFixtureProps = Schema.Struct({
   value: Schema.String,

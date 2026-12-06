@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { Button } from "@elmeragroup/fuse-effect/button";
 import { makeSkeletonReveal, Skeleton, SkeletonReveal } from "@elmeragroup/fuse-effect/skeleton";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SkeletonFixtureProps = Schema.Struct({
   loading: Schema.Boolean,

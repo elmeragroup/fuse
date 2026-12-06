@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Checkbox, CheckboxGroup } from "@elmeragroup/fuse-effect/checkbox";
 import { Field } from "@elmeragroup/fuse-effect/field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const CheckboxFixtureProps = Schema.Struct({
   checked: Schema.Boolean,

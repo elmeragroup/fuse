@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { House, List } from "@elmeragroup/fuse-effect/icons";
 import { RadioGroup } from "@elmeragroup/fuse-effect/radio-group";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The rows' values and labels, in order. */
 export const RADIO_CONTRACTS = [

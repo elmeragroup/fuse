@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Field } from "@elmeragroup/fuse-effect/field";
 import { Textarea } from "@elmeragroup/fuse-effect/textarea";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const TextareaFixtureProps = Schema.Struct({
   size: Schema.Literals(["default", "sm"]),

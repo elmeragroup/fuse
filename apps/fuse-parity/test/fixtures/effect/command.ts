@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Command, CommandDialog } from "@elmeragroup/fuse-effect/command";
 import { CommandVirtualList } from "@elmeragroup/fuse-effect/command-virtual";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const CommandFixtureProps = Schema.Struct({
   /** `inline` draws the palette in the page, `dialog` in its dialog, `virtual` with a virtual list. */

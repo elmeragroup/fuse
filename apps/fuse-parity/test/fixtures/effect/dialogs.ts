@@ -9,7 +9,7 @@ import { AlertDialog } from "@elmeragroup/fuse-effect/alert-dialog";
 import { Button } from "@elmeragroup/fuse-effect/button";
 import { Dialog } from "@elmeragroup/fuse-effect/dialog";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const DialogMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
 

@@ -112,7 +112,7 @@ const style = document.createElement("style");
 document.head.append(style);
 
 // The reset waits for the test's end, after every `afterEach`, so a case that throws before its own
-// disposers still has its React roots and Effect fibers unmounted by the imported teardown hooks
+// disposers still has its React roots and Effect fibers unmounted by the setup file's teardown hooks
 // before the DOM they drew into goes.
 beforeEach(({ onTestFinished }) => {
   onTestFinished(() => {

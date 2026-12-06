@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { Button } from "@elmeragroup/fuse-effect/button";
 import { ButtonGroup, ButtonGroupSeparator, ButtonGroupText } from "@elmeragroup/fuse-effect/button-group";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ButtonGroupFixtureProps = Schema.Struct({ orientation: Schema.Literals(["horizontal", "vertical"]) });
 

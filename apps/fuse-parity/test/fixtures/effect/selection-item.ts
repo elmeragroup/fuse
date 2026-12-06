@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { CheckboxItem, CheckboxItemGroup } from "@elmeragroup/fuse-effect/checkbox";
 import { SelectionItem } from "@elmeragroup/fuse-effect/selection-item";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SelectionItemFixtureProps = Schema.Struct({
   orientation: Schema.Literals(["vertical", "horizontal"]),

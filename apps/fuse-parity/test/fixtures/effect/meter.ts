@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Meter } from "@elmeragroup/fuse-effect/meter";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const MeterFixtureProps = Schema.Struct({
   value: Schema.Finite,

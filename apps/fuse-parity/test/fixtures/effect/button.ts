@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Button } from "@elmeragroup/fuse-effect/button";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A pending Fuse Button named "Saving", which shows the spinner at its leading edge. */
 const PendingButtonFixture = Html.component({

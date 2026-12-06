@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Toggle } from "@elmeragroup/fuse-effect/toggle";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ToggleFixtureProps = Schema.Struct({
   pressed: Schema.Boolean,
