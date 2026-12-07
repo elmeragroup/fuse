@@ -14,6 +14,18 @@ import { PaneExclusion } from "./skeleton-reveal-exclusion";
 const GHOST_MARKER = { [GHOST_ATTRIBUTE]: "" } as const;
 const BONES_MARKER = { [BONES_ATTRIBUTE]: "" } as const;
 
+/**
+ * Resets an element's own properties inline and drops its box, so it passes on what its parent
+ * inherits and nothing a host's rule gives it. `all` leaves out `direction` and `unicode-bidi`, so
+ * they are reset on their own.
+ */
+const resetWithoutBox = (element: HTMLElement): void => {
+  element.style.setProperty("all", "unset");
+  element.style.setProperty("display", "contents");
+  element.style.setProperty("direction", "inherit");
+  element.style.setProperty("unicode-bidi", "normal");
+};
+
 /** A private form around a ghost, and the element inside it that the ghost's content renders into. */
 type PrivateForm = { readonly form: HTMLFormElement; readonly container: HTMLDivElement };
 
@@ -25,13 +37,23 @@ type PrivateForm = { readonly form: HTMLFormElement; readonly container: HTMLDiv
  * its own group as it connects. The inner element keeps React's check of nested forms out of the
  * content, which may hold forms of its own.
  *
+ * Each resets its own properties and drops its box, inline, which outranks a host's own rule for
+ * its forms, such as `.checkout form`. Such a rule's padding, overflow, line height or direction
+ * would otherwise change the ghost the bones are measured from. A custom property, a `::before` or
+ * `::after`, or an `!important` declaration in such a rule still applies, as does a rule for what a
+ * form holds, such as `.checkout form p`. The form cancels a submit the content asks of it, through
+ * `requestSubmit()` or `submit()`, so neither navigates the page.
+ *
  * @returns The form and its inner element, neither taking a box.
  */
 const makePrivateForm = (): PrivateForm => {
   const form = document.createElement("form");
-  form.className = "contents";
+  resetWithoutBox(form);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  // `submit()` fires no event, so the form's own method does nothing.
+  form.submit = () => undefined;
   const container = document.createElement("div");
-  container.className = "contents";
+  resetWithoutBox(container);
   form.append(container);
   return { form, container };
 };

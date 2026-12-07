@@ -4,7 +4,7 @@
  * `onFormSubmit`; the live control's accessible name, label and description; and the page's
  * dialogs, focus and scroll lock, which a ghost must leave as they were.
  */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -139,6 +139,72 @@ describe("SkeletonReveal forms", () => {
     form.requestSubmit();
     expect(submitted).toEqual([{}, {}]);
   });
+
+  it("keeps a host's own form rule out of the skeleton's height and bones", async () => {
+    const drawnSkeleton = async () => {
+      const { unmount } = renderThemed(
+        <div className="checkout">
+          <SkeletonReveal loading label="Henter">
+            <p>Plan</p>
+          </SkeletonReveal>
+        </div>
+      );
+      await nextFrames(2);
+      const pane = currentPane("skeleton-reveal-skeleton", slot("skeleton-reveal"));
+      const paneBox = pane.getBoundingClientRect();
+      const drawn = {
+        height: paneBox.height,
+        // Each bone's left edge in the pane, which a change of direction moves.
+        bones: [...pane.querySelectorAll('[data-slot="skeleton-reveal-bone"]')].map(
+          (bone) => bone.getBoundingClientRect().left - paneBox.left
+        ),
+      };
+      unmount();
+      return drawn;
+    };
+    // A host's own rules for the blocks and forms of a page section, which outrank a utility class.
+    const addHostRules = (rules: string) => {
+      const host = document.createElement("style");
+      host.textContent = rules;
+      document.head.append(host);
+      onTestFinished(() => host.remove());
+    };
+    addHostRules(".checkout div { overflow: hidden; }");
+    const plain = await drawnSkeleton();
+    expect(plain.bones.length).toBeGreaterThan(0);
+    addHostRules(
+      ".checkout form { display: grid; padding: 24px; line-height: 40px; overflow: hidden; direction: rtl; }"
+    );
+
+    expect(await drawnSkeleton()).toEqual(plain);
+  });
+
+  it.each(["requestSubmit", "submit"] as const)(
+    "keeps the ghost's content from navigating the page through its private form's %s()",
+    async (call) => {
+      // Each navigation the page starts, canceled so a missed one cannot take the test page away.
+      const navigations: string[] = [];
+      const onNavigate = (event: NavigateEvent) => {
+        navigations.push(event.destination.url);
+        event.preventDefault();
+      };
+      navigation.addEventListener("navigate", onNavigate);
+      onTestFinished(() => navigation.removeEventListener("navigate", onNavigate));
+      function SubmitsOnMount() {
+        const input = useRef<HTMLInputElement>(null);
+        useLayoutEffect(() => input.current?.form?.[call](), []);
+        return <input ref={input} aria-label="Email" />;
+      }
+      renderThemed(
+        <SkeletonReveal loading label="Henter">
+          <SubmitsOnMount />
+        </SkeletonReveal>
+      );
+      await nextFrames(2);
+
+      expect(navigations).toEqual([]);
+    }
+  );
 });
 
 describe("SkeletonReveal outgoing content", () => {
