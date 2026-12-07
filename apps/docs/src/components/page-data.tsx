@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ReactElement } from "react";
 
 import Link from "next/link";
@@ -36,13 +37,34 @@ const pageData = tv({
     rosterRoot: "not-prose flex w-full flex-col gap-6",
     rosterLabel: "text-xs font-mono text-muted-foreground",
     rosterGrid: "flex flex-wrap gap-3 text-foreground",
+    brandSiteFonts: "@container",
+    entries: "not-prose text-sm mb-[1.2rem]",
+    entry: "border-b border-border py-3",
+    entryName: "font-medium",
+    entryFields: "mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1",
+    entryLabel: "text-xs font-medium leading-5 text-muted-foreground",
+    // A site address has no spaces, so under a large minimum font size it breaks inside rather than
+    // widen the page. At the default size every value fits its line.
+    entryValue: "wrap-anywhere",
   },
 });
 
-const { mono, rosterRoot, rosterLabel, rosterGrid } = pageData();
+const {
+  mono,
+  rosterRoot,
+  rosterLabel,
+  rosterGrid,
+  brandSiteFonts,
+  entries,
+  entry,
+  entryName,
+  entryFields,
+  entryLabel,
+  entryValue,
+} = pageData();
 
 type TableProps = {
-  /** The id of the heading the table sits under, which names its scroller. */
+  /** The id of the heading the table sits under, which names its scroller and any stacked view of it. */
   readonly labelledBy: string;
 };
 
@@ -147,9 +169,14 @@ function ProseTableView({
   table,
   labelledBy,
   bodyCellClassName,
-}: { readonly table: ProseTable; readonly bodyCellClassName?: string } & TableProps): ReactElement {
+  wrapClassName,
+}: {
+  readonly table: ProseTable;
+  readonly bodyCellClassName?: string;
+  readonly wrapClassName?: string;
+} & TableProps): ReactElement {
   return (
-    <DocsTable.Wrap aria-labelledby={labelledBy}>
+    <DocsTable.Wrap aria-labelledby={labelledBy} className={wrapClassName}>
       <DocsTable.Root>
         <thead>
           <tr>
@@ -186,9 +213,63 @@ export function ResponsibilitySplitTable({ labelledBy }: TableProps): ReactEleme
   return <ProseTableView table={RESPONSIBILITY_SPLIT_TABLE} labelledBy={labelledBy} />;
 }
 
+/**
+ * A `ProseTable` as one entry per row: the first cell names the entry, and each other cell follows
+ * its column header in a description list.
+ */
+function ProseTableEntries({
+  table,
+  labelledBy,
+  className,
+}: { readonly table: ProseTable; readonly className: string } & TableProps): ReactElement {
+  const [, ...labels] = table.headers;
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- WebKit drops the list role from a `ul` without markers
+    <ul role="list" aria-labelledby={labelledBy} className={entries({ className })}>
+      {table.rows.map((row) => {
+        const [name = "", ...values] = row;
+        return (
+          <li key={row.join("|")} className={entry()}>
+            <p className={entryName()}>
+              <CellText text={name} />
+            </p>
+            <dl className={entryFields()}>
+              {labels.map((label, index) => (
+                <Fragment key={label}>
+                  <dt className={entryLabel()}>{label}</dt>
+                  <dd className={entryValue()}>
+                    <CellText text={values[index] ?? ""} />
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** The body and heading fonts each brand site draws, and their licences. */
 export function BrandSiteFontTable({ labelledBy }: TableProps): ReactElement {
-  return <ProseTableView table={BRAND_SITE_FONTS_TABLE} labelledBy={labelledBy} />;
+  // The five columns of words and site addresses need about 580px at their narrowest. In a narrower
+  // column, on a phone or beside the open sidebar, the table renders one entry per brand instead
+  // (#1236). The switch reads the column's width, not the window's, and `display: none` keeps the
+  // hidden copy out of the accessibility tree.
+  return (
+    <div className={brandSiteFonts()}>
+      <ProseTableView
+        table={BRAND_SITE_FONTS_TABLE}
+        labelledBy={labelledBy}
+        wrapClassName="@max-[37.5rem]:hidden"
+      />
+      <ProseTableEntries
+        table={BRAND_SITE_FONTS_TABLE}
+        labelledBy={labelledBy}
+        className="@min-[37.5rem]:hidden"
+      />
+    </div>
+  );
 }
 
 /** Each route of the app shell block, with the page file that serves it and the import it opens with. */
