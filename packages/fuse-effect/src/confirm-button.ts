@@ -39,8 +39,6 @@
  *   consumer clears `armed` when it disables the button or starts the action, or the button shows
  *   armed again once it is enabled.
  * - No `isVisuallyDisabled`: Fuse's Button for Effect UI has none, as its record says.
- * - A held Enter never confirms the button, and the arming press never submits or resets its
- *   form, whichever of the two React Fuse's ConfirmButton still does.
  * - The button handles `keydown`, `blur` and `click` itself, so it throws at render when the
  *   element already handles any of them, as the kit's Button does for `click`. React Fuse calls the
  *   consumer's `onKeyDown` and `onBlur` after its own.
