@@ -42,7 +42,9 @@ export const filterOnlyColumns = <Row>(
   columnIds: ReadonlySet<string>
 ): ReadonlyArray<EngineColumn<Row>> =>
   Object.entries(fields).flatMap(([id, field]) =>
-    columnIds.has(id) ? [] : [{ id, read: field.accessor ?? readKey(id), sortable: false, filter: {} }]
+    columnIds.has(id)
+      ? []
+      : [{ id, read: field.accessor ?? readKey(id), sortable: false, hideable: false, filter: {} }]
   );
 
 /**
