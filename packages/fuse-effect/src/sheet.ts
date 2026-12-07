@@ -37,6 +37,10 @@
  *   in Base UI's own snap-point examples.
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
+ * - Moved content: inside a ListDetail's detail, a sheet the consumer's model holds open when the
+ *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
+ *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled sheet closes
+ *   with the Sheet or the pane it was in.
  *
  * **Decided differences from React Fuse**
  *
@@ -62,7 +66,7 @@
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import { Drawer as KitDrawer, DrawerProvider as KitDrawerProvider } from "effect/ui/kit";
+import { DrawerEvents, Drawer as KitDrawer, DrawerProvider as KitDrawerProvider } from "effect/ui/kit";
 import type { DrawerProviderProps } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
@@ -91,7 +95,12 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { cornerCloseButton } from "./internal/overlay-close";
-import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import {
+  dismissedOverlay,
+  excludedPortal,
+  OverlayDismissal,
+  OverlayExclusionReader,
+} from "./internal/overlay-exclusion";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -217,10 +226,12 @@ export const Sheet = <Msg, RV = never, RF = never>(
       swipeDirection: SIDE_TO_SWIPE_DIRECTION[side],
       virtualKeyboard: props.virtualKeyboard ?? true,
     },
-    // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog.
+    // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Drawn
+    // open where its content moved, it draws nothing and asks to close, as Dialog.
     view: (drawer) =>
       OverlayExclusionReader(h, {
-        view: ({ excluded }) => {
+        view: (scope) => {
+          const excluded = scope.excluded || (scope.dismissing && props.open);
           const portal: KitDrawerParts["portal"] = excluded
             ? excludedPortal
             : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));
@@ -245,70 +256,79 @@ export const Sheet = <Msg, RV = never, RF = never>(
           // The kit's content, where a mouse drag selects text instead of swiping, is the inner column.
           const content: KitDrawerParts["content"] = (element) =>
             drawer.content(styled(element, sheetContentInnerClass, { "data-slot": "sheet-content-inner" }));
-          return view({
-            ...drawer,
-            portal,
-            backdrop,
-            viewport,
-            popup,
-            content,
-            side,
-            trigger: (element) =>
-              drawer.trigger(styled(element.attrs({ "data-slot": "sheet-trigger" }), selfFocusRingClass)),
-            title: (element) =>
-              drawer.title(styled(element.attrs({ "data-slot": "sheet-title" }), overlayTitleClass)),
-            description: (element) =>
-              drawer.description(
-                styled(element.attrs({ "data-slot": "sheet-description" }), sheetDescriptionClass)
-              ),
-            close: (element) =>
-              drawer.close(styled(element.attrs({ "data-slot": "sheet-close" }), selfFocusRingClass)),
-            header: (element) => styled(element.attrs({ "data-slot": "sheet-header" }), sheetHeaderClass),
-            body: (element) => styled(element.attrs({ "data-slot": "sheet-body" }), sheetBodyClass),
-            footer: (element) => styled(element.attrs({ "data-slot": "sheet-footer" }), sheetFooterClass),
-            panel: (panelOptions, ...body) => {
-              const closeButton =
-                panelOptions.showCloseButton === false
-                  ? undefined
-                  : cornerCloseButton(h, drawer.close, {
-                      slot: "sheet-close",
-                      key: "sheet-close-label",
-                      closeLabel: panelOptions.closeLabel,
-                      locale,
-                      // A top panel at a partial snap point hides its top above the viewport, so the
-                      // button moves down by the hidden height, as React Fuse's does.
-                      class:
-                        side === "top"
-                          ? cn("hit-area-1", overlayCornerCloseClass, sheetTopCloseClass)
-                          : undefined,
-                    });
-              return portal(h.div)?.children(
-                // The scrim follows Fuse's Dialog: only a modal sheet makes the page inert, so only a
-                // modal one draws it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
-                props.topLayer === false || (props.modal ?? true) !== true
-                  ? undefined
-                  : backdrop(
-                      // The scrim blurs unless told not to; the class replaces the recipe's blur.
-                      h.div.class(
-                        panelOptions.backdropBlur === false
-                          ? "supports-backdrop-filter:backdrop-blur-none"
-                          : undefined
-                      )
-                    ),
-                viewport(h.div).children(
-                  popup(
-                    h.div.class(
-                      cn(
-                        panelOptions.size === undefined
-                          ? undefined
-                          : overlaySizeVariants({ size: panelOptions.size }),
-                        panelOptions.class
-                      )
-                    )
-                  ).children(content(h.div).children(...body, closeButton))
-                )
-              );
+          return OverlayDismissal(h, {
+            key: "sheet-dismissal",
+            props: { open: props.open, dismissing: scope.dismissing },
+            onEmit: {
+              Dismissed: () =>
+                dismissedOverlay(kit.onEmit, DrawerEvents.RequestedClose({ reason: "focus-out" })),
             },
+            view: () =>
+              view({
+                ...drawer,
+                portal,
+                backdrop,
+                viewport,
+                popup,
+                content,
+                side,
+                trigger: (element) =>
+                  drawer.trigger(styled(element.attrs({ "data-slot": "sheet-trigger" }), selfFocusRingClass)),
+                title: (element) =>
+                  drawer.title(styled(element.attrs({ "data-slot": "sheet-title" }), overlayTitleClass)),
+                description: (element) =>
+                  drawer.description(
+                    styled(element.attrs({ "data-slot": "sheet-description" }), sheetDescriptionClass)
+                  ),
+                close: (element) =>
+                  drawer.close(styled(element.attrs({ "data-slot": "sheet-close" }), selfFocusRingClass)),
+                header: (element) => styled(element.attrs({ "data-slot": "sheet-header" }), sheetHeaderClass),
+                body: (element) => styled(element.attrs({ "data-slot": "sheet-body" }), sheetBodyClass),
+                footer: (element) => styled(element.attrs({ "data-slot": "sheet-footer" }), sheetFooterClass),
+                panel: (panelOptions, ...body) => {
+                  const closeButton =
+                    panelOptions.showCloseButton === false
+                      ? undefined
+                      : cornerCloseButton(h, drawer.close, {
+                          slot: "sheet-close",
+                          key: "sheet-close-label",
+                          closeLabel: panelOptions.closeLabel,
+                          locale,
+                          // A top panel at a partial snap point hides its top above the viewport, so the
+                          // button moves down by the hidden height, as React Fuse's does.
+                          class:
+                            side === "top"
+                              ? cn("hit-area-1", overlayCornerCloseClass, sheetTopCloseClass)
+                              : undefined,
+                        });
+                  return portal(h.div)?.children(
+                    // The scrim follows Fuse's Dialog: only a modal sheet makes the page inert, so only a
+                    // modal one draws it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
+                    props.topLayer === false || (props.modal ?? true) !== true
+                      ? undefined
+                      : backdrop(
+                          // The scrim blurs unless told not to; the class replaces the recipe's blur.
+                          h.div.class(
+                            panelOptions.backdropBlur === false
+                              ? "supports-backdrop-filter:backdrop-blur-none"
+                              : undefined
+                          )
+                        ),
+                    viewport(h.div).children(
+                      popup(
+                        h.div.class(
+                          cn(
+                            panelOptions.size === undefined
+                              ? undefined
+                              : overlaySizeVariants({ size: panelOptions.size }),
+                            panelOptions.class
+                          )
+                        )
+                      ).children(content(h.div).children(...body, closeButton))
+                    )
+                  );
+                },
+              }),
           });
         },
       }),

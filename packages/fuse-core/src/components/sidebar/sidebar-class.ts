@@ -1,17 +1,23 @@
+import {
+  sidebarGroupActionBoxClass,
+  sidebarGroupLengthsClass,
+  sidebarMenuActionBoxClass,
+  sidebarMenuBadgeOffsetClass,
+  sidebarRowBoxClass,
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-variants";
 /**
  * The class strings of Sidebar's parts without an axis. The desktop panel's parts are slots of
  * `sidebarPanelVariants`, and the mobile Sheet's stay in `sidebar.tsx`. They are package-private
  * and not on the `@elmeragroup/fuse/sidebar` facade.
  */
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
-
-import { sidebarRowShellClass, sidebarSectionShellClass } from "../../styles/inner-corner/sidebar";
 import {
-  sidebarGroupLengthsClass,
-  sidebarMenuBadgeOffsetClass,
-  sidebarRowBoxClass,
-} from "./sidebar-variants";
+  sidebarMenuActionShellClass,
+  sidebarRowShellClass,
+  sidebarSectionShellClass,
+} from "@elmeragroup/fuse-core/styles/inner-corner/sidebar";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * `Sidebar.Trigger`: the `icon-sm` ghost Button, with its hit area grown by 4px on each side.
@@ -145,3 +151,65 @@ export const sidebarMenuBadgeClass = cn(
   // so there the badge keeps the usual forced colors.
   "forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:forced-color-adjust-none forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[--mark-fill-forced:HighlightText] forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:border-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:[box-shadow:none]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:not-[[class*=mark-fill-]]:bg-transparent!"
 );
+
+/**
+ * `Sidebar.GroupAction`: a square at the end of the group label, hidden in the collapsed icon
+ * rail.
+ */
+export const sidebarGroupActionClass = cn(
+  sidebarGroupActionBoxClass,
+  "absolute right-3 flex items-center justify-center rounded-md p-0 text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
+  selfFocusRingClass,
+  nativeStateFaceClass
+);
+
+/**
+ * `Sidebar.MenuAction`: a square at the end of its menu row, hidden in the collapsed icon rail.
+ */
+export const sidebarMenuActionClass = cn(
+  sidebarMenuActionShellClass,
+  sidebarMenuActionBoxClass,
+  "absolute right-1 flex items-center justify-center p-0 text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
+  // The action is a sibling of the active row, outside its forced highlight. Forced
+  // colors would draw its icon in CanvasText and its focus outline in Highlight, which
+  // barely show on the row's Highlight fill, its hover fill in Canvas, and a Canvas
+  // backplate behind text it holds. On an enabled active row it opts out of forced colors,
+  // draws its content, a child that sets its own color included, and its focus outline in
+  // HighlightText on no fill, and drops the focus ring's box-shadow, which would paint in
+  // the theme's ring color. A filled child drops its background and shadow, apart from a
+  // mark-fill mark, and keeps its shape as a HighlightText border, as the forced-highlight
+  // utility does. A mark-fill mark, such as an unread dot, fills with HighlightText
+  // through `--mark-fill-forced`. The outline sits inside the action's edge: a `sm` row
+  // leaves 2px above and below the action, so an outline outside it would leave the row's
+  // fill. A disabled active row has no fill, so there the action keeps the usual forced
+  // colors.
+  "forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:bg-transparent! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[box-shadow:none]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:-outline-offset-2! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:outline-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:forced-color-adjust-none forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[--mark-fill-forced:HighlightText] forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:border-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:[box-shadow:none]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:not-[[class*=mark-fill-]]:bg-transparent!",
+  selfFocusRingClass,
+  nativeStateFaceClass
+);
+
+/**
+ * `Sidebar.MenuAction` with `showOnHover`: hidden from 768px up until its menu item is hovered or
+ * holds focus, or the action has `aria-expanded`.
+ */
+export const sidebarMenuActionShowOnHoverClass = cn(
+  "md:opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100"
+);
+
+/** The mobile Sheet's panel: the mobile `--sidebar-width` on the sidebar fill, unpadded. */
+export const sidebarMobileClass = cn("w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground");
+
+/** The mobile Sheet's header, which holds its title and description for screen readers only. */
+export const sidebarMobileHeaderClass = cn("sr-only");
+
+/** The mobile Sheet's full-height column: the close row, then the rail's sections. */
+export const sidebarMobileColumnClass = cn("flex h-full w-full flex-col");
+
+/**
+ * The mobile Sheet's close row. The close sits in a normal-flow row rather than absolute over the
+ * content, so no section reserves an offset for it.
+ */
+export const sidebarMobileCloseRowClass = cn("flex shrink-0 justify-end p-2");
+
+/** The mobile Sheet's body under the close row, which holds the rail's sections. */
+export const sidebarMobileBodyClass = cn("flex min-h-0 w-full flex-1 flex-col");

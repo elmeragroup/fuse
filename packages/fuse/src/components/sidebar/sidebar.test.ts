@@ -3,10 +3,11 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { sidebarStrings } from "@elmeragroup/fuse-core/components/sidebar/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
 import { DESCRIPTION_COPY, TITLE_COPY, TOGGLE_COPY } from "../../../test/sidebar-contract";
 import { Sidebar } from "./index";
-import { sidebarStrings } from "./intl";
 import { useSidebar } from "./sidebar";
 
 const PART_NAMES = [
