@@ -4,18 +4,19 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";
 
+import { getMeterLevel, meterPercentage } from "@elmeragroup/fuse-core/components/meter/get-meter-level";
+import { meterStrings } from "@elmeragroup/fuse-core/components/meter/intl/index";
+import type { MeterMode } from "@elmeragroup/fuse-core/components/meter/meter-constants";
+import { meterToneCell } from "@elmeragroup/fuse-core/components/meter/meter-tone";
+import type { MeterIconName } from "@elmeragroup/fuse-core/components/meter/meter-tone";
+import { meterVariants } from "@elmeragroup/fuse-core/components/meter/meter-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Warning } from "../../icons/generated/warning";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { getMeterLevel, meterPercentage } from "./get-meter-level";
-import { meterStrings } from "./intl";
-import type { MeterMode } from "./meter-constants";
-import { meterToneCell } from "./meter-tone";
-import type { MeterIconName } from "./meter-tone";
-import { meterVariants } from "./meter-variants";
 
 export type MeterProps = {
   /** The visible label. */

@@ -1,2 +1,2 @@
 export { Card } from "./components/card/card";
-export { cardVariants } from "./components/card/card-variants";
+export { cardVariants } from "@elmeragroup/fuse-core/components/card/card-variants";

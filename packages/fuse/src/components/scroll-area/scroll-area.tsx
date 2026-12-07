@@ -5,10 +5,17 @@ import type { ComponentProps, ReactElement } from "react";
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { overlayFocusRingClass, overlayFocusRingControlClass } from "../../styles/utils";
-import { scrollbarTypeVariants } from "./scroll-area-variants";
+import {
+  scrollAreaBarClass,
+  scrollAreaHorizontalBarClass,
+  scrollAreaThumbClass,
+  scrollAreaVerticalBarClass,
+  scrollAreaViewportClass,
+} from "@elmeragroup/fuse-core/components/scroll-area/scroll-area-classes";
+import { scrollbarTypeVariants } from "@elmeragroup/fuse-core/components/scroll-area/scroll-area-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { overlayFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 type ScrollAreaType = NonNullable<VariantProps<typeof scrollbarTypeVariants>["type"]>;
 
@@ -117,7 +124,7 @@ export function ViewportElement({
   return (
     <ScrollAreaPrimitive.Viewport
       data-slot="scroll-area-viewport"
-      className={mergeClassName(className, "rounded-[inherit]", overlayFocusRingControlClass)}
+      className={mergeClassName(className, scrollAreaViewportClass)}
       {...props}
     />
   );
@@ -173,18 +180,15 @@ export function ScrollAreaBar({
       data-slot="scroll-area-scrollbar"
       className={mergeClassName(
         className,
-        "flex touch-none p-px select-none",
-        orientation === "vertical" && "w-2.5 border-l border-l-transparent",
-        orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
+        scrollAreaBarClass,
+        orientation === "vertical" && scrollAreaVerticalBarClass,
+        orientation === "horizontal" && scrollAreaHorizontalBarClass,
         scrollbarTypeVariants({ type })
       )}
       {...props}
       orientation={orientation}
       keepMounted={SCROLLBAR_KEEP_MOUNTED[type]}>
-      <ScrollAreaPrimitive.Thumb
-        data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full mark-fill-border"
-      />
+      <ScrollAreaPrimitive.Thumb data-slot="scroll-area-thumb" className={scrollAreaThumbClass} />
     </ScrollAreaPrimitive.Scrollbar>
   );
 }

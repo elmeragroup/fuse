@@ -6,14 +6,15 @@
  */
 import { useState } from "react";
 
-import { cn } from "../../styles/cn";
-import { tooltipShellClass } from "../../styles/inner-corner/tooltip";
-import { tv } from "../../styles/tv";
 import {
   overlayPopupMotionClass,
   overlayPopupSurfaceClass,
   overlayPositionerClass,
-} from "../overlay/overlay-classes";
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tooltipShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/tooltip";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { TOOLTIP_EDGE } from "./layout/tooltip-place";
 import type { PlaceSize } from "./layout/tooltip-place";
 

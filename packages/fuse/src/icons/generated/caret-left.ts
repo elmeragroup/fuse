@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { CaretLeft as PhosphorCaretLeft } from "@phosphor-icons/react/dist/ssr/CaretLeft";
+import { CaretLeft as glyph } from "@elmeragroup/fuse-core/icons/phosphor/caret-left";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const CaretLeft = createElmeraIcon(PhosphorCaretLeft, "CaretLeft");
+export const CaretLeft = createElmeraIcon(glyph, "CaretLeft");

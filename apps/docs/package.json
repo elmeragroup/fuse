@@ -36,6 +36,7 @@
     "@axe-core/playwright": "catalog:",
     "@elmeragroup/color": "workspace:*",
     "@elmeragroup/docs-catalog": "workspace:*",
+    "@elmeragroup/fuse-core": "workspace:*",
     "@elmeragroup/internal": "catalog:",
     "@elmeragroup/typescript-config": "workspace:*",
     "@mdx-js/loader": "catalog:",

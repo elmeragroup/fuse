@@ -143,8 +143,7 @@ export type TourEndReason = "completed" | "skip-press" | "close-press" | "escape
 
 // @beta
 export class TourError extends Error {
-    constructor(
-    source: TourErrorSource, options: ErrorOptions);
+    constructor(source: TourErrorSource, options: ErrorOptions);
     readonly source: TourErrorSource;
     readonly _tag: "TourError";
 }

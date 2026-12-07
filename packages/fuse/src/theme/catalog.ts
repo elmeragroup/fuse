@@ -14,14 +14,14 @@
  */
 
 export { ROLE_TEXT_PAIRS, TEXT_GRADE_PAIRS } from "./contrast";
-export { RAMP_SCALES, RAMP_STEPS } from "./tokens/brand-ramps";
-export type { RampScale, RampStep } from "./tokens/brand-ramps";
-export { brandRampSeedSteps } from "./tokens/brand-ramp-layer";
+export { RAMP_SCALES, RAMP_STEPS } from "@elmeragroup/fuse-core/theme/tokens/brand-ramps";
+export type { RampScale, RampStep } from "@elmeragroup/fuse-core/theme/tokens/brand-ramps";
+export { brandRampSeedSteps } from "@elmeragroup/fuse-core/theme/tokens/brand-ramp-layer";
 
-export { CORNER_STEPS } from "./corners/corners";
-export { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "./corners/radius-scale";
+export { CORNER_STEPS } from "@elmeragroup/fuse-core/theme/corners/corners";
+export { RADIUS_RUNG_NAMES, RADIUS_RUNGS } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 export { resolveThemeCatalog } from "./resolve-theme-catalog";
-export { DENSITY_ROLES, PART_DENSITY } from "./tokens/density-roles";
+export { DENSITY_ROLES, PART_DENSITY } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
 export type {
   AnyEntry,
   DensityMetricEntry,
@@ -36,13 +36,16 @@ export type {
   TokenEntry,
   TokenReference,
 } from "./resolve-theme-catalog";
-export type { ResolvedColorScheme } from "./color-scheme-types";
-export type { Density } from "./density";
-export type { TokenKind, TokenName, TokenPaint } from "./tokens/contract";
-export type { DensityMetricKind, DensityMetricName } from "./tokens/density-metrics";
-export type { DensityPart, DensityRole } from "./tokens/density-roles";
-export type { PrimitiveName } from "./tokens/primitives";
-export type { RadiusRungName } from "./corners/radius-scale";
+export type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+export type { Density } from "@elmeragroup/fuse-core/theme/density";
+export type { TokenKind, TokenName, TokenPaint } from "@elmeragroup/fuse-core/theme/tokens/contract";
+export type {
+  DensityMetricKind,
+  DensityMetricName,
+} from "@elmeragroup/fuse-core/theme/tokens/density-metrics";
+export type { DensityPart, DensityRole } from "@elmeragroup/fuse-core/theme/tokens/density-roles";
+export type { PrimitiveName } from "@elmeragroup/fuse-core/theme/tokens/primitives";
+export type { RadiusRungName } from "@elmeragroup/fuse-core/theme/corners/radius-scale";
 export {
   BRAND_CODES,
   BRANDS,
@@ -53,5 +56,12 @@ export {
   themeAxisAttributes,
   themeAxisSelector,
   themeSlug,
-} from "./theme-input";
-export type { BrandCode, ThemeAxes, ThemeAxis, ThemeIdentity, ThemeSegment, ThemeSlug } from "./theme-input";
+} from "@elmeragroup/fuse-core/theme/theme-input";
+export type {
+  BrandCode,
+  ThemeAxes,
+  ThemeAxis,
+  ThemeIdentity,
+  ThemeSegment,
+  ThemeSlug,
+} from "@elmeragroup/fuse-core/theme/theme-input";

@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { SlidersHorizontal as PhosphorSlidersHorizontal } from "@phosphor-icons/react/dist/ssr/SlidersHorizontal";
+import { SlidersHorizontal as glyph } from "@elmeragroup/fuse-core/icons/phosphor/sliders-horizontal";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const SlidersHorizontal = createElmeraIcon(PhosphorSlidersHorizontal, "SlidersHorizontal");
+export const SlidersHorizontal = createElmeraIcon(glyph, "SlidersHorizontal");

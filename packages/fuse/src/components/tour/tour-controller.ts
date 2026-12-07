@@ -11,15 +11,15 @@
 
 import type { ReactNode } from "react";
 
-import { isThemeDevelopment } from "../../theme/validate-theme";
-import { createCalendarStore } from "../calendar/calendar-store";
-import type { ReadableCalendarStore } from "../calendar/calendar-store";
-import { tourStepKey } from "./tour-definition";
-import type { TourDefinition, TourStepPlacement } from "./tour-definition";
-import { TourError } from "./tour-error";
-import type { TourErrorSource } from "./tour-error";
-import { parseTourRecords } from "./tour-records";
-import type { TourRecords, TourStatus } from "./tour-records";
+import { tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import type {
+  TourDefinition,
+  TourStepPlacement,
+} from "@elmeragroup/fuse-core/components/tour/tour-definition";
+import { TourError } from "@elmeragroup/fuse-core/components/tour/tour-error";
+import type { TourErrorSource } from "@elmeragroup/fuse-core/components/tour/tour-error";
+import { parseTourRecords } from "@elmeragroup/fuse-core/components/tour/tour-records";
+import type { TourRecords, TourStatus } from "@elmeragroup/fuse-core/components/tour/tour-records";
 import {
   bumpTourContent,
   completeTourStep,
@@ -38,7 +38,7 @@ import {
   tourAutoStartRefusal,
   tourCooldownEndsAt,
   tourRunStep,
-} from "./tour-session";
+} from "@elmeragroup/fuse-core/components/tour/tour-session";
 import type {
   TourEndReason,
   TourOrigin,
@@ -47,10 +47,18 @@ import type {
   TourStartOptions,
   TourStartRefusal,
   TourTransition,
-} from "./tour-session";
-import { localTourStorage, memoryTourStorage } from "./tour-storage";
-import type { TourStorage } from "./tour-storage";
-import { isMostlyInView, queryTourStepElement, waitForTourTarget } from "./tour-target-dom";
+} from "@elmeragroup/fuse-core/components/tour/tour-session";
+import { localTourStorage, memoryTourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+import type { TourStorage } from "@elmeragroup/fuse-core/dom/tour/tour-storage";
+import {
+  isMostlyInView,
+  queryTourStepElement,
+  waitForTourTarget,
+} from "@elmeragroup/fuse-core/dom/tour/tour-target-dom";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
+import { createCalendarStore } from "../calendar/calendar-store";
+import type { ReadableCalendarStore } from "../calendar/calendar-store";
 
 /**
  * A step's words and placement, as a `Tour.Target` or `useTourStep` registers them.

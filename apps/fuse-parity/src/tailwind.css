@@ -1,0 +1,16 @@
+/* The mixed-renderer Tailwind-source path (PLAN decision 6): Tailwind with its preflight, one CSS
+   and theme pair from React Fuse, and an @source on each renderer. In this workspace both
+   renderers' entries are their source, whose recipes live in core's source, so core is sourced
+   too; an installed app sources each renderer's package, which carries core in its dist. */
+@import "tailwindcss";
+@import "@elmeragroup/fuse/css";
+@import "@elmeragroup/fuse/themes.css";
+@source "../node_modules/@elmeragroup/fuse/src";
+@source "../node_modules/@elmeragroup/fuse-effect/src";
+@source "../../../packages/fuse-core/src";
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

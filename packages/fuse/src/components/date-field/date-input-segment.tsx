@@ -6,10 +6,12 @@ import type { ComponentProps, FocusEvent, KeyboardEvent, PointerEvent, ReactElem
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { hasFocus } from "../../internal/active-element";
+import { dateInputVariants } from "@elmeragroup/fuse-core/components/date-field/date-input-variants";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
 import { fromHourCycle, segmentLimits } from "./date-draft";
 import { hourName, monthName } from "./date-field-format";
 import { useDateInputRootContext } from "./date-input-context";
@@ -23,7 +25,6 @@ import type {
   DateInputSegmentState,
   DateInputSegmentType,
 } from "./date-input-types";
-import { dateInputVariants } from "./date-input-variants";
 
 const SEGMENT_STATE_ATTRIBUTES = {
   type: (value: DateInputSegmentType) => ({ "data-type": value }),

@@ -6,13 +6,14 @@ import type { ComponentProps, MouseEvent, PointerEvent, ReactElement } from "rea
 import { mergeProps } from "@base-ui/react/merge-props";
 import type { ColumnSizingState } from "@tanstack/react-table";
 
+import { isHTMLElement, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement, windowOf } from "../../internal/dom-node";
 import { isComposing } from "../../internal/is-composing";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { formatNumberCell } from "./data-table-format";
 import { HeadNameContext, rootLayoutOf, TableLayoutContext, tableIdentity } from "./data-table-head-name";
 import { columnBoundsOf, DEFAULT_MAX_SIZE, hasResizeRange } from "./data-table-layout";

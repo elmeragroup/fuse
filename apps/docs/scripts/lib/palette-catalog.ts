@@ -42,7 +42,7 @@ function isColorEntry(entry: TokenEntry): entry is ColorEntry {
  * The docs-only pairs: role text pairs the theme contract describes but no Fuse contrast gate
  * measures, so the page grades them without any floor behind them. The pairs Fuse holds come
  * from its contrast module (`TEXT_GRADE_PAIRS` and `ROLE_TEXT_PAIRS`), never from here. The
- * descriptions in `packages/fuse/src/theme/tokens/contract.ts` name these:
+ * descriptions in `packages/fuse-core/src/theme/tokens/contract.ts` name these:
  *
  * - Text on a `brand` fill, and on a `destructive` fill, takes its `-foreground`.
  * - Tooltips fill with `foreground` and set their text in `background`.

@@ -1141,7 +1141,7 @@
     "sheet-content": [
       {
         "part": "sheet-content",
-        "className": "data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))]"
+        "className": "data-[side=bottom]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
         "part": "sheet-content",
@@ -1189,7 +1189,11 @@
       },
       {
         "part": "sheet-content",
-        "className": "data-[side=top]:[transform:translateY(var(--drawer-swipe-movement-y,0px))]"
+        "className": "data-[side=top]:[--sheet-hidden-height:max(var(--drawer-snap-point-offset,0px),-1*var(--drawer-snap-point-offset,0px))]"
+      },
+      {
+        "part": "sheet-content",
+        "className": "data-[side=top]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
         "part": "sheet-content",
@@ -2133,7 +2137,7 @@
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>kbd]:not-has-[>button]:mr-[-0.15rem]"
+        "className": "has-[>kbd]:not-has-[>button]:pr-[calc(var(--control-px-icon-md)-0.15rem)]"
       },
       {
         "part": "input-group-addon",
@@ -2145,11 +2149,11 @@
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>button]:-ml-1"
+        "className": "has-[>button]:pl-[calc(var(--control-px-icon-md)-var(--spacing))]"
       },
       {
         "part": "input-group-addon",
-        "className": "has-[>kbd]:not-has-[>button]:ml-[-0.15rem]"
+        "className": "has-[>kbd]:not-has-[>button]:pl-[calc(var(--control-px-icon-md)-0.15rem)]"
       },
       {
         "part": "button",
@@ -3136,6 +3140,30 @@
       {
         "part": "field",
         "className": "data-press-layout-hold:[min-block-size:var(--press-layout-hold-size)]!"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-end]:-rotate-90"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-end]:rtl:rotate-90"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-end]:start-[-9px]"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-start]:end-[-9px]"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-start]:rotate-90"
+      },
+      {
+        "part": "arrow",
+        "className": "data-[side=inline-start]:rtl:-rotate-90"
       }
     ],
     "radio-group": [
@@ -3679,6 +3707,10 @@
       },
       {
         "part": "timeline-item",
+        "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]"
+      },
+      {
+        "part": "timeline-item",
         "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[grid-template-areas:'rail_opposite'_'rail_content']"
       },
       {
@@ -3736,6 +3768,10 @@
       {
         "part": "timeline-item",
         "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+      },
+      {
+        "part": "timeline-item",
+        "className": "timeline-tall-badges:[--timeline-head:var(--timeline-badge-lg)]"
       },
       {
         "part": "timeline-lane",
@@ -3917,6 +3953,10 @@
       },
       {
         "part": "timeline-item",
+        "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]"
+      },
+      {
+        "part": "timeline-item",
         "className": "timeline-alternate:@max-[32rem]/timeline:timeline-dated:[grid-template-areas:'rail_opposite'_'rail_content']"
       },
       {
@@ -3974,6 +4014,10 @@
       {
         "part": "timeline-item",
         "className": "timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)]"
+      },
+      {
+        "part": "timeline-item",
+        "className": "timeline-tall-badges:[--timeline-head:var(--timeline-badge-lg)]"
       },
       {
         "part": "timeline-lane",
@@ -4237,7 +4281,7 @@
       },
       {
         "part": "arrow",
-        "className": "data-[side=inline-end]:-left-1"
+        "className": "data-[side=inline-end]:-start-1"
       },
       {
         "part": "arrow",
@@ -4249,7 +4293,7 @@
       },
       {
         "part": "arrow",
-        "className": "data-[side=inline-start]:-right-1"
+        "className": "data-[side=inline-start]:-end-1"
       },
       {
         "part": "arrow",
@@ -6290,7 +6334,7 @@
     "list-detail-sheet": [
       {
         "part": "list-detail-detail",
-        "className": "data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))]"
+        "className": "data-[side=bottom]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
         "part": "list-detail-detail",
@@ -6338,7 +6382,11 @@
       },
       {
         "part": "list-detail-detail",
-        "className": "data-[side=top]:[transform:translateY(var(--drawer-swipe-movement-y,0px))]"
+        "className": "data-[side=top]:[--sheet-hidden-height:max(var(--drawer-snap-point-offset,0px),-1*var(--drawer-snap-point-offset,0px))]"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "data-[side=top]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
         "part": "list-detail-detail",

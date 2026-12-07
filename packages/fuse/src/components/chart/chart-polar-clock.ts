@@ -1,6 +1,7 @@
 "use client";
 
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 /**
  * A clock's model: the series adapter over the zoned time domain of one cycle. Each slot takes an
  * equal angle from the cycle's start at 12 o'clock, each value its radius under the

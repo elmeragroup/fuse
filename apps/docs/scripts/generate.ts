@@ -110,7 +110,8 @@ import {
   publicDir,
   REPO_BLOB_BASE,
   repoRelative,
-  fuseSrc,
+  coreSrc,
+  librarySources,
   tailwindThemeCss,
 } from "./lib/paths.ts";
 import { proseSections } from "./lib/prose-page.ts";
@@ -683,7 +684,7 @@ async function main(): Promise<void> {
   // input checks.
   const problems = new ProblemLog();
   inspectGlobalDocs(problems);
-  const fuseCss = path.join(fuseSrc, "styles/fuse.css");
+  const fuseCss = path.join(coreSrc, "styles/fuse.css");
   const colors = readColorTokenMapFromFile(fuseCss);
   const utilities = readUtilityTokenMapFromFiles(fuseCss, tailwindThemeCss());
   const inspections = inspectComponentsOrReport(problems);
@@ -701,7 +702,7 @@ async function main(): Promise<void> {
   for (const [inspection, demos] of demosByInspection) {
     const recipe = await collectRecipeTokenSources({
       componentDir: inspection.paths.componentDir,
-      root: fuseSrc,
+      roots: librarySources,
       load: loadModule,
     });
     inspected.push({ inspection, demos, tokens: extractTokens({ ...recipe, colors, utilities }) });

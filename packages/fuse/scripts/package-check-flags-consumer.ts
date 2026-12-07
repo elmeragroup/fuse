@@ -5,7 +5,8 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 
-import { FLAG_SVG_COUNT } from "./flag-payload";
+import { FLAG_SVG_COUNT } from "@elmeragroup/fuse-core/scripts/flags";
+
 import { packageRootFromScript } from "./paths";
 import { linkConsumerModules, withExtractedTarballAsync } from "./tarball";
 

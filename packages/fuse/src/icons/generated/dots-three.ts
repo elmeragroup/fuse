@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { DotsThree as PhosphorDotsThree } from "@phosphor-icons/react/dist/ssr/DotsThree";
+import { DotsThree as glyph } from "@elmeragroup/fuse-core/icons/phosphor/dots-three";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const DotsThree = createElmeraIcon(PhosphorDotsThree, "DotsThree");
+export const DotsThree = createElmeraIcon(glyph, "DotsThree");

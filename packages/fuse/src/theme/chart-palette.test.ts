@@ -6,13 +6,13 @@ import * as Oklch from "@elmeragroup/color/oklch";
 import { getOrThrow } from "@elmeragroup/color/result";
 import type { Srgb } from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { tokenOklch } from "@elmeragroup/fuse-core/theme/token-color";
+import type { TokenContract, TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
 
-import type { ResolvedColorScheme } from "./color-scheme-types";
-import { composeTheme } from "./compose-theme";
 import { CONTROL_SURFACES, tokenLiteral } from "./contrast";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import { tokenOklch } from "./token-color";
-import type { TokenContract, TokenName } from "./tokens/contract";
 
 // Unit under test: the composed chart roles of every legal theme in both schemes. Oracle: the
 // fixed gates of the dataviz skill's palette validator and its color formula, which state ΔE as

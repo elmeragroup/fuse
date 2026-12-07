@@ -6,11 +6,21 @@ import type { FocusEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { clampIndex } from "@elmeragroup/fuse-core/components/carousel/carousel-pages";
+import { carouselVariants } from "@elmeragroup/fuse-core/components/carousel/carousel-variants";
+import { carouselStrings } from "@elmeragroup/fuse-core/components/carousel/intl/index";
+import { createCarouselEngine } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
+import type {
+  CarouselEngine,
+  CarouselOrientation,
+  CarouselSnapshot,
+} from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
+import { isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { isNode } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
 import {
   CarouselContext,
   CarouselSnapshotContext,
@@ -27,12 +37,7 @@ import type {
   CarouselState,
   CarouselWiring,
 } from "./carousel-context";
-import { createCarouselEngine } from "./carousel-engine";
-import type { CarouselEngine, CarouselOrientation, CarouselSnapshot } from "./carousel-engine";
-import { clampIndex } from "./carousel-pages";
 import { useCarouselRotation } from "./carousel-rotation";
-import { carouselVariants } from "./carousel-variants";
-import { carouselStrings } from "./intl";
 
 /**
  * A carousel's accessible name. The Root is a region landmark, which needs one. The role

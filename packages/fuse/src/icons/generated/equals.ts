@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Equals as PhosphorEquals } from "@phosphor-icons/react/dist/ssr/Equals";
+import { Equals as glyph } from "@elmeragroup/fuse-core/icons/phosphor/equals";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Equals = createElmeraIcon(PhosphorEquals, "Equals");
+export const Equals = createElmeraIcon(glyph, "Equals");

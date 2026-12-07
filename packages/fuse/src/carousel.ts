@@ -26,4 +26,4 @@ export type {
   CarouselPreviousProps,
   CarouselStatusProps,
 } from "./components/carousel/carousel-controls";
-export type { CarouselOrientation } from "./components/carousel/carousel-engine";
+export type { CarouselOrientation } from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";

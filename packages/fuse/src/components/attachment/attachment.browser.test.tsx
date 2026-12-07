@@ -5,6 +5,8 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { settleTransitions } from "../../../test/assert-invalid-ring";
@@ -22,7 +24,6 @@ import {
   stampDensity,
   textNamed,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Dialog } from "../dialog";
 import type { AttachmentRootProps } from "./attachment";
 import { Attachment } from "./index";

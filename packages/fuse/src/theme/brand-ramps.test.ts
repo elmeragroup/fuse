@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import type * as Oklch from "@elmeragroup/color/oklch";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { tokenOklch } from "@elmeragroup/fuse-core/theme/token-color";
+import {
+  BRAND_RAMP_TOKEN_NAMES,
+  HUE_SCALES,
+  RAMP_SCALES,
+  RAMP_STEPS,
+} from "@elmeragroup/fuse-core/theme/tokens/brand-ramps";
+import type { TokenContract } from "@elmeragroup/fuse-core/theme/tokens/contract";
+import { DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
 
-import { composeTheme } from "./compose-theme";
 import { tokenLiteral } from "./contrast";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import { tokenOklch } from "./token-color";
-import { BRAND_RAMP_TOKEN_NAMES, HUE_SCALES, RAMP_SCALES, RAMP_STEPS } from "./tokens/brand-ramps";
-import type { TokenContract } from "./tokens/contract";
-import { DEFAULTS } from "./tokens/defaults";
 
 /** The neutral roles issue #433 asks to follow the brand hue in every branded light theme. */
 const NEUTRAL_ROLES = [

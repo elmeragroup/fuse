@@ -17,11 +17,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { runCommandAsync } from "./run-command";
-import { fail, findTarball } from "./tarball";
+import { fail } from "./tarball";
 
 /** The first stable TypeScript whose lib ships `esnext.temporal`, the minimum the docs state. */
 const MINIMUM_TYPESCRIPT = "6.0.2";

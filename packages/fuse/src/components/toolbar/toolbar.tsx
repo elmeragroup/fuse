@@ -4,9 +4,10 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
-import { mergeClassName } from "../../styles/merge-class-name";
+import { toolbarVariants } from "@elmeragroup/fuse-core/components/toolbar/toolbar-variants";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { toolbarVariants } from "./toolbar-variants";
 
 const slots = toolbarVariants();
 

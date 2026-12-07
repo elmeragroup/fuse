@@ -4,13 +4,14 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 
+import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { markSwitchInput } from "../../internal/control-kind";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { switchVariants } from "./switch-variants";
 
 export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "className"> & {
   /**

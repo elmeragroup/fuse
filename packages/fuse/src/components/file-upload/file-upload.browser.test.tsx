@@ -5,6 +5,10 @@ import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import type { FileRejection } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames } from "../../../test/animation-frames";
@@ -23,8 +27,6 @@ import {
 } from "../../../test/file-picks";
 import { formNamed, renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { switchWindowAndBack } from "../../../test/window-focus";
-import { hasFocus } from "../../internal/active-element";
-import { isHTMLElement } from "../../internal/dom-node";
 import { Button } from "../button/button";
 import { Field } from "../field/index";
 import { Form } from "../form/form";
@@ -32,7 +34,6 @@ import { SkeletonReveal } from "../skeleton/skeleton-reveal";
 import type { FileUploadRootProps } from "./file-upload";
 import { useFileUpload } from "./file-upload-context";
 import { FileUpload } from "./index";
-import type { FileRejection } from "./split-files";
 
 describe("FileUpload.Root and FileUpload.Trigger", () => {
   it("opens the picker once per Trigger click, from a type=button that survives type={undefined}", async () => {

@@ -6,11 +6,11 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { resetCountryNameCache } from "@elmeragroup/fuse-core/components/phone-number-field/country-names";
 import { PhoneNumberField } from "@elmeragroup/fuse/phone-number-field";
 
 import { withLocale } from "../../../test/locale-matrix";
 import { phoneInput, phoneSubmission } from "../../../test/phone-browser-queries";
-import { resetCountryNameCache } from "./country-names";
 
 // One country names it in the addon's text; a picker names it in the trigger's name.
 const COUNTRY_NAME_FACES = [

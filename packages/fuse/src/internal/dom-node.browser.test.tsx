@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished } from "vitest";
+import { commands } from "vitest/browser";
 
-import { hasFocus } from "./active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import {
   containsAcrossShadowRoots,
   isElement,
@@ -10,7 +11,8 @@ import {
   isText,
   rootNodeChain,
   windowOf,
-} from "./dom-node";
+} from "@elmeragroup/fuse-core/dom/dom-node";
+import { isPressClick } from "@elmeragroup/fuse-core/dom/press-release";
 
 /** A same-origin frame's document, whose nodes belong to the frame's realm. */
 function frameDocument(): Document {
@@ -68,6 +70,29 @@ describe("realm-independent DOM checks", () => {
     expect(windowOf(frameDoc)).toBe(frameDoc.defaultView);
     expect(windowOf(paragraph)).not.toBe(window);
     expect(windowOf(document.body)).toBe(window);
+  });
+
+  it("checks the pointer id of a trusted mouse click in a same-origin frame", async () => {
+    const frameDoc = frameDocument();
+    const frame = frameDoc.defaultView?.frameElement;
+    if (frame === null || frame === undefined) throw new Error("expected the frame");
+    const button = frameDoc.createElement("button");
+    button.textContent = "Click";
+    frameDoc.body.append(button);
+    const owner = frame.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    let match: boolean | undefined;
+    button.addEventListener("click", (click) => {
+      if (!click.isTrusted || !("pointerId" in click)) return;
+      match = isPressClick({ pointerType: "mouse", pointerId: click.pointerId + 1, path: [button] }, click);
+    });
+    await commands.movePointerTo(
+      owner.left + frame.clientLeft + box.left + box.width / 2,
+      owner.top + frame.clientTop + box.top + box.height / 2
+    );
+    await commands.pointerDown();
+    await commands.pointerUp();
+    expect(match).toBe(false);
   });
 
   it("reject what is not a node, an HTML element or a focus root", () => {

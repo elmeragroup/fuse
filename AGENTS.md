@@ -1,9 +1,29 @@
 # Working on Fuse
 
-Keep `@elmeragroup/fuse` one public package. Keep implementation helpers private.
-The root barrel exposes permanent components and theme APIs; icons, illustrations,
+Fuse publishes two renderers: `@elmeragroup/fuse` (React) and `@elmeragroup/fuse-effect`
+(Effect UI, private until its release step). Keep implementation helpers private.
+`@elmeragroup/fuse-core` holds what both share, framework-free: recipes, `styles` helpers,
+sheets, the theme generator, `PART_DENSITY` and string tables. It stays private: each renderer's
+build emits the core modules it imports into its own `dist/core`, and no published file names it.
+Put a module both renderers need in core, under the path it had in `fuse`.
+In `fuse`, the root barrel exposes permanent components and theme APIs; icons, illustrations,
 flags, optional-peer and preview entries stay opt-in subpaths.
 Preserve the React peer lower bound when choosing runtime APIs.
+
+The kit of `effect/ui` is to `fuse-effect` what Base UI is to `fuse`. The kit owns behavior,
+accessibility and state, and Fuse adds recipes, tokens, density, strings and part names. Where
+the kit has a module, wrap it, even when React Fuse's model differs, and record the difference.
+Each wrapper is a plain function that returns the kit call's own result. It keeps the kit's names,
+parts, messages and identity, and draws its parts from core's recipes and `PART_DENSITY` slots.
+A wrapper that holds state, such as a draft, focus or a drag, and reads its locale or labels
+returns its `LocaleReader` around the kit call on every render instead, so a locale or label
+override cannot remount it.
+Where the kit has no module, build the component as the kit builds its own. Keep its value and
+open state in the consumer's model, send its events as messages, and give it parts that take the
+consumer's builders. Prefer any kit module, such as `Positioning`, `ListNavigation` or
+`VirtualList`, over a hand-built equivalent. Write it as idiomatic Effect with no React import. It peers `effect` within
+one minor (`~4.2.0`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
+Safari 17, Firefox 128). Each component's module JSDoc keeps its compatibility record with React Fuse.
 
 ## Component composition
 
@@ -22,7 +42,8 @@ popup spreads `definedProps(props)` so `undefined` cannot erase automatic wiring
 ## Styling and accessibility
 
 Style components with role tokens and shared recipes. Theme layers own colors.
-Declare each part's density role in `density-roles.ts`; role metrics follow document density, not subtree theming.
+Declare each part's density role in its component's `density-roles/<component>.ts` and run
+`generate:density-roles`; role metrics follow document density, not subtree theming.
 Derive theme axes from `THEME_AXES`; a document names its density through `documentAttributes`.
 Take corners from the identity's set in `theme/corners/`, never from a palette layer.
 Use Field for label/error wiring and the shared focus, overlay and locale owners.

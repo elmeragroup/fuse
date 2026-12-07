@@ -2,6 +2,15 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  publishedDependencies,
+  readWorkspaceCatalog,
+} from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import type { Dependencies } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { stampedFields } from "@elmeragroup/fuse-core/scripts/release-stamp";
+import type { ReleaseStamp, StampedFields } from "@elmeragroup/fuse-core/scripts/release-stamp";
+import { ARTIFACTS_DIR } from "@elmeragroup/fuse-core/scripts/tarball";
+
+import {
   discoverEntries,
   exportKey,
   isInstallerEntry,
@@ -14,9 +23,6 @@ import {
   TOOLING_ONLY_JS_ENTRIES,
 } from "./entries";
 import type { CssExportEntry, DiscoveredEntries, ExportCondition, JsExportEntry } from "./entries";
-import { publishedDependencies, readWorkspaceCatalog } from "./published-dependencies";
-import type { Dependencies } from "./published-dependencies";
-import { ARTIFACTS_DIR } from "./tarball";
 import { copyTwemojiNotices } from "./twemoji-notices";
 
 export type { ExportCondition };
@@ -213,36 +219,18 @@ function writePublishPackageJson(path: string, manifest: PublishManifest): void 
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-/** The release identity written to, and read back from, the packed `elmeraRelease` field. */
-type ReleaseSource = {
-  readonly commit: string;
-  readonly channel: "canary" | "stable";
-};
-
-/**
- * The release stamp `writePublishManifest` records. The engine's branded `ReleaseIntent`
- * satisfies it; the stamping path only serializes these fields, so it depends on the shape,
- * not on the engine's identity types.
- */
-export type ReleaseStamp = {
-  readonly version: string;
-  readonly commit: string;
-  readonly channel: "canary" | "stable";
-};
-
-type PublishManifest = PackageMetadata & {
-  name: string;
-  version: string;
-  license: string;
-  type: "module";
-  sideEffects: string[];
-  exports: ReturnType<typeof exportBindingsObject>;
-  peerDependencies: WorkspacePeers;
-  peerDependenciesMeta: WorkspaceManifest["peerDependenciesMeta"];
-  dependencies: Dependencies;
-  publishConfig: { access: "public" };
-  elmeraRelease?: ReleaseSource;
-};
+type PublishManifest = PackageMetadata &
+  StampedFields & {
+    name: string;
+    license: string;
+    type: "module";
+    sideEffects: string[];
+    exports: ReturnType<typeof exportBindingsObject>;
+    peerDependencies: WorkspacePeers;
+    peerDependenciesMeta: WorkspaceManifest["peerDependenciesMeta"];
+    dependencies: Dependencies;
+    publishConfig: { access: "public" };
+  };
 
 const ROOT_BARREL_BANNER = `/**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
@@ -268,13 +256,16 @@ export function writeSourceExports(packageRoot: string): DiscoveredEntries {
       throw new Error(`Missing tooling-only source ${entry.sourceFile}`);
     }
   }
+  const packageJsonPath = join(packageRoot, "package.json");
+  // Read first: the source walk resolves core through Node, which reads this manifest too, and a
+  // manifest that is no JSON object fails here, before anything is written.
+  const manifest = readManifestObject(packageJsonPath);
   const discovered = discoverEntries(packageRoot);
   writeFileSync(join(packageRoot, "src/index.ts"), renderRootBarrel(discovered));
-  const packageJsonPath = join(packageRoot, "package.json");
   // Patch only the generated fields into the parsed manifest, so every other field, known to
   // this script or not, keeps its value and position.
   const pkg = {
-    ...readManifestObject(packageJsonPath),
+    ...manifest,
     sideEffects: buildSideEffects(discovered, sourceExportTarget),
     exports: exportBindingsObject(buildSourceExportMap(discovered)),
     publishConfig: { directory: "dist", access: "public", linkDirectory: false },
@@ -299,7 +290,7 @@ export function writePublishManifest(packageRoot: string, release?: ReleaseStamp
 
   const published: PublishManifest = {
     name: workspace.name,
-    version: release?.version ?? workspace.version,
+    ...stampedFields(workspace.version, release),
     ...packageMetadata(workspace),
     license: workspace.license,
     type: "module",
@@ -310,9 +301,6 @@ export function writePublishManifest(packageRoot: string, release?: ReleaseStamp
     dependencies: publishedDependencies(workspace.dependencies, readWorkspaceCatalog()),
     publishConfig: { access: "public" },
   };
-  if (release !== undefined) {
-    published.elmeraRelease = { commit: release.commit, channel: release.channel };
-  }
 
   writePublishPackageJson(join(packageRoot, "dist/package.json"), published);
   copyFileSync(licensePath, join(packageRoot, "dist/LICENSE"));

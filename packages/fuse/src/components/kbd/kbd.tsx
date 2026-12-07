@@ -1,8 +1,9 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
-import { cn } from "../../styles/cn";
+import { kbdVariants } from "@elmeragroup/fuse-core/components/kbd/kbd-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { kbdVariants } from "./kbd-variants";
 
 const styles = kbdVariants();
 

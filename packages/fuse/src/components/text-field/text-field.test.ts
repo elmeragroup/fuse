@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { cn } from "../../styles/cn";
-import { fieldBox, readOnlyFillCancelClass, readOnlyFillClass } from "../../styles/field-box";
-import { cardVariants } from "../card/card-variants";
-import { fieldFrameVariants } from "../field/field-frame-variants";
-import { textFieldVariants } from "./text-field-variants";
+import { cardVariants } from "@elmeragroup/fuse-core/components/card/card-variants";
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { textFieldVariants } from "@elmeragroup/fuse-core/components/text-field/text-field-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import {
+  fieldBox,
+  readOnlyFillCancelClass,
+  readOnlyFillClass,
+} from "@elmeragroup/fuse-core/styles/field-box";
 
 describe("textFieldVariants", () => {
   it("composes FieldFrame recipe slots under its public slot names", () => {

@@ -1,7 +1,8 @@
 import { expect } from "vitest";
 
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import type { ColorScheme, ColorSchemeBootstrapManifest } from "../src/theme/color-scheme";
-import type { ThemeInput } from "../src/theme/theme-input";
 import { useTheme } from "../src/theme/theme-provider";
 import { useColorScheme } from "../src/theme/use-color-scheme";
 import { stampTheme } from "./theme-fixtures";

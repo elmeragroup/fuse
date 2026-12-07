@@ -21,6 +21,14 @@ packages/fuse/scripts
 packages/fuse/package.json
 packages/fuse/tsconfig.json
 packages/fuse/tsdown.config.ts
+packages/fuse/tsconfig.build.json
+
+# Core, whose modules the Fuse build emits and the theme imports from source
+packages/fuse-core/src
+:(exclude,glob)packages/fuse-core/src/**/*.test.*
+packages/fuse-core/package.json
+packages/fuse-core/scripts
+:(exclude,glob)packages/fuse-core/scripts/**/*.test.*
 
 # The color package, which Fuse's theme and the kit import from source
 packages/color/src

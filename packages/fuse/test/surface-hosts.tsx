@@ -4,6 +4,9 @@
 // from the host's fill class, never from the part under test.
 import type { ReactElement, ReactNode } from "react";
 
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import { Accordion } from "../src/components/accordion";
 import { Alert } from "../src/components/alert/alert";
 import { Calendar } from "../src/components/calendar";
@@ -16,8 +19,6 @@ import { Frame } from "../src/components/frame/frame";
 import { Item } from "../src/components/item";
 import { Popover } from "../src/components/popover";
 import { Table, VerticalTable } from "../src/components/table/table";
-import type { ResolvedColorScheme } from "../src/theme/color-scheme-types";
-import type { ThemeInput } from "../src/theme/theme-input";
 import { RowTitle } from "./selection-row";
 import { renderIn, shown } from "./surface-paint";
 

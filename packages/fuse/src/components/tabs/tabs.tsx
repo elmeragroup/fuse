@@ -5,12 +5,13 @@ import type { ComponentProps, ReactElement } from "react";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import type { VariantProps } from "tailwind-variants";
 
-import { controlMd } from "../../styles/control-size-md";
-import { tabsTriggerShellClass } from "../../styles/inner-corner/tabs";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
-import { selfFocusRingClass } from "../../styles/utils";
-import { tabsListVariants } from "./tabs-variants";
+import {
+  tabsContentClass,
+  tabsRootClass,
+  tabsTriggerClass,
+} from "@elmeragroup/fuse-core/components/tabs/tabs-classes";
+import { tabsListVariants } from "@elmeragroup/fuse-core/components/tabs/tabs-variants";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 type TabsListPrimitiveProps = ComponentProps<typeof TabsPrimitive.List>;
 
@@ -28,7 +29,7 @@ export function TabsRoot({
       data-slot="tabs"
       data-orientation={orientation}
       orientation={orientation}
-      className={mergeClassName(className, "group/tabs flex gap-2 data-horizontal:flex-col")}
+      className={mergeClassName(className, tabsRootClass)}
       {...props}
     />
   );
@@ -74,22 +75,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
-      className={mergeClassName(
-        className,
-        controlMd.gap(),
-        controlMd.inset(),
-        controlMd.iconEdge(),
-        controlMd.type(),
-        "font-medium ease-out group-data-[variant=default]/tabs-list:data-active:shadow-sm relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center border border-transparent whitespace-nowrap text-muted-foreground transition-[color,background-color,border-color,box-shadow] duration-150 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start enabled-hover:text-foreground group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        tabsTriggerShellClass,
-        selfFocusRingClass,
-        nativeStateFaceClass,
-        dataStateFaceClass,
-        "bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        // oxlint-disable-next-line fuse/forced-state-arm -- The line list resets this fill and shows its underline, so the companion carries the default variant's scope.
-        "data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:text-card-foreground group-data-[variant=default]/tabs-list:data-active:forced-highlight",
-        "after:absolute after:mark-fill-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100"
-      )}
+      className={mergeClassName(className, tabsTriggerClass)}
       {...props}
     />
   );
@@ -106,7 +92,7 @@ export function TabsContent({
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={mergeClassName(className, "text-sm flex-1 data-ending-style:hidden", selfFocusRingClass)}
+      className={mergeClassName(className, tabsContentClass)}
       {...props}
     />
   );

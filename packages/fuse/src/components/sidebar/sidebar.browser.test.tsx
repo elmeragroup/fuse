@@ -1,6 +1,6 @@
 import { StrictMode, useLayoutEffect } from "react";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -94,6 +94,13 @@ describe("Sidebar toggle paths", () => {
     ["a press mid-composition", { metaKey: true, isComposing: true }, "window", false],
     ["a press typed into a textarea", { metaKey: true }, "Notes", false],
     ["a press typed into a contenteditable", { metaKey: true }, "Editor", false],
+    // The window sees the shadow host as the target, so only the composed path names the textarea.
+    [
+      "a press typed into a textarea in an open shadow root",
+      { metaKey: true, composed: true },
+      "shadow",
+      false,
+    ],
   ] as const)("ignores %s", async (_case, init, target, handled) => {
     renderThemed(
       <>
@@ -102,14 +109,33 @@ describe("Sidebar toggle paths", () => {
         <div role="textbox" aria-label="Editor" contentEditable suppressContentEditableWarning />
       </>
     );
+    const shadowNotes = document.createElement("textarea");
+    const shadowHost = document.createElement("div");
+    shadowHost.attachShadow({ mode: "open" }).append(shadowNotes);
+    document.body.append(shadowHost);
+    onTestFinished(() => shadowHost.remove());
     const event = await pressB(
       init,
-      target === "window" ? window : roleNamed("textbox", target),
+      target === "window" ? window : target === "shadow" ? shadowNotes : roleNamed("textbox", target),
       handled ? (pressed) => pressed.preventDefault() : undefined
     );
     // Only the handler that took it marks it handled; the sidebar never does.
     expect(event.defaultPrevented).toBe(handled);
     expect(sidebarRoot().getAttribute("data-state")).toBe("expanded");
+  });
+
+  it("toggles from a press in a select, which takes no typed text", async () => {
+    renderThemed(
+      <>
+        <Frame />
+        <select aria-label="Team">
+          <option>Design</option>
+          <option>Engineering</option>
+        </select>
+      </>
+    );
+    expect((await pressB({ metaKey: true }, roleNamed("combobox", "Team"))).defaultPrevented).toBe(true);
+    expect(sidebarRoot().getAttribute("data-state")).toBe("collapsed");
   });
 
   it("toggles from the Trigger, named by the dictionary, and runs the caller's onClick first", async () => {

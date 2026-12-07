@@ -6,11 +6,12 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { fileUploadVariants } from "@elmeragroup/fuse-core/components/file-upload/file-upload-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { useFileUploadContext } from "./file-upload-context";
-import { fileUploadVariants } from "./file-upload-variants";
 
 const styles = fileUploadVariants();
 

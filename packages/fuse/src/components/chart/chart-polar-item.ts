@@ -9,7 +9,8 @@
  */
 import type { ReactNode } from "react";
 
-import { countOf } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+
 import type { SupportedLocale } from "../../intl/locale-context";
 import type { CenterModel, PolarKernel, PolarModel } from "./chart-polar-context";
 import type { ChartReadout, ReadoutItem } from "./chart-readout-port";

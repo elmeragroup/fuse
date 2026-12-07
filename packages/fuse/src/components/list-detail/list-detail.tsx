@@ -6,18 +6,19 @@ import { createContext, use, useId, useLayoutEffect, useRef, useState } from "re
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { listDetailVariants } from "@elmeragroup/fuse-core/components/list-detail/list-detail-variants";
+import { overlayTitleClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { containsAcrossShadowRoots, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
-import { activeElementFrom } from "../../internal/active-element";
 import { definedProps } from "../../internal/defined-props";
-import { containsAcrossShadowRoots, isHTMLElement } from "../../internal/dom-node";
 import { finalFocusUnlessMoved } from "../../internal/final-focus";
-import { cn } from "../../styles/cn";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayTitleClass } from "../overlay/overlay-classes";
 import { SheetClose, SheetContent, SheetRoot, SheetTitle } from "../sheet/sheet";
 import type { SheetContentProps } from "../sheet/sheet";
-import { listDetailVariants } from "./list-detail-variants";
 
 const styles = listDetailVariants();
 

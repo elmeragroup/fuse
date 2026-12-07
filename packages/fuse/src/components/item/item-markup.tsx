@@ -2,14 +2,20 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import {
+  itemActionsClass,
+  itemContentClass,
+  itemDescriptionClass,
+  itemHeaderClass,
+} from "@elmeragroup/fuse-core/components/item/item-class";
+import { itemFooterVariants } from "@elmeragroup/fuse-core/components/item/item-footer-variants";
+import { itemMediaVariants } from "@elmeragroup/fuse-core/components/item/item-media-variants";
+import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
+import type { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { itemActionsClass, itemContentClass, itemDescriptionClass, itemHeaderClass } from "./item-class";
-import { itemFooterVariants } from "./item-footer-variants";
-import { itemMediaVariants } from "./item-media-variants";
 import { itemRootProps } from "./item-root-props";
-import { ITEM_TITLE_CLASSES } from "./item-title-classes";
-import type { itemVariants } from "./item-variants";
 
 /**
  * The out-of-group `Item.Root` element. It has no hooks and no `render` prop, so Alert can

@@ -7,18 +7,23 @@ import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import type { VariantProps } from "tailwind-variants";
 
+import {
+  radioIconButtonVariants,
+  radioRowVariants,
+  radioVariants,
+} from "@elmeragroup/fuse-core/components/radio-group/radio-group-variants";
+import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldItem } from "../field/field";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectionGroupLayout, SelectionItemGroup } from "../selection-item/selection-item";
-import { selectionGroupOrientationVariants } from "../selection-item/selection-item-variants";
-import { radioIconButtonVariants, radioRowVariants, radioVariants } from "./radio-group-variants";
 
 const slots = radioVariants();
 const rowSlots = radioRowVariants();

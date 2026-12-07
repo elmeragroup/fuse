@@ -5,11 +5,12 @@ import type { ComponentProps, ReactElement } from "react";
 
 import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/navigation-menu";
 
+import { navigationMenuVariants } from "@elmeragroup/fuse-core/components/navigation-menu/navigation-menu-variants";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { CaretDown } from "../../icons/generated/caret-down";
-import { mergeClassName } from "../../styles/merge-class-name";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
-import { navigationMenuVariants } from "./navigation-menu-variants";
 
 /** The recipe's slots, resolved once at module scope. The Trigger and Link resolve theirs per call. */
 const slots = navigationMenuVariants();

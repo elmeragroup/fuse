@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { TrendUp as PhosphorTrendUp } from "@phosphor-icons/react/dist/ssr/TrendUp";
+import { TrendUp as glyph } from "@elmeragroup/fuse-core/icons/phosphor/trend-up";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const TrendUp = createElmeraIcon(PhosphorTrendUp, "TrendUp");
+export const TrendUp = createElmeraIcon(glyph, "TrendUp");

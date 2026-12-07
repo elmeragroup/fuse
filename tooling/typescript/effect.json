@@ -22,8 +22,10 @@
         // The unstable modules Fuse's scripts and tooling build on: the CLI, HTTP, child-process, file-system and
         // terminal services, the platform layers that provide them, the test kit, and Stream's byte limit. The MCP
         // server (apps/mcp) adds the AI modules, whose MCP server it runs, and ByteSize, which sizes its body limit.
+        // Fuse's Effect UI renderer, packages/fuse-effect, builds on Effect UI, which marks every export unstable.
         "allowedUnstableApis": [
           "effect/ai",
+          "effect/ui",
           "effect/ByteSize",
           "effect/cli",
           "effect/http",
@@ -238,9 +240,11 @@
           // read. A const for each one names a value used once and catches no defect.
           "yieldInCallArgument": "off",
 
-          // Maintainers. It checks a package's exported types for less stable Effect APIs. Fuse's Effect code lives in
+          // Maintainers. It checks a package's exported types for less stable Effect APIs. Fuse's Effect tooling lives in
           // private workspace packages (fuse-figma, tooling/*, scripts) that nothing outside the repo imports. The
-          // `EFFECT_IN_PUBLISHED` import restriction in oxlint.config.ts keeps Effect out of the published source.
+          // `EFFECT_IN_PUBLISHED` import restriction in oxlint.config.ts keeps Effect out of @elmeragroup/fuse and
+          // the core it inlines. @elmeragroup/fuse-effect exports Effect UI's unstable types by design, and peers
+          // Effect within one minor for that reason.
           "apiStabilityLeak": "off"
         }
       }

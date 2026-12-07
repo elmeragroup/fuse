@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { EyeSlash as PhosphorEyeSlash } from "@phosphor-icons/react/dist/ssr/EyeSlash";
+import { EyeSlash as glyph } from "@elmeragroup/fuse-core/icons/phosphor/eye-slash";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const EyeSlash = createElmeraIcon(PhosphorEyeSlash, "EyeSlash");
+export const EyeSlash = createElmeraIcon(glyph, "EyeSlash");

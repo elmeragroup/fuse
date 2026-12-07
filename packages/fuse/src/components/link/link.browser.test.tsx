@@ -107,7 +107,7 @@ describe("Link underline", () => {
       expect(pageContrast(link)).toBeGreaterThanOrEqual(4.5);
       const rest = drawnLook(link);
       await userEvent.hover(link);
-      await Promise.all(link.getAnimations().map((animation) => animation.finished));
+      await Promise.allSettled(link.getAnimations().map((animation) => animation.finished));
       expect(drawnLook(link)).toEqual(rest);
     }
   );

@@ -310,10 +310,10 @@ const buttonLabelPadding = (size: (typeof BUTTON_LABEL_SIZES)[number]) =>
  *   description is one line of `--label-text` at `leading-snug`.
  * - A menu row's indicator room and its inset compile to one formula, `--row-px` plus 1.5rem, and
  *   the builder binds by code syntax, so one variable, `row-indicator-room`, serves both.
- * - An Input group addon that holds a button pads its outer side by `--control-px-icon-md` and
- *   pulls back 4px with a negative margin. The kit folds the margin into the padding, which no class
- *   spells, so `addon-px-button` binds by the affine value the fold makes, and the button's corner,
- *   the field corner less the border and that padding, binds by code syntax.
+ * - An Input group addon that holds a button pads its outer side by `--control-px-icon-md` less
+ *   `--spacing`. Its class spells that through `var(--spacing)`, so `addon-px-button` binds by the
+ *   affine value of the padding, and the button's corner, the field corner less the border and that
+ *   padding, binds by code syntax.
  * - A Button label edge pads by its size's `--control-px-button-*`, at least the identity's
  *   `--button-label-px-min`. The floor syncs as a theme formula of its own, whose single `var()`
  *   keeps the builder from substituting the floor's 0px fallback, so the label's `max()` binds
@@ -595,7 +595,7 @@ const FORMULA_VARIABLES = [
     length: (metric) => metric("control-px-icon-md") - 4,
     scopes: ["GAP"],
     description:
-      "The padding on the outer side of an Input group addon that holds a button, such as the caret of a Combobox: control-px-icon-md less the 4px that the negative margin of the addon takes back. Figma variables cannot compute, so the sync writes the result for each density.",
+      "The padding on the outer side of an Input group addon that holds a button, such as the caret of a Combobox: control-px-icon-md less 4px. Figma variables cannot compute, so the sync writes the result for each density.",
   },
   {
     name: "field-box-content-h",

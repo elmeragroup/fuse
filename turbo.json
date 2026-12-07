@@ -39,10 +39,16 @@
       "inputs": [
         "scripts/**",
         "packages/fuse/scripts/**",
-        // entries.ts imports the roster and build-css.ts imports the theme generators, so a
+        // entries.ts imports the roster and the package checks import Fuse's theme modules, so a
         // roster or theme edit must miss this task's cache.
         "packages/fuse/src/icons/roster.ts",
         "packages/fuse/src/theme/**",
+        // build-css.ts imports the theme generators, which live in core, and the scripts import core's
+        // source-closure module.
+        "packages/fuse-core/src/**",
+        "packages/fuse-core/scripts/**",
+        // The scripts import core's modules through its exports, which its manifest declares.
+        "packages/fuse-core/package.json",
         // The theme generators parse and mix colors through the color package.
         "packages/color/src/**",
         // scripts/tsconfig.json type-checks the lint config with the scripts.

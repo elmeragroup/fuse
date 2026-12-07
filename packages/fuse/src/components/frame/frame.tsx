@@ -1,9 +1,17 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Children, Fragment, isValidElement } from "react";
 
+import {
+  frameDescriptionClass,
+  frameFooterClass,
+  frameHeaderClass,
+  framePanelClass,
+  frameRootClass,
+  frameTitleClass,
+} from "@elmeragroup/fuse-core/components/frame/frame-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { isTextValueNode } from "../../internal/is-text-node";
-import { cn } from "../../styles/cn";
-import { framePanelShellClass, frameShellClass } from "../../styles/inner-corner/frame";
 import { Table, VerticalTable } from "../table/table";
 
 export type FrameRootProps = ComponentProps<"div"> & {
@@ -70,39 +78,7 @@ export type FrameFooterProps = ComponentProps<"footer">;
  * footer. It hands its panels and Tables the corner they take, concentric with its `rounded-xl`.
  */
 function FrameRoot({ className, layout = "gutter", ...props }: FrameRootProps): ReactElement {
-  return (
-    <div
-      data-slot="frame"
-      data-layout={layout}
-      className={cn(
-        frameShellClass,
-        "relative flex flex-col bg-muted/72 bg-clip-padding",
-        // Each layout keys on `data-layout` and reaches the Frame's items through the `frame-*`
-        // variants in `frame-variants.css`, as `inner-corner/frame.ts` defines them. The gutter
-        // layout sets adjacent panels 4px apart.
-        "data-[layout=gutter]:frame-seam-lower:mt-1",
-        // The stacked and flush layouts join adjacent panels: the shell squares the corners that
-        // meet, the lower panel drops the border they would share, and the upper one hides the
-        // highlight that would darken it.
-        "not-data-[layout=gutter]:frame-seam-upper:before:hidden not-data-[layout=gutter]:frame-seam-lower:border-t-0",
-        // A Collapsible.Content clips its overflow for its height transition, which would cut off
-        // a panel's shadow. In a Frame it clips with a clip-path instead, which follows the
-        // animating height and reaches past the box as far as the shadow the root publishes, plus
-        // the overhang of a flush item: the blur to the sides, the offset and the blur below, and
-        // the blur less the offset above, or the overhang where a section starts a flush Frame.
-        // `flow-root` keeps the block formatting context the clip gave it, so a child's margin
-        // stays inside.
-        "frame-section:flow-root frame-section:overflow-visible frame-section:[clip-path:inset(calc(-1*max(var(--frame-overhang),var(--frame-shadow-blur)-var(--frame-shadow-y)))_calc(-1*(var(--frame-shadow-blur)+var(--frame-overhang)))_calc(-1*(var(--frame-shadow-y)+var(--frame-shadow-blur)+var(--frame-overhang))))]",
-        // Flush items pull over the root's border by the overhang at its sides, and at its top and
-        // bottom when they start or end it, so their own border draws the Frame's edge there.
-        // Their highlight would darken that edge, so it hides. A Table container's full width
-        // would stop its end short of the border, so it sizes to its margins instead.
-        "data-[layout=flush]:frame-item:-mx-(--frame-overhang) data-[layout=flush]:frame-panel-item:before:hidden data-[layout=flush]:frame-table-item:w-auto data-[layout=flush]:frame-first-item:-mt-(--frame-overhang) data-[layout=flush]:frame-last-item:-mb-(--frame-overhang)",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <div data-slot="frame" data-layout={layout} className={cn(frameRootClass, className)} {...props} />;
 }
 
 /**
@@ -152,23 +128,11 @@ function FramePanel({ className, ...props }: FramePanelProps): ReactElement {
     <div
       data-slot="frame-panel"
       data-sole-table={holdsOnlyTable(props.children)}
-      className={cn(
-        framePanelShellClass,
-        "before:shadow-[0_1px_--theme(--color-black/6%)] relative bg-panel bg-clip-padding text-panel-foreground shadow-[shadow:0_var(--frame-shadow-y,1px)_var(--frame-shadow-blur,2px)_0_black]/5 [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-panel)] before:pointer-events-none before:absolute before:inset-0",
-        className
-      )}
+      className={cn(framePanelClass, className)}
       {...props}
     />
   );
 }
-
-/**
- * The header and footer bars' padding. The inline padding is the Frame's bar inset, or the large
- * surface tier outside a Frame, and the block padding is half that tier.
- */
-const barPaddingClass = cn(
-  "px-[var(--frame-bar-inset,var(--surface-pad-lg))] py-[calc(var(--surface-pad-lg)/2)]"
-);
 
 /**
  * A header band in the Frame's muted surface. In a Frame its inline padding starts its text on
@@ -178,49 +142,24 @@ const barPaddingClass = cn(
  * draws the shared focus ring inside its edges.
  */
 function FrameHeader({ className, ...props }: FrameHeaderProps): ReactElement {
-  return (
-    <header
-      data-slot="frame-panel-header"
-      className={cn(
-        "flex flex-col has-[>[data-slot=collapsible-trigger]]:p-0",
-        barPaddingClass,
-        // The trigger pads as `barPaddingClass` does, and takes the title's type.
-        "frame-header-trigger:font-semibold frame-header-trigger:text-sm frame-header-trigger:flex frame-header-trigger:w-full frame-header-trigger:cursor-pointer frame-header-trigger:items-center frame-header-trigger:justify-between frame-header-trigger:gap-2 frame-header-trigger:rounded-inner frame-header-trigger:px-[var(--frame-bar-inset,var(--surface-pad-lg))] frame-header-trigger:py-[calc(var(--surface-pad-lg)/2)] frame-header-trigger:text-start",
-        // oxlint-disable-next-line elmera/no-local-focus-ring -- the shared self ring, drawn inset
-        "frame-header-trigger:focus-visible:ring-inset",
-        "frame-header-trigger:*:[svg]:size-4 frame-header-trigger:*:[svg]:shrink-0 frame-header-trigger:*:[svg]:text-muted-foreground frame-header-trigger:*:[svg]:transition-transform frame-header-trigger:*:[svg]:duration-200 frame-header-trigger:data-panel-open:*:[svg]:rotate-180",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <header data-slot="frame-panel-header" className={cn(frameHeaderClass, className)} {...props} />;
 }
 
 /** The header's title, in the small semibold type. */
 function FrameTitle({ className, ...props }: FrameTitleProps): ReactElement {
-  return <div data-slot="frame-panel-title" className={cn("text-sm font-semibold", className)} {...props} />;
+  return <div data-slot="frame-panel-title" className={cn(frameTitleClass, className)} {...props} />;
 }
 
 /** The header's description, in the small muted type. */
 function FrameDescription({ className, ...props }: FrameDescriptionProps): ReactElement {
   return (
-    <div
-      data-slot="frame-panel-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
+    <div data-slot="frame-panel-description" className={cn(frameDescriptionClass, className)} {...props} />
   );
 }
 
 /** A footer band in the Frame's muted surface, padded as the header is, so its text lines up too. */
 function FrameFooter({ className, ...props }: FrameFooterProps): ReactElement {
-  return (
-    <footer
-      data-slot="frame-panel-footer"
-      className={cn("flex flex-col gap-1", barPaddingClass, className)}
-      {...props}
-    />
-  );
+  return <footer data-slot="frame-panel-footer" className={cn(frameFooterClass, className)} {...props} />;
 }
 
 FrameRoot.displayName = "Frame.Root";

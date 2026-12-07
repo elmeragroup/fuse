@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { StopCircle as PhosphorStopCircle } from "@phosphor-icons/react/dist/ssr/StopCircle";
+import { StopCircle as glyph } from "@elmeragroup/fuse-core/icons/phosphor/stop-circle";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const StopCircle = createElmeraIcon(PhosphorStopCircle, "StopCircle");
+export const StopCircle = createElmeraIcon(glyph, "StopCircle");

@@ -6,7 +6,8 @@
 
 import type { PointerEvent } from "react";
 
-import { isElement, isNode } from "../../internal/dom-node";
+import { isElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import type { DateInputBoundary } from "./date-input-boundary";
 import type { DateInputFocusDirection } from "./date-input-session";
 

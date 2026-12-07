@@ -22,39 +22,18 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
-import { useIsMobile } from "../../hooks/use-is-mobile";
-import { useLocalizedStrings } from "../../hooks/use-localized-strings";
-import { useStableCallback } from "../../hooks/use-stable-callback";
-import { SidebarSimple } from "../../icons/generated/sidebar-simple";
-import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
-import { definedProps } from "../../internal/defined-props";
-import { isTextEntry } from "../../internal/text-entry";
-import { cn } from "../../styles/cn";
-import { sidebarMenuActionShellClass } from "../../styles/inner-corner/sidebar";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { nativeStateFaceClass } from "../../styles/state-face";
-import { selfFocusRingClass } from "../../styles/utils";
-import { Button } from "../button/button";
-import type { ButtonProps } from "../button/button";
-import { InputControl } from "../input/input";
-import { inputVariants } from "../input/input-class";
-import { OverlayCloseButton } from "../overlay/overlay-close-button";
-import { Separator } from "../separator/separator";
-import type { SeparatorProps } from "../separator/separator";
-import {
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetRoot,
-  SheetTitle,
-} from "../sheet/sheet";
-import { Skeleton } from "../skeleton/skeleton";
-import { TooltipContent, TooltipRoot, TooltipTrigger } from "../tooltip/tooltip";
-import type { TooltipContentProps } from "../tooltip/tooltip";
-import { sidebarStrings } from "./intl";
+import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
+import { sidebarStrings } from "@elmeragroup/fuse-core/components/sidebar/intl/index";
 import {
   sidebarContentClass,
+  sidebarGroupActionClass,
+  sidebarMenuActionClass,
+  sidebarMenuActionShowOnHoverClass,
+  sidebarMobileBodyClass,
+  sidebarMobileClass,
+  sidebarMobileCloseRowClass,
+  sidebarMobileColumnClass,
+  sidebarMobileHeaderClass,
   sidebarGroupClass,
   sidebarGroupContentClass,
   sidebarGroupLabelClass,
@@ -73,51 +52,52 @@ import {
   sidebarSectionClass,
   sidebarSeparatorClass,
   sidebarTriggerClass,
-} from "./sidebar-class";
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-class";
 import {
-  sidebarGroupActionBoxClass,
   sidebarMenuButtonVariants,
-  sidebarMenuActionBoxClass,
   sidebarMenuSubButtonVariants,
   sidebarPanelVariants,
   sidebarWrapperVariants,
-} from "./sidebar-variants";
-import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON, SIDEBAR_WIDTH_MOBILE } from "./sidebar-width";
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-variants";
+import {
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_ICON,
+  SIDEBAR_WIDTH_MOBILE,
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-width";
+import {
+  SIDEBAR_COOKIE_MAX_AGE,
+  SIDEBAR_COOKIE_NAME,
+  SIDEBAR_KEYBOARD_SHORTCUT,
+  isSidebarShortcut,
+} from "@elmeragroup/fuse-core/dom/sidebar-shortcut";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
-/**
- * The cookie a page Sidebar writes its open state to. Keep the colon, because the funnel
- * `layout.tsx` reads `cookieStore.get("sidebar:state")` on the server for the first paint, so the
- * shadcn template's underscore name would break it without an error.
- */
-export const SIDEBAR_COOKIE_NAME = "sidebar:state";
-/** Cookie lifetime in seconds: seven days. */
-export const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-/**
- * The key that toggles the sidebar together with the platform's command modifier, ⌘ or `metaKey`
- * on Apple platforms, where Ctrl+B moves the caret, and Ctrl or `ctrlKey` elsewhere.
- */
-export const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+import { useIsMobile } from "../../hooks/use-is-mobile";
+import { useLocalizedStrings } from "../../hooks/use-localized-strings";
+import { useStableCallback } from "../../hooks/use-stable-callback";
+import { SidebarSimple } from "../../icons/generated/sidebar-simple";
+import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
+import { definedProps } from "../../internal/defined-props";
+import { Button } from "../button/button";
+import type { ButtonProps } from "../button/button";
+import { InputControl } from "../input/input";
+import { OverlayCloseButton } from "../overlay/overlay-close-button";
+import { Separator } from "../separator/separator";
+import type { SeparatorProps } from "../separator/separator";
+import {
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetRoot,
+  SheetTitle,
+} from "../sheet/sheet";
+import { Skeleton } from "../skeleton/skeleton";
+import { TooltipContent, TooltipRoot, TooltipTrigger } from "../tooltip/tooltip";
+import type { TooltipContentProps } from "../tooltip/tooltip";
 
-/** Apple platforms, where ⌘ is the command modifier and Ctrl+B moves the caret back. */
-const APPLE_PLATFORM = /mac|iphone|ipad|ipod/iu;
-
-/**
- * Whether a keydown is the sidebar shortcut: B with the platform's command modifier alone, not
- * already handled by another listener, not mid-composition and not typed into a text field, so
- * an editor's own ⌘B for bold and the caret keys keep working. It reads the platform per event,
- * so the server render never touches `navigator`.
- */
-function isSidebarShortcut(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) {
-    return false;
-  }
-  if (event.key !== SIDEBAR_KEYBOARD_SHORTCUT) {
-    return false;
-  }
-  const isApple = APPLE_PLATFORM.test(navigator.platform);
-  const hasCommandModifier = isApple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-  return hasCommandModifier && !isTextEntry(event.target);
-}
+export { SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT };
 
 export type SidebarContextValue = {
   /** `expanded` while `open` is true, `collapsed` otherwise. */
@@ -474,20 +454,20 @@ export function SidebarRoot({
           data-slot="sidebar"
           data-mobile="true"
           showCloseButton={false}
-          className={cn("w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground", className)}
+          className={cn(sidebarMobileClass, className)}
           {...props}
           style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE, ...style }}>
-          <SheetHeader className="sr-only">
+          <SheetHeader className={sidebarMobileHeaderClass}>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">
+          <div className={sidebarMobileColumnClass}>
             {/* The close sits in a normal-flow header row rather than absolute over the
                 content, so no section reserves a magic offset for it. */}
-            <div className="flex shrink-0 justify-end p-2">
+            <div className={sidebarMobileCloseRowClass}>
               <SheetClose render={<OverlayCloseButton />} />
             </div>
-            <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
+            <div className={sidebarMobileBodyClass}>{children}</div>
           </div>
         </SheetContent>
       </SheetRoot>
@@ -704,13 +684,7 @@ export function SidebarGroupAction({ className, render, ...props }: SidebarGroup
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
-        className: cn(
-          sidebarGroupActionBoxClass,
-          "absolute right-3 flex items-center justify-center rounded-md p-0 text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
-          selfFocusRingClass,
-          nativeStateFaceClass,
-          className
-        ),
+        className: cn(sidebarGroupActionClass, className),
       },
       props
     ),
@@ -846,30 +820,7 @@ export function SidebarMenuAction({
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
-        className: cn(
-          sidebarMenuActionShellClass,
-          sidebarMenuActionBoxClass,
-          "absolute right-1 flex items-center justify-center p-0 text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground enabled-hover:bg-sidebar-accent enabled-hover:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
-          // The action is a sibling of the active row, outside its forced highlight. Forced
-          // colors would draw its icon in CanvasText and its focus outline in Highlight, which
-          // barely show on the row's Highlight fill, its hover fill in Canvas, and a Canvas
-          // backplate behind text it holds. On an enabled active row it opts out of forced colors,
-          // draws its content, a child that sets its own color included, and its focus outline in
-          // HighlightText on no fill, and drops the focus ring's box-shadow, which would paint in
-          // the theme's ring color. A filled child drops its background and shadow, apart from a
-          // mark-fill mark, and keeps its shape as a HighlightText border, as the forced-highlight
-          // utility does. A mark-fill mark, such as an unread dot, fills with HighlightText
-          // through `--mark-fill-forced`. The outline sits inside the action's edge: a `sm` row
-          // leaves 2px above and below the action, so an outline outside it would leave the row's
-          // fill. A disabled active row has no fill, so there the action keeps the usual forced
-          // colors.
-          "forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:bg-transparent! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[box-shadow:none]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:-outline-offset-2! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:outline-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:forced-color-adjust-none forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:[--mark-fill-forced:HighlightText] forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:border-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:text-[HighlightText]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:[box-shadow:none]! forced-colors:peer-data-active/menu-button:peer-not-disabled-state/menu-button:**:not-[[class*=mark-fill-]]:bg-transparent!",
-          selfFocusRingClass,
-          nativeStateFaceClass,
-          showOnHover &&
-            "md:opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 peer-data-active/menu-button:text-sidebar-accent-foreground aria-expanded:opacity-100",
-          className
-        ),
+        className: cn(sidebarMenuActionClass, showOnHover && sidebarMenuActionShowOnHoverClass, className),
       },
       props
     ),

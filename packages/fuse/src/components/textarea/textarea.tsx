@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { cn } from "../../styles/cn";
-import { textareaVariants } from "./textarea-class";
+import { textareaVariants } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /** Props for {@link Textarea}. */
 export type TextareaProps = Omit<ComponentProps<"textarea">, "aria-label" | "rows" | "autoComplete"> & {

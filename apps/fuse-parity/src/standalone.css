@@ -1,0 +1,19 @@
+/*
+ * Both renderers' standalone paths on one page, for the suites that draw both at once and compare
+ * their markup: Fuse's prebuilt, preflight-free stylesheet and themes, then fuse-effect's prebuilt
+ * sheet. Row C's captures shoot each side under its own renderer's sheet alone, from
+ * `standalone-react.css` and `standalone-effect.css`.
+ */
+@import "@elmeragroup/fuse/styles.css";
+@import "@elmeragroup/fuse/themes.css";
+@import "@elmeragroup/fuse-effect/styles.css";
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  margin: 0;
+}

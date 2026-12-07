@@ -6,6 +6,8 @@ import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { resetCountryNameCache } from "@elmeragroup/fuse-core/components/phone-number-field/country-names";
+import { defaultMetadata } from "@elmeragroup/fuse-core/components/phone-number-field/phone-engine";
 import { PhoneNumberField } from "@elmeragroup/fuse/phone-number-field";
 import { TextField } from "@elmeragroup/fuse/text-field";
 
@@ -28,8 +30,6 @@ import {
   roleNamed,
   textboxNamed,
 } from "../../../test/themed-browser-render";
-import { resetCountryNameCache } from "./country-names";
-import { defaultMetadata } from "./phone-engine";
 
 const SELECT_COUNTRY_COPY = {
   "nb-NO": "Velg land",

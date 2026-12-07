@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { cn } from "../../styles/cn";
-import { ITEM_DESCRIPTION_CLASSES } from "../item/item-description-classes";
+import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
+import { selectionDescriptionClass } from "@elmeragroup/fuse-core/components/selection-item/selection-item-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * The option's supporting text. It sits inside the row's label, so it is part of the
@@ -17,7 +18,7 @@ export function SelectionItemDescription({ className, ...props }: ComponentProps
   return (
     <p
       data-slot="selection-item-description"
-      className={cn(ITEM_DESCRIPTION_CLASSES, "text-(length:--label-text)/normal", className)}
+      className={cn(ITEM_DESCRIPTION_CLASSES, selectionDescriptionClass, className)}
       {...props}
     />
   );

@@ -5,7 +5,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runCommandAsync } from "./run-command";
+import { runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
 
 /** A case file, as its source path and its file name in the consumer's `cases/` folder. */
 export type TypeCase = readonly [source: string, name: string];

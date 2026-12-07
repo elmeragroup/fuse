@@ -19,11 +19,14 @@ import type { ComponentProps, MouseEvent, ReactElement, ReactNode } from "react"
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { calendarVariants } from "@elmeragroup/fuse-core/components/calendar/calendar-variants";
+import { calendarStrings } from "@elmeragroup/fuse-core/components/calendar/intl/index";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { monthWeeks } from "../../temporal/month-grid";
 import { referenceDay } from "../../temporal/reference-day";
 import { Button } from "../button/button";
@@ -54,8 +57,6 @@ import {
   formatWeekdayName,
 } from "./calendar-format";
 import { useCalendarSelector, useCalendarStateField } from "./calendar-store";
-import { calendarVariants } from "./calendar-variants";
-import { calendarStrings } from "./intl";
 
 const styles = calendarVariants();
 

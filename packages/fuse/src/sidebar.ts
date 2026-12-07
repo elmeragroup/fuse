@@ -8,7 +8,11 @@ export {
   SIDEBAR_KEYBOARD_SHORTCUT,
   useSidebar,
 } from "./components/sidebar/sidebar";
-export { SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON, SIDEBAR_WIDTH_MOBILE } from "./components/sidebar/sidebar-width";
+export {
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_ICON,
+  SIDEBAR_WIDTH_MOBILE,
+} from "@elmeragroup/fuse-core/components/sidebar/sidebar-width";
 export { Sidebar } from "./components/sidebar";
 export type {
   SidebarBounds,

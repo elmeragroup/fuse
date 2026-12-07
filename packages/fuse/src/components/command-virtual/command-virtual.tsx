@@ -6,9 +6,10 @@ import type { ComponentProps, ReactElement } from "react";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { cssLengthToPx } from "@elmeragroup/fuse-core/theme/css-values";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
-import { cn } from "../../styles/cn";
-import { cssLengthToPx } from "../../theme/css-values";
 import { CommandCompositionError } from "../command/command-error";
 import {
   CommandListTargetContext,

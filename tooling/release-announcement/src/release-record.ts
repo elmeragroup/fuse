@@ -1,6 +1,6 @@
 /**
- * A published release of `@elmeragroup/fuse`, as the release engine (`@elmeragroup/internal/release`)
- * records it. The engine keeps each release as a GitHub release whose tag names it and whose body is
+ * A published release, as the release engine (`@elmeragroup/internal/release`) records it. The
+ * record names no package; `released-package.ts` holds the one the release CLI selected. The engine keeps each release as a GitHub release whose tag names it and whose body is
  * a small JSON intent; the record turns from draft to published as the engine's last step.
  *
  * A record's tag is derived from its release: `v<version>` for a stable release and

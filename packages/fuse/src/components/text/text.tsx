@@ -6,9 +6,9 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import type { TextColorProps } from "../../styles/typography-fragments";
-import { textVariants } from "./text-variants";
+import { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 /** `Text` takes a native paragraph's props plus the recipe axes, `elementType` and `render`. */
 export type TextProps = ComponentPropsWithoutRef<"p"> &

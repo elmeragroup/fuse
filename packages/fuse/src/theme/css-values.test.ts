@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { cssFontWeight, cssLengthToPx, cssVarReference, remToPx } from "./css-values";
+import {
+  cssFontWeight,
+  cssLengthToPx,
+  cssVarReference,
+  remToPx,
+} from "@elmeragroup/fuse-core/theme/css-values";
 
 describe("cssVarReference", () => {
   it.each([

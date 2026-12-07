@@ -2,4 +2,4 @@
 // re-exports, with no `export *`, local declarations or directives. The exports and barrel generators read
 // this file, so change `package.json#exports` and `src/index.ts` only through them.
 export { Accordion } from "./components/accordion";
-export { accordionVariants } from "./components/accordion/accordion-variants";
+export { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";

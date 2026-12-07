@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "@elmeragroup/fuse-core/icons/roster";
+
 import { discoverJsEntriesFromAllowlist } from "../scripts/entries";
 import { buildSourceExportMap, exportBindingTarget, renderRootBarrel } from "../scripts/generate-exports";
-import { BESPOKE_ICON_NAMES, LOGO_NAMES, PHOSPHOR_ICON_NAMES } from "./icons/roster";
 
 const scratchDirs: string[] = [];
 
@@ -51,7 +52,7 @@ describe("barrel generation", () => {
     });
 
     const jsEntries = discoverJsEntriesFromAllowlist(packageRoot, [".", "theme", "badge"]);
-    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [] };
+    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [], coreSourceFiles: [] };
     const badge = jsEntries.find((entry) => entry.subpath === "badge");
     expect(badge?.inRootBarrel).toBe(true);
     expect(badge?.runtimeExports).toEqual(["Badge"]);
@@ -75,7 +76,7 @@ describe("barrel generation", () => {
     });
 
     const jsEntries = discoverJsEntriesFromAllowlist(packageRoot, [".", "theme", "badge", "data-table"]);
-    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [] };
+    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [], coreSourceFiles: [] };
     expect(jsEntries.find((entry) => entry.subpath === "data-table")?.inRootBarrel).toBe(false);
     expect(renderRootBarrel(discovered)).not.toContain("data-table");
     expect(jsEntries.find((entry) => entry.subpath === ".")?.runtimeExports).toEqual([
@@ -98,7 +99,7 @@ describe("barrel generation", () => {
     });
 
     const jsEntries = discoverJsEntriesFromAllowlist(packageRoot, [".", "theme", "badge", "chart"], []);
-    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [] };
+    const discovered = { jsEntries, cssEntries: [], assetPatterns: [], sourceFiles: [], coreSourceFiles: [] };
     expect(jsEntries.find((entry) => entry.subpath === "chart")?.inRootBarrel).toBe(false);
     expect(renderRootBarrel(discovered)).not.toContain(`"./chart"`);
     expect(jsEntries.find((entry) => entry.subpath === ".")?.runtimeExports).toEqual([

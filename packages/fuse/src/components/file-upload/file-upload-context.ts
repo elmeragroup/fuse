@@ -2,8 +2,8 @@
 
 import { createContext, use, useMemo } from "react";
 
-import type { ReadEntry } from "./read-files";
-import type { FileRules } from "./split-files";
+import type { ReadEntry } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
+import type { FileRules } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 
 /** What a FileUpload shows: whether a file drag is over a Dropzone, and whether it takes files. */
 export type FileUploadState = {

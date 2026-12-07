@@ -183,6 +183,37 @@ describe("InputGroup", () => {
     expect(events).not.toContain("click");
   });
 
+  it("keeps button addons inside a full-width group, a spacing step closer to the border than the icon inset", () => {
+    renderThemed(
+      <InputGroup.Root>
+        <InputGroup.Addon>
+          <InputGroup.Button>Paste</InputGroup.Button>
+        </InputGroup.Addon>
+        <InputGroup.Input aria-label="Reference" />
+        <InputGroup.Addon align="inline-end">
+          <InputGroup.Button>Look up</InputGroup.Button>
+        </InputGroup.Addon>
+      </InputGroup.Root>
+    );
+    const root = fieldBoxOf(textboxNamed("Reference"));
+    const box = root.getBoundingClientRect();
+    const border = Number.parseFloat(getComputedStyle(root).borderLeftWidth);
+    const style = getComputedStyle(document.documentElement);
+    const inset =
+      Number.parseFloat(style.getPropertyValue("--control-px-icon-md")) * Number.parseFloat(style.fontSize) -
+      Number.parseFloat(style.getPropertyValue("--spacing")) * Number.parseFloat(style.fontSize);
+    const start = roleNamed("button", "Paste");
+    const end = roleNamed("button", "Look up");
+    for (const addon of [start.parentElement, end.parentElement]) {
+      const rect = addon?.getBoundingClientRect();
+      expect(rect?.left).toBeGreaterThanOrEqual(box.left);
+      expect(rect?.right).toBeLessThanOrEqual(box.right);
+    }
+    expect(start.getBoundingClientRect().left - box.left - border).toBeCloseTo(inset, 1);
+    expect(box.right - border - end.getBoundingClientRect().right).toBeCloseTo(inset, 1);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  });
+
   it("keeps an enabled field editable and undimmed beside a disabled addon", async () => {
     renderThemed(
       <InputGroup.Root>

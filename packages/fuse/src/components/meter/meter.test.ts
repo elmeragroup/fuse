@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { getMeterLevel, meterPercentage } from "@elmeragroup/fuse-core/components/meter/get-meter-level";
+import { meterStrings } from "@elmeragroup/fuse-core/components/meter/intl/index";
+import { METER_CONSTANTS } from "@elmeragroup/fuse-core/components/meter/meter-constants";
+import type { MeterLevel, MeterMode } from "@elmeragroup/fuse-core/components/meter/meter-constants";
+import { meterToneCell } from "@elmeragroup/fuse-core/components/meter/meter-tone";
+import type { MeterIconName, MeterTone } from "@elmeragroup/fuse-core/components/meter/meter-tone";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { getMeterLevel, meterPercentage } from "./get-meter-level";
-import { meterStrings } from "./intl";
-import { METER_CONSTANTS } from "./meter-constants";
-import type { MeterLevel, MeterMode } from "./meter-constants";
-import { meterToneCell } from "./meter-tone";
-import type { MeterIconName, MeterTone } from "./meter-tone";
 
 const MODES = Object.values(METER_CONSTANTS.MODES);
 const LEVELS = Object.values(METER_CONSTANTS.LEVELS);

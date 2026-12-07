@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import { textareaFieldVariants } from "@elmeragroup/fuse-core/components/textarea-field/textarea-field-variants";
+
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { FieldControl } from "../field/field";
@@ -10,7 +12,6 @@ import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { Textarea } from "../textarea/textarea";
 import type { TextareaProps } from "../textarea/textarea";
-import { textareaFieldVariants } from "./textarea-field-variants";
 
 const slots = textareaFieldVariants();
 

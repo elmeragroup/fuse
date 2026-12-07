@@ -6,13 +6,15 @@ import type { DragEvent, MouseEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { isNode } from "../../internal/dom-node";
-import { pressesRegion } from "../../internal/own-click";
-import { cn } from "../../styles/cn";
-import { dragVerdict, isFileDrag } from "./drag-verdict";
+import { fileUploadVariants } from "@elmeragroup/fuse-core/components/file-upload/file-upload-variants";
+import { isNode } from "@elmeragroup/fuse-core/dom/dom-node";
+import { isFileDrag } from "@elmeragroup/fuse-core/dom/file-upload/document-drop-guard";
+import { read } from "@elmeragroup/fuse-core/dom/file-upload/read-files";
+import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
+import { dragVerdict } from "./drag-verdict";
 import { useFileUploadContext } from "./file-upload-context";
-import { fileUploadVariants } from "./file-upload-variants";
-import { read } from "./read-files";
 
 const styles = fileUploadVariants();
 

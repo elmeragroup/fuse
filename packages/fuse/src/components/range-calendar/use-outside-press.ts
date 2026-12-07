@@ -33,7 +33,7 @@
 
 import { useLayoutEffect } from "react";
 
-import { isElement, rootNodeChain } from "../../internal/dom-node";
+import { isElement, rootNodeChain } from "@elmeragroup/fuse-core/dom/dom-node";
 
 const CONTROL = "button, [role=button]";
 

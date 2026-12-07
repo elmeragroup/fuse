@@ -1,3 +1,5 @@
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import {
   COLOR_SCHEME_BOOTSTRAP_SOURCE_DUPLICATE,
   COLOR_SCHEME_BOOTSTRAP_SOURCE_KEY,
@@ -6,7 +8,6 @@ import {
   readColorSchemeBootstrapManifest,
 } from "./color-scheme";
 import type { ColorSchemeBootstrapManifest } from "./color-scheme";
-import { isThemeDevelopment } from "./validate-theme";
 
 const COLOR_SCHEME_BOOTSTRAP_MISSING_MESSAGE =
   "ThemeProvider did not find the color-scheme bootstrap manifest. Place ColorSchemeScript or colorSchemeScriptSource in the host document before paintable content.";

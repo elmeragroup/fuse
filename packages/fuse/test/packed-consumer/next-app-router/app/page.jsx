@@ -1,4 +1,5 @@
 import { Chart, Sparkline, formatChartValue } from "@elmeragroup/fuse/chart";
+import { Contract } from "@elmeragroup/fuse/icons";
 import { Item } from "@elmeragroup/fuse/item";
 import { Tabs } from "@elmeragroup/fuse/tabs";
 
@@ -8,6 +9,9 @@ import { OrdersTable } from "./orders-table";
 export default function Page() {
   return (
     <main>
+      {/* A drawing that defines ids, drawn twice by a server component: each instance takes its own ids from useId. */}
+      <Contract />
+      <Contract />
       <Item.Root>
         <Item.Content>
           <Item.Title id="server-title">Rendered on the server</Item.Title>

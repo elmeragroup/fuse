@@ -3,8 +3,43 @@
 `@elmeragroup/fuse` is the only published package. The
 [`@elmeragroup/internal` release engine](https://github.com/elmeragroup/internal)
 owns eligibility, version allocation, records, archive verification and promotion.
-The [CLI](release.ts), [pack adapter](../packages/fuse/scripts/release-pack.ts) and
+The [CLI](release.ts), its [package selection](release-package.ts), the selected package's
+pack adapter ([Fuse's](../packages/fuse/scripts/release-pack.ts),
+[fuse-effect's](../packages/fuse-effect/scripts/release-pack.ts)) and the
 [workflows](../.github/workflows/) own this repository's integration.
+
+## Package selection
+
+The release CLI chooses the package it releases from the workspace and the pending changesets.
+It skips every package whose manifest sets `"private": true`. When one package is public, that
+package releases whether or not changesets are pending, because a canary publishes on every
+push to `main` and a stable version commit has consumed its notes by the time it publishes.
+Today that package is `@elmeragroup/fuse`; `@elmeragroup/fuse-effect` stays private until its
+release step. The CLI reads no changeset in that case. When more than one package is public, the
+public packages that pending changesets name would release; the CLI reads the notes then, through
+the `@changesets/parse` version that `@changesets/cli` runs, so a note Changesets accepts never
+fails selection. `pnpm release retry` reads no notes, so it refuses more than one public package. `pnpm release package` prints the choice as JSON, its name and directory. The
+publish workflow installs the gates' browsers for that package, and the Slack announcement names
+it and reads its changelog.
+
+The CLI fails, publishing nothing, unless exactly one package would release. The engine's record
+tags (`v<version>`, `canary-<commit>`) name no package, its canary numbers are shared, and its
+record has no field for the pair a release tested, so it cannot release two packages from one
+repository. [#1385](https://github.com/elmeragroup/fuse/issues/1385) tracks that engine change.
+Until it lands, keep every package but one private. The retry input in
+[publish-release.yml](../.github/workflows/publish-release.yml) and the lookup in
+[find-release.ts](../tooling/release-announcement/src/find-release.ts) read today's tag names and
+change with it.
+
+The selected package must define the `package:check` and `test:packed-consumer` scripts that
+[release-gates.ts](../packages/fuse-core/scripts/release-gates.ts) lists, an
+`install:packed-browsers` script that installs the Playwright browsers its packed gate launches,
+and a pack adapter at `scripts/release-pack.ts` that exports `pack`. The CLI fails when it lacks
+one. The publish workflow runs the selected package's browser install, so Fuse's release installs
+only Chromium.
+`@elmeragroup/fuse-effect` has both gates and its adapter, and its build stamps the release into
+its published manifest as Fuse's does. Once #1385 lands, releasing it takes only dropping
+`"private": true` from its `package.json`.
 
 ## Activate publishing
 
@@ -63,7 +98,7 @@ bump; retrying the same commit cannot fix it. Fix release-PR errors on `main` an
 the bot refresh. Manually prepared version bumps are not a stable release path.
 
 Fuse publishes some dependencies at exact versions
-([published-dependencies.ts](../packages/fuse/scripts/published-dependencies.ts)), so consumers
+([published-dependencies.ts](../packages/fuse-core/scripts/published-dependencies.ts)), so consumers
 receive an upstream security fix only through a Fuse release. A Dependabot security PR for one of
 them ships with a patch changeset. If the fixed version is younger than `minimumReleaseAge`, add
 it to `minimumReleaseAgeExclude` by exact version in the same PR.
@@ -74,15 +109,16 @@ Publishing runs only in CI. The
 [publish workflow](../.github/workflows/publish-release.yml) calls
 `pnpm release publish <commit>` after both merge jobs, checks and browser, pass.
 The pack adapter builds with the release identity, packs once, and checks those
-exact bytes. [PUBLISH_GATES](../packages/fuse/scripts/release-pack.ts) owns the gate
-list; [turbo.json](../turbo.json) owns the merge dependencies. The publish adapter
-reruns its Chromium packed-consumer checks. It runs them again against the exact
+exact bytes. [PUBLISH_GATES](../packages/fuse-core/scripts/release-gates.ts) owns the gate
+list, and the adapter runs those scripts in the selected package;
+[turbo.json](../turbo.json) owns the merge dependencies. The publish adapter
+reruns its packed-consumer checks in their browsers. It runs them again against the exact
 publish bytes even though the merge browser job has passed.
 Local `pnpm ci:checks` includes both browser and packed-consumer tasks; `pnpm check` leaves
 the packed-consumer and package checks to CI.
 
 The adapter builds and runs its gates with the publish credentials removed from the
-environment ([release-credentials.ts](../packages/fuse/scripts/release-credentials.ts)). These
+environment ([release-credentials.ts](../packages/fuse-core/scripts/release-credentials.ts)). These
 are the GitHub token and the OIDC request pair, `ACTIONS_ID_TOKEN_REQUEST_URL` and
 `ACTIONS_ID_TOKEN_REQUEST_TOKEN`. The engine holds its GitHub token from before packing, and npm
 requests its OIDC token only at publication. [Authentication](#authentication-and-pending-work)
@@ -111,7 +147,9 @@ command. Both variables hold channel IDs. The steps are Effect programs in the p
 
 - [find-release.ts](../tooling/release-announcement/src/find-release.ts) runs in the publish job,
   right after the engine and still inside the `npm-release` concurrency group, and hands the
-  release it finds to the `notify` job as the outputs `release-tag` and `release`.
+  release it finds to the `notify` job as the outputs `release-tag` and `release`. The record
+  names no package, so the job also hands over `package`, the selection `pnpm release package`
+  printed, and both steps read it as `RELEASE_PACKAGE`.
 - [announce-release.ts](../tooling/release-announcement/src/announce-release.ts) runs in the
   `notify` job. It reads the notes from git, renders the version's changelog section to Slack
   sections ([release-notes.ts](../tooling/release-announcement/src/release-notes.ts) parses it as

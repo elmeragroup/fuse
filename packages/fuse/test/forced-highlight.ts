@@ -10,10 +10,10 @@ import { userEvent } from "vitest/browser";
 
 import * as Srgb from "@elmeragroup/color/srgb";
 
+import { toSrgb } from "./computed-srgb";
 import { systemColor, systemFace } from "./media-emulation";
 import { finishAnimations, pixelContrast, rgbAt, screenshotOf } from "./screenshot-pixels";
 import type { Point } from "./screenshot-pixels";
-import { toSrgb } from "./surface-paint";
 
 /** Whether a computed `clip-path` or `clip` hides all of an element, as `sr-only` sets them. */
 function clipsAll(style: CSSStyleDeclaration): boolean {

@@ -5,7 +5,8 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { cn } from "../../styles/cn";
+import { verticalTableHeaderClass } from "@elmeragroup/fuse-core/components/table/table-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /** Props for `VerticalTable.Header`, a native `h2`'s props and a `render` replacement. */
 export type VerticalTableHeaderProps = ComponentProps<"h2"> & {
@@ -27,7 +28,7 @@ export function VerticalTableHeader({ className, render, ...props }: VerticalTab
       "data-slot": "vertical-table-header",
       ...mergeProps<"h2">(
         {
-          className: cn("text-lg leading-snug font-medium font-heading text-inherit", className),
+          className: cn(verticalTableHeaderClass, className),
         },
         props
       ),
