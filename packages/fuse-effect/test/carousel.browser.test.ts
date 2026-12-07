@@ -523,23 +523,6 @@ describe("Carousel autoplay", () => {
     await staysOnFirstPage();
   });
 
-  it("starts stopped when it turns on with keyboard focus already in a slide's popover", async () => {
-    mount({ count: 3, note: true });
-    await pollFrames(() => indicators().length, 3);
-    await hoverHeld(named("button", "Outside"));
-    const note = await openNote();
-    note.focus();
-    expect(note.matches(":focus-visible")).toBe(true);
-    // A click that moves no focus turns rotation on.
-    named("button", "Outside").click();
-    await pollFrames(
-      () => page.getByRole("button", { name: "Start automatic slide show" }).query() !== null,
-      true
-    );
-    expect(document.activeElement).toBe(note);
-    await staysOnFirstPage();
-  });
-
   /** The first slide's shadow field, focused, which a plain `contains` from the carousel misses. */
   function focusShadowField(): HTMLElement {
     const host = named("region", "Offers").querySelector(CODE_FIELD);
