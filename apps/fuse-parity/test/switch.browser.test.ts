@@ -7,7 +7,7 @@ import { getOrThrow } from "@elmeragroup/color/result";
 import { cssVarColor, formNamed } from "../../../packages/fuse/test/themed-browser-render";
 import "../src/standalone.css";
 import { stampDocumentPerTest } from "./document-stamp";
-import { mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect-fixtures";
+import { mountSwitch, SWITCH_DEFAULTS } from "./fixtures/effect/form-controls";
 import { renderSwitchOracle } from "./fixtures/react-fixtures";
 
 // Oracle: React Fuse's Switch rendered beside Fuse's for Effect UI under the same sheet and theme.

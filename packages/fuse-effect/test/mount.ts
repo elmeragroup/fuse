@@ -19,12 +19,13 @@ afterEach(async () => {
  *
  * @param mount - Builds the mount layer for the container and a key unique on the page, such as
  *   `BrowserHost.mount(App, props, container, { key })`.
- * @param parent - Where the container goes, the body unless a case needs an ancestor of its own.
+ * @param parent - Where the container goes, the body unless a case needs an ancestor of its own,
+ *   such as a shadow root.
  * @returns The container, and `stop`, which unmounts the app before the test ends.
  */
 export function mountEffect(
   mount: (container: HTMLElement, key: string) => Layer.Layer<never>,
-  parent: Element = document.body
+  parent: ParentNode = document.body
 ) {
   const host = document.createElement("div");
   parent.append(host);

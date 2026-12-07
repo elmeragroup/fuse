@@ -566,7 +566,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "true",
-          "description": "Shows a close button, a ghost icon `Sheet.Close`, in the panel's top-right corner.",
+          "description": "Shows a close button, a ghost icon `Sheet.Close`, in the panel's top-right corner. A top sheet at a partial snap point shows it 16px below the panel's visible top edge.",
           "required": false
         },
         {

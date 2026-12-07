@@ -5,6 +5,9 @@ import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode, RefObject 
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
+import { alertDialogVariants } from "@elmeragroup/fuse-core/components/alert-dialog/alert-dialog-variants";
+import { alertDialogStrings } from "@elmeragroup/fuse-core/components/alert-dialog/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { Info } from "../../icons/generated/info";
 import { WarningOctagon } from "../../icons/generated/warning-octagon";
@@ -19,8 +22,6 @@ import {
   DialogTrigger,
 } from "../dialog/dialog";
 import type { DialogContentProps } from "../dialog/dialog";
-import { alertDialogVariants } from "./alert-dialog-variants";
-import { alertDialogStrings } from "./intl";
 
 // The Enter that submits a form often opens its confirmation while the key is still down, and focus
 // moves to Cancel or the action. A native button activates on each auto-repeat keydown, so the

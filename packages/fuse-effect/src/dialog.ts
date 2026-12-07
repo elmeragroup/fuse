@@ -1,4 +1,3 @@
-import { LocalizedStringFormatter } from "@internationalized/string";
 /**
  * Fuse's Dialog for Effect UI: the kit's `Dialog`, drawn from Fuse's dialog and overlay recipes,
  * with Fuse's corner close button named in the active locale.
@@ -31,31 +30,18 @@ import type * as Html from "effect/ui/html/Html";
 import { Dialog as KitDialog } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import {
   dialogContentVariants,
   dialogVariants,
 } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
-import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
-import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
-import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
-import { phosphorIcon } from "./internal/phosphor-icon";
+import { cornerCloseButton } from "./internal/overlay-close";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-
-/** The close button's cross, Phosphor's bold `X` as React Fuse draws it. */
-const cross = phosphorIcon(X);
-
-/** The overlay's `close` string in a locale. */
-const closeLabelIn = (locale: SupportedLocale): string =>
-  new LocalizedStringFormatter(locale, overlayCloseStrings).format("close");
 
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
 
@@ -145,35 +131,15 @@ export const Dialog = <Msg, RV = never, RF = never>(
         header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
         content: (contentOptions, ...body) => {
           const backdropBlur = contentOptions.backdropBlur ?? true;
-          const cornerClose = (label: string) =>
-            dialog
-              .close(
-                styled(
-                  h.button.attrs({
-                    "data-slot": "dialog-close",
-                    "data-size": "icon-sm",
-                    "data-skeleton-part": "button",
-                    "aria-label": label,
-                  }),
-                  cn(
-                    buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                    "hit-area-1",
-                    overlayCornerCloseClass
-                  )
-                )
-              )
-              .children(cross(h));
-          const explicit =
-            contentOptions.closeLabel ?? (locale === undefined ? undefined : closeLabelIn(locale));
           const closeButton =
             contentOptions.showCloseButton === false
               ? undefined
-              : explicit === undefined
-                ? LocaleReader(h, {
-                    key: "dialog-close-label",
-                    view: (reader) => cornerClose(closeLabelIn(reader.locale ?? DEFAULT_LOCALE)),
-                  })
-                : cornerClose(explicit);
+              : cornerCloseButton(h, dialog.close, {
+                  slot: "dialog-close",
+                  key: "dialog-close-label",
+                  closeLabel: contentOptions.closeLabel,
+                  locale,
+                });
           return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
             // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
             // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no

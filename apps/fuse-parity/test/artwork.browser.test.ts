@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import "../src/standalone.css";
-import { mountArtwork, mountDefs } from "./fixtures/effect-fixtures";
+import { mountArtwork, mountDefs } from "./fixtures/effect/artwork";
 import { renderArtworkOracle, renderDefsOracle } from "./fixtures/react-fixtures";
 
 // Unit under test: fuse-effect's icons, logos, emoji and illustration, drawn from core's data.

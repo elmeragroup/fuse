@@ -9,6 +9,7 @@ import { forcedStateArm } from "./rules/forced-state-arm.ts";
 import { jsdocVoice } from "./rules/jsdoc-voice.ts";
 import { motionSafeTransform } from "./rules/motion-safe-transform.ts";
 import { namespaceIndexExports } from "./rules/namespace-index-exports.ts";
+import { noAllAnimationsFinished } from "./rules/no-all-animations-finished.ts";
 import { noBaseUiPreviewMenu } from "./rules/no-base-ui-preview-menu.ts";
 import { noClockMovingInput } from "./rules/no-clock-moving-input.ts";
 import { noColorLiteral } from "./rules/no-color-literal.ts";
@@ -29,6 +30,7 @@ import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
 import { sideOverlayState } from "./rules/side-overlay-state.ts";
 import { skeletonPartMarker } from "./rules/skeleton-part-marker.ts";
+import { startingTransformBothAxes } from "./rules/starting-transform-both-axes.ts";
 import { stateFace } from "./rules/state-face.ts";
 import { surfaceMutedForeground } from "./rules/surface-muted-foreground.ts";
 
@@ -53,6 +55,7 @@ const plugin: Plugin = {
     "no-clock-moving-input": noClockMovingInput,
     "no-color-literal": noColorLiteral,
     "no-data-slot-selector": noDataSlotSelector,
+    "no-all-animations-finished": noAllAnimationsFinished,
     "no-date-only-fake-timers": noDateOnlyFakeTimers,
     "no-display-name-assignment": noDisplayNameAssignment,
     "no-hook-calls": noHookCalls,
@@ -69,6 +72,7 @@ const plugin: Plugin = {
     "restricted-imports": restrictedImports,
     "side-overlay-state": sideOverlayState,
     "skeleton-part-marker": skeletonPartMarker,
+    "starting-transform-both-axes": startingTransformBothAxes,
     "state-face": stateFace,
     "surface-muted-foreground": surfaceMutedForeground,
   },
