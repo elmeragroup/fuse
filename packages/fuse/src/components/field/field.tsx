@@ -15,13 +15,13 @@ import type { VariantProps } from "tailwind-variants";
 
 import { fieldLegendVariants, fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 import { fieldStrings } from "@elmeragroup/fuse-core/components/field/intl/index";
+import { documentOrder } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { localizedStringsFor } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
-import { documentOrder } from "../../internal/dom-node";
 import { FieldSetDisabledContext } from "../../internal/field-set-disabled";
 import { useOptionalLocale } from "../../intl/locale-context";
 import { Separator } from "../separator/separator";

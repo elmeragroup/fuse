@@ -18,6 +18,7 @@ import type {
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { documentOrder, isElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
@@ -26,7 +27,6 @@ import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { CalendarBlank } from "../../icons/generated/calendar-blank";
 import { definedProps } from "../../internal/defined-props";
-import { documentOrder, isElement } from "../../internal/dom-node";
 import { fieldActionName } from "../../internal/field-action-name";
 import { isRenderableNode } from "../../internal/is-renderable-node";
 import type { ValueKind } from "../../temporal/temporal-value";

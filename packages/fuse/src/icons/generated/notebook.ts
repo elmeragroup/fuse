@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { Notebook as PhosphorNotebook } from "@phosphor-icons/react/dist/ssr/Notebook";
+import { Notebook as glyph } from "@elmeragroup/fuse-core/icons/phosphor/notebook";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const Notebook = createElmeraIcon(PhosphorNotebook, "Notebook");
+export const Notebook = createElmeraIcon(glyph, "Notebook");

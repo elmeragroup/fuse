@@ -10,9 +10,15 @@ In `fuse`, the root barrel exposes permanent components and theme APIs; icons, i
 flags, optional-peer and preview entries stay opt-in subpaths.
 Preserve the React peer lower bound when choosing runtime APIs.
 
-`fuse-effect` wraps the kit of `effect/ui`: each wrapper is a plain function that returns the kit
-call's own result, keeps the kit's names and identity, and draws parts from core's recipes and
-`PART_DENSITY` slots. Write it as idiomatic Effect with no React import. It peers `effect` within
+The kit of `effect/ui` is to `fuse-effect` what Base UI is to `fuse`. The kit owns behavior,
+accessibility and state, and Fuse adds recipes, tokens, density, strings and part names. Where
+the kit has a module, wrap it, even when React Fuse's model differs, and record the difference.
+Each wrapper is a plain function that returns the kit call's own result. It keeps the kit's names,
+parts, messages and identity, and draws its parts from core's recipes and `PART_DENSITY` slots.
+Where the kit has no module, build the component as the kit builds its own. Keep its value and
+open state in the consumer's model, send its events as messages, and give it parts that take the
+consumer's builders. Prefer any kit module, such as `Positioning`, `ListNavigation` or
+`VirtualList`, over a hand-built equivalent. Write it as idiomatic Effect with no React import. It peers `effect` within
 one minor (`~4.2.0`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
 Safari 17, Firefox 128). Each component's module JSDoc keeps its compatibility record with React Fuse.
 

@@ -54,6 +54,12 @@
     "packages/fuse/src/components/chart/format/fixtures/**/*.json",
     "packages/fuse/src/components/chart/layout/fixtures/**/*.json",
     "packages/fuse/etc/*.api.md",
+    // `generate:icons` writes these, one path array per line, and `--check` compares them byte for byte.
+    "packages/fuse-core/src/icons/phosphor/**",
+    "packages/fuse-effect/src/icons.ts",
+    // A link to core's flag folder, formatted there.
+    "packages/fuse/flags",
+    "packages/fuse/test/fixtures/icon-markup-oracle/*.json",
     "packages/fuse-figma/captures/*.json",
     // Oxfmt collapses short arrays that `figma:keys` writes one key per line, so formatting would
     // bring back the whitespace diff.

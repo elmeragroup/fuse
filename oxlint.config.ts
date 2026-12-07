@@ -516,6 +516,8 @@ export default defineConfig({
     // React Router writes its route types here on every build.
     "apps/first-paint-react-router/.react-router/**",
     "**/.artifacts/**",
+    // A link to core's flag folder, linted there.
+    "packages/fuse/flags/**",
     "**/.cache/**",
     "**/node_modules/**",
     ".ref/**",
@@ -646,10 +648,29 @@ export default defineConfig({
         "elmera/no-local-focus-ring": "error",
         "elmera/no-raw-class-map": "error",
         "shadcn/no-raw-colors": "error",
-        // Reads JSX and plain calls only, not Effect UI's `.class(...)` member calls (#1374).
+        // Reads JSX and plain calls; `fuse/effect-ui-classes` runs it on `.class(...)` calls.
         "shadcn/no-unknown-classes": "error",
+        "fuse/effect-ui-classes": "error",
         "fuse/state-face": "error",
         "fuse/owned-class-tokens": ["error", OVERLAY_OWNED_TOKENS],
+      },
+    },
+    {
+      // Core's SVG trees write theme classes, such as `fill-secondary-soft`, as `class` entries.
+      files: [
+        "packages/fuse-core/src/icons/**/*.ts",
+        "packages/fuse-core/src/emoji/**/*.ts",
+        "packages/fuse-core/src/illustrations/**/*.ts",
+      ],
+      rules: {
+        "fuse/effect-ui-classes": "error",
+      },
+    },
+    {
+      // The parity app's page spells its own layout classes through Effect UI's `.class(...)`.
+      files: ["apps/fuse-parity/src/**/*.ts"],
+      rules: {
+        "fuse/effect-ui-classes": "error",
       },
     },
     {
@@ -1012,7 +1033,10 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/icons/bespoke/**/*.tsx", "packages/fuse/src/illustrations/**/*.tsx"],
+      files: [
+        "packages/fuse/src/icons/bespoke/**/*.{ts,tsx}",
+        "packages/fuse/src/illustrations/**/*.{ts,tsx}",
+      ],
       rules: {
         "fuse/no-use-client": "error",
         "fuse/no-hook-calls": "error",

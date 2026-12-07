@@ -26,21 +26,18 @@
 import type { FunctionComponent, ReactNode, ScriptHTMLAttributes } from "react";
 
 import {
-  COLOR_SCHEME_BOOTSTRAP_SOURCE_DESCRIPTION,
-  COLOR_SCHEME_BOOTSTRAP_SOURCE_DUPLICATE,
-  COLOR_SCHEME_BOOTSTRAP_SOURCE_PROVIDER,
+  colorSchemeScriptSource,
+  injectedColorSchemeScriptSource,
+} from "@elmeragroup/fuse-core/dom/color-scheme-script";
+
+import {
   DEFAULT_COLOR_SCHEME,
   DEFAULT_COLOR_SCHEME_STORAGE_KEY,
   DEFAULT_ENABLE_SYSTEM,
-  resolveColorSchemeOptions,
-  serializeScriptData,
 } from "./color-scheme";
-import type {
-  ColorScheme,
-  ColorSchemeOptions,
-  ColorSchemeScriptElementProps,
-  ColorSchemeScriptProps,
-} from "./color-scheme";
+import type { ColorSchemeScriptElementProps, ColorSchemeScriptProps } from "./color-scheme";
+
+export { colorSchemeScriptSource, injectedColorSchemeScriptSource };
 
 type ColorSchemeScriptPassthrough = {
   nonce: string | undefined;
@@ -53,13 +50,6 @@ type IncomingColorSchemeScriptProps = ColorSchemeScriptElementProps & {
   children?: ReactNode;
   dangerouslySetInnerHTML?: ScriptHTMLAttributes<HTMLScriptElement>["dangerouslySetInnerHTML"];
 };
-
-function serializeScriptArgument(value: string | boolean | undefined): string {
-  if (value === undefined) {
-    return "undefined";
-  }
-  return serializeScriptData(value);
-}
 
 function scriptPassthroughProps(
   scriptProps: IncomingColorSchemeScriptProps | undefined
@@ -82,73 +72,6 @@ function scriptPassthroughProps(
   void _dangerouslySetInnerHTML;
 
   return { nonce: scriptNonce, passthrough };
-}
-
-function applyClosedColorSchemeBootstrap(
-  storageKey: string,
-  defaultColorScheme: ColorScheme,
-  enableSystem: boolean,
-  forcedColorScheme: ColorScheme | undefined
-): void {
-  try {
-    let preference: string = defaultColorScheme;
-    if (preference !== "light" && preference !== "dark" && preference !== "system") {
-      preference = "system";
-    }
-
-    const force =
-      forcedColorScheme === "light" || forcedColorScheme === "dark" || forcedColorScheme === "system"
-        ? forcedColorScheme
-        : undefined;
-
-    if (force !== undefined) {
-      preference = force;
-    } else {
-      try {
-        const stored = localStorage.getItem(storageKey);
-        if (stored === "light" || stored === "dark" || stored === "system") {
-          preference = stored;
-        }
-      } catch {
-        // storage unavailable
-      }
-    }
-
-    let resolved = "light";
-    if (preference === "light" || preference === "dark") {
-      resolved = preference;
-    } else if (enableSystem) {
-      try {
-        resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      } catch {
-        resolved = "light";
-      }
-    }
-
-    document.documentElement.setAttribute("data-theme", resolved);
-    globalThis.__ELMERA_COLOR_SCHEME_BOOTSTRAP__ = {
-      storageKey,
-      defaultColorScheme,
-      enableSystem,
-      forcedColorScheme,
-    };
-  } catch {
-    // never throw before paint
-  }
-}
-
-export function colorSchemeScriptSource(options: ColorSchemeOptions = {}): string {
-  const { storageKey, defaultColorScheme, enableSystem, forcedColorScheme } =
-    resolveColorSchemeOptions(options);
-  return `(${applyClosedColorSchemeBootstrap.toString()})(${serializeScriptArgument(storageKey)},${serializeScriptArgument(defaultColorScheme)},${serializeScriptArgument(enableSystem)},${serializeScriptArgument(forcedColorScheme)})`;
-}
-
-export function injectedColorSchemeScriptSource(options: ColorSchemeOptions = {}): string {
-  const inner = colorSchemeScriptSource(options);
-  const sourceKey = JSON.stringify(COLOR_SCHEME_BOOTSTRAP_SOURCE_DESCRIPTION);
-  const provider = JSON.stringify(COLOR_SCHEME_BOOTSTRAP_SOURCE_PROVIDER);
-  const duplicate = JSON.stringify(COLOR_SCHEME_BOOTSTRAP_SOURCE_DUPLICATE);
-  return `(function(){var h=typeof globalThis.__ELMERA_COLOR_SCHEME_BOOTSTRAP__!=="undefined";${inner};var m=globalThis.__ELMERA_COLOR_SCHEME_BOOTSTRAP__;if(m)Object.defineProperty(m,Symbol.for(${sourceKey}),{value:h?${duplicate}:${provider}})})()`;
 }
 
 function ColorSchemeScriptMarkup({

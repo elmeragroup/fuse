@@ -17,6 +17,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, pollFrames, useFakeFrames, useFakeTimeouts } from "../../../test/animation-frames";
@@ -40,7 +42,6 @@ import {
 import type { Invoice } from "../../../test/skeleton-reveal-fixtures";
 import { heightAnimation } from "../../../test/skeleton-reveal-fixtures";
 import { effectiveOpacity, renderThemed, roleNamed, fkasPrivate } from "../../../test/themed-browser-render";
-import { windowOf } from "../../internal/dom-node";
 import { LocaleProvider } from "../../intl/locale-context";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Button } from "../button/button";

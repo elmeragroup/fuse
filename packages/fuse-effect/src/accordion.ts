@@ -20,11 +20,14 @@ import { Accordion as KitAccordion, AccordionItem } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
 import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
-import { caretDownGlyph } from "@elmeragroup/fuse-core/icons/glyphs";
+import { CaretDown } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 
-import { glyph } from "./internal/glyph";
+import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+/** The caret after a trigger's label, Phosphor's bold `CaretDown` as React Fuse draws it. */
+const caretDown = phosphorIcon(CaretDown);
 
 /** The item style and corner Fuse's Accordion takes on its root and passes to every item. */
 export type AccordionVariants = {
@@ -113,7 +116,7 @@ const itemParts = <Msg>(
     trigger: (element) =>
       parts.trigger(
         styled(element.attrs({ "data-slot": "accordion-trigger" }), slots.trigger()).forward((node) =>
-          node.children(glyph(h, caretDownGlyph, slots.icon()))
+          node.children(caretDown(h, { element: h.svg.class(slots.icon()) }))
         )
       ),
     panel: View.wrapPart(

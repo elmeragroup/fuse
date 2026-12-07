@@ -10,6 +10,7 @@ import {
   overlaySpotlightBackdropClass,
   overlaySpotlightTintClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
@@ -17,7 +18,6 @@ import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme"
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { definedProps } from "../../internal/defined-props";
-import { isHTMLElement } from "../../internal/dom-node";
 import { createCalendarStore, useCalendarStateField } from "../calendar/calendar-store";
 import type { CalendarStore } from "../calendar/calendar-store";
 import { OverlayPortal } from "../overlay/overlay-portal";

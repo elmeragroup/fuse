@@ -33,6 +33,8 @@ export default defineConfig({
             "effect/ui/html/BrowserHost",
             "effect/ui/html/Html",
             "effect/ui/kit",
+            "effect/ui/Component",
+            "effect/ui/Mount",
             "effect/ui/UiSchema",
             "effect/ui/Validation",
             "effect/ui/View",

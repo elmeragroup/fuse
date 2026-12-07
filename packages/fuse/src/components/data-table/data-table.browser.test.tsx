@@ -18,6 +18,8 @@ import { createPortal } from "react-dom";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import "../../../dist/styles.css";
 import { nextFrames } from "../../../test/animation-frames";
 import { axNodes, axProperty } from "../../../test/ax-tree";
@@ -61,7 +63,6 @@ import { expectTargets, expectUnclipped, hitAreaOf } from "../../../test/target-
 import { renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
 import { withTouchscreen } from "../../../test/touch-input";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
-import { isHTMLElement } from "../../internal/dom-node";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Button } from "../button/button";
 import { DropdownMenu } from "../dropdown-menu";

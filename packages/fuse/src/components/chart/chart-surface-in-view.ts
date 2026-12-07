@@ -17,7 +17,8 @@ import { useEffect, useState } from "react";
 
 import { flushSync } from "react-dom";
 
-import { windowShowing } from "../../internal/dom-node";
+import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import type { ClipRegion } from "./chart-clip-region";
 import { clipRegion, flatContains } from "./chart-clip-region";
 

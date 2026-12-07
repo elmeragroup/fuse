@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 // imports the root entry too, and type-checks against the packed declarations. Before any of that,
 // the tarball must inline core and carry every file its manifest exports.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   cpSync,
@@ -15,23 +16,29 @@ import {
   mkdirSync,
   mkdtempDisposableSync,
   readFileSync,
+  readdirSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize } from "node:path";
 import { chromium, webkit } from "playwright";
 import type { BrowserType, Page } from "playwright";
 
 import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
 import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
-import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
+import { coreInliningFailure, coreSourceRoot } from "@elmeragroup/fuse-core/scripts/source-closure";
 import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import { sourceClosure } from "./entries.ts";
 import { manifest, packageRoot } from "./manifest.ts";
 import { noticeFailure } from "./notices.ts";
+
+/** Norway's flag SVG, as core's PROVENANCE.md pins it for the vendored flag-icons commit. */
+const NORWAY_SHA256 = /^NO\.svg ([0-9a-f]{64})$/mu.exec(
+  readFileSync(join(coreSourceRoot(packageRoot), "flags/PROVENANCE.md"), "utf8")
+)?.[1];
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
@@ -80,10 +87,15 @@ function checkTarball(packed: string, extracted: string): void {
     assert.deepEqual(exports[key], expected, `export ${key} points where its workspace entry builds to`);
     for (const file of Schema.is(Schema.String)(expected) ? [expected] : [expected.types, expected.import]) {
       const path = join(extracted, file);
-      assert.ok(
-        existsSync(path) && statSync(path).isFile(),
-        `export ${key} names ${file}, no file in the tarball`
-      );
+      // A pattern export names a folder of files: at least one regular file must match it.
+      const star = path.indexOf("*");
+      const present =
+        star === -1
+          ? existsSync(path) && statSync(path).isFile()
+          : readdirSync(dirname(path)).some(
+              (name) => name.endsWith(path.slice(star + 1)) && statSync(join(dirname(path), name)).isFile()
+            );
+      assert.ok(present, `export ${key} names ${file}, no file in the tarball`);
     }
   }
 }
@@ -153,9 +165,17 @@ async function buildConsumer(packed: string, consumer: string): Promise<string> 
     [
       'import tailwindcss from "@tailwindcss/vite";',
       'import { defineConfig } from "vite";',
+      // The host writes the first-paint script from the packed theme entry into each page's head,
+      // as a server renders it, with a forced scheme the page check reads back.
+      'import { colorSchemeScriptSource } from "@elmeragroup/fuse-effect/theme";',
+      "const firstPaint = {",
+      '  name: "first-paint",',
+      "  transformIndexHtml: (html) =>",
+      '    html.replace("<head>", `<head><script>${colorSchemeScriptSource({ forcedColorScheme: "dark" })}</script>`),',
+      "};",
       "export default defineConfig({",
       '  root: "src",',
-      "  plugins: [tailwindcss()],",
+      "  plugins: [tailwindcss(), firstPaint],",
       '  build: { outDir: "../dist", emptyOutDir: true, rollupOptions: { input: { standalone: "src/standalone.html", tailwind: "src/tailwind.html" } } },',
       "});",
       "",
@@ -179,6 +199,7 @@ const TYPES = new Map([
   [".html", "text/html"],
   [".js", "text/javascript"],
   [".css", "text/css"],
+  [".svg", "image/svg+xml"],
 ]);
 
 /** Serves the built pages on a free local port, until the result is disposed. */
@@ -248,8 +269,9 @@ async function checkPage(page: Page, label: string, sheet: (typeof SHEETS)[numbe
     `${label}: the page's own sheet`
   );
 
-  // The theme entry stamps the document: the attributes Fuse's theming guide names for the
-  // neutral FKAS private theme at dense density, written out here. The HTML names none, and
+  // The theme entry stamps the document: the first-paint script's forced dark scheme, and the
+  // attributes Fuse's theming guide names for the neutral FKAS private theme at dense density,
+  // written out here. The HTML names none, and
   // themes.css gives a bare `:root` a primary of its own, so the fill checks below cannot see this.
   assert.deepEqual(
     await page.evaluate(() =>
@@ -260,6 +282,7 @@ async function checkPage(page: Page, label: string, sheet: (typeof SHEETS)[numbe
       )
     ),
     {
+      "data-theme": "dark",
       "data-theme-identity": "neutral",
       "data-theme-brand": "fkas",
       "data-theme-segment": "private",
@@ -363,6 +386,32 @@ async function checkPage(page: Page, label: string, sheet: (typeof SHEETS)[numbe
   );
   await notice.getByRole("button", { name: "Avslutt", exact: true }).click();
   await notice.waitFor({ state: "detached" });
+
+  // The icons, emoji, illustrations and flags entries: a titled icon, a labeled face and a titled
+  // illustration are images named by their names, two instances of a drawing that defines ids each
+  // have ids of their own, and a flag's URL loads the packed SVG.
+  await page.getByRole("img", { name: "Done" }).waitFor();
+  await page.getByRole("img", { name: "Party" }).waitFor();
+  await page.getByRole("img", { name: "Meter" }).waitFor();
+  const masks = await page.evaluate(() =>
+    [...document.querySelectorAll('[id^="contract-mask"]')].map((element) => element.id)
+  );
+  assert.equal(new Set(masks).size, 2, `${label}: each Contract has its own mask id`);
+  // The flag's URL loads the packed SVG.
+  await page.waitForFunction(() => {
+    const flag = document.querySelector("#flag");
+    return flag instanceof HTMLImageElement && flag.complete && flag.naturalWidth > 0;
+  });
+  // It is Norway's: the served file's SHA-256 is the one core's PROVENANCE.md pins for NO.svg.
+  const served = await page.evaluate(async () => {
+    const flag = document.querySelector("#flag");
+    return flag instanceof HTMLImageElement ? (await fetch(flag.src)).text() : "";
+  });
+  assert.equal(
+    createHash("sha256").update(served).digest("hex"),
+    NORWAY_SHA256,
+    `${label}: the flag is Norway's`
+  );
 
   // The Accordion entry, imported by its subpath, toggles its region.
   const question = page.getByRole("button", { name: "How long does shipping take?" });

@@ -1,6 +1,7 @@
 /**
- * The package's license and third-party notices: the MIT `LICENSE`, and the Phosphor glyph paths
- * core inlines, with Phosphor's MIT text. The build copies them into `dist`, and the packed gate
+ * The package's license and third-party notices: the MIT `LICENSE`, the Phosphor path data and
+ * Twemoji faces core inlines, with Phosphor's MIT text and Twemoji's CC BY 4.0 text, and the flags'
+ * license, which ships in `core/flags/` beside them. The build copies them into `dist`, and the packed gate
  * checks the tarball carries them, as Fuse does for its Twemoji notices.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -9,13 +10,28 @@ import { dirname, join } from "node:path";
 export const LICENSE_FILE = "LICENSE";
 export const NOTICE_FILE = "THIRD_PARTY_NOTICES.md";
 export const PHOSPHOR_LICENSE_FILE = "licenses/phosphor-MIT.txt";
+export const TWEMOJI_LICENSE_FILE = "licenses/twemoji-CC-BY-4.0.txt";
 
 const NOTICE_SNIPPETS = [
   "Phosphor Icons — Copyright (c) 2020 Phosphor Icons",
-  "`CaretDown`",
-  "`X`",
+  "`core/icons/phosphor/`",
   "https://github.com/phosphor-icons/core",
   "licenses/phosphor-MIT.txt",
+  "Twemoji — Copyright 2019 Twitter, Inc and other contributors",
+  "U+1F641",
+  "U+1F642",
+  "U+1F610",
+  "U+1F62D",
+  "U+1F973",
+  "https://github.com/jdecked/twemoji",
+  "https://creativecommons.org/licenses/by/4.0/",
+  "SVG path data unchanged",
+  "`core/flags/LICENSE`",
+] as const;
+
+const TWEMOJI_LICENSE_SNIPPETS = [
+  "Attribution 4.0 International",
+  "Creative Commons Attribution 4.0 International Public License",
 ] as const;
 
 const PHOSPHOR_LICENSE_SNIPPETS = [
@@ -38,6 +54,7 @@ export function noticeFailure(root: string): string | undefined {
     [LICENSE_FILE, LICENSE_SNIPPETS],
     [NOTICE_FILE, NOTICE_SNIPPETS],
     [PHOSPHOR_LICENSE_FILE, PHOSPHOR_LICENSE_SNIPPETS],
+    [TWEMOJI_LICENSE_FILE, TWEMOJI_LICENSE_SNIPPETS],
   ];
   for (const [file, snippets] of required) {
     const path = join(root, file);
@@ -58,7 +75,7 @@ export function noticeFailure(root: string): string | undefined {
 export function copyNotices(packageRoot: string, distRoot: string): void {
   const failure = noticeFailure(packageRoot);
   if (failure !== undefined) throw new Error(`packages/fuse-effect notices: ${failure}`);
-  for (const file of [LICENSE_FILE, NOTICE_FILE, PHOSPHOR_LICENSE_FILE]) {
+  for (const file of [LICENSE_FILE, NOTICE_FILE, PHOSPHOR_LICENSE_FILE, TWEMOJI_LICENSE_FILE]) {
     const destination = join(distRoot, file);
     mkdirSync(dirname(destination), { recursive: true });
     copyFileSync(join(packageRoot, file), destination);
