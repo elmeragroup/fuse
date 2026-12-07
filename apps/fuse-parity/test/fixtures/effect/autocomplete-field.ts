@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { AutocompleteField } from "@elmeragroup/fuse-effect/autocomplete-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The fixture's fruits, in the order it draws them. */
 export const AUTOCOMPLETE_FIELD_FRUITS = ["Apple", "Banana", "Cherry"] as const;

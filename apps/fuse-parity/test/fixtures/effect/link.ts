@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Link } from "@elmeragroup/fuse-effect/link";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** Links in a sentence: underlined, underlined on hover, and the error variant. */
 const LinkFixture = Html.component({

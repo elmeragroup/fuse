@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Separator } from "@elmeragroup/fuse-effect/separator";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SeparatorFixtureProps = Schema.Struct({ orientation: Schema.Literals(["horizontal", "vertical"]) });
 

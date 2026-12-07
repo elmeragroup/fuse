@@ -9,7 +9,7 @@ import { Popover } from "@elmeragroup/fuse-effect/popover";
 import { PopoverInfoButton } from "@elmeragroup/fuse-effect/popover-info-button";
 import { Tooltip } from "@elmeragroup/fuse-effect/tooltip";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const PopoverMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
 

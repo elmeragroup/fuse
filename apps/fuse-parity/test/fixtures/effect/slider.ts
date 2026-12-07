@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Field } from "@elmeragroup/fuse-effect/field";
 import { Slider, sliderFrameClass } from "@elmeragroup/fuse-effect/slider";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const Value = Schema.Union([Schema.Finite, Schema.Array(Schema.Finite)]);
 

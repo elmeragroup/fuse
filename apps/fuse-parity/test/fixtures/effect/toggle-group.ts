@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { ToggleGroup } from "@elmeragroup/fuse-effect/toggle-group";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The items every toggle group fixture draws, in order. */
 export const TOGGLE_GROUP_ITEMS = ["Left", "Center", "Right"] as const;

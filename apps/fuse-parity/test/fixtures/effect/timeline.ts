@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { Check } from "@elmeragroup/fuse-effect/icons";
 import { Timeline } from "@elmeragroup/fuse-effect/timeline";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const TimelineFixtureProps = Schema.Struct({
   layout: Schema.Literals(["vertical", "alternate", "horizontal"]),

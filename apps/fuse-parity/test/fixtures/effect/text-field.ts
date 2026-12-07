@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { TextField } from "@elmeragroup/fuse-effect/text-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const TextFieldFixtureProps = Schema.Struct({
   value: Schema.String,

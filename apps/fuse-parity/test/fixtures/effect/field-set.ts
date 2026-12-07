@@ -8,7 +8,7 @@ import * as Html from "effect/ui/html/Html";
 import { Field, FieldGroup, FieldSet } from "@elmeragroup/fuse-effect/field";
 import { Input } from "@elmeragroup/fuse-effect/input";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const FieldSetFixtureProps = Schema.Struct({
   disabled: Schema.Boolean,

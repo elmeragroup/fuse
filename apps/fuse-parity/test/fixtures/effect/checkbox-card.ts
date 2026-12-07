@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { CheckboxGroup } from "@elmeragroup/fuse-effect/checkbox";
 import { CheckboxCard } from "@elmeragroup/fuse-effect/checkbox-card";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const UpdateMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) } });
 

@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Tabs } from "@elmeragroup/fuse-effect/tabs";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The fixture's tabs, in the order the list shows them. */
 export const TABS_SECTIONS = ["Account", "Password", "Billing"] as const;

@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Sheet } from "@elmeragroup/fuse-effect/sheet";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SheetMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
 

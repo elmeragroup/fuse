@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Heading } from "@elmeragroup/fuse-effect/heading";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** Headings at levels 1 to 4, with a size, a weight and the uppercase axis. */
 const HeadingFixture = Html.component({

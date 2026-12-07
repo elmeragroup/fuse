@@ -20,7 +20,7 @@ import {
   TourTarget,
 } from "@elmeragroup/fuse-effect/tour";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The two-step tour both sides run: a card, then a plain-HTML price button. */
 export const parityTour = defineTour({

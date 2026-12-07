@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Carousel } from "@elmeragroup/fuse-effect/carousel";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const OffersMessage = UiSchema.TaggedEnum({ Requested: { index: Schema.Finite } });
 

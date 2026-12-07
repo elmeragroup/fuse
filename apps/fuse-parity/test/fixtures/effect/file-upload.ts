@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import { FileTrigger } from "@elmeragroup/fuse-effect/file-trigger";
 import { FileUpload } from "@elmeragroup/fuse-effect/file-upload";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const PickerProps = Schema.Struct({
   disabled: Schema.Boolean,

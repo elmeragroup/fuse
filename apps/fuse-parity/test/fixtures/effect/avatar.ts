@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Avatar, AvatarGroup } from "@elmeragroup/fuse-effect/avatar";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A 1px PNG that loads. */
 export const AVATAR_PIXEL =

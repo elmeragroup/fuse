@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { AspectRatio } from "@elmeragroup/fuse-effect/aspect-ratio";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const AspectRatioFixtureProps = Schema.Struct({ ratio: Schema.Literals(["1:1", "16:9", "9:16"]) });
 

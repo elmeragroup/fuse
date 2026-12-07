@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Autocomplete } from "@elmeragroup/fuse-effect/autocomplete";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The autocomplete fixture's suggestions, in the order it draws them. */
 export const AUTOCOMPLETE_TAGS = [

@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { ListDetail } from "@elmeragroup/fuse-effect/list-detail";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ListDetailFixtureProps = Schema.Struct({
   /** The width of the root's parent, which the breakpoint measures. */

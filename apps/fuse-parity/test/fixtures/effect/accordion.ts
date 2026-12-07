@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Accordion } from "@elmeragroup/fuse-effect/accordion";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The two questions every accordion fixture draws, the first open at the start. */
 export const FAQ = [

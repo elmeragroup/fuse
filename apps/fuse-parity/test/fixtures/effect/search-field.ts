@@ -7,7 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { SearchField } from "@elmeragroup/fuse-effect/search-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SearchFieldFixtureProps = Schema.Struct({
   value: Schema.String,

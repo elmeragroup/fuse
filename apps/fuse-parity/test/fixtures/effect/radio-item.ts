@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { RadioItemGroup } from "@elmeragroup/fuse-effect/radio-group";
 import { SelectionItem } from "@elmeragroup/fuse-effect/selection-item";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const RadioItemFixtureProps = Schema.Struct({
   orientation: Schema.Literals(["vertical", "horizontal"]),

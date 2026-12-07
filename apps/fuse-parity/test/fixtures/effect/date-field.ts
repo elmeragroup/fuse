@@ -11,7 +11,7 @@ import { DateField } from "@elmeragroup/fuse-effect/date-field";
 import { DatePicker } from "@elmeragroup/fuse-effect/date-picker";
 
 import { datePickerView } from "../../../../../packages/fuse-effect/test/date-picker-view.ts";
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 import { calendarDay } from "./calendar";
 
 const DateFieldFixtureProps = Schema.Struct({

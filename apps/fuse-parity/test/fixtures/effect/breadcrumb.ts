@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Breadcrumb } from "@elmeragroup/fuse-effect/breadcrumb";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** A trail of two links, an ellipsis, a slash separator and the current page, in en-US. */
 const BreadcrumbFixture = Html.component({

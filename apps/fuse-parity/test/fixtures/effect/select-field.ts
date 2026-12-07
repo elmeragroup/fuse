@@ -8,7 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { SelectField } from "@elmeragroup/fuse-effect/select-field";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** The fixture's plans, in the order it draws them. */
 export const SELECT_FIELD_PLANS = [

@@ -9,7 +9,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { DropdownMenu } from "@elmeragroup/fuse-effect/dropdown-menu";
 import { Select } from "@elmeragroup/fuse-effect/select";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const DropdownMenuMessage = UiSchema.TaggedEnum({
   Requested: { open: Schema.Boolean },

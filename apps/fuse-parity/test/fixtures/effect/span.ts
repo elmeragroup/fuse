@@ -5,7 +5,7 @@ import * as Html from "effect/ui/html/Html";
 
 import { Span } from "@elmeragroup/fuse-effect/span";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 /** Spans at the default and a large size, and a truncated one that ellipsizes. */
 const SpanFixture = Html.component({

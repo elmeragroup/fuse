@@ -80,7 +80,7 @@ export default mergeConfig(
           test: {
             name: "browser",
             include: ["test/**/*.browser.test.{ts,tsx}"],
-            setupFiles: ["../../packages/fuse/test/page-frame-setup.ts"],
+            setupFiles: ["../../packages/fuse/test/page-frame-setup.ts", "./test/teardown-setup.ts"],
             browser: {
               enabled: true,
               headless: true,
@@ -99,6 +99,7 @@ export default mergeConfig(
           test: {
             name: "looks",
             include: ["test/looks/*.capture.tsx"],
+            setupFiles: ["./test/teardown-setup.ts"],
             browser: {
               enabled: true,
               headless: true,

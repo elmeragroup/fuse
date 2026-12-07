@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { Pagination } from "@elmeragroup/fuse-effect/pagination";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const PagesMessage = UiSchema.TaggedEnum({ Paged: { page: Schema.Finite } });
 

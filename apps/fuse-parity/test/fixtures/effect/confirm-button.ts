@@ -6,7 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { ConfirmButton } from "@elmeragroup/fuse-effect/confirm-button";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const ConfirmMessage = UiSchema.TaggedEnum({ Armed: {}, Disarmed: {} });
 

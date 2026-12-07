@@ -11,7 +11,7 @@ import { Form } from "@elmeragroup/fuse-effect/form";
 import { Input } from "@elmeragroup/fuse-effect/input";
 import { Switch } from "@elmeragroup/fuse-effect/switch";
 
-import { mountEffect } from "../../../../../packages/fuse-effect/test/mount.ts";
+import { mountEffect } from "../../../../../packages/fuse-effect/test/mount-core.ts";
 
 const SwitchFixtureProps = Schema.Struct({
   label: Schema.String,
