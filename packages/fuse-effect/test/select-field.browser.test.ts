@@ -220,6 +220,20 @@ describe("SelectField", () => {
     expect(formData().getAll("plan")).toEqual([]);
   });
 
+  // The popup's positioner stays in the Field root, whose rule widens every child to the full width,
+  // so a field away from the viewport's start had its popup shifted to the viewport's edge.
+  it("opens the popup over its trigger when the field sits away from the viewport's start", async () => {
+    const { host } = mountPlan({ value: "pro" });
+    host.style.marginInlineStart = "180px";
+    host.style.width = "200px";
+    await userEvent.click(trigger());
+    await expect.element(page.getByRole("listbox")).toBeInTheDocument();
+    const box = trigger().getBoundingClientRect();
+    await expect
+      .poll(() => Math.abs(page.getByRole("listbox").element().getBoundingClientRect().left - box.left))
+      .toBeLessThanOrEqual(8);
+  });
+
   it("keeps a read-only selection, focusable, labelled and submitted", async () => {
     mountPlan({ readOnly: true, value: "pro" });
     await expect
