@@ -5,7 +5,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 // apart from the subtrees `AXE_EXCLUSIONS_BY_RULE` excludes from one listed rule.
 // The route list is the build's own prerender manifest, so a new page joins the sweep the moment
 // it exists, and routes that serve no HTML page (API, Open Graph images, text endpoints) stay out.
-// The block at the end checks the routes whose docs table scrolls at 320px again at that width.
+// The block at the end checks two docs tables against the width of their column.
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 
@@ -170,52 +170,94 @@ describe("every docs route", () => {
   });
 });
 
-// The sweep runs at 1280px, where no docs table is wider than the column. This block reruns the
-// routes whose docs table overflows at 320 CSS px, the width WCAG 1.4.10 Reflow names, which
-// is narrower than any phone viewport the other suites use. Unit under test: each table's
-// scroller, `DocsTable.Wrap`. Oracles: the heading the page author wrote above the table names the
-// scroller, a keyboard user scrolls it with ArrowRight, and axe-core's
-// `scrollable-region-focusable` finds every other scroller on the route reachable by keyboard too.
+// The sweep runs at 1280px, where no docs table is wider than the column. This block reruns two
+// routes in narrower columns: at 320 CSS px, the width WCAG 1.4.10 Reflow names, which is narrower
+// than any phone viewport the other suites use, and beside the open sidebar. It also checks that
+// the fonts page keeps its table at 1280.
 const REFLOW_VIEWPORT = { width: 320, height: 844 } as const;
 
-/**
- * Each route that holds a docs table wider than {@link REFLOW_VIEWPORT}, with that table's heading
- * and whether its overflow is wide enough to check scrolling. Measured on 2026-11-25, two tables
- * overflow at 320 and the rest fit.
- */
-const OVERFLOWING_TABLES = [
-  // The fonts table overflows by about 300px, so it carries the scroll check.
-  { route: "/handbook/fonts", heading: "Fonts on the brand sites", scrolls: true },
-  // The tokens table overflows by about 12px and would fit after a small layout change, so it
-  // checks only that its scroller is named and reachable.
-  { route: "/handbook/tokens", heading: "Parts by role", scrolls: false },
-] as const;
+/** A window at which the open sidebar leaves the content column about 430px wide. */
+const SIDEBAR_VIEWPORT = { width: 768, height: 1024 } as const;
 
-describe("a docs table wider than the 320px reflow width", () => {
+describe("a docs table and the width of its column", () => {
   const browser = launchSuiteBrowser();
 
-  it.for(OVERFLOWING_TABLES)(
-    "names the scroller under $heading on $route and reaches it by keyboard",
-    async ({ route, heading, scrolls }) => {
-      const page = await browser().newPage({ viewport: REFLOW_VIEWPORT, reducedMotion: "reduce" });
+  // Unit under test: a table's scroller, `DocsTable.Wrap`. Oracles: the heading the page author
+  // wrote above the table names the scroller, a keyboard user scrolls it with ArrowRight, and
+  // axe-core's `scrollable-region-focusable` finds every other scroller on the route reachable by
+  // keyboard too. The test narrows the scroller itself, so the check does not depend on how wide
+  // the table happens to be.
+  it("names the scroller under Parts by role on /handbook/tokens and scrolls it by keyboard", async () => {
+    const route = "/handbook/tokens";
+    const page = await browser().newPage({ viewport: REFLOW_VIEWPORT, reducedMotion: "reduce" });
+    try {
+      await page.goto(`${docsBaseUrl()}${route}`, { waitUntil: "load" });
+      await waitForHydration(page, route);
+      const scroller = page.getByRole("group", { name: "Parts by role", exact: true });
+      expect(await scroller.getByRole("table").count()).toBe(1);
+      // The named group must be the table's own scroller, not an ancestor of it.
+      expect(await scroller.evaluate((element) => getComputedStyle(element).overflowX)).toBe("auto");
+      // `focus()` also lands on tabindex -1, which Tab skips.
+      expect(await scroller.getAttribute("tabindex")).toBe("0");
+      await scroller.evaluate((element) => {
+        element.style.maxWidth = "160px";
+      });
+      await scroller.focus();
+      expect(await isFocused(scroller)).toBe(true);
+      expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+      expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
+      await page.keyboard.press("ArrowRight");
+      // The browser scrolls after the trusted keydown resolves.
+      await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+      const { violations } = await axeScan(page).withRules("scrollable-region-focusable").analyze();
+      expect(violations.flatMap(({ nodes }) => nodes.map((node) => node.target.join(" ")))).toEqual([]);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  // Unit under test: `BrandSiteFontTable`, whose five columns need about 580px. Oracles: in a
+  // narrower column, the heading names a list of brands in place of the table's scroller; the
+  // TrøndelagKraft entry shows every field the brand site's fonts were recorded with, Headings and
+  // License included, which the clipped table hid (#1236); the page does not scroll sideways; and
+  // axe-core's `scrollable-region-focusable` finds every scroller on the route reachable by
+  // keyboard. At 768px the open sidebar narrows the column, so the switch must follow the column,
+  // not the window.
+  it.for([REFLOW_VIEWPORT, SIDEBAR_VIEWPORT])(
+    "lists the brand sites on /handbook/fonts at $width px instead of the table",
+    async (viewport) => {
+      const route = "/handbook/fonts";
+      const heading = "Fonts on the brand sites";
+      const page = await browser().newPage({ viewport, reducedMotion: "reduce" });
       try {
         await page.goto(`${docsBaseUrl()}${route}`, { waitUntil: "load" });
         await waitForHydration(page, route);
-        const scroller = page.getByRole("group", { name: heading, exact: true });
-        expect(await scroller.getByRole("table").count()).toBe(1);
-        // The named group must be the table's own scroller, not an ancestor of it.
-        expect(await scroller.evaluate((element) => getComputedStyle(element).overflowX)).toBe("auto");
-        // `focus()` also lands on tabindex -1, which Tab skips.
-        expect(await scroller.getAttribute("tabindex")).toBe("0");
-        await scroller.focus();
-        expect(await isFocused(scroller)).toBe(true);
-        if (scrolls) {
-          expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-          expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(0);
-          await page.keyboard.press("ArrowRight");
-          // The browser scrolls after the trusted keydown resolves.
-          await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+        const list = page.getByRole("list", { name: heading, exact: true });
+        expect(await list.isVisible()).toBe(true);
+        expect(await list.getByRole("listitem").count()).toBe(3);
+        expect(await page.getByRole("group", { name: heading, exact: true }).count()).toBe(0);
+        const entry = list.getByRole("listitem").filter({ hasText: "TrøndelagKraft" });
+        // In document order, so each label must come right before its value.
+        const fields = entry.getByRole("term").or(entry.getByRole("definition"));
+        expect(await fields.allTextContents()).toEqual([
+          "Site",
+          "trondelagkraft.no/strom/",
+          "Body",
+          "Museo Sans (body text, h4, h6, inputs)",
+          "Headings",
+          "Mohr (h1 to h3, forms)",
+          "License",
+          "Commercial. Museo Sans is by exljbris and Mohr by Latinotype. styleguide.fjordkraft.no serves both.",
+        ]);
+        // Headings and License, with their values.
+        for (const index of [4, 5, 6, 7]) {
+          expect(await fields.nth(index).isVisible()).toBe(true);
         }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+          )
+        ).toBe(true);
         const { violations } = await axeScan(page).withRules("scrollable-region-focusable").analyze();
         expect(violations.flatMap(({ nodes }) => nodes.map((node) => node.target.join(" ")))).toEqual([]);
       } finally {
@@ -223,4 +265,22 @@ describe("a docs table wider than the 320px reflow width", () => {
       }
     }
   );
+
+  // Unit under test: `BrandSiteFontTable` in a column wide enough for its five columns. Oracle: the
+  // heading names the table's scroller, which shows the table, and no list.
+  it("shows the brand sites table on /handbook/fonts in the desktop column", async () => {
+    const route = "/handbook/fonts";
+    const heading = "Fonts on the brand sites";
+    const page = await browser().newPage({ viewport: DESKTOP_VIEWPORT, reducedMotion: "reduce" });
+    try {
+      await page.goto(`${docsBaseUrl()}${route}`, { waitUntil: "load" });
+      await waitForHydration(page, route);
+      const scroller = page.getByRole("group", { name: heading, exact: true });
+      expect(await scroller.isVisible()).toBe(true);
+      expect(await scroller.getByRole("table").isVisible()).toBe(true);
+      expect(await page.getByRole("list", { name: heading, exact: true }).count()).toBe(0);
+    } finally {
+      await page.context().close();
+    }
+  });
 });
