@@ -34,7 +34,7 @@ import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarb
 import { sourceClosure } from "./entries.ts";
 import { manifest, packageRoot } from "./manifest.ts";
 import { noticeFailure } from "./notices.ts";
-import { SHEETS } from "./packed-check.ts";
+import { SHEETS, familyRoot } from "./packed-check.ts";
 import type { PackedCheck } from "./packed-check.ts";
 
 const PackedCheckModule = Schema.Struct({
@@ -51,7 +51,7 @@ const PackedCheckModule = Schema.Struct({
  *
  * @returns The checks, in the order they run on one page.
  */
-async function loadChecks(): Promise<ReadonlyArray<PackedCheck>> {
+async function loadChecks(): Promise<ReadonlyArray<{ readonly name: string; readonly check: PackedCheck }>> {
   const folder = join(packageRoot, "scripts/packed-checks");
   const files = readdirSync(folder).filter((name) => name.endsWith(".ts"));
   const loaded = await Promise.all(
@@ -59,13 +59,16 @@ async function loadChecks(): Promise<ReadonlyArray<PackedCheck>> {
       const module: unknown = await import(pathToFileURL(join(folder, file)).href);
       const parsed = Schema.decodeUnknownExit(PackedCheckModule)(module);
       if (parsed._tag === "Failure") throw new Error(`packed-checks/${file} exports no check { order, run }`);
-      return { file, check: parsed.value.check };
+      return { name: file.slice(0, -".ts".length), check: parsed.value.check };
     })
   );
-  return loaded
-    .toSorted((left, right) => left.check.order - right.check.order || left.file.localeCompare(right.file))
-    .map(({ check }) => check);
+  return loaded.toSorted(
+    (left, right) => left.check.order - right.check.order || left.name.localeCompare(right.name)
+  );
 }
+
+/** The checks of the whole page, which have no family of their own and read others' through `familyRoot`. */
+const PAGE_CHECKS = new Set(["theme"]);
 
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
@@ -278,8 +281,14 @@ async function gate(): Promise<void> {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${server.origin}/${sheet}.html`);
-      const context = { label: `${engine} ${sheet}`, sheet };
-      for (const check of checks) await check.run(page, context);
+      const label = `${engine} ${sheet}`;
+      for (const { name, check } of checks) {
+        const root = familyRoot(page, name);
+        // A scoped count of zero would pass against a missing root, so each family must be on the page once.
+        if (!PAGE_CHECKS.has(name))
+          assert.equal(await root.count(), 1, `${label}: the ${name} family's element`);
+        await check.run(page, { label, sheet, root });
+      }
       assert.deepEqual(errors, [], `${engine} ${sheet}: page errors`);
       console.log(`packed fuse-effect: ${engine} ${sheet} passed`);
     }

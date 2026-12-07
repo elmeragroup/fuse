@@ -16,10 +16,16 @@ import type { DialogRootChangeEventDetails, DialogRootProps } from "@base-ui/rea
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { commandVariants } from "@elmeragroup/fuse-core/components/command/command-variants";
+import { commandStrings } from "@elmeragroup/fuse-core/components/command/intl/index";
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { menuGroupLabelClass } from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
 import { overlayModalPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import {
+  commandContentShellClass,
+  commandListShellClass,
+} from "@elmeragroup/fuse-core/styles/inner-corner/command";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -30,7 +36,6 @@ import { MagnifyingGlass } from "../../icons/generated/magnifying-glass";
 import { definedProps } from "../../internal/defined-props";
 import { isBackspaceOnEmpty } from "../../internal/is-backspace-on-empty";
 import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
-import { commandContentShellClass, commandListShellClass } from "../../styles/inner-corner/command";
 import type { LabelButtonProps } from "../button/button";
 import { DialogOverlay, DialogPortal, DialogTrigger } from "../dialog/dialog";
 import {
@@ -58,8 +63,6 @@ import {
   useStack,
 } from "./command-stack";
 import type { CommandStackContextValue } from "./command-stack";
-import { commandVariants } from "./command-variants";
-import { commandStrings } from "./intl";
 
 const styles = commandVariants();
 

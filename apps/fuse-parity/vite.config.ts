@@ -45,7 +45,8 @@ const stampDocument = (): Plugin => {
 };
 
 // The Tailwind-source path compiles `src/tailwind.css` through Tailwind's PostCSS plugin. The
-// standalone path's `src/standalone.css` imports Fuse's prebuilt sheet, which has nothing left to compile.
+// standalone path's `src/standalone.css` imports Fuse's and fuse-effect's prebuilt sheets, which have
+// nothing left to compile.
 export default defineConfig({
   css: { postcss: { plugins: [tailwindcss()] } },
   plugins: [stampDocument()],

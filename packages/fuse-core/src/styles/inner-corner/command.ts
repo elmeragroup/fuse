@@ -1,5 +1,5 @@
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { publishShellBoundary } from "@elmeragroup/fuse-core/styles/corner-radius";
+import { cn } from "../cn";
+import { publishShellBoundary } from "../corner-radius";
 
 // The inner-corner shells of Command. The rules every shell follows are in `corner-radius.ts`.
 // Each constant pairs a part's rung or padding with the corner it publishes. The palette is a

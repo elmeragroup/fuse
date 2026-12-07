@@ -7,6 +7,8 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react";
 import type { AutocompleteRootProps as AutocompletePrimitiveRootProps } from "@base-ui/react";
 
+import { autocompleteVariants } from "@elmeragroup/fuse-core/components/autocomplete/autocomplete-variants";
+import { autocompleteStrings } from "@elmeragroup/fuse-core/components/autocomplete/intl/index";
 import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -28,8 +30,6 @@ import {
 import type { InputGroupRootProps } from "../input-group/input-group";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
-import { autocompleteVariants } from "./autocomplete-variants";
-import { autocompleteStrings } from "./intl";
 
 const styles = autocompleteVariants();
 

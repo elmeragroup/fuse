@@ -9,17 +9,19 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkSheet(page: Page, { label }: CheckContext): Promise<void> {
+async function checkSheet(page: Page, { label, root }: CheckContext): Promise<void> {
   // The Sheet entry: a dialog in the top layer whose panel fills the viewport's left edge, out of
   // the transformed, clipping ancestor, with its corner close button named in the page's nb-NO,
   // closed by Escape, which returns focus to the trigger.
-  const meter = page.getByRole("button", { name: "Meter details" });
+  const meter = root.getByRole("button", { name: "Meter details" });
   await meter.click();
-  const panel = page.getByRole("dialog", { name: "Meter readings" });
+  const panel = root.getByRole("dialog", { name: "Meter readings" });
   await panel.waitFor();
   // The panel slides in from its starting translate once the kit drops `data-starting-style`.
   await page.waitForFunction(
-    () => document.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-starting-style") === false
+    (family) =>
+      family.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-starting-style") === false,
+    await root.elementHandle()
   );
   await panel.evaluate((popup) =>
     Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))

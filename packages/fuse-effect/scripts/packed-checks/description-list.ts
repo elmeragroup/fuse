@@ -10,11 +10,11 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkDescriptionList(page: Page, { label }: CheckContext): Promise<void> {
-  const heading = page.getByRole("heading", { name: "Kvittering", exact: true });
+async function checkDescriptionList(page: Page, { label, root }: CheckContext): Promise<void> {
+  const heading = root.getByRole("heading", { name: "Kvittering", exact: true });
   assert.equal(await heading.getAttribute("data-slot"), "description-list-heading", `${label}: heading`);
-  const term = page.getByText("Sum", { exact: true });
-  const details = page.getByText("412 kr", { exact: true });
+  const term = root.getByText("Sum", { exact: true });
+  const details = root.getByText("412 kr", { exact: true });
   const [termBox, detailsBox, rowBox] = await Promise.all([
     term.boundingBox(),
     details.boundingBox(),

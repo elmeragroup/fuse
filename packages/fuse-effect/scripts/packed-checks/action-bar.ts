@@ -9,14 +9,14 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkActionBar(page: Page, { label }: CheckContext): Promise<void> {
+async function checkActionBar(page: Page, { label, root }: CheckContext): Promise<void> {
   assert.equal(
-    await page.getByRole("toolbar", { name: "Packed bulk actions" }).count(),
+    await root.getByRole("toolbar", { name: "Packed bulk actions" }).count(),
     0,
     `${label}: bar hidden`
   );
-  await page.getByRole("button", { name: "Packed select" }).click();
-  const bar = page.getByRole("toolbar", { name: "Packed bulk actions" });
+  await root.getByRole("button", { name: "Packed select" }).click();
+  const bar = root.getByRole("toolbar", { name: "Packed bulk actions" });
   await bar.waitFor();
   // The recipe positions the bar absolutely; a sheet without it leaves it in the flow.
   const position = await bar.evaluate(

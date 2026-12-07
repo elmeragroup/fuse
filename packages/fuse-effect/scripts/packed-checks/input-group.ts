@@ -11,18 +11,20 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkInputGroup(page: Page, { label }: CheckContext): Promise<void> {
-  const amount = page.getByRole("textbox", { name: "Beløp", exact: true });
-  const root = page.locator('[data-slot="input-group"]', { has: amount });
-  assert.equal(await root.getAttribute("role"), "group", `${label}: group role`);
+async function checkInputGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+  const amount = root.getByRole("textbox", { name: "Beløp", exact: true });
+  const inputGroup = root.locator('[data-slot="input-group"]', {
+    has: page.getByRole("textbox", { name: "Beløp", exact: true }),
+  });
+  assert.equal(await inputGroup.getAttribute("role"), "group", `${label}: group role`);
   assert.equal(await amount.getAttribute("data-slot"), "input-group-control", `${label}: control slot`);
-  await root.getByText("kr", { exact: true }).click();
+  await inputGroup.getByText("kr", { exact: true }).click();
   assert.equal(
     await amount.evaluate((input) => input === document.activeElement),
     true,
     `${label}: addon click focuses the input`
   );
-  const boxes = await root.evaluate((group) => {
+  const boxes = await inputGroup.evaluate((group) => {
     const copy = group.querySelector('[aria-label="Kopier beløp"]');
     if (copy === null) throw new Error("Expected the copy button");
     const button = copy.getBoundingClientRect();

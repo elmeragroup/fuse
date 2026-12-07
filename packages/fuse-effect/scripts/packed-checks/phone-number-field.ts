@@ -11,10 +11,10 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkPhoneNumberField(page: Page, { label }: CheckContext): Promise<void> {
-  const form = page.getByRole("form", { name: "Phone form" });
-  const input = page.getByRole("textbox", { name: "Mobile", exact: true });
-  const norway = page.getByRole("button", { name: "+47 Norge", exact: true });
+async function checkPhoneNumberField(page: Page, { label, root }: CheckContext): Promise<void> {
+  const form = root.getByRole("form", { name: "Phone form" });
+  const input = root.getByRole("textbox", { name: "Mobile", exact: true });
+  const norway = root.getByRole("button", { name: "+47 Norge", exact: true });
   const flag = norway.locator("img");
   await flag.evaluate(async (image) => {
     if (!(image instanceof HTMLImageElement)) throw new Error("expected the flag image");
@@ -32,15 +32,15 @@ async function checkPhoneNumberField(page: Page, { label }: CheckContext): Promi
       element instanceof HTMLFormElement ? new FormData(element).get("phone") : null
     );
   await page.waitForFunction(
-    () =>
-      document.querySelector<HTMLInputElement>('input[type="hidden"][name="phone"]')?.value === "+4741234567"
+    (hidden) => hidden instanceof HTMLInputElement && hidden.value === "+4741234567",
+    await root.locator('input[type="hidden"][name="phone"]').elementHandle()
   );
   assert.equal(await submitted(), "+4741234567", `${label}: the E.164 number`);
 
   await norway.click();
-  await page.getByRole("combobox", { name: "Søk etter land", exact: true }).fill("Sverige");
-  await page.getByRole("option", { name: "Sverige", exact: false }).first().click();
-  await page.getByRole("button", { name: "+46 Sverige", exact: true }).waitFor();
+  await root.getByRole("combobox", { name: "Søk etter land", exact: true }).fill("Sverige");
+  await root.getByRole("option", { name: "Sverige", exact: false }).first().click();
+  await root.getByRole("button", { name: "+46 Sverige", exact: true }).waitFor();
   assert.equal(await submitted(), "", `${label}: a pick clears the number`);
 }
 

@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkButtonGroup(page: Page, { label }: CheckContext): Promise<void> {
-  const group = page.getByRole("group", { name: "Packed amount" });
+async function checkButtonGroup(page: Page, { label, root }: CheckContext): Promise<void> {
+  const group = root.getByRole("group", { name: "Packed amount" });
   assert.equal(await group.getAttribute("data-slot"), "button-group", `${label}: group part`);
   // The recipe lays the group out as `flex`; a sheet without it leaves a block box.
   const display = await group.evaluate((element) => getComputedStyle(element).display);

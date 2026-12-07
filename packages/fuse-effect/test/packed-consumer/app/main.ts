@@ -26,7 +26,7 @@ const families = Object.entries(
     ([leftPath, left], [rightPath, right]) =>
       left.family.order - right.family.order || leftPath.localeCompare(rightPath)
   )
-  .map(([, { family }]) => family);
+  .map(([path, { family }]) => ({ name: path.replace(/^\.\/families\/|\.ts$/gu, ""), family }));
 
 const Page = Html.component({
   name: "PackedConsumerPage",
@@ -40,7 +40,11 @@ const Page = Html.component({
       props: { locale: "nb-NO" },
       view: () =>
         h.main.children(
-          ...families.map((family) => family.view(h)),
+          // Each part sits in an element named after its module, which its check finds its own
+          // elements in. `display: contents` gives that element no box, so the layout is the parts'.
+          ...families.map(({ name, family }) =>
+            h.div.attrs({ "data-family": name, style: "display: contents" }).children(family.view(h))
+          ),
           // Room below the last control, so the select's trigger can scroll to the viewport's middle,
           // where the kit opens the popup over it.
           h.div.attr("style", "height: 100vh")

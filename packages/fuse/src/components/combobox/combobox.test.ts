@@ -1,8 +1,9 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import { describe, expect, it } from "vitest";
 
+import { comboboxStrings } from "@elmeragroup/fuse-core/components/combobox/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { comboboxStrings } from "./intl";
 
 const EMPTY_COPY = {
   "nb-NO": "Ingen resultater.",

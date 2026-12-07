@@ -10,8 +10,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTextarea(page: Page, { label }: CheckContext): Promise<void> {
-  const notes = page.getByRole("textbox", { name: "Merknad", exact: true });
+async function checkTextarea(page: Page, { label, root }: CheckContext): Promise<void> {
+  const notes = root.getByRole("textbox", { name: "Merknad", exact: true });
   assert.equal(await notes.getAttribute("data-slot"), "textarea", `${label}: textarea slot`);
   assert.equal(
     await notes.evaluate((area) => getComputedStyle(area).minHeight),
@@ -19,7 +19,7 @@ async function checkTextarea(page: Page, { label }: CheckContext): Promise<void>
     `${label}: textarea recipe`
   );
   await notes.fill("Ring på\nTakk");
-  await page.locator('output[aria-label="Notes"]').filter({ hasText: "Ring på" }).waitFor();
+  await root.locator('output[aria-label="Notes"]').filter({ hasText: "Ring på" }).waitFor();
   assert.equal(await notes.inputValue(), "Ring på\nTakk", `${label}: textarea value`);
 }
 

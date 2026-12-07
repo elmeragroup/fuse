@@ -9,8 +9,8 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkFrame(page: Page, { label }: CheckContext): Promise<void> {
-  const panel = page.getByRole("group", { name: "Packed table panel" });
+async function checkFrame(page: Page, { label, root }: CheckContext): Promise<void> {
+  const panel = root.getByRole("group", { name: "Packed table panel" });
   assert.equal(await panel.getAttribute("data-sole-table"), "true", `${label}: sole table`);
   // The frame classes drop the padding; a sheet without them leaves it at zero too, so the frame
   // root's border holds the sheet to the classes.
