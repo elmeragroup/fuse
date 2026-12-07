@@ -118,6 +118,16 @@ const MISSING_KEYS = {
 } as const;
 
 /**
+ * The locale's message for a missing value of `kind`, as the frame shows it.
+ *
+ * @param locale - The locale of the message.
+ * @param kind - Which kind of value is missing.
+ * @returns The message.
+ */
+export const missingValueMessage = (locale: string, kind: MissingValueKind): string =>
+  new LocalizedStringFormatter(locale, fieldStrings).format(MISSING_KEYS[kind]);
+
+/**
  * How the frame is headed: a `label` for one control, a `legend` for a group, or the control's
  * `own` label part for a control whose focus moves into a popup.
  */
@@ -319,8 +329,7 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
           return out as ReturnType<B["attr"]>;
         }
       );
-      const missingMessage = (resolved: string) =>
-        new LocalizedStringFormatter(resolved, fieldStrings).format(MISSING_KEYS[missing]);
+      const missingMessage = (resolved: string) => missingValueMessage(resolved, missing);
       const errorText = errorMessage ?? (isMissing ? requiredMessage : undefined);
       const error =
         errorElement === undefined

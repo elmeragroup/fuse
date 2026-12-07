@@ -7,9 +7,9 @@
 
 import { dateTimeFormat, listFormat, numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
 
 import type { SupportedLocale } from "../../intl/locale-context";
-import { rangeSeparator } from "../../intl/range-separator";
 import type { FilterField } from "./filter-fields";
 import { optionsOf } from "./filter-fields";
 import type { FilterValue } from "./filter-model";

@@ -8,13 +8,30 @@
  *   kit's `DirectionProvider` is. Its `view` closure returns the content.
  * - React Fuse's components throw without a provider. These fall back to `en-US`, the locale whose
  *   dictionaries are Fuse's default copy.
- * - React Fuse's provider also takes a `timeZone` for date formatting. None of the components here
- *   formats a date, so it takes none yet.
+ * - `timeZone`, as in React Fuse, is the IANA zone the calendars read today's date in. Without it,
+ *   they read it in the runtime's zone. A name that is not an IANA zone fails the provider with a
+ *   `RangeError`, as React Fuse's provider throws one. Effect UI logs the failure and draws the
+ *   provider's `fallback` in place of its content, or nothing without one.
+ * - Today: the provider reads today's date in its zone once it mounts, and again at each midnight
+ *   there and each time the page becomes visible, and shares it with the calendars and pickers
+ *   inside, so one left open overnight moves its today marking, as React Fuse's calendars do. A
+ *   calendar reads it when the consumer passes no `today`, and before the provider's first read,
+ *   as in a server render, reads the clock as it draws. The provider is the source: a calendar
+ *   with no provider above it reads the clock in the runtime's zone each time it draws, and does
+ *   not move on its own at midnight.
  * - A component reads the nearest provider above it at any depth, as React context does, so a
  *   provider around one region overrides the outer one there.
  */
+import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
+import * as Subscription from "effect/ui/Subscription";
+import * as UiSchema from "effect/ui/UiSchema";
 
 import { SUPPORTED_LOCALES } from "@elmeragroup/fuse-core/intl/supported-locale";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
@@ -24,27 +41,114 @@ export type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 /** A locale with built-in translations in Fuse, as a Schema. */
 export const SupportedLocaleSchema: Schema.Codec<SupportedLocale> = Schema.Literals(SUPPORTED_LOCALES);
 
-/** Props for `LocaleProvider`: the locale the components inside resolve their strings in. */
-export const LocaleProviderProps = Schema.Struct({ locale: SupportedLocaleSchema });
+/**
+ * Props for `LocaleProvider`: the locale the components inside resolve their strings in, and the
+ * IANA time zone, such as `"Europe/Oslo"`, they read today's date in. Pass the zone of the market
+ * the data describes, not the viewer's, so a server and a browser in different zones mark the same
+ * day as today.
+ */
+export const LocaleProviderProps = Schema.Struct({
+  locale: SupportedLocaleSchema,
+  timeZone: Schema.optional(Schema.String),
+});
 
 /** The props of a `LocaleProvider`. */
 export type LocaleProviderProps = typeof LocaleProviderProps.Type;
 
+/** What a provider shares with the components inside it. */
+const Shared = Schema.Struct({
+  locale: SupportedLocaleSchema,
+  timeZone: Schema.optional(Schema.String),
+  today: Schema.optional(Schema.DateTimeUtc),
+});
+
+/** The provider's model: today, as the midnight-UTC day the kit takes, once the provider has read it. */
+const Model = Schema.Struct({
+  today: Schema.NullOr(Schema.DateTimeUtc),
+  /** How often the page has become visible again, which restarts the clock's read. */
+  wakes: Schema.Finite,
+});
+
+const Message = UiSchema.TaggedEnum({
+  ReadToday: { today: Schema.DateTimeUtc },
+  ChangedVisibility: { visible: Schema.Boolean },
+});
+
 /**
- * A headless provider of the locale. Call it with the consumer's `h`, the `props`, and a `view`
- * closure that returns the content. The closure gets `locale`.
+ * The provider's shared value. `Intl` throws a `RangeError` for a name that is not an IANA zone,
+ * and accepts a missing one.
+ *
+ * @param props - The provider's props.
+ * @param today - Today, once the provider has read it.
+ * @returns The locale, the time zone and today.
+ */
+const shared = (props: LocaleProviderProps, today: DateTime.Utc | null): typeof Shared.Type => {
+  Intl.DateTimeFormat("en-US", { timeZone: props.timeZone });
+  const value: Types.Mutable<typeof Shared.Type> = { locale: props.locale };
+  if (props.timeZone !== undefined) value.timeZone = props.timeZone;
+  if (today !== null) value.today = today;
+  return value;
+};
+
+/** The runtime's zone, which today is read in without a `timeZone`. */
+const runtimeZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * Today's date in a zone at an instant, and the milliseconds until the zone's next midnight. The
+ * next midnight is found in the zone itself, so a day that a clock change shortens or lengthens
+ * ends when it ends there.
+ *
+ * @param millis - The instant, in epoch milliseconds.
+ * @param zone - An IANA time zone.
+ * @returns Today, and the wait until tomorrow.
+ */
+const dayAt = (millis: number, zone: string) => {
+  const now = DateTime.makeZonedUnsafe(millis, { timeZone: zone });
+  const tomorrow = DateTime.startOf(DateTime.add(now, { days: 1 }), "day");
+  return { today: DateTime.removeTime(now), wait: DateTime.toEpochMillis(tomorrow) - millis };
+};
+
+/**
+ * Today in a zone from Effect's clock: read at once, then again after each midnight there. Each
+ * wake reads the clock again rather than adding a day, so a late timer still names the right day.
+ *
+ * @param zone - An IANA time zone.
+ * @returns The stream of todays.
+ */
+const todays = (zone: string) =>
+  Stream.unfold(0, (wait: number) =>
+    Effect.gen(function* () {
+      if (wait > 0) yield* Effect.sleep(wait);
+      const read = dayAt(yield* Clock.currentTimeMillis, zone);
+      return [read.today, Math.max(1, read.wait)] as const;
+    })
+  );
+
+/**
+ * A headless provider of the locale, the time zone and today. Call it with the consumer's `h`, the
+ * `props`, and a `view` closure that returns the content. The closure gets `locale`, `timeZone`
+ * and `today`, which is absent until the provider has read the clock. Today is not restored from
+ * history, since a restored one would be stale.
  */
 export const LocaleProvider = Html.component({
   name: "FuseLocaleProvider",
   props: LocaleProviderProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
-  shares: {
-    value: ({ props }) => ({ locale: props.locale }),
-    schema: Schema.Struct({ locale: SupportedLocaleSchema }),
-  },
+  model: Model,
+  message: Message,
+  restore: false,
+  shares: { value: ({ props, model }) => shared(props, model.today), schema: Shared },
 }).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  parts: (p) => ({ locale: p.props.locale }),
+  init: () => ({ today: null, wakes: 0 }),
+  update: {
+    ReadToday: ($, { today }) =>
+      $.model.today !== null && DateTime.Equivalence($.model.today, today) ? $.model : $.evolve({ today }),
+    ChangedVisibility: ($, { visible }) => (visible ? $.evolve({ wakes: (wakes) => wakes + 1 }) : $.model),
+  },
+  subscriptions: ({ props, model }) => [
+    Subscription.make("today", [props.timeZone ?? runtimeZone(), model.wakes], ([zone]) =>
+      Stream.map(todays(zone), (today) => Message.ReadToday({ today }))
+    ),
+    HtmlSubscription.onVisibility((visible) => Message.ChangedVisibility({ visible })),
+  ],
+  parts: (p, model) => shared(p.props, model.today),
 });

@@ -6,6 +6,8 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { dateInputVariants } from "@elmeragroup/fuse-core/components/date-field/date-input-variants";
+import { dateFieldStrings } from "@elmeragroup/fuse-core/components/date-field/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -43,10 +45,8 @@ import type {
 } from "./date-input-types";
 import { entryError, errorMessage } from "./date-input-validation";
 import type { DateInputRules } from "./date-input-validation";
-import { dateInputVariants } from "./date-input-variants";
 import { todayInstant, useFieldZoneName, zoneNamingInstant } from "./date-input-zone";
 import type { KindProps, PropsMadeValue } from "./date-kind-props";
-import { dateFieldStrings } from "./intl";
 import { useValueKind } from "./use-value-kind";
 
 export { DateInputSegment } from "./date-input-segment";

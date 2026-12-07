@@ -67,6 +67,23 @@ const Page = Html.component({
     ),
 });
 
+/** A provider with the given time zone, its fallback and its content each a line of text. */
+const ZonedPage = Html.component({
+  name: "ZonedPage",
+  props: Schema.Struct({ timeZone: Schema.String }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    LocaleProvider(h, {
+      props: { locale: "nb-NO", timeZone: h.props.timeZone },
+      fallback: () => h.p.children("fallback"),
+      view: () => h.p.children("inside"),
+    }),
+});
+
 /** The close button's name in the dialog titled `title`. */
 function closeName(title: string): string | null {
   const dialog = page.getByRole("dialog", { name: title }).element();
@@ -90,4 +107,16 @@ describe("LocaleProvider", () => {
       expect(closeName("Nested")).toBe(CLOSE[inner]);
     }
   );
+
+  // Oracle: React Fuse's provider throws a RangeError for a name that is not an IANA zone and
+  // accepts a valid one; here the failure draws the provider's fallback in place of its content.
+  it.each([
+    ["Europe/Oslo", "inside"],
+    ["Europe/Olso", "fallback"],
+  ] as const)("takes the time zone %s and draws %s", async (timeZone, drawn) => {
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(ZonedPage, { timeZone }, container, { key })
+    );
+    await expect.poll(() => host.textContent).toBe(drawn);
+  });
 });
