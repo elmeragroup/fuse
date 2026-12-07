@@ -16,8 +16,11 @@
 
    - On an Item: `timeline-alternate`, `timeline-horizontal`, `timeline-opposite`
      (a vertical list with an opposite cell on any shown Item), `timeline-dated` (the Item has
-     an opposite cell of its own), and `timeline-first-item`, `timeline-last-item` and
-     `timeline-even-item`, which count only shown Items.
+     an opposite cell of its own), `timeline-tall-badges` (a Badges row that leads the Item's
+     Content shows an `lg` Badge), and `timeline-first-item`, `timeline-last-item` and
+     `timeline-even-item`, which count only shown Items. A Badges row leads when no part but
+     another Badges row, a `template` or a `hidden` part comes before it, as in
+     `timeline-leading-line`; a `hidden` Badge, which takes no box, counts as none.
    - On an Item's cells: `timeline-placed` (every list whose cells sit on a template:
      alternate, horizontal, or one with an opposite cell; a plain vertical Item is a flex row),
      `timeline-alternate-cell`, `timeline-even-cell` (an even shown Item in an
@@ -30,6 +33,9 @@
      `timeline-current`, `timeline-upcoming` and `timeline-error`. The childless
      mark's glyphs are its direct children, which its own status classes show.
    - On the root: `timeline-has-opposite`.
+   - On a Badges row: `timeline-trailing-badges`, a row after a part that is not a Badges row, a
+     `template` or `hidden`, so the row does not lead its Content. It sits in `:where()`, so it
+     weighs only the row's own class.
    - On an Item's Content: `timeline-leading-line`, which styles the Content's first shown part
      that is not a Badges row, when it is a Time or a Description and no Badges row before it shows
      a child. A `template`, such as the one React's streamed shell leaves for a pending Suspense
@@ -66,6 +72,17 @@
 }
 @custom-variant timeline-dated {
   &:has(> [data-timeline-part="opposite"]:not(:empty, [hidden])) {
+    @slot;
+  }
+}
+@custom-variant timeline-tall-badges {
+  &:has(
+    > [data-timeline-part="content"]
+      > [data-timeline-part="badges"]:not([hidden]):not(
+        :not(template, [hidden], [data-timeline-part="badges"]) ~ *
+      )
+      > [data-timeline-part="badge-line"][data-size="lg"]:not([hidden])
+  ) {
     @slot;
   }
 }
@@ -140,6 +157,11 @@
         :not(template, [hidden], [data-timeline-part="badges"]) ~ *
       )
   ) {
+    @slot;
+  }
+}
+@custom-variant timeline-trailing-badges {
+  &:where(:not(template, [hidden], [data-timeline-part="badges"]) ~ *) {
     @slot;
   }
 }

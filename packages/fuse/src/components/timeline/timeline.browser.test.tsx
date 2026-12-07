@@ -810,10 +810,16 @@ describe("Timeline geometry", () => {
       </>,
     ]);
     const [item] = itemsIn(0, 0);
-    const pill = box(leadOf(item));
-    const off = Math.abs(centerY(pill) - centerY(box(markOf(item))));
-    expect(off, "badge on the mark").toBeLessThanOrEqual(LAYOUT_UNIT);
-    expect(pill.left, "no indent").toBe(box(contentOf(item)).left);
+    const mark = centerY(box(markOf(item)));
+    // Each size sits by its own one-line height, so the 20px sm badge centers too.
+    const offs = [...contentOf(item).querySelectorAll("[data-slot=timeline-badge]")].map((badge) =>
+      Math.abs(centerY(box(badge)) - mark)
+    );
+    expect(
+      offs.map((off) => off <= LAYOUT_UNIT),
+      "each badge on the mark"
+    ).toEqual([true, true]);
+    expect(box(leadOf(item)).left, "no indent").toBe(box(contentOf(item)).left);
   });
 
   it("lets the Time or Description after a hidden, all-hidden or empty Badges row lead", () => {
@@ -953,5 +959,220 @@ describe("Timeline geometry", () => {
     const [bulk, fund] = ["Bulk", "Main fund"].map((text) => box(page.getByText(text).element()));
     const edges = [bulk?.left === box(contentOf(odd)).left, fund?.right === box(contentOf(even)).right];
     expect(edges, "the badges at the start and the end of their bodies").toEqual([true, true]);
+  });
+
+  it("centers the mark and every badge of a leading row with an lg badge on that badge at each lane size and at fractional roots", () => {
+    for (const indicatorSize of ["dot", "md", "lg"] as const) {
+      renderThemed(
+        withLocale(
+          "en-US",
+          <div style={{ width: 320 }}>
+            <Timeline.Root indicatorSize={indicatorSize}>
+              <Step status="complete">
+                <Timeline.Badges>
+                  <Timeline.Badge>Start product</Timeline.Badge>
+                  <Timeline.Badge size="lg">Spot</Timeline.Badge>
+                </Timeline.Badges>
+                <Timeline.Title>Fixed price</Timeline.Title>
+              </Step>
+            </Timeline.Root>
+          </div>
+        )
+      );
+    }
+    const items = [0, 1, 2].map((list) => itemsIn(list, 0)[0]);
+    // The lg badge is 30px tall, so the dot centers 15px down, past the Title's 11px, and the md
+    // and lg lanes keep their own 16px and 20px.
+    const leads = items.map((item) => centerY(box(markOf(item))) - box(item).top);
+    expect(leads, "each mark's center below its Item's start").toEqual([15, 16, 20]);
+    const html = document.documentElement;
+    try {
+      for (const root of [12, 14, 18, 18.4]) {
+        html.style.fontSize = `${String(root)}px`;
+        for (const item of items) {
+          const mark = box(markOf(item));
+          const label = `${String(root)}px root, ${String(mark.width)}px mark`;
+          expect(Number.isInteger(mark.top - box(item).top), `${label}: on a whole pixel`).toBe(true);
+          // At an 18.4px root Chromium floors the Content's padding and the badge box's height to its
+          // layout unit, which leaves a badge up to two units off the mark.
+          const tolerance = (root === 18.4 ? 2 : 1) * LAYOUT_UNIT;
+          for (const badge of contentOf(item).querySelectorAll("[data-slot=timeline-badge]")) {
+            const off = Math.abs(centerY(box(badge)) - centerY(mark));
+            const at = `${label}, ${String(badge.textContent)}: on the mark`;
+            expect(off, at).toBeLessThanOrEqual(tolerance);
+          }
+        }
+      }
+    } finally {
+      html.style.removeProperty("font-size");
+    }
+  });
+
+  it("keeps the Title's line when the leading row's lg badge or the row is hidden, or the lg badge follows the Title", () => {
+    renderContents([
+      <>
+        <Timeline.Badges>
+          <Timeline.Badge>Start product</Timeline.Badge>
+          <Timeline.Badge size="lg" hidden>
+            Spot
+          </Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+      <>
+        <Timeline.Badges hidden>
+          <Timeline.Badge size="lg">Spot</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+      <>
+        <Timeline.Title>Fixed price</Timeline.Title>
+        <Timeline.Badges>
+          <Timeline.Badge size="lg">Spot</Timeline.Badge>
+        </Timeline.Badges>
+      </>,
+    ]);
+    const items = itemsIn(0, 0, 1, 2);
+    // Each mark centers 11px down, on the Title's 22px line, not on an lg badge's 30px one.
+    const leads = items.map((item) => centerY(box(markOf(item))) - box(item).top);
+    expect(leads, "each mark's center below its Item's start").toEqual([11, 11, 11]);
+    const [shown] = items;
+    const off = Math.abs(centerY(box(leadOf(shown))) - centerY(box(markOf(shown))));
+    expect(off, "the shown default badge on the mark").toBeLessThanOrEqual(LAYOUT_UNIT);
+  });
+
+  it("makes each line of the leading row the lg badge's height when the lg badge wraps onto the second", () => {
+    renderContents([
+      <>
+        <Timeline.Badges style={{ maxWidth: 140 }}>
+          <Timeline.Badge>Start product</Timeline.Badge>
+          <Timeline.Badge size="lg">Spot price</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+    ]);
+    const [item] = itemsIn(0, 0);
+    const parts = (slot: string): DOMRect[] =>
+      [...contentOf(item).querySelectorAll(`[data-slot=${slot}]`)].map(box);
+    const [start, spot] = parts("timeline-badge");
+    const [first, second] = parts("timeline-badge-line");
+    const [lg, short] = [required(spot, "the lg badge"), required(start, "the default badge")];
+    expect(lg.top, "the lg badge on the second line").toBeGreaterThanOrEqual(short.bottom);
+    const heights = [first?.height, second?.height];
+    expect(heights, "both lines the lg badge's height").toEqual([lg.height, lg.height]);
+    const off = Math.abs(centerY(short) - centerY(box(markOf(item))));
+    expect(off, "the first line's badge on the mark").toBeLessThanOrEqual(LAYOUT_UNIT);
+  });
+
+  it("centers a dated Item's date and its leading lg badge on the mark", () => {
+    renderThemed(
+      <div style={{ width: 480 }}>
+        <Timeline.Root>
+          <Step opposite={<Timeline.Time date="2026-12-09">9 December</Timeline.Time>}>
+            <Timeline.Badges>
+              <Timeline.Badge size="lg">Spot</Timeline.Badge>
+            </Timeline.Badges>
+            <Timeline.Title>Fixed price</Timeline.Title>
+          </Step>
+        </Timeline.Root>
+      </div>
+    );
+    const [item] = itemsIn(0, 0);
+    const time = required(oppositeOf(item).querySelector("time") ?? undefined, "a time");
+    const mark = centerY(box(markOf(item)));
+    const date = box(time).top + px(getComputedStyle(time).lineHeight) / 2;
+    const offs = [date - mark, centerY(box(leadOf(item))) - mark].map(Math.abs);
+    expect(
+      offs.map((off) => off <= LAYOUT_UNIT),
+      "the date and the badge on the mark"
+    ).toEqual([true, true]);
+  });
+
+  it("keeps a folded alternate Item's mark on its date, 11px down, above a body that leads with an lg badge", () => {
+    renderThemed(
+      <div style={{ width: 320 }}>
+        <Timeline.Root layout="alternate">
+          <Step opposite={<Timeline.Time date="2026-12-09">9 December</Timeline.Time>}>
+            <Timeline.Badges>
+              <Timeline.Badge>Start product</Timeline.Badge>
+              <Timeline.Badge size="lg">Spot</Timeline.Badge>
+            </Timeline.Badges>
+            <Timeline.Title>Fixed price</Timeline.Title>
+          </Step>
+        </Timeline.Root>
+      </div>
+    );
+    const [item] = itemsIn(0, 0);
+    const time = required(oppositeOf(item).querySelector("time") ?? undefined, "a time");
+    const mark = centerY(box(markOf(item)));
+    expect(mark - box(item).top, "the mark's center below the Item's start").toBe(11);
+    const date = box(time).top + px(getComputedStyle(time).lineHeight) / 2;
+    expect(Math.abs(date - mark), "the date on the mark").toBeLessThanOrEqual(LAYOUT_UNIT);
+    // Below the date the leading row still centers its badges on one another.
+    const [start, spot] = [...contentOf(item).querySelectorAll("[data-slot=timeline-badge]")].map(box);
+    const off = Math.abs(
+      centerY(required(start, "a default badge")) - centerY(required(spot, "an lg badge"))
+    );
+    expect(off, "the default badge on the lg one").toBeLessThanOrEqual(LAYOUT_UNIT);
+  });
+
+  it("keeps a wrapping label's first line on the mark beside an lg badge in the leading row", () => {
+    renderContents([
+      <>
+        <Timeline.Badges>
+          <Timeline.Badge style={{ maxWidth: 130 }}>Waiting for supplier confirmation</Timeline.Badge>
+          <Timeline.Badge size="lg">Spot</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+      </>,
+    ]);
+    const [item] = itemsIn(0, 0);
+    const label = leadOf(item);
+    const lineHeight = px(getComputedStyle(label).lineHeight);
+    expect(box(label).height, "the label wraps").toBeGreaterThan(2 * lineHeight);
+    expectNear(centerY(firstLine(label)), centerY(box(markOf(item))), "the label's first line on the mark");
+  });
+
+  it("sizes a Badges row after the Title by its own badges: the Title's line, or an lg badge's height", () => {
+    renderContents([
+      <>
+        <Timeline.Badges>
+          <Timeline.Badge size="lg">Spot</Timeline.Badge>
+        </Timeline.Badges>
+        <Timeline.Title>Fixed price</Timeline.Title>
+        <Timeline.Badges>
+          <Timeline.Badge>Bulk</Timeline.Badge>
+        </Timeline.Badges>
+      </>,
+      <>
+        <Timeline.Title>Fixed price</Timeline.Title>
+        <Timeline.Badges>
+          <Timeline.Badge>Bulk</Timeline.Badge>
+          <Timeline.Badge size="lg">Spot</Timeline.Badge>
+        </Timeline.Badges>
+      </>,
+      <>
+        <Timeline.Title>Fixed price</Timeline.Title>
+        <Timeline.Badges>
+          <Timeline.Badge>Bulk</Timeline.Badge>
+          <Timeline.Badge size="lg" hidden>
+            Spot
+          </Timeline.Badge>
+        </Timeline.Badges>
+      </>,
+    ]);
+    const [tall, after, hidden] = itemsIn(0, 0, 1, 2);
+    const lines = (item: HTMLElement): DOMRect[] =>
+      [...contentOf(item).querySelectorAll("[data-slot=timeline-badge-line]")].map(box);
+    const title = px(getComputedStyle(titleOf(tall)).lineHeight);
+    expect(
+      lines(tall).map((line) => line.height),
+      "the later row on the Title's line"
+    ).toEqual([30, title]);
+    const [shown] = lines(hidden);
+    expect(required(shown, "a shown box").height, "a hidden lg badge adds no height").toBe(title);
+    const [bulk, spot] = [...contentOf(after).querySelectorAll("[data-slot=timeline-badge]")].map(box);
+    const off = Math.abs(centerY(required(bulk, "a default badge")) - centerY(required(spot, "an lg badge")));
+    expect(off, "the default badge on the lg one").toBeLessThanOrEqual(LAYOUT_UNIT);
   });
 });

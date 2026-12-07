@@ -17,48 +17,59 @@
  * space and paint nothing, through `opacity: 0`, which forced-colors mode keeps.
  *
  * The Root sets the values several parts share: `--timeline-line`, the 22px line of a Title from
- * level 3 down, `text-base leading-snug`; `--timeline-mark`, the lane size, 8px, 24px or 32px;
- * `--timeline-gap`, the 4px rail gap; `--timeline-space`, the space between Items; and
- * `--timeline-lead`, the distance from an Item's start to its mark's center,
- * `max(line / 2, mark / 2 + gap)`, which is 11px, 16px or 20px. The Indicator sets
- * `--timeline-drawn`, the length the lane draws along the rail: the lane, or the 8px dot that a
- * childless Mark in an Item without `status` draws. Its incoming connector is
- * `lead - drawn / 2 - gap` long, so the mark's top is `lead - drawn / 2` down and the gap on both
- * sides of it is `gap`. Every other length sits on the part that uses it, under the variants in
- * `styles/timeline-variants.css`, which match a part by its own list and its own Item, so a
- * list nested in a Content keeps its own layout, lane and status.
+ * level 3 down, `text-base leading-snug`; `--timeline-badge-lg`, the 30px height of a one-line `lg`
+ * Badge; `--timeline-mark`, the lane size, 8px, 24px or 32px; `--timeline-gap`, the 4px rail gap;
+ * and `--timeline-space`, the space between Items. Each Item sets `--timeline-head`, the height of
+ * its Content's leading line: the line, or the `lg` Badge's height when its leading Badges row
+ * shows one. It sets `--timeline-anchor`, the height of the line its mark centers on: the head, or
+ * the line where a folded alternate list stacks the Item's date above its body. And it sets
+ * `--timeline-lead`, the distance from its start to its mark's center,
+ * `max(anchor / 2, mark / 2 + gap)`, which is 11px, 16px or 20px, or 15px, 16px or 20px under an
+ * `lg` Badge. The Indicator sets `--timeline-drawn`, the length the lane draws along the rail: the
+ * lane, or the 8px dot that a childless Mark in an Item without `status` draws. Its incoming
+ * connector is `lead - drawn / 2 - gap` long, so the mark's top is `lead - drawn / 2` down and the
+ * gap on both sides of it is `gap`. Every other length sits on the part that uses it, under the
+ * variants in `styles/timeline-variants.css`, which match a part by its own list and its own Item,
+ * so a list nested in a Content keeps its own layout, lane and status.
  *
  * The alignment rule: a vertical rail's mark centers on the Item's leading line, the first line box
- * of its text cell, which is `--timeline-line` tall and starts `lead - line / 2` down, so its center
- * is `lead` down. Each part that can lead a Content or an Opposite has that line: a Title from level
- * 3 down; a Time or a Description, which the leading place in a Content and any place in an
- * Opposite give the line through a rule of zero specificity, so a consumer's `leading-*` on the
- * part still wins; and a Badges row, which holds each Badge in a box at least the line tall that
- * centers it, so a one-line Badge centers on the line. A label that wraps inside its Badge grows its
- * box and the row downward, and the mark stays on the leading line, beside the label's first line.
- * Below a 16px root a one-line default Badge is a fraction of a pixel taller than the line, so it
- * grows the box by that fraction. A Badges row that is `hidden`, or whose Badges are all `hidden`
- * or not rendered, takes no room and counts as absent; so does a `template`, which React's streamed
- * shell leaves for a pending Suspense boundary. A class that hides a Badge, such as
- * `hidden md:inline-flex`, hides the pill and leaves its box. A horizontal rail's mark starts at the
- * text's start instead, under a dated cell whose height follows its text.
+ * of its text cell, whose center is `lead` down. In a Content that line is `--timeline-head` tall
+ * and starts `lead - head / 2` down; in an Opposite it is `--timeline-line` tall and starts
+ * `lead - line / 2` down. Each part that can lead a Content or an Opposite has that line: a Title
+ * from level 3 down; a Time or a Description, which the leading place in a Content and any place in
+ * an Opposite give the line through a rule of zero specificity, so a consumer's `leading-*` on the
+ * part still wins; and a Badges row, whose flex lines are at least the head tall. An `lg` Badge in
+ * a leading Badges row raises the head to its own height, through the Item's `timeline-tall-badges`
+ * variant, so the mark and the row's other Badges center on it too. A row after the leading part
+ * takes the line, or the `lg` Badge's height when it shows one. Each Badge sits half the difference
+ * between its row's line and its own one-line height below the top of its box, so a one-line Badge
+ * centers on the line, and a label that wraps inside its Badge grows the box and the row downward
+ * while its first line stays centered on the line, beside the mark. Below a 16px root a one-line
+ * default Badge is a fraction of a pixel taller than the Title's line, so it grows its box by that
+ * fraction. A Badges row that is `hidden`, or whose Badges are all `hidden` or not rendered, takes
+ * no room and counts as absent; so does a `template`, which React's streamed shell leaves for a
+ * pending Suspense boundary. A class that hides a Badge, such as `hidden md:inline-flex`, hides the
+ * pill and leaves its box. A horizontal rail's mark starts at the text's start instead, under a
+ * dated cell whose height follows its text.
  *
  * In a vertical rail the mark's box sits on whole pixels within its Item. A root font size other
- * than 16px scales the line, the lanes and the gap, so the Root rounds four values with `round()`:
- * `--timeline-mark`, the lane, to an even pixel; `--timeline-gap` to a whole one;
- * `--timeline-lead` up to a whole one; and `--timeline-core`, the current mark's inner dot, down to
- * an even one. The incoming connector, `lead - drawn / 2 - gap`, is then whole too, so the mark's
- * top is a whole number of pixels below its Item's start however the browser rounds each box, and
- * the inner dot a whole number inside the mark. The dot-size error mark is a 6px square turned 45°,
- * so its box is whole and its painted edges are diagonal by nature. In a horizontal rail the mark's top
- * follows the opposite cell above it, which can end on a fraction of a pixel, as a one-line date at
- * a 14px root does. The Item itself can start on a fraction of a pixel, and an alternate list's
- * tracks can split a fractional width, so the page can still place the mark off the pixel grid.
- * Rounding up keeps `lead - line / 2` at or above 0, so the text cell's first line still centers on
- * the lead. A custom property that holds `round()` turns invalid wherever it is read in a browser
- * without it, so the rounded values sit in an `@supports` block, and older browsers keep the
- * unrounded ones. At dot size the error square is 6px and the current mark's inner dot 2px, so each
- * sits an even number of pixels smaller than the 8px dot and centers in it.
+ * than 16px scales the line, the head, the lanes and the gap, so four values round with `round()`:
+ * on the Root, `--timeline-mark`, the lane, to an even pixel, `--timeline-gap` to a whole one and
+ * `--timeline-core`, the current mark's inner dot, down to an even one; on each Item,
+ * `--timeline-lead` up to a whole one. The incoming connector, `lead - drawn / 2 - gap`, is then
+ * whole too, so the mark's top is a whole number of pixels below its Item's start however the
+ * browser rounds each box, and the inner dot a whole number inside the mark. The dot-size error
+ * mark is a 6px square turned 45°, so its box is whole and its painted edges are diagonal by
+ * nature. In a horizontal rail the mark's top follows the opposite cell above it, which can end on
+ * a fraction of a pixel, as a one-line date at a 14px root does. The Item itself can start on a
+ * fraction of a pixel, and an alternate list's tracks can split a fractional width, so the page can
+ * still place the mark off the pixel grid. Rounding up keeps the leading cell's top padding,
+ * `lead - head / 2` or `lead - line / 2`, at or above 0, so its first line still centers on the
+ * lead. A folded alternate list's dated Item, whose anchor is the line, gives its Content no top
+ * padding instead. A custom property that holds `round()` turns invalid wherever it is read in a
+ * browser without it, so the rounded values sit in an `@supports` block, and older browsers keep
+ * the unrounded ones. At dot size the error square is 6px and the current mark's inner dot 2px, so
+ * each sits an even number of pixels smaller than the 8px dot and centers in it.
  *
  * - A horizontal list is the grid that owns the rows, and each Item spans them with a row
  *   subgrid, so a date that wraps moves every rail alike. Below Chrome 117 each Item lays out its
@@ -85,15 +96,16 @@ export const timelineVariants = tv({
     root: [
       "m-0 p-0",
       "[--timeline-dot:8px] [--timeline-gap:--spacing(1)] [--timeline-line:calc(var(--text-base)*var(--leading-snug))]",
-      // The lane, the gap, the lead and the current mark's inner dot, unrounded below the browser
-      // floor for `round()`, where a custom property that holds it would turn invalid wherever it is
-      // read. Above it the lane rounds to an even pixel, the gap to a whole one, the lead up to a
-      // whole one, and the inner dot down to an even pixel, so the connector, the mark's top and the
-      // inner dot's inset are whole pixels.
-      "[--timeline-lead:max(calc(var(--timeline-line)/2),calc(var(--timeline-mark)/2+var(--timeline-gap)))] [--timeline-mark:var(--timeline-lane)]",
+      // A one-line `lg` Badge's height: its `text-sm` line, its `py-1` and its 1px border.
+      "[--timeline-badge-lg:calc(var(--text-sm)*var(--text-sm--line-height)+--spacing(2)+2px)]",
+      // The lane, the gap and the current mark's inner dot, unrounded below the browser floor for
+      // `round()`, where a custom property that holds it would turn invalid wherever it is read.
+      // Above it the lane rounds to an even pixel, the gap to a whole one and the inner dot down to
+      // an even pixel, so the connector and the inner dot's inset are whole pixels.
+      "[--timeline-mark:var(--timeline-lane)]",
       "supports-[width:round(1px,1px)]:[--timeline-gap:round(--spacing(1),1px)]",
       "supports-[width:round(1px,1px)]:[--timeline-core:round(down,calc(var(--timeline-mark)/2-var(--timeline-halo)),2px)]",
-      "supports-[width:round(1px,1px)]:[--timeline-lead:round(up,max(calc(var(--timeline-line)/2),calc(var(--timeline-mark)/2+var(--timeline-gap))),1px)] supports-[width:round(1px,1px)]:[--timeline-mark:round(var(--timeline-lane),2px)]",
+      "supports-[width:round(1px,1px)]:[--timeline-mark:round(var(--timeline-lane),2px)]",
       "[--timeline-core:50%] [--timeline-error-radius:calc(infinity*1px)] [--timeline-error-rotate:0deg] [--timeline-error-size:var(--timeline-mark)] [--timeline-glyph:block] [--timeline-halo:2px]",
     ],
     item: [
@@ -109,6 +121,16 @@ export const timelineVariants = tv({
       // at `--timeline-has-next`.
       "[--timeline-has-next:1] [--timeline-has-previous:1] timeline-first-item:[--timeline-has-previous:0] timeline-last-item:[--timeline-has-next:0]",
       "[--timeline-inset:0px] [--timeline-trail:calc(var(--timeline-space)*var(--timeline-has-next))] timeline-horizontal:[--timeline-inset:calc(var(--timeline-gap)*var(--timeline-has-previous))]",
+      // The Item's head, the height of its Content's leading line: the Title's line, or a one-line
+      // `lg` Badge's when its leading Badges row shows one. Its anchor, the height of the line its
+      // mark centers on: the head, or the Title's line where a folded alternate list stacks the
+      // Item's date above its body, since the date leads there. Its lead, the distance from its start
+      // to its mark's center, is unrounded below the browser floor for `round()` and rounds up to a
+      // whole pixel above it, so the mark's top is a whole number of pixels below the Item's start.
+      "[--timeline-head:var(--timeline-line)] timeline-tall-badges:[--timeline-head:var(--timeline-badge-lg)]",
+      "[--timeline-anchor:var(--timeline-head)] timeline-alternate:@max-[32rem]/timeline:timeline-dated:[--timeline-anchor:var(--timeline-line)]",
+      "[--timeline-lead:max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2+var(--timeline-gap)))]",
+      "supports-[width:round(1px,1px)]:[--timeline-lead:round(up,max(calc(var(--timeline-anchor)/2),calc(var(--timeline-mark)/2+var(--timeline-gap))),1px)]",
       "timeline-opposite:grid timeline-opposite:grid-cols-[7rem_var(--timeline-mark)_minmax(0,1fr)] timeline-opposite:[grid-template-areas:'opposite_rail_content']",
       // Alternate, wide: the body and the opposite cell on either side of the rail, swapped on even
       // Items.
@@ -167,7 +189,7 @@ export const timelineVariants = tv({
       // An even Item's body ends at the rail in a wide alternate list, so its text and its Badges row,
       // through a rule of zero specificity, line up at the end there.
       "text-start timeline-even-cell:@min-[32rem]/timeline:text-end timeline-even-cell:@min-[32rem]/timeline:[:where(&>[data-timeline-part=badges])]:justify-end",
-      "pbs-[calc(var(--timeline-lead)-var(--timeline-line)/2)] pbe-(--timeline-trail)",
+      "pbs-[calc(var(--timeline-lead)-var(--timeline-head)/2)] pbe-(--timeline-trail)",
       // A Time or a Description that leads, with no shown part and no Badges row that shows a child
       // before it, takes the Title's line, so its first line centers on the mark. The rule has zero
       // specificity, so a consumer's `leading-*` on the part still wins, and it sets `--tw-leading`,
@@ -176,15 +198,28 @@ export const timelineVariants = tv({
       "timeline-alternate-cell:@max-[32rem]/timeline:[[data-timeline-part=opposite]:not(:empty,[hidden])~&]:pbs-0",
       "timeline-horizontal-cell:ps-(--timeline-inset) timeline-horizontal-cell:pe-(--timeline-trail) timeline-horizontal-cell:pbs-2 timeline-horizontal-cell:pbe-0",
     ],
-    // Each Badge sits in a line-tall box, so every flex line of the row is the line tall and the
-    // first one centers on the mark. The boxes align to the line's start, so a Badge whose label
-    // wraps grows its own box and leaves a shorter sibling's centered on the mark. A row with no
+    // Each Badge sits in a box at least `--timeline-badge-line` tall, so every flex line of the row is
+    // that tall: the head in a leading row, so its first line centers on the mark; in a row after the
+    // leading part, the Title's line, or a one-line `lg` Badge's height when the row shows one, so
+    // its Badges center on one another. The boxes align to the line's start, so a Badge whose label
+    // wraps grows its own box and leaves a shorter sibling's centered on the line. A row with no
     // child but `hidden` ones and `template`s, such as React's streamed shell leaves for a pending
     // Suspense boundary, shows nothing and takes no room.
-    badges: "mbe-1 flex flex-wrap items-start gap-1 [&:not(:has(>:not([hidden],template)))]:hidden",
-    // At least the line tall, so a one-line Badge centers on it; a label that wraps grows the box
-    // downward, and its first line stays beside the mark.
-    badgeLine: "inline-flex min-h-(--timeline-line) max-w-full min-w-0 items-center",
+    badges: [
+      "mbe-1 flex flex-wrap items-start gap-1 [&:not(:has(>:not([hidden],template)))]:hidden",
+      "[--timeline-badge-line:var(--timeline-head)] timeline-trailing-badges:[--timeline-badge-line:var(--timeline-line)]",
+      "timeline-trailing-badges:has-[>[data-timeline-part=badge-line][data-size=lg]:not([hidden])]:[--timeline-badge-line:var(--timeline-badge-lg)]",
+    ],
+    // The Badge sits half the difference between the box's line and its own one-line height below
+    // the box's top, so a one-line Badge centers on the line, and one whose label wraps grows the box
+    // downward with its first line still centered on the line. A Badge's one-line height is its text
+    // size's line, its block padding and its 1px border: 20px at `sm`, 22px at `default` and 30px at
+    // `lg`.
+    badgeLine: [
+      "inline-flex min-h-(--timeline-badge-line) max-w-full min-w-0 items-start",
+      "pbs-[max(0px,calc((var(--timeline-badge-line)-var(--timeline-badge))/2))]",
+      "[--timeline-badge:calc(var(--text-xs)*var(--text-xs--line-height)+--spacing(1)+2px)] data-[size=lg]:[--timeline-badge:var(--timeline-badge-lg)] data-[size=sm]:[--timeline-badge:calc(var(--text-xs)*var(--text-xs--line-height)+4px)]",
+    ],
     title: "",
     time: "text-sm block text-foreground",
     description: "",
