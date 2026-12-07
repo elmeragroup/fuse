@@ -81,6 +81,10 @@
       "types": "./src/input.ts",
       "import": "./src/input.ts"
     },
+    "./input-group": {
+      "types": "./src/input-group.ts",
+      "import": "./src/input-group.ts"
+    },
     "./locale-provider": {
       "types": "./src/locale-provider.ts",
       "import": "./src/locale-provider.ts"
@@ -92,6 +96,10 @@
     "./number-field": {
       "types": "./src/number-field.ts",
       "import": "./src/number-field.ts"
+    },
+    "./phone-number-field": {
+      "types": "./src/phone-number-field.ts",
+      "import": "./src/phone-number-field.ts"
     },
     "./popover": {
       "types": "./src/popover.ts",
@@ -105,9 +113,17 @@
       "types": "./src/radio-group.ts",
       "import": "./src/radio-group.ts"
     },
+    "./search-field": {
+      "types": "./src/search-field.ts",
+      "import": "./src/search-field.ts"
+    },
     "./select": {
       "types": "./src/select.ts",
       "import": "./src/select.ts"
+    },
+    "./select-field": {
+      "types": "./src/select-field.ts",
+      "import": "./src/select-field.ts"
     },
     "./selection-item": {
       "types": "./src/selection-item.ts",
@@ -125,9 +141,17 @@
       "types": "./src/switch.ts",
       "import": "./src/switch.ts"
     },
+    "./text-field": {
+      "types": "./src/text-field.ts",
+      "import": "./src/text-field.ts"
+    },
     "./textarea": {
       "types": "./src/textarea.ts",
       "import": "./src/textarea.ts"
+    },
+    "./textarea-field": {
+      "types": "./src/textarea-field.ts",
+      "import": "./src/textarea-field.ts"
     },
     "./theme": {
       "types": "./src/theme.ts",
@@ -175,6 +199,7 @@
   "dependencies": {
     "@internationalized/string": "catalog:",
     "clsx": "catalog:",
+    "libphonenumber-js": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:",
     "tw-animate-css": "catalog:"
