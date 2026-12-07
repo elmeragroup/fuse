@@ -7,7 +7,15 @@
  * nothing when no candidate is published. Any failure, including a GitHub answer other than the
  * record or 404, fails the step, which the workflow lets fail without failing the publication.
  *
- * Usage: SOURCE_COMMIT=<sha> RECORD_TAG=<tag or empty> GH_TOKEN=<token> node find-release.ts
+ * Usage: SOURCE_COMMIT=<sha> RECORD_TAG=<tag or empty> RELEASE_PACKAGE=<package JSON>
+ * GH_TOKEN=<token> node find-release.ts
+ *
+ * RELEASE_PACKAGE is what `pnpm release package` printed; a version commit's stable candidate is
+ * the version in that package's manifest.
+ *
+ * The candidates it looks up are the tags `v<version>` and `canary-<commit>`, which name no
+ * package. They hold while the release CLI releases one package per repository. #1385 puts the
+ * package in the tag; this lookup and `RecordTag` in `release-record.ts` change with it.
  */
 
 import { NodeCrypto, NodeHttpClient, NodeServices } from "@effect/platform-node";
@@ -22,6 +30,7 @@ import { annotate, runStep, setOutputs } from "./github-actions.ts";
 import * as GitHubReleases from "./github-releases.ts";
 import { findPublished, Trigger } from "./release-announcement.ts";
 import { CommitSha, RecordTag, ReleaseJson, tagOf } from "./release-record.ts";
+import { ReleasedPackageJson } from "./released-package.ts";
 
 /** Neither or both of SOURCE_COMMIT and RECORD_TAG is set. */
 class InvalidTrigger extends Schema.TaggedError<InvalidTrigger>()("InvalidTrigger", {
@@ -45,7 +54,8 @@ const trigger = Effect.gen(function* () {
 });
 
 const main = Effect.gen(function* () {
-  const found = yield* findPublished(yield* trigger);
+  const pkg = yield* Config.schema(ReleasedPackageJson, "RELEASE_PACKAGE");
+  const found = yield* findPublished(yield* trigger).pipe(Effect.provide(GitChangelog.layer(pkg)));
   if (Option.isNone(found)) {
     yield* annotate("notice", "This run published no release, so there is nothing to announce.");
     return;
@@ -63,7 +73,7 @@ const main = Effect.gen(function* () {
 runStep(
   main.pipe(
     Effect.provide(
-      Layer.mergeAll(GitHubReleases.layer, GitChangelog.layer).pipe(
+      GitHubReleases.layer.pipe(
         Layer.provideMerge(
           Layer.mergeAll(NodeServices.layer, NodeCrypto.layerSecureRandom, NodeHttpClient.layerUndici)
         )

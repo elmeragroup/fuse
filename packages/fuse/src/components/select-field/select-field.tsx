@@ -2,8 +2,9 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectContent, SelectRoot, SelectTrigger, SelectValue } from "../select/select";

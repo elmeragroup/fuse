@@ -6,19 +6,27 @@ import { useId } from "react";
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 
+import {
+  checkboxDescriptionColumnsClass,
+  checkboxDescriptionFieldClass,
+  checkboxDescriptionNodeNoteClass,
+  checkboxDescriptionRowClass,
+  checkboxDescriptionTextNoteClass,
+} from "@elmeragroup/fuse-core/components/checkbox/checkbox-description-classes";
+import { checkboxVariants } from "@elmeragroup/fuse-core/components/checkbox/checkbox-variants";
+import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
 import { Check } from "../../icons/generated/check";
 import { Minus } from "../../icons/generated/minus";
 import { definedProps } from "../../internal/defined-props";
 import { isTextNode } from "../../internal/is-text-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { SelectionGroupLayout, SelectionItemGroup } from "../selection-item/selection-item";
-import { selectionGroupOrientationVariants } from "../selection-item/selection-item-variants";
-import { checkboxVariants } from "./checkbox-variants";
 
 const slots = checkboxVariants();
 
@@ -230,36 +238,19 @@ function isAbsentNote(node: ReactNode): boolean {
 export function CheckboxDescription({ children, describedBy }: CheckboxDescriptionProps): ReactElement {
   // Only a string `describedBy` becomes the muted `<small>` note. `false`, `true` and `""` render
   // nothing, so a conditional note that is off leaves the row one column with no gap, as `null`
-  // does. The children sit in one grid item, a row with the horizontal field's gap, so a checkbox
-  // and a sibling label stay side by side in the first column. That column takes the children's
-  // content width up to the row's width less 5rem and the gap, so a long label wraps at its spaces
-  // and leaves the note about 5rem. A field whose own classes set a wider width keeps it, and the
-  // note wraps in what is left. The note's `::before` is an empty 5rem block, so a row in a parent
-  // that sizes to its content counts 5rem for a shorter note and the cap leaves the label whole.
-  // The block and the note take `max-w-full`, which only applies once the row has a width, so a
-  // narrow note column squeezes them instead of the row overflowing. The note breaks anywhere, so an
-  // email address in it cannot take the label's room. A node note sits in one grid item, so a
-  // fragment's parts stay together in the second column. That item takes the string note's text
-  // size, so its line box, and with it an inline link, sits level with the label.
-  // `justify-items-start` keeps a note at its own width, or 5rem when that is wider.
+  // does. Core's classes say how the columns share the row.
   const note = isAbsentNote(describedBy) ? null : isTextNode(describedBy) ? (
-    <small className="text-sm max-w-full wrap-anywhere text-muted-foreground before:block before:w-[5rem] before:max-w-full before:content-['']">
-      {describedBy}
-    </small>
+    <small className={checkboxDescriptionTextNoteClass}>{describedBy}</small>
   ) : (
-    <div className="text-sm max-w-full wrap-anywhere before:block before:w-[5rem] before:max-w-full before:content-['']">
-      {describedBy}
-    </div>
+    <div className={checkboxDescriptionNodeNoteClass}>{describedBy}</div>
   );
   return (
     <div
       className={cn(
-        "grid items-start justify-items-start",
-        note === null
-          ? "grid-cols-1"
-          : "grid-cols-[fit-content(calc(100%_-_5rem_-_var(--spacing)*2))_minmax(0,1fr)] gap-2"
+        checkboxDescriptionRowClass,
+        note === null ? checkboxDescriptionColumnsClass.alone : checkboxDescriptionColumnsClass.noted
       )}>
-      <div className="flex items-start gap-(--surface-gap-md)">{children}</div>
+      <div className={checkboxDescriptionFieldClass}>{children}</div>
       {note}
     </div>
   );

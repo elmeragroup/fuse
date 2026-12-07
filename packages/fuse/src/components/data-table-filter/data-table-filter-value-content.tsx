@@ -12,17 +12,21 @@ import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode } from "rea
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 
+import {
+  overlayPositionerClass,
+  overlayResizingPopupClass,
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { popoverShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/popover";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { definedProps } from "../../internal/defined-props";
 import { finalFocusUnlessMoved } from "../../internal/final-focus";
-import { cn } from "../../styles/cn";
-import { popoverShellClass } from "../../styles/inner-corner/popover";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { selfFocusRingClass } from "../../styles/utils";
 import { Button } from "../button/button";
-import { overlayPositionerClass, overlayResizingPopupClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import { SelectRoot } from "../select/select";
 import {

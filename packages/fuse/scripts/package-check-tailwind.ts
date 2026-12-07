@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { peerFloorRelease } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
+
 import { PUBLISHED_PEER_RANGES } from "./entries";
 import { packedTailwindSource, withPackedConsumer } from "./packed-consumer";
-import { peerFloorRelease } from "./published-dependencies";
-import { runCommandAsync } from "./run-command";
 
 /**
  * Compiled rules that only compile when the shipped classes and `tw-animate-css` both work at

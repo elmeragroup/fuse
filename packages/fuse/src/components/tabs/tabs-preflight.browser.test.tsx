@@ -5,6 +5,8 @@ import themeCss from "tailwindcss/theme.css?raw";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
@@ -17,7 +19,6 @@ import {
   stampDensity,
   stampDocumentTheme,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Tabs } from "./index";
 
 /** The stylesheets the preflight build imports, keyed by the specifier. */

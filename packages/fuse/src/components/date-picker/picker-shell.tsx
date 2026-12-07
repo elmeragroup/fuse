@@ -18,16 +18,19 @@ import type {
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
+import { datePickerStrings } from "@elmeragroup/fuse-core/components/date-picker/intl/index";
+import { documentOrder, isElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { CalendarBlank } from "../../icons/generated/calendar-blank";
 import { definedProps } from "../../internal/defined-props";
-import { documentOrder, isElement } from "../../internal/dom-node";
 import { fieldActionName } from "../../internal/field-action-name";
 import { isRenderableNode } from "../../internal/is-renderable-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { ValueKind } from "../../temporal/temporal-value";
 import { Button } from "../button/button";
 import type { LabelButtonProps } from "../button/button";
@@ -45,8 +48,6 @@ import type { DateInputBoundary } from "../date-field/date-input-boundary";
 import type { DateInputResetOwner } from "../date-field/date-input-reset";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "../popover/popover";
 import type { PopoverContentProps } from "../popover/popover";
-import { datePickerVariants } from "./date-picker-variants";
-import { datePickerStrings } from "./intl";
 import type {
   DatePickerPresetValue,
   DatePickerPresetsValueChangeEventDetails,

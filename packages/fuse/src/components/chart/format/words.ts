@@ -4,7 +4,8 @@
  * draft until the content owner signs it off. A space in an entry may be any space
  * character, because every formatter maps its output through `canonicalSpaces`.
  */
-import type { Inflected } from "../../../intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+
 import type { SupportedLocale } from "../../../intl/locale-context";
 import type { ValueFormat } from "./value-format";
 

@@ -6,57 +6,36 @@ import { createContext, use } from "react";
 import { Drawer as SheetPrimitive } from "@base-ui/react/drawer";
 import type { VariantProps } from "tailwind-variants";
 
-import { definedProps } from "../../internal/defined-props";
-import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
 import {
   overlayLayer,
-  overlayModalFillClass,
   overlayScrimVariants,
-  overlaySizeVariants,
   overlayTitleClass,
-} from "../overlay/overlay-classes";
+} from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
+import {
+  SIDE_TO_SWIPE_DIRECTION,
+  sheetBodyClass,
+  sheetContentInnerClass,
+  sheetContentVariants,
+  sheetDescriptionClass,
+  sheetFooterClass,
+  sheetHeaderClass,
+  sheetOverlayMotionClass,
+  sheetTopCloseClass,
+  sheetViewportClass,
+} from "@elmeragroup/fuse-core/components/sheet/sheet-variants";
+import type { SheetSide } from "@elmeragroup/fuse-core/components/sheet/sheet-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
+import { definedProps } from "../../internal/defined-props";
+import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
-import { overlayCornerCloseClass } from "../overlay/overlay-corner-close-class";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { BackdropBlurProps, OverlayContainerProps } from "../overlay/overlay-props";
 
-/**
- * Maps each `side` to Base UI Drawer's `swipeDirection`, so a swipe toward the anchored edge
- * dismisses the sheet. The sheet derives the direction from `side` and never exposes it as a
- * prop of its own.
- */
-export const SIDE_TO_SWIPE_DIRECTION = {
-  top: "up",
-  right: "right",
-  bottom: "down",
-  left: "left",
-} as const;
-
-type SheetSide = keyof typeof SIDE_TO_SWIPE_DIRECTION;
-
 const SheetSideContext = createContext<SheetSide>("right");
-
-const sheetContentVariants = tv({
-  base: cn(
-    overlayModalFillClass,
-    // The `size` axis below sets `--overlay-width`. These two selectors apply the cap to the
-    // left and right sides from `sm` up, so the axis needs no per-side copy of each size.
-    "data-[side=left]:sm:max-w-(--overlay-width) data-[side=right]:sm:max-w-(--overlay-width)",
-    "text-sm shadow-lg ease-out pointer-events-auto fixed bg-clip-padding transition-transform duration-200 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*150ms)] data-ending-style:ease-[cubic-bezier(0.23,1,0.32,1)] data-swiping:transition-none data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:[transform:translateY(100%)] data-[side=bottom]:data-starting-style:[transform:translateY(100%)] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-full data-[side=left]:[transform:translateX(var(--drawer-swipe-movement-x,0px))] data-[side=left]:border-r data-[side=left]:data-ending-style:[transform:translateX(-100%)] data-[side=left]:data-starting-style:[transform:translateX(-100%)] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-full data-[side=right]:[transform:translateX(var(--drawer-swipe-movement-x,0px))] data-[side=right]:border-l data-[side=right]:data-ending-style:[transform:translateX(100%)] data-[side=right]:data-starting-style:[transform:translateX(100%)] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:[transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[side=top]:border-b data-[side=top]:data-ending-style:[transform:translateY(-100%)] data-[side=top]:data-starting-style:[transform:translateY(-100%)]"
-  ),
-  variants: {
-    // The base selectors above apply it to the left and right sides from `sm` up. Top and
-    // bottom panels are `h-auto` and full width, so the axis does nothing for them.
-    size: overlaySizeVariants.variants.size,
-  },
-  defaultVariants: {
-    size: "md",
-  },
-});
 
 export type SheetRootProps = Omit<
   ComponentProps<typeof SheetPrimitive.Root>,
@@ -131,7 +110,7 @@ export function SheetOverlay({ className, backdropBlur = true, ...props }: Sheet
       className={mergeClassName(
         className,
         overlayScrimVariants({ backdropBlur }),
-        "fixed inset-0 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:transition-none",
+        sheetOverlayMotionClass,
         overlayLayer
       )}
       {...props}
@@ -148,7 +127,10 @@ export type SheetContentProps = ComponentProps<typeof SheetPrimitive.Popup> &
      * and always on the `top` and `bottom` sides, the panel is full width and `size` does nothing.
      */
     size?: VariantProps<typeof sheetContentVariants>["size"];
-    /** Shows a close button, a ghost icon `Sheet.Close`, in the panel's top-right corner. */
+    /**
+     * Shows a close button, a ghost icon `Sheet.Close`, in the panel's top-right corner. A top sheet
+     * at a partial snap point shows it 16px below the panel's visible top edge.
+     */
     showCloseButton?: boolean;
   } & BackdropBlurProps &
   OverlayContainerProps & {
@@ -176,20 +158,23 @@ export function SheetContent({
         data-slot="sheet-viewport"
         // One stacking level for Overlay and Viewport: Popup sits inside
         // Viewport, so it does not stamp a third overlay layer.
-        className={cn("pointer-events-none fixed inset-0", overlayLayer)}>
+        className={cn(sheetViewportClass, overlayLayer)}>
         <SheetPrimitive.Popup
           data-slot="sheet-content"
           data-side={side}
           className={mergeClassName(className, sheetContentVariants({ size }))}
           {...definedProps(props)}>
-          <SheetPrimitive.Content
-            data-slot="sheet-content-inner"
-            className="flex h-full w-full flex-col gap-(--surface-gap-lg)">
+          <SheetPrimitive.Content data-slot="sheet-content-inner" className={sheetContentInnerClass}>
             {children}
             {showCloseButton ? (
               <SheetPrimitive.Close
                 data-slot="sheet-close"
-                render={<OverlayCloseButton label={closeLabel} className={overlayCornerCloseClass} />}
+                render={
+                  <OverlayCloseButton
+                    label={closeLabel}
+                    className={cn(overlayCornerCloseClass, side === "top" ? sheetTopCloseClass : undefined)}
+                  />
+                }
               />
             ) : null}
           </SheetPrimitive.Content>
@@ -201,13 +186,7 @@ export function SheetContent({
 
 /** Stacks the title and description at the top of the panel. */
 export function SheetHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return (
-    <div
-      data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 px-(--surface-pad-lg) pt-(--surface-pad-lg)", className)}
-      {...props}
-    />
-  );
+  return <div data-slot="sheet-header" className={cn(sheetHeaderClass, className)} {...props} />;
 }
 
 /**
@@ -215,27 +194,12 @@ export function SheetHeader({ className, ...props }: ComponentProps<"div">): Rea
  * in place while the body scrolls.
  */
 export function SheetBody({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return (
-    <div
-      data-slot="sheet-body"
-      className={cn(
-        "min-h-0 flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg)",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <div data-slot="sheet-body" className={cn(sheetBodyClass, className)} {...props} />;
 }
 
 /** The sheet's actions, stacked at the bottom of the panel. */
 export function SheetFooter({ className, ...props }: ComponentProps<"div">): ReactElement {
-  return (
-    <div
-      data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-(--surface-pad-lg)", className)}
-      {...props}
-    />
-  );
+  return <div data-slot="sheet-footer" className={cn(sheetFooterClass, className)} {...props} />;
 }
 
 /** The sheet's title, which names the panel. */
@@ -260,7 +224,7 @@ export function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={mergeClassName(className, "text-base text-pretty text-muted-foreground")}
+      className={mergeClassName(className, sheetDescriptionClass)}
       {...props}
     />
   );

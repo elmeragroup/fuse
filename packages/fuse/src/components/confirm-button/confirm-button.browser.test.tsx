@@ -1,3 +1,4 @@
+import type { FormEvent } from "react";
 import { Fragment } from "react";
 
 import { describe, expect, it, vi } from "vitest";
@@ -158,6 +159,47 @@ describe("ConfirmButton", () => {
     );
     const [wrapped, expected] = page.getByRole("button").elements();
     expect(wrapped?.getBoundingClientRect().width).toBe(expected?.getBoundingClientRect().width);
+  });
+
+  it("arms once and never confirms while Enter is held and repeats", async () => {
+    const onConfirm = vi.fn();
+    renderThemed(
+      <ConfirmButton onConfirm={onConfirm} armedChildren="Confirm delete">
+        Delete
+      </ConfirmButton>
+    );
+
+    buttonNamed("Delete").focus();
+    await userEvent.keyboard("{Enter>4}{/Enter}");
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(buttonNamed("Confirm delete").getAttribute("data-armed")).toBe("true");
+
+    await userEvent.keyboard("{Enter}");
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["once on the confirming press", {}, 1],
+    ["never while visually disabled", { isVisuallyDisabled: true }, 0],
+  ] as const)("submits its form %s, and never on the press that arms", async (_case, props, submits) => {
+    const onConfirm = vi.fn();
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    renderThemed(
+      <form onSubmit={onSubmit}>
+        <ConfirmButton {...props} type="submit" onConfirm={onConfirm} armedChildren="Confirm delete">
+          Delete
+        </ConfirmButton>
+      </form>
+    );
+
+    const button = page.getByRole("button", { name: /^(Delete|Confirm delete)$/ });
+    await userEvent.click(button, { force: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.click(button, { force: true });
+    expect(onConfirm).toHaveBeenCalledTimes(submits);
+    expect(onSubmit).toHaveBeenCalledTimes(submits);
   });
 
   it("disarms on Escape without confirming, and still invokes consumer onKeyDown", async () => {

@@ -70,11 +70,37 @@
       "rsc": "server",
       "sourcePath": "packages/fuse/src/components/alert/alert.tsx",
       "forwardedFrom": [
-        "@phosphor-icons/react",
         "@types/react"
       ],
-      "forwardedCount": 490,
+      "forwardedCount": 487,
       "props": [
+        {
+          "name": "color",
+          "origin": "declared",
+          "type": "string | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "The glyph color. Defaults to `currentColor`.",
+          "required": false
+        },
+        {
+          "name": "mirrored",
+          "origin": "declared",
+          "type": "boolean | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Whether to draw the glyph flipped left to right.",
+          "required": false
+        },
+        {
+          "name": "size",
+          "origin": "declared",
+          "type": "string | number | undefined",
+          "shortType": "Union",
+          "defaultValue": null,
+          "description": "The width and height. Defaults to `1em`.",
+          "required": false
+        },
         {
           "name": "variant",
           "origin": "declared",

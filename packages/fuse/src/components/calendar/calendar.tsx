@@ -6,8 +6,10 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { calendarVariants } from "@elmeragroup/fuse-core/components/calendar/calendar-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { createChangeEventDetails } from "./calendar-change-details";
 import type { CalendarValueChangeEventDetails, CalendarValueChangeReason } from "./calendar-change-details";
 import { CalendarRootContext, createSelectionOwner, dayFlags, NO_DAY_FLAGS } from "./calendar-context";
@@ -16,7 +18,6 @@ import { dayValidationError, openView } from "./calendar-dates";
 import { useCalendarBounds, useCalendarSettings, useDayProp, useVisibleMonthCount } from "./calendar-input";
 import type { CalendarViewProps } from "./calendar-input";
 import { createCalendarStore, useCalendarSelector } from "./calendar-store";
-import { calendarVariants } from "./calendar-variants";
 import { initialSharedState, useCalendarNavigation } from "./use-calendar-navigation";
 import { useViewFollowsValue } from "./use-view-follows-value";
 

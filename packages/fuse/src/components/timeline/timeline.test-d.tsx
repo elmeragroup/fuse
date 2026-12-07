@@ -48,10 +48,9 @@ test("public API exports only the namespace and part prop types", () => {
   expectTypeOf<TimelineDescriptionProps>().toEqualTypeOf<ComponentProps<"div">>();
   expectTypeOf<TimelineBadgesProps>().toExtend<ComponentProps<"div">>();
   expectTypeOf<ComponentProps<"div">>().toExtend<TimelineBadgesProps>();
-  // A Badge takes Badge's props, its size limited to the two that fit the Title's 22px line.
-  expectTypeOf<TimelineBadgeProps["size"]>().toEqualTypeOf<"sm" | "default" | undefined>();
-  expectTypeOf<TimelineBadgeProps["variant"]>().toEqualTypeOf<BadgeProps["variant"]>();
+  // A Badge takes Badge's props, its three sizes included.
   expectTypeOf<TimelineBadgeProps>().toExtend<BadgeProps>();
+  expectTypeOf<BadgeProps>().toExtend<TimelineBadgeProps>();
   expectTypeOf<TimelineRootProps["ref"]>().toEqualTypeOf<ComponentProps<"ol">["ref"]>();
   expectTypeOf<TimelineTimeProps["date"]>().toEqualTypeOf<string | Date>();
   expectTypeOf<TimelineTimeProps>().not.toHaveProperty("dateTime");
@@ -117,8 +116,6 @@ test("parts take native attributes and no polymorphic as prop", () => {
   const _labelWithoutStatus = <Timeline.Item statusLabel="Delivered" />;
   // @ts-expect-error status takes only the four named statuses
   const _noTone = <Timeline.Item status="warning" />;
-  // @ts-expect-error Badge's lg size, 30px tall, overflows the 22px line the mark centers on
-  const _noLargeBadge = <Timeline.Badge size="lg">Spot</Timeline.Badge>;
   // @ts-expect-error polymorphism is never an as prop
   const _noAs = <Timeline.Root as="ul" />;
 });

@@ -1690,6 +1690,7 @@
       "timeline-date-time.tsx",
       "timeline-links.tsx",
       "timeline-badges.tsx",
+      "timeline-large-badges.tsx",
       "timeline-alternate.tsx",
       "timeline-horizontal.tsx",
       "timeline-opposite.tsx",

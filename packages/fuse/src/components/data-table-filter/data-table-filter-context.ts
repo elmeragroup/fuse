@@ -10,8 +10,9 @@ import { createContext, use, useCallback, useLayoutEffect, useRef, useState } fr
 import type { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import type { SupportedLocale } from "../../intl/locale-context";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import { DataTableFilterCompositionError } from "./data-table-filter-error";
 import type { DataTableFilterCompositionRule } from "./data-table-filter-error";
 import type { FacetReader } from "./filter-facets";

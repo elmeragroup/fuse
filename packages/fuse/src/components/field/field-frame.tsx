@@ -1,12 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 
+import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import {
+  iconCrossfadeHidden,
+  iconCrossfadeShown,
+  iconCrossfadeTransition,
+} from "@elmeragroup/fuse-core/styles/utils";
+
 import { Check } from "../../icons/generated/check";
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { iconCrossfadeHidden, iconCrossfadeShown, iconCrossfadeTransition } from "../../styles/utils";
 import { FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRoot, FieldSet } from "./field";
-import { fieldFrameVariants } from "./field-frame-variants";
 import type { RequiredMessageProps } from "./required-message-props";
 
 const fieldFrameSlots = fieldFrameVariants();
@@ -228,11 +233,11 @@ export function FieldFrame({
         ) : null}
         {status}
         {hasCrossfade ? (
-          <div className="relative size-3.5">
+          <div className={fieldFrameSlots.status()}>
             <SpinnerGap
               aria-hidden
               className={cn(
-                "animate-spin absolute inset-0 m-auto size-3",
+                fieldFrameSlots.pendingMark(),
                 iconCrossfadeTransition,
                 isSuccess ? iconCrossfadeHidden : iconCrossfadeShown
               )}
@@ -240,7 +245,7 @@ export function FieldFrame({
             <Check
               aria-hidden
               className={cn(
-                "absolute inset-0 m-auto size-3.5",
+                fieldFrameSlots.successMark(),
                 iconCrossfadeTransition,
                 isSuccess ? iconCrossfadeShown : iconCrossfadeHidden
               )}

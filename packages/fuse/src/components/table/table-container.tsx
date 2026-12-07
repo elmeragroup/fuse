@@ -3,11 +3,15 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import {
+  tableContainerClass,
+  tableFocusIndicatorClass,
+  tableViewportClass,
+} from "@elmeragroup/fuse-core/components/table/table-classes";
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { definedProps } from "../../internal/defined-props";
-import { windowOf } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
-import { frameTableContainerShellClass } from "../../styles/inner-corner/frame";
-import { overlayFocusRingClass, overlayFocusRingControlClass } from "../../styles/utils";
 
 /** The `overflow-x` values that let a box scroll. `visible` and `clip` never do. */
 const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);
@@ -170,27 +174,19 @@ export function TableContainer({
     <div
       data-slot="table-container"
       {...(weighted && { style: { "--_table-min-width": `${String(weightedMinWidth)}px` } })}
-      className={cn(
-        frameTableContainerShellClass,
-        "relative flex min-h-0 w-full min-w-0 flex-col",
-        weighted && weightedContainerClass
-      )}>
+      className={cn(tableContainerClass, weighted && weightedContainerClass)}>
       <div
         ref={viewportRef}
         data-slot="table-viewport"
         {...stopProps}
-        className={cn(
-          "relative min-h-0 w-full flex-1 overflow-x-auto rounded-[inherit]",
-          overlayFocusRingControlClass,
-          weighted && weightedViewportClass
-        )}>
+        className={cn(tableViewportClass, weighted && weightedViewportClass)}>
         <WeightedTableMinWidthContext.Provider value={undefined}>
           {children}
         </WeightedTableMinWidthContext.Provider>
       </div>
       {/* While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
           z-index stacks inside it, and this later sibling paints the outline above them. */}
-      <span aria-hidden data-slot="table-focus-indicator" className={overlayFocusRingClass} />
+      <span aria-hidden data-slot="table-focus-indicator" className={tableFocusIndicatorClass} />
     </div>
   );
 }

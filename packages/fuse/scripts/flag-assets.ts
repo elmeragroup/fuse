@@ -1,10 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   statSync,
@@ -12,7 +10,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { FLAG_RAW_CEILING_BYTES, FLAG_SVG_COUNT } from "./flag-payload.ts";
+import {
+  assertFlagPayload,
+  FLAG_RAW_CEILING_BYTES,
+  FLAG_SVG_COUNT,
+  flagPayload,
+  listFlagFiles,
+  sha256,
+} from "@elmeragroup/fuse-core/scripts/flags";
 
 export const FLAG_SOURCE_COMMIT = "a3d5adcf4fe650536d7694ca6d93c607ebf16c4e";
 const FLAG_SOURCE_REPO = "https://github.com/yammadev/flag-icons";
@@ -24,40 +29,6 @@ const GENERATED_HEADER = `/**
  */
 
 `;
-
-function isTwoLetterSvg(name: string): boolean {
-  return /^[A-Z]{2}\.svg$/.test(name);
-}
-
-export function listFlagFiles(flagsDir: string): string[] {
-  return readdirSync(flagsDir)
-    .filter(isTwoLetterSvg)
-    .toSorted((left, right) => left.localeCompare(right));
-}
-
-export type FlagPayload = {
-  count: number;
-  bytes: number;
-};
-
-export function flagPayload(flagsDir: string, files: readonly string[]): FlagPayload {
-  let bytes = 0;
-  // Packed byte length is the inode size. Do not read SVG bodies here: 249 full
-  // reads contend with turbo --force pack/hash/test IO and trip the 5s timeout.
-  for (const file of files) {
-    bytes += statSync(join(flagsDir, file)).size;
-  }
-  return { count: files.length, bytes };
-}
-
-export function assertFlagPayload(payload: FlagPayload): void {
-  if (payload.count !== FLAG_SVG_COUNT) {
-    throw new Error(`Expected ${FLAG_SVG_COUNT} two-letter flag SVGs, found ${payload.count}`);
-  }
-  if (payload.bytes > FLAG_RAW_CEILING_BYTES) {
-    throw new Error(`Flag payload ${payload.bytes} exceeds ${FLAG_RAW_CEILING_BYTES} bytes`);
-  }
-}
 
 /** Query-plus-guard: reports absence, but throws on a wiped or non-directory flags path. */
 export function requireFlagsDirectory(flagsDir: string): "missing" | "present" {
@@ -73,55 +44,6 @@ export function requireFlagsDirectory(flagsDir: string): "missing" | "present" {
     );
   }
   return "present";
-}
-
-function sha256(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-export function parseProvenanceHashes(markdown: string): Map<string, string> {
-  const marker = "## SHA-256";
-  const start = markdown.indexOf(marker);
-  if (start < 0) {
-    throw new Error("PROVENANCE.md is missing the SHA-256 section");
-  }
-  const hashes = new Map<string, string>();
-  for (const line of markdown
-    .slice(start + marker.length)
-    .trim()
-    .split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.length === 0) {
-      continue;
-    }
-    const separator = trimmed.indexOf(" ");
-    if (separator < 0) {
-      throw new Error(`PROVENANCE.md hash line is malformed: ${trimmed}`);
-    }
-    hashes.set(trimmed.slice(0, separator), trimmed.slice(separator + 1));
-  }
-  return hashes;
-}
-
-export function flagHashFailure(
-  flagsDir: string,
-  files: readonly string[],
-  expected: ReadonlyMap<string, string>
-): string | undefined {
-  for (const file of files) {
-    const want = expected.get(file);
-    if (want === undefined) {
-      return `PROVENANCE.md is missing a SHA-256 for ${file}`;
-    }
-    const got = sha256(readFileSync(join(flagsDir, file)));
-    if (got !== want) {
-      return `${file} SHA-256 ${got} does not match PROVENANCE.md`;
-    }
-  }
-  if (expected.size !== files.length) {
-    return `PROVENANCE.md has ${expected.size} hashes, flags directory has ${files.length} SVGs`;
-  }
-  return undefined;
 }
 
 function writeFlagManifest(packageRoot: string): void {

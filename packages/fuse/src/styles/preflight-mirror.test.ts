@@ -1,8 +1,8 @@
 import preflightCss from "tailwindcss/preflight.css?raw";
 import { describe, expect, it } from "vitest";
 
+import fuseCss from "../../../fuse-core/src/styles/fuse.css?raw";
 import { parseScopedBlocks } from "../../test/css-rules";
-import fuseCss from "./fuse.css?raw";
 
 // Unit under test: the @layer base preflight mirror in fuse.css. Oracle: tailwindcss/preflight.css.
 

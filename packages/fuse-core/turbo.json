@@ -1,0 +1,15 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The no-op build writes nothing. It exists so each renderer's `^build`, and every task that
+    // depends on a renderer's build, hashes core's sources.
+    "build": {
+      "outputs": []
+    },
+    // Core's tests are pure unit tests over src/, so they do not wait for the Fuse build that the
+    // root `test` task depends on for dist-reading suites.
+    "test": {
+      "dependsOn": []
+    }
+  }
+}

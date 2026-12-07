@@ -7,6 +7,7 @@ import * as CssColor from "@elmeragroup/color/css-color";
 import { getOrThrow } from "@elmeragroup/color/result";
 import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -21,7 +22,6 @@ import {
   stampDensity,
   textNamed,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { PopoverContent, PopoverRoot, PopoverTrigger } from "../popover/popover";
 import { Alert } from "./alert";
 
@@ -77,7 +77,7 @@ function actionContrast(action: HTMLElement, root: HTMLElement): number {
 
 /** Lets the action's color transition settle, so computed colors are the hover end state. */
 async function settled(element: HTMLElement): Promise<void> {
-  await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
 }
 
 describe("Alert", () => {

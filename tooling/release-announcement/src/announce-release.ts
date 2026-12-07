@@ -7,7 +7,8 @@
  * can go live before Slack is set up. A release the channel already announces is not posted again:
  * delete its message, then re-run the job, to post it again.
  *
- * Usage: RELEASE=<release JSON> SLACK_BOT_TOKEN=<token> node announce-release.ts
+ * Usage: RELEASE=<release JSON> RELEASE_PACKAGE=<package JSON> SLACK_BOT_TOKEN=<token>
+ * node announce-release.ts
  */
 
 import { NodeHttpClient, NodeServices } from "@effect/platform-node";
@@ -25,6 +26,7 @@ import { annotate, runStep } from "./github-actions.ts";
 import * as IsolatedNotes from "./isolated-notes.ts";
 import { announce, PostUnconfirmed } from "./release-announcement.ts";
 import { ReleaseJson, tagOf } from "./release-record.ts";
+import { ReleasedPackageJson } from "./released-package.ts";
 import * as SlackWebApi from "./slack-web-api.ts";
 
 /** The variable that names each release channel's Slack channel. */
@@ -39,6 +41,7 @@ const channelSetting = Effect.fnUntraced(function* (name: string) {
 /** The job's settings, from its environment and the Actions defaults. */
 const settings = Effect.gen(function* () {
   const release = yield* Config.schema(ReleaseJson, "RELEASE");
+  const pkg = yield* Config.schema(ReleasedPackageJson, "RELEASE_PACKAGE");
   const server = yield* baseUrlSetting("GITHUB_SERVER_URL");
   const { owner, name } = yield* repositorySetting("GITHUB_REPOSITORY");
   const channels = {
@@ -50,18 +53,18 @@ const settings = Effect.gen(function* () {
     Config.option,
     Config.orElse(() => Config.succeed(Option.none()))
   );
-  return { release, repository: under(server, [owner, name]), channels, token };
+  return { release, pkg, repository: under(server, [owner, name]), channels, token };
 });
 
 const main = Effect.gen(function* () {
-  const { release, repository, channels, token } = yield* settings;
+  const { release, pkg, repository, channels, token } = yield* settings;
   const tag = tagOf(release);
   if (Option.isNone(token)) {
     yield* annotate("notice", "The SLACK_BOT_TOKEN secret is not set, so the release is not announced.");
     return;
   }
-  const outcome = yield* announce(release, { repository, channels }).pipe(
-    Effect.provide(SlackWebApi.layer(token.value))
+  const outcome = yield* announce(release, { package: pkg, repository, channels }).pipe(
+    Effect.provide([SlackWebApi.layer(token.value), GitChangelog.layer(pkg)])
   );
   yield* Match.valueTags(outcome, {
     Unrouted: () =>
@@ -89,7 +92,7 @@ runStep(
       )
     ),
     Effect.provide(
-      Layer.mergeAll(GitChangelog.layer, IsolatedNotes.layer).pipe(
+      IsolatedNotes.layer.pipe(
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeHttpClient.layerUndici))
       )
     )

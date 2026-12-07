@@ -21,8 +21,9 @@ import type { ReactElement, ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
-import { containsAcrossShadowRoots } from "../../internal/dom-node";
 import { useLocale } from "../../intl/locale-context";
 import {
   DataTableFilterContext,

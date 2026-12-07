@@ -3,4 +3,4 @@
 // change `package.json#exports` and `src/index.ts` only through them. `linkVariants` is public.
 export { Link } from "./components/link/link";
 export type { LinkProps } from "./components/link/link";
-export { linkVariants } from "./components/link/link-variants";
+export { linkVariants } from "@elmeragroup/fuse-core/components/link/link-variants";

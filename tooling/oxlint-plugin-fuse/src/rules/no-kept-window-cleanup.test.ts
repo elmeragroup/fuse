@@ -2,10 +2,10 @@ import { ruleTester } from "../rule-tester.ts";
 import { noKeptWindowCleanup } from "./no-kept-window-cleanup.ts";
 
 /** The import every case that reads `windowOf` or `windowShowing` starts with. */
-const DOM_NODE = 'import { windowOf, windowShowing } from "../../internal/dom-node";';
+const DOM_NODE = 'import { windowOf, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";';
 
-/** A file two folders below `packages/fuse/src`, from which `DOM_NODE` reaches Fuse's module. */
-const FILE = "/repo/packages/fuse/src/components/carousel/carousel-engine.ts";
+/** A core module beside `dom/dom-node.ts`, so a relative specifier reaches it too. */
+const FILE = "/repo/packages/fuse-core/src/dom/carousel/carousel-engine.ts";
 
 ruleTester.run("no-kept-window-cleanup", noKeptWindowCleanup, {
   valid: [
@@ -83,7 +83,7 @@ ruleTester.run("no-kept-window-cleanup", noKeptWindowCleanup, {
       errors: [{ messageId: "keptTimer", data: { name: "clearTimeout" } }],
     },
     {
-      code: 'import { windowOf as nodeWindow } from "../../internal/dom-node"; nodeWindow(node).clearInterval(ticker);',
+      code: 'import { windowOf as nodeWindow } from "../dom-node"; nodeWindow(node).clearInterval(ticker);',
       errors: [{ messageId: "keptTimer", data: { name: "clearInterval" } }],
     },
     {
@@ -102,13 +102,13 @@ ruleTester.run("no-kept-window-cleanup", noKeptWindowCleanup, {
     {
       // Fuse's module, imported from beside it.
       code: 'import { windowOf } from "./dom-node"; windowOf(node).cancelAnimationFrame(frame);',
-      filename: "/repo/packages/fuse/src/internal/own-click.ts",
+      filename: "/repo/packages/fuse-core/src/dom/own-click.ts",
       errors: [{ messageId: "keptWindow", data: { name: "cancelAnimationFrame" } }],
     },
     {
       // Fuse's module, imported with the `.js` spelling Vite resolves to `dom-node.ts`.
       code: 'import { windowOf } from "./dom-node.js"; windowOf(node).cancelAnimationFrame(frame);',
-      filename: "/repo/packages/fuse/src/internal/own-click.ts",
+      filename: "/repo/packages/fuse-core/src/dom/own-click.ts",
       errors: [{ messageId: "keptWindow", data: { name: "cancelAnimationFrame" } }],
     },
     {
@@ -120,6 +120,11 @@ ruleTester.run("no-kept-window-cleanup", noKeptWindowCleanup, {
       // A window that took a new document still holds the listener, and `windowShowing` gives null.
       code: `${DOM_NODE} windowShowing(doc)?.removeEventListener('resize', refresh);`,
       errors: [{ messageId: "keptListener" }],
+    },
+    {
+      // Core's own modules import it by a relative specifier.
+      code: 'import { windowOf } from "../dom-node"; windowOf(root).cancelAnimationFrame(frame);',
+      errors: [{ messageId: "keptWindow", data: { name: "cancelAnimationFrame" } }],
     },
   ].map((item) => ({ filename: FILE, ...item })),
 });

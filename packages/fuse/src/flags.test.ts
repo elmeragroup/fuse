@@ -1,26 +1,34 @@
 import { getCountries } from "libphonenumber-js";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { discoverEntries } from "../scripts/entries";
 import {
+  FLAG_RAW_CEILING_BYTES,
+  FLAG_SVG_COUNT,
   flagHashFailure,
   flagPayload,
   listFlagFiles,
   parseProvenanceHashes,
-  requireFlagsDirectory,
-} from "../scripts/flag-assets";
-import { FLAG_RAW_CEILING_BYTES, FLAG_SVG_COUNT } from "../scripts/flag-payload";
+} from "@elmeragroup/fuse-core/scripts/flags";
+
+import { discoverEntries } from "../scripts/entries";
+import { requireFlagsDirectory } from "../scripts/flag-assets";
 import { flagAssets } from "./flags";
 import type { FlagAssetCode } from "./flags";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const flagsDir = join(packageRoot, "src/flags");
+const flagsDir = join(packageRoot, "../fuse-core/src/flags");
 
 describe("flag assets", () => {
+  it("resolves a flag's SVG subpath in the workspace, through the package's link to core's folder", () => {
+    const resolved = createRequire(import.meta.url).resolve("@elmeragroup/fuse/flags/NO.svg");
+    expect(readFileSync(resolved, "utf8")).toContain("<svg");
+  });
+
   const files = listFlagFiles(flagsDir);
 
   it("ships the pinned payload from the shared invariants", () => {

@@ -1,7 +1,7 @@
 import type { MouseEvent, PointerEvent } from "react";
 
-import { activeElementFrom } from "../../internal/active-element";
-import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "../../internal/press-release";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "@elmeragroup/fuse-core/dom/press-release";
 
 /**
  * A primary press on the strip, from its pointerdown until the pointerup or pointercancel of the

@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { deepActiveElement, hasFocus } from "./active-element";
+import { deepActiveElement, hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 
 /**
  * A button two shadow roots deep, the outer one open and the inner one `mode`, beside a button in

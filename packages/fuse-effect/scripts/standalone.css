@@ -1,0 +1,7 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+@import "../src/styles/fuse.css";
+/* Core's modules as built, and this package's own modules without their comments, which
+   `standalone-source.ts` writes. */
+@source "../dist/core/**/*.js";
+@source "../.cache/standalone-source/**/*.js";

@@ -7,6 +7,8 @@ import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import { nextFrames, recordFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { CaughtError, caughtError } from "../../../test/caught-error";
@@ -57,7 +59,6 @@ import {
 import type { Finger, Touchscreen } from "../../../test/touch-input";
 import { withTouchscreen } from "../../../test/touch-input";
 import "../../temporal-polyfill";
-import { DENSITIES } from "../../theme/density";
 import { DateField } from "../date-field/date-field";
 import { useDataTableFilterChip } from "./data-table-filter-context";
 import type { FilterField, FilterFieldMap } from "./filter-fields";

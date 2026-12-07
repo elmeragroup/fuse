@@ -54,6 +54,26 @@ async function settleOpen(dialog: HTMLElement): Promise<void> {
   for (const animation of dialog.getAnimations()) animation.finish();
 }
 
+/**
+ * A sheet that rests at the snap point `0.5` of `[0.5, 1]`, with a body taller than half the
+ * viewport and the built-in corner close button.
+ */
+function SnappedSheet({ side }: { side: "top" | "bottom" }) {
+  return (
+    <Sheet.Root side={side} snapPoints={[0.5, 1]} defaultSnapPoint={0.5}>
+      <Sheet.Trigger>Open details</Sheet.Trigger>
+      <Sheet.Content>
+        <Sheet.Header>
+          <Sheet.Title>Meter details</Sheet.Title>
+        </Sheet.Header>
+        <Sheet.Body>
+          <div style={{ height: "70vh" }}>Usage history.</div>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
+  );
+}
+
 async function openSheet(): Promise<HTMLElement> {
   await userEvent.click(page.getByRole("button", { name: "Open details", exact: true }).element());
   await expect.element(page.getByRole("dialog")).toBeVisible();
@@ -108,6 +128,56 @@ describe("Sheet", () => {
       unmount();
     }
   });
+
+  it.each(["bottom", "top"] as const)(
+    "rests a %s sheet at its snap point, with the share of the viewport it names showing",
+    async (side) => {
+      // Base UI's Drawer docs: a snap point between 0 and 1 is that fraction of the viewport's
+      // height, and `1` is fully open. The panel is taller than half the viewport, so at `0.5`
+      // exactly half the viewport's height of it shows, at its own edge.
+      const half = window.innerHeight / 2;
+      renderThemed(withLocale("en-US", <SnappedSheet side={side} />));
+      const dialog = await openSheet();
+      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(half + 50);
+      await expect
+        .poll(() => {
+          for (const animation of dialog.getAnimations()) animation.finish();
+          const box = dialog.getBoundingClientRect();
+          return Math.round(side === "bottom" ? window.innerHeight - box.top : box.bottom);
+        })
+        .toBe(Math.round(half));
+    }
+  );
+
+  it.each(["top", "bottom"] as const)(
+    "keeps a %s sheet's corner close button in view and reachable by Tab at a partial snap point",
+    async (side) => {
+      // At a partial snap point part of the panel sits past the viewport's edge. The built-in close
+      // button must stay where the eye and the pointer reach it: inside the viewport, the top hit at
+      // its own center, and next in Tab order from the panel.
+      renderThemed(withLocale("en-US", <SnappedSheet side={side} />));
+      const dialog = await openSheet();
+      const close = page.getByRole("button", { name: "Close", exact: true }).element();
+      if (!(close instanceof HTMLElement)) throw new Error("Expected the corner close button");
+      await expect
+        .poll(() => {
+          for (const animation of dialog.getAnimations()) animation.finish();
+          const box = dialog.getBoundingClientRect();
+          return side === "top" ? box.top < 0 : box.bottom > window.innerHeight;
+        })
+        .toBe(true);
+      const box = close.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      expect(hit?.closest("button")).toBe(close);
+      dialog.focus();
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(close);
+    }
+  );
 
   it("closes on Escape and returns focus to the trigger", async () => {
     renderThemed(withLocale("en-US", <BasicSheet />));

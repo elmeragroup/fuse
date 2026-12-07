@@ -5,7 +5,8 @@
 // test may remove Temporal between calls.
 
 // The theme validator makes Fuse's only `process.env.NODE_ENV` read, which lint allows nowhere else.
-import { isThemeDevelopment } from "../theme/validate-theme";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { hostTemporal, TEMPORAL_INSTALL_MARKER } from "./install-marker";
 
 /** The subpath named in the warning and the error, so a host can copy it as written. */

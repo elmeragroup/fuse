@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { ArrowsDownUp as PhosphorArrowsDownUp } from "@phosphor-icons/react/dist/ssr/ArrowsDownUp";
+import { ArrowsDownUp as glyph } from "@elmeragroup/fuse-core/icons/phosphor/arrows-down-up";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const ArrowsDownUp = createElmeraIcon(PhosphorArrowsDownUp, "ArrowsDownUp");
+export const ArrowsDownUp = createElmeraIcon(glyph, "ArrowsDownUp");

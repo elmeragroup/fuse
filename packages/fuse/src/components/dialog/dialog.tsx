@@ -5,18 +5,22 @@ import type { ComponentProps, ReactElement } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { VariantProps } from "tailwind-variants";
 
+import {
+  dialogContentVariants,
+  dialogVariants,
+} from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
 import { useOverlayRootOverride } from "../../internal/overlay-exclusion";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { selfFocusRingClass } from "../../styles/utils";
-import { overlayCloseStrings } from "../overlay/intl";
 import { OverlayCloseButton, OverlayFooterCloseButton } from "../overlay/overlay-close-button";
-import { overlayCornerCloseClass } from "../overlay/overlay-corner-close-class";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { BackdropBlurProps, OverlayContainerProps } from "../overlay/overlay-props";
-import { dialogContentVariants, dialogVariants } from "./dialog-variants";
 
 const slots = dialogVariants();
 

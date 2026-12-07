@@ -7,12 +7,13 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { readChartDisplays } from "./package-check-chart";
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { runCommandAsync } from "./run-command";
-import { findTarball } from "./tarball";
 
 /** The consumer's dependencies beside the tarball, each installed at its workspace catalog version. */
 const CONSUMER_DEPENDENCIES = [
@@ -84,6 +85,13 @@ async function checkServerHtml(url: string): Promise<void> {
   ] as const) {
     assert.ok(html.includes(marker), `Next consumer: ${meaning}`);
   }
+  // Two server Contracts with default ids draw their defs under ids of their own, which `useId` keys.
+  const masks = [...html.matchAll(/id="(contract-mask[^"]*)"/gu)].map((match) => match[1]);
+  assert.equal(
+    new Set(masks).size,
+    2,
+    `Next consumer: each server Contract has its own mask id: ${masks.join(", ")}`
+  );
   // Root writes its orientation and scale beside the consumer's attributes, so the figure is
   // matched by its slot, id and name in any attribute order.
   assert.match(

@@ -6,6 +6,8 @@ import type { ChangeEvent, ComponentProps, KeyboardEvent, ReactElement, ReactNod
 import { useFieldRootContext } from "@base-ui/react/internals/field-root-context";
 import { useFormContext } from "@base-ui/react/internals/form-context";
 
+import { searchFieldStrings } from "@elmeragroup/fuse-core/components/search-field/intl/index";
+
 import { useEarlyInputValue } from "../../hooks/use-early-input-value";
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -22,7 +24,6 @@ import {
   InputGroupInput,
   InputGroupRoot,
 } from "../input-group/input-group";
-import { searchFieldStrings } from "./intl";
 
 /**
  * Props for {@link SearchField}: the labeled-composite face TextField takes, the search

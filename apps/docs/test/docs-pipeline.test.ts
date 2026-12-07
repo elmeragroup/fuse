@@ -9,7 +9,7 @@ import { inspectComponentDemos } from "../scripts/lib/docs-inspection.ts";
 import { ProblemLog } from "../scripts/lib/errors.ts";
 import { componentPropAnchors, componentSections, joinSections } from "../scripts/lib/markdown.ts";
 import { COMPOSITION_PAGES, parseComponentPage } from "../scripts/lib/page-source.ts";
-import { fuseSrc, repoRelative, tailwindThemeCss } from "../scripts/lib/paths.ts";
+import { fuseSrc, librarySources, repoRelative, tailwindThemeCss } from "../scripts/lib/paths.ts";
 import { loadModule } from "../scripts/lib/recipe-values.ts";
 import {
   missingNavRoutes,
@@ -22,6 +22,7 @@ import {
 } from "../scripts/lib/routes.ts";
 import { readRscStatus } from "../scripts/lib/rsc-status.ts";
 import { collectRecipeTokenSources } from "../scripts/lib/sources.ts";
+import type { SourceRoots } from "../scripts/lib/sources.ts";
 import { extractTokens, readColorTokenMap, readUtilityTokenMap } from "../scripts/lib/tokens.ts";
 import { readComponentApi } from "../src/lib/api-source";
 import type { DocsComponent } from "../src/lib/docs-model";
@@ -31,7 +32,7 @@ import { STUDIO_PAGES } from "../src/studio/registration";
 const here = dirname(fileURLToPath(import.meta.url));
 const docsRoot = join(here, "..");
 const repoRoot = join(here, "../../..");
-const fuseCss = readFileSync(join(repoRoot, "packages/fuse/src/styles/fuse.css"), "utf8");
+const fuseCss = readFileSync(join(repoRoot, "packages/fuse-core/src/styles/fuse.css"), "utf8");
 const colors = readColorTokenMap(fuseCss);
 const utilities = readUtilityTokenMap(fuseCss, readFileSync(tailwindThemeCss(), "utf8"));
 
@@ -510,8 +511,11 @@ describe("RSC classification", () => {
 });
 
 /** The token names a component lists, as generation reads them. */
-async function componentTokens(componentDir: string, root: string): Promise<readonly string[]> {
-  const recipe = await collectRecipeTokenSources({ componentDir, root, load: loadModule });
+async function componentTokens(
+  componentDir: string,
+  roots: SourceRoots = librarySources
+): Promise<readonly string[]> {
+  const recipe = await collectRecipeTokenSources({ componentDir, roots, load: loadModule });
   return extractTokens({ ...recipe, colors, utilities }).map((token) => token.name);
 }
 
@@ -626,18 +630,23 @@ describe("token extraction", () => {
         "--control-px-button-md",
       ]),
     ],
+    // Dialog's recipe module lives in core, under the same path as Dialog's folder. The walk reads it
+    // as Dialog's own module, so the overlay classes it imports count, and they paint the popover.
+    ["Dialog", "dialog", expect.arrayContaining(["--popover", "--popover-foreground"])],
     // The smaller set: exactly these two, nothing more.
     ["ScrollArea", "scroll-area", ["--border", "--ring"]],
     // The line paints through the `mark-fill-*` utility in fuse.css, not a Tailwind `bg-*` class.
     ["Separator", "separator", ["--border"]],
   ] as const)("extracts the tokens consumed by %s", async (_name, directory, expected) => {
-    expect(await componentTokens(join(fuseSrc, "components", directory), fuseSrc)).toEqual(expected);
+    expect(await componentTokens(join(fuseSrc, "components", directory))).toEqual(expected);
   });
 
   const fixtureRoot = join(here, "fixtures/recipe-tokens");
 
+  // The fixture library has no core: its core root is a folder that does not exist.
+  const fixtureRoots: SourceRoots = { fuse: fixtureRoot, core: join(here, "fixtures/recipe-tokens-core") };
   const fixtureTokens = (component: string): Promise<readonly string[]> =>
-    componentTokens(join(fixtureRoot, component), fixtureRoot);
+    componentTokens(join(fixtureRoot, component), fixtureRoots);
 
   it("lists the rows of a shared recipe a component's own module selects, not the whole recipe", async () => {
     // `styles/metrics.ts` also binds `--m-h-xs`, `--m-h-lg` and `--m-gap`, which the widget never paints.
@@ -694,7 +703,7 @@ describe("token extraction", () => {
 
   it("lists only the rows Span's recipe paints over the Text recipe it extends", async () => {
     // Span always sets `leading`, so tailwind-merge drops the paragraph line heights Text's sizes set.
-    const names = await componentTokens(join(fuseSrc, "components/span"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/span"));
     expect(names).toContain("--text-base");
     expect(names).not.toContain("--paragraph-leading-base");
   });
@@ -728,14 +737,14 @@ describe("token extraction", () => {
   });
 
   it("lists Description List's base size without the line height its `text-base/6` replaces", async () => {
-    const names = await componentTokens(join(fuseSrc, "components/description-list"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/description-list"));
     expect(names).toContain("--text-base");
     expect(names).not.toContain("--text-base--line-height");
   });
 
   it("lists the variables a theme radius rung reads, as Tooltip's corner does", async () => {
     // `--theme(--radius-md)` inlines `calc(var(--radius) - var(--radius-step, 0px))`.
-    const names = await componentTokens(join(fuseSrc, "components/tooltip"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/tooltip"));
     expect(names).toEqual(expect.arrayContaining(["--radius-md", "--radius", "--radius-step"]));
   });
 
@@ -758,17 +767,17 @@ describe("token extraction", () => {
 
   it("lists the variables Tabs' `rounded-md` reads through the inline radius rung", async () => {
     // `--radius-md` is `calc(var(--radius) - var(--radius-step, 0px))` in fuse.css's `@theme inline`.
-    const names = await componentTokens(join(fuseSrc, "components/tabs"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/tabs"));
     expect(names).toEqual(expect.arrayContaining(["--radius", "--radius-step"]));
   });
 
   it("lists the theme line height Span's default `leading-snug` reads", async () => {
-    const names = await componentTokens(join(fuseSrc, "components/span"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/span"));
     expect(names).toContain("--leading-snug");
   });
 
   it("lists the variables Select's item reads through fuse.css utilities and the theme's text size", async () => {
-    const names = await componentTokens(join(fuseSrc, "components/select"), fuseSrc);
+    const names = await componentTokens(join(fuseSrc, "components/select"));
     // `rounded-inner` reads `--inner-corner`; `text-sm` reads the theme's size and line height.
     expect(names).toEqual(expect.arrayContaining(["--inner-corner", "--text-sm", "--text-sm--line-height"]));
   });
@@ -978,12 +987,12 @@ describe("Collapsible settle override (Collapsible.Content className)", () => {
 
   const applied = [
     readOne(
-      "packages/fuse/src/styles/panel-height.ts",
+      "packages/fuse-core/src/styles/panel-height.ts",
       /export const panelHeightTransition = cn\(\s*"([^"]+)"/
     ),
     readOne(
-      "packages/fuse/src/components/collapsible/collapsible.tsx",
-      /mergeClassName\(className, panelHeightTransition, "([^"]+)"\)/
+      "packages/fuse-core/src/components/collapsible/collapsible-classes.ts",
+      /collapsibleContentClass = cn\(panelHeightTransition, "([^"]+)"\)/
     ),
   ].join(" ");
 

@@ -15,10 +15,9 @@ export type LogoProps = BespokeSvgProps & {
  * Never ship a static `<title>`.
  *
  * Illustrations may use fixed-palette artwork, in multi-color hex or theme fill classes. Bespoke
- * assets are server-safe, with no hooks and no "use client". Each asset namespaces the clip-path,
- * mask and gradient ids it references with a static prefix, such as `signing-clip`. Two instances
- * of the same asset share identical defs, so the first in the DOM wins with no visible difference.
- * The namespace prevents collisions between different assets.
+ * assets are server-safe, with no "use client". Each asset namespaces the clip-path, mask and
+ * gradient ids it references with a static prefix, such as `signing-clip`, and an asset that
+ * defines ids draws each instance with its own, through `InstancedSvgArt`.
  *
  * @param title - The accessible name, or `undefined` for a decorative asset.
  * @returns The ARIA props to spread on the `<svg>`.

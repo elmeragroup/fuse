@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import * as Announcement from "../src/announcement.ts";
 import { versionNotes } from "../src/release-notes.ts";
-import { mrkdwnObjects, repository, sectionTexts, stableRelease } from "./fixtures.ts";
+import { mrkdwnObjects, repository, sectionTexts, stableRelease, fusePackage } from "./fixtures.ts";
 
 // Unit under test: the stable announcement of generated changelog notes, built by
 // ReleaseNotes.versionNotes and Announcement.stable. Oracles, independent of how the notes are
@@ -354,7 +354,7 @@ function announcementProblems(markdown: string): string[] {
   // Every generated changelog opens with this note, so notes that lose everything fail.
   const text = `# @elmeragroup/fuse\n\n## 1.0.0\n\n- First note.\n\n${markdown}\n\n## 0.9.0\n\n- Old.\n`;
   const notes = versionNotes({ _tag: "Whole", text }, "1.0.0");
-  const message = Announcement.stable(stableRelease("1.0.0"), notes, repository);
+  const message = Announcement.stable(stableRelease("1.0.0"), fusePackage, notes, repository);
   // Flattening keeps every word, so notes shortened only by nesting must show them all.
   const flattenedOnly =
     notes._tag === "Notes" && notes.extent._tag === "Shortened" && notes.extent.by === "nesting";

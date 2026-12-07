@@ -1,14 +1,15 @@
 "use client";
 
-import { countOf } from "../../intl/count-of";
-import type { Inflected } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
+
 /**
  * The spoken text of a cartesian chart. The option names the active slot and the readings at it,
  * and the description states the facts of the effective window. Both read the spoken forms of the
  * `format/` modules, so a reader hears the same unit and range words the table speaks.
  */
 import type { SupportedLocale } from "../../intl/locale-context";
-import { rangeSeparator } from "../../intl/range-separator";
 import type { EmphasisEntry } from "./chart-store";
 import type { ChartSeriesConfig, ValueFormat, XFormat } from "./chart-types";
 import { CHART_STRINGS } from "./format/chart-strings";

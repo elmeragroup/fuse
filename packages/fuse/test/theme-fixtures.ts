@@ -1,4 +1,4 @@
-import type { ThemeInput } from "../src/theme/theme-input";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
 
 /** fkas/private, neutral: the theme every component browser suite mounts under. */
 export const fkasPrivate = {

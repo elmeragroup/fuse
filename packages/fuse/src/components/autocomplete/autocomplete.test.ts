@@ -1,8 +1,9 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import { describe, expect, it } from "vitest";
 
+import { autocompleteStrings } from "@elmeragroup/fuse-core/components/autocomplete/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { autocompleteStrings } from "./intl";
 
 const EMPTY_COPY = {
   "nb-NO": "Ingen resultater.",

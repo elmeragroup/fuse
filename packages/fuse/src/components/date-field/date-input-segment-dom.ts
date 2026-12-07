@@ -11,8 +11,8 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { RefCallback } from "react";
 
-import { hasFocus } from "../../internal/active-element";
-import { isInputEvent } from "../../internal/dom-node";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { isInputEvent } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /** What a segment's DOM input does with an edit. */
 export type SegmentInputHandlers = {

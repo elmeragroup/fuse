@@ -14,6 +14,8 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      # Record tags name no package, so they hold only while one package releases. #1385 adds the
+      # package to them; update this description and its example tags when it lands.
       record_tag:
         description: "Prepared release to retry: v0.1.2 or canary-<full commit SHA>"
         required: true
@@ -38,10 +40,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # The release this run published, for the notify job: its record tag, empty when the run
-    # published none, and the release as JSON.
+    # published none, the release as JSON, and the package the release CLI selected as JSON.
     outputs:
       release-tag: ${{ steps.release.outputs.tag }}
       release: ${{ steps.release.outputs.release }}
+      package: ${{ steps.package.outputs.package }}
     concurrency:
       # `queue: max` keeps waiting publications instead of replacing the newest one, so a
       # stable Version Packages merge cannot be silently dropped by a later canary commit.
@@ -66,12 +69,28 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --no-runtime
 
-      # test:packed-consumer launches Playwright Chromium; this fresh runner has none installed. A
-      # retry dispatch carries a record tag and restores recorded bytes, so only the publishing
-      # path needs the browser.
-      - name: Install Playwright Chromium
+      # The release CLI chooses one public package from the workspace, reading the pending
+      # changesets only when more than one is public, and fails, naming #1385, when more than one
+      # would release (scripts/RELEASE.md#package-selection). It prints the package's name and
+      # directory as JSON. The steps below install for and gate that package, and the announcement
+      # names it. A retry selects too: `pnpm release retry` resolves its package without reading
+      # any changeset.
+      - name: Select the package to release
+        id: package
+        run: |
+          selection="$(pnpm --silent release package)"
+          echo "package=$selection" >> "$GITHUB_OUTPUT"
+
+      # The selected package's test:packed-consumer gate launches Playwright browsers, and this
+      # fresh runner has none installed. Each package's install:packed-browsers script installs the
+      # ones its gate launches: Chromium for Fuse, Chromium and WebKit for fuse-effect. A browser
+      # one package never tests then cannot stop its release. A retry dispatch carries a record tag
+      # and restores recorded bytes, so only the publishing path needs the browsers.
+      - name: Install Playwright browsers
         if: inputs.record_tag == ''
-        run: pnpm --filter @elmeragroup/fuse exec playwright install --with-deps chromium
+        env:
+          PACKAGE: ${{ fromJSON(steps.package.outputs.package).name }}
+        run: pnpm --filter "$PACKAGE" run install:packed-browsers
 
       # The engine runs the first `npm` on PATH, and both paths promote with `npm dist-tag add`,
       # which authenticates over OIDC from npm 11.21.0. The npm bundled with the pinned Node is older.
@@ -107,6 +126,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           RECORD_TAG: ${{ inputs.record_tag }}
+          RELEASE_PACKAGE: ${{ steps.package.outputs.package }}
         run: node tooling/release-announcement/src/find-release.ts
 
   # Announces the release this run published in Slack (scripts/RELEASE.md#slack-announcements):
@@ -157,6 +177,7 @@ jobs:
         id: announce
         env:
           RELEASE: ${{ needs.publish.outputs.release }}
+          RELEASE_PACKAGE: ${{ needs.publish.outputs.package }}
           SLACK_RELEASES_CHANNEL: ${{ vars.SLACK_RELEASES_CHANNEL }}
           SLACK_CANARY_CHANNEL: ${{ vars.SLACK_CANARY_CHANNEL }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

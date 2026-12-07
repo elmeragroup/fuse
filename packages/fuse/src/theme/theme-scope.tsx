@@ -5,10 +5,11 @@ import { useLayoutEffect, useState } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import type { ThemeAttributeName, ThemeAttributes } from "./theme-attributes";
+import type { ThemeAttributeName, ThemeAttributes } from "@elmeragroup/fuse-core/theme/theme-attributes";
+import type { ThemeInput } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import { ThemeContext, useResolvedTheme } from "./theme-context";
 import type { Theme } from "./theme-context";
-import type { ThemeInput } from "./theme-input";
 import { createThemeScopeContainerStore, ThemeScopeContainerContext } from "./theme-scope-container";
 
 export type ThemeScopeProps = Omit<useRender.ComponentProps<"div">, ThemeAttributeName> & {

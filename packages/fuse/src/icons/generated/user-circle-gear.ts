@@ -1,11 +1,11 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
- * Generated from the curated Phosphor roster in roster.ts.
+ * Generated from the curated Phosphor roster in core's icons/roster.ts.
  */
 
-import { UserCircleGear as PhosphorUserCircleGear } from "@phosphor-icons/react/dist/ssr/UserCircleGear";
+import { UserCircleGear as glyph } from "@elmeragroup/fuse-core/icons/phosphor/user-circle-gear";
 
 import { createElmeraIcon } from "../create-elmera-icon";
 
-export const UserCircleGear = createElmeraIcon(PhosphorUserCircleGear, "UserCircleGear");
+export const UserCircleGear = createElmeraIcon(glyph, "UserCircleGear");

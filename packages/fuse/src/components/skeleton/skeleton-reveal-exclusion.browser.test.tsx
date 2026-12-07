@@ -4,7 +4,7 @@
  * `onFormSubmit`; the live control's accessible name, label and description; and the page's
  * dialogs, focus and scroll lock, which a ghost must leave as they were.
  */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -139,6 +139,72 @@ describe("SkeletonReveal forms", () => {
     form.requestSubmit();
     expect(submitted).toEqual([{}, {}]);
   });
+
+  it("keeps a host's own form rule out of the skeleton's height and bones", async () => {
+    const drawnSkeleton = async () => {
+      const { unmount } = renderThemed(
+        <div className="checkout">
+          <SkeletonReveal loading label="Henter">
+            <p>Plan</p>
+          </SkeletonReveal>
+        </div>
+      );
+      await nextFrames(2);
+      const pane = currentPane("skeleton-reveal-skeleton", slot("skeleton-reveal"));
+      const paneBox = pane.getBoundingClientRect();
+      const drawn = {
+        height: paneBox.height,
+        // Each bone's left edge in the pane, which a change of direction moves.
+        bones: [...pane.querySelectorAll('[data-slot="skeleton-reveal-bone"]')].map(
+          (bone) => bone.getBoundingClientRect().left - paneBox.left
+        ),
+      };
+      unmount();
+      return drawn;
+    };
+    // A host's own rules for the blocks and forms of a page section, which outrank a utility class.
+    const addHostRules = (rules: string) => {
+      const host = document.createElement("style");
+      host.textContent = rules;
+      document.head.append(host);
+      onTestFinished(() => host.remove());
+    };
+    addHostRules(".checkout div { overflow: hidden; }");
+    const plain = await drawnSkeleton();
+    expect(plain.bones.length).toBeGreaterThan(0);
+    addHostRules(
+      ".checkout form { display: grid; padding: 24px; line-height: 40px; overflow: hidden; direction: rtl; }"
+    );
+
+    expect(await drawnSkeleton()).toEqual(plain);
+  });
+
+  it.each(["requestSubmit", "submit"] as const)(
+    "keeps the ghost's content from navigating the page through its private form's %s()",
+    async (call) => {
+      // Each navigation the page starts, canceled so a missed one cannot take the test page away.
+      const navigations: string[] = [];
+      const onNavigate = (event: NavigateEvent) => {
+        navigations.push(event.destination.url);
+        event.preventDefault();
+      };
+      navigation.addEventListener("navigate", onNavigate);
+      onTestFinished(() => navigation.removeEventListener("navigate", onNavigate));
+      function SubmitsOnMount() {
+        const input = useRef<HTMLInputElement>(null);
+        useLayoutEffect(() => input.current?.form?.[call](), []);
+        return <input ref={input} aria-label="Email" />;
+      }
+      renderThemed(
+        <SkeletonReveal loading label="Henter">
+          <SubmitsOnMount />
+        </SkeletonReveal>
+      );
+      await nextFrames(2);
+
+      expect(navigations).toEqual([]);
+    }
+  );
 });
 
 describe("SkeletonReveal outgoing content", () => {
@@ -302,7 +368,11 @@ describe("SkeletonReveal outgoing content", () => {
       await page.getByRole("radio", { name: "Spot" }).click();
       expect(roleNamed("radio", "Spot")).toMatchObject({ checked: true });
 
-      const forms = document.forms.length;
+      // The page's forms, but a ghost's own, which goes with the skeleton.
+      const pageForms = () =>
+        [...document.forms].filter((each) => each.closest('[data-slot="skeleton-reveal-ghost"]') === null)
+          .length;
+      const forms = pageForms();
       // A refetch: the ghost renders a copy of the group, with Fixed checked, before the outgoing
       // content, which stays on screen through the skeleton's hold and then fades.
       rerender(view(true));
@@ -371,7 +441,7 @@ describe("SkeletonReveal outgoing content", () => {
         outside: outsideChecked(),
         incoming: incoming === null ? null : radioIn(incoming, "fixed").checked,
       }).toEqual({ outside: expected.outside, incoming: incoming === null ? null : true });
-      expect(document.forms.length, "forms after the exit").toBe(forms);
+      expect(pageForms(), "forms after the exit").toBe(forms);
     }
   );
 
@@ -441,6 +511,54 @@ describe("SkeletonReveal outgoing content", () => {
     expect(spot.checked).toBe(true);
     expect(spot.matches(":enabled")).toBe(true);
   });
+});
+
+describe("SkeletonReveal ghost radios", () => {
+  // The ghost's copy of the loading content goes in checked. Sharing a group with a live radio, it
+  // would uncheck that radio as it connects, before any observer of the ghost runs.
+  it.for([
+    { inForm: true, start: "refetch" },
+    { inForm: false, start: "refetch" },
+    { inForm: true, start: "loading" },
+  ] as const)(
+    "keeps the live radio checked when the ghost draws a checked copy of its group (in a form: $inForm, $start)",
+    async ({ inForm, start }) => {
+      const view = (loading: boolean) => {
+        const body = (
+          <>
+            <input type="radio" name="plan" value="live" defaultChecked aria-label="Live plan" />
+            <SkeletonReveal loading={loading} label="Henter">
+              {loading ? (
+                <input type="radio" name="plan" value="sample" defaultChecked aria-label="Sample plan" />
+              ) : (
+                <p>Fixed price</p>
+              )}
+            </SkeletonReveal>
+          </>
+        );
+        return inForm ? <form aria-label="Plans">{body}</form> : <div>{body}</div>;
+      };
+      // Records the moment the live radio is unchecked, whatever restores it later.
+      let unchecked = false;
+      const observer = new MutationObserver(() => {
+        const live = document.querySelector('input[value="live"]');
+        if (live instanceof HTMLInputElement && !live.checked) unchecked = true;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      onTestFinished(() => observer.disconnect());
+      const { rerender } = renderThemed(view(start === "loading"));
+      const live = roleNamed("radio", "Live plan");
+      if (!(live instanceof HTMLInputElement)) throw new Error("expected the live radio");
+      if (start === "refetch") {
+        expect(live.checked).toBe(true);
+        rerender(view(true));
+      }
+      await expect.poll(() => slot("skeleton-reveal-ghost").querySelector("input")).not.toBeNull();
+      await nextFrames(2);
+      expect(unchecked, "the live radio was unchecked").toBe(false);
+      expect(live.checked, "the live radio").toBe(true);
+    }
+  );
 });
 
 describe("SkeletonReveal Fields", () => {

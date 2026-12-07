@@ -6,9 +6,11 @@ import type { FocusEvent, ReactElement, ReactNode } from "react";
 import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 import type { useRender } from "@base-ui/react/use-render";
 
+import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useStableCallback } from "../../hooks/use-stable-callback";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";
 import { CalendarRoot } from "../calendar/calendar";
 import type { CalendarRootProps, CalendarRootValueChangeEventDetails } from "../calendar/calendar";
@@ -23,7 +25,6 @@ import type { DateInputValueChangeEventDetails } from "../date-field/date-input-
 import { valueError } from "../date-field/date-input-validation";
 import type { KindProps, PropsMadeValue } from "../date-field/date-kind-props";
 import { useValueKind } from "../date-field/use-value-kind";
-import { datePickerVariants } from "./date-picker-variants";
 import type {
   DatePickerChangeEventDetails,
   DatePickerOpenChangeEventDetails,

@@ -1,7 +1,7 @@
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import { itemVariants } from "./item-variants";
+import { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 type ItemRootVariants = VariantProps<typeof itemVariants>;
 

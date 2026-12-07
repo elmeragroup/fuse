@@ -2,16 +2,17 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { paginationStrings } from "@elmeragroup/fuse-core/components/pagination/intl/index";
+import { paginationVariants } from "@elmeragroup/fuse-core/components/pagination/pagination-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-roles";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { DotsThree } from "../../icons/generated/dots-three";
-import { cn } from "../../styles/cn";
-import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import type { ButtonProps } from "../button/button";
-import { buttonVariants } from "../button/button-variants";
-import { paginationStrings } from "./intl";
-import { paginationVariants } from "./pagination-variants";
 
 /** Resolved once at module scope, because these slots take no props. */
 const { base, content, link, linkIcon, ellipsis, ellipsisIcon } = paginationVariants();

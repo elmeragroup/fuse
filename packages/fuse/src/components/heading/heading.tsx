@@ -6,11 +6,11 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import type { TextColorProps } from "../../styles/typography-fragments";
-import { headingClass } from "./heading-class";
-import type { HeadingLevel } from "./heading-class";
-import type { headingVariants } from "./heading-variants";
+import { headingClass } from "@elmeragroup/fuse-core/components/heading/heading-class";
+import type { HeadingLevel } from "@elmeragroup/fuse-core/components/heading/heading-class";
+import type { headingVariants } from "@elmeragroup/fuse-core/components/heading/heading-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
 type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 

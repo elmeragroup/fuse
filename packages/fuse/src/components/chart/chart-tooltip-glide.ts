@@ -13,7 +13,8 @@
  * onto it. The stylesheet sets `--_glide` from it only while the reader has no preference for
  * reduced motion, so under reduced motion every place shows at once.
  */
-import { windowShowing } from "../../internal/dom-node";
+import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+
 import { clientScale, writeStyle } from "./chart-dom";
 import { springTiming } from "./chart-spring";
 import { CHART_SPRINGS } from "./layout/motion";

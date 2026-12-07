@@ -1,0 +1,195 @@
+/**
+ * Fuse's Alert for Effect UI: a status message drawn as an outline Item row, with the status icon,
+ * a title, a body and an optional action button.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: no kit module, built on Effect UI's `Html` as the kit builds its own. `Alert.Root`
+ *   keeps no state and returns its `<div>` builder. It draws an Item row outside any group, as React
+ *   Fuse's `ItemRootElement` does, so an Alert inside an `Item.Group` row is not one of the group's
+ *   rows. The action is the consumer's message, sent by a Fuse `Button`.
+ * - Parts: the `item` root with `data-variant="outline"`, `data-size="sm"` and `data-alert`, then
+ *   `item-media` around the `alert-icon`, `item-content` around the consumer's `Alert.Title` and
+ *   `Alert.Description`, and `item-actions` around the action, as React Fuse draws them. The title
+ *   is `item-title` and the body `item-description`, so core's density roles give both the label
+ *   size under `data-alert`.
+ * - Role: `alert` unless `role` says otherwise, such as `status` for an informational message or
+ *   `none` for a static notice.
+ * - Icon: Info for `default` and `info`, Warning for `warning`, WarningOctagon for `destructive` and
+ *   CheckCircle for `success`, in Phosphor's bold weight, always decorative.
+ * - Focus: only the action button takes focus.
+ *
+ * **Decided differences from React Fuse**
+ *
+ * - The action is one `action` option holding its label and its message, so a label without a
+ *   message, or the reverse, does not compile. React Fuse takes `onAction` and `actionLabel` and
+ *   draws the button only when both are set.
+ * - The heading's tag is the consumer's builder, such as `h.h2`, in place of `level`. The root is
+ *   the consumer's `element`, `h.div` when left out, in place of `className` and the spread props:
+ *   a class chained on it wins over the recipe's.
+ */
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import { alertVariants } from "@elmeragroup/fuse-core/components/alert/alert-variants";
+import { itemActionsClass, itemContentClass } from "@elmeragroup/fuse-core/components/item/item-class";
+import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
+import { itemMediaVariants } from "@elmeragroup/fuse-core/components/item/item-media-variants";
+import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
+import type { PhosphorWeight } from "@elmeragroup/fuse-core/icons/phosphor-glyph";
+import { CheckCircle } from "@elmeragroup/fuse-core/icons/phosphor/check-circle";
+import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
+import { Warning } from "@elmeragroup/fuse-core/icons/phosphor/warning";
+import { WarningOctagon } from "@elmeragroup/fuse-core/icons/phosphor/warning-octagon";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
+import { Button } from "./button";
+import type { SvgBuilder } from "./internal/bespoke-svg";
+import { itemRoot } from "./internal/item-root";
+import { phosphorIcon } from "./internal/phosphor-icon";
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+/** The status: it sets the alert's colors and its icon. */
+export type AlertVariant = NonNullable<NonNullable<Parameters<typeof alertVariants>[0]>["variant"]>;
+
+const ALERT_ICONS = {
+  default: phosphorIcon(Info),
+  warning: phosphorIcon(Warning),
+  destructive: phosphorIcon(WarningOctagon),
+  success: phosphorIcon(CheckCircle),
+  info: phosphorIcon(Info),
+} as const;
+
+/**
+ * The alert's action: the button's label, and the message a press sends.
+ *
+ * @template Msg - The message a press sends.
+ */
+export type AlertAction<Msg> = {
+  /**
+   * The button's label and accessible name. Write a label that makes sense without the alert text,
+   * such as "Retry sync".
+   */
+  readonly label: View.Input<Msg>;
+  /** The message a press sends. */
+  readonly onAction: Msg;
+};
+
+/** Options for `Alert.Root`. */
+export type AlertRootOptions<Msg, RV> = {
+  /** The status. It sets the alert's colors and its icon. `default` when left out. */
+  readonly variant?: AlertVariant | undefined;
+  /**
+   * The live-region role, `alert` when left out. A screen reader announces an `alert` at once,
+   * interrupting the user, when it is inserted or its content changes. Keep `alert` for errors and
+   * warnings that need attention now. Pass `status` for an informational message, which the screen
+   * reader announces after it finishes speaking, and only when its content changes while the region
+   * is in the DOM, so keep the alert drawn and change its children. Pass `none` for a static notice
+   * that is not announced.
+   */
+  readonly role?: "alert" | "status" | "none" | undefined;
+  /** The action button, drawn after the text. None when left out. */
+  readonly action?: AlertAction<NoInfer<Msg>> | undefined;
+  /**
+   * The alert's element, `h.div` when left out. A class chained on it wins over the recipe's.
+   */
+  readonly element?: TagBuilder<Msg, RV, "div"> | undefined;
+  /** The alert's text, an `Alert.Title` and an optional `Alert.Description`. */
+  readonly children: View.Input<NoInfer<Msg>, RV>;
+};
+
+/**
+ * Fuse's Alert, a status message built on an Item row.
+ *
+ * @template Msg - The message the alert's content and action send.
+ * @template RV - What the content requires.
+ * @param h - The consumer's view helper.
+ * @param options - The `variant`, `role`, `action`, `element` and text.
+ * @returns The alert's `<div>` builder.
+ */
+const Root = <Msg, RV = never>(h: Html.H<Msg>, options: AlertRootOptions<Msg, RV>) => {
+  const variant = options.variant ?? "default";
+  const { base, media, button } = alertVariants({ variant });
+  const { action } = options;
+  return itemRoot(options.element ?? h.div, { variant: "outline", size: "sm", extra: base() })
+    .attrs({ role: options.role ?? "alert", "data-alert": "" })
+    .children(
+      h.div
+        .attrs({ "data-slot": "item-media", "data-variant": "icon", "data-skeleton-part": "item-media" })
+        .class(cn(itemMediaVariants({ variant: "icon" }), media()))
+        .children(Icon(h, { variant })),
+      h.div.attr("data-slot", "item-content").class(itemContentClass).children(options.children),
+      action === undefined
+        ? null
+        : h.div
+            .attr("data-slot", "item-actions")
+            .class(itemActionsClass)
+            .children(
+              Button(h, { size: "sm", onPress: action.onAction }).class(button()).children(action.label)
+            )
+    );
+};
+
+/** Options for `Alert.Icon`. */
+export type AlertIconOptions<Msg, R> = {
+  /**
+   * The status whose glyph it draws. `default` and `info` draw Info, `warning` draws Warning,
+   * `destructive` draws WarningOctagon and `success` draws CheckCircle.
+   */
+  readonly variant: AlertVariant;
+  /** The Phosphor stroke weight. `regular` draws a thinner stroke. `bold` when left out. */
+  readonly weight?: PhosphorWeight | undefined;
+  /** The `<svg>` to draw on, `h.svg` when left out. A class chained on it wins over the recipe's. */
+  readonly element?: SvgBuilder<Msg, R> | undefined;
+};
+
+/**
+ * The status glyph `Alert.Root` draws, for use outside an alert. It is always decorative.
+ *
+ * @template Msg - The message the icon's handlers send.
+ * @template R - The icon's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - The `variant`, `weight` and `element`.
+ * @returns The `<svg>` builder.
+ */
+const Icon = <Msg, R = never>(h: Html.H<Msg>, options: AlertIconOptions<Msg, R>): SvgBuilder<Msg, R> => {
+  const { icon } = alertVariants({ variant: options.variant });
+  const element: SvgBuilder<Msg, R> = options.element ?? h.svg;
+  return ALERT_ICONS[options.variant](h, {
+    element: styled(element, icon(), { "data-slot": "alert-icon" }).forward((node) =>
+      node.attr("aria-hidden", "true")
+    ),
+    weight: options.weight ?? "bold",
+  });
+};
+
+/**
+ * The alert's heading, on the consumer's heading builder, such as `h.h3`. Its text follows document
+ * density, 14px dense and 16px comfortable, at `font-medium`.
+ *
+ * @template Msg - The message the heading's handlers send.
+ * @template R - The heading's requirements.
+ * @template T - The heading's tag.
+ * @param element - The consumer's heading builder.
+ * @returns The builder, styled.
+ */
+const Title = <Msg, R, T extends "h1" | "h2" | "h3" | "h4" | "h5" | "h6">(
+  element: TagBuilder<Msg, R, T>
+): TagBuilder<Msg, R, T> =>
+  styled(element, cn(ITEM_TITLE_CLASSES, alertVariants().title()), { "data-slot": "item-title" });
+
+/**
+ * The alert body, without Item.Description's two-line clamp, so it can hold paragraphs and lists.
+ * Its text follows document density at regular weight, in the variant's text color.
+ *
+ * @param element - The consumer's builder, such as `h.div`.
+ * @returns The builder, styled.
+ */
+const Description = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(ITEM_DESCRIPTION_CLASSES, alertVariants().description()), {
+    "data-slot": "item-description",
+  });
+
+/** The Alert and its parts. */
+export const Alert = { Root, Icon, Title, Description };

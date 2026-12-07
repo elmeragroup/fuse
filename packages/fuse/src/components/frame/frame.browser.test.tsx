@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { ringLayers, settleTransitions } from "../../../test/assert-invalid-ring";
@@ -17,7 +19,6 @@ import {
   textNamed,
 } from "../../../test/themed-browser-render";
 import { CaretDown } from "../../icons/generated/caret-down";
-import { DENSITIES } from "../../theme/density";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Collapsible } from "../collapsible";
 import { Table, VerticalTable } from "../table/table";

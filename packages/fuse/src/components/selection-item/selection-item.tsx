@@ -6,130 +6,48 @@ import type { ComponentProps, MouseEvent, ReactElement, ReactNode } from "react"
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { mergeProps } from "@base-ui/react/merge-props";
 
+import {
+  connectedStackClass,
+  controlSlotClass,
+  disabledShellClass,
+  firstLineClass,
+  labelClass,
+  labelRowTargetClass,
+  outlineItemClass,
+  ownCardClass,
+  rowCellClass,
+  rowClusterClass,
+  selectableBandClass,
+  selectionActionsClass,
+  selectionListClass,
+  selectionTitleClass,
+  shellBoxClass,
+  shellColumnsClass,
+  shellFillClass,
+  subClusterClass,
+  subSectionBandClass,
+} from "@elmeragroup/fuse-core/components/selection-item/selection-item-classes";
+import { selectionGroupOrientationVariants } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
+import type { SelectionItemGroupOrientation } from "@elmeragroup/fuse-core/components/selection-item/selection-item-variants";
+import { selectFromSubSection } from "@elmeragroup/fuse-core/dom/sub-section-click";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selectionItemShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/item";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+
 import { definedProps } from "../../internal/defined-props";
-import { OWN_CLICK_SELECTOR, selectionReaches } from "../../internal/own-click";
-import { cn } from "../../styles/cn";
-import { selectionItemShellClass } from "../../styles/inner-corner/item";
-import { labelTypeClass } from "../../styles/label-type";
 import { FieldItem } from "../field/field";
 import { ItemGroup } from "../item/item";
 import { ItemActions, ItemMedia, ItemTitle } from "../item/item-markup";
-import { itemVariants } from "../item/item-variants";
 import { partitionSubSections } from "./partition-sub-sections";
-import { selectionGroupOrientationVariants } from "./selection-item-variants";
-import type { SelectionItemGroupOrientation } from "./selection-item-variants";
-
-/** Item's `outline` arm, resolved once at module scope, since the shell always borrows it. */
-const outlineItemClass = itemVariants({ variant: "outline" });
-
-// A connected stack's rows share one line per join: every row but the first drops its top border,
-// and a checked one pulls itself up one pixel to paint that line itself. The checked test reads the
-// control through this row's own label, so a checked row nested in a SubSection does not count. The
-// dividers key on an adjacent selection row, not on first or last child, so a lone shell beside a
-// Field.Description or Field.Error draws no line. A row with a row after it takes the divider on
-// its bottom edge, which outranks the shell's resting edge, at specificity 0,2,0 over 0,1,0, and
-// yields to a checked row's whole-box edge at 0,3,1. A checked row takes the checked divider on
-// each edge it shares with a row, which outranks that box at 0,4,1. Every other edge keeps the row's own.
-const connectedStackClass = cn(
-  "rounded-none not-first:border-t-0 first:rounded-t-lg last:rounded-b-lg has-[>label>[data-slot=selection-item-control]_[data-checked]]:not-first:-mt-px has-[>label>[data-slot=selection-item-control]_[data-checked]]:not-first:border-t",
-  "[&:has(+[data-selection-item])]:border-b-selection-divider has-[>label>[data-slot=selection-item-control]_[data-checked]]:[&:has(+[data-selection-item])]:border-b-selection-checked-divider has-[>label>[data-slot=selection-item-control]_[data-checked]]:[[data-selection-item]+&]:border-t-selection-checked-divider"
-);
-
-// The label's `::before` is the row's click target. With automatic grid lines it covers the
-// shell's padding box, so a row whose SubSections are all `mode="hidden"` toggles from its
-// bottom inset like a plain row: the sub-section band keeps that 14px inset and lets clicks
-// through to the target. Once the band holds a footer that shows, the target shrinks to the
-// label row and the band takes its own clicks again, unless `isSubSectionSelectable` keeps the
-// whole box. Child combinators keep a selection row nested in a SubSection from counting.
-// Both checks read markers a consumer cannot replace: Fuse renders the band with no consumer
-// props or `render`, and `Item.Footer`, which takes consumer props, writes `data-item-footer`
-// after spreading them. The band checks its own children, so it still takes clicks when a
-// Shell `render` wraps the label and the band in another element. The label's check needs the
-// row as its parent, and `:where()` keeps that row selector from raising its specificity.
-const labelClass = cn(
-  "contents cursor-pointer before:absolute before:inset-0 before:-z-1",
-  "selection-row-disabled-part:cursor-not-allowed"
-);
-const labelRowTargetClass = cn(
-  "[:where([data-selection-item]:has(>[data-selection-item-band]>div>[data-item-footer]:not([data-item-footer=hidden])))>&]:before:row-[1/2]"
-);
-const subSectionBandClass = cn(
-  "pointer-events-none col-span-full grid grid-cols-subgrid pb-3.5",
-  "has-[>div>[data-item-footer]:not([data-item-footer=hidden])]:pointer-events-auto"
-);
-// With `isSubSectionSelectable`, the band shows the label row's cursor, and the not-allowed one
-// while the row is disabled.
-const selectableBandClass = cn("cursor-pointer", "selection-row-disabled-part:cursor-not-allowed");
-
-// The row's first line, which the control and Actions center on: one line of the label text
-// `--label-text` at `--label-leading` for a plain-text row, which inherits the shell's label type,
-// or one line of SelectionItem.Title, `--label-text` at `leading-snug`, once the label row holds
-// one. The shell owns it as `--selection-first-line`, so both parts read one value. The title
-// test looks through the label only, so a row nested in a SubSection does not count.
-const firstLineClass = cn(
-  "[--selection-first-line:var(--label-leading)] has-[>label_[data-slot=selection-item-title]]:[--selection-first-line:calc(var(--label-text)*var(--leading-snug))]"
-);
-
-// The row's fill, its text and its surface change together, each fill stated as `--surface` and
-// `--surface-muted-foreground` beside it: `card-foreground` on the resting `card`, `foreground` on
-// the checked `muted`, and on the disabled fill, `disabledShellClass`,
-// `--selection-disabled-foreground`, the foreground on neutral `muted` and the muted foreground on
-// branded `card`. The disabled hatch is an image over that fill, so a chart's cut-outs take the
-// fill beneath it. The text arms set only `--item-foreground`, which the outline Item's one plain
-// text utility reads, so a `text-*` in `className` replaces that utility in every state, and the
-// label row and SubSection inherit it. Every shell states its own resting value, so a row nested
-// in a SubSection does not inherit its parent's state. A description keeps its own muted text, and
-// the control keeps its 50% face.
-const shellFillClass = cn(
-  "bg-card [--item-foreground:--theme(--color-card-foreground)] [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-card)]",
-  // oxlint-disable-next-line fuse/forced-state-arm -- the checked control inside shows the state
-  "has-[>label>[data-slot=selection-item-control]_[data-checked]]:bg-muted has-[>label>[data-slot=selection-item-control]_[data-checked]]:[--item-foreground:--theme(--color-foreground)] has-[>label>[data-slot=selection-item-control]_[data-checked]]:[--surface-muted-foreground:--theme(--color-muted-foreground)] has-[>label>[data-slot=selection-item-control]_[data-checked]]:[--surface:--theme(--color-muted)]"
-);
-
-// The disabled row, by the `selection-row-disabled` variants of fuse.css, which also give the label
-// and the selectable band their `not-allowed` cursor. A disabled row fills with the disabled
-// background role, checked or not, and that fill also wins over a background class in
-// `className`. The 45° hatch alternates 8px transparent bands with 8px of the hatch role: a black
-// alpha in neutral themes, transparent in branded ones.
-const disabledShellClass = cn(
-  "selection-row-disabled:cursor-not-allowed",
-  "selection-row-disabled:bg-selection-disabled-background selection-row-disabled:[--surface-muted-foreground:--theme(--color-muted-foreground)] selection-row-disabled:[--surface:--theme(--color-selection-disabled-background)]",
-  "selection-row-disabled:bg-[repeating-linear-gradient(45deg,transparent,transparent_8px,--theme(--color-selection-disabled-hatch)_8px,--theme(--color-selection-disabled-hatch)_16px)]",
-  "selection-row-disabled:[--item-foreground:--theme(--color-selection-disabled-foreground)]"
-);
 
 /**
- * The click router of a row whose SubSection is selectable. A click in the row's own band
- * toggles the row's control, unless it lands on an element that keeps its own click, comes
- * from a portal or a nested row, or ends a text selection that reaches into the band. It reads
- * only the event, so every row shares this one handler. `mergeProps` runs the consumer's
- * `onClick` first; `preventBaseUIHandler()` there skips this.
+ * The click router of a row whose SubSection is selectable, core's `selectFromSubSection` on the
+ * row. The input is hidden, so clicking it dispatches no other click through the row, and
+ * ancestors and `onClick` see this one click only. `mergeProps` runs the consumer's `onClick`
+ * first; `preventBaseUIHandler()` there skips this.
  */
-function selectFromSubSection(event: MouseEvent<HTMLDivElement>): void {
-  if (event.defaultPrevented || !(event.target instanceof Element)) {
-    return;
-  }
-  // React bubbles clicks from portals and from rows nested in a SubSection; only a click
-  // in this row's own band toggles it.
-  const band = event.target.closest("[data-selection-item-band]");
-  if (band?.parentElement !== event.currentTarget) {
-    return;
-  }
-  const ownClick = event.target.closest(OWN_CLICK_SELECTOR);
-  if (ownClick && band.contains(ownClick)) {
-    return;
-  }
-  if (selectionReaches(band)) {
-    return;
-  }
-  // The label's control is the hidden input. Clicking it toggles without dispatching another
-  // click through the row, so ancestors and `onClick` see this one click only. Focusing it
-  // moves focus to the visible control, as a click on the label row does, so keyboard
-  // navigation continues from the chosen row.
-  const label = event.currentTarget.querySelector(":scope > label");
-  const control = label instanceof HTMLLabelElement ? label.control : null;
-  control?.click();
-  control?.focus({ preventScroll: true });
+function selectFromRowSubSection(event: MouseEvent<HTMLDivElement>): void {
+  selectFromSubSection(event.nativeEvent, event.currentTarget);
 }
 
 /**
@@ -183,7 +101,7 @@ export function SelectionItemGroup({
       <ItemGroup
         // The layout axis, as Card writes it: a vertical stack of selection shells is connected.
         data-direction={orientation}
-        className={cn("select-none", selectionGroupOrientationVariants({ orientation }).list())}>
+        className={cn(selectionListClass, selectionGroupOrientationVariants({ orientation }).list())}>
         {children}
       </ItemGroup>
     </SelectionItemGroupContext.Provider>
@@ -205,14 +123,7 @@ export function SelectionItemGroup({
  */
 export function SelectionItemTitle({ className, ...props }: ComponentProps<typeof ItemTitle>): ReactElement {
   return (
-    <ItemTitle
-      data-slot="selection-item-title"
-      className={cn(
-        "text-(length:--label-text)/snug font-[number:var(--selection-title-weight,400)]",
-        className
-      )}
-      {...props}
-    />
+    <ItemTitle data-slot="selection-item-title" className={cn(selectionTitleClass, className)} {...props} />
   );
 }
 
@@ -227,12 +138,7 @@ export function SelectionItemActions({
   className,
   ...props
 }: ComponentProps<typeof ItemActions>): ReactElement {
-  return (
-    <ItemActions
-      className={cn("min-h-(--selection-first-line) leading-(--selection-first-line)", className)}
-      {...props}
-    />
-  );
+  return <ItemActions className={cn(selectionActionsClass, className)} {...props} />;
 }
 
 type SelectionItemShellProps = Omit<ComponentProps<typeof FieldItem>, "className" | "children"> & {
@@ -390,30 +296,18 @@ export function SelectionItemShell({
   const hasSubSection = Children.toArray(passedSubSections).length > 0 || directSubSections.length > 0;
   const controlAtEnd = controlPosition === "end";
 
-  const rowCellClass = cn("self-start pt-3.5", hasSubSection ? null : "pb-3.5");
-  // The slot's content box is one first line of the row tall and centers the control in it, so
-  // the control sits on the first line at either density. Its height replaces icon media's
-  // Item.Title line, which is 14px type, for SelectionItem.Description and the public
-  // Item.Description alike.
+  const rowCell = rowCellClass(hasSubSection);
   const controlSlot = (
-    <ItemMedia
-      variant="icon"
-      data-slot="selection-item-control"
-      className={cn(rowCellClass, "box-content h-(--selection-first-line)")}>
+    <ItemMedia variant="icon" data-slot="selection-item-control" className={cn(rowCell, controlSlotClass)}>
       {control}
     </ItemMedia>
   );
-  const rowCluster = (
-    <div className={cn("flex min-w-0 items-start gap-2.5", rowCellClass)}>{rowChildren}</div>
-  );
+  const rowCluster = <div className={cn(rowClusterClass, rowCell)}>{rowChildren}</div>;
   const spacer = <span aria-hidden />;
   // Separate child positions give each source its own key space; one merged array
   // would repeat the `.0` keys that the two `Children.toArray` calls assign independently.
-  // The band ignores pointers until a footer shows, so the cluster takes them back: content in
-  // a SubSection that `subSections` passes inside a wrapper stays clickable. A hidden footer
-  // turns them off for itself.
   const subCluster = (
-    <div className="pointer-events-auto min-w-0">
+    <div className={subClusterClass}>
       {passedSubSections}
       {directSubSections}
     </div>
@@ -425,7 +319,7 @@ export function SelectionItemShell({
         ...props,
         role: props.role ?? (inItemGroup ? "listitem" : undefined),
         ...(isSubSectionSelectable
-          ? mergeProps<"div">({ onClick: selectFromSubSection }, { onClick: props.onClick })
+          ? mergeProps<"div">({ onClick: selectFromRowSubSection }, { onClick: props.onClick })
           : null),
         // The row writes the attribute itself, because Field.Item's `disabled` prop would
         // disable the control through FieldItemContext.
@@ -438,13 +332,10 @@ export function SelectionItemShell({
         selectionItemShellClass,
         labelTypeClass,
         firstLineClass,
-        "relative isolate box-border grid items-stretch gap-0 gap-x-2.5 border-selection-border py-0 transition-colors has-[>label>[data-slot=selection-item-control]_[data-checked]]:border-selection-checked-border",
+        shellBoxClass,
         shellFillClass,
-        controlAtEnd ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]",
-        // Item's root is `w-full`, so in a horizontal group each card would wrap onto a line of its
-        // own. `flex-1` starts every card at zero width and grows them equally, so the cards share
-        // the line and wrap only below their content's narrowest width.
-        connectedStack ? connectedStackClass : "flex-1 rounded-lg",
+        shellColumnsClass[controlPosition],
+        connectedStack ? connectedStackClass : ownCardClass,
         disabledShellClass,
         className
       )}>

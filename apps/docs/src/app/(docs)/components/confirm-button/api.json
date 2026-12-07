@@ -103,7 +103,7 @@
           "type": "() => void",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Called on the second press, after the button disarms. Escape and moving focus away disarm it without calling `onConfirm`, and so does turning on `disabled`, `isPending` or `isVisuallyDisabled`. While armed, the button consumes Escape, so inside a Dialog, Sheet or Popover the first Escape disarms the button and a second one closes the overlay.",
+          "description": "Called on the second press, after the button disarms. Escape and moving focus away disarm it without calling `onConfirm`, and so does turning on `disabled`, `isPending` or `isVisuallyDisabled`. While armed, the button consumes Escape, so inside a Dialog, Sheet or Popover the first Escape disarms the button and a second one closes the overlay. Only the confirming press runs the button's default action, so a `type=\"submit\"` button submits its form then. Holding Enter arms the button once and does not confirm it.",
           "required": true
         },
         {

@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { cn } from "../../styles/cn";
-import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { skeletonClass } from "./skeleton-class";
+import { skeletonClass } from "@elmeragroup/fuse-core/components/skeleton/skeleton-class";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-roles";
 
 /** Props for `Skeleton`. It takes a native `div`'s props. */
 export type SkeletonProps = ComponentProps<"div"> & {

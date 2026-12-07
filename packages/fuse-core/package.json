@@ -1,0 +1,45 @@
+{
+  "name": "@elmeragroup/fuse-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Framework-free modules of Fuse. The Fuse build emits the ones it imports into its own dist/core, so no published file imports this package.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./scripts/*": "./scripts/*.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "echo '@elmeragroup/fuse-core build is a no-op anchor: each renderer emits the core modules it imports, and this task keys their ^build on core'",
+    "test": "vitest run",
+    "type-check": "tsrs --noEmit && tsrs --noEmit -p src/dom && tsrs --noEmit -p scripts",
+    "generate:icons": "node scripts/generate-icons.ts",
+    "generate:density-roles": "node scripts/generate-density-roles.ts"
+  },
+  "dependencies": {
+    "@internationalized/string": "catalog:",
+    "clsx": "catalog:",
+    "libphonenumber-js": "catalog:",
+    "sugar-high": "catalog:",
+    "tailwind-merge": "catalog:",
+    "tailwind-variants": "catalog:",
+    "tw-animate-css": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@elmeragroup/color": "workspace:*",
+    "@elmeragroup/typescript-config": "workspace:*",
+    "@phosphor-icons/react": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "fast-check": "catalog:",
+    "oxc-parser": "catalog:",
+    "react": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "yaml": "catalog:"
+  }
+}

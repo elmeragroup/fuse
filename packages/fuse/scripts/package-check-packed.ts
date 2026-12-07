@@ -6,17 +6,13 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { packedFlagsFailure } from "@elmeragroup/fuse-core/scripts/flags";
+import { CORE_DIST_DIRECTORY, coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
+
 import { COLOR_SCHEME_BOOTSTRAP_MANIFEST_KEY } from "../src/theme/color-scheme";
 import { runColorSchemeBootstrap } from "../test/memory-color-scheme-platform";
 import { exportKey } from "./entries";
 import type { DiscoveredEntries } from "./entries";
-import {
-  assertFlagPayload,
-  flagHashFailure,
-  flagPayload,
-  listFlagFiles,
-  parseProvenanceHashes,
-} from "./flag-assets";
 import { buildPublishExportMap, exportBindingsObject } from "./generate-exports";
 import type { ExportBinding } from "./generate-exports";
 import { emittedDirectiveFailure, packedValueExportFailure, parsePackedEvalJson } from "./package-check-lib";
@@ -199,36 +195,11 @@ export function checkPackedFlags(
   consumerRoot: string,
   flagsNames: readonly string[] | undefined
 ): void {
-  const flagsDir = join(extracted, "flags");
-  if (!existsSync(flagsDir)) {
-    throw new Error("Packed flags/ directory is missing");
+  const flagsFailure = packedFlagsFailure(extracted);
+  if (flagsFailure !== undefined) {
+    throw new Error(flagsFailure);
   }
-  if (!existsSync(join(flagsDir, "LICENSE"))) {
-    throw new Error("Packed flags/ is missing LICENSE");
-  }
-  if (!existsSync(join(flagsDir, "PROVENANCE.md"))) {
-    throw new Error("Packed flags/ is missing PROVENANCE.md");
-  }
-
-  const svgs = listFlagFiles(flagsDir);
-  try {
-    assertFlagPayload(flagPayload(flagsDir, svgs));
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : String(error));
-  }
-  const hashFailure = flagHashFailure(
-    flagsDir,
-    svgs,
-    parseProvenanceHashes(readFileSync(join(flagsDir, "PROVENANCE.md"), "utf8"))
-  );
-  if (hashFailure !== undefined) {
-    throw new Error(hashFailure);
-  }
-  for (const code of ["NO", "SE", "FI"]) {
-    if (!existsSync(join(flagsDir, `${code}.svg`))) {
-      throw new Error(`Packed flags/ is missing ${code}.svg`);
-    }
-  }
+  const flagsDir = join(extracted, "core/flags");
 
   if (flagsNames === undefined || !flagsNames.includes("flagAssets")) {
     throw new Error(`Packed /flags is missing flagAssets: ${(flagsNames ?? []).join(", ")}`);
@@ -266,7 +237,7 @@ process.stdout.write(JSON.stringify(urls));`,
     if (!existsSync(resolved)) {
       throw new Error(`flagAssets URL does not resolve to a packed file: ${url}`);
     }
-    const flagsRoot = `${toPosix(realpathSync(join(extracted, "flags")))}/`;
+    const flagsRoot = `${toPosix(realpathSync(flagsDir))}/`;
     if (!toPosix(realpathSync(resolved)).startsWith(flagsRoot)) {
       throw new Error(`flagAssets URL resolved outside packed flags/: ${url}`);
     }
@@ -361,16 +332,42 @@ export function checkPackedTwemojiNotices(extracted: string): void {
 }
 
 export function checkPackedDirectives(extracted: string, discovered: DiscoveredEntries): void {
-  const mismatch = emittedDirectiveFailure(extracted, discovered.sourceFiles, packageRoot);
+  const mismatch =
+    emittedDirectiveFailure(extracted, discovered.sourceFiles, packageRoot) ??
+    // Each core module is relative to core's `src`, which the build emits as `core/`.
+    discovered.coreSourceFiles
+      .map(({ module, path }) =>
+        emittedDirectiveFailure(join(extracted, CORE_DIST_DIRECTORY), [module], path.slice(0, -module.length))
+      )
+      .find((failure) => failure !== undefined);
   if (mismatch !== undefined) {
     throw new Error(mismatch);
   }
 }
 
+/**
+ * Fails unless the packed tree carries each imported core module under `core/` and no consumed file
+ * names core; see `coreInliningFailure`.
+ */
+export function checkPackedCoreInlined(
+  tarball: string,
+  extracted: string,
+  discovered: DiscoveredEntries
+): void {
+  const failure = coreInliningFailure(
+    tarball,
+    extracted,
+    discovered.coreSourceFiles.map(({ stem }) => stem)
+  );
+  if (failure !== undefined) {
+    throw new Error(failure);
+  }
+}
+
 export function checkValidateThemeEnv(extracted: string): void {
-  const packed = join(extracted, "theme/validate-theme.js");
+  const packed = join(extracted, "core/theme/validate-theme.js");
   if (!existsSync(packed)) {
-    throw new Error("Packed graph is missing theme/validate-theme.js");
+    throw new Error("Packed graph is missing core/theme/validate-theme.js");
   }
   if (!readFileSync(packed, "utf8").includes("process.env.NODE_ENV")) {
     throw new Error("Packed validateTheme lost the runtime process.env.NODE_ENV branch");

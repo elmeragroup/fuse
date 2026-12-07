@@ -3,7 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { hasFocus } from "../internal/active-element";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+
 import { useFormReset } from "./use-form-reset";
 
 export type ResetRemount = {

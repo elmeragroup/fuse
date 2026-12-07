@@ -1,12 +1,11 @@
 {
   "extends": "@elmeragroup/typescript-config/base.json",
   "compilerOptions": {
-    // The release entry point imports packages/fuse/scripts/release-pack.ts, so the program root is
-    // the checkout and its transitive adapter files are checked here with `["ESNext"]` only. That
-    // is stricter than the Fuse package program's `["dom","dom.iterable","esnext"]` and correct for
-    // Node-executed scripts. This is a type-check-only program: base.json already sets `noEmit`
-    // and no incremental state is configured. Those files are deliberately checked both by this
-    // program and by the Fuse package's program.
+    // The release selection imports packages/fuse-core/scripts/release-gates.ts, so the program
+    // root is the checkout and that file is checked here with `["ESNext"]` only, which is correct
+    // for Node-executed scripts. The release CLI loads the selected package's pack adapter at run
+    // time, so that package's own program checks the adapter. This is a type-check-only program:
+    // base.json already sets `noEmit` and no incremental state is configured.
     "rootDir": "..",
     // `node` runs this program's scripts by stripping types, which cannot run enums or parameter properties.
     "erasableSyntaxOnly": true,

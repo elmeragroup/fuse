@@ -1,0 +1,12 @@
+/**
+ * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `pnpm --filter @elmeragroup/fuse-core generate:icons` writes it.
+ *
+ * Phosphor's `Folder` from @phosphor-icons/react 2.1.10, MIT, Copyright (c) 2020 Phosphor Icons.
+ */
+import type { PhosphorGlyph } from "../phosphor-glyph";
+
+export const Folder = {
+  regular: ["M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"],
+  bold: ["M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM44,56H90.61l10.67,12H44ZM212,196H44V92H212Z"],
+  fill: ["M216,72H131.31L104,44.69A15.88,15.88,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.41,15.41,0,0,0,39.39,216h177.5A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40Z"],
+} as const satisfies PhosphorGlyph;

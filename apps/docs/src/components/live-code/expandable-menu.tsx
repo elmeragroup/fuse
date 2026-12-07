@@ -66,7 +66,7 @@ const styles = expandableMenu();
 
 /**
  * Merges a part's classes with a caller's `className`, keeping Base UI's state callback a
- * callback. Fuse's own `mergeClassName` (`packages/fuse/src/styles/merge-class-name.ts`) is
+ * callback. Fuse's own `mergeClassName` (`packages/fuse-core/src/styles/merge-class-name.ts`) is
  * private to the package, so this mirrors it until the menu graduates.
  */
 function mergeClassName<State>(

@@ -1,0 +1,469 @@
+/**
+ * Fuse's Toast for Effect UI: the kit's `ToastProvider`, its toasts drawn from Fuse's toast recipe,
+ * with Fuse's corner close button and the viewport named in the active locale.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: `Toast` draws the kit's headless `ToastProvider` and returns its result. The
+ *   provider keeps the toast list, the timers, the stacking variables and the ARIA, and the consumer
+ *   draws the toasts from `toasts` with the styled parts. The kit's own `ToastProvider`, `ToastData`,
+ *   `Toaster` and `ToasterRelay` are re-exported unchanged.
+ * - Adding toasts: any `update` inside the view sends `RequestedAdd`, `RequestedUpdate` or
+ *   `RequestedClose` with `$.send(ToastProvider, ...)`, and code outside the component tree posts
+ *   through the `Toaster` service and a `ToasterRelay` drawn inside the view, as the kit documents.
+ *   React Fuse adds toasts through an imperative manager, `useToastManager` or
+ *   `createToastManager`. Its defaults come with Fuse's helpers: `requestToast` and
+ *   `requestToastUpdate` build the requests for `$.send`, and `addToast`, `updateToast` and
+ *   `withToast` post through the `Toaster`. They take React Fuse's statuses for `type`, give an
+ *   `error` toast `high` priority and every other status `low` unless the toast sets `priority`,
+ *   and an update that names `type` without `priority` takes the new status's priority, where
+ *   `priority: undefined` keeps it. React Fuse's manager applies the same rule, from core. `addToast`
+ *   mints a `fuse-toast-<n>` id when the toast has none, as React Fuse's module manager does.
+ *   `withToast` is React Fuse's `promise` for an effect, with its `loading`, `success` and `error`
+ *   options.
+ * - Parts: `toast-viewport`, `toast-root`, `toast-content`, `toast-title`, `toast-description`,
+ *   `toast-action` and `toast-close`, as React Fuse writes them. Each toast part takes the kit's
+ *   `{ element, toast }`. `toast` draws React Fuse's built-in toast, the one its `Toast.Viewport`
+ *   draws without children: the status icon, the title, the description, the consumer's action and
+ *   the corner close button. `icon` draws the status icon alone and `closeButton` the corner close
+ *   button alone. `action` and `close` draw a small Fuse Button that keeps a native `disabled` the
+ *   consumer writes on the element, as React Fuse's `Toast.Action` and `Toast.Close` pass
+ *   `disabled` to theirs.
+ * - Status: a toast's `type` of `error`, `info`, `success`, `warning` or `loading` picks the
+ *   recipe's colors and icon and is written as `data-status`; any other type, or none, is
+ *   `neutral`. A `loading` toast never times out, in both.
+ * - Placement: `placement` sets the viewport's position from the `sm` breakpoint up and writes
+ *   `data-placement` on each toast, `bottom-right` when left out, as React Fuse's viewport does.
+ *   The provider's `swipeDirections` default to the placement's: toward its edge and toward its
+ *   side, or right for a centered stack.
+ * - Top layer: the viewport is the kit's manual popover in the top layer, shown again whenever a
+ *   dialog opens, so a toast stays above a modal and can be pressed. The wrapper resets the
+ *   browser's popover box inline, so the recipe places it. React Fuse portals the viewport and
+ *   raises it with `z-60`.
+ * - Forms: a toast holds no form value. The viewport stays where the view draws it, so a toast drawn
+ *   inside a `<form>` belongs to it; the kit's action and close parts are `type="button"`, so a press
+ *   on them submits nothing. React Fuse portals the viewport out of any form.
+ * - Focus: F6 moves focus into the viewport and back, Tab moves through the toasts and their
+ *   buttons, and Escape closes the focused toast, as in Base UI.
+ * - Dismissal: the close parts, Escape, a swipe toward a `swipeDirections` direction and the
+ *   timeout close a toast, and the provider emits `Dismissed`. A `RequestedClose` emits nothing.
+ * - Strings: the viewport's name is the consumer's `aria-label`, else `notifications` in the
+ *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`. The corner
+ *   close button's name is `closeLabel`, else the shared `close` string in the same chain. The view
+ *   is drawn inside a `LocaleReader` for this, with or without the option.
+ *
+ * **Decided differences from React Fuse**
+ *
+ * - `requestToast` takes the sender's `id`. An `update` stays pure, so it mints nothing, where
+ *   both of React Fuse's managers mint one when `add` gets none. `addToast` mints one.
+ * - The kit's own requests and `Toaster` methods apply none of React Fuse's defaults: a toast
+ *   sent without Fuse's helpers is `low` unless it sets `priority`, whatever its `type`.
+ * - `Toaster.close` takes an `id`; React Fuse's `close()` without one closes every toast.
+ * - `withToast` settles on the effect's exit. A typed failure shows the `error` toast. A defect or
+ *   an interruption shows no settled toast and closes the loading toast, and a `success` or
+ *   `error` function that throws is a defect, where React Fuse's `promise` shows the error toast
+ *   for any rejection, a throwing `success` function included. Its `error` function gets the
+ *   effect's typed error, where React Fuse's gets the rejection as an `Error`.
+ * - No `actionProps` or `data`: `ToastData` holds the text, `type`, `timeout` and `priority`. The
+ *   action is the consumer's button, drawn with the `action` part or the `toast` part's `action`
+ *   option, and its message goes to the component whose view draws it, with the toast's `id`.
+ * - No `onClose` or `onRemove` per toast: `Dismissed` reports a close by the user or the timeout.
+ * - No `swipeDirection` on one toast: the kit takes the directions for every toast on the provider,
+ *   where React Fuse's `Toast.Root` can replace its viewport's.
+ * - Swipe directions come from `placement` at every width. React Fuse swipes down or right below
+ *   `sm`, where every placement sits at the bottom. The kit reads `swipeDirections` only from the
+ *   provider's props, which the provider's own view cannot change, so a top placement swipes up
+ *   or toward its side there. Following the breakpoint inside `Toast` would need a component
+ *   around the kit call, and `Toast` would no longer return the kit's own result. A consumer's
+ *   own `props.swipeDirections` replaces the placement's.
+ * - No `container`: the viewport stays where the view draws it, so it takes its theme from its own
+ *   ancestors.
+ * - Base UI hides a high-priority toast with `aria-hidden` until it has focus, and a close button
+ *   while the stack is collapsed. The kit keeps both exposed and turns off the high-priority
+ *   toast's polite announcement with `aria-live="off"`, since its assertive region announces it.
+ */
+import { LocalizedStringFormatter } from "@internationalized/string";
+import type * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import { ToastProvider as KitToastProvider } from "effect/ui/kit";
+import type { ToastItem } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
+
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+import { toastLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { toastStrings } from "@elmeragroup/fuse-core/components/toast/intl/index";
+import {
+  toastActionClass,
+  toastCloseClass,
+  toastRowClass,
+  toastStatusOf,
+  toastSwipeDirectionsFor,
+  toastTextClass,
+} from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import type {
+  ToastPlacement,
+  ToastRecipeStatus,
+  ToastStatus,
+} from "@elmeragroup/fuse-core/components/toast/toast-classes";
+import { toastVariants, toastViewportVariants } from "@elmeragroup/fuse-core/components/toast/toast-variants";
+import { CheckCircle } from "@elmeragroup/fuse-core/icons/phosphor/check-circle";
+import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
+import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
+import { Warning } from "@elmeragroup/fuse-core/icons/phosphor/warning";
+import { WarningOctagon } from "@elmeragroup/fuse-core/icons/phosphor/warning-octagon";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
+import { Button } from "./button";
+import type { ButtonVariant } from "./button";
+import type { SvgBuilder } from "./internal/bespoke-svg";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
+import { cornerCloseLeaf } from "./internal/overlay-close";
+import { phosphorIcon } from "./internal/phosphor-icon";
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+export type { ToastPlacement, ToastStatus };
+export { Toaster, ToasterRelay, ToastData, ToastProvider } from "effect/ui/kit";
+export type { ToastItem, ToastRequest } from "effect/ui/kit";
+export {
+  addToast,
+  requestToast,
+  requestToastUpdate,
+  updateToast,
+  withToast,
+} from "./internal/toast-requests";
+export type {
+  ToastAddOptions,
+  ToastAddRequest,
+  ToastEffectOptions,
+  ToastRequestOptions,
+  ToastUpdateOptions,
+  ToastUpdateRequest,
+} from "./internal/toast-requests";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
+
+const LocaleReader = makeLocaleReader("Toast");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Toast");
+
+/** The recipe's slots for each status, resolved once, as React Fuse resolves them. */
+const STATUS_SLOTS = {
+  neutral: toastVariants({ status: "neutral" }),
+  error: toastVariants({ status: "error" }),
+  info: toastVariants({ status: "info" }),
+  success: toastVariants({ status: "success" }),
+  warning: toastVariants({ status: "warning" }),
+  loading: toastVariants({ status: "loading" }),
+} satisfies Record<ToastRecipeStatus, ReturnType<typeof toastVariants>>;
+
+/** The slots without a status axis. */
+const { content: contentClass, title: titleClass, description: descriptionClass } = toastVariants();
+
+/** Each status's icon, as React Fuse draws it. A neutral toast has none. */
+const STATUS_ICONS = {
+  neutral: undefined,
+  error: phosphorIcon(WarningOctagon),
+  info: phosphorIcon(Info),
+  success: phosphorIcon(CheckCircle),
+  warning: phosphorIcon(Warning),
+  loading: phosphorIcon(SpinnerGap),
+} satisfies Record<ToastRecipeStatus, ReturnType<typeof phosphorIcon> | undefined>;
+
+/**
+ * The browser's popover box, which the viewport would otherwise keep: its padding, border,
+ * scrolling and canvas colors. The recipe sets the viewport's position and width, so those stay
+ * with its classes.
+ */
+const VIEWPORT_BOX_RESET =
+  "padding:0;border:0;overflow:visible;background:transparent;color:inherit;max-width:none;max-height:none";
+
+/**
+ * Base UI writes the swipe offsets on every toast, 0px at rest. The kit writes them only during a
+ * swipe, and the recipe's transforms read them without a fallback, so the viewport declares them
+ * at 0px for the toasts to inherit until a swipe sets their own.
+ */
+const SWIPE_AT_REST = "--toast-swipe-movement-x:0px;--toast-swipe-movement-y:0px";
+
+type KitToastParts = Component.Headless.Parts<typeof KitToastProvider>;
+
+type KitToastOptions<Msg, RV, RF> = Parameters<typeof KitToastProvider<Msg, RV, RF>>[1];
+
+/** A part that draws one toast's element: the consumer's builder and the toast from `toasts`. */
+type ToastPart<Msg, T extends keyof HTMLElementTagNameMap> = <R = never>(options: {
+  readonly element: TagBuilder<Msg, R, T>;
+  readonly toast: ToastItem;
+}) => TagBuilder<Msg, R, T>;
+
+/** A part whose element can be any tag, such as the title. */
+type AnyTagToastPart<Msg> = <
+  R = never,
+  T extends keyof HTMLElementTagNameMap = keyof HTMLElementTagNameMap,
+>(options: {
+  readonly element: TagBuilder<Msg, R, T>;
+  readonly toast: ToastItem;
+}) => TagBuilder<Msg, R, T>;
+
+/** What `closeButton` draws: the corner close button's accessible name. */
+export type ToastCloseButtonOptions = {
+  /** The accessible name, which wins over every locale's `close` string. */
+  readonly closeLabel?: string | undefined;
+};
+
+/** What the built-in toast draws besides the toast's own text. */
+export type ToastBuiltInOptions<Msg> = ToastCloseButtonOptions & {
+  /**
+   * The toast's action button, under the description: it gets the styled `action` part's
+   * `h.button` and adds its handler and label, such as
+   * `(button) => button.on("click", Undo({ id: toast.id })).children("Undo")`. None when left out.
+   */
+  readonly action?:
+    | ((element: TagBuilder<Msg, never, "button">) => TagBuilder<Msg, never, "button">)
+    | undefined;
+  /** Whether the toast draws its corner close button. `true` when left out. */
+  readonly showCloseButton?: boolean | undefined;
+};
+
+/**
+ * The parts a Fuse toast provider gives its `view`: the kit provider's `toasts` and `expanded`, its
+ * parts drawn from Fuse's toast recipe, and the built-in toast.
+ *
+ * @template Msg - The message the provider's view sends.
+ */
+export type ToastParts<Msg> = Omit<
+  KitToastParts,
+  "viewport" | "root" | "content" | "title" | "description" | "action" | "close"
+> & {
+  /** Where the stack sits from the `sm` breakpoint up. */
+  readonly placement: ToastPlacement;
+  /**
+   * The consumer's `h.div`, drawn as the landmark region that holds the toasts, placed by
+   * `placement` and named in the active locale unless it has its own `aria-label`.
+   */
+  readonly viewport: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  /** The consumer's `h.div`, drawn as one toast in its status's colors. */
+  readonly root: ToastPart<Msg, "div">;
+  /** The consumer's `h.div`, drawn as the toast's body, which hides behind the front toast while the stack is collapsed. */
+  readonly content: ToastPart<Msg, "div">;
+  /** The consumer's element, drawn as the title that names the toast. React Fuse's is an `h2`. */
+  readonly title: AnyTagToastPart<Msg>;
+  /** The consumer's element, drawn as the description. React Fuse's is a `p`. */
+  readonly description: AnyTagToastPart<Msg>;
+  /** The consumer's `h.button`, drawn as the toast's action, a small outline Button. */
+  readonly action: ToastPart<Msg, "button">;
+  /** The consumer's `h.button`, drawn as a ghost Button with its own label that closes the toast. */
+  readonly close: ToastPart<Msg, "button">;
+  /** The status icon, decorative, or `undefined` for a neutral toast. */
+  readonly icon: (toast: ToastItem) => SvgBuilder<Msg> | undefined;
+  /** The ghost icon button in the toast's top-right corner that closes it, named in the active locale. */
+  readonly closeButton: (
+    toast: ToastItem,
+    options?: ToastCloseButtonOptions
+  ) => ReturnType<typeof cornerCloseLeaf<Msg>>;
+  /**
+   * React Fuse's built-in toast: the root and content, the status icon beside the title, the
+   * description and the action, and the corner close button.
+   */
+  readonly toast: (toast: ToastItem, options?: ToastBuiltInOptions<Msg>) => TagBuilder<Msg, never, "div">;
+};
+
+/**
+ * Fuse's toasts drawn on the kit's `ToastProvider`. It returns the kit call's own result, so an
+ * `update` inside the view reaches it with `$.send(ToastProvider, ...)`.
+ *
+ * @template Msg - The message the provider's view sends.
+ * @template RV - What the view requires.
+ * @template RF - What the fallback requires.
+ * @param h - The consumer's view helper.
+ * @param options - The kit provider's options, `swipeDirections` defaulting to the placement's,
+ *   the stack's placement, the locale the strings are in, and a `view` over the styled parts.
+ * @returns The kit provider.
+ */
+export const Toast = <Msg, RV = never, RF = never>(
+  h: Html.H<Msg>,
+  options: Omit<KitToastOptions<Msg, RV, RF>, "view"> & {
+    /** Where the stack sits from the `sm` breakpoint up, `bottom-right` when left out. */
+    readonly placement?: ToastPlacement | undefined;
+    /** The locale the viewport and close buttons are named in, over the nearest `LocaleProvider`'s. */
+    readonly locale?: SupportedLocale | undefined;
+    readonly view: (parts: ToastParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
+  }
+) => {
+  const { locale, view, placement: chosenPlacement, props, ...kit } = options;
+  const placement = chosenPlacement ?? "bottom-right";
+  return KitToastProvider<Msg, RV, RF>(h, {
+    ...kit,
+    props: {
+      ...props,
+      swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
+    },
+    // The reader is drawn with or without a `locale` option, so an option that comes or goes keeps
+    // the consumer's view and its components' state.
+    view: (provider) =>
+      LocaleReader(h, {
+        key: "toast-locale",
+        view: (reader) =>
+          // Inside a SkeletonReveal's ghost or leaving content the viewport, the kit's manual popover,
+          // stays hidden, so no second region shows the toasts.
+          OverlayExclusionReader(h, {
+            view: ({ excluded }) =>
+              view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE, excluded)),
+          }),
+      }),
+  });
+};
+
+/**
+ * A toast's button part drawn as a small Fuse Button that keeps the consumer's native `disabled`,
+ * as React Fuse's `Toast.Action` and `Toast.Close` pass `disabled` on to their Button. The kit's
+ * Button writes `disabled` from its options alone and removes one the element has, so the Button
+ * is applied once the element is finished, with `disabled` read from it. The built-in toast's
+ * `action` option chains on the part after this call, so its attribute is read the same way.
+ */
+const toastButton = <Msg, R>(
+  h: Html.H<Msg>,
+  part: TagBuilder<Msg, R, "button">,
+  variant: ButtonVariant
+): TagBuilder<Msg, R, "button"> =>
+  part.forward((node) =>
+    Button(h, {
+      element: node,
+      variant,
+      size: "sm",
+      props: { disabled: node.elementAttrs.disabled !== undefined },
+    })
+  );
+
+/** Fuse's parts over the kit provider's, with the strings in `locale`. */
+const toastParts = <Msg>(
+  h: Html.H<Msg>,
+  provider: KitToastParts,
+  placement: ToastPlacement,
+  locale: SupportedLocale,
+  excluded: boolean
+): ToastParts<Msg> => {
+  const viewport: ToastParts<Msg>["viewport"] = (element) => {
+    if (excluded) return excludedLayer(element);
+    const named =
+      element.elementAttrs["aria-label"] === undefined
+        ? element.attr(
+            "aria-label",
+            new LocalizedStringFormatter(locale, toastStrings).format("notifications")
+          )
+        : element;
+    return provider.viewport(
+      styled(
+        named
+          .attrs({ "data-slot": "toast-viewport" })
+          .forward((node) =>
+            node.attr(
+              "style",
+              [VIEWPORT_BOX_RESET, SWIPE_AT_REST, node.elementAttrs.style]
+                .filter((part) => part !== undefined)
+                .join(";")
+            )
+          ),
+        // The browser's popover sets `inset: 0`. Every placement sets `top`, `right` and `bottom`,
+        // and from `sm` up a left or centered one sets `left`, so `left-auto` restores the rest.
+        cn("left-auto", toastViewportVariants({ placement }), toastLayer, selfFocusRingClass)
+      )
+    );
+  };
+  const root: ToastParts<Msg>["root"] = ({ element, toast }) => {
+    const status = toastStatusOf(toast.type);
+    return provider.root({
+      element: styled(
+        element.attrs({ "data-slot": "toast-root", "data-status": status, "data-placement": placement }),
+        STATUS_SLOTS[status].root()
+      ),
+      toast,
+    });
+  };
+  const content: ToastParts<Msg>["content"] = ({ element, toast }) =>
+    provider.content({
+      element: styled(element.attrs({ "data-slot": "toast-content" }), contentClass()),
+      toast,
+    });
+  const title: ToastParts<Msg>["title"] = ({ element, toast }) =>
+    provider.title({ element: styled(element.attrs({ "data-slot": "toast-title" }), titleClass()), toast });
+  const description: ToastParts<Msg>["description"] = ({ element, toast }) =>
+    provider.description({
+      element: styled(element.attrs({ "data-slot": "toast-description" }), descriptionClass()),
+      toast,
+    });
+  const action: ToastParts<Msg>["action"] = ({ element, toast }) =>
+    toastButton(
+      h,
+      provider.action({
+        element: styled(element.attrs({ "data-slot": "toast-action" }), toastActionClass),
+        toast,
+      }),
+      "outline"
+    );
+  const close: ToastParts<Msg>["close"] = ({ element, toast }) =>
+    toastButton(
+      h,
+      provider.close({
+        element: styled(element.attrs({ "data-slot": "toast-close" }), toastCloseClass),
+        toast,
+      }),
+      "ghost"
+    );
+  const icon: ToastParts<Msg>["icon"] = (toast) => {
+    const status = toastStatusOf(toast.type);
+    return STATUS_ICONS[status]?.(h, {
+      element: h.svg
+        .attrs({ "data-toast-icon": "true", "aria-hidden": "true" })
+        .class(STATUS_SLOTS[status].icon()),
+    });
+  };
+  const closeButton: ToastParts<Msg>["closeButton"] = (toast, closeOptions = {}) =>
+    // The locale is already resolved, so the button needs no `LocaleReader` and no key: a view may
+    // draw two for one toast, and `closeLabel` coming or going keeps the button mounted.
+    cornerCloseLeaf(h, (element) => provider.close({ element, toast }), {
+      slot: "toast-close",
+      label:
+        closeOptions.closeLabel ?? new LocalizedStringFormatter(locale, overlayCloseStrings).format("close"),
+      class: toastCloseClass,
+    });
+  const toast: ToastParts<Msg>["toast"] = (item, builtIn = {}) =>
+    root({ element: h.div, toast: item }).children(
+      content({ element: h.div, toast: item }).children(
+        h.div
+          .class(toastRowClass)
+          .children(
+            icon(item),
+            h.div
+              .class(toastTextClass)
+              .children(
+                item.title === undefined
+                  ? undefined
+                  : title({ element: h.h2, toast: item }).children(item.title),
+                item.description === undefined
+                  ? undefined
+                  : description({ element: h.p, toast: item }).children(item.description),
+                builtIn.action === undefined
+                  ? undefined
+                  : builtIn.action(action({ element: h.button, toast: item }))
+              )
+          ),
+        builtIn.showCloseButton === false ? undefined : closeButton(item, builtIn)
+      )
+    );
+  return {
+    toasts: provider.toasts,
+    expanded: provider.expanded,
+    placement,
+    viewport,
+    root,
+    content,
+    title,
+    description,
+    action,
+    close,
+    icon,
+    closeButton,
+    toast,
+  };
+};

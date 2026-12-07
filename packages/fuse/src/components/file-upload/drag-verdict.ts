@@ -1,5 +1,5 @@
-import * as Accept from "./accept";
-import type { FileRules } from "./split-files";
+import * as Accept from "@elmeragroup/fuse-core/dom/file-upload/accept";
+import type { FileRules } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 
 /**
  * What a drag over the Dropzone would deliver, judged before the drop. `"unknown"` means the
@@ -38,15 +38,4 @@ export function dragVerdict(
     return "reject";
   }
   return "accept";
-}
-
-/**
- * Whether a drag carries files, which browsers list as the `"Files"` type even while they
- * hide the items, as Safari does until the drop.
- *
- * @param dataTransfer - The event's `dataTransfer`, which a synthetic event may lack.
- * @returns `true` for a drag of files or folders from outside the page.
- */
-export function isFileDrag(dataTransfer: { readonly types: readonly string[] } | null): boolean {
-  return dataTransfer?.types.includes("Files") === true;
 }

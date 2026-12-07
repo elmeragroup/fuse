@@ -8,7 +8,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { FocusEvent, RefCallback, RefObject } from "react";
 
-import { documentOrder, isElement, isHTMLElement, isNode, rootNodeChain } from "../../internal/dom-node";
+import {
+  documentOrder,
+  isElement,
+  isHTMLElement,
+  isNode,
+  rootNodeChain,
+} from "@elmeragroup/fuse-core/dom/dom-node";
+
 import type { DateInputBoundary, DateInputBoundaryMember } from "../date-field/date-input-boundary";
 import { edgeSegment } from "../date-field/date-input-focus";
 import type { PickerOpenRequest } from "./picker-change-details";
@@ -29,7 +36,7 @@ function isFocusGuard(node: Node | null): boolean {
  * stays inside the focus boundary, whether the popup is closing with focus in it, which focus
  * restoration follows, or stays open. The popup may be detached by the time the Root sees that blur,
  * so a listener on the popup element marks its blurs as they pass it; see `attachPopup`. The node
- * checks in `internal/dom-node.ts` work in any realm.
+ * checks in core's `dom/dom-node.ts` work in any realm.
  */
 function isFocusLeavingPicker(
   event: FocusEvent<HTMLElement>,

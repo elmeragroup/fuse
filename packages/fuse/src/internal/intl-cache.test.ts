@@ -4,7 +4,7 @@
 // and an option set to undefined is one left out, as Intl reads it.
 import { describe, expect, it } from "vitest";
 
-import { numberFormat } from "./intl-cache";
+import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 
 describe("the Intl caches", () => {
   it("hands out one formatter for the same options in any key order", () => {

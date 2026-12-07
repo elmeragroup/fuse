@@ -2,7 +2,7 @@
  * The corner arithmetic the studio's Shape page draws: the radius rungs fuse.css derives from
  * `--radius` and `--radius-step`, and the concentric inner corner a shell publishes,
  * `max(0px, outer − inset)`. CONTEXT.md ("Radius rung", "Inner corner") states both, and
- * `packages/fuse/src/styles/corner-radius.ts` owns the contract.
+ * `packages/fuse-core/src/styles/corner-radius.ts` owns the contract.
  */
 
 import * as CssColor from "@elmeragroup/color/css-color";

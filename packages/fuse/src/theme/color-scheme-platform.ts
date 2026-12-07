@@ -1,4 +1,4 @@
-import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
+import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
 
 /** How a root write treats CSS transitions. `undefined` lets them run. */
 export type ColorSchemeTransition = { readonly nonce: string | undefined } | undefined;

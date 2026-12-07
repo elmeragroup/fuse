@@ -5,18 +5,19 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import { tourStrings } from "@elmeragroup/fuse-core/components/tour/intl/index";
+import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import { Button } from "../button/button";
 import { useCalendarStateField } from "../calendar/calendar-store";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
-import { tourStrings } from "./intl";
 import { useTourPopup } from "./tour-popup";
 import { useTourController } from "./tour-provider";
-import { tourVariants } from "./tour-variants";
 
 const slots = tourVariants();
 

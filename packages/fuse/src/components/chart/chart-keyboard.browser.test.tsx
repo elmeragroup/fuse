@@ -320,7 +320,7 @@ describe("a key step lands at once", () => {
       ...host.getAnimations({ subtree: true }),
       ...(popupNode?.getAnimations({ subtree: true }) ?? []),
     ];
-    await Promise.all(running.map((animation) => animation.finished));
+    await Promise.allSettled(running.map((animation) => animation.finished));
   }
 
   /** The x of the crosshair line's middle in client pixels, or NaN with no line. */
