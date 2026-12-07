@@ -75,11 +75,17 @@
  */
 import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 
+import {
+  clampIndex,
+  nearestPage,
+  pagesOf,
+  samePages,
+  visibleSlides,
+} from "../../components/carousel/carousel-pages";
+import type { Pages } from "../../components/carousel/carousel-pages";
 import { createCarouselInput } from "./carousel-input";
 import { measureCarousel, scrollPositionOf } from "./carousel-measure";
 import type { CarouselOrientation, CarouselReading, Size } from "./carousel-measure";
-import { clampIndex, nearestPage, pagesOf, samePages, visibleSlides } from "./carousel-pages";
-import type { Pages } from "./carousel-pages";
 
 export type { CarouselOrientation } from "./carousel-measure";
 

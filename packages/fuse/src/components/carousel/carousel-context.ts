@@ -2,7 +2,10 @@
 
 import { createContext, use, useMemo } from "react";
 
-import type { CarouselOrientation, CarouselSnapshot } from "./carousel-engine";
+import type {
+  CarouselOrientation,
+  CarouselSnapshot,
+} from "@elmeragroup/fuse-core/dom/carousel/carousel-engine";
 
 /** Why the page changed, as `onIndexChange` reports it. */
 export type CarouselIndexChangeReason =

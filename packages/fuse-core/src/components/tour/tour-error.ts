@@ -18,18 +18,18 @@ export class TourError extends Error {
   /** The error's tag. */
   readonly _tag = "TourError" as const;
 
+  /** Where the error came from. */
+  readonly source: TourErrorSource;
+
   /**
    * Creates the error.
    *
    * @param source - Where the error came from.
    * @param options - What was thrown, as `cause`.
    */
-  constructor(
-    /** Where the error came from. */
-    readonly source: TourErrorSource,
-    options: ErrorOptions
-  ) {
+  constructor(source: TourErrorSource, options: ErrorOptions) {
     super(`The tour caught a ${source} error.`, options);
+    this.source = source;
     this.name = "TourError";
   }
 }

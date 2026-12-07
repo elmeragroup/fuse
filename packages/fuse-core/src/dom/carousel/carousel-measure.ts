@@ -22,8 +22,8 @@
  */
 import { documentOrder } from "@elmeragroup/fuse-core/dom/dom-node";
 
-import { parseSnapAlign } from "./carousel-pages";
-import type { ScrollPort, SlideGeometry, SnapAxis } from "./carousel-pages";
+import { parseSnapAlign } from "../../components/carousel/carousel-pages";
+import type { ScrollPort, SlideGeometry, SnapAxis } from "../../components/carousel/carousel-pages";
 
 /** The axis a carousel scrolls on. */
 export type CarouselOrientation = "horizontal" | "vertical";
