@@ -33,6 +33,7 @@ const ConfirmMessage = UiSchema.TaggedEnum({
   Acted: {},
   Submitted: {},
   Checked: {},
+  Finished: {},
 });
 
 const ConfirmProps = Schema.Struct({
@@ -47,6 +48,8 @@ const ConfirmProps = Schema.Struct({
   locale: Schema.NullOr(Schema.Literals(LOCALES)),
   /** The locale of a `LocaleProvider` around the dialog, or none. */
   provider: Schema.NullOr(Schema.Literals(LOCALES)),
+  /** Whether the action starts running when pressed, ended by a Finish button in the body. */
+  runsAction: Schema.Boolean,
 });
 
 type ConfirmOptions = typeof ConfirmProps.Type;
@@ -59,6 +62,7 @@ const DEFAULTS: ConfirmOptions = {
   cancelLabel: null,
   locale: null,
   provider: null,
+  runsAction: false,
 };
 
 /**
@@ -74,22 +78,29 @@ const Confirm = Html.component({
     actions: Schema.Finite,
     submits: Schema.Finite,
     checked: Schema.Boolean,
+    performing: Schema.Boolean,
   }),
   message: ConfirmMessage,
 }).make({
-  init: () => ({ open: false, closes: [], actions: 0, submits: 0, checked: false }),
+  init: () => ({ open: false, closes: [], actions: 0, submits: 0, checked: false, performing: false }),
   update: {
     RequestedOpen: ($) => $.evolve({ open: () => true }),
     RequestedClose: ($, { reason }) => $.evolve({ open: () => false, closes: (all) => [...all, reason] }),
-    Acted: ($) => $.evolve({ actions: (count) => count + 1 }),
+    Acted: ($) =>
+      $.evolve({
+        actions: (count) => count + 1,
+        performing: (performing) => performing || $.props.runsAction,
+      }),
     Submitted: ($) => $.evolve({ open: () => true, submits: (count) => count + 1 }),
     Checked: ($) => $.evolve({ checked: () => true }),
+    Finished: ($) => $.evolve({ performing: () => false }),
   },
   view: (h, model) => {
     const props = h.props;
     const dialog = AlertDialog(h, {
       props: { open: model.open },
       locale: props.locale ?? undefined,
+      isPerformingAction: model.performing,
       onEmit: {
         RequestedOpen: () => ConfirmMessage.RequestedOpen(),
         RequestedClose: ({ reason }) => ConfirmMessage.RequestedClose({ reason }),
@@ -110,7 +121,10 @@ const Confirm = Html.component({
             props.bodyFocus
               ? alert.initialFocus(h.span.attr("tabindex", "-1")).children("Custom focus target")
               : null,
-            BODY
+            BODY,
+            props.runsAction
+              ? h.button.attr("type", "button").on("click", ConfirmMessage.Finished()).children("Finish")
+              : null
           )
         ),
     });
@@ -268,6 +282,52 @@ describe("AlertDialog", () => {
     await expect.element(named(ACTION)).toBeDisabled();
     await expect.element(named("Cancel")).toBeEnabled();
   });
+
+  it("shows the action pending and holds Cancel focusable but disabled while its action runs", async () => {
+    mount({ runsAction: true });
+    await open();
+    await userEvent.click(named(ACTION));
+    const action = named(ACTION).element();
+    const cancel = named("Cancel").element();
+    await expect.element(named(ACTION)).toHaveAttribute("data-pending", "true");
+    // Both stay focusable and are blocked through aria-disabled, as in React Fuse.
+    for (const button of [action, cancel]) {
+      expect(button.hasAttribute("disabled")).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+    }
+    expect(action.getAttribute("aria-busy")).toBe("true");
+    expect(cancel.hasAttribute("aria-busy")).toBe(false);
+    await expect.element(named(ACTION)).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await expect.element(named("Cancel")).toHaveFocus();
+  });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    // Forced: Playwright waits for an aria-disabled button to enable, and the press must land.
+    ["Cancel", () => userEvent.click(named("Cancel"), { force: true })],
+  ] as const)(
+    "ignores %s while its action runs and closes on Escape once it ends",
+    async (_label, dismiss) => {
+      mount({ runsAction: true });
+      const dialog = await open();
+      await userEvent.click(named(ACTION));
+      await expect.element(named(ACTION)).toHaveAttribute("data-pending", "true");
+      await dismiss();
+      expect(dialog.isConnected && dialog.hasAttribute("data-open")).toBe(true);
+      // A result that arrives ends the action without moving focus.
+      const finish = page.getByRole("button", { name: "Finish" }).element();
+      if (!(finish instanceof HTMLElement)) throw new Error("Expected Finish");
+      finish.click();
+      await expect.element(named(ACTION)).not.toHaveAttribute("data-pending");
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => {
+        expect(page.getByRole("alertdialog").query()).toBeNull();
+      });
+      // Escape's close is the only one: the dismissal while the action ran sent none.
+      expect(await record()).toBe("Checked closes=escape-key actions=1 submits=0");
+    }
+  );
 
   it("names Cancel from the nearest LocaleProvider in every locale, and draws no corner close button", async () => {
     for (const provider of LOCALES) {

@@ -1,14 +1,13 @@
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
-import { tv } from "@elmeragroup/fuse-core/styles/tv";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
-
 import {
   itemDefaultShellClass,
   itemShellClass,
   itemSmShellClass,
   rowShellClass,
-} from "../../styles/inner-corner/item";
+} from "@elmeragroup/fuse-core/styles/inner-corner/item";
+import { nativeStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * Keeps a `hidden` part hidden. Fuse ships no preflight, so a slot's own `display` utility beats

@@ -21,6 +21,9 @@
  *   as `undefined` keeps the default. It flips and shifts to stay in the viewport as Popover's does.
  * - Forms: the trigger is `type="button"`, as Popover's trigger writes it, so a press does not
  *   submit its form. The body holds no form value of its own.
+ * - Pending: `pending` draws the trigger's Button pending: it dims, shows its spinner in place of
+ *   the glyph, writes `aria-busy` and `aria-disabled`, and stays in the tab order. A press, Enter
+ *   or Space does not open the popup, as in React Fuse, because the trigger part is disabled too.
  * - Focus, dismissal and the top layer: Popover's. A press, Enter or Space on the trigger opens the
  *   popup with focus inside, and Escape and a press outside close it and return focus to the
  *   trigger.
@@ -42,11 +45,10 @@
  *   popup out of the label.
  * - Siblings: give two info buttons in one view their own `key`, as two kit components need. The
  *   key names both the popover and, for a name from the provider, the `LocaleReader` around it.
- * - The trigger takes `disabled` only of Button's state. React Fuse's `isPending`,
+ * - The trigger takes `disabled`, `pending` and `pendingIndicator` of Button's state. React Fuse's
  *   `focusableWhenDisabled`, `nativeButton`, `render`, `isVisuallyDisabled`, `onIntent` and the
- *   `className` and `style` callbacks have no counterpart: the kit's Button has none of them, and
- *   Button's pending state comes in a later layer. Pass `element` to add attributes or classes to
- *   the trigger.
+ *   `className` and `style` callbacks have no counterpart: the kit's Button has none of them. Pass
+ *   `element` to add attributes or classes to the trigger.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
@@ -57,7 +59,7 @@ import { popoverInfoButtonStyles } from "@elmeragroup/fuse-core/components/popov
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { Button } from "./button";
-import type { ButtonSize, ButtonVariant } from "./button";
+import type { ButtonOptions, ButtonSize, ButtonVariant } from "./button";
 import { Info } from "./icons";
 import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
 import { styled } from "./internal/styled";
@@ -108,6 +110,13 @@ export type PopoverInfoButtonOptions<Msg, RV, RF> = Omit<
   readonly variant?: ButtonVariant | undefined;
   /** Whether the trigger is disabled, so it takes no press. */
   readonly disabled?: boolean | undefined;
+  /**
+   * Whether the trigger shows Button's pending state: dimmed, with a spinner and `aria-busy`. It
+   * stays focusable and opens nothing.
+   */
+  readonly pending?: ButtonOptions<Msg, never>["pending"];
+  /** What a pending trigger shows in place of the glyph, as Button's `pendingIndicator` takes it. */
+  readonly pendingIndicator?: ButtonOptions<Msg, never>["pendingIndicator"];
   /** The consumer's `h.button`, drawn as the trigger. `h.button` when left out. */
   readonly element?: TagBuilder<Msg, never, "button"> | undefined;
   /**
@@ -139,6 +148,8 @@ export const PopoverInfoButton = <Msg, RV = never, RF = never>(
     size = "icon-inline",
     variant = "ghost",
     disabled,
+    pending,
+    pendingIndicator,
     element = h.button,
     ...popover
   } = options;
@@ -155,9 +166,17 @@ export const PopoverInfoButton = <Msg, RV = never, RF = never>(
       view: (parts) =>
         h.span.class("contents").children(
           Button(h, {
-            element: parts.trigger({ element: element.attr("aria-label", name), disabled }),
+            // A pending trigger is disabled for the part, which reads the native `disabled` it is
+            // applied to, and the pending Button then swaps it for `aria-disabled`, as Button's
+            // record describes, so the trigger stays focusable and opens nothing.
+            element: parts.trigger({
+              element: element.attr("aria-label", name),
+              disabled: disabled === true || pending === true,
+            }),
             variant,
             size,
+            pending,
+            pendingIndicator,
             props: { disabled },
           }).children(Info(h, { element: h.svg.class(slots.icon()) })),
           parts.content(

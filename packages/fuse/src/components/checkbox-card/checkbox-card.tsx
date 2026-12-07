@@ -6,47 +6,27 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { propDisabledStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
-import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import {
-  iconCrossfadeHidden,
-  iconCrossfadeShown,
-  iconCrossfadeTransition,
-  selfFocusRingClass,
-} from "@elmeragroup/fuse-core/styles/utils";
+  checkboxCardContentClass,
+  checkboxCardControlBoxClass,
+  checkboxCardControlClass,
+  checkboxCardDescriptionClass,
+  checkboxCardGlyphClasses,
+  checkboxCardHeadingClass,
+  checkboxCardLabelClass,
+  checkboxCardStyles,
+  checkboxCardTagsClass,
+  checkboxCardTitleClass,
+} from "@elmeragroup/fuse-core/components/checkbox-card/checkbox-card-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { checkboxCardContentShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/card";
 
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
 import { CheckCircle } from "../../icons/generated/check-circle";
 import { Circle } from "../../icons/generated/circle";
 import { definedProps } from "../../internal/defined-props";
-import { checkboxCardContentShellClass } from "../../styles/inner-corner/card";
 import { Badge } from "../badge/badge";
 import { Card } from "../card/card";
-
-const checkboxCardStyles = tv({
-  // The card is a control, so it keeps the `--border` edge and the plain `shadow-xs` where Card's
-  // `--card-border` and `--card-shadow` go transparent in branded themes.
-  base: "shadow-xs border-border",
-  variants: {
-    variant: {
-      // Card.Root paints the card fill and states it as `--surface`.
-      default: "",
-      // The muted card swaps Card's fill, so it restates the text, `--surface` and muted text
-      // Card states beside its own.
-      muted:
-        "bg-muted text-foreground [--surface-muted-foreground:--theme(--color-muted-foreground)] [--surface:--theme(--color-muted)]",
-    },
-    // The card is the whole control, so it takes the one disabled look on its `isDisabled`
-    // arm: the prop, not a selector, carries the state to the card.
-    isDisabled: {
-      true: propDisabledStateFaceClass,
-    },
-  },
-  defaultVariants: {
-    variant: "default",
-  },
-});
 
 export type CheckboxCardProps = Omit<
   ComponentProps<typeof CheckboxPrimitive.Root>,
@@ -105,54 +85,37 @@ export function CheckboxCard({
   return (
     <FieldPrimitive.Item>
       <Card.Root className={checkboxCardStyles({ variant, isDisabled })}>
-        <Card.Content
-          className={cn(checkboxCardContentShellClass, "flex items-center justify-between gap-3")}>
-          {/* oxlint-disable-next-line elmera/no-local-focus-ring -- label is not the focus target; the checkbox owns the adapter */}
-          <FieldPrimitive.Label className="group flex grow cursor-pointer items-center gap-3 bg-clip-padding outline-hidden has-disabled:cursor-not-allowed">
+        <Card.Content className={cn(checkboxCardContentShellClass, checkboxCardContentClass)}>
+          <FieldPrimitive.Label className={checkboxCardLabelClass}>
             <CheckboxPrimitive.Root
               inputRef={syncedInputRef}
               value={value}
               disabled={isDisabled}
-              className={cn(
-                // oxlint-disable-next-line elmera/no-local-focus-ring -- native outline off; ring comes from the shared adapter
-                "flex shrink-0 items-center rounded-full text-foreground outline-hidden select-none",
-                selfFocusRingClass
-              )}
+              className={checkboxCardControlClass}
               render={(props, state) => (
-                <span {...props} className={cn(props.className, "relative inline-grid size-6")}>
-                  <Circle
-                    aria-hidden
-                    className={cn(
-                      "col-start-1 row-start-1 size-6 text-foreground",
-                      iconCrossfadeTransition,
-                      state.checked ? iconCrossfadeHidden : iconCrossfadeShown
-                    )}
-                  />
+                <span {...props} className={cn(props.className, checkboxCardControlBoxClass)}>
+                  <Circle aria-hidden className={checkboxCardGlyphClasses(state.checked).circle} />
                   <CheckCircle
                     aria-hidden
                     weight="fill"
-                    className={cn(
-                      "col-start-1 row-start-1 size-6 text-success",
-                      iconCrossfadeTransition,
-                      state.checked ? iconCrossfadeShown : iconCrossfadeHidden
-                    )}
+                    className={checkboxCardGlyphClasses(state.checked).check}
                   />
                 </span>
               )}
               {...definedProps(other)}
             />
             <div>
-              <div className="flex flex-1 flex-col">
+              <div className={checkboxCardHeadingClass}>
                 {tags && tags.length > 0 ? (
-                  <div className="flex items-center gap-2">
+                  <div className={checkboxCardTagsClass}>
                     {tags.map((tag) => (
                       <Badge key={tag}>{tag}</Badge>
                     ))}
                   </div>
                 ) : null}
-                <div className="text-lg font-medium text-balance text-foreground">{title}</div>
+                <div className={checkboxCardTitleClass}>{title}</div>
               </div>
-              <div className="text-sm text-pretty text-foreground">{description}</div>
+              <div className={checkboxCardDescriptionClass}>{description}</div>
               {children}
             </div>
           </FieldPrimitive.Label>

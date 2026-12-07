@@ -7,6 +7,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import type { FileRejection } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
@@ -33,7 +34,6 @@ import { SkeletonReveal } from "../skeleton/skeleton-reveal";
 import type { FileUploadRootProps } from "./file-upload";
 import { useFileUpload } from "./file-upload-context";
 import { FileUpload } from "./index";
-import type { FileRejection } from "./split-files";
 
 describe("FileUpload.Root and FileUpload.Trigger", () => {
   it("opens the picker once per Trigger click, from a type=button that survives type={undefined}", async () => {

@@ -14,7 +14,8 @@
     "build": "echo '@elmeragroup/fuse-core build is a no-op anchor: each renderer emits the core modules it imports, and this task keys their ^build on core'",
     "test": "vitest run",
     "type-check": "tsrs --noEmit && tsrs --noEmit -p src/dom && tsrs --noEmit -p scripts",
-    "generate:icons": "node scripts/generate-icons.ts"
+    "generate:icons": "node scripts/generate-icons.ts",
+    "generate:density-roles": "node scripts/generate-density-roles.ts"
   },
   "dependencies": {
     "@internationalized/string": "catalog:",

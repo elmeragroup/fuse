@@ -2,16 +2,16 @@ import type { ComponentProps, HTMLAttributes, ReactElement, ReactNode } from "re
 
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
-
-import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { CardSectionButton } from "./card-section-button";
 import {
   cardDescriptionVariants,
   cardSectionVariants,
   cardTitleVariants,
   cardVariants,
-} from "./card-variants";
+} from "@elmeragroup/fuse-core/components/card/card-variants";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
+import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
+import { CardSectionButton } from "./card-section-button";
 
 // Every part takes `direction`; only the root takes the card's `size`, so the typography `size`
 // of `Card.Title` and `Card.Description` stays their own.

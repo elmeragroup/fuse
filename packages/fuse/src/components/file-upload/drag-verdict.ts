@@ -1,5 +1,5 @@
-import * as Accept from "./accept";
-import type { FileRules } from "./split-files";
+import * as Accept from "@elmeragroup/fuse-core/dom/file-upload/accept";
+import type { FileRules } from "@elmeragroup/fuse-core/dom/file-upload/split-files";
 
 /**
  * What a drag over the Dropzone would deliver, judged before the drop. `"unknown"` means the

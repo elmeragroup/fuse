@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { cardVariants } from "@elmeragroup/fuse-core/components/card/card-variants";
 import { fieldFrameVariants } from "@elmeragroup/fuse-core/components/field/field-frame-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import {
@@ -8,7 +9,6 @@ import {
   readOnlyFillClass,
 } from "@elmeragroup/fuse-core/styles/field-box";
 
-import { cardVariants } from "../card/card-variants";
 import { textFieldVariants } from "./text-field-variants";
 
 describe("textFieldVariants", () => {

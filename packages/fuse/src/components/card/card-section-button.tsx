@@ -5,11 +5,11 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cardSectionVariants } from "@elmeragroup/fuse-core/components/card/card-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
-import { cardSectionVariants } from "./card-variants";
 
 /** Props for `Card.SectionButton`, a native button's props and `render`. */
 export type CardSectionButtonProps = Omit<

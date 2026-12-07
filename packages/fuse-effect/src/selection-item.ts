@@ -1,0 +1,300 @@
+/**
+ * Fuse's SelectionItem for Effect UI: the selectable card row that CheckboxItem and RadioItem put
+ * their control in, with its title, description, content, actions and SubSection parts.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: no kit module, built on Effect UI's `Html` as the kit builds its own. `Shell` takes
+ *   the control, the label row's content and the SubSection bands as the consumer's views, and the
+ *   control's value lives in the consumer's model through the control's own messages. `Title`,
+ *   `Description`, `Content` and `Actions` are parts that take the consumer's builder and return
+ *   it, so the consumer chains classes, attributes and children on it.
+ * - Parts: the row root carries the `data-slot` the caller names, such as `checkbox-item`, with
+ *   `data-selection-item`, then a `<label>` around the `selection-item-control` slot and the label
+ *   row, then the `selection-item-sub-sections` band, as React Fuse draws them. The parts are
+ *   `selection-item-title`, `selection-item-description`, `item-content`, `item-actions` and
+ *   `item-footer`, from core's recipes and its shell classes.
+ * - Name: the `<label>` around the control names it with the label row's text, as React Fuse's
+ *   `Field.Label` does. A SubSection sits outside the label, so a field or button in one never
+ *   toggles the control.
+ * - Group layout: a row reads the nearest CheckboxGroup, CheckboxItemGroup, RadioGroup or
+ *   RadioItemGroup above it at any depth, as React Fuse's context does. Inside a vertical group,
+ *   or outside any group, rows join into one card; inside a horizontal group each row is a card of
+ *   its own; inside an item group's list each row is a `listitem`.
+ * - Disabled: `disabled` draws the disabled row, as React Fuse's `isDisabled` does, and the row
+ *   also shows it while its control is disabled, through the `selection-row-disabled` variants.
+ *   It does not disable the control.
+ * - Selectable SubSection: with `subSectionSelectable`, a click on a SubSection's passive parts
+ *   clicks the label's control and focuses it, through core's `selectFromSubSection`, as React
+ *   Fuse's does. A click whose default is already prevented when it reaches the row does nothing.
+ *
+ * **Decided differences from React Fuse**
+ *
+ * - The label row's content and the SubSections are separate options, `children` and
+ *   `subSections`. React Fuse finds direct `SubSection` children among the row's children; a view
+ *   here has no element types to read, and the caller names each band where it draws it.
+ * - `disabled` and `subSectionSelectable` are the kit's spellings of React Fuse's `isDisabled` and
+ *   `isSubSectionSelectable`. The row root is the consumer's `element`, `h.div` when left out, in
+ *   place of `className` and the spread props: a class chained on it wins over the shell's classes,
+ *   as React Fuse's `className` does.
+ * - The control a selectable SubSection clicks is the kit's `<button>`, whose click bubbles through
+ *   the row as a second click. React Fuse clicks Base UI's hidden input, which dispatches none.
+ */
+import * as Effect from "effect/Effect";
+import * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
+import type * as View from "effect/ui/View";
+
+import { itemContentClass, itemActionsClass } from "@elmeragroup/fuse-core/components/item/item-class";
+import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
+import { itemFooterVariants } from "@elmeragroup/fuse-core/components/item/item-footer-variants";
+import { itemMediaVariants } from "@elmeragroup/fuse-core/components/item/item-media-variants";
+import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
+import {
+  connectedStackClass,
+  controlSlotClass,
+  disabledShellClass,
+  firstLineClass,
+  labelClass,
+  labelRowTargetClass,
+  outlineItemClass,
+  ownCardClass,
+  rowCellClass,
+  rowClusterClass,
+  selectableBandClass,
+  selectionActionsClass,
+  selectionDescriptionClass,
+  selectionTitleClass,
+  shellBoxClass,
+  shellColumnsClass,
+  shellFillClass,
+  subClusterClass,
+  subSectionBandClass,
+} from "@elmeragroup/fuse-core/components/selection-item/selection-item-classes";
+import { selectFromSubSection } from "@elmeragroup/fuse-core/dom/sub-section-click";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selectionItemShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/item";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+
+import { SelectionLayoutReader } from "./internal/selection-layout";
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
+const RouteSubSectionClicks = Mount.make("Fuse.SelectionItem.RouteSubSectionClicks", {}, (row: unknown) =>
+  row instanceof HTMLElement
+    ? Effect.acquireRelease(
+        Effect.sync(() => {
+          const route = (event: MouseEvent) => selectFromSubSection(event, row);
+          row.addEventListener("click", route);
+          return route;
+        }),
+        (route) => Effect.sync(() => row.removeEventListener("click", route))
+      ).pipe(Effect.as(Component.noop))
+    : Effect.succeed(Component.noop)
+);
+
+/** Where the control sits in the row: before the content, or after it at `end`. */
+export type SelectionItemControlPosition = "start" | "end";
+
+/** How a SubSection shows: always, collapsed, or revealed with a transition. */
+export type SelectionItemSubSectionMode = "default" | "hidden" | "visible";
+
+/** Options for `SelectionItem.Shell`. */
+export type SelectionItemShellOptions<Msg, RV> = {
+  /** The row's key among its siblings, as a kit component's. */
+  readonly key?: string | undefined;
+  /** The `data-slot` the row's root carries, such as `"checkbox-item"` or `"radio-item"`. */
+  readonly slot: string;
+  /**
+   * The control the row selects, such as a Fuse `Checkbox`, in the row's control slot inside the
+   * label. The label row's text names it.
+   */
+  readonly control: View.Input<NoInfer<Msg>, RV>;
+  /** Where the control sits. `start` when left out. */
+  readonly controlPosition?: SelectionItemControlPosition | undefined;
+  /**
+   * Whether the row shows as disabled: the `not-allowed` cursor, the theme's
+   * `--selection-disabled-background` fill under its hatch, and `--selection-disabled-foreground`
+   * text. The row shows it without this option while its control is disabled. It does not disable
+   * the control.
+   */
+  readonly disabled?: boolean | undefined;
+  /**
+   * Whether a click on a SubSection's text, band or side padding toggles the control. Links,
+   * buttons, fields and other focusable elements in it keep their own clicks. Leave it off when the
+   * SubSection reveals fields under the control.
+   */
+  readonly subSectionSelectable?: boolean | undefined;
+  /**
+   * The row's root, `h.div` when left out. A class chained on it wins over the shell's, and its
+   * attributes land on the row.
+   */
+  readonly element?: TagBuilder<Msg, RV, "div"> | undefined;
+  /** The label row's content, such as `SelectionItem.Content` with a title, then `Actions`. */
+  readonly children: View.Input<NoInfer<Msg>, RV>;
+  /**
+   * The bands below the label row, outside the label, each a `SelectionItem.SubSection`. A `null`
+   * band draws nothing, and the row opens no band while none draws.
+   */
+  readonly subSections?: ReadonlyArray<View.Input<NoInfer<Msg>, RV>> | undefined;
+};
+
+/** The attributes the shell writes on its row: its slot and marker, and its role and state when they apply. */
+type ShellAttributes = {
+  "data-slot": string;
+  "data-selection-item": "";
+  role?: "listitem";
+  "data-disabled"?: "";
+};
+
+const isDrawn = <Msg, R>(band: View.Input<Msg, R>): boolean =>
+  band !== null && band !== undefined && band !== false && band !== "";
+
+/**
+ * The card row a selection control sits in. It reads the nearest selection group's layout for its
+ * edges and role, and returns that reader's result.
+ *
+ * @template Msg - The message the row's content sends.
+ * @template RV - What the content requires.
+ * @param h - The consumer's view helper.
+ * @param options - The row's slot, control, content and bands.
+ * @returns The row.
+ */
+const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptions<Msg, RV>) => {
+  const position = options.controlPosition ?? "start";
+  const selectable = options.subSectionSelectable === true;
+  const bands = (options.subSections ?? []).filter(isDrawn);
+  const hasSubSection = bands.length > 0;
+  const rowCell = rowCellClass(hasSubSection);
+  const controlSlot = h.div
+    .attrs({
+      "data-slot": "selection-item-control",
+      "data-variant": "icon",
+      "data-skeleton-part": "item-media",
+    })
+    .class(cn(itemMediaVariants({ variant: "icon" }), cn(rowCell, controlSlotClass)))
+    .children(options.control);
+  const rowCluster = h.div.class(cn(rowClusterClass, rowCell)).children(options.children);
+  const spacer = h.span.attr("aria-hidden", "true");
+  const subCluster = h.div.class(subClusterClass).children(...bands);
+  return SelectionLayoutReader(h, {
+    key: options.key,
+    view: ({ layout }) => {
+      const connectedStack = layout?.orientation !== "horizontal";
+      const attributes: ShellAttributes = { "data-slot": options.slot, "data-selection-item": "" };
+      if (layout?.list === true) attributes.role = "listitem";
+      if (options.disabled === true) attributes["data-disabled"] = "";
+      const root = styled(
+        options.element ?? h.div,
+        cn(
+          outlineItemClass,
+          selectionItemShellClass,
+          labelTypeClass,
+          firstLineClass,
+          shellBoxClass,
+          shellFillClass,
+          shellColumnsClass[position],
+          connectedStack ? connectedStackClass : ownCardClass,
+          disabledShellClass
+        ),
+        attributes
+      );
+      return (selectable ? root.onMount(RouteSubSectionClicks()) : root).children(
+        h.label
+          .class(cn(labelClass, selectable ? null : labelRowTargetClass))
+          .children(position === "end" ? [rowCluster, controlSlot] : [controlSlot, rowCluster]),
+        hasSubSection
+          ? h.div
+              .attrs({ "data-slot": "selection-item-sub-sections", "data-selection-item-band": "" })
+              .class(cn(subSectionBandClass, selectable ? selectableBandClass : null))
+              .children(position === "end" ? [subCluster, spacer] : [spacer, subCluster])
+          : null
+      );
+    },
+  });
+};
+
+/**
+ * A row's title, the option's name, in the `selection-item-title` slot at the label text size and
+ * the theme's `--selection-title-weight`. A class chained on it wins.
+ *
+ * @param element - The consumer's builder, such as `h.div`.
+ * @returns The builder, styled.
+ */
+const Title = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(ITEM_TITLE_CLASSES, selectionTitleClass), { "data-slot": "selection-item-title" });
+
+/**
+ * A row's supporting text, in the `selection-item-description` slot. It sits inside the label, so
+ * it is part of the control's name, and it shows every line.
+ *
+ * @param element - The consumer's builder, such as `h.p`.
+ * @returns The builder, styled.
+ */
+const Description = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(ITEM_DESCRIPTION_CLASSES, selectionDescriptionClass), {
+    "data-slot": "selection-item-description",
+  });
+
+/**
+ * The column of the title and the description, Item's `item-content`. It takes the row's spare
+ * width.
+ *
+ * @param element - The consumer's builder, such as `h.div`.
+ * @returns The builder, styled.
+ */
+const Content = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, itemContentClass, { "data-slot": "item-content" });
+
+/**
+ * A row's trailing content, such as a price or a badge, at least one first line of the row tall,
+ * so one line of text centers on the title's first line.
+ *
+ * @param element - The consumer's builder, such as `h.div`.
+ * @returns The builder, styled.
+ */
+const Actions = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(itemActionsClass, selectionActionsClass), { "data-slot": "item-actions" });
+
+/**
+ * A band below the row's label row, outside the label: Item's footer, with its `mode`. `hidden`
+ * collapses it, clips it and makes it inert, and switching between `hidden` and `visible`
+ * animates its height. Pass it in the shell's `subSections`. A SubSection with no children draws
+ * nothing, so it opens no band.
+ *
+ * @template Msg - The message its content sends.
+ * @template RV - What its content requires.
+ * @param h - The consumer's view helper.
+ * @param options - The `mode`, `default` when left out, and the children.
+ * @returns The band, or `null` with no children.
+ */
+const SubSection = <Msg, RV = never>(
+  h: Html.H<Msg>,
+  options: {
+    readonly mode?: SelectionItemSubSectionMode | undefined;
+    readonly children: View.Input<NoInfer<Msg>, RV>;
+  }
+) => {
+  const children = options.children;
+  if (!isDrawn(children) || (Array.isArray(children) && children.length === 0)) return null;
+  const mode = options.mode ?? "default";
+  const { root, content } = itemFooterVariants({ mode });
+  return h.div
+    .attrs({
+      "data-slot": "item-footer",
+      "data-mode": mode,
+      "data-item-footer": mode,
+      "data-selection-item-sub-section": "",
+      inert: mode === "hidden" ? "" : undefined,
+    })
+    .class(root())
+    .children(h.div.attr("data-slot", "item-footer-content").class(content()).children(children));
+};
+
+/**
+ * The selectable card row and its parts. CheckboxItem and a radio group's `radioItem` draw their
+ * rows with `Shell`, and their content with the same parts.
+ */
+export const SelectionItem = { Shell, Title, Description, Content, Actions, SubSection };

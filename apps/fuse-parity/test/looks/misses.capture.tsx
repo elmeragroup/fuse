@@ -12,7 +12,8 @@ import "../browser-commands";
 import { stampDocumentPerTest } from "../document-stamp";
 import { mountDialog } from "../fixtures/effect/dialogs";
 import { mountSwitch, SWITCH_DEFAULTS } from "../fixtures/effect/form-controls";
-import { renderDialogOracle, renderSwitchOracle } from "../fixtures/react-fixtures";
+import { renderDialogOracle } from "../fixtures/react/dialogs";
+import { renderSwitchOracle } from "../fixtures/react/form-controls";
 
 // The known misses record what Fuse for Effect UI does where it differs from React Fuse, and gate nothing,
 // so a kit or adapter update that closes a miss changes the record and fails no check. Each run

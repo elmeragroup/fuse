@@ -7,11 +7,14 @@ import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import type { VariantProps } from "tailwind-variants";
 
+import {
+  segmentedItemInset,
+  toggleGroupVariants,
+} from "@elmeragroup/fuse-core/components/toggle-group/toggle-group-variants";
+import { toggleVariants } from "@elmeragroup/fuse-core/components/toggle/toggle-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { toggleVariants } from "../toggle/toggle-variants";
-import { segmentedItemInset, toggleGroupVariants } from "./toggle-group-variants";
 
 const slots = toggleGroupVariants();
 

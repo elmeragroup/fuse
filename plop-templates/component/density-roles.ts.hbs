@@ -1,0 +1,13 @@
+import type { DensityRoleModule } from "../density-role";
+
+/** The density roles of {{pascalCase name}}'s parts. */
+export const density: DensityRoleModule = {
+  // TODO({{name}}): pick an unused order where the parts belong in PART_DENSITY, then run
+  // `pnpm --filter @elmeragroup/fuse-core generate:density-roles`.
+  order: 1000,
+  parts: {
+    // Not a role: the type check rejects it until the implementer declares a role for each
+    // data-slot the component writes (CONTEXT.md, Density role).
+    "{{name}}": "TODO",
+  },
+};

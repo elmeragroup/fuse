@@ -7,16 +7,16 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { itemGroupVariants } from "@elmeragroup/fuse-core/components/item/item-group-variants";
+import type { ItemGroupVariant } from "@elmeragroup/fuse-core/components/item/item-group-variants";
+import type { itemVariants } from "@elmeragroup/fuse-core/components/item/item-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
 import { Separator } from "../separator/separator";
-import { itemGroupVariants } from "./item-group-variants";
-import type { ItemGroupVariant } from "./item-group-variants";
 import { itemRootProps } from "./item-root-props";
-import type { itemVariants } from "./item-variants";
 
 /** Resolved once at module scope; each call passes the group's own axes. */
 const { root: groupRoot, separator: groupSeparator, item: groupItem } = itemGroupVariants();
