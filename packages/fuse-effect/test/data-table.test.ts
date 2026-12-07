@@ -614,7 +614,32 @@ describe("DataTable state saved before selection", () => {
       columnVisibility: {},
       columnToggleOpen: null,
       rowActionsOpen: null,
+      columnSizing: {},
     });
+  });
+
+  it("decodes a model saved before sizing to no saved widths", () => {
+    const decoded = Schema.decodeSync(DataTable.State)({
+      sorting: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+      pageSizeOpen: null,
+      rowSelection: { "1": true },
+      columnVisibility: { amount: false },
+      columnToggleOpen: null,
+      rowActionsOpen: null,
+    });
+    expect(decoded.columnSizing).toEqual({});
+    expect(decoded.rowSelection).toEqual({ "1": true });
+  });
+
+  it("decodes saved widths with their fractions", () => {
+    const decoded = Schema.decodeSync(DataTable.State)({
+      sorting: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+      pageSizeOpen: null,
+      columnSizing: { id: 80, subject: 257.5, status: 64.375 },
+    });
+    expect(decoded.columnSizing).toEqual({ id: 80, subject: 257.5, status: 64.375 });
   });
 });
 
@@ -796,5 +821,168 @@ describe("DataTable menus", () => {
       DataTable.Intent.OverlayOpenChanged({ overlay: { kind: "pageSize", pager: "pagination" }, open: false })
     );
     expect(next.rowActionsOpen).toBe("1");
+  });
+});
+
+// Sizing. Unit under test: `derive`'s column widths, and `update`'s `ColumnSizingCommitted` and
+// `ColumnSizeReset`. Oracle: React Fuse's ticket tables by hand: TanStack's `getSize`, a saved width
+// within `minSize` and `maxSize` else `size` else 150; and React Fuse's handle, which writes
+// `{ ...old, ...widths }` and resets a column by dropping its entry. The browser and engines suites
+// own the layout the view draws from these widths.
+
+type Ticket = { readonly id: number; readonly subject: string; readonly status: string };
+
+const TICKETS: DataTable.Source<Ticket> = {
+  data: [
+    { id: 101, subject: "Invoice copy", status: "Open" },
+    { id: 102, subject: "Change of address", status: "Waiting" },
+  ],
+};
+
+/** React Fuse's weighted ticket table: Ticket 80px fixed, Subject 160px from 120, Status 100px. */
+const Weighted = DataTable.define<Ticket>()({
+  getRowId: (ticket) => String(ticket.id),
+  columns: [
+    { id: "id", name: "Ticket", size: 80, resizable: false },
+    { id: "subject", name: "Subject", size: 160, minSize: 120, weight: 12 },
+    { id: "status", name: "Status", size: 100, weight: 3 },
+  ],
+  sizing: {},
+});
+
+/** React Fuse's resizable ticket columns, without weights: Subject 160px between 120 and 200px. */
+const Pixels = DataTable.define<Ticket>()({
+  getRowId: (ticket) => String(ticket.id),
+  columns: [
+    DataTable.selectColumn<Ticket>({ getRowLabel: (ticket) => `Select ticket ${String(ticket.id)}` }),
+    { id: "id", name: "Ticket", size: 80, resizable: false },
+    { id: "subject", name: "Subject", size: 160, minSize: 120, maxSize: 200 },
+    { id: "status", name: "Status", size: 100 },
+  ],
+  sizing: {},
+});
+
+const sized = (columnSizing: DataTable.State["columnSizing"]): DataTable.State => ({
+  ...DataTable.makeState(),
+  columnSizing,
+});
+
+describe("DataTable column widths", () => {
+  it("reads each column's width as TanStack's getSize: saved, else size, within its bounds", () => {
+    const widths = (sizing: DataTable.State["columnSizing"]) =>
+      DataTable.derive(Pixels, TICKETS, sized(sizing)).columns.map((column) => [column.id, column.size]);
+    expect(widths({})).toEqual([
+      ["select", 48],
+      ["id", 80],
+      ["subject", 160],
+      ["status", 100],
+    ]);
+    expect(widths({ subject: 250, status: 10 })).toEqual([
+      ["select", 48],
+      ["id", 80],
+      ["subject", 200],
+      ["status", 20],
+    ]);
+    // Subject's own 120px `minSize` holds a saved width below it.
+    expect(widths({ subject: 50 })).toEqual([
+      ["select", 48],
+      ["id", 80],
+      ["subject", 120],
+      ["status", 100],
+    ]);
+  });
+
+  it("lets a column resize only in a table with sizing, unless the column or the table says no", () => {
+    const canResize = (definition: DataTable.Definition<Ticket>) =>
+      DataTable.derive(definition, TICKETS, DataTable.makeState()).columns.map((column) => column.canResize);
+    expect(canResize(Pixels)).toEqual([false, false, true, true]);
+    expect(canResize({ ...Pixels, sizing: { resizing: false } })).toEqual([false, false, false, false]);
+    expect(canResize({ ...Pixels, sizing: undefined })).toEqual([false, false, false, false]);
+  });
+});
+
+describe("DataTable resize commits", () => {
+  const commit = (
+    definition: DataTable.Definition<Ticket>,
+    state: DataTable.State,
+    sizing: DataTable.State["columnSizing"]
+  ) => DataTable.update(definition, TICKETS, state, DataTable.Intent.ColumnSizingCommitted({ sizing }));
+
+  it("merges a commit's widths over the saved ones", () => {
+    expect(commit(Pixels, sized({}), { subject: 170 }).columnSizing).toEqual({ subject: 170 });
+    expect(commit(Pixels, sized({ subject: 170 }), { status: 110 }).columnSizing).toEqual({
+      subject: 170,
+      status: 110,
+    });
+    // A weighted table's first resize saves every shown column, fractions kept.
+    expect(commit(Weighted, sized({}), { id: 80, subject: 228, status: 64.375 }).columnSizing).toEqual({
+      id: 80,
+      subject: 228,
+      status: 64.375,
+    });
+  });
+
+  it("keeps the state for a commit that changes nothing, in a table without sizing, or for no column", () => {
+    const state = sized({ subject: 170 });
+    expect(commit(Pixels, state, { subject: 170 })).toBe(state);
+    expect(commit({ ...Pixels, sizing: undefined }, state, { subject: 120 })).toBe(state);
+    expect(commit(Pixels, state, { missing: 120 })).toBe(state);
+  });
+
+  it("drops a column's saved width on a reset, and keeps the others", () => {
+    const reset = (state: DataTable.State, columnId: string) =>
+      DataTable.update(Weighted, TICKETS, state, DataTable.Intent.ColumnSizeReset({ columnId }));
+    expect(reset(sized({ id: 80, subject: 257.5, status: 74 }), "status").columnSizing).toEqual({
+      id: 80,
+      subject: 257.5,
+    });
+    expect(reset(sized({ subject: 120 }), "subject").columnSizing).toEqual({});
+    expect(reset(sized({ subject: 120 }), "status").columnSizing).toEqual({ subject: 120 });
+  });
+
+  // Oracle: React Fuse's drag commit, whose updater keeps `old` when a saved entry differs from the
+  // one the press recorded, as `sameEntries` reads them.
+  it("commits a weighted drag only over the saved widths its press recorded", () => {
+    const drag = { id: 80, subject: 616, status: 144 };
+    const unsaved = { id: null, subject: null, status: null };
+    const changed = sized({ status: 155 });
+    const intent = (saved: Record<string, number | null>) =>
+      DataTable.Intent.ColumnSizingCommitted({ sizing: drag, saved });
+    expect(DataTable.update(Weighted, TICKETS, changed, intent(unsaved))).toBe(changed);
+    expect(DataTable.update(Weighted, TICKETS, sized({}), intent(unsaved)).columnSizing).toEqual(drag);
+    expect(
+      DataTable.update(Weighted, TICKETS, changed, intent({ ...unsaved, status: 155 })).columnSizing
+    ).toEqual(drag);
+  });
+
+  it("keeps the state for a reset of a column with no saved width", () => {
+    const state = sized({ subject: 120 });
+    expect(
+      DataTable.update(Weighted, TICKETS, state, DataTable.Intent.ColumnSizeReset({ columnId: "status" }))
+    ).toBe(state);
+  });
+
+  it("saves and resets a column whose id an object inherits", () => {
+    const Inherited = DataTable.define<Ticket>()({
+      getRowId: (ticket) => String(ticket.id),
+      columns: [{ id: "constructor", name: "Built", accessor: () => "x" }],
+      sizing: {},
+    });
+    const saved = DataTable.update(
+      Inherited,
+      TICKETS,
+      DataTable.makeState(),
+      DataTable.Intent.ColumnSizingCommitted({ sizing: { constructor: 90 } })
+    );
+    expect(Object.hasOwn(saved.columnSizing, "constructor")).toBe(true);
+    expect(DataTable.derive(Inherited, TICKETS, saved).columns[0]?.size).toBe(90);
+    const reset = DataTable.update(
+      Inherited,
+      TICKETS,
+      saved,
+      DataTable.Intent.ColumnSizeReset({ columnId: "constructor" })
+    );
+    expect(Object.hasOwn(reset.columnSizing, "constructor")).toBe(false);
+    expect(DataTable.derive(Inherited, TICKETS, reset).columns[0]?.size).toBe(150);
   });
 });

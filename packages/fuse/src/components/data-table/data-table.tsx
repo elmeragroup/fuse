@@ -3,6 +3,11 @@
 import { Fragment, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, CSSProperties, MouseEvent, ReactElement, ReactNode } from "react";
 
+import { trackWidth } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+import type {
+  ColumnWeights,
+  TableLayout,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
 import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
@@ -23,8 +28,7 @@ import {
   TableLayoutContext,
   tableIdentity,
 } from "./data-table-head-name";
-import { createLayoutCache, shareWidthCss, tableLayoutOf } from "./data-table-layout";
-import type { ColumnWeights, PixelTrack, ShareTrack, TableLayout } from "./data-table-layout";
+import { createLayoutCache, tableLayoutOf } from "./data-table-layout";
 import type {
   CellRenderSource,
   CellSource,
@@ -58,11 +62,6 @@ function ariaSort(column: HeaderSource["column"]): "ascending" | "descending" | 
   }
   const sorted = column.getIsSorted?.();
   return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none";
-}
-
-/** A `<col>`'s width: px, or a weighted column's width expression. */
-function trackWidth(track: PixelTrack | ShareTrack): string {
-  return track._tag === "pixels" ? `${String(track.px)}px` : shareWidthCss(track);
 }
 
 /**

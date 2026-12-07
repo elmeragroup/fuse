@@ -4,15 +4,15 @@
  * modules and fuse-core stay free of them.
  *
  * Each call builds one fresh table from the consumer's state, which it controls slice by slice,
- * reads what it needs, and drops the table. `derive` reads rows, columns, the row count, the
- * selection and the facets. `filterRows` reads only the rows the filters keep and the facets. `apply` runs one of
+ * reads what it needs, and drops the table. `derive` reads rows, columns, their widths, the row
+ * count, the selection and the facets. `filterRows` reads only the rows the filters keep and the facets. `apply` runs one of
  * TanStack's mutators, captures the updater it hands the slice's change handler, and resolves it
  * against the state it was given. TanStack's own resets stay off, through `autoResetAll: false`:
  * the DataTable's reducer owns every reset.
  *
  * The table names each column by its id behind `COLUMN_PREFIX`, so no public id meets an id TanStack
  * reserves, such as its global facet's `__global__`. Every id the engine takes or returns is the
- * public one, the sorting's and the column visibility's keys included.
+ * public one, the sorting's, the column visibility's and the column sizing's keys included.
  *
  * The table uses table-core's store bindings with `schedule` replaced by a no-op. Each memoized
  * row model queues an `onAfterUpdate` callback through `schedule`, which would outlive the call and
@@ -21,6 +21,8 @@
  */
 import {
   columnFacetingFeature,
+  columnResizingFeature,
+  columnSizingFeature,
   columnFilteringFeature,
   columnVisibilityFeature,
   constructTable,
@@ -54,6 +56,9 @@ export type EngineSelectionState = { readonly [rowId: string]: true };
 /** Each column's visibility, by column id. */
 export type EngineFlags = { readonly [id: string]: boolean };
 
+/** Each saved column width in px, by column id, as TanStack's `ColumnSizingState`. */
+export type EngineSizes = { readonly [id: string]: number };
+
 /** The slices the engine controls. */
 export type EngineState = {
   readonly sorting: ReadonlyArray<EngineSort>;
@@ -62,6 +67,8 @@ export type EngineState = {
   readonly rowSelection: EngineSelectionState;
   /** Each column's visibility, by column id. A column the map leaves out shows. */
   readonly columnVisibility: EngineFlags;
+  /** Each saved column width, by column id. A column the map leaves out takes its `size`. */
+  readonly columnSizing: EngineSizes;
 };
 
 /**
@@ -77,6 +84,12 @@ export type EngineColumn<Row> = {
   readonly sortable: boolean;
   /** Whether a visibility toggle may hide the column. */
   readonly hideable: boolean;
+  /** The column's width in px, and its bounds, TanStack's 150, 20 and `MAX_SAFE_INTEGER` when unset. */
+  readonly size?: number | undefined;
+  readonly minSize?: number | undefined;
+  readonly maxSize?: number | undefined;
+  /** Whether the column may resize, as TanStack's `enableResizing`. */
+  readonly resizable?: boolean | undefined;
   readonly filter?: MatchOptions | undefined;
 };
 
@@ -116,6 +129,8 @@ export type EngineInput<Row> = {
   readonly sorting: EngineSorting | undefined;
   readonly selection: EngineSelection<Row>;
   readonly paging: EnginePaging;
+  /** Whether the table's columns may resize, as TanStack's `enableColumnResizing`. */
+  readonly resizing: boolean;
   readonly data: ReadonlyArray<Row>;
   readonly state: EngineState;
 };
@@ -135,13 +150,17 @@ export type EngineRow<Row> = {
   readonly canSelect: boolean;
 };
 
-/** A column's sort state and visibility. */
+/** A column's sort state, visibility and width. */
 export type EngineColumnState = {
   readonly id: string;
   readonly canSort: boolean;
   readonly sorted: "asc" | "desc" | false;
   readonly visible: boolean;
   readonly canHide: boolean;
+  /** Its width in px, as TanStack's `getSize` reads it: the saved width, else its `size`, in its bounds. */
+  readonly size: number;
+  /** Whether the column may resize, as TanStack's `getCanResize`. */
+  readonly canResize: boolean;
 };
 
 /**
@@ -216,6 +235,8 @@ const features = () =>
     rowPaginationFeature,
     rowSelectionFeature,
     columnVisibilityFeature,
+    columnSizingFeature,
+    columnResizingFeature,
     columnFilteringFeature,
     columnFacetingFeature,
     sortedRowModel: createSortedRowModel(),
@@ -257,6 +278,27 @@ const tableVisibility = (visibility: EngineFlags): Record<string, boolean> =>
 const publicVisibility = (visibility: Record<string, boolean>): EngineFlags =>
   Object.fromEntries(Object.entries(visibility).map(([id, visible]) => [publicId(id), visible]));
 
+/** The column sizing as the table holds it, under the prefixed column ids. */
+const tableSizing = (sizing: EngineSizes): Record<string, number> =>
+  Object.fromEntries(Object.entries(sizing).map(([id, size]) => [tableId(id), size]));
+
+/** The size and bounds a column def sets, each one TanStack's default when left out. */
+type ColumnSizes = Partial<
+  Pick<ColumnDef<Features, Boxed<unknown>, unknown>, "size" | "minSize" | "maxSize">
+>;
+
+/**
+ * A column's size and bounds as its column def takes them. One left out stays out, so TanStack
+ * reads its own default.
+ */
+const sizesOf = <Row>(column: EngineColumn<Row>): ColumnSizes => {
+  const sizes: ColumnSizes = {};
+  if (column.size !== undefined) sizes.size = column.size;
+  if (column.minSize !== undefined) sizes.minSize = column.minSize;
+  if (column.maxSize !== undefined) sizes.maxSize = column.maxSize;
+  return sizes;
+};
+
 /** What `build` reads: an input whose row ids may read each row's index, as TanStack's own do. */
 type BuildInput<Row> = Omit<EngineInput<Row>, "getRowId"> & {
   readonly getRowId: (row: Row, index: number) => string;
@@ -267,7 +309,7 @@ type BuildInput<Row> = Omit<EngineInput<Row>, "getRowId"> & {
  * `captured`.
  */
 const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
-  const { state, paging, sorting, selection, getRowId } = input;
+  const { state, paging, sorting, selection, resizing, getRowId } = input;
   const { canSelect } = selection;
   const all = [...input.columns, ...input.filterColumns];
   const columns: Array<ColumnDef<Features, Boxed<Row>, unknown>> = all.map((column) => ({
@@ -275,6 +317,8 @@ const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
     accessorFn: (boxed) => column.read(boxed.row),
     enableSorting: column.sortable,
     enableHiding: column.hideable,
+    enableResizing: column.resizable ?? true,
+    ...sizesOf(column),
     ...(column.filter === undefined
       ? { enableColumnFilter: false }
       : { filterFn: createDataTableFilterFn(column.filter) }),
@@ -294,12 +338,14 @@ const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
     manualPagination: paging !== "client",
     enableRowSelection: canSelect === undefined ? true : (row) => canSelect(row.original.row),
     enableMultiRowSelection: selection.multi,
+    enableColumnResizing: resizing,
     state: {
       sorting: tableSorting(state.sorting),
       pagination: { ...state.pagination },
       columnFilters: state.columnFilters.map((entry) => ({ id: tableId(entry.id), value: entry.value })),
       rowSelection: { ...state.rowSelection },
       columnVisibility: tableVisibility(state.columnVisibility),
+      columnSizing: tableSizing(state.columnSizing),
     },
     onSortingChange: (updater) => {
       captured.sorting = updater;
@@ -414,6 +460,8 @@ export const derive = <Row>(
       sorted: tableColumn?.getIsSorted() ?? false,
       visible: tableColumn?.getIsVisible() ?? true,
       canHide: tableColumn?.getCanHide() ?? false,
+      size: tableColumn?.getSize() ?? 0,
+      canResize: tableColumn?.getCanResize() ?? false,
     };
   });
   return {
@@ -461,6 +509,7 @@ export const filterRows = <Row>(
     sorting: undefined,
     selection: { canSelect: undefined, multi: true },
     paging: "none",
+    resizing: false,
     data,
     state: {
       sorting: [],
@@ -468,6 +517,7 @@ export const filterRows = <Row>(
       columnFilters,
       rowSelection: {},
       columnVisibility: {},
+      columnSizing: {},
     },
   };
   const table = build(input, {});

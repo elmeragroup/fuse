@@ -43,6 +43,7 @@ const Name = Schema.Literals([
   "forwarded-tabindex",
   "forwarded-label",
   "remounted-table",
+  "wrapped-table",
 ]);
 
 const MeterTable = Html.component({
@@ -78,7 +79,11 @@ const MeterTable = Html.component({
                       .attr("aria-label", model.renamed ? "Readings by month" : "Meter readings")
                       .attr("tabindex", model.ownsFocus ? "0" : undefined)
                       .forward((node) => node.key(model.ownsFocus ? "interactive" : "static"))
-                  : h.table;
+                  : name === "wrapped-table"
+                    ? h.table
+                        .attr("aria-label", "Meter readings")
+                        .forward((node) => h.div.attr("data-testid", "table-frame").children(node))
+                    : h.table;
     return h.div.children(
       h.h2.attr("id", "meter-heading").children("Readings in Oslo"),
       h.button.attr("type", "button").on("click", TableMessage.Widened()).children("Before"),
@@ -253,6 +258,13 @@ describe("Table", () => {
     expect(table).not.toBe(original);
     expect(table).toHaveAttribute("tabindex", "0");
     await expect.poll(stop).toEqual(["-1", null]);
+  });
+
+  it("keeps the stop for a table that a forward hook wraps in an element of its own", async () => {
+    mountTable("wrapped-table");
+    await expect.element(page.getByTestId("table-frame")).toBeInTheDocument();
+    await expect.poll(stop).toEqual(["0", "group"]);
+    expect(page.getByRole("group", { name: "Meter readings", exact: true }).element()).toBe(viewport());
   });
 
   it('writes `scope="col"` on a column header unless it sets its own, and marks a selected row', async () => {

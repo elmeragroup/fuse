@@ -3,11 +3,15 @@
 import { createContext, useState } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
+import type {
+  PixelTrack,
+  ShareTrack,
+  TableLayout,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 
 import { definedProps } from "../../internal/defined-props";
 import { Table } from "../table/table";
-import type { PixelTrack, ShareTrack, TableLayout } from "./data-table-layout";
 import type { TableStoreSource } from "./data-table-source";
 
 const { sizedHeadContent, sizedHeadLabel } = dataTableVariants();

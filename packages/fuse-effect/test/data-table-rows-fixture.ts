@@ -675,3 +675,8 @@ const Rows = Html.component({
  */
 export const mountRows = (scenario: RowsScenario) =>
   mountEffect((container, key) => BrowserHost.mount(Rows, { scenario }, container, { key }));
+
+/** The table's body rows, in document order. */
+export const bodyRows = (): ReadonlyArray<HTMLTableRowElement> => [
+  ...document.querySelectorAll<HTMLTableRowElement>("tbody > tr"),
+];

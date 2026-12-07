@@ -2,13 +2,16 @@
  * DataTable's table parts: `root`, `header`, `body` and `row`, the plain parts React Fuse's
  * `DataTable.Root`, `Header`, `Body` and `Row` are, and `content`, which draws them together, and
  * the `sortButton`. One resolved column list draws the headers, the cells and the spans, so the body
- * never shows other columns than the header.
+ * never shows other columns than the header. A sized table's `root` draws the `<colgroup>` of its
+ * layout, where React Fuse's `DataTable.Header` draws it, so a `header` stays one `<thead>`.
  */
 import * as Predicate from "effect/Predicate";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
+import { trackWidth } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+import type { TableLayout } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
 
@@ -16,9 +19,11 @@ import { Button } from "../button";
 import type { ColumnView, RowView } from "../data-table";
 import { CaretDown, CaretUp, CaretUpDown } from "../icons";
 import { Skeleton } from "../skeleton";
-import { TableBody, TableCell, TableHead, TableHeader, TableRoot, TableRow } from "../table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../table";
 import type { DataTableOwner } from "./data-table-owner";
 import type { TagBuilder } from "./styled";
+import { drawTableRoot } from "./table-root";
+import { replaceNodes } from "./view-tree";
 
 const slots = dataTableVariants();
 
@@ -54,6 +59,8 @@ export type ResolvedColumn<Row, Msg, RH, RC> = {
   readonly header: () => View.Input<Msg, RH>;
   /** A row's cell content. */
   readonly cell: (row: RowView<Row>) => View.Input<Msg, RC>;
+  /** The column's resize handle in a sized table, or `undefined` for a column without one. */
+  readonly handle: View.Input<Msg> | undefined;
 };
 
 /**
@@ -67,6 +74,8 @@ export type ResolvedColumn<Row, Msg, RH, RC> = {
 export type TableInput<Row, Msg, RH, RC> = {
   /** The shown columns, in order. */
   readonly columns: ReadonlyArray<ResolvedColumn<Row, Msg, RH, RC>>;
+  /** A sized table's layout, `undefined` for a table without `sizing`. */
+  readonly layout: TableLayout | undefined;
   readonly rows: ReadonlyArray<RowView<Row>>;
   /** The page size, for the skeleton rows, or `undefined` for a table that does not page. */
   readonly pageSize: number | undefined;
@@ -168,13 +177,72 @@ export type RootOptions<Msg, R> = {
 };
 
 /**
- * The `root` part: Fuse's `TableRoot`, named and marked busy while loading.
+ * A style attribute with `declarations` ahead of the element's own, so the element's own wins, as
+ * React Fuse merges its layout style under the consumer's `style`.
+ */
+const withStyle = (own: string | undefined, declarations: string): string =>
+  own === undefined || own.trim() === "" ? declarations : `${declarations};${own}`;
+
+/**
+ * The attribute that marks a sized table's own element until its sizing lands on it. A consumer's
+ * `forward` may wrap the table, pass it to another component's slot or rewrite its `style`, so the
+ * sizing finds the table in what the consumer's hooks built, and removes the mark there.
+ */
+const SIZED_TABLE = "data-fuse-sized-table";
+
+/** The elements HTML's table content model puts after the column groups. */
+const TABLE_SECTIONS: ReadonlySet<string> = new Set(["thead", "tbody", "tfoot", "tr"]);
+
+/**
+ * `children` with `colgroup` right before the first section, as React Fuse's `DataTable.Header`
+ * draws it before its `<thead>`, or last when there is none. A caption ahead of the sections, an
+ * element or one a child component draws, stays first, as HTML's table content model puts it.
+ */
+const withColgroup = <Msg, R>(
+  children: ReadonlyArray<View.Node<Msg, R>>,
+  colgroup: View.Node<Msg, R>
+): ReadonlyArray<View.Node<Msg, R>> => {
+  const section = children.findIndex((child) => child._tag === "Element" && TABLE_SECTIONS.has(child.tag));
+  return children.toSpliced(section === -1 ? children.length : section, 0, colgroup);
+};
+
+/**
+ * A sized table's `<colgroup>`: one `<col>` per shown column, its width from the layout as
+ * `--_data-table-column`, which a resize drag's preview overrides. The handle finds its `<col>` by
+ * `data-column-id`.
+ */
+const drawColgroup = <Msg>(h: Html.H<Msg>, layout: TableLayout) =>
+  h.colgroup.class(slots.sizedColgroup()).children(
+    layout.tracks.map((track) =>
+      h.col
+        .key(track.id)
+        .attrs({ "data-column-id": track.id, style: `--_data-table-column:${trackWidth(track)}` })
+        .class(slots.sizedColumn())
+    )
+  );
+
+/**
+ * The bounds a weighted table reads, both always set so a nested table inherits neither, or nothing
+ * for another table.
+ */
+const layoutStyle = (layout: TableLayout): string | undefined =>
+  layout._tag === "weighted"
+    ? `--_data-table-min-width:${String(layout.minWidth)}px;--_data-table-max-width:${
+        layout.maxWidth === undefined ? "none" : `${String(layout.maxWidth)}px`
+      }`
+    : undefined;
+
+/**
+ * The `root` part: Fuse's `TableRoot`, named and marked busy while loading. A sized table is
+ * `table-layout: fixed` from the `<colgroup>` the part draws before its first section: a pixel table is
+ * exactly as wide as its columns, and a weighted table fills its viewport between its minimum and
+ * maximum widths, and hands its container that minimum, as React Fuse's `DataTable.Root` does.
  *
  * @template Row - The table's row type.
  * @template Msg - The message the view sends.
  * @template R - The table element's requirements.
  * @param h - The view helper.
- * @param input - The table's columns and rows.
+ * @param input - The table's columns, rows and layout.
  * @param options - The consumer's table element, label and loading flag.
  * @returns The table, for the header and body to go in.
  */
@@ -188,18 +256,55 @@ export const drawRoot = <Row, Msg, R, RH, RC>(
     label === undefined || table.elementAttrs["aria-label"] !== undefined
       ? table
       : table.attr("aria-label", label);
-  return TableRoot(h, { element: loading || input.refetching ? named.attr("aria-busy", "true") : named });
+  const busy = loading || input.refetching ? named.attr("aria-busy", "true") : named;
+  const { layout } = input;
+  if (layout === undefined)
+    return drawTableRoot(h, busy, { weightedMinWidth: undefined, tableClass: undefined });
+  const style = layoutStyle(layout);
+  // Set after the consumer's hooks, so it runs before them, and finds the table in what they build:
+  // the `<colgroup>` goes in it before its first section, and the layout style under its final `style`. Set
+  // before `drawTableRoot`'s own hooks, so their container goes around what the consumer's hooks
+  // built.
+  const sized = busy.forward((node) => {
+    const built = View.build(node.attr(SIZED_TABLE, ""), []);
+    const colgroup = View.build(drawColgroup(h, layout), []);
+    // The first marked element in document order is the table. The search does not go into it.
+    let found = false;
+    const [placed] = replaceNodes([built], (candidate) => {
+      if (found || candidate._tag !== "Element" || !Object.hasOwn(candidate.attrs, SIZED_TABLE)) {
+        return undefined;
+      }
+      found = true;
+      const { [SIZED_TABLE]: _mark, ...attrs } = candidate.attrs;
+      return [
+        {
+          ...candidate,
+          attrs: style === undefined ? attrs : { ...attrs, style: withStyle(attrs.style, style) },
+          children: withColgroup(candidate.children, colgroup),
+        },
+      ];
+    });
+    // A table the search cannot reach is built again unmarked, so the mark never reaches the page.
+    return placed !== built && placed?._tag === "Element" ? placed : View.build(node, []);
+  });
+  return drawTableRoot(h, sized, {
+    weightedMinWidth: layout._tag === "weighted" ? layout.minWidth : undefined,
+    tableClass: slots.sizedTable({ layout: layout._tag }),
+  });
 };
 
 /**
  * The `header` part: the `<thead>` with one header row of the shown columns. A header cell carries
- * `aria-sort` only when its column can sort.
+ * `aria-sort` only when its column can sort. In a sized table each cell holds its content in two
+ * blocks that clip it to the column and cut it short with an ellipsis, as React Fuse's sized header
+ * cells do, carries its column's id for the resize handle, and, with a handle, its column's name as
+ * `aria-label`, so the handle's name and width stay out of the cell's.
  *
  * @template Row - The table's row type.
  * @template Msg - The message the view sends.
  * @template R - The header element's requirements.
  * @param h - The view helper.
- * @param input - The table's columns.
+ * @param input - The table's columns and layout.
  * @param element - The consumer's `h.thead`.
  * @returns The header.
  */
@@ -207,21 +312,37 @@ export const drawHeader = <Row, Msg, R, RH, RC>(
   h: Html.H<Msg>,
   input: TableInput<Row, Msg, RH, RC>,
   element: TagBuilder<Msg, R, "thead"> | undefined
-): TagBuilder<Msg, R | RH, "thead"> =>
-  TableHeader(h, { element })
-    .attr("data-slot", "data-table-header")
-    .children(
-      TableRow(h).children(
-        input.columns.map(({ view, naming, name, header }) => {
-          const head = TableHead(h, { element: h.th.class(slots.head()) })
-            .key(view.id)
-            .attrs({ "aria-sort": ariaSort(view) });
-          return naming === "own"
-            ? head.attr("aria-label", name).children(header(), h.span.class("sr-only").children(name))
-            : head.children(header());
-        })
-      )
-    );
+): TagBuilder<Msg, R | RH, "thead"> => {
+  const sized = input.layout !== undefined;
+  const thead = TableHeader(h, { element }).attr("data-slot", "data-table-header");
+  return (sized ? thead.class(slots.sizedHeader()) : thead).children(
+    TableRow(h).children(
+      input.columns.map(({ view, naming, name, header, handle }) => {
+        const head = TableHead(h, { element: h.th.class(slots.head({ sized })) })
+          .key(view.id)
+          .attrs({
+            "aria-sort": ariaSort(view),
+            "data-column-id": sized ? view.id : undefined,
+            "aria-label": naming === "own" || handle !== undefined ? name : undefined,
+          });
+        const hidden = naming === "own" ? h.span.class("sr-only").children(name) : null;
+        return sized
+          ? head.children(
+              h.div
+                .attr("data-slot", "data-table-head-content")
+                .class(slots.sizedHeadContent())
+                .children(
+                  h.div
+                    .attr("data-slot", "data-table-head-label")
+                    .class(slots.sizedHeadLabel())
+                    .children(header(), hidden, handle ?? null)
+                )
+            )
+          : head.children(header(), hidden);
+      })
+    )
+  );
+};
 
 /**
  * What `row` takes.

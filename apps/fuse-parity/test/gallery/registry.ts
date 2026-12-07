@@ -28,6 +28,7 @@ import { mountConfirmButton } from "../fixtures/effect/confirm-button";
 import { mountDataTable } from "../fixtures/effect/data-table";
 import { mountDataTableFilter } from "../fixtures/effect/data-table-filter";
 import { mountDataTableRows } from "../fixtures/effect/data-table-rows";
+import { mountDataTableSizing } from "../fixtures/effect/data-table-sizing";
 import { DATE_FIELD_DEFAULTS, mountDateField, mountDatePicker } from "../fixtures/effect/date-field";
 import { DATE_RANGE_PICKER_DEFAULTS, mountDateRangePicker } from "../fixtures/effect/date-range-picker";
 import { mountDescriptionList } from "../fixtures/effect/description-list";
@@ -114,6 +115,7 @@ import { renderConfirmButtonOracle } from "../fixtures/react/confirm-button";
 import { renderDataTableOracle } from "../fixtures/react/data-table";
 import { renderDataTableFilterOracle } from "../fixtures/react/data-table-filter";
 import { renderDataTableRowsOracle } from "../fixtures/react/data-table-rows";
+import { renderDataTableSizingOracle } from "../fixtures/react/data-table-sizing";
 import { renderDateFieldOracle, renderDatePickerOracle } from "../fixtures/react/date-field";
 import { renderDateRangePickerOracle } from "../fixtures/react/date-range-picker";
 import { renderDescriptionListOracle } from "../fixtures/react/description-list";
@@ -422,6 +424,10 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       ["row-actions", { demo: "row-actions" }],
       ["cell-overrides", { demo: "cell-overrides" }],
       ["plain-parts", { demo: "plain-parts" }],
+    ]),
+    ...each(renderDataTableSizingOracle, mountDataTableSizing, [
+      ["column-resizing", { demo: "column-resizing" }],
+      ["proportional-widths", { demo: "proportional-widths" }],
     ])
   ),
   entry(
