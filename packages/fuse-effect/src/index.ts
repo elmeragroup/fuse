@@ -382,17 +382,18 @@ export type {
 } from "./theme";
 export { TimeField } from "./time-field";
 export type { TimeFieldOptions, TimeFieldProps } from "./time-field";
-export { TimelineList } from "./timeline-list";
+export { Timeline } from "./timeline";
 export type {
-  TimelineListIndicatorSize,
-  TimelineListItemOptions,
-  TimelineListLayout,
-  TimelineListOptions,
-  TimelineListParts,
-  TimelineListSpacing,
-  TimelineListStatus,
-  TimelineListTitleOptions,
-} from "./timeline-list";
+  TimelineBadgeOptions,
+  TimelineIndicatorSize,
+  TimelineItemOptions,
+  TimelineLayout,
+  TimelineOptions,
+  TimelineParts,
+  TimelineSpacing,
+  TimelineStatus,
+  TimelineTitleOptions,
+} from "./timeline";
 export {
   addToast,
   requestToast,

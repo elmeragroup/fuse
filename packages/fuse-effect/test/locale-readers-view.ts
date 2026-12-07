@@ -28,7 +28,7 @@ import { Sidebar } from "../src/sidebar";
 import { SkeletonReveal } from "../src/skeleton";
 import { Slider } from "../src/slider";
 import { TimeField } from "../src/time-field";
-import { TimelineList } from "../src/timeline-list";
+import { Timeline } from "../src/timeline";
 import { Toast } from "../src/toast";
 import { calendarView } from "./calendar-view";
 import { datePickerView } from "./date-picker-view";
@@ -294,8 +294,8 @@ export const localeReadersView = <Msg>(h: Html.H<Msg>) => {
       })
     ),
     family(
-      "TimelineList",
-      TimelineList(h, {
+      "Timeline",
+      Timeline(h, {
         view: (list) =>
           list
             .root(h.ol.attr("aria-label", "Order"))
