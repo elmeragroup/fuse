@@ -18,6 +18,8 @@ import {
   section,
   sectionTexts,
   stableRelease,
+  fuseEffectPackage,
+  fusePackage,
 } from "./fixtures.ts";
 
 // Unit under test: the Announcement domain module. Oracles: Slack's mrkdwn rules (escape &, < and
@@ -38,6 +40,7 @@ describe("the stable announcement", () => {
     const release = stableRelease("0.2.0");
     const message = Announcement.stable(
       release,
+      fusePackage,
       versionNotes({ _tag: "Whole", text: changelog }, "0.2.0"),
       repository
     );
@@ -62,17 +65,60 @@ describe("the stable announcement", () => {
   });
 
   it("says the notes are missing for a commit without a changelog", () => {
-    const message = Announcement.stable(stableRelease("0.3.0"), { _tag: "Missing" }, repository);
+    const message = Announcement.stable(stableRelease("0.3.0"), fusePackage, { _tag: "Missing" }, repository);
     expect(sectionTexts(message)).toEqual([
       "The changelog has no notes for 0.3.0. " +
         "<https://github.com/elmeragroup/fuse/blob/v0.3.0/packages/fuse/CHANGELOG.md|Open the changelog>",
     ]);
   });
 
+  it("names the released package and links its own changelog and npm page", () => {
+    const message = Announcement.stable(
+      stableRelease("0.3.0"),
+      fuseEffectPackage,
+      { _tag: "Missing" },
+      repository
+    );
+    expect(message).toEqual({
+      text: "@elmeragroup/fuse-effect 0.3.0 is released",
+      blocks: [
+        { type: "header", text: { type: "plain_text", text: "@elmeragroup/fuse-effect 0.3.0" } },
+        section(
+          "The changelog has no notes for 0.3.0. " +
+            "<https://github.com/elmeragroup/fuse/blob/v0.3.0/packages/fuse-effect/CHANGELOG.md|Open the changelog>"
+        ),
+        context(
+          "<https://github.com/elmeragroup/fuse/releases/tag/v0.3.0|GitHub release> · " +
+            "<https://www.npmjs.com/package/@elmeragroup/fuse-effect/v/0.3.0|npm>"
+        ),
+        context("`pnpm add @elmeragroup/fuse-effect@0.3.0`"),
+      ],
+    });
+  });
+
+  it("names the released package in a canary's announcement", () => {
+    const message = Announcement.canary(
+      canaryRelease("0.3.1-canary.4"),
+      fuseEffectPackage,
+      "Version Packages",
+      repository
+    );
+    expect(message.text).toBe("@elmeragroup/fuse-effect 0.3.1-canary.4: Version Packages");
+    expect(JSON.stringify(message.blocks)).toContain(
+      "<https://www.npmjs.com/package/@elmeragroup/fuse-effect/v/0.3.1-canary.4|@elmeragroup/fuse-effect 0.3.1-canary.4>"
+    );
+    expect(message.blocks.at(-1)).toEqual(context("`pnpm add @elmeragroup/fuse-effect@0.3.1-canary.4`"));
+  });
+
   it.each(["parse-failed", "render-failed", "over-budget", "renderer-failed", "answer-too-large"] as const)(
     "keeps the header and links, and links the notes, when they could not be shown (%s)",
     (cause) => {
-      const message = Announcement.stable(stableRelease("1.0.0"), { _tag: "Unreadable", cause }, repository);
+      const message = Announcement.stable(
+        stableRelease("1.0.0"),
+        fusePackage,
+        { _tag: "Unreadable", cause },
+        repository
+      );
       expect(message.blocks[0]).toEqual({
         type: "header",
         text: { type: "plain_text", text: "@elmeragroup/fuse 1.0.0" },
@@ -89,6 +135,7 @@ describe("the stable announcement", () => {
     const release = stableRelease("1.0.0");
     const message = Announcement.stable(
       release,
+      fusePackage,
       versionNotes({ _tag: "Whole", text: "## 1.0.0\n\n- Ping @here and <!channel>.\n" }, "1.0.0"),
       repository
     );
@@ -102,6 +149,7 @@ describe("the canary announcement", () => {
     const release = canaryRelease("0.2.1-canary.0");
     const message = Announcement.canary(
       release,
+      fusePackage,
       "Keep A Device Pixel For Small Non-Zero Bar Values (#456)",
       repository
     );
@@ -126,7 +174,12 @@ describe("the canary announcement", () => {
 
   it("posts mentions in a PR title as plain text", () => {
     const release = canaryRelease("0.2.1-canary.0");
-    const message = Announcement.canary(release, "Ping @here @channel @everyone <!here> (#12)", repository);
+    const message = Announcement.canary(
+      release,
+      fusePackage,
+      "Ping @here @channel @everyone <!here> (#12)",
+      repository
+    );
     expect(message.text).toBe(
       "@elmeragroup/fuse 0.2.1-canary.0: Ping @here @channel @everyone &lt;!here&gt;"
     );
@@ -139,6 +192,7 @@ describe("the canary announcement", () => {
   it("escapes a subject without a PR number and links only the commit", () => {
     const message = Announcement.canary(
       canaryRelease("0.2.1-canary.0"),
+      fusePackage,
       'Revert "Use <dialog>" & <!here>',
       repository
     );
@@ -155,6 +209,7 @@ describe("the canary announcement", () => {
   it("cuts a subject longer than 500 characters", () => {
     const message = Announcement.canary(
       canaryRelease("0.2.1-canary.0"),
+      fusePackage,
       `${"x".repeat(600)} (#7)`,
       repository
     );
@@ -171,7 +226,12 @@ describe("the canary announcement", () => {
     // An accented letter is two units: 2 + 248 × 2 = 498.
     { case: "accented letters", subject: `xy${"e\u0301".repeat(300)}`, title: `xy${"e\u0301".repeat(248)}…` },
   ])("cuts a subject of $case between whole characters", ({ subject, title }) => {
-    const message = Announcement.canary(canaryRelease("0.2.1-canary.0"), `${subject} (#7)`, repository);
+    const message = Announcement.canary(
+      canaryRelease("0.2.1-canary.0"),
+      fusePackage,
+      `${subject} (#7)`,
+      repository
+    );
     expect(message.text).toBe(`@elmeragroup/fuse 0.2.1-canary.0: ${title}`);
     expect(sectionTexts(message)[0]).toContain(`|${title}> (#7)`);
     for (const text of [message.text, ...sectionTexts(message)]) expect(text.isWellFormed()).toBe(true);

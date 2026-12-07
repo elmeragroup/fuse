@@ -10,14 +10,14 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * @param page - The consumer's page, left as the previous check left it.
  * @param context - The engine and sheet the page runs.
  */
-async function checkTimeField(page: Page, { label }: CheckContext): Promise<void> {
-  const input = page.getByRole("textbox", { name: "Meeting start", exact: true });
+async function checkTimeField(page: Page, { root, label }: CheckContext): Promise<void> {
+  const input = root.getByRole("textbox", { name: "Meeting start", exact: true });
   assert.equal(await input.inputValue(), "14:30", `${label}: nb-NO's text`);
   const height = await input.evaluate((element) => Number.parseFloat(getComputedStyle(element).height));
   assert.ok(height >= 24, `${label}: the field box's height`);
   await input.fill("9:05");
   await input.press("Enter");
-  await page
+  await root
     .getByRole("status", { name: "Meeting time" })
     .filter({ hasText: /^09:05$/u })
     .waitFor();

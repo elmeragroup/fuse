@@ -11,6 +11,7 @@ import {
   shortenedNotice,
   shown,
   stableRelease,
+  fusePackage,
 } from "./fixtures.ts";
 
 // Unit under test: ReleaseNotes.versionNotes, which renders a version's changelog notes into Slack
@@ -34,6 +35,7 @@ function stableNotes(markdown: string): readonly string[] {
 function announcementOf(text: string, version: string): Announcement.Message {
   return Announcement.stable(
     stableRelease(version),
+    fusePackage,
     versionNotes({ _tag: "Whole", text }, version),
     repository
   );

@@ -23,6 +23,7 @@ import * as Announcement from "./announcement.ts";
 import type { ChatPostMessage, SlackChannelId } from "./announcement.ts";
 import * as ReleaseRecord from "./release-record.ts";
 import type { CommitSha, DamagedRecord, RecordTag, Release, StableVersion } from "./release-record.ts";
+import type { ReleasedPackage } from "./released-package.ts";
 import { READ_LIMIT } from "./render-protocol.ts";
 import type { Changelog, VersionNotes } from "./render-protocol.ts";
 
@@ -50,7 +51,7 @@ export class GitReadFailed extends Schema.TaggedError<GitReadFailed>()("GitReadF
   message: Schema.String,
 }) {}
 
-/** The package's release history in git: its changelog, version and the commit's subject. */
+/** The released package's history in git: its changelog, version and the commit's subject. */
 export class ChangelogSource extends Context.Service<
   ChangelogSource,
   {
@@ -179,8 +180,9 @@ export const findPublished = Effect.fn("ReleaseAnnouncement.findPublished")(func
   return Option.orElse(canary, () => stable);
 });
 
-/** How a release is announced: the repository its links point into and the channels. */
+/** How a release is announced: the package it released, the repository its links point into and the channels. */
 type AnnouncementSettings = {
+  readonly package: ReleasedPackage;
   readonly repository: URL;
   readonly channels: Announcement.Channels;
 };
@@ -211,7 +213,7 @@ const CLOCK_SKEW = { hours: 1 } as const;
  * posts once. Any failure leaves the post unsent, except a post whose answer is lost.
  *
  * @param release - The published release.
- * @param settings - The repository and the channels.
+ * @param settings - The package, the repository and the channels.
  * @returns What was done.
  */
 export const announce = Effect.fn("ReleaseAnnouncement.announce")(function* (
@@ -222,7 +224,7 @@ export const announce = Effect.fn("ReleaseAnnouncement.announce")(function* (
   yield* Effect.annotateCurrentSpan({ tag });
   const channel = settings.channels[release._tag];
   if (Option.isNone(channel)) return Outcome.Unrouted();
-  const message = yield* messageFor(release, settings.repository);
+  const message = yield* messageFor(release, settings.package, settings.repository);
   yield* Effect.logInfo(`The announcement of ${tag}`, message);
   const slack = yield* SlackChannel;
   const postedAfter = DateTime.subtract(release.publishedAt, CLOCK_SKEW);
@@ -234,7 +236,11 @@ export const announce = Effect.fn("ReleaseAnnouncement.announce")(function* (
 });
 
 /** Builds a release's message, reading its notes or subject from git. */
-const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (release: Release, repository: URL) {
+const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (
+  release: Release,
+  pkg: ReleasedPackage,
+  repository: URL
+) {
   const source = yield* ChangelogSource;
   return yield* Match.valueTags(release, {
     Stable: Effect.fnUntraced(function* (stable) {
@@ -247,11 +253,11 @@ const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (releas
       }
       if (notes._tag === "Unreadable")
         yield* Effect.logWarning(`The notes of ${stable.version} could not be shown: ${notes.cause}`);
-      return Announcement.stable(stable, notes, repository);
+      return Announcement.stable(stable, pkg, notes, repository);
     }),
     Canary: (canary) =>
       source
         .subject(canary.commit)
-        .pipe(Effect.map((subject) => Announcement.canary(canary, subject, repository))),
+        .pipe(Effect.map((subject) => Announcement.canary(canary, pkg, subject, repository))),
   });
 });

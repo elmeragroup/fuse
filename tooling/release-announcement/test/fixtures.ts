@@ -11,7 +11,20 @@ import type { Message, MrkdwnText, SlackBlock } from "../src/announcement.ts";
 import { versionNotes } from "../src/release-notes.ts";
 import { Release } from "../src/release-record.ts";
 import type { Canary, Stable } from "../src/release-record.ts";
+import { ReleasedPackage } from "../src/released-package.ts";
 import type { VersionNotes } from "../src/render-protocol.ts";
+
+/** Fuse, as the release CLI selects it. */
+export const fusePackage = Schema.decodeSync(ReleasedPackage)({
+  name: "@elmeragroup/fuse",
+  directory: "packages/fuse",
+});
+
+/** The Effect renderer, as the release CLI selects it. */
+export const fuseEffectPackage = Schema.decodeSync(ReleasedPackage)({
+  name: "@elmeragroup/fuse-effect",
+  directory: "packages/fuse-effect",
+});
 
 /** The web URL of the repository the Actions defaults name. */
 export const repository = new URL("https://github.com/elmeragroup/fuse");

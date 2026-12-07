@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { withoutReleaseCredentials } from "../scripts/release-credentials";
+import { withoutReleaseCredentials } from "./release-credentials.ts";
 
 const GH = "GH_TOKEN";
 const GH2 = "GITHUB_TOKEN";
