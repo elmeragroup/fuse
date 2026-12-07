@@ -19,6 +19,7 @@ function page(href: string, ...bodies: readonly string[]): CatalogDocument {
     href,
     title: href.slice(1),
     group: "Components",
+    kind: "reference",
     description: "",
     keywords: [],
     reexports: [],
@@ -76,6 +77,7 @@ describe("search", () => {
       href,
       title: "Twin",
       group: "Components",
+      kind: "reference",
       description: "Same text.",
       keywords: [],
       reexports: [],
@@ -117,6 +119,7 @@ describe("search", () => {
       href: "/gauge",
       title: "Gauge",
       group: "Components",
+      kind: "reference",
       description: "",
       keywords: ["Gauge.Needle"],
       reexports: [],
@@ -429,6 +432,7 @@ describe("search", () => {
       href: "/long",
       title: "Long",
       group: "Components",
+      kind: "reference",
       description: "",
       keywords: [],
       reexports: [],
@@ -529,6 +533,7 @@ describe("search", () => {
       href: "/headed",
       title: "Headed",
       group: "Components",
+      kind: "reference",
       description: "Shows a needle.",
       keywords: [],
       reexports: [],
@@ -545,5 +550,48 @@ describe("search", () => {
     expect(search(buildIndex([page("/stem", text)]), query, 1).hits.map((hit) => hit.href)).toEqual([
       "/stem#part-1",
     ]);
+  });
+});
+
+// Unit under test: `search`'s kind filter and its reference-first rank. Oracle: a hand-built pair of
+// pages, a reference page titled Widget and a guidance pattern whose description holds "widget" and
+// "pending", which on the match alone outranks Widget, with the order each query must give written
+// out.
+describe("reference and guidance pages", () => {
+  const widget = titled(
+    "/components/widget",
+    "Widget",
+    ["overview", "# Widget\n\nA control."],
+    ["pending", "## Pending\n\nA pending widget blocks a second press."]
+  );
+  const waiting = {
+    ...titled(
+      "/patterns/waiting",
+      "Waiting",
+      ["overview", "# Waiting\n\nWhat to show while a widget is pending."],
+      [
+        "pending-widget",
+        "## Pending widget\n\nKeep a pending widget focused. A pending widget keeps its label.",
+      ]
+    ),
+    group: "Patterns",
+    kind: "guidance" as const,
+    description: "What to show while a widget is pending.",
+  };
+  const both = buildIndex([waiting, widget]);
+  const found = (query: string, kind?: "reference" | "guidance") =>
+    search(both, query, 8, kind === undefined ? {} : { kind }).hits.map((hit) => hit.href.split("#", 1)[0]);
+
+  it("ranks the reference page first when the query names its whole title", () => {
+    expect(found("widget pending")).toEqual(["/components/widget", "/patterns/waiting"]);
+  });
+
+  it("ranks on the match alone when the query names no reference page", () => {
+    expect(found("pending")[0]).toBe("/patterns/waiting");
+  });
+
+  it("searches only the kind a caller asks for", () => {
+    expect(found("widget pending", "guidance")).toEqual(["/patterns/waiting"]);
+    expect(found("waiting", "reference")).toEqual([]);
   });
 });

@@ -1,0 +1,122 @@
+---
+title: SelectField guidelines
+description: When to use a SelectField, its anatomy, sizes and states, and how to write its error message.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { SelectFieldAnatomy } from "./demos/select-field-anatomy";
+import { SelectFieldSize } from "./demos/select-field-size";
+import { SelectFieldStates } from "./demos/select-field-states";
+import { SelectFieldWriteTheError } from "./demos/select-field-write-the-error";
+
+export const metadata = guidelineMetadata("select-field");
+
+<DocsPage href="/components/select-field/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a select field**
+
+- To pick one option from a list, in a form.
+- When the field needs a visible label, an error and a description, laid out like the other labeled
+  fields.
+
+**Use something else**
+
+- Several options, or a select without its own label: [Select](/components/select).
+- A long list people want to search by typing: a [combobox field](/components/combobox-field).
+- A few options people should see at once: a [radio group](/components/radio-group).
+
+<h2 id="anatomy">Anatomy</h2>
+
+A select field stacks four parts. The error shows only while the field is invalid.
+
+<Demo
+  page="/components/select-field/guidelines"
+  id="anatomy-demo"
+  title="The parts of a select field"
+  level={3}
+  file="select-field-anatomy.tsx">
+  <SelectFieldAnatomy />
+</Demo>
+
+1. **Label.** Names the field. Screen readers use it as the name of the trigger.
+1. **Trigger.** Shows the selected option, or the placeholder while nothing is selected. It fills
+   the width of the field.
+1. **Error message.** Sits under the trigger, ahead of the description.
+1. **Description.** Supporting text, last in the field.
+
+Give the field a visible label. For a select without one, use [Select](/components/select).
+
+<h2 id="size">Size</h2>
+
+<Demo
+  page="/components/select-field/guidelines"
+  id="size-demo"
+  title="Default and small"
+  level={3}
+  file="select-field-size.tsx">
+  <SelectFieldSize />
+</Demo>
+
+- **Default.** The medium control size.
+- **Small.** The small control size.
+
+- Default matches the medium control size, and small the small one.
+- Pick the size the controls next to it use.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/select-field/guidelines"
+  id="states-demo"
+  title="Each state of a select field"
+  level={3}
+  file="select-field-states.tsx">
+  <SelectFieldStates />
+</Demo>
+
+- **Placeholder.** Nothing is selected yet. The trigger shows the placeholder in muted text.
+- **Open.** The options open with the selected one lined up over the trigger. A check marks it.
+  Press the trigger to see it.
+- **Invalid.** A red border and ring, with the error message under the trigger.
+- **Disabled.** The trigger dims to half strength and takes no input.
+- **Read-only.** A muted fill. It stays focusable and opens to show the options, but no choice
+  changes the value.
+- **Focused.** A clear ring shows when the trigger is reached by keyboard. Never hide it. Press Tab
+  to see it here.
+
+To show a value people cannot change, set
+[`isReadOnly`](/components/select-field#api-selectfield) on SelectField, not
+[`isDisabled`](/components/select-field#api-selectfield). A read-only field keeps its
+label, stays focusable and still submits its value.
+
+An error a form returns for this field shows under the trigger until the person picks another
+option.
+
+<h2 id="write-the-error">Write the error</h2>
+
+<Demo
+  page="/components/select-field/guidelines"
+  id="write-the-error-demo"
+  title="Do and don't"
+  level={3}
+  file="select-field-write-the-error.tsx">
+  <SelectFieldWriteTheError />
+</Demo>
+
+- **Do.** Say what to do next, in a full sentence.
+- **Don't.** A bare verdict leaves people guessing what to change.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- The label names the trigger. Screen readers then read the error, and then the description.
+- Works from the keyboard: arrow keys open the options and move through them, Enter picks one, and
+  Escape closes the list and returns to the trigger. Typing a letter on the closed trigger picks a
+  matching option.
+- A required field blocks an empty submit, shows the required message and moves focus to the
+  trigger.
+- The error is written out under the trigger, so it does not rely on color alone.
+- Keep the focus ring visible.
+
+</DocsPage>

@@ -18,7 +18,7 @@ import { DropdownMenu } from "@elmeragroup/fuse/dropdown-menu";
 import { Empty } from "@elmeragroup/fuse/empty";
 import { SearchField } from "@elmeragroup/fuse/search-field";
 
-import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+import { AnatomyMarker } from "../../../../../components/anatomy-marker";
 
 type Status = "Paid" | "Open" | "Overdue";
 

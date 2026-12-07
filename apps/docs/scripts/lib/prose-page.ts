@@ -3,15 +3,18 @@
  *
  * A prose page is a `page.mdx` whose body is one `<DocsPage href="…">` element holding markdown.
  * `@next/mdx` compiles it for the browser, and this reader splits the same text into the sections
- * its markdown endpoint joins, so the page the site serves is the page the endpoint prints.
+ * its markdown endpoint joins, so the page the site serves is the page the endpoint prints. A
+ * guidance page opens with a frontmatter block, which `remark-frontmatter` keeps off the page and
+ * this reader skips.
  *
  * The reader parses the page with the grammar the site compiles it with, MDX and GitHub's
  * extensions, so a code span or a fence that shows an element is code here as it is on the site.
  * The page writes each anchored heading as `<h2 id="…">` or `<h3 id="…">` on a line of its own.
  * MDX renders a literal heading element as written, so the hand-written id is the anchor, and this
  * reader takes the same id from the same element. Each section copies its stretch of the page's
- * text as written, indentation and blank lines included, and edits only the MDX in it. A heading
- * element becomes a markdown heading, a `<Demo>` becomes its heading and its demo's source, and a
+ * text as written, indentation and blank lines included, and edits only the MDX in it. A GitHub
+ * table prints as written. A heading element becomes a markdown heading, a `<Demo>` names the page
+ * it stands on by `page` and becomes its heading and its demo's source, and a
  * library-data element becomes the markdown `page-data-markdown.ts` prints for it. A section
  * element, on a line of its own, prints more than a block in its place: sections of its own where
  * it stands, such as a block's files, after which only an anchored heading or a `<Demo>` may come,
@@ -42,10 +45,10 @@ import { mdxjs } from "micromark-extension-mdxjs";
 import type { CatalogSection } from "@elmeragroup/docs-catalog";
 
 import { OVERVIEW_SECTION_ID } from "../../src/lib/anchors.ts";
-import type { DocsRouteSection } from "../../src/lib/docs-route-files.ts";
-import { DOCS_ROUTE_SECTIONS } from "../../src/lib/docs-route-files.ts";
 import type { StaticPage } from "../../src/lib/pages.ts";
+import { MARKDOWN_GRAMMAR } from "./markdown-grammar.ts";
 import { renderDemo } from "./markdown.ts";
+import { normalizedPageText, splitFrontmatter } from "./page-frontmatter.ts";
 import { readDemoDeclaration } from "./page-source.ts";
 
 /** A prose page that cannot be read as sections, with the reason. */
@@ -70,12 +73,10 @@ export class ProsePageProblem extends Error {
   }
 }
 
-/** Where a demo of the page lives: its route section and slug, and its file in `demos/`. */
+/** Where a demo of the page lives: the page's route folder, and its file in `demos/`. */
 export type ProseDemoLocation = {
-  /** The docs section of the page, such as `handbook`. */
-  readonly section: DocsRouteSection;
-  /** The page's slug inside its section. */
-  readonly slug: string;
+  /** The page's route under the `(docs)` route group, such as `components/button/guidelines`. */
+  readonly route: string;
   /** The demo's file name inside the page's `demos/` directory. */
   readonly file: string;
 };
@@ -92,10 +93,18 @@ export type ProseDemo = {
 export type ProsePageInput = {
   /** The text of the page's `page.mdx`. */
   readonly source: string;
-  /** The page's manifest entry, whose label and description `<DocsPage>` renders as its title and lede. */
+  /**
+   * The page's manifest entry, or a guidance page's frontmatter, whose label and description
+   * `<DocsPage>` renders as its title and lede.
+   */
   readonly page: Pick<StaticPage, "href" | "label" | "description">;
   /** The page's file, as failures name it. */
   readonly label: string;
+  /**
+   * A markdown line the lead section prints after the lede, such as a Guidelines page's link to its
+   * component's Code twin, or `null` for none. The page renders the same link in its own head.
+   */
+  readonly leadLine: string | null;
   /** Reads one demo the page renders, or `null` when its file does not exist. */
   readonly readDemo: (location: ProseDemoLocation) => ProseDemo | null;
   /** The markdown of each library-data element the page may render, by element name. */
@@ -202,9 +211,6 @@ type CommentPrint = "remove" | "separate";
 /** The markdown comment that stands where removing an MDX comment would join two blocks. */
 const SEPARATOR = "<!-- -->";
 
-/** The grammar the markdown endpoint is read with: CommonMark and GitHub's extensions. */
-const MARKDOWN_GRAMMAR = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };
-
 /** The reader's context: the page's text, its inputs and how it fails. */
 type Reader = {
   readonly input: ProsePageInput;
@@ -224,7 +230,7 @@ export function proseSections(
   input: ProsePageInput
 ): Result.Result<readonly CatalogSection[], ProsePageProblem> {
   const reader: Reader = {
-    input,
+    input: { ...input, source: withoutFrontmatter(input.source) },
     fail: (node, reason) => {
       const line = node?.position?.start.line;
       throw new ProsePageProblem(input.label, line === undefined ? reason : `line ${String(line)} ${reason}`);
@@ -238,19 +244,38 @@ export function proseSections(
   }
 }
 
+/**
+ * The page's text, normalized as every page reader reads it, with its frontmatter block, when it
+ * opens with one, blanked to its line breaks. Every line number then stays the file's own.
+ */
+function withoutFrontmatter(source: string): string {
+  const text = normalizedPageText(source);
+  if (!text.startsWith("---\n")) return text;
+  let body: string;
+  try {
+    body = splitFrontmatter(text, "").body;
+  } catch {
+    // An unclosed block parses as markdown, which fails the page on its own.
+    return text;
+  }
+  return text.slice(0, text.length - body.length).replace(/[^\n]/gu, " ") + body;
+}
+
 function readSections(reader: Reader): readonly CatalogSection[] {
   const { input, fail } = reader;
   const { label, description } = input.page;
+  const { leadLine } = input;
   const text = (content: string): ParityNode => ({ kind: "text", content, children: [] });
   let current: OpenSection = {
     id: OVERVIEW_SECTION_ID,
     depth: 2,
     anchor: null,
     lead: {
-      markdown: `# ${label}\n\n${description}`,
+      markdown: [`# ${label}`, description, ...(leadLine === null ? [] : [leadLine])].join("\n\n"),
       expected: [
         { kind: "heading", content: "", children: [text(label)] },
         { kind: "paragraph", content: "", children: [text(description)] },
+        ...(leadLine === null ? [] : markdownNodes(leadLine)),
       ],
     },
     start: null,
@@ -434,29 +459,27 @@ function headingElement(node: RootContent): MdxJsxTextElement | null {
   return HEADING_ELEMENTS.has(only.name ?? "") ? only : null;
 }
 
-/** A `<Demo>` as its own section: its heading at its level, its file and its whole source. */
+/**
+ * A `<Demo>` as its own section: its heading at its level, its file and its whole source. It names
+ * the page it stands on by `page`, and its file lives in that page's `demos/` folder.
+ */
 function readDemoSection(reader: Reader, element: MdxJsxFlowElement): OpenSection {
   const { input, fail } = reader;
   const attributes = stringAttributes(reader, element, "level");
-  const declaration = readDemoDeclaration(attributes);
+  const declaration = readDemoDeclaration(attributes, "page");
   if (Result.isFailure(declaration)) return fail(element, declaration.failure);
-  const { slug, id, title, file } = declaration.success;
+  const { owner, id, title, file } = declaration.success;
   for (const child of element.children) {
     if (child.type === "mdxJsxFlowElement" && input.sectionElements.has(child.name ?? "")) {
       fail(child, `renders <${child.name ?? ""} /> inside a <Demo>, which prints none of its sections`);
     }
   }
-  const section = attributes.get("section") ?? "";
-  const routeSection = DOCS_ROUTE_SECTIONS.find((name) => name === section);
-  if (routeSection === undefined || `/${section}/${slug}` !== input.page.href) {
-    return fail(
-      element,
-      `names a <Demo> section "${section}" and slug "${slug}" on the ${input.page.href} page`
-    );
+  if (owner !== input.page.href) {
+    return fail(element, `names a <Demo> page "${owner}" on the ${input.page.href} page`);
   }
   const depth = demoDepth(reader, element, id);
   const demo =
-    input.readDemo({ section: routeSection, slug, file }) ??
+    input.readDemo({ route: owner.slice(1), file }) ??
     fail(element, `names the demo file ${file}, which does not exist`);
   const shown = [{ kind: "text", content: title, children: [] }];
   // The first line is the demo's heading, and the lines under it its file and source.

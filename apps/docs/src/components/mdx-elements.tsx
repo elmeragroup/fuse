@@ -4,16 +4,18 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import Link from "next/link";
 
 import { slugifyHeading } from "../lib/slug";
+import { cn } from "../lib/tv";
 import { DocsCodeBlock, DocsPlainCodeBlock } from "./docs-code-block";
 import { DocsInlineCode } from "./docs-inline-code";
 import { DocsSectionHeading } from "./docs-section-heading";
+import { DocsTable } from "./docs-table";
 
 /**
  * The element overrides `@next/mdx` applies to every authored `page.mdx`
- * (`mdx-components.tsx`). They exist for three reasons only: heading anchors, so the
+ * (`mdx-components.tsx`). They exist for four reasons only: heading anchors, so the
  * QuickNav TOC and the rendered page agree on ids without a rehype plugin, fenced code
- * rendered through `DocsCodeBlock`, the one highlighted code renderer, and links to the
- * site's own pages through `next/link`.
+ * rendered through `DocsCodeBlock`, the one highlighted code renderer, links to the
+ * site's own pages through `next/link`, and GitHub tables drawn as the site's other tables.
  */
 
 const HEADING_LEVELS = [2, 3, 4] as const;
@@ -143,4 +145,53 @@ export function MdxPre({ children, ...rest }: ComponentProps<"pre">): ReactEleme
     return cloneElement(children, { ...rest, ...children.props });
   }
   return <DocsCodeBlock {...rest} source={plainText(children)} />;
+}
+
+/** The text of each header cell in a table's head, in order. */
+function headerTexts(children: ReactNode): readonly string[] {
+  const head = Children.toArray(children).find(
+    (child): child is ReactElement<{ children?: ReactNode }> =>
+      isValidElement(child) && child.type === "thead"
+  );
+  if (head === undefined) return [];
+  return Children.toArray(head.props.children).flatMap((row) =>
+    isValidElement<{ children?: ReactNode }>(row)
+      ? Children.toArray(row.props.children).map((cell) => plainText(cell).trim())
+      : []
+  );
+}
+
+/**
+ * A GitHub table an authored page writes, drawn as `DocsTable` draws the site's other tables. It
+ * scrolls sideways inside its own box at phone width, so the box is a tab stop, named after the
+ * table's columns because a markdown table has no caption.
+ */
+export function MdxTable({ children, ...rest }: ComponentProps<"table">): ReactElement {
+  const columns = headerTexts(children).filter((text) => text !== "");
+  return (
+    <DocsTable.Wrap aria-label={`Table of ${columns.join(", ")}`}>
+      <DocsTable.Root {...rest}>{children}</DocsTable.Root>
+    </DocsTable.Wrap>
+  );
+}
+
+/** A GitHub table's header cell, as a column header. */
+export function MdxTh(props: ComponentProps<"th">): ReactElement {
+  return <DocsTable.HeaderCell scope="col" {...props} />;
+}
+
+/**
+ * A GitHub table's body cell. The table sits outside the prose styles, so a link in a cell takes the
+ * API reference's link underline here.
+ */
+export function MdxTd({ className, ...props }: ComponentProps<"td">): ReactElement {
+  return (
+    <DocsTable.BodyCell
+      className={cn(
+        "[&_a]:border-b [&_a]:border-border [&_a]:no-underline [&_a:hover]:border-current",
+        className
+      )}
+      {...props}
+    />
+  );
 }

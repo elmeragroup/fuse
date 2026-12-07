@@ -69,6 +69,8 @@ describe("search on the generated catalog", () => {
     { query: "dialog", pages: ["/components/dialog"], within: 1 },
     { query: "theme", pages: ["/handbook/theming"], within: 1 },
     { query: "isPending", pages: ["/components/button", "/components/confirm-button"], within: 1 },
+    // "A set of buttons" describes Toggle Group, and Button's title alone leaves "set" unmatched.
+    { query: "set button", pages: ["/components/toggle-group"], within: 1 },
     { query: "breaking change", pages: ["/releases"], within: 3 },
     { query: "language switcher", pages: ["/handbook/localization"], within: 3 },
     { query: "app shell with a sidebar and a header", pages: ["/blocks/app-shell"], within: 1 },
@@ -123,6 +125,12 @@ describe("search on the generated catalog", () => {
     { query: "areachart.tooltiptotal", href: "/components/chart#api-chart-tooltiptotal" },
   ])("lands the part $query on its API section", ({ query, href }) => {
     expect(hrefs(query, 1)).toEqual([href]);
+  });
+
+  // The title "Confirm button" holds every term of `onConfirm`, so no section has a term left to
+  // match, and a pattern that quotes the prop would outrank the part that documents it.
+  it("lands the prop onConfirm on the ConfirmButton part that documents it, in a search of every kind", () => {
+    expect(hrefs("onConfirm", 1)).toEqual(["/components/confirm-button#api-confirmbutton"]);
   });
 
   // A part's name can hold the words of a question. The part answers it when its own text takes up
@@ -202,6 +210,36 @@ describe("search on the generated catalog", () => {
     ] as const) {
       expect(text.includes(`](/handbook/palettes#${id})`) || text.includes(heading), id).toBe(true);
     }
+  });
+
+  // A design question searched among the guidance pages alone lands on the Loading pattern, and the
+  // section `read_doc` returns for it says which to choose.
+  it("answers a guidance search for a skeleton over a spinner with the Loading pattern's advice", () => {
+    const [first] = search(index, "skeleton instead of a spinner", 1, { kind: "guidance" }).hits;
+    expect(first?.href).toMatch(/^\/patterns\/loading#/u);
+    const text = (readDocs(library, [first?.href ?? ""])[0]?.text ?? "").replace(/\s+/gu, " ");
+    expect(text).toContain("Show a [Skeleton](/components/skeleton) instead of a spinner.");
+  });
+
+  // A query that names a guidance page's whole title asks for that page, though the title also names
+  // a component. A pattern whose title is no longer than a component's, such as Forms beside Form,
+  // leaves the component first.
+  it.each([
+    { query: "Button guidelines", href: "/components/button/guidelines#overview" },
+    { query: "DataTable guidelines", href: "/components/data-table/guidelines#overview" },
+    // SelectField and TextField also name the component's API part, which ranks a page first in
+    // most searches.
+    { query: "SelectField guidelines", href: "/components/select-field/guidelines#overview" },
+    { query: "TextField guidelines", href: "/components/text-field/guidelines#overview" },
+    { query: "forms", href: "/components/form#overview" },
+  ])("lands $query on $href in a search of every kind", ({ query, href }) => {
+    expect(hrefs(query, 1)).toEqual([href]);
+  });
+
+  // BankID is written as an identifier, but no reference page documents it as an export, so the
+  // reference pages do not rank above the pattern that covers signing in with it.
+  it("finds the Sign-in and signing pattern first for logging in with BankID", () => {
+    expect(hrefs("log in with BankID", 1).map(pageOf)).toEqual(["/patterns/sign-in-and-signing"]);
   });
 
   it("answers applying a brand theme with the section on setting the document theme", () => {

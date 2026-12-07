@@ -14,11 +14,8 @@ import { loadModule } from "../scripts/lib/recipe-values.ts";
 import {
   missingNavRoutes,
   missingStudioRoutes,
-  missingUsageRoutes,
   staticRouteFiles,
   studioRouteFile,
-  unlistedUsageRoutes,
-  usageRouteFile,
 } from "../scripts/lib/routes.ts";
 import { readRscStatus } from "../scripts/lib/rsc-status.ts";
 import { collectRecipeTokenSources } from "../scripts/lib/sources.ts";
@@ -486,18 +483,6 @@ describe("nav destination verification", () => {
     expect(missingStudioRoutes(STUDIO_PAGES, () => false)).toEqual(STUDIO_PAGES.map((page) => page.href));
     expect(missingStudioRoutes()).toEqual([]);
   });
-
-  it("names a Usage entry whose route or component page is gone, and a Usage route with no entry", () => {
-    // The probe stands in for a deleted Usage route file or a stray one; the slugs are made up, so
-    // the check reads only its arguments and the probe.
-    const pages = [{ slug: "button" }, { slug: "badge" }];
-    const components = ["badge", "button", "card"];
-    const present = new Set([usageRouteFile("button"), usageRouteFile("card")]);
-    const probe = (file: string): boolean => present.has(file);
-    expect(missingUsageRoutes(pages, components, probe)).toEqual(["badge"]);
-    expect(unlistedUsageRoutes(pages, components, probe)).toEqual(["card"]);
-    expect(missingUsageRoutes([{ slug: "retired" }], components, () => true)).toEqual(["retired"]);
-  });
 });
 
 describe("RSC classification", () => {
@@ -903,6 +888,20 @@ describe("markdown endpoint rendering", () => {
       depth: 2,
       markdown: '# Widget\n\nA widget.\n\n- Import: `import { ... } from "@elmeragroup/fuse/widget-extra";`',
     });
+  });
+
+  it("links a component's Guidelines twin from `overview`, after the lede", () => {
+    // Oracle: the lead section written out by hand, with the link line between lede and imports.
+    const [overview] = componentSections(
+      {
+        ...component,
+        apis: [...component.apis, { slug: "widget-extra", entry: "@elmeragroup/fuse/widget-extra" }],
+      },
+      { view: "Guidelines", title: "Widget guidelines", markdownUrl: "/components/widget/guidelines.md" }
+    );
+    expect(overview?.markdown).toBe(
+      '# Widget\n\nA widget.\n\nGuidelines: [Widget guidelines](/components/widget/guidelines.md)\n\n- Import: `import { ... } from "@elmeragroup/fuse/widget-extra";`'
+    );
   });
 
   it("fences a demo source holding a three-backtick line so the whole source stays code", () => {

@@ -1,0 +1,129 @@
+---
+title: Alert guidelines
+description: When to use an Alert, which status to pick, adding an action, how it is announced and how to write the message.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { AlertAddAnAction } from "./demos/alert-add-an-action";
+import { AlertChooseAStatus } from "./demos/alert-choose-a-status";
+import { AlertHowItIsAnnounced } from "./demos/alert-how-it-is-announced";
+import { AlertTitleDescriptionAndLists } from "./demos/alert-title-description-and-lists";
+import { AlertWriteTheMessage } from "./demos/alert-write-the-message";
+
+export const metadata = guidelineMetadata("alert");
+
+<DocsPage href="/components/alert/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use an alert**
+
+- For a status that should stay on the page until it changes, such as meters that are offline.
+- For context people need beside the content, such as scheduled maintenance.
+
+**Use something else**
+
+- A brief notification that can go away on its own: a [toast](/components/toast).
+- A problem with one form field: the field's own error message, through [Field](/components/field).
+- A question people must answer before they go on: an [alert dialog](/components/alert-dialog).
+
+<h2 id="choose-a-status">Choose a status</h2>
+
+The status sets the alert's colors and its icon. Each status has its own icon, so the color is never
+the only signal.
+
+<Demo
+  page="/components/alert/guidelines"
+  id="choose-a-status-demo"
+  title="Five statuses"
+  level={3}
+  file="alert-choose-a-status.tsx">
+  <AlertChooseAStatus />
+</Demo>
+
+- **Default.** A neutral notice on the panel surface.
+- **Info.** Something worth knowing that needs no action.
+- **Success.** Things are working, or a task finished well.
+- **Warning.** Something may go wrong, or needs attention soon.
+- **Destructive.** Something failed or blocks work now.
+
+Pick the status from what the message means, not the color you want on the page.
+
+<h2 id="title-description-and-lists">Title, description and lists</h2>
+
+<Demo
+  page="/components/alert/guidelines"
+  id="title-description-and-lists-demo"
+  title="A title alone and a title with a list"
+  level={3}
+  file="alert-title-description-and-lists.tsx">
+  <AlertTitleDescriptionAndLists />
+</Demo>
+
+- **Title only.** When the title says it all, leave out the description.
+- **With a list.** The description can hold paragraphs and lists. It is never cut off.
+
+<h2 id="add-an-action">Add an action</h2>
+
+<Demo
+  page="/components/alert/guidelines"
+  id="add-an-action-demo"
+  title="A warning with an action"
+  level={3}
+  file="alert-add-an-action.tsx">
+  <AlertAddAnAction />
+</Demo>
+
+- An alert has at most one action, a button at its end in the status color.
+- An action has both a label and something it does. TypeScript rejects
+  [`actionLabel`](/components/alert#api-alert-root) without
+  [`onAction`](/components/alert#api-alert-root).
+- Write a label that makes sense without the alert text, such as Retry sync rather than Retry.
+
+<h2 id="how-it-is-announced">How it is announced</h2>
+
+<Demo
+  page="/components/alert/guidelines"
+  id="how-it-is-announced-demo"
+  title="Three ways to announce"
+  level={3}
+  file="alert-how-it-is-announced.tsx">
+  <AlertHowItIsAnnounced />
+</Demo>
+
+- **Interrupts.** The default. Screen readers read the alert at once when it appears or changes.
+  Keep it for errors and warnings that need attention now.
+- **Waits its turn.** For information, such as Draft saved. Read after the screen reader finishes
+  speaking, and only when its text changes.
+- **Not announced.** For a notice that is part of the page from the start. People find it while
+  reading.
+
+Tell the developer which of the three you need. Interrupting is right only when people must stop and
+act.
+
+<h2 id="write-the-message">Write the message</h2>
+
+<Demo
+  page="/components/alert/guidelines"
+  id="write-the-message-demo"
+  title="Do and don't"
+  level={3}
+  file="alert-write-the-message.tsx">
+  <AlertWriteTheMessage />
+</Demo>
+
+- **Do.** The title says what is wrong. The description says what it means for people.
+- **Don't.** The color and icon already say error. The words should say which problem and what
+  happens now.
+
+More in [Feedback](/patterns/feedback).
+
+<h2 id="accessibility">Accessibility</h2>
+
+- The icon is decorative. Screen readers skip it, so the title must say the status in words.
+- The title is a heading, level 3 unless the page needs another level to keep its outline in order.
+- The title and description follow document density: 14px when dense, 16px when comfortable.
+- The alert takes no keyboard input. Only its action button, when there is one, is reached with Tab.
+- Every alert has a title.
+
+</DocsPage>

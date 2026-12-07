@@ -39,7 +39,7 @@
       "alert-icon-fill.tsx",
       "alert-icon-regular.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "alert-dialog": {
     "title": "Alert Dialog",
@@ -63,7 +63,7 @@
       "alert-dialog-custom-icon.tsx",
       "alert-dialog-cancel-label.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "area-chart": {
     "title": "Area Chart",
@@ -190,7 +190,7 @@
       "badge-small.tsx",
       "badge-large.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "bar-chart": {
     "title": "Bar Chart",
@@ -259,7 +259,7 @@
       "button-predictive-intent.tsx",
       "button-as-link.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "button-group": {
     "title": "Button Group",
@@ -435,7 +435,7 @@
       "checkbox-description.tsx",
       "checkbox-description-link.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "checkbox-card": {
     "title": "Checkbox Card",
@@ -630,7 +630,7 @@
       "data-table-empty.tsx",
       "data-table-plain-parts.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "data-table-filter": {
     "title": "Data Table Filter",
@@ -758,7 +758,7 @@
       "dialog-form.tsx",
       "dialog-scrolling.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "dropdown-menu": {
     "title": "Dropdown Menu",
@@ -1415,7 +1415,7 @@
       "select-field-read-only.tsx",
       "select-field-form-error.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "selection-item": {
     "title": "Selection Item",
@@ -1592,7 +1592,7 @@
       "switch-invalid.tsx",
       "switch-form.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "table": {
     "title": "Table",
@@ -1613,7 +1613,7 @@
   "tabs": {
     "title": "Tabs",
     "demos": ["tabs-demo.tsx", "tabs-line.tsx", "tabs-vertical.tsx", "tabs-icons.tsx", "tabs-disabled.tsx"],
-    "usage": true
+    "guidelines": true
   },
   "text": {
     "title": "Text",
@@ -1660,7 +1660,7 @@
       "text-field-icon.tsx",
       "text-field-numeric.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "textarea": {
     "title": "Textarea",
@@ -1722,7 +1722,7 @@
       "toast-bottom-center.tsx",
       "toast-module-manager.tsx"
     ],
-    "usage": true
+    "guidelines": true
   },
   "toggle": {
     "title": "Toggle",

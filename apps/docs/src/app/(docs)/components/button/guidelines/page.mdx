@@ -1,0 +1,114 @@
+---
+title: Button guidelines
+description: When to use a Button, which variant and size to pick, icons, states and how to write the label.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { ButtonIcons } from "./demos/button-icons";
+import { ButtonLabelDoAndDont } from "./demos/button-label-do-and-dont";
+import { ButtonMainAction } from "./demos/button-main-action";
+import { ButtonSizes } from "./demos/button-sizes";
+import { ButtonStates } from "./demos/button-states";
+import { ButtonVariants } from "./demos/button-variants";
+
+export const metadata = guidelineMetadata("button");
+
+<DocsPage href="/components/button/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+Use a button to do something, such as save, send, add or confirm, or to open a dialog, sheet or
+menu. Use something else when:
+
+- Going to another page: use a link, or a [Button rendered as a link](/components/button#as-link).
+- Turning a setting on or off: use a [Switch](/components/switch).
+- Deleting for good: use a [ConfirmButton](/components/confirm-button) or an
+  [AlertDialog](/components/alert-dialog).
+
+<h2 id="choose-a-variant">Choose a variant</h2>
+
+The [`variant`](/components/button#api-button) tells people how important an action is. Give
+each view or dialog one main action, and make everything else quieter.
+
+<Demo
+  page="/components/button/guidelines"
+  id="variants"
+  title="Variants"
+  level={3}
+  file="button-variants.tsx">
+  <ButtonVariants />
+</Demo>
+
+<Demo
+  page="/components/button/guidelines"
+  id="main-action"
+  title="One main action"
+  level={3}
+  file="button-main-action.tsx">
+  <ButtonMainAction />
+</Demo>
+
+Put the main action last, with its alternative beside it.
+
+<h2 id="size">Size</h2>
+
+<Demo page="/components/button/guidelines" id="sizes" title="Sizes" level={3} file="button-sizes.tsx">
+  <ButtonSizes />
+</Demo>
+
+- Use the default size almost everywhere.
+- Small and extra small fit dense tables and toolbars.
+- Don't change the size to fix spacing. Comfortable density already makes buttons roomier.
+
+<h2 id="icons">Icons</h2>
+
+<Demo page="/components/button/guidelines" id="button-icons" title="Icons" level={3} file="button-icons.tsx">
+  <ButtonIcons />
+</Demo>
+
+- Add an icon when it makes the action quicker to recognize, not to decorate it.
+- Give an icon-only button an `aria-label`. TypeScript asks for one at the icon sizes.
+- Give an icon-only button a [Tooltip](/components/tooltip) with the same words as its name.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/button/guidelines"
+  id="button-states"
+  title="States"
+  level={3}
+  file="button-states.tsx">
+  <ButtonStates />
+</Demo>
+
+- While an action runs, set [`isPending`](/components/button#api-button). The button
+  shows a spinner, blocks a second click and keeps focus. Keep its label, and say what is happening
+  in a `role="status"` region beside it, because `aria-busy` announces nothing.
+- When an action is unavailable, prefer
+  [`isVisuallyDisabled`](/components/button#api-button) and say why next to the
+  button. It stays focusable, so people can still reach it and learn why. A `disabled` button leaves
+  the focus order.
+- Every button shows a focus ring when reached by keyboard. Never hide it.
+
+<h2 id="write-the-label">Write the label</h2>
+
+<Demo
+  page="/components/button/guidelines"
+  id="label-do-and-dont"
+  title="A label that names the action"
+  level={3}
+  file="button-label-do-and-dont.tsx">
+  <ButtonLabelDoAndDont />
+</Demo>
+
+- Write a verb and its object, in sentence case, so people know what happens before they click.
+- Don't write OK, Yes or Submit. People then reread the question to learn what they agreed to.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- A button works with Enter and Space, and with a screen reader, without extra work.
+- Every button is at least 24 by 24 pixels to tap, at both densities.
+- The label is the name people hear, so the words on screen are the words read out.
+- Keep the focus ring visible.
+
+</DocsPage>

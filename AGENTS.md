@@ -98,8 +98,9 @@ rule goes into the JSDoc of the prop it concerns, which the API reference and th
 endpoint render.
 An authored page written as `page.mdx` holds one `<DocsPage>`. Write each anchored heading as
 `<h2 id="…">` or `<h3 id="…">` on its own line, give every fence a language and a
-`{/* prettier-ignore */}` line, write every link inline rather than as a reference, and print
-library data and every table only through a data element. A data element, and any other styled
+`{/* prettier-ignore */}` line, and write every link inline rather than as a reference. Write a
+table of authored prose as a GitHub table, which the markdown twin prints as written, and print
+library data only through a data element. A data element, and any other styled
 or computed content a page renders, lives in `src/components/page-data.tsx`, or in a module of its
 own in `src/components` when it is a client component or renders one, so a page loads only the
 client code it renders. `scripts/lib/prose-page.ts` splits the page into its markdown twin
@@ -108,7 +109,8 @@ An MDX file imports each component it renders, by name or as a default, from its
 `src/components` or a package entry of `@elmeragroup/fuse`, unless `mdx-components.tsx` registers
 it, and renders each component it imports. Only the Sidebar page imports the library Sidebar.
 Its one export is `export const metadata = pageMetadata("/href")`, with `pageMetadata` imported
-from `src/components/docs-page`, or `componentMetadata("slug")` imported from `src/lib/component-page`. It writes no
+from `src/components/docs-page`, `componentMetadata("slug")` imported from `src/lib/component-page`,
+or on a guidance page the call its route names. It writes no
 `class`, `className` or `style`, no HTML element besides `<h2 id>` and `<h3 id>`, no spread, an attribute
 expression only as a number or boolean such as `level={3}`, and braces only around a comment.
 Its prose uses US spelling.
@@ -121,11 +123,19 @@ Each example stages one instance of the page's component, with its own parts and
 Another Fuse component appears only when the subject cannot work without it. A clickable
 control that the subject does not style itself, such as an overlay trigger, is a Fuse `Button`.
 The one-subject rule and the no-prose rule apply to a component page, the Code tab.
-A component listed in `USAGE_PAGES` (`apps/docs/src/lib/usage-pages.ts`) also has a Usage tab,
-`components/<slug>/usage/page.tsx`: guidance prose for designers, built from the blocks in
-`src/components/usage-page.tsx`, with every example a real Fuse component. A Usage example may
-stage several instances to compare them. A consumer rule a Usage page states also goes into the
-JSDoc of the prop it concerns.
+A guidance page holds design guidance in prose: a component's Guidelines at
+`components/<slug>/guidelines/page.mdx`, which `guidelineMetadata("slug")` names, or a pattern at
+`patterns/<slug>/page.mdx`, which `patternMetadata("slug")` names. Its route publishes it, so no
+manifest lists it. It opens with frontmatter: `title` and `description`, and on a pattern `covers`,
+the component slugs it uses, and an optional `order`. Every published page has sections, and
+generation fails a route with none. A guidance page links the API part that owns a fact with the
+prop as the link text, such as ``[`isPending`](/components/button#api-button)``, and keeps the rule
+in the prop's JSDoc. Generation fails a link that `read_doc` cannot resolve, and a prop the part has
+no row for. Each comparison is one demo in the page's `demos` folder, rendered as
+`<Demo page="/route">` with the `file` its children are imported from, staging real Fuse
+components, several instances where it compares them. The demo file holds the Fuse setup it shows, because Code view and
+the markdown twin print that file alone; only fixture data may sit in a module beside it. A pattern
+lists its `covers` with `<ComponentsUsed />`.
 Generate API artifacts and exports through their scripts, including after rebase.
 Put implementation rationale beside its owner. Track unresolved work as GitHub
 issues, never in a `TODO.md` or other backlog file, and cite the issue number

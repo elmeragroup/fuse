@@ -31,10 +31,19 @@ const docsTable = tv({
 
 const { wrap, root, caption } = docsTable();
 
-type DocsTableWrapProps = ComponentProps<"div"> & {
-  /** The id of the heading the table sits under, which names the scroller for screen readers. */
-  "aria-labelledby": string;
-};
+/** What names the scroller for screen readers: the heading the table sits under, or a label. */
+type DocsTableWrapName =
+  | {
+      /** The id of the heading the table sits under. */
+      "aria-labelledby": string;
+      "aria-label"?: never;
+    }
+  | {
+      /** A name, for a table under no heading of its own, such as one an MDX page writes. */
+      "aria-label": string;
+      "aria-labelledby"?: never;
+    };
+type DocsTableWrapProps = Omit<ComponentProps<"div">, "aria-label" | "aria-labelledby"> & DocsTableWrapName;
 type DocsTableRootProps = ComponentProps<"table">;
 type DocsTableCaptionProps = ComponentProps<"caption">;
 type DocsTableHeaderCellProps = ThHTMLAttributes<HTMLTableCellElement> & {

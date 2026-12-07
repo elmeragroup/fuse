@@ -7,7 +7,7 @@ import { Empty } from "@elmeragroup/fuse/empty";
 import { MagnifyingGlass } from "@elmeragroup/fuse/icons";
 import { SearchField } from "@elmeragroup/fuse/search-field";
 
-import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+import { AnatomyMarker } from "../../../../../components/anatomy-marker";
 
 const INVOICES = [
   "Invoice 1043 · October 2026",

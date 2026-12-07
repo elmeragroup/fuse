@@ -1,0 +1,120 @@
+---
+title: Data display
+description: Tables, filters, pagination and what a table becomes on a phone.
+covers:
+  [
+    data-table,
+    data-table-filter,
+    table,
+    description-list,
+    pagination,
+    search-field,
+    badge,
+    dropdown-menu,
+    empty,
+  ]
+order: 6
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { DataDisplayAnatomy } from "./demos/data-display-anatomy";
+import { DataDisplayDoAndDont } from "./demos/data-display-do-and-dont";
+
+export const metadata = patternMetadata("data-display");
+
+<DocsPage href="/patterns/data-display">
+
+<h2 id="when-to-use">When to use</h2>
+
+Show records so people can scan, compare and act on them. Pick the lightest component that does the
+job, and plan for a narrow screen.
+
+| What you show | Use                                             | For                                                                                                  |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| One record    | [DescriptionList](/components/description-list) | The fields of one customer, meter or agreement, as label and value pairs.                            |
+| A few rows    | [Table](/components/table)                      | A short, fixed set of rows that nobody needs to sort, page or select, such as a month's consumption. |
+| Many rows     | [DataTable](/components/data-table)             | Rows to sort, page, select or hide columns from. It is built on TanStack Table.                      |
+
+<Demo page="/patterns/data-display" id="anatomy" title="Anatomy" file="data-display-anatomy.tsx">
+  <DataDisplayAnatomy />
+</Demo>
+
+Search for a customer, sort by a column header, or search for something that matches nothing to see
+the empty state. The parts:
+
+1. **Toolbar.** Search and filters above the table. Your app builds it, from
+   [SearchField](/components/search-field) and, for filters on columns,
+   [DataTableFilter](/components/data-table-filter).
+2. **Sort button.** `header.SortButton` in a column header. The header cell carries `aria-sort`.
+3. **Status.** A [Badge](/components/badge) whose word says the status, so color is never the only
+   signal.
+4. **Amounts.** `cell.CurrencyCell` formats for the locale with tabular figures. Right-align the cell
+   and its header, so the digits line up.
+5. **Row actions.** `actionsColumn` puts a menu in each row, named after the row through
+   `getRowName`.
+6. **Pagination.** `table.Pagination` reads "Page N of M" and offers the page sizes you pass.
+7. **Empty state.** Content's `empty` replaces the "No results." row, here with an
+   [Empty](/components/empty) and a way back.
+
+For selection and column visibility, add `selectColumn`, which draws a checkbox in each row, and
+`table.ColumnToggle`, which hides and shows columns.
+
+<h2 id="behavior">Behavior</h2>
+
+Fuse draws the markup, the sort buttons, pagination, the column menu, selection and the default
+cells. Your app chooses the TanStack features, holds the state and fetches the data.
+
+| Moment                    | What happens                                                                                                                                                            | Owner             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| The server pages the rows | Pass `total` to `table.Pagination`. A known `pageCount` reads "Page N of M". An unknown total with `hasMore`, for a cursor API, reads "Page N" and keeps Last disabled. | Fuse and your app |
+| A row is clicked          | `table.Row`'s `onPress` ignores clicks on links, buttons, inputs and open menus in the row. Give keyboard users the same action as a link or button in the row.         | Fuse and your app |
+| The data changes identity | TanStack resets the page index, so keep `data` stable between renders: at module level, or memoized on what filters it.                                                 | Your app          |
+| Rendered on the server    | Pass `timeZone` to date cells, or to `LocaleProvider`. Without one, the server and the browser each use their own zone, and the text can differ.                        | Your app          |
+| A narrow screen           | The table scrolls sideways inside its own box, and the page size, page status and page buttons wrap onto more lines.                                                    | Fuse              |
+| Nothing matches           | The table shows one row with `empty`, or "No results.". Say why, and offer a way back. See [Empty and error states](/patterns/empty-and-error-states).                  | Fuse and your app |
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+- Do right-align amounts in one format with tabular figures, so the digits line up.
+- Don't left-align amounts, or mix formats in one column.
+- Do put a link or button in the row, so a row click has a keyboard twin.
+- Don't make the row click the only way to open the record.
+- Do use a DescriptionList for the fields of one record.
+- Don't lay out one record as a table with a single row.
+
+<Demo
+  page="/patterns/data-display"
+  id="data-display-do-and-dont"
+  title="Amounts, row clicks and single records"
+  level={3}
+  file="data-display-do-and-dont.tsx">
+  <DataDisplayDoAndDont />
+</Demo>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- `aria-sort` on the header of the sorted column.
+- Row action triggers named after their row, such as "Actions for invoice 1042".
+- An "Actions" column header for assistive technology, with no visible text.
+- `aria-busy` on a loading table, and the page status in a live region.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Name the table with `aria-label` on `table.Content`, or a caption.
+- Give every row click a link or button twin.
+- Label the search field, and announce the result count after filtering.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [Empty and error states](/patterns/empty-and-error-states): no rows, or a load that failed.
+- [Loading](/patterns/loading): skeleton rows while the data arrives.
+- [Destructive actions](/patterns/destructive-actions): removing a row.
+- [App shell](/blocks/app-shell): these tables in a whole app, with a filter bar, selection and a
+  Sheet for each invoice.
+
+</DocsPage>

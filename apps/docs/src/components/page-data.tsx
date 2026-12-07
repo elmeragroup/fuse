@@ -8,9 +8,11 @@ import type { ElmeraIconProps } from "@elmeragroup/fuse/icons";
 import { blockRouteTable } from "../app/(docs)/blocks/app-shell/block-files";
 import { APP_SHELL_ROUTES } from "../generated/app-shell-routes";
 import { DENSITY_CATALOG } from "../generated/density-catalog";
+import { GUIDANCE_OUTLINES } from "../generated/guidance-outlines";
 import { OTHER_ROLE_TOKENS } from "../generated/token-reference";
 import { DATA_ENDPOINTS } from "../lib/data-endpoints";
 import { INSTALL_COMMAND } from "../lib/docs-model";
+import { patternsInOrder } from "../lib/guidance";
 import type { BrandColumn, BrandRow, CuratedIconName, ProseTable } from "../lib/page-data";
 import {
   BRAND_COLUMNS,
@@ -256,6 +258,22 @@ export function OtherRoleTable({ labelledBy }: TableProps): ReactElement {
         </tbody>
       </DocsTable.Root>
     </DocsTable.Wrap>
+  );
+}
+
+/**
+ * Every pattern page, in the order of the Patterns nav group, each linked by its title and followed
+ * by its description, from the guidance outline generation wrote.
+ */
+export function PatternIndex(): ReactElement {
+  return (
+    <ul>
+      {patternsInOrder(GUIDANCE_OUTLINES).map(({ href, title, description }) => (
+        <li key={href}>
+          <Link href={href}>{title}</Link>: {description}
+        </li>
+      ))}
+    </ul>
   );
 }
 

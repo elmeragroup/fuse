@@ -55,7 +55,7 @@ describe("Live code", () => {
     // Oracle: the Small example's own file, with `isPending={false}` written in after the tag name,
     // as the serializer adds a prop the source does not write and spells a cleared boolean, and
     // `size="sm"` written as `size="lg"`.
-    const source = readDemoSource({ section: "components", slug: "button", file: "button-small.tsx" }).source;
+    const source = readDemoSource({ route: "components/button", file: "button-small.tsx" }).source;
     expect(source).toContain('<Button size="sm">');
     const edited = source.replace('<Button size="sm">', '<Button isPending={false} size="lg">');
     const context = await browser().newContext({
@@ -240,8 +240,7 @@ describe("Live code", () => {
     // the first `<Button` after `PAGES.map`, one button per name the source's `PAGES` lists, and
     // Button writes the size it draws to `data-size`.
     const source = readDemoSource({
-      section: "components",
-      slug: "button-group",
+      route: "components/button-group",
       file: "button-group-nested.tsx",
     }).source;
     const lines = source.split("\n");
@@ -735,8 +734,7 @@ describe("Live code", () => {
     // Oracle: the Shortcuts Dropdown Menu demo, whose items render only while its menu is open.
     // Its Profile item's tag is the line above the line that reads "Profile".
     const lines = readDemoSource({
-      section: "components",
-      slug: "dropdown-menu",
+      route: "components/dropdown-menu",
       file: "dropdown-menu-shortcuts.tsx",
     }).source.split("\n");
     const profileLine = lines.findIndex((line) => line.includes("Profile"));

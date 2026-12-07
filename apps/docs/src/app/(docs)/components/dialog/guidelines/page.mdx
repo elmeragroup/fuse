@@ -1,0 +1,136 @@
+---
+title: Dialog guidelines
+description: When to use a Dialog, its anatomy and sizes, the ways to close it, long content and how to write the title.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { DialogAnatomy } from "./demos/dialog-anatomy";
+import { DialogLongContent } from "./demos/dialog-long-content";
+import { DialogSize } from "./demos/dialog-size";
+import { DialogWaysToClose } from "./demos/dialog-ways-to-close";
+import { DialogWriteTheTitle } from "./demos/dialog-write-the-title";
+
+export const metadata = guidelineMetadata("dialog");
+
+<DocsPage href="/components/dialog/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a dialog**
+
+- For a short task that needs the page to wait, such as a call-back form.
+- For content people read and then close, such as terms.
+
+**Use something else**
+
+- A decision people must answer before the app goes on: an [alert dialog](/components/alert-dialog).
+  A press outside does not close it.
+- A panel that slides in from the edge of the screen: a [sheet](/components/sheet).
+- Content next to its trigger while the page stays usable: a [popover](/components/popover).
+
+<h2 id="anatomy">Anatomy</h2>
+
+<Demo
+  page="/components/dialog/guidelines"
+  id="anatomy-demo"
+  title="The parts of a dialog"
+  level={3}
+  file="dialog-anatomy.tsx">
+  <DialogAnatomy />
+</Demo>
+
+1. **Title.** Names the dialog for screen readers.
+1. **Description.** Optional muted text under the title, read with it.
+1. **Footer.** The actions, in a row at the end. On narrow screens they stack, and the last one goes
+   on top.
+1. **Close button.** A plain X in the corner, shown by default.
+1. **Scrim.** A light tint over the page, which also blurs it.
+
+Anything else, such as a form, goes between the title and the footer.
+
+<h2 id="size">Size</h2>
+
+The [`size`](/components/dialog#api-dialog-content) prop of Dialog.Content sets the dialog's widest
+width. It never grows past 90% of the screen width.
+
+<Demo
+  page="/components/dialog/guidelines"
+  id="size-demo"
+  title="Three widths"
+  level={3}
+  file="dialog-size.tsx">
+  <DialogSize />
+</Demo>
+
+- **sm.** Small.
+- **md.** The default.
+- **4xl.** For content that needs the room, such as a table.
+
+- Small to 7xl follow the standard container widths. 8xl, 9xl and 10xl stop at 1366, 1536 and 1920
+  pixels.
+- Keep the default for short tasks. Go wider only when the content needs the room, such as a table.
+
+<h2 id="ways-to-close">Ways to close</h2>
+
+<Demo
+  page="/components/dialog/guidelines"
+  id="ways-to-close-demo"
+  title="Close from the corner or the footer"
+  level={3}
+  file="dialog-ways-to-close.tsx">
+  <DialogWaysToClose />
+</Demo>
+
+- **Corner button.** Shown by default. Screen readers call it Close, in the user's language.
+- **Footer button.** An outline button after the footer actions. You can rename it, for example to
+  Cancel.
+
+- **Escape key.** Closes the dialog. Focus goes back to what opened it.
+- **Press outside.** A press on the scrim closes it. An alert dialog stays open.
+
+If you hide the corner button with
+[`showCloseButton`](/components/dialog#api-dialog-content), keep a close button inside the dialog, such as Cancel in the footer.
+Touch screen reader users need it to leave.
+
+<h2 id="long-content">Long content</h2>
+
+<Demo
+  page="/components/dialog/guidelines"
+  id="long-content-demo"
+  title="A dialog with long content"
+  level={3}
+  file="dialog-long-content.tsx">
+  <DialogLongContent />
+</Demo>
+
+- The dialog grows to the screen height less 32 pixels, then scrolls.
+- Open long content at its title, so people start reading at the top instead of at the first button.
+
+<h2 id="write-the-title">Write the title</h2>
+
+<Demo
+  page="/components/dialog/guidelines"
+  id="write-the-title-demo"
+  title="Do and don't"
+  level={3}
+  file="dialog-write-the-title.tsx">
+  <DialogWriteTheTitle />
+</Demo>
+
+- **Do.** The same words as the button that opened it. People know they are in the right place.
+- **Don't.** A vague title, such as Please note, makes people read the whole dialog to learn what it
+  is for.
+
+Every dialog has a title. It is the dialog's name.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- When it opens, focus moves to the first thing inside you can tab to. Opened by touch, the dialog
+  itself takes focus, so the on-screen keyboard stays down.
+- While it is open, focus stays inside, and the page behind cannot be scrolled or pressed.
+- Escape closes it, and focus returns to the button that opened it.
+- The title names the dialog and the description is read with it.
+- The corner and footer close buttons are named in the user's language, such as Close in English and Lukk in
+  Norwegian.
+
+</DocsPage>

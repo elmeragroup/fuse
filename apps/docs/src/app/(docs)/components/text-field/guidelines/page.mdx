@@ -1,0 +1,123 @@
+---
+title: TextField guidelines
+description: When to use a TextField, its anatomy, variants and states, how to write the label, help and error, and numbers that are names.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { TextFieldAnatomy } from "./demos/text-field-anatomy";
+import { TextFieldChooseAVariant } from "./demos/text-field-choose-a-variant";
+import { TextFieldNumbersThatAreNames } from "./demos/text-field-numbers-that-are-names";
+import { TextFieldStates } from "./demos/text-field-states";
+import { TextFieldWriteTheLabelHelpAndError } from "./demos/text-field-write-the-label-help-and-error";
+
+export const metadata = guidelineMetadata("text-field");
+
+<DocsPage href="/components/text-field/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a text field**
+
+- For a short answer on one line.
+- For numbers that are names, not amounts: meter numbers, customer numbers, postcodes.
+
+**Use something else**
+
+- Several lines: a [textarea field](/components/textarea-field).
+- Amounts and quantities: a [number field](/components/number-field).
+- Phone numbers: a [phone number field](/components/phone-number-field).
+- A known list of answers: a [select field](/components/select-field) or [radio
+  group](/components/radio-group).
+
+<h2 id="anatomy">Anatomy</h2>
+
+<Demo
+  page="/components/text-field/guidelines"
+  id="anatomy-demo"
+  title="The parts of a text field"
+  level={3}
+  file="text-field-anatomy.tsx">
+  <TextFieldAnatomy />
+</Demo>
+
+1. **Label.** Always visible. It names the field for everyone, screen readers included.
+1. **Input.** Sized to the answer you expect.
+1. **Error.** Appears directly under the input, above the description, and says how to fix the answer.
+1. **Description.** Optional. A format, or why you ask.
+
+<h2 id="choose-a-variant">Choose a variant</h2>
+
+<Demo
+  page="/components/text-field/guidelines"
+  id="choose-a-variant-demo"
+  title="Default, card and inline"
+  level={3}
+  file="text-field-choose-a-variant.tsx">
+  <TextFieldChooseAVariant />
+</Demo>
+
+- **Default.** Forms and dialogs. Use this unless one of the others fits.
+- **Card.** One important value that deserves a card of its own, such as in a calculator.
+- **Inline.** Editing in place, in tables and summaries. The border shows on hover and focus.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/text-field/guidelines"
+  id="states-demo"
+  title="Read-only, disabled, checking and verified"
+  level={3}
+  file="text-field-states.tsx">
+  <TextFieldStates />
+</Demo>
+
+- **Read only.** People can see, select and copy the value. Prefer it to disabled when the value
+  matters.
+- **Disabled.** The field does not apply right now. Say why nearby, or hide it.
+- **Checking.** A spinner by the label while the answer is checked, such as a meter lookup.
+- **Verified.** A check once the answer is confirmed. Only use it when you really checked.
+
+<h2 id="write-the-label-help-and-error">Write the label, help and error</h2>
+
+<Demo
+  page="/components/text-field/guidelines"
+  id="write-the-label-help-and-error-demo"
+  title="Do and don't"
+  level={3}
+  file="text-field-write-the-label-help-and-error.tsx">
+  <TextFieldWriteTheLabelHelpAndError />
+</Demo>
+
+- **Do.** A short label, the format and where to find it in the description.
+- **Don't.** A placeholder as the label disappears as soon as people type, and with it the format.
+- **Do.** The error says how to fix it.
+- **Don't.** “Invalid” tells people something is wrong, not what to do.
+
+- Never use the placeholder as the label.
+- Say how to fix the answer in the error, not only that it is wrong.
+
+When to validate and how to group fields: [Forms](/patterns/forms).
+
+<h2 id="numbers-that-are-names">Numbers that are names</h2>
+
+For meter, customer and account numbers, ask for digits only with
+[`filter="numeric"`](/components/text-field#api-textfield). The field drops spaces and other
+characters people paste, so `912 34 567` from an invoice fits, and phones show the number keypad.
+
+<Demo
+  page="/components/text-field/guidelines"
+  id="numbers-that-are-names-demo"
+  title="A number that is a name"
+  level={3}
+  file="text-field-numbers-that-are-names.tsx">
+  <TextFieldNumbersThatAreNames />
+</Demo>
+
+<h2 id="accessibility">Accessibility</h2>
+
+- The label, description and error are read out with the field, so screen reader users hear the
+  format and the fix too.
+- A field without a visible label still has a name. Agree it with the developer.
+- Show errors in text, not by the red border alone. Field writes the error out as text.
+
+</DocsPage>

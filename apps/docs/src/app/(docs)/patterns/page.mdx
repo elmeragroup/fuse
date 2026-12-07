@@ -1,0 +1,35 @@
+import { DocsPage, pageMetadata } from "../../../components/docs-page";
+import { PatternIndex } from "../../../components/page-data";
+
+export const metadata = pageMetadata("/patterns");
+
+<DocsPage href="/patterns">
+
+A component page documents one part. Each pattern starts from a problem every product meets, and
+shows the parts that solve it, live.
+
+<h2 id="patterns">Patterns</h2>
+
+<PatternIndex />
+
+<h2 id="page-anatomy">Page anatomy</h2>
+
+Every pattern page has these sections, in this order. Some add an Anatomy section that names each
+part of a live demo.
+
+| Section         | What it holds                                                    |
+| --------------- | ---------------------------------------------------------------- |
+| When to use     | The problem the pattern solves, and what to use instead.         |
+| Example         | A live demo built from Fuse components.                          |
+| Behavior        | What happens at each step, and whether Fuse or your app owns it. |
+| Do and don't    | Paired guidance, each pair staged with real components.          |
+| Accessibility   | What Fuse handles, and what your app must still do.              |
+| Components used | A link to each component's page.                                 |
+| Related         | The patterns to read next, and why.                              |
+
+<h2 id="suggest">Suggest a pattern</h2>
+
+Patterns are written from product work. Open an issue with a screenshot, the components the screen
+uses and the problem it solves.
+
+</DocsPage>

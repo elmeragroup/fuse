@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { GUIDANCE_OUTLINES } from "../../../../generated/guidance-outlines";
 import { docsHrefFromSegments, docsSegmentsFromHref } from "../../../../lib/og-metadata";
 import { HOME_PAGE, STATIC_PAGES } from "../../../../lib/pages";
 import { loadElmeraMark } from "../../../../og/og-assets";
@@ -21,8 +22,8 @@ type DocsImageContext = {
 const DOCS_INDEX_SUBTITLE = "Overview";
 
 /**
- * The subtitle of the page at `href`: its SideNav label, a studio page's title, or the docs
- * index's title.
+ * The subtitle of the page at `href`: its SideNav label, a studio page's title, a guidance page's
+ * title, or the docs index's title.
  *
  * @param href - A docs page href.
  * @returns The subtitle, or `undefined` when no authored page has that route.
@@ -33,24 +34,26 @@ function docsSubtitle(href: string): string | undefined {
   }
   return (
     STATIC_PAGES.find((page) => page.href === href)?.label ??
-    STUDIO_PAGES.find((page) => page.href === href)?.title
+    STUDIO_PAGES.find((page) => page.href === href)?.title ??
+    GUIDANCE_OUTLINES.find((page) => page.href === href)?.title
   );
 }
 
 /**
- * One image per authored docs page and studio page; the docs index draws at the bare `/og/docs`.
+ * One image per authored docs page, guidance page and studio page; the docs index draws at the bare
+ * `/og/docs`.
  * `next build` prerenders every image in it, so a card that throws fails the build rather than the
  * first share.
  */
 export function generateStaticParams(): { path: string[] }[] {
-  return [HOME_PAGE, ...STATIC_PAGES, ...STUDIO_PAGES].map((page) => ({
+  return [HOME_PAGE, ...STATIC_PAGES, ...STUDIO_PAGES, ...GUIDANCE_OUTLINES].map((page) => ({
     path: docsSegmentsFromHref(page.href),
   }));
 }
 
 /**
- * An authored docs page's Open Graph image: the card with the page's label. The authored docs and
- * studio pages are a closed set, so a path outside it answers 404 instead of rendering on request.
+ * An authored docs page's Open Graph image: the card with the page's label. The authored docs,
+ * guidance and studio pages are a closed set, so a path outside it answers 404 instead of rendering on request.
  */
 export async function GET(_request: Request, { params }: DocsImageContext): Promise<Response> {
   const { path = [] } = await params;

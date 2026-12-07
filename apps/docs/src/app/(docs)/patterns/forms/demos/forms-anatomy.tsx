@@ -7,7 +7,7 @@ import { Form } from "@elmeragroup/fuse/form";
 import type { FormProps } from "@elmeragroup/fuse/form";
 import { TextField } from "@elmeragroup/fuse/text-field";
 
-import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+import { AnatomyMarker } from "../../../../../components/anatomy-marker";
 
 type Move = { name: string; email: string; meterPoint: string; phone: string };
 

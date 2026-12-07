@@ -9,8 +9,8 @@ type InventoryEntry = {
    * renders every one.
    */
   readonly demos: readonly string[];
-  /** Whether the component was reviewed with a Usage tab at `/components/<slug>/usage`. */
-  readonly usage: boolean;
+  /** Whether the component was reviewed with a Guidelines page at `/components/<slug>/guidelines`. */
+  readonly guidelines: boolean;
 };
 
 /**
@@ -20,13 +20,13 @@ type InventoryEntry = {
 export const COMPONENT_INVENTORY: ReadonlyMap<string, InventoryEntry> = new Map(
   Object.entries(inventoryJson).map(([slug, entry]) => [
     slug,
-    { title: entry.title, demos: entry.demos, usage: "usage" in entry && entry.usage },
+    { title: entry.title, demos: entry.demos, guidelines: "guidelines" in entry && entry.guidelines },
   ])
 );
 
-/** The reviewed components with a Usage tab, in inventory order. */
-export const USAGE_INVENTORY: readonly string[] = [...COMPONENT_INVENTORY]
-  .filter(([, entry]) => entry.usage)
+/** The reviewed components with a Guidelines page, in inventory order. */
+export const GUIDELINES_INVENTORY: readonly string[] = [...COMPONENT_INVENTORY]
+  .filter(([, entry]) => entry.guidelines)
   .map(([slug]) => slug);
 
 /**

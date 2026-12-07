@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { LIVE_CODE_DEMO_PATH } from "./src/lib/live-code/live-code-demo.ts";
+import { PAGE_EXTENSIONS } from "./src/lib/page-extensions.ts";
 
 const docsDir = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.join(docsDir, "../..");
@@ -45,8 +46,8 @@ const nextConfig: NextConfig = {
       "./public/landing/marks/elma.svg",
     ],
   },
-  /** Component pages are authored as `page.mdx` route files. */
-  pageExtensions: ["ts", "tsx", "mdx"],
+  /** Next's own route extensions, and `mdx`, because the authored pages are `page.mdx` files. */
+  pageExtensions: [...PAGE_EXTENSIONS],
   /**
    * Without it, `next dev` writes its documentation-rules block into this app's `AGENTS.md`,
    * creating the file, and writes the block again on a start that finds it missing or outdated.

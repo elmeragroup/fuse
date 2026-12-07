@@ -1,0 +1,105 @@
+---
+title: Switch guidelines
+description: When to use a Switch rather than a Checkbox, its anatomy and size, states and how to write its label.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { SwitchAnatomyAndSize } from "./demos/switch-anatomy-and-size";
+import { SwitchAnatomyAndSize2 } from "./demos/switch-anatomy-and-size-2";
+import { SwitchStates } from "./demos/switch-states";
+import { SwitchWriteTheLabel } from "./demos/switch-write-the-label";
+
+export const metadata = guidelineMetadata("switch");
+
+<DocsPage href="/components/switch/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a switch**
+
+- For a setting that takes effect as soon as it changes.
+- For one option that is either on or off, such as notifications.
+
+**Use something else**
+
+- A choice that only counts when the form is sent: a [checkbox](/components/checkbox).
+- Starting an action, such as saving: a [button](/components/button).
+
+<h2 id="anatomy-and-size">Anatomy and size</h2>
+
+A switch is a track with a thumb. Off is an outline with a small thumb at the start. On is a filled
+track with the thumb at the end. On and off differ by outline and fill, not by color alone.
+
+<Demo
+  page="/components/switch/guidelines"
+  id="anatomy-and-size-demo"
+  title="Default and small"
+  level={3}
+  file="switch-anatomy-and-size.tsx">
+  <SwitchAnatomyAndSize />
+</Demo>
+
+- **Default.** A 32 by 18.4 pixel track. Use it almost everywhere.
+- **Small.** A 24 by 14 pixel track, for dense rows and tables.
+
+- The switch keeps the same pixel size at both densities.
+- Use the default size unless the row is dense.
+- The label sits above the switch, from Field.
+
+<Demo
+  page="/components/switch/guidelines"
+  id="anatomy-and-size-2-demo"
+  title="A labeled switch"
+  level={3}
+  file="switch-anatomy-and-size-2.tsx">
+  <SwitchAnatomyAndSize2 />
+</Demo>
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/switch/guidelines"
+  id="states-demo"
+  title="Each state of a switch"
+  level={3}
+  file="switch-states.tsx">
+  <SwitchStates />
+</Demo>
+
+- **Off.** The resting state, unless you set it on to start with.
+- **On.** The track fills and the thumb moves to the end.
+- **Disabled.** Dimmed and ignores presses, off or on. Say why next to it.
+- **Read-only.** Shows the value, but people cannot change it. Set
+  [`readOnly`](/components/switch#api-switch).
+- **Invalid.** Inside an invalid Field, the track takes the error border. The Field error says what
+  to do.
+- **Focused.** A clear ring shows when reached by keyboard, not on mouse focus. Press Tab to see it
+  here.
+
+<h2 id="write-the-label">Write the label</h2>
+
+Every switch has a label that names the setting. The switch has none of its own, so give it one
+through [Field](/components/field).
+
+<Demo
+  page="/components/switch/guidelines"
+  id="write-the-label-demo"
+  title="Do and don't"
+  level={3}
+  file="switch-write-the-label.tsx">
+  <SwitchWriteTheLabel />
+</Demo>
+
+- **Do.** A short noun for the setting, in sentence case. It reads right whether the switch is on or
+  off.
+- **Don't.** A verb in the label stops making sense once the switch is on.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- Screen readers announce it as a switch, with its label and whether it is on.
+- Works with Space and Enter, and with a screen reader, without extra work.
+- The track is small, so a 24 pixel tap area surrounds it.
+- A read-only switch is announced as read-only.
+- Keep the focus ring visible.
+
+</DocsPage>

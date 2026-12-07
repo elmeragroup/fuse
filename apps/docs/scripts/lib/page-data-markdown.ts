@@ -18,6 +18,7 @@ import type { BlockRoute } from "../../src/app/(docs)/blocks/app-shell/block-fil
 import { DATA_ENDPOINTS } from "../../src/lib/data-endpoints.ts";
 import { INSTALL_COMMAND } from "../../src/lib/docs-model.ts";
 import type { DensityCatalogRole, TokenRef } from "../../src/lib/docs-model.ts";
+import type { PatternOutline } from "../../src/lib/guidance.ts";
 import type { BrandRow } from "../../src/lib/page-data.ts";
 import {
   BRAND_COLUMNS,
@@ -140,6 +141,11 @@ export type CatalogPageData = {
   readonly palettes: PaletteCatalog;
   /** The app shell page's routes, as `src/generated/app-shell-routes.ts` holds them. */
   readonly appShellRoutes: readonly BlockRoute[];
+  /**
+   * The pattern pages in nav order, from their frontmatter, as `src/generated/guidance-outlines.ts`
+   * holds them, for the Patterns index.
+   */
+  readonly patterns: readonly Pick<PatternOutline, "href" | "title" | "description">[];
 };
 
 /** Prose text with each character markdown would read as markup escaped, so it prints as written. */
@@ -520,6 +526,16 @@ export function catalogPageDataMarkdown(data: CatalogPageData): ReadonlyMap<stri
     ["DensityPartTable", () => densityPartTableMarkdown(data.density)],
     ["ThemeMatrix", () => themeMatrixMarkdown(brandThemeRows())],
     [
+      "PatternIndex",
+      () =>
+        data.patterns
+          .map(
+            ({ href, title, description }) =>
+              `- [${escapeProse(title)}](${href}): ${escapeProse(description)}`
+          )
+          .join("\n"),
+    ],
+    [
       "AppShellRouteTable",
       () => {
         const table = blockRouteTable(data.appShellRoutes);
@@ -548,4 +564,25 @@ export function catalogSectionElements(data: CatalogPageData): ReadonlyMap<strin
         }),
     ],
   ]);
+}
+
+/**
+ * What a pattern page's `<ComponentsUsed />` prints: a Components used section linking each
+ * component page the pattern's `covers` lists, in that order, under the component's title.
+ *
+ * @param covers - The component slugs the pattern's frontmatter lists.
+ * @param titles - Each component page's title, by slug.
+ * @returns The section the element opens where it stands.
+ */
+export function componentsUsedPrint(
+  covers: readonly string[],
+  titles: ReadonlyMap<string, string>
+): SectionPrint {
+  const links = covers.map((slug) => `- [${escapeProse(titles.get(slug) ?? slug)}](/components/${slug})`);
+  return {
+    _tag: "Opens",
+    sections: [
+      { id: "components-used", depth: 2, markdown: ["## Components used", "", ...links].join("\n") },
+    ],
+  };
 }

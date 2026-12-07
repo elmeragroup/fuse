@@ -11,14 +11,18 @@
  * a code fence is part of the fence, not of the page.
  */
 
+import * as Effect from "effect/Effect";
 import type { Nodes, Root } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
 
+import { DEMOS_FOLDER } from "../../src/lib/demo-source.ts";
+import { guidanceAt, routeFile } from "../../src/lib/page-routes.ts";
+import type { RouteFile } from "../../src/lib/page-routes.ts";
 import { COMPONENTS_PREFIX } from "../../src/lib/pages.ts";
-import { splitFrontmatter } from "./page-frontmatter.ts";
+import { listFolder, readText } from "./file-reads.ts";
+import { normalizedPageText, splitFrontmatter } from "./page-frontmatter.ts";
 import { MDX_GRAMMAR } from "./prose-page.ts";
 
 /** How a diagnostic names a file: its path from the repo root. */
@@ -39,14 +43,33 @@ const DOCS_PAGE_MODULE = "components/docs-page";
 /** The functions a metadata export may call, by exported name, with the module each lives in. */
 const METADATA_FUNCTIONS: ReadonlyMap<string, string> = new Map([
   ["pageMetadata", DOCS_PAGE_MODULE],
+  ["guidelineMetadata", DOCS_PAGE_MODULE],
+  ["patternMetadata", DOCS_PAGE_MODULE],
   ["componentMetadata", COMPONENT_PAGE_MODULE],
 ]);
 
 /** A resolved specifier that reaches the library's source, as `APP_DEEP_IMPORT` matches it. */
 const FUSE_SOURCE = /(?:^|\/)packages\/fuse\/src(?:\/|$)/u;
 
-/** The script extension an author may write on a relative import, which resolution ignores. */
-const SCRIPT_EXTENSION = /\.(?:[cm]?[jt]sx?)$/u;
+/**
+ * The extensions an extensionless relative import resolves to, in the order TypeScript's bundler
+ * resolution tries them.
+ */
+const RESOLVED_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx"];
+
+/**
+ * The TypeScript sources a JavaScript extension written on an import also names, as TypeScript
+ * resolves `./demo.js` to `demo.ts` or `demo.tsx` when no `demo.js` exists.
+ */
+const TYPESCRIPT_SOURCES: ReadonlyMap<string, readonly string[]> = new Map([
+  [".js", [".ts", ".tsx"]],
+  [".jsx", [".tsx"]],
+  [".mjs", [".mts"]],
+  [".cjs", [".cts"]],
+]);
+
+/** The script extension an author may write on a relative import. */
+const SCRIPT_EXTENSION = /\.[cm]?[jt]sx?$/u;
 
 /**
  * Where a page's data elements and any other styled or computed content live, as the diagnostics
@@ -65,9 +88,9 @@ const STYLE_ATTRIBUTES: ReadonlySet<string> = new Set(["class", "classname", "st
 /**
  * The markdown nodes a page may hold besides the MDX ones, which the walk reads itself. They are
  * what pages write, plus the plain prose forms an author reaches for: emphasis, strikethrough,
- * images, quotes, rules and line breaks. Reference links, link definitions and footnotes are left
- * out, because a page writes every link inline. A table is left out because a page prints every
- * table through a data element, which styles it and writes it into the twin.
+ * images, quotes, rules and line breaks. A GitHub table holds authored prose, which the twin prints
+ * as written; library data still prints through a data element. Reference links, link definitions
+ * and footnotes are left out, because a page writes every link inline.
  */
 const MARKDOWN_NODES: ReadonlySet<string> = new Set([
   "root",
@@ -86,6 +109,9 @@ const MARKDOWN_NODES: ReadonlySet<string> = new Set([
   "thematicBreak",
   "break",
   "heading",
+  "table",
+  "tableRow",
+  "tableCell",
 ]);
 
 /** A name the MDX compiler reads as a JavaScript identifier. */
@@ -199,7 +225,11 @@ type ImportedBinding = {
   readonly line: number;
   /** The name the module exports it under, or `default`. */
   readonly imported: string;
-  /** The module, relative to `apps/docs/src` without its extension for a relative import, else as written. */
+  /**
+   * The module: a bare specifier as written, a relative import of the page's `demos/` folder as the
+   * file it resolves to there, extension included, and any other relative import relative to
+   * `apps/docs/src` without its script extension.
+   */
   readonly module: string;
 };
 
@@ -218,17 +248,25 @@ type FileFacts = {
     readonly argument: string | null;
     readonly line: number;
   }>;
+  /** Each `<Demo>` or `<DefaultDemo>`: the file it names and the root of each component it renders. */
+  readonly demos: Array<{
+    readonly file: string;
+    readonly renders: readonly string[];
+    readonly line: number;
+  }>;
 };
 
 /** One problem: where it is, which rule it breaks, what is wrong and what to do instead. */
 type Problem = { readonly line: number; readonly rule: string; readonly text: string };
 
 /** One MDX file to check. */
-type MdxFile = {
+export type MdxFile = {
   /** The file's text. */
   readonly source: string;
   /** The file's path relative to `apps/docs/src`, with `/` separators, such as `app/(docs)/quick-start/page.mdx`. */
   readonly file: string;
+  /** The names of the files in the `demos/` folder beside it, such as `widget-sizes.tsx`. */
+  readonly demoFiles: ReadonlySet<string>;
 };
 
 /** The spreads the provider's object may hold: each adds only host element overrides, such as `h2`. */
@@ -276,21 +314,48 @@ export function mdxProviderComponents(source: string, label: string): ReadonlySe
 }
 
 /**
- * Checks every MDX file under a docs source tree, skipping the generated tree.
+ * Every MDX file under a docs source tree, skipping the generated tree, with its text. A file
+ * another reader already read, such as a guidance page, keeps the text that reader holds, so each
+ * file is read once.
  *
  * @param srcDir - The docs app's `src` folder.
- * @param context - The library's entries and the components the MDX provider registers.
- * @returns Every problem of every file, in path order, or none when all pass.
+ * @param read - The text of each file already read, by absolute path.
+ * @returns The files in path order, or the first folder or file that could not be read.
  */
-export function mdxSourceProblems(srcDir: string, context: MdxContext): readonly string[] {
-  return readdirSync(srcDir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".mdx"))
-    .map((entry) => path.relative(srcDir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
-    .filter((file) => !file.split("/").includes("generated"))
-    .toSorted()
-    .flatMap((file) =>
-      mdxFileProblems({ source: readFileSync(path.join(srcDir, file), "utf8"), file }, context)
-    );
+export const readMdxFiles = Effect.fnUntraced(function* (srcDir: string, read: ReadonlyMap<string, string>) {
+  const entries = (yield* listFolder(srcDir, "recursive")).filter((entry) => entry.isFile());
+  const demos = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    if (path.basename(entry.parentPath) !== DEMOS_FOLDER) continue;
+    const names = demos.get(entry.parentPath) ?? new Set();
+    demos.set(entry.parentPath, names.add(entry.name));
+  }
+  const files = entries
+    .filter((entry) => entry.name.endsWith(".mdx"))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .map((absolute) => ({ absolute, file: path.relative(srcDir, absolute).split(path.sep).join("/") }))
+    .filter(({ file }) => !file.split("/").includes("generated"))
+    .toSorted((left, right) => (left.file < right.file ? -1 : Number(left.file > right.file)));
+  const sources: MdxFile[] = [];
+  for (const { absolute, file } of files) {
+    sources.push({
+      source: read.get(absolute) ?? (yield* readText(absolute)),
+      file,
+      demoFiles: demos.get(path.join(path.dirname(absolute), DEMOS_FOLDER)) ?? new Set(),
+    });
+  }
+  return sources;
+});
+
+/**
+ * Checks MDX files.
+ *
+ * @param files - The files to check, from {@link readMdxFiles}.
+ * @param context - The library's entries and the components the MDX provider registers.
+ * @returns Every problem of every file, in file order, or none when all pass.
+ */
+export function mdxSourceProblems(files: readonly MdxFile[], context: MdxContext): readonly string[] {
+  return files.flatMap((file) => mdxFileProblems(file, context));
 }
 
 /**
@@ -304,7 +369,14 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
   const label = `${DOCS_SRC}/${page.file}`;
   const parsed = parseFile(page.source);
   if (parsed._tag === "Unparsable") return [`${label}:${String(parsed.line)} [mdx] ${parsed.reason}`];
-  const facts: FileFacts = { imports: new Map(), used: new Set(), tags: [], problems: [], metadataCalls: [] };
+  const facts: FileFacts = {
+    imports: new Map(),
+    used: new Set(),
+    tags: [],
+    problems: [],
+    metadataCalls: [],
+    demos: [],
+  };
   walk(parsed.root, page, context, facts);
   for (const { root, name, line } of facts.tags) {
     if (!facts.imports.has(root) && !context.registered.has(root)) {
@@ -324,20 +396,32 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
       });
     }
   }
+  for (const demo of facts.demos) {
+    const problem = demoSourceProblem(demo, page.file, facts.imports);
+    if (problem !== null) facts.problems.push({ line: demo.line, rule: "demo-file", text: problem });
+  }
+  const route = appRoute(page.file);
   for (const { callee, argument, line } of facts.metadataCalls) {
     const binding = facts.imports.get(callee);
     if (binding === undefined || METADATA_FUNCTIONS.get(binding.imported) !== binding.module) {
       facts.problems.push({
         line,
         rule: "metadata",
-        text: `calls ${callee}; the metadata export calls pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page`,
+        text: `calls ${callee}; the metadata export calls pageMetadata, guidelineMetadata or patternMetadata from src/components/docs-page, or componentMetadata from src/lib/component-page`,
       });
       continue;
     }
-    const route = routeHref(page.file);
     if (argument === null || route === null) continue;
     const mismatch = metadataRouteMismatch({ callee, fn: binding.imported, argument }, route);
     if (mismatch !== null) facts.problems.push({ line, rule: "metadata-href", text: mismatch });
+  }
+  const guidance = route?.guidance ? expectedMetadata(route.href) : null;
+  if (guidance !== null && facts.metadataCalls.length === 0) {
+    facts.problems.push({
+      line: 1,
+      rule: "metadata",
+      text: `exports no metadata; a guidance page writes export const metadata = ${guidance.fn}("${guidance.argument}"), imported from src/${guidance.module}, which gives it its title, card and markdown alternate`,
+    });
   }
   return facts.problems
     .toSorted((left, right) => left.line - right.line)
@@ -347,35 +431,34 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
 /** The route folder of every app page: `app/` at the top of `apps/docs/src`. */
 const APP_DIR = "app/";
 
-/** The file that makes a folder under `app/` a route. */
-const ROUTE_FILE = "page.mdx";
-
 /**
- * The href a file serves as a page, as Next.js routes it: the folders between `app/` and its
- * `page.mdx`, leaving out each route group such as `(docs)` and each parallel-route slot such as
- * `@modal`. `null` for a file that is no route, including one inside a private `_folder`.
+ * The route a file renders at, by `routeFile` (`src/lib/page-routes.ts`), the one classifier the
+ * route inventory also calls, or `null` for a file that is no route or sits in a private `_folder`.
+ * A page under a parallel-route slot renders at its parent's URL and is never a guidance page.
  */
-function routeHref(file: string): string | null {
-  if (!file.startsWith(APP_DIR) || path.posix.basename(file) !== ROUTE_FILE) return null;
-  const folders = path.posix
-    .dirname(file.slice(APP_DIR.length))
-    .split("/")
-    .filter((folder) => folder !== ".");
-  if (folders.some((folder) => folder.startsWith("_"))) return null;
-  const segments = folders.filter((folder) => !/^\(.*\)$/u.test(folder) && !folder.startsWith("@"));
-  return `/${segments.join("/")}`;
+function appRoute(file: string): RouteFile | null {
+  return file.startsWith(APP_DIR) ? routeFile(file.slice(APP_DIR.length)) : null;
 }
 
-/**
- * The metadata call a route's page makes: `componentMetadata` with its slug on a component page,
- * since `pageMetadata` throws for a route outside the static page manifest, and `pageMetadata` with
- * its href on any other page.
- */
-function expectedMetadata(route: string): {
+/** The metadata function a page calls, its argument, and the module it imports the function from. */
+type ExpectedMetadata = {
   readonly fn: string;
   readonly argument: string;
   readonly module: string;
-} {
+};
+
+/**
+ * The metadata call a route's page makes: `componentMetadata` with its slug on a component page,
+ * `guidelineMetadata` with its component's slug on a Guidelines page, `patternMetadata` with its
+ * slug on a pattern page, since `pageMetadata` throws for a route outside the static page manifest,
+ * and `pageMetadata` with its href on any other page.
+ */
+function expectedMetadata(route: string): ExpectedMetadata {
+  const guidance = guidanceAt(route);
+  if (guidance?.kind === "guidelines")
+    return { fn: "guidelineMetadata", argument: guidance.component, module: DOCS_PAGE_MODULE };
+  if (guidance?.kind === "pattern")
+    return { fn: "patternMetadata", argument: guidance.slug, module: DOCS_PAGE_MODULE };
   const slug = route.startsWith(COMPONENTS_PREFIX) ? route.slice(COMPONENTS_PREFIX.length) : "";
   return slug === "" || slug.includes("/")
     ? { fn: "pageMetadata", argument: route, module: DOCS_PAGE_MODULE }
@@ -389,15 +472,15 @@ function expectedMetadata(route: string): {
  */
 function metadataRouteMismatch(
   { callee, fn, argument }: { readonly callee: string; readonly fn: string; readonly argument: string },
-  route: string
+  route: RouteFile
 ): string | null {
-  const expected = expectedMetadata(route);
+  const expected = expectedMetadata(route.href);
   if (fn === expected.fn && argument === expected.argument) return null;
   const advice =
     fn === expected.fn
       ? `call ${callee}("${expected.argument}")`
       : `call ${expected.fn}("${expected.argument}"), imported from src/${expected.module}`;
-  return `calls ${callee}("${argument}") on the ${route} page; ${advice}`;
+  return `calls ${callee}("${argument}") on the ${route.href} page; ${advice}`;
 }
 
 /** A file's tree, or why it has none. */
@@ -406,13 +489,13 @@ export type ParsedFile =
   | { readonly _tag: "Unparsable"; readonly line: number; readonly reason: string };
 
 /**
- * Parses a file as the site compiles it. A file that opens with a `---` fence, after any byte-order
- * mark, has its frontmatter split off by the component reader's own `splitFrontmatter`, so a block
+ * Parses a file as the site compiles it. Its text is normalized as every page reader reads it
+ * (`normalizedPageText`), and a file that opens with a `---` fence has its frontmatter split off by the component reader's own `splitFrontmatter`, so a block
  * that reader and `remark-frontmatter` accept is accepted here. The block is blanked to its newlines,
  * so every line number stays the file's own.
  */
 export function parseFile(text: string): ParsedFile {
-  const source = text.startsWith("﻿") ? text.slice(1) : text;
+  const source = normalizedPageText(text);
   let body = source;
   if (source.startsWith("---\n")) {
     try {
@@ -468,6 +551,7 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts,
     case "mdxJsxFlowElement":
     case "mdxJsxTextElement":
       readElement(node, fail, facts);
+      readDemoElement(node, facts);
       break;
     case "heading":
       if (textOf(node).trim() === "")
@@ -487,10 +571,6 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts,
         });
       }
       break;
-    case "table":
-      fail("markdown", `holds a markdown table; print a table through an element in ${DATA_ELEMENT_HOME}`);
-      // Its rows and cells are the same problem, so they are not reported again.
-      return;
     default:
       if (!MARKDOWN_NODES.has(node.type)) {
         fail(
@@ -501,6 +581,51 @@ function walk(node: Nodes, page: MdxFile, context: MdxContext, facts: FileFacts,
       break;
   }
   if ("children" in node) for (const child of node.children) walk(child, page, context, facts, line);
+}
+
+/** The elements that frame a demo and name its source file in their `file` attribute. */
+const DEMO_ELEMENTS: ReadonlySet<string> = new Set(["Demo", "DefaultDemo"]);
+
+/**
+ * Records a `<Demo>` or `<DefaultDemo>` that names its file as a string: the file, and the root
+ * binding of each component element inside it.
+ */
+function readDemoElement(
+  node: Extract<Nodes, { type: "mdxJsxFlowElement" | "mdxJsxTextElement" }>,
+  facts: FileFacts
+): void {
+  if (!DEMO_ELEMENTS.has(node.name ?? "")) return;
+  const file = node.attributes.find(
+    (attribute) => attribute.type === "mdxJsxAttribute" && attribute.name === "file"
+  )?.value;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an MDX attribute's value is absent, a string or an expression node
+  if (typeof file !== "string") return;
+  const renders: string[] = [];
+  const visit = (child: Nodes): void => {
+    if ((child.type === "mdxJsxFlowElement" || child.type === "mdxJsxTextElement") && child.name !== null) {
+      renders.push(child.name.split(".")[0] ?? child.name);
+    }
+    if ("children" in child) for (const grandchild of child.children) visit(grandchild);
+  };
+  for (const child of node.children) visit(child);
+  facts.demos.push({ file, renders, line: node.position?.start.line ?? 0 });
+}
+
+/**
+ * Why a demo's frame shows another file's source than the one its stage renders, or `null` when the
+ * two agree. The frame reads `file` from the `demos/` folder beside the page, so each component
+ * the demo renders must come from that file, extension included, whatever form its import takes.
+ */
+function demoSourceProblem(
+  { file, renders }: FileFacts["demos"][number],
+  page: string,
+  imports: ReadonlyMap<string, ImportedBinding>
+): string | null {
+  const expected = path.posix.join(path.posix.dirname(page), DEMOS_FOLDER, file);
+  const modules = [...new Set(renders.map((root) => imports.get(root)?.module ?? `<${root}>`))];
+  if (modules.length === 1 && modules[0] === expected) return null;
+  const rendered = modules.length === 0 ? "nothing" : modules.join(", ");
+  return `names the demo file ${file}, but renders ${rendered}; render the component ${file} exports, or name the file it comes from`;
 }
 
 /**
@@ -590,7 +715,7 @@ function readEsm(
     if (statement.type === "ImportDeclaration") {
       // oxlint-disable-next-line anti-slop/no-runtime-typeof -- parsed-source I/O: an import's source literal holds a string
       const specifier = typeof statement.source.value === "string" ? statement.source.value : "";
-      const module = resolveImport(specifier, page.file);
+      const module = resolveImport(specifier, page);
       const problem = importSourceProblem(specifier, module, page.file, context.fuseEntries);
       if (problem !== null) fail(problem.rule, problem.text);
       if (statement.specifiers.length === 0) {
@@ -676,12 +801,28 @@ function metadataExport(statement: Program["body"][number]): MetadataExport {
 }
 
 /**
- * Where an import lands: a relative specifier resolved against the page's folder, relative to
- * `apps/docs/src` and without a script extension, or a bare specifier as written.
+ * Where an import lands: a bare specifier as written, or a relative specifier resolved against the
+ * page's folder, relative to `apps/docs/src`. In the page's `demos/` folder it names the file it
+ * resolves to on disk, as TypeScript resolves it: the extension written, a TypeScript source for a
+ * JavaScript extension when no file has the one written, or the first extension that exists for an
+ * extensionless import. An import that names no demo file stays as written. Any other relative
+ * import names its module without a script extension, which the folder and metadata rules compare.
  */
-function resolveImport(specifier: string, file: string): string {
+function resolveImport(specifier: string, { file, demoFiles }: MdxFile): string {
   if (!specifier.startsWith(".")) return specifier;
-  return path.posix.join(path.posix.dirname(file), specifier).replace(SCRIPT_EXTENSION, "");
+  const written = path.posix.join(path.posix.dirname(file), specifier);
+  if (path.posix.dirname(written) !== path.posix.join(path.posix.dirname(file), DEMOS_FOLDER)) {
+    return written.replace(SCRIPT_EXTENSION, "");
+  }
+  const name = path.posix.basename(written);
+  const extension = SCRIPT_EXTENSION.exec(name)?.[0];
+  const stem = extension === undefined ? name : name.slice(0, -extension.length);
+  const candidates =
+    extension === undefined
+      ? RESOLVED_EXTENSIONS.map((candidate) => `${stem}${candidate}`)
+      : [name, ...(TYPESCRIPT_SOURCES.get(extension) ?? []).map((candidate) => `${stem}${candidate}`)];
+  const found = candidates.find((candidate) => demoFiles.has(candidate));
+  return found === undefined ? written : path.posix.join(path.posix.dirname(written), found);
 }
 
 /**

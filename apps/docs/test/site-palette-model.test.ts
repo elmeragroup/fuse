@@ -177,11 +177,11 @@ describe("the site palette's first page as the user types", () => {
   });
 });
 
-// Unit under test: `tocForPath`'s routing, past the component pages, to a Usage page's sections
-// and a pattern page's TOC. Oracle: the section ids each page was reviewed with, written out here.
+// Unit under test: `tocForPath`'s routing, past the component pages, to a Guidelines page's
+// sections and a pattern page's TOC. Oracle: the section ids each page was reviewed with, written out here.
 describe("the on-page TOC off the component pages", () => {
-  it("lists a Usage page's sections, not its component page's", () => {
-    expect(tocForPath("/components/button/usage").map((item) => item.id)).toEqual([
+  it("lists a Guidelines page's sections, not its component page's", () => {
+    expect(tocForPath("/components/button/guidelines").map((item) => item.id)).toEqual([
       "when-to-use-it",
       "choose-a-variant",
       "size",
@@ -194,13 +194,22 @@ describe("the on-page TOC off the component pages", () => {
 
   it("lists a pattern page's sections", () => {
     expect(tocForPath("/patterns/loading").map((item) => item.id)).toEqual([
-      "when-to-use",
+      "when-to-use-which",
       "example",
       "behavior",
       "do-and-dont",
       "accessibility",
       "components-used",
       "related",
+    ]);
+  });
+
+  it("lists the Patterns index's sections", () => {
+    // Oracle: the index's second-level headings, read off the page by hand.
+    expect(tocForPath("/patterns")).toEqual([
+      { id: "patterns", title: "Patterns" },
+      { id: "page-anatomy", title: "Page anatomy" },
+      { id: "suggest", title: "Suggest a pattern" },
     ]);
   });
 

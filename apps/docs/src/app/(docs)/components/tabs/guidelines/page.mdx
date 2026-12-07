@@ -1,0 +1,147 @@
+---
+title: Tabs guidelines
+description: When to use Tabs, their anatomy, styles and orientation, states, icons and how to write the labels.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { TabsAnatomy } from "./demos/tabs-anatomy";
+import { TabsChooseAStyle } from "./demos/tabs-choose-a-style";
+import { TabsIcons } from "./demos/tabs-icons";
+import { TabsOrientation } from "./demos/tabs-orientation";
+import { TabsStates } from "./demos/tabs-states";
+import { TabsWriteTheLabels } from "./demos/tabs-write-the-labels";
+
+export const metadata = guidelineMetadata("tabs");
+
+<DocsPage href="/components/tabs/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use tabs**
+
+- To switch between views of the same thing in one place, such as a customer's account, password and
+  billing.
+- When people look at one view at a time and do not need to compare them side by side.
+
+**Use something else**
+
+- Picking a value that changes one view, such as Day, Week or Month: a [toggle
+  group](/components/toggle-group). Fuse has no separate segmented control; a toggle group with no
+  spacing draws one.
+- Going to another page or site section: a [navigation menu](/components/navigation-menu) or links.
+- Sections people may want open together, or read top to bottom: an
+  [accordion](/components/accordion).
+
+<h2 id="anatomy">Anatomy</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="anatomy-demo"
+  title="The parts of a tab list"
+  level={3}
+  file="tabs-anatomy.tsx">
+  <TabsAnatomy />
+</Demo>
+
+1. **Root.** Holds the tabs and their panels, and sets the orientation.
+1. **List.** The strip of tabs. In the default style it sits on a muted track.
+1. **Tab.** One per panel. The active tab is filled, the others read in a quieter color.
+1. **Panel.** The content of the active tab. Only one panel shows at a time.
+
+<h2 id="choose-a-style">Choose a style</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="choose-a-style-demo"
+  title="Default and line styles"
+  level={3}
+  file="tabs-choose-a-style.tsx">
+  <TabsChooseAStyle />
+</Demo>
+
+- **Default.** Tabs on a muted track; the active one is filled. Fits inside a card or panel.
+- **Line.** No track; a line under the active tab marks it. Fits the top of a page section.
+
+Set the style with the [`variant`](/components/tabs#api-tabs-list) prop of Tabs.List. Use one style for the tabs
+on a page, so people read them as the same kind of control.
+
+<h2 id="orientation">Orientation</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="orientation-demo"
+  title="Vertical tabs"
+  level={3}
+  file="tabs-orientation.tsx">
+  <TabsOrientation />
+</Demo>
+
+- Tabs run across the top by default. Vertical tabs stand in a column beside their panel.
+- Vertical tabs move with the up and down arrow keys instead of left and right.
+- Choose vertical tabs when there are many of them or their labels are long, and there is room
+  beside the panel.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="states-demo"
+  title="Selected, unavailable and focused tabs"
+  level={3}
+  file="tabs-states.tsx">
+  <TabsStates />
+</Demo>
+
+- **Selected.** The active tab is filled, or underlined in the line style. Its panel is the one
+  showing.
+- **Unavailable.** A disabled tab is dimmed and cannot be opened. Say nearby why it is unavailable.
+- **Focused.** A clear ring shows on the tab reached by keyboard, and on the panel when people tab
+  into it. Never hide it. Press Tab to see it here.
+
+- When the first tab is disabled, choose the tab that opens first yourself. On a page rendered on
+  the server, Fuse cannot know which tabs are disabled.
+
+<h2 id="icons">Icons</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="icons-demo"
+  title="Tabs with icons"
+  level={3}
+  file="tabs-icons.tsx">
+  <TabsIcons />
+</Demo>
+
+- An icon sits before the label. Screen readers skip it and read the label.
+- Keep the words on every tab. Add an icon only when it makes the tab quicker to find.
+
+<h2 id="write-the-labels">Write the labels</h2>
+
+<Demo
+  page="/components/tabs/guidelines"
+  id="write-the-labels-demo"
+  title="Do and don't"
+  level={3}
+  file="tabs-write-the-labels.tsx">
+  <TabsWriteTheLabels />
+</Demo>
+
+- **Do.** Short nouns in sentence case. People see every choice at a glance.
+- **Don't.** Long labels and verbs crowd the strip and read like buttons.
+
+- Use one or two words per tab.
+- Name what the panel holds, not what people do there.
+- Keep the order stable. Don't reorder tabs by what people used last.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- The arrow keys move between tabs and open each panel on the way. Home and End jump to the first
+  and last tab.
+- The Tab key moves from the tabs into the open panel.
+- Screen readers hear each tab, which one is selected, and the panel named after its tab.
+- Text on an inactive tab keeps a 4.5:1 contrast on the track, and on any surface a line list sits
+  on.
+- The focus ring shows on tabs at both densities, and on the panel when reached by keyboard.
+- Keep the focus ring visible.
+
+</DocsPage>

@@ -1,0 +1,112 @@
+---
+title: Feedback
+description: Choosing between a Toast, an Alert, an inline error and an AlertDialog, by what the person must do next.
+covers: [toast, alert, alert-dialog, form, field, text-field, button]
+order: 2
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { FeedbackChoices } from "./demos/feedback-choices";
+import { FeedbackDoAndDont } from "./demos/feedback-do-and-dont";
+import { FeedbackExample } from "./demos/feedback-example";
+
+export const metadata = patternMetadata("feedback");
+
+<DocsPage href="/patterns/feedback">
+
+<h2 id="when-to-use-which">When to use which</h2>
+
+Tell people what happened, where it happened, at the volume the news deserves. Choose by what
+happened and how long it stays true.
+
+- An action finished and people can carry on: a [Toast](/components/toast). It dismisses on its
+  own, so never put the only copy of something important in it.
+- A state of the page or a section stays true until something changes: an
+  [Alert](/components/alert). It stays where it is until then.
+- One field's value is wrong: a field error, directly under that field, in `Field.Error`. See
+  [Forms](/patterns/forms).
+- People must decide before they continue, usually before something is lost: an
+  [AlertDialog](/components/alert-dialog). A destructive dialog opens with Cancel focused.
+
+<Demo
+  page="/patterns/feedback"
+  id="feedback-choices"
+  title="Toast, Alert, field error and AlertDialog"
+  level={3}
+  file="feedback-choices.tsx">
+  <FeedbackChoices />
+</Demo>
+
+<Demo page="/patterns/feedback" id="example" title="Example" file="feedback-example.tsx">
+  <FeedbackExample />
+</Demo>
+
+One settings screen uses each kind of feedback once:
+
+- **Alert.** The fixed price ending is a state of the account, so a warning Alert holds it, with an
+  action that names what it does.
+- **Field error.** Clear the address and choose **Save address**. The error shows under the field.
+- **Toast.** Save a filled-in address. A success toast confirms it, with **Undo** to put the old
+  address back.
+- **AlertDialog.** **Remove saved card** asks first, shows the action as pending while the removal
+  runs, then closes and confirms with a toast.
+
+<h2 id="behavior">Behavior</h2>
+
+| Moment                  | What happens                                                                                                                                                                                   | Owner             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| A save succeeds         | Raise a success toast. If the change can be reversed, give it an Undo action through `actionProps`, which the toast renders as `Toast.Action`.                                                 | Your app          |
+| A save takes a while    | `toastManager.promise` shows a loading toast, then success or error. The error toast does not handle the rejection, so handle the promise it returns.                                          | Fuse and your app |
+| An error on the page    | An Alert is announced at once, because its [`role`](/components/alert#api-alert-root) defaults to `alert`.                                                                                     | Fuse              |
+| Information on the page | Pass `role="status"` so it is announced politely. Keep the Alert mounted and swap its children, or screen readers miss the change.                                                             | Your app          |
+| Confirming a removal    | The destructive AlertDialog focuses Cancel. [`isPerformingAction`](/components/alert-dialog#api-alertdialog-content) shows the action as pending. Close the dialog after the removal succeeds. | Fuse and your app |
+
+Mount one `Toast.Provider` and one `Toast.Viewport` at the root. Code outside React, such as a
+query-cache listener, raises toasts through a manager from `Toast.createToastManager()`, passed to
+the provider's `toastManager`.
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+- Do confirm good news quietly, and offer Undo where you can.
+- Don't interrupt people with a dialog to tell them something went well.
+- Do keep a problem people must act on in an Alert, with an action that names what it does, such
+  as "Pay invoice 1042".
+- Don't put a problem in a toast that disappears, or label its action vaguely, such as "Click
+  here".
+
+<Demo
+  page="/patterns/feedback"
+  id="feedback-do-and-dont"
+  title="Good news and problems"
+  level={3}
+  file="feedback-do-and-dont.tsx">
+  <FeedbackDoAndDont />
+</Demo>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- Announcing an Alert at once, through its default `alert` role.
+- Focusing Cancel when a destructive AlertDialog opens.
+- Giving error toasts `high` priority, which screen readers announce at once.
+- A close button on every built-in toast, and swiping a toast away toward its edge.
+- Naming the toast stack as a landmark, "Notifications" from the locale dictionary.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Pass `role="status"` for information, and keep that Alert mounted.
+- Never make a toast the only way to reach an action.
+- Write an Alert [`actionLabel`](/components/alert#api-alert-root) that makes sense without
+  the alert text.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [Forms](/patterns/forms): where each field's error goes.
+- [Loading](/patterns/loading): what to show while people wait for the result.
+- [Destructive actions](/patterns/destructive-actions): how to confirm, undo and name what is lost.
+
+</DocsPage>

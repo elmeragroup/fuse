@@ -4,7 +4,6 @@ import type { ReactElement, ReactNode } from "react";
 import { requireComponent } from "../lib/component-page";
 import { demoSourceHref, readDemoSource } from "../lib/demo-source";
 import type { DemoLocation } from "../lib/demo-source";
-import type { DocsRouteSection } from "../lib/docs-route-files";
 import { hasLiveCode } from "../lib/live-code/live-code-demo";
 import { tv } from "../lib/tv";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
@@ -13,11 +12,24 @@ import { DemoTabs } from "./demo-tabs";
 import { LiveCodeBoundary } from "./live-code/live-code-boundary";
 import { RetryBoundary } from "./retry-boundary";
 
-type DemoFrameProps = {
-  /** Docs section of the page this demo belongs to. Component pages, the MDX default, omit it. */
-  section?: DocsRouteSection;
-  /** Slug of the page this demo belongs to inside its section; locates the `demos/` directory. */
-  slug: string;
+/**
+ * The page a demo belongs to, which locates its `demos/` directory beside the page's route file. A
+ * component page names its slug. Any other page, such as a Guidelines, pattern or handbook page,
+ * names its own href, which the prose reader checks against the page.
+ */
+type DemoOwner =
+  | {
+      /** The slug of the component page this demo belongs to. */
+      slug: string;
+      page?: never;
+    }
+  | {
+      /** The href of the page this demo belongs to, such as `/components/button/guidelines`. */
+      page: string;
+      slug?: never;
+    };
+
+type DemoFrameProps = DemoOwner & {
   /** Anchor id, unique inside the page; the on-page TOC links to it. */
   id: string;
   title: string;
@@ -65,8 +77,8 @@ const { root, heading, hidden } = demoFrame();
  * to render shows a reload prompt in its stage, and the page around it keeps working.
  */
 export function DemoFrame({
-  section = "components",
   slug,
+  page,
   id,
   title,
   level = 2,
@@ -74,10 +86,11 @@ export function DemoFrame({
   children,
 }: DemoFrameProps): ReactElement {
   const Heading = level === 3 ? "h3" : "h2";
+  const route = slug === undefined ? page.slice(1) : `components/${slug}`;
   return (
     <section className={root()} data-demo-frame aria-labelledby={id}>
       <DemoFrameTabs
-        location={{ section, slug, file }}
+        location={{ route, file }}
         title={title}
         labelId={id}
         heading={
@@ -107,7 +120,7 @@ function DemoFrameTabs({ location, title, labelId, heading, children }: DemoFram
     <DemoTabs
       title={title}
       heading={heading}
-      codeView={hasLiveCode(location.section) ? "live" : "static"}
+      codeView={hasLiveCode(location.route) ? "live" : "static"}
       file={location.file}
       stage={
         <DemoStage>
@@ -153,7 +166,7 @@ export function DefaultDemo({ slug, file, children }: DefaultDemoProps): ReactEl
         {label}
       </span>
       <DemoFrameTabs
-        location={{ section: "components", slug, file }}
+        location={{ route: `components/${slug}`, file }}
         title={label}
         labelId={DEFAULT_DEMO_LABEL}>
         {children}

@@ -1,14 +1,18 @@
 /**
  * The non-component half of the site inventory.
  *
- * Component pages are generated from the library and never listed here. These are the
- * hand-authored groups — Overview, Handbook and Blocks — and each entry carries the
+ * Component pages are generated from the library, and guidance pages are globbed off their routes
+ * (`src/lib/guidance.ts`), so neither is listed here. These are the hand-authored groups —
+ * Overview, Handbook, the Patterns index and Blocks — and each entry carries the
  * one-line description that the generated `llms.txt` index publishes and the page
  * itself uses as its metadata description. The description lives next to the route so
  * the index has exactly one source and cannot drift from the nav.
  */
 
-/** The authored SideNav groups. Components and Charts are generated, so they are not members. */
+/**
+ * The authored SideNav groups. Components and Charts are generated, so they are not members, and the
+ * Patterns group holds only its index here: its pattern pages come from the guidance outline.
+ */
 export type StaticNavGroup = "overview" | "handbook" | "patterns" | "blocks";
 
 export type StaticPage = {
@@ -146,56 +150,6 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     label: "Patterns",
     description:
       "How Fuse components combine to solve problems every product meets, and which parts your app still owns.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/forms",
-    label: "Forms",
-    description: "Labeled fields, optional markers, when Form validates and where each error goes.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/feedback",
-    label: "Feedback",
-    description:
-      "Choosing between a Toast, an Alert, an inline error and an AlertDialog, by what the person must do next.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/loading",
-    label: "Loading",
-    description: "Skeleton or Loader, pending buttons and keeping layout steady while data arrives.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/empty-and-error-states",
-    label: "Empty and error states",
-    description:
-      "First use, no results, no access and loads that fail: what to say and which action to offer.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/destructive-actions",
-    label: "Destructive actions",
-    description: "Confirming, undoing and naming what will be lost, from ConfirmButton to AlertDialog.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/data-display",
-    label: "Data display",
-    description: "Tables, filters, pagination and what a table becomes on a phone.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/app-shell-and-navigation",
-    label: "App shell and navigation",
-    description: "Sidebar, top navigation, breadcrumbs and page titles that agree with each other.",
-    group: "patterns",
-  },
-  {
-    href: "/patterns/sign-in-and-signing",
-    label: "Sign-in and signing",
-    description: "BankID, Vipps and document signing: the steps, the waiting and the ways out.",
     group: "patterns",
   },
   {

@@ -1,9 +1,15 @@
+import * as Effect from "effect/Effect";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mdxFileProblems, mdxProviderComponents, mdxSourceProblems } from "../scripts/lib/mdx-page-checks.ts";
+import {
+  mdxFileProblems,
+  mdxProviderComponents,
+  mdxSourceProblems,
+  readMdxFiles,
+} from "../scripts/lib/mdx-page-checks.ts";
 import type { MdxContext } from "../scripts/lib/mdx-page-checks.ts";
 import { parsePageLede } from "../scripts/lib/page-frontmatter.ts";
 
@@ -11,7 +17,7 @@ const FILE = "app/(docs)/handbook/widgets/page.mdx";
 const LABEL = `apps/docs/src/${FILE}`;
 const CONTEXT: MdxContext = {
   fuseEntries: new Set(["@elmeragroup/fuse", "@elmeragroup/fuse/card", "@elmeragroup/fuse/sidebar"]),
-  registered: new Set(["Demo", "ComponentIntro"]),
+  registered: new Set(["Demo", "DefaultDemo", "ComponentIntro"]),
 };
 
 /**
@@ -34,8 +40,9 @@ function prosePage(imports: readonly string[], body: readonly string[]): string 
   ].join("\n");
 }
 
-function problems(source: string, file = FILE): readonly string[] {
-  return mdxFileProblems({ source, file }, CONTEXT);
+/** The problems of one MDX file at `file`, whose `demos/` folder holds `demoFiles`. */
+function problems(source: string, file = FILE, demoFiles: readonly string[] = []): readonly string[] {
+  return mdxFileProblems({ source, file, demoFiles: new Set(demoFiles) }, CONTEXT);
 }
 
 // Every expected diagnostic below is written by hand from the allowlist in the module's doc: what
@@ -102,6 +109,63 @@ describe("mdxFileProblems", () => {
     expect(problems(source, "app/(docs)/components/widget/page.mdx")).toEqual([]);
   });
 
+  it("fails a demo whose file is not the module its stage renders", () => {
+    const source = prosePage(
+      ['import { WidgetVariants } from "./demos/widget-variants";'],
+      [
+        '<Demo page="/handbook/widgets" id="variants" title="Variants" file="widget-sizes.tsx">',
+        "  <WidgetVariants />",
+        "</Demo>",
+      ]
+    );
+    expect(problems(source, FILE, ["widget-sizes.tsx", "widget-variants.tsx"])).toEqual([
+      `${LABEL}:8 [demo-file] names the demo file widget-sizes.tsx, but renders app/(docs)/handbook/widgets/demos/widget-variants.tsx; render the component widget-sizes.tsx exports, or name the file it comes from`,
+    ]);
+  });
+
+  it("fails a demo whose file shares its stage module's name but not its extension", () => {
+    // Oracle: the frame reads `example.ts`, a file the stage's `example.tsx` is not, written out
+    // by hand. Both files sit in demos/, so an extensionless import resolves to the one on disk
+    // TypeScript tries first.
+    const source = (specifier: string) =>
+      prosePage(
+        [`import { Example } from "${specifier}";`],
+        [
+          '<Demo page="/handbook/widgets" id="example" title="Example" file="example.ts">',
+          "  <Example />",
+          "</Demo>",
+        ]
+      );
+    const problem = `${LABEL}:8 [demo-file] names the demo file example.ts, but renders app/(docs)/handbook/widgets/demos/example.tsx; render the component example.ts exports, or name the file it comes from`;
+    expect(problems(source("./demos/example.tsx"), FILE, ["example.tsx"])).toEqual([problem]);
+    expect(problems(source("./demos/example"), FILE, ["example.tsx"])).toEqual([problem]);
+    expect(problems(source("./demos/example"), FILE, ["example.ts", "example.tsx"])).toEqual([]);
+  });
+
+  it("passes a demo that renders its file's module, however the import names it", () => {
+    const source = prosePage(
+      [
+        'import { WidgetSizes } from "./demos/widget-sizes.tsx";',
+        'import WidgetStates from "./demos/widget-states";',
+        'import { WidgetDemo } from "./demos/widget-demo.js";',
+      ],
+      [
+        '<Demo page="/handbook/widgets" id="sizes" title="Sizes" file="widget-sizes.tsx">',
+        "  <WidgetSizes />",
+        "</Demo>",
+        "",
+        '<Demo page="/handbook/widgets" id="states" title="States" file="widget-states.tsx">',
+        "  <WidgetStates />",
+        "</Demo>",
+        "",
+        '<DefaultDemo slug="widget" file="widget-demo.tsx">',
+        "  <WidgetDemo />",
+        "</DefaultDemo>",
+      ]
+    );
+    expect(problems(source, FILE, ["widget-demo.tsx", "widget-sizes.tsx", "widget-states.tsx"])).toEqual([]);
+  });
+
   it("accepts the frontmatter the component reader accepts: a byte-order mark and spaces after the closing fence", () => {
     const withMark = "\uFEFF---\nlede: Wraps one <Widget>.\n---\n\n<ComponentIntro />\n";
     const trailingSpaces = "---\nlede: Wraps one <Widget>.\n---   \n\n<ComponentIntro />\n";
@@ -161,9 +225,9 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
-  it("fails a metadata export that calls anything but pageMetadata or componentMetadata from its own module", () => {
+  it("fails a metadata export that calls anything but a docs-page metadata function or componentMetadata from its own module", () => {
     const instead =
-      "the metadata export calls pageMetadata from src/components/docs-page or componentMetadata from src/lib/component-page";
+      "the metadata export calls pageMetadata, guidelineMetadata or patternMetadata from src/components/docs-page, or componentMetadata from src/lib/component-page";
     const unimported = ['export const metadata = eval("/handbook/widgets");', "", "<ComponentIntro />"].join(
       "\n"
     );
@@ -241,6 +305,58 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
+  it("tells a guidance page to call the metadata function its route names, with its slug", () => {
+    // Oracle: the two guidance routes, `components/<slug>/guidelines` and `patterns/<slug>`, and
+    // the function each one's metadata calls, written out by hand.
+    // `file` sits under `src`, so its import climbs one folder per folder it names.
+    const guidance = (call: string, file: string): string =>
+      [
+        `import { ${call.slice(0, call.indexOf("("))} } from "${"../".repeat(file.split("/").length - 1)}components/docs-page";`,
+        "",
+        `export const metadata = ${call};`,
+      ].join("\n");
+    const guidelines = "app/(docs)/components/button/guidelines/page.mdx";
+    const pattern = "app/(docs)/patterns/loading/page.mdx";
+    expect(problems(guidance('guidelineMetadata("button")', guidelines), guidelines)).toEqual([]);
+    expect(problems(guidance('patternMetadata("loading")', pattern), pattern)).toEqual([]);
+    expect(problems(guidance('guidelineMetadata("badge")', guidelines), guidelines)).toEqual([
+      `apps/docs/src/${guidelines}:3 [metadata-href] calls guidelineMetadata("badge") on the /components/button/guidelines page; call guidelineMetadata("button")`,
+    ]);
+    expect(problems(guidance('pageMetadata("/patterns/loading")', pattern), pattern)).toEqual([
+      `apps/docs/src/${pattern}:3 [metadata-href] calls pageMetadata("/patterns/loading") on the /patterns/loading page; call patternMetadata("loading"), imported from src/components/docs-page`,
+    ]);
+    // A slot's page renders at its parent's URL, so its metadata names the parent's route.
+    const slot = "app/(docs)/patterns/loading/@aside/page.mdx";
+    expect(problems(guidance('patternMetadata("loading")', slot), slot)).toEqual([]);
+  });
+
+  it("fails a guidance page with no metadata export, which would publish it without its title and card", () => {
+    // Oracle: the call each guidance route names, written out by hand. A handbook page, which no
+    // guidance route names, may leave it out.
+    const body = "## Usage\n\nSome prose.\n";
+    const guidelines = "app/(docs)/components/button/guidelines/page.mdx";
+    const pattern = "app/(docs)/patterns/loading/page.mdx";
+    expect(problems(body, guidelines)).toEqual([
+      `apps/docs/src/${guidelines}:1 [metadata] exports no metadata; a guidance page writes export const metadata = guidelineMetadata("button"), imported from src/components/docs-page, which gives it its title, card and markdown alternate`,
+    ]);
+    expect(problems(body, pattern)).toEqual([
+      `apps/docs/src/${pattern}:1 [metadata] exports no metadata; a guidance page writes export const metadata = patternMetadata("loading"), imported from src/components/docs-page, which gives it its title, card and markdown alternate`,
+    ]);
+    expect(problems(body)).toEqual([]);
+  });
+
+  it("asks a pattern inside a route group for its metadata, and a private draft and a slot's page for none", () => {
+    // Oracle: Next.js's routing rules. A `(group)` adds no URL segment, so the page serves
+    // /patterns/loading; a `_draft` folder serves nothing; a slot's page renders inside its parent.
+    const body = "## Usage\n\nSome prose.\n";
+    const grouped = "app/(docs)/patterns/(library)/loading/page.mdx";
+    expect(problems(body, grouped)).toEqual([
+      `apps/docs/src/${grouped}:1 [metadata] exports no metadata; a guidance page writes export const metadata = patternMetadata("loading"), imported from src/components/docs-page, which gives it its title, card and markdown alternate`,
+    ]);
+    expect(problems(body, "app/(docs)/patterns/_draft/page.mdx")).toEqual([]);
+    expect(problems(body, "app/(docs)/patterns/loading/@aside/page.mdx")).toEqual([]);
+  });
+
   it("fails a component the file neither imports nor finds registered, and a name the compiler reads as HTML", () => {
     const source = prosePage(
       [],
@@ -254,11 +370,9 @@ describe("mdxFileProblems", () => {
     ]);
   });
 
-  it("fails a markdown table once, and points at where a data element lives", () => {
-    const source = prosePage([], ["| Prop | Default |", "| ---- | ------- |", "| size | `md`    |"]);
-    expect(problems(source)).toEqual([
-      `${LABEL}:7 [markdown] holds a markdown table; print a table through an element in src/components/page-data.tsx, or a module of its own in src/components for one that is a client component or renders one`,
-    ]);
+  it("passes a GitHub table of authored prose, which the markdown twin prints as written", () => {
+    const source = prosePage([], ["| Moment | Owner |", "| --- | --- |", "| Someone submits | `Fuse` |"]);
+    expect(problems(source)).toEqual([]);
   });
 
   it("fails a markdown node outside the allowlist: a reference link, its definition and a footnote", () => {
@@ -517,8 +631,44 @@ describe("mdxSourceProblems", () => {
     write("components/notes.mdx", sidebarImport);
     write("app/(docs)/components/sidebar/demos/rail.mdx", sidebarImport);
     write("generated/stale.mdx", "<p {...props} />\n");
-    expect(mdxSourceProblems(srcDir, CONTEXT)).toEqual([
+    const files = Effect.runSync(readMdxFiles(srcDir, new Map()));
+    expect(mdxSourceProblems(files, CONTEXT)).toEqual([
       "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
+    ]);
+  });
+
+  it("checks the text another reader already read rather than reading the file again", () => {
+    srcDir = mkdtempSync(path.join(tmpdir(), "mdx-page-checks-"));
+    write("components/notes.mdx", "Plain prose.\n");
+    const read = new Map([
+      [
+        path.join(srcDir, "components/notes.mdx"),
+        'import { Sidebar } from "@elmeragroup/fuse/sidebar";\n\n<Sidebar.Root />\n',
+      ],
+    ]);
+    expect(mdxSourceProblems(Effect.runSync(readMdxFiles(srcDir, read)), CONTEXT)).toEqual([
+      "apps/docs/src/components/notes.mdx:1 [sidebar] imports the library Sidebar, which only the Sidebar page demonstrates; draw the docs chrome with the docs app's own components",
+    ]);
+  });
+
+  it("resolves an extensionless demo import against the files in the page's demos folder", () => {
+    srcDir = mkdtempSync(path.join(tmpdir(), "mdx-page-checks-"));
+    const page = (file: string) =>
+      prosePage(
+        ['import { Example } from "./demos/example";'],
+        [
+          `<Demo page="/handbook/widgets" id="example" title="Example" file="${file}">`,
+          "  <Example />",
+          "</Demo>",
+        ]
+      );
+    write(FILE, page("example.ts"));
+    write("app/(docs)/handbook/widgets/demos/example.tsx", "export function Example() {}\n");
+    write("app/(docs)/handbook/gadgets/page.mdx", page("example.tsx"));
+    write("app/(docs)/handbook/gadgets/demos/example.tsx", "export function Example() {}\n");
+    const files = Effect.runSync(readMdxFiles(srcDir, new Map()));
+    expect(mdxSourceProblems(files, CONTEXT).filter((problem) => problem.includes("[demo-file]"))).toEqual([
+      `${LABEL}:8 [demo-file] names the demo file example.ts, but renders app/(docs)/handbook/widgets/demos/example.tsx; render the component example.ts exports, or name the file it comes from`,
     ]);
   });
 });
@@ -527,7 +677,7 @@ describe("an MDX file directly under src", () => {
   it("imports a sibling, and not a module above src", () => {
     const source =
       'import { Note } from "./note";\nimport { Plan } from "../plan";\n\n<Note />\n\n<Plan />\n';
-    expect(mdxFileProblems({ source, file: "notes.mdx" }, CONTEXT)).toEqual([
+    expect(mdxFileProblems({ source, file: "notes.mdx", demoFiles: new Set() }, CONTEXT)).toEqual([
       "apps/docs/src/notes.mdx:2 [import-source] imports ../plan; a page imports from its own folder, src/components, src/lib/component-page or a package entry of @elmeragroup/fuse",
     ]);
   });

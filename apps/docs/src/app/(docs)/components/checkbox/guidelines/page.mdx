@@ -1,0 +1,123 @@
+---
+title: Checkbox guidelines
+description: When to use a Checkbox, single boxes, groups and item rows, orientation, states and how to write the label.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { CheckboxChooseALayout } from "./demos/checkbox-choose-a-layout";
+import { CheckboxOrientation } from "./demos/checkbox-orientation";
+import { CheckboxStates } from "./demos/checkbox-states";
+import { CheckboxWriteTheLabel } from "./demos/checkbox-write-the-label";
+
+export const metadata = guidelineMetadata("checkbox");
+
+<DocsPage href="/components/checkbox/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a checkbox**
+
+- For a choice submitted with a form, such as accepting terms.
+- To pick any number of options from a list.
+
+**Use something else**
+
+- A setting that applies at once: a [switch](/components/switch).
+- Exactly one option from a list: a [radio group](/components/radio-group).
+- A choice shown as a card with a title, description and tags: a [checkbox
+  card](/components/checkbox-card).
+
+<h2 id="choose-a-layout">Choose a layout</h2>
+
+Checkbox comes as a single labeled box, a labeled group of boxes, and rows that carry a title and a
+description.
+
+<Demo
+  page="/components/checkbox/guidelines"
+  id="choose-a-layout-demo"
+  title="Four layouts"
+  level={3}
+  file="checkbox-choose-a-layout.tsx">
+  <CheckboxChooseALayout />
+</Demo>
+
+- **Single.** One choice, with its label beside the box.
+- **Group.** Related options under one label. People can check any number of them.
+- **Parent checkbox.** Checks or clears every option in the group. It shows a dash while only some
+  are checked.
+- **Item group.** Rows with a title and a description, joined into one card. A row can end with a
+  detail such as a price, and can put its box at the end instead.
+
+When a heading above the group already names it, hide the group label with
+[`isLabelHidden`](/components/checkbox#api-checkboxgroup). It stays the name screen
+readers hear.
+
+<h2 id="orientation">Orientation</h2>
+
+<Demo
+  page="/components/checkbox/guidelines"
+  id="orientation-demo"
+  title="Horizontal groups"
+  level={3}
+  file="checkbox-orientation.tsx">
+  <CheckboxOrientation />
+</Demo>
+
+- **Horizontal group.** Options in a row that wraps.
+- **Horizontal item group.** Each row is a card of its own, and the cards share the line in equal
+  widths.
+
+- Options stack by default. Horizontal puts them in a row that wraps.
+- In a horizontal item group, each row is a card of its own, and the cards share the line in equal
+  widths.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/checkbox/guidelines"
+  id="states-demo"
+  title="Each state of a checkbox"
+  level={3}
+  file="checkbox-states.tsx">
+  <CheckboxStates />
+</Demo>
+
+- **Unchecked.** An empty box with a clear edge.
+- **Checked.** The box fills and shows a check.
+- **Indeterminate.** A dash, for a parent checkbox while only some options are checked.
+- **Disabled.** The box dims to half strength and takes no input.
+- **Read-only.** Shows its state, but a click does not change it.
+- **Invalid.** A red edge and ring, with the error message under it.
+- **Focused.** A clear ring shows when the box is reached by keyboard. Never hide it. Press Tab to
+  see it here.
+- **Disabled row.** The row shows stripes and muted text, and the box dims.
+
+<h2 id="write-the-label">Write the label</h2>
+
+<Demo
+  page="/components/checkbox/guidelines"
+  id="write-the-label-demo"
+  title="Do and don't"
+  level={3}
+  file="checkbox-write-the-label.tsx">
+  <CheckboxWriteTheLabel />
+</Demo>
+
+- **Do.** Say what checking the box does, in positive words.
+- **Don't.** A negative label makes a checked box mean no, so people have to undo a double negative.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- Tab reaches each checkbox, and Space checks or clears it.
+- The area that takes a click reaches 12 pixels beyond each side of the 16-pixel box, and 8 pixels
+  above and below it.
+- The edge of an unchecked box keeps at least 3:1 contrast on every surface.
+- The group label names the group for screen readers. A parent checkbox is read as mixed while only
+  some options are checked.
+- A group’s error message is announced as an alert.
+- A note placed after a checkbox with Checkbox description is not read as its description. Use the
+  field description when screen readers should hear it.
+- Every checkbox has a label: a field label, or a checkbox item row.
+- Keep the focus ring visible.
+
+</DocsPage>
