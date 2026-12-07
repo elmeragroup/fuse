@@ -186,6 +186,18 @@ patchedDependencies:
   # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
   # says so.
   effect@4.1.7: patches/effect@4.1.7.patch
+  # tsdown's declaration plugin emits a named declaration entry for a module only when Rolldown's
+  # `isEntry` is true as the module transforms. Rolldown resolves the inputs concurrently, so when
+  # another entry imports a module before Rolldown has resolved that module's own input, the module
+  # transforms as a plain import. Its `.js` keeps its entry name, but its `.d.ts` takes its source
+  # path: a renderer's build then writes `dist/fuse-core/src/<path>.d.ts` beside
+  # `dist/core/<path>.js`, and package:check fails on the packed tree. The patch also treats a
+  # module as an entry when the plugin's `buildStart` resolved it as a named input, which happens
+  # before any module loads. It patches the installed `dist/index.mjs`, and 0.30.4 still has the
+  # race. Redo it on every `rolldown-plugin-dts` bump that keeps the race (`pnpm patch`, then
+  # `pnpm patch-commit`), and drop it once upstream decides entries from the inputs.
+  # `assertDeclarationsBesideModules` in each renderer's build fails a build that hits the race.
+  rolldown-plugin-dts@0.30.2: patches/rolldown-plugin-dts@0.30.2.patch
 
 overrides:
   # @react-router/dev 7 loads react-router.config.ts through vite-node 3.2.4, whose range stops at

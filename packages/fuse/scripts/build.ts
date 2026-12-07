@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { assertDeclarationsBesideModules } from "@elmeragroup/fuse-core/scripts/declarations";
 import { copyCoreFlags } from "@elmeragroup/fuse-core/scripts/flags";
 import type { ReleaseStamp } from "@elmeragroup/fuse-core/scripts/release-stamp";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
@@ -29,6 +30,7 @@ function writeNamespaceDeclarations(packageRoot: string): void {
 
 export function buildPackage(packageRoot: string, release?: ReleaseStamp): void {
   runCommand("pnpm", ["exec", "tsdown"], packageRoot);
+  assertDeclarationsBesideModules(join(packageRoot, "dist"));
   writeNamespaceDeclarations(packageRoot);
 
   buildCss(packageRoot);
