@@ -560,7 +560,7 @@ describe("fuseVariableSet", () => {
         comfortable: 36,
       },
       // An Input group addon beside a button pads its outer side by the md control icon inset less
-      // the 4px its negative margin takes back: --control-px-icon-md is 0.5rem dense and 0.75rem
+      // 4px: --control-px-icon-md is 0.5rem dense and 0.75rem
       // comfortable.
       {
         name: "addon-px-button",
