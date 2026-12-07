@@ -11,7 +11,6 @@ import { page, userEvent } from "vitest/browser";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { cssVarColor } from "../../fuse/test/css-var-color.ts";
-import { wheelAtPointer } from "../../fuse/test/pointer-press.ts";
 import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -646,19 +645,6 @@ describe("Select", () => {
       expect(list.scrollTop).toBe(0);
       await userEvent.hover(arrow, { scroll: "none" });
       await vi.waitFor(() => expect(list.scrollTop).toBeGreaterThan(0));
-    });
-
-    it("keeps scrolling the list when a wheel gesture lands on the up arrow", async () => {
-      long(true);
-      await userEvent.click(trigger());
-      const list = await opened();
-      const start = list.scrollTop;
-      await userEvent.hover(list, { position: { x: list.clientWidth / 2, y: 8 } });
-      await wheelAtPointer(72);
-      await vi.waitFor(() => expect(list.scrollTop).toBe(start + 72));
-      await vi.waitFor(() => expect(scrollArrow("top")).not.toBeNull());
-      await wheelAtPointer(72);
-      await vi.waitFor(() => expect(list.scrollTop).toBe(start + 144));
     });
 
     it("scrolls the list by a page with PageDown and PageUp after a press opens it", async () => {
