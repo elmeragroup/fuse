@@ -388,6 +388,22 @@ export const enterReaching = (host: HTMLElement, name: string): (() => boolean) 
 };
 
 /**
+ * Follows whether a `pointerleave` from the trigger named `name` reaches `host`, the app's container,
+ * where the app's own listener hears it.
+ */
+export const leaveReaching = (host: HTMLElement, name: string): (() => boolean) => {
+  let reached = false;
+  host.addEventListener(
+    "pointerleave",
+    (event) => {
+      if (event.target instanceof HTMLButtonElement && event.target.textContent === name) reached = true;
+    },
+    { capture: true }
+  );
+  return () => reached;
+};
+
+/**
  * Waits until the pointer resting on `trigger` hovers it. Chromium updates `:hover` and sends the
  * trigger its `pointerenter` at the start of a frame, and a headless page draws a frame only when one
  * is asked for, so each poll asks for one.

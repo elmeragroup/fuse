@@ -1,8 +1,8 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+/** `generate:exports`: writes the root barrel and `package.json#exports` from the entries in `src`. */
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import * as Effect from "effect/Effect";
 
-import { barrelSource, manifestSource } from "./exports.ts";
+import { writeExports } from "./exports.ts";
 import { packageRoot } from "./manifest.ts";
 
-writeFileSync(join(packageRoot, "src/index.ts"), barrelSource(packageRoot));
-writeFileSync(join(packageRoot, "package.json"), manifestSource(packageRoot));
+writeExports(packageRoot).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);

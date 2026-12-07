@@ -1,17 +1,27 @@
-import { isFileDrag } from "./drag-verdict";
+/**
+ * Whether a drag carries files, which browsers list as the `"Files"` type even while they
+ * hide the items, as Safari does until the drop.
+ *
+ * @param dataTransfer - The event's `dataTransfer`, which a synthetic event may lack.
+ * @returns `true` for a drag of files or folders from outside the page.
+ */
+export function isFileDrag(dataTransfer: { readonly types: readonly string[] } | null): boolean {
+  return dataTransfer?.types.includes("Files") === true;
+}
 
 /**
- * Keeps a file dropped outside every enabled `FileUpload.Dropzone` from opening in the tab,
- * which would replace the page. Each mounted `FileUpload.Root` registers once, enabled or not,
- * and the document keeps one pair of listeners while any Root holds a registration. A drag
- * that carries no files, such as selected text, passes untouched.
+ * Keeps a file dropped outside every enabled FileUpload drop target from opening in the tab,
+ * which would replace the page. Each mounted FileUpload root of either renderer registers once,
+ * enabled or not, and the document keeps one pair of listeners while any root holds a
+ * registration. A drag that carries no files, such as selected text, passes untouched.
  *
  * The guard answers only a file drag no handler has canceled, so it reaches drags outside every
  * enabled zone, or inside a disabled one, and leaves other drop targets on the page alone. A
  * Dropzone's `stopPropagation` cannot keep the drag from it: when React's root is the document,
  * as in the Next.js App Router, the zone's handler and the guard listen on the same node. React
  * registers its root listeners before any Root's effect registers the guard, so the guard runs
- * after the zone and reads its cancellation.
+ * after the zone and reads its cancellation. Effect UI's host listens on its container in the
+ * capture phase, so its drop target cancels the drag before the guard sees it.
  */
 
 const registrations = new WeakMap<Document, number>();

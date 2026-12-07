@@ -5,7 +5,7 @@ import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { expect, it } from "vitest";
 
-import { PUBLISH_GATES } from "../packages/fuse-core/scripts/release-gates.ts";
+import { PACKED_BROWSER_INSTALL, PUBLISH_GATES } from "../packages/fuse-core/scripts/release-gates.ts";
 import { releasePackage } from "../scripts/release-package.ts";
 import { asRecord, asRecordArray, asString } from "./json-object.mjs";
 import { repoRoot } from "./repo-tree.mjs";
@@ -159,7 +159,7 @@ it("schedules the released package's publish gates through the ci:checks aggrega
   // The release reruns the selected package's own gates before it publishes. A local
   // `pnpm ci:checks` fans out to them directly or through the `check` gate it includes.
   expect([...PUBLISH_GATES]).toEqual(["package:check", "test:packed-consumer"]);
-  const released = Effect.runSync(releasePackage(repoRoot));
+  const released = Effect.runSync(releasePackage(repoRoot, "pending-notes"));
   const scheduled = executableTaskIds(resolvedTasks(["run", "ci:checks"]));
   for (const gate of PUBLISH_GATES) {
     expect(scheduled, `${gate} must also run in the ci:checks aggregate`).toContain(
@@ -244,6 +244,42 @@ it("the local check gate is ci:checks without the e2e and packed-artifact tier",
   const expected = [...full].filter((id) => !ciOnly.some((task) => id.endsWith(`#${task}`)));
   expect([...local].sort()).toEqual(expected.sort());
 }, 60_000);
+
+it("installs only the browsers the selected package's packed gate launches", () => {
+  // Unit under test: publish-release.yml's browser install and each releasable package's
+  // `install:packed-browsers` script. Oracle: the browser types each package's own scripts import
+  // from playwright as values, which are the engines its packed gate can launch. A browser the gate
+  // never launches must not install, since a failed install of it would stop the release.
+  const steps = asRecordArray(
+    asRecord(asRecord(readWorkflow("publish-release").jobs, "workflow jobs").publish, "publish").steps,
+    "publish steps"
+  );
+  const install = steps.find((step) => String(step.name).startsWith("Install Playwright browsers"));
+  expect(asString(asRecord(install, "the browser install step").run, "install run")).toBe(
+    `pnpm --filter "$PACKAGE" run ${PACKED_BROWSER_INSTALL}`
+  );
+  for (const directory of ["packages/fuse", "packages/fuse-effect"]) {
+    const manifest = asRecord(
+      JSON.parse(readFileSync(join(repoRoot, directory, "package.json"), "utf8")),
+      "manifest"
+    );
+    const script = asString(
+      asRecord(manifest.scripts, "scripts")[PACKED_BROWSER_INSTALL],
+      PACKED_BROWSER_INSTALL
+    );
+    const [command, verb, ...browsers] = script.split(" ").filter((word) => word !== "--with-deps");
+    expect(`${command} ${verb}`, `${directory} installs through playwright`).toBe("playwright install");
+    const launched = new Set(
+      execFileSync("git", ["grep", "-h", "-E", '^import \\{[^}]*\\} from "playwright";', "--", "scripts"], {
+        cwd: join(repoRoot, directory),
+        encoding: "utf8",
+      })
+        .split("\n")
+        .flatMap((line) => [...line.matchAll(/\b(chromium|firefox|webkit)\b/g)].map((match) => match[1]))
+    );
+    expect(new Set(browsers), `${directory} installs exactly the browsers it launches`).toEqual(launched);
+  }
+});
 
 /** fuse-figma's Chromium jobs, each with the fuse-figma gates its legs run between them. */
 const FIGMA_JOBS = [

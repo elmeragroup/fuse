@@ -78,11 +78,13 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Popover");
 
 type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 

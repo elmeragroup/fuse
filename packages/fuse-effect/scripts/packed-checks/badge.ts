@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Badge entry: a `<span>` in the `badge` slot, drawn by the recipe as an inline-flex pill with
  * a 1px border.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkBadge(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkBadge({ label, root }: CheckContext): Promise<void> {
   const badge = root.getByText("Packed overdue", { exact: true });
   assert.equal(await badge.getAttribute("data-slot"), "badge", `${label}: badge slot`);
   const style = await badge.evaluate((element) => {

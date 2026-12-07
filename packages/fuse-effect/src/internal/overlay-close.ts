@@ -10,16 +10,21 @@ import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { DEFAULT_LOCALE, LocaleReader } from "./locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
+import type { LocaleReader as Reader } from "./locale-reader";
 import { phosphorIcon } from "./phosphor-icon";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
+
+const LocaleReader = makeLocaleReader("OverlayClose");
 
 /** The close button's cross, Phosphor's bold `X` as React Fuse draws it. */
 const cross = phosphorIcon(X);
 
 /** Where an overlay's string comes from, in the order it is looked for. */
 export type LocalizedLabelOptions<K extends string> = {
+  /** The caller's own `LocaleReader`, so two families' labels in one view are two children. */
+  readonly reader: Reader;
   /** The instance's key for its `LocaleReader`, unique among the overlay's children. */
   readonly key: string;
   /** The consumer's own text, which wins over every locale's. */
@@ -50,12 +55,12 @@ export const localizedLabel = <Msg, K extends string, Out extends View.Content<M
   options: LocalizedLabelOptions<K>,
   draw: (label: string) => Out
 ) => {
-  const { key, explicit, locale, strings, name } = options;
+  const { reader: Reader, key, explicit, locale, strings, name } = options;
   const formatIn = (resolved: SupportedLocale): string =>
     new LocalizedStringFormatter(resolved, strings).format(name);
   const known = explicit ?? (locale === undefined ? undefined : formatIn(locale));
   return known === undefined
-    ? LocaleReader(h, { key, view: (reader) => draw(formatIn(reader.locale ?? DEFAULT_LOCALE)) })
+    ? Reader(h, { key, view: (reader) => draw(formatIn(reader.locale ?? DEFAULT_LOCALE)) })
     : draw(known);
 };
 
@@ -96,6 +101,7 @@ export const cornerCloseButton = <Msg>(
   localizedLabel(
     h,
     {
+      reader: LocaleReader,
       key: options.key,
       explicit: options.closeLabel,
       locale: options.locale,

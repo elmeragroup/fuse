@@ -60,13 +60,16 @@ import type { InputElement } from "effect/ui/kit";
 import * as Mount from "effect/ui/Mount";
 
 import { searchFieldStrings } from "@elmeragroup/fuse-core/components/search-field/intl/index";
+import { isHTMLElement, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { MagnifyingGlass, X } from "./icons";
 import { InputGroup } from "./input-group";
 import type { InputGroupSize } from "./input-group";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
+
+const LocaleReader = makeLocaleReader("SearchField");
 
 /**
  * The controlled value and state for `SearchField`.
@@ -153,7 +156,7 @@ const TakeKeys = Mount.makeStream(
   { args: KeysArgs },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
   (input: unknown, args, changes) => {
-    if (!(input instanceof HTMLInputElement)) return Stream.empty;
+    if (!isHTMLElementNamed(input, "input")) return Stream.empty;
     let latest = args;
     const requests = Stream.callback<typeof KeyRequest.Type>((queue) =>
       Effect.acquireRelease(
@@ -200,7 +203,7 @@ const TakeKeys = Mount.makeStream(
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
 const FocusInputOnClear = Mount.makeStream("Fuse.SearchField.FocusInputOnClear", {}, (button: unknown) =>
-  button instanceof HTMLElement
+  isHTMLElement(button)
     ? Stream.callback<never>(() =>
         Effect.acquireRelease(
           Effect.sync(() => {

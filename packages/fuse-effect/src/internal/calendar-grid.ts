@@ -203,7 +203,7 @@ const withAttrs = <E extends View.Element<unknown, unknown>>(
  * @param own - The attributes, `undefined` for one to leave alone.
  * @returns The element with them.
  */
-const withPresent = <E extends View.Element<unknown, unknown>>(
+export const withPresent = <E extends View.Element<unknown, unknown>>(
   element: E,
   own: Readonly<Record<string, string | undefined>>
 ): E => ({
@@ -230,15 +230,6 @@ const flagAttributes = (flags: DayFlags) => ({
 
 const isPresent = (attrs: Readonly<Record<string, string>>, name: string): boolean =>
   attrs[name] !== undefined;
-
-const readFlags = (attrs: Readonly<Record<string, string>>): DayFlags => ({
-  selected: isPresent(attrs, "data-selected"),
-  inRange: isPresent(attrs, "data-in-range"),
-  start: isPresent(attrs, "data-selection-start"),
-  end: isPresent(attrs, "data-selection-end"),
-  highlighted: isPresent(attrs, "data-highlighted"),
-  invalid: isPresent(attrs, "data-invalid"),
-});
 
 /**
  * A part the kit leaves to the consumer's markup: the builder with the recipe's classes and the
@@ -275,6 +266,9 @@ export type GridMonth = KitMonth & {
   /** One week, `calendar-day-grid-row`. */
   readonly gridRow: MarkupPart<"tr">;
 };
+
+/** A day as a render drew it: its date, its flags, and whether the user cannot pick it. */
+type DrawnDay = { readonly date: DateTime.Utc; readonly flags: DayFlags; readonly blocked: boolean };
 
 /** The parts `fuseCalendarParts` draws: the kit's, styled, and the ones Fuse adds. */
 export type GridParts = Omit<KitParts, "months"> & {
@@ -350,6 +344,45 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     return name;
   };
 
+  /**
+   * What the kit's day says of a date, with React Fuse's markers: its attributes, whether the user
+   * can reach it, and its flags. The day and its cell both read it, so the cell's flags follow its
+   * date whatever else the consumer draws in it.
+   */
+  const dayState = (button: View.Element<unknown, unknown>, date: DateTime.Utc, unavailable: boolean) => {
+    // A neighboring month's day is invisible and out of the user's reach, so it carries React
+    // Fuse's disabled markers, though the kit leaves it an enabled button.
+    const { attrs } = isPresent(button.attrs, "data-outside-month")
+      ? withAttrs(button, { "data-disabled": "", "aria-disabled": "true" })
+      : button;
+    const inert = isPresent(attrs, "data-disabled");
+    const kitDay: KitDay = { date, attrs, inert, unavailable };
+    // A day the user cannot reach holds no flags, as in React Fuse.
+    return { kitDay, flags: inert ? NO_FLAGS : selection.flags(kitDay) };
+  };
+
+  /**
+   * What each day this render drew says of its date, by the attributes of the element `day` built.
+   * A keyed builder copies its built element to add the key, and the copy keeps the attributes. A
+   * cell reads the day it holds from here, so it follows the `unavailable` passed to `day`.
+   */
+  const drawnDays = new WeakMap<object, DrawnDay>();
+
+  /**
+   * The day drawn among an element's descendants for `date`, matched by date, or `undefined` while
+   * the cell holds none.
+   */
+  const drawnDayIn = (element: View.Element<unknown, unknown>, date: DateTime.Utc): DrawnDay | undefined => {
+    for (const child of element.children) {
+      if (child._tag !== "Element") continue;
+      const drawn = drawnDays.get(child.attrs);
+      if (drawn !== undefined && sameDay(drawn.date, date)) return drawn;
+      const nested = drawnDayIn(child, date);
+      if (nested !== undefined) return nested;
+    }
+    return undefined;
+  };
+
   const monthParts = (month: KitMonth): GridMonth => {
     const heading: KitMonth["heading"] = View.wrapPart(
       month.heading,
@@ -365,6 +398,13 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
       <B extends View.PartTarget<"table">>(element: B): ReturnType<B["attr"]> =>
         month.grid(styled(element, styles.dayGrid(), { "data-slot": "calendar-day-grid" }))
     );
+    /** What the kit's day for `date` says, built and dropped, for a cell drawn without its day. */
+    const probedDay = (date: DateTime.Utc): DrawnDay => {
+      const unavailable = context.isDateUnavailable?.(date) ?? false;
+      const probe = View.build(month.day({ element: h.button, date, unavailable }), []);
+      const { kitDay, flags } = dayState(probe, date, unavailable);
+      return { date, flags, blocked: kitDay.inert || unavailable };
+    };
     const cell: KitMonth["cell"] = View.wrapPart(
       month.cell,
       <B extends Keyed<"td">>(options: {
@@ -377,14 +417,11 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
             element: styled(options.element, styles.dayGridCell(), { "data-slot": "calendar-day-grid-cell" }),
           }),
           (td) => {
-            // The day's flags reach its cell, so the recipe paints a range's band across cells.
-            const button = td.children.find(
-              (child): child is View.Element<unknown, unknown> => child._tag === "Element"
-            );
-            if (button === undefined) return td;
-            const flags = readFlags(button.attrs);
-            const blocked =
-              isPresent(button.attrs, "data-disabled") || isPresent(button.attrs, "data-unavailable");
+            // The day's flags reach its cell, so the recipe paints a range's band across cells. They
+            // come from the day the cell holds for its date. A cell drawn without one reads the kit's
+            // day for its date, built and dropped.
+            const date = toDay(options.date);
+            const { flags, blocked } = drawnDayIn(td, date) ?? probedDay(date);
             return withAttrs(td, {
               ...flagAttributes(flags),
               // As React Fuse writes them: selected from the day's flags, present only when true.
@@ -409,21 +446,12 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
           element: styled(options.element, styles.day(), { "data-slot": "calendar-day-button" }),
         });
         return editBuilt(drawn, (button) => {
-          const outside = isPresent(button.attrs, "data-outside-month");
-          // A neighboring month's day is invisible and out of the user's reach, so it carries React
-          // Fuse's disabled markers, though the kit leaves it an enabled button.
-          const { attrs } = outside
-            ? withAttrs(button, { "data-disabled": "", "aria-disabled": "true" })
-            : button;
-          const inert = isPresent(attrs, "data-disabled");
-          const kitDay: KitDay = { date, attrs, inert, unavailable };
-          // A day the user cannot reach holds no flags, as in React Fuse.
-          const flags = inert ? NO_FLAGS : selection.flags(kitDay);
+          const { kitDay, flags } = dayState(button, date, unavailable);
+          const { inert } = kitDay;
           const stated = withAttrs(button, {
             ...flagAttributes(flags),
             "aria-label": dayName_(kitDay, flags),
-
-            "data-current": flag(isPresent(attrs, "data-today")),
+            "data-current": flag(isPresent(kitDay.attrs, "data-today")),
           });
           // Written only when they hold, so a Field's own `aria-invalid` on the day stays.
           const labelled = withPresent(stated, {
@@ -432,9 +460,12 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
             // React Fuse marks every day the user cannot pick, disabled ones included.
             "aria-disabled": inert || unavailable ? "true" : undefined,
           });
-          return labelled.children.length > 0
-            ? labelled
-            : { ...labelled, children: [View.text(String(DateTime.getPartUtc(date, "day")))] };
+          const result =
+            labelled.children.length > 0
+              ? labelled
+              : { ...labelled, children: [View.text(String(DateTime.getPartUtc(date, "day")))] };
+          drawnDays.set(result.attrs, { date, flags, blocked: inert || unavailable });
+          return result;
         });
       }
     );

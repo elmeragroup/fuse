@@ -37,7 +37,7 @@ const COLLAPSED = "details:not([open]) > :not(summary:first-of-type)";
  */
 export const treeOf = (node: Node): Document | ShadowRoot => {
   const root = node.getRootNode();
-  return root instanceof ShadowRoot || root instanceof Document ? root : (node.ownerDocument ?? document);
+  return isFocusRoot(root) ? root : (node.ownerDocument ?? document);
 };
 
 /**
@@ -53,7 +53,7 @@ const radioGroup = (radio: HTMLInputElement): ReadonlyArray<HTMLInputElement> =>
 
 /** An unchecked radio Tab skips: one in a named group that has a checked radio, or not its first. */
 const skippedRadio = (element: HTMLElement): boolean => {
-  if (!(element instanceof HTMLInputElement) || element.checked) return false;
+  if (!isHTMLElementNamed(element, "input") || element.checked) return false;
   const group = radioGroup(element);
   return group.length > 0 && (group.some((other) => other.checked) || group[0] !== element);
 };
@@ -110,3 +110,4 @@ export const focusedFrom = (node: Node): Element | null => {
   while (active?.shadowRoot?.activeElement != null) active = active.shadowRoot.activeElement;
   return active;
 };
+import { isFocusRoot, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";

@@ -280,6 +280,76 @@ describe("ComboboxField", () => {
     await expect.element(page.getByRole("alert")).toHaveTextContent("Velg et alternativ.");
   });
 
+  it("words the missing choice for a required field whose value is the empty string, as the kit counts it", async () => {
+    mountFruit({ required: true, invalid: true, value: "" });
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Choose an option.");
+  });
+
+  describe("for props a cast gave a mode the field's type rejects", () => {
+    const CastMessage = UiSchema.TaggedEnum({
+      Requested: { open: Schema.Boolean },
+      Picked: { value: Schema.String },
+    });
+    const Cast = Html.component({
+      name: "CastField",
+      props: Schema.Struct({ mode: Schema.Literals(["inline", "multiple", "inputInPopup"]) }),
+      model: Schema.Struct({ open: Schema.Boolean, picked: Schema.String }),
+      message: CastMessage,
+    }).make({
+      init: () => ({ open: false, picked: "" }),
+      update: {
+        Requested: ($, { open }) => $.evolve({ open: () => open }),
+        Picked: ($, { value }) => $.evolve({ picked: () => value }),
+      },
+      view: (h, model) =>
+        h.div.children(
+          ComboboxField(h, {
+            // SAFETY: the cast stands in for props built for the kit, which the field's type rejects.
+            props: {
+              open: model.open,
+              value: null,
+              inputValue: "",
+              items: FRUITS,
+              [h.props.mode]: true,
+            } as never,
+            onEmit: {
+              RequestedOpen: () => CastMessage.Requested({ open: true }),
+              RequestedClose: () => CastMessage.Requested({ open: false }),
+              Picked: ({ value }) => CastMessage.Picked({ value: JSON.stringify(value) }),
+              RequestedInputValue: () => undefined,
+              Highlighted: () => undefined,
+              Settled: () => undefined,
+            },
+            label: "Fruit",
+          }),
+          h.output.attr("aria-label", "Picked").children(model.picked)
+        ),
+    });
+    const mountCast = (mode: "inline" | "multiple" | "inputInPopup") =>
+      mountEffect((container, key) => BrowserHost.mount(Cast, { mode }, container, { key }));
+
+    it("keeps the input collapsed until opened, under `inline`", async () => {
+      mountCast("inline");
+      await expect.element(combobox()).toBeInTheDocument();
+      expect(page.getByRole("listbox").query()).toBeNull();
+      expect(input()).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("picks one value and closes, under `multiple`", async () => {
+      mountCast("multiple");
+      await choose("Banana");
+      await expect.element(page.getByRole("status", { name: "Picked" })).toHaveTextContent('"banana"');
+    });
+
+    it("keeps the input as the combobox and the caret a button, under `inputInPopup`", async () => {
+      mountCast("inputInPopup");
+      await expect.element(combobox()).toBeInTheDocument();
+      expect(combobox().element()).toBeInstanceOf(HTMLInputElement);
+      await expect.element(button("Toggle options")).toBeInTheDocument();
+      expect(page.getByRole("combobox").elements()).toHaveLength(1);
+    });
+  });
+
   it("keeps a read-only selection against pointer and keyboard, and paints the field box with the muted read-only fill", async () => {
     // The caret hides while the clear button shows, so each button gets a field of its own.
     const { host } = mountFruit({ readOnly: true, value: "banana", snack: true });

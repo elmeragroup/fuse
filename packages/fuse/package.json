@@ -418,6 +418,7 @@
     "ci:checks": "echo '@elmeragroup/fuse ci:checks is a no-op anchor; its gates run as turbo dependsOn (see turbo.json)'",
     "generate:exports": "node --import ./scripts/ts-resolve.mjs scripts/write-source-exports.ts",
     "pack": "node --import ./scripts/ts-resolve.mjs scripts/pack.ts",
+    "install:packed-browsers": "playwright install --with-deps chromium",
     "package:check": "node --import ./scripts/ts-resolve.mjs scripts/package-check.ts",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser --project browser-engines --project browser-clipboard",

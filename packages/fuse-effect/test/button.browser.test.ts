@@ -71,6 +71,22 @@ describe("Button", () => {
   });
 });
 
+/** A Button whose own element says it is busy, as a consumer's loading region marks it. */
+const BusyRegion = Html.component({
+  name: "BusyRegion",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => Button(h, { element: h.button.attr("aria-busy", "true") }).children("Refresh"),
+});
+
+it("keeps the consumer's aria-busy while the button is not pending", async () => {
+  mountEffect((container, key) => BrowserHost.mount(BusyRegion, {}, container, { key }));
+  await expect.element(page.getByRole("button", { name: "Refresh" })).toHaveAttribute("aria-busy", "true");
+});
+
 const SaverMessage = UiSchema.TaggedEnum({ Pressed: {}, Finished: {} });
 
 const SaverProps = Schema.Struct({

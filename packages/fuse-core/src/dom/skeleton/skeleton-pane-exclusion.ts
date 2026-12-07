@@ -17,16 +17,32 @@ const LISTED_CONTROLS = 'button, fieldset, input:not([type="radio"]), object, ou
 /**
  * Sets `form=""` on every listed control under `fieldset` but its radios. A control whose `form`
  * names no form has no form owner, so it is neither submitted nor validated, nor any form's
- * default button. A leaving pane never comes back, so nothing restores the attribute.
+ * default button. A leaving pane never comes back, so nothing restores the attribute. A control
+ * that already has `form=""` is left alone, so a mutation observer that calls this sees no write
+ * of its own.
  *
  * @param fieldset - The leaving pane's fieldset.
  */
 export function detachListedControls(fieldset: HTMLFieldSetElement): void {
-  for (const control of fieldset.querySelectorAll(LISTED_CONTROLS)) control.setAttribute("form", "");
+  for (const control of fieldset.querySelectorAll(LISTED_CONTROLS)) {
+    if (control.getAttribute("form") !== "") control.setAttribute("form", "");
+  }
 }
 
 /** How many private radio forms this module has made, which numbers the next one's id. */
 let radioForms = 0;
+
+/** The start of every private radio form's id. */
+const PRIVATE_FORM_ID = "fuse-skeleton-reveal-radios-";
+
+/**
+ * Whether `form` is a private radio form, this isolation's or another's. A pane can hold another
+ * reveal whose own isolation already moved a radio. Two isolations whose observers also watch the
+ * `form` attribute, as fuse-effect's do, would each move it back after the other without end. The id is read as an attribute, since a radio named
+ * `id` that the form owns would shadow `form.id`.
+ */
+const isPrivateRadioForm = (form: HTMLFormElement): boolean =>
+  form.getAttribute("id")?.startsWith(PRIVATE_FORM_ID) === true;
 
 /** A private radio form, with the id its radios name. */
 type PrivateRadioForm = { readonly element: HTMLFormElement; readonly id: string };
@@ -44,7 +60,7 @@ function privateRadioForm(fieldset: HTMLFieldSetElement): PrivateRadioForm {
   let id: string;
   do {
     radioForms += 1;
-    id = `fuse-skeleton-reveal-radios-${radioForms}`;
+    id = `${PRIVATE_FORM_ID}${radioForms}`;
   } while ((shadow ?? ownerDocument).getElementById(id) !== null);
   const form = ownerDocument.createElement("form");
   form.id = id;
@@ -94,6 +110,14 @@ export class RadioIsolation {
     this.observer.observe(fieldset, { childList: true, subtree: true });
   }
 
+  /**
+   * Points each radio under the fieldset whose form owner is not a private form at the private
+   * form for that owner, as after its `form` attribute changed. It does nothing before `start`.
+   */
+  reclaim(): void {
+    if (this.fieldset !== null) this.claim(this.fieldset);
+  }
+
   /** Unchecks the isolated radios and removes the private forms, as the pane goes. */
   release(): void {
     this.observer?.disconnect();
@@ -125,17 +149,18 @@ export class RadioIsolation {
     this.forms.clear();
   }
 
-  /** Points each radio in `fieldset` that has not moved yet at the private form for its form owner. */
+  /**
+   * Points each radio in `fieldset` that has not moved yet at the private form for its form owner.
+   * A radio already in a private form, this isolation's or a nested reveal's, stays where it is.
+   */
   private claim(fieldset: HTMLFieldSetElement): void {
-    const moved = new Set([...this.forms.values()].map(({ element }) => element));
     for (const radio of fieldset.querySelectorAll<HTMLInputElement>(RADIOS)) {
       const owner = radio.form;
-      if (owner !== null && moved.has(owner)) continue;
+      if (owner !== null && isPrivateRadioForm(owner)) continue;
       let form = this.forms.get(owner);
       if (form === undefined) {
         form = privateRadioForm(fieldset);
         this.forms.set(owner, form);
-        moved.add(form.element);
       }
       if (!this.owners.has(radio)) this.owners.set(radio, radio.getAttribute("form"));
       radio.setAttribute("form", form.id);

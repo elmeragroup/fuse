@@ -9,21 +9,34 @@ import { LocaleProvider } from "../locale-provider";
 export const DEFAULT_LOCALE: SupportedLocale = "en-US";
 
 /**
- * Reads the nearest `LocaleProvider` above it, for a localized leaf such as a dialog's close
- * button. Give each instance a `key`: two leaves in one view are then two distinct children. The
- * closure gets `locale`, `timeZone` and `today`, the provider's, or `undefined` with none above.
+ * Makes the reader of the nearest `LocaleProvider` above it for one component family, such as
+ * Combobox, or for one part, such as a dialog's close button. The closure gets `locale`, `timeZone`
+ * and `today`, the provider's, or `undefined` with none above.
+ *
+ * Effect UI fails a view that draws two children at one path, and a path is the child's component
+ * name and key. A reader shared by two families would put an unkeyed Combobox and an unkeyed
+ * Autocomplete at one path, so each family makes its own, named after it, once at module scope.
+ * The `fuse/reader-family` lint rule holds each call to that. Give two instances of one family in a
+ * view each their own `key`.
+ *
+ * @param family - The family's name, in PascalCase, starting with its module's name.
+ * @returns The family's reader component.
  */
-export const LocaleReader = Html.component({
-  name: "FuseLocaleReader",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-  reads: { provider: { owner: LocaleProvider, optional: true } },
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  parts: (p) => ({
-    locale: p.reads.provider?.locale,
-    timeZone: p.reads.provider?.timeZone,
-    today: p.reads.provider?.today,
-  }),
-});
+export const makeLocaleReader = <const Family extends string>(family: Family) =>
+  Html.component({
+    name: `Fuse${family}LocaleReader`,
+    model: Schema.Struct({}),
+    message: Schema.Never,
+    reads: { provider: { owner: LocaleProvider, optional: true } },
+  }).make({
+    init: () => ({}),
+    update: ($) => $.model,
+    parts: (p) => ({
+      locale: p.reads.provider?.locale,
+      timeZone: p.reads.provider?.timeZone,
+      today: p.reads.provider?.today,
+    }),
+  });
+
+/** A reader `makeLocaleReader` made, for a shared part that draws its caller's. */
+export type LocaleReader = ReturnType<typeof makeLocaleReader<string>>;

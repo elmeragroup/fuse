@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
+
+import { createPortal } from "react-dom";
 
 import { measurePane, watchPane } from "@elmeragroup/fuse-core/dom/skeleton/skeleton-pane";
 import type { PaneWatch, SkeletonPaneElements } from "@elmeragroup/fuse-core/dom/skeleton/skeleton-pane";
@@ -12,6 +14,28 @@ import { PaneExclusion } from "./skeleton-reveal-exclusion";
 const GHOST_MARKER = { [GHOST_ATTRIBUTE]: "" } as const;
 const BONES_MARKER = { [BONES_ATTRIBUTE]: "" } as const;
 
+/** A private form around a ghost, and the element inside it that the ghost's content renders into. */
+type PrivateForm = { readonly form: HTMLFormElement; readonly container: HTMLDivElement };
+
+/**
+ * A form and an element in it, made outside React, for a ghost to render its content into. A
+ * radio's group is the radios of its form owner that share its name, so the ghost's radios join no
+ * live group. React inserts the content into the inner element while it is detached, and the
+ * ghost's ref attaches the form before the content's layout effects run, so a checked copy is in
+ * its own group as it connects. The inner element keeps React's check of nested forms out of the
+ * content, which may hold forms of its own.
+ *
+ * @returns The form and its inner element, neither taking a box.
+ */
+const makePrivateForm = (): PrivateForm => {
+  const form = document.createElement("form");
+  form.className = "contents";
+  const container = document.createElement("div");
+  container.className = "contents";
+  form.append(container);
+  return { form, container };
+};
+
 /**
  * The skeleton pane, which is package-private. It holds the content rendered unseen in the
  * normal flow, so it takes exactly the content's space, and a layer of bones measured from it.
@@ -20,19 +44,28 @@ const BONES_MARKER = { [BONES_ATTRIBUTE]: "" } as const;
  * The bones follow the ghost through each commit, a resize, a change inside the ghost that leaves
  * its size alone, an image loading and the document's fonts changing.
  *
- * @param props - The stand-in content to draw, the ref the reveal tracks its panes with, and
- *   whether the pane is on its way out, in which case it is not measured again.
+ * A pane the client renders draws its ghost in a private form, so a checked radio in it never
+ * unchecks a live radio of its name. A pane rendered on the server, or hydrated from server HTML,
+ * draws its ghost in place, because the HTML parser drops a nested form.
+ *
+ * @param props - The stand-in content to draw, the ref the reveal tracks its panes with, whether
+ *   the pane is on its way out, in which case it is not measured again, and whether the render is
+ *   on the server or hydrates its markup.
  * @returns The skeleton pane, with `data-slot="skeleton-reveal-skeleton"`.
  */
 export function SkeletonPane({
   standIn,
   paneRef,
   leaving,
+  served,
 }: {
   standIn: ReactNode;
   paneRef: (element: HTMLDivElement | null) => void;
   leaving: boolean;
+  served: boolean;
 }): ReactElement {
+  // Fixed for the pane's life, so a hydrated pane never moves its content into a form later.
+  const [ownForm] = useState(() => (served ? null : makePrivateForm()));
   const skeletonRef = useRef<HTMLDivElement | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +104,7 @@ export function SkeletonPane({
     // Mount only: the layout effect above covers each commit.
   }, []);
 
+  const ghost = <PaneExclusion excluded="ghost">{standIn}</PaneExclusion>;
   return (
     <div
       ref={(element) => {
@@ -86,10 +120,22 @@ export function SkeletonPane({
       className="pointer-events-none relative select-none [overflow-anchor:none]">
       {/* Layout-transparent, so the content lays out right in the pane as it does in the content
           pane: a percentage height or width resolves against the same boxes in both. */}
-      <div ref={ghostRef} data-slot="skeleton-reveal-ghost" {...GHOST_MARKER} className="contents">
-        <PaneExclusion excluded="ghost">{standIn}</PaneExclusion>
+      <div
+        ref={(element) => {
+          ghostRef.current = element;
+          if (element !== null && ownForm !== null && ownForm.form.parentNode !== element) {
+            element.append(ownForm.form);
+          }
+        }}
+        data-slot="skeleton-reveal-ghost"
+        {...GHOST_MARKER}
+        className="contents">
+        {ownForm === null ? ghost : null}
       </div>
       <div ref={layerRef} data-slot="skeleton-reveal-bones" {...BONES_MARKER} className="absolute inset-0" />
+      {/* After the ghost, so the ghost's ref has attached the form before the content's layout
+          effects run. */}
+      {ownForm === null ? null : createPortal(ghost, ownForm.container)}
     </div>
   );
 }

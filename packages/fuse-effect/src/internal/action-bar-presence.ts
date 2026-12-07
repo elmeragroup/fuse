@@ -37,7 +37,7 @@ const TrackPresence = Mount.makeStream(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (region: unknown, args, changes) =>
     Stream.callback<PresenceMessage>((queue) => {
-      if (!(region instanceof HTMLElement)) return Effect.void;
+      if (!isHTMLElement(region)) return Effect.void;
       const view = region.ownerDocument.defaultView;
       const frame = (f: () => void): void => {
         if (view === null) setTimeout(f, 0);
@@ -53,7 +53,7 @@ const TrackPresence = Mount.makeStream(
       const onFocusIn = (event: FocusEvent): void => {
         const from = event.relatedTarget;
         const own = bar();
-        if (own !== null && from instanceof HTMLElement && !own.contains(from)) returnTo = from;
+        if (own !== null && isHTMLElement(from) && !own.contains(from)) returnTo = from;
       };
       const settle = (): void => {
         const mine = ++generation;
@@ -78,9 +78,11 @@ const TrackPresence = Mount.makeStream(
         const previous = current;
         current = next;
         if (previous.open && !next.open) {
-          const focused = region.ownerDocument.activeElement;
+          // Read from the region's own root, as the document names only the host for focus inside
+          // a shadow root.
+          const focused = activeElementFrom(region);
           const own = bar();
-          if (own !== null && focused instanceof HTMLElement && own.contains(focused)) {
+          if (own !== null && isHTMLElement(focused) && own.contains(focused)) {
             const target = returnTo;
             returnTo = null;
             if (target?.isConnected === true) target.focus();
@@ -142,3 +144,5 @@ export const ActionBarPresence = Html.component({
     };
   },
 });
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

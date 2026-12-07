@@ -27,7 +27,7 @@ const TakeOpenKey = Mount.makeStream(
   { args: OpenKeyArgs },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (group: unknown, args, changes) => {
-    if (!(group instanceof HTMLElement)) return Stream.empty;
+    if (!isHTMLElement(group)) return Stream.empty;
     let latest = args;
     const presses = Stream.callback<void>((queue) =>
       Effect.acquireRelease(
@@ -67,7 +67,7 @@ const TakePresetPress = Mount.makeStream(
   {},
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (radio: unknown) => {
-    if (!(radio instanceof HTMLInputElement)) return Stream.empty;
+    if (!isHTMLElementNamed(radio, "input")) return Stream.empty;
     return Stream.callback<void>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() => {
@@ -106,7 +106,8 @@ export const PickerKeysProps = Schema.Struct({
 
 const PickerKeysMessage = UiSchema.TaggedEnum({
   PressedOpenKey: {},
-  PressedPreset: { value: Schema.String },
+  /** A press on a preset, with the value it applies, or `null` for a preset that applies none. */
+  PressedPreset: { value: Schema.NullOr(Schema.String) },
 });
 
 /**
@@ -121,8 +122,9 @@ export const PickerKeysEvents = UiSchema.TaggedEnum({
 /**
  * The pickers' keys as a headless component, as the kit draws its own behavior. `group` takes
  * Alt+ArrowDown in the field box, and `preset` takes the presses on a preset's radio, keyed by the
- * `value` it reports. Each mount sits in a layer of its own, so a consumer's `onMount` on the same
- * builder keeps its slot.
+ * `value` it reports. A preset given `null` takes its presses, Enter included, and reports none.
+ * Each mount sits in a layer of its own, so a consumer's `onMount` on the same builder keeps its
+ * slot.
  */
 export const PickerKeys = Html.component({
   name: "FusePickerKeys",
@@ -138,7 +140,9 @@ export const PickerKeys = Html.component({
         ? $.model
         : $.emit(PickerKeysEvents.RequestedOpen()),
     PressedPreset: ($, { value }) =>
-      $.props.disabled || $.props.readOnly ? $.model : $.emit(PickerKeysEvents.PressedPreset({ value })),
+      value === null || $.props.disabled || $.props.readOnly
+        ? $.model
+        : $.emit(PickerKeysEvents.PressedPreset({ value })),
   },
   parts: (p) => {
     const { open, disabled, readOnly } = p.props;
@@ -150,7 +154,7 @@ export const PickerKeys = Html.component({
           )
         )
       ),
-      preset: p.part((b, value: string) =>
+      preset: p.part((b, value: string | null) =>
         b.onMount(TakePresetPress().pipe(Mount.map(() => PickerKeysMessage.PressedPreset({ value }))))
       ),
     };
@@ -168,3 +172,4 @@ export type OnEmit<Events, Msg> =
   | ((events: Events) => Msg | undefined)
   | View.Child.EmitHandlers<Events, Msg>
   | undefined;
+import { isHTMLElement, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";

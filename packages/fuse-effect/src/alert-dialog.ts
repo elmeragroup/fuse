@@ -30,10 +30,10 @@
  * - Strings: Cancel's text is `cancelLabel` when given, else the `cancel` string in the `locale`
  *   option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, an alert the consumer's model holds open when the
- *   layout changes draws nothing in the new layout and sends `RequestedClose` with the reason
- *   `focus-out`, the nearest in the kit's closed set, as React Fuse's uncontrolled alert closes
- *   with the Sheet or the pane it was in. It sends it even while `isPerformingAction` holds, as the
- *   React alert unmounts.
+ *   layout changes sends `RequestedClose` with the reason `focus-out`, the nearest in the kit's
+ *   closed set, while the old detail is still drawn, as React Fuse's uncontrolled alert closes with
+ *   the Sheet or the pane it was in. It sends it even while `isPerformingAction` holds, as the React
+ *   alert unmounts. A consumer that ignores it keeps the alert open in the new layout.
  *
  * **Decided differences from React Fuse**
  *
@@ -72,16 +72,21 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import { Button } from "./button";
 import type { DialogSize } from "./dialog";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
+import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
+  makeOverlayExclusionReader,
   OverlayDismissal,
-  OverlayExclusionReader,
 } from "./internal/overlay-exclusion";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const LocaleReader = makeLocaleReader("AlertDialog");
+
+const OverlayExclusionReader = makeOverlayExclusionReader("AlertDialog");
 
 const warningIcon = phosphorIcon(WarningOctagon);
 const infoIcon = phosphorIcon(Info);
@@ -205,12 +210,13 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
     view: (dialog) =>
       OverlayExclusionReader(h, {
         view: (scope) => {
-          // An alert drawn open where its content moved draws nothing and asks to close, even while
-          // its action runs, as a React alert that unmounts with its old place closes.
-          const excluded = scope.excluded || (scope.dismissing && kit.props.open);
+          // An alert open where its content moves asks to close, even while its action runs, as a
+          // React alert that unmounts with its old place closes. It asks through `OverlayDismissal`,
+          // in the same loop as every other overlay in that content.
+          const excluded = scope.excluded;
           return OverlayDismissal(h, {
             key: "alert-dialog-dismissal",
-            props: { open: kit.props.open, dismissing: scope.dismissing },
+            props: { open: kit.props.open },
             onEmit: {
               Dismissed: () =>
                 dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
@@ -234,6 +240,7 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                       const cancel = localizedLabel(
                         h,
                         {
+                          reader: LocaleReader,
                           key: "alert-dialog-cancel-label",
                           explicit: contentOptions.cancelLabel,
                           locale,

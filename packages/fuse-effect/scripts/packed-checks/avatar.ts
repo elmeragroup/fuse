@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Avatar entry, imported by its subpath: an image that fails to load shows the initials, and
  * the packed sheet draws the 32px circle.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAvatar(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAvatar({ label, root }: CheckContext): Promise<void> {
   const initials = root.getByText("AL", { exact: true });
   await initials.waitFor();
   assert.equal(await initials.getAttribute("data-slot"), "avatar-fallback", `${label}: fallback part`);

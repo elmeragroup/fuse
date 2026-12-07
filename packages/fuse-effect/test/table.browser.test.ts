@@ -2,12 +2,14 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
+import type { TagBuilder } from "../src/internal/styled";
 import {
   TableBody,
   TableCaption,
@@ -31,23 +33,30 @@ import { mountEffect } from "./mount";
 // `tabindex` keeps focus to itself; and a VerticalTable draws its data rows before its children,
 // hides a hidden row, swaps a loading cell for a skeleton and takes a row-header key.
 
-const TableMessage = UiSchema.TaggedEnum({ Widened: {} });
+const TableMessage = UiSchema.TaggedEnum({ Widened: {}, Renamed: {}, TookFocus: {} });
 
 const Name = Schema.Literals(["label", "labelledby", "caption", "own-tabindex"]);
 
 const MeterTable = Html.component({
   name: "TableTest",
   props: Schema.Struct({ name: Name }),
-  model: Schema.Struct({ wide: Schema.Boolean }),
+  model: Schema.Struct({ wide: Schema.Boolean, renamed: Schema.Boolean, ownsFocus: Schema.Boolean }),
   message: TableMessage,
 }).make({
-  init: () => ({ wide: false }),
-  update: { Widened: ($) => $.evolve({ wide: true }) },
+  init: () => ({ wide: false, renamed: false, ownsFocus: false }),
+  update: {
+    Widened: ($) => $.evolve({ wide: true }),
+    Renamed: ($) => $.evolve({ renamed: () => true }),
+    TookFocus: ($) => $.evolve({ ownsFocus: () => true }),
+  },
   view: (h, model) => {
     const name = h.props.name;
     const table =
       name === "label"
-        ? h.table.attr("aria-label", "Meter readings")
+        ? h.table.attrs({
+            "aria-label": model.renamed ? "Readings by month" : "Meter readings",
+            tabindex: model.ownsFocus ? "0" : undefined,
+          })
         : name === "labelledby"
           ? h.table.attr("aria-labelledby", "meter-heading")
           : name === "own-tabindex"
@@ -56,28 +65,32 @@ const MeterTable = Html.component({
     return h.div.children(
       h.h2.attr("id", "meter-heading").children("Readings in Oslo"),
       h.button.attr("type", "button").on("click", TableMessage.Widened()).children("Before"),
-      h.div
-        .attr("style", model.wide ? "width: 1200px" : "width: 160px")
-        .children(
-          TableRoot(h, { element: table }).children(
-            name === "caption" ? TableCaption(h).children("November readings") : null,
-            TableHeader(h).children(
-              TableRow(h).children(
-                TableHead(h).children("Month"),
-                TableHead(h, { element: h.th.attr("scope", "colgroup") }).children("Reading"),
-                TableHead(h).children("Meter")
-              )
-            ),
-            TableBody(h).children(
-              TableRow(h, { element: h.tr.attr("data-state", "selected") }).children(
-                TableCell(h).children("March"),
-                TableCell(h).children("1 234 kWh"),
-                TableCell(h).children("707057500012345678")
-              )
+      h.div.attr("style", model.wide ? "width: 1200px" : "width: 160px").children(
+        TableRoot(h, { element: table }).children(
+          name === "caption"
+            ? TableCaption(h, {
+                element: h.caption.attr("id", model.renamed ? "november-caption" : undefined),
+              }).children("November readings")
+            : null,
+          TableHeader(h).children(
+            TableRow(h).children(
+              TableHead(h).children("Month"),
+              TableHead(h, { element: h.th.attr("scope", "colgroup") }).children("Reading"),
+              TableHead(h).children("Meter")
+            )
+          ),
+          TableBody(h).children(
+            TableRow(h, { element: h.tr.attr("data-state", "selected") }).children(
+              TableCell(h).children("March"),
+              TableCell(h).children("1 234 kWh"),
+              TableCell(h).children("707057500012345678")
             )
           )
-        ),
-      h.button.attr("type", "button").children("After")
+        )
+      ),
+      h.button.attr("type", "button").children("After"),
+      h.button.attr("type", "button").on("click", TableMessage.Renamed()).children("Rename"),
+      h.button.attr("type", "button").on("click", TableMessage.TookFocus()).children("Own focus")
     );
   },
 });
@@ -129,6 +142,65 @@ describe("Table", () => {
     await expect.poll(stop).toEqual([null, null]);
   });
 
+  it("follows a new aria-label on the table", async () => {
+    mountTable("label");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    await userEvent.click(button("Rename"));
+    await expect.poll(() => viewport().getAttribute("aria-label")).toBe("Readings by month");
+    expect(page.getByRole("group", { name: "Readings by month" }).element()).toBe(viewport());
+  });
+
+  it("follows a new id on the caption", async () => {
+    mountTable("caption");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    await userEvent.click(button("Rename"));
+    await expect.poll(() => viewport().getAttribute("aria-labelledby")).toBe("november-caption");
+    expect(page.getByRole("group", { name: "November readings" }).element()).toBe(viewport());
+  });
+
+  it("drops the stop's role and name when the table takes its own tabindex", async () => {
+    mountTable("label");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    await userEvent.click(button("Own focus"));
+    await expect.poll(stop).toEqual(["-1", null]);
+    expect(viewport().getAttribute("aria-label")).toBeNull();
+    expect(viewport().getAttribute("aria-labelledby")).toBeNull();
+  });
+
+  // A consumer may move a rendered tree into another document, as into a window it pops out.
+  it("cancels a pending measure in the window that scheduled it after the table moves to another document", async () => {
+    const { host, stop: unmount } = mountTable("label");
+    await expect.poll(stop).toEqual(["0", "group"]);
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    onTestFinished(() => {
+      frame.remove();
+    });
+    const other = frame.contentDocument;
+    if (other === null) throw new Error("expected a same-origin frame");
+    // The frame's layout may resize the table, which schedules a measure before the spies watch. The
+    // resize observer runs after a frame's animation callbacks and the measure on the frame after it,
+    // so the third frame starts with no measure pending.
+    await nextFrames(3);
+    const request = vi.spyOn(window, "requestAnimationFrame");
+    const cancel = vi.spyOn(window, "cancelAnimationFrame");
+    onTestFinished(() => {
+      request.mockRestore();
+      cancel.mockRestore();
+    });
+    // A change to a style below the viewport schedules a measure on this window's next frame, once
+    // the mutation observer runs at the end of this task's microtasks.
+    page.getByRole("table").element().setAttribute("style", "color: inherit");
+    await Promise.resolve();
+    const requested: ReadonlyArray<number> = request.mock.results.flatMap((result) =>
+      result.type === "return" ? [result.value] : []
+    );
+    expect(requested).toHaveLength(1);
+    other.body.append(host);
+    await unmount();
+    expect(cancel).toHaveBeenCalledWith(requested[0]);
+  });
+
   it("leaves focus to a table that sets its own tabindex", async () => {
     mountTable("own-tabindex");
     await expect.element(page.getByRole("table", { name: "Meter readings" })).toBeVisible();
@@ -146,6 +218,62 @@ describe("Table", () => {
     const row = page.getByRole("row", { name: /March/ }).element();
     expect(row.getAttribute("data-state")).toBe("selected");
     expect(getComputedStyle(row).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+const ShelfMessage = UiSchema.TaggedEnum({ Swapped: {} });
+
+/**
+ * Two unkeyed tables wider than their boxes in one view, then two keyed ones whose order the
+ * model swaps, each named by its own `aria-label`.
+ */
+const Shelf = Html.component({
+  name: "TableShelfTest",
+  model: Schema.Struct({ swapped: Schema.Boolean }),
+  message: ShelfMessage,
+}).make({
+  init: () => ({ swapped: false }),
+  update: { Swapped: ($) => $.evolve({ swapped: (swapped) => !swapped }) },
+  view: (h, model) => {
+    const table = (label: string, element: TagBuilder<typeof ShelfMessage.Type, never, "table"> = h.table) =>
+      TableRoot(h, { element: element.attr("aria-label", label) }).children(
+        TableBody(h).children(
+          TableRow(h).children(TableCell(h).children("707057500012345678 707057500012345678"))
+        )
+      );
+    // The keyed tables are siblings, so the key each sets on its `<table>` matches its container.
+    const keyed = ["Water", "Heat"].map((label) => table(label, h.table.key(label)));
+    return h.div
+      .attr("style", "width: 120px")
+      .children(
+        h.button.attr("type", "button").on("click", ShelfMessage.Swapped()).children("Swap"),
+        h.div.children(table("Power"), table("Gas")),
+        h.div.children(...(model.swapped ? keyed.toReversed() : keyed))
+      );
+  },
+});
+
+/** Each viewport's stop, as `[its table's name, tabindex, role, aria-label]`. */
+const stops = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-slot="table-viewport"]')].map((element) => [
+    element.querySelector("table")?.getAttribute("aria-label"),
+    element.getAttribute("tabindex"),
+    element.getAttribute("role"),
+    element.getAttribute("aria-label"),
+  ]);
+
+describe("Tables in one view", () => {
+  it("gives each table, keyed or not, its own stop, and moves a keyed table's container with it", async () => {
+    const { host } = mountEffect((container, key) => BrowserHost.mount(Shelf, {}, container, { key }));
+    const expected = (order: ReadonlyArray<string>) => order.map((label) => [label, "0", "group", label]);
+    await expect.poll(stops).toEqual(expected(["Power", "Gas", "Water", "Heat"]));
+    const containerOf = (label: string) =>
+      page.getByRole("table", { name: label }).element().closest('[data-slot="table-container"]');
+    const water = containerOf("Water");
+    await userEvent.click(button("Swap"));
+    await expect.poll(stops).toEqual(expected(["Power", "Gas", "Heat", "Water"]));
+    expect(containerOf("Water")).toBe(water);
+    await assertNoAxeViolations(host);
   });
 });
 

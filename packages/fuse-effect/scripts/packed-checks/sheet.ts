@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Sheet's panel on the viewport's left edge in the top layer, closed by Escape.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSheet(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSheet({ page, label, root }: CheckContext): Promise<void> {
   // The Sheet entry: a dialog in the top layer whose panel fills the viewport's left edge, out of
   // the transformed, clipping ancestor, with its corner close button named in the page's nb-NO,
   // closed by Escape, which returns focus to the trigger.

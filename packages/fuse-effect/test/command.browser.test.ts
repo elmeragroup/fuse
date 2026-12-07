@@ -45,9 +45,6 @@ const PAGES = new Map([
   ["customers", { label: "Customers", items: CUSTOMERS }],
 ]);
 
-/** Reads a flag as a setting would hand it over, typed only as `boolean`. */
-const fromSetting = (on: boolean): boolean => on;
-
 const AppMessage = UiSchema.TaggedEnum({
   Typed: { value: Schema.String },
   Ran: { value: Schema.String },
@@ -326,6 +323,35 @@ describe("Command", () => {
     await expect.element(combobox("Commands")).toHaveFocus();
   });
 
+  it("asks for the page below when Back is pressed, and not while drawing the page", async () => {
+    const popped = vi.fn(() => undefined);
+    const TwoPages = Html.component({
+      name: "TwoPages",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        Command(h, {
+          props: { value: "", items: CUSTOMERS, pages: ["home", "customers"], pageLabel: "Customers" },
+          onEmit: {
+            Updated: () => undefined,
+            Picked: () => undefined,
+            Pushed: () => undefined,
+            Popped: popped,
+          },
+          view: (command) => h.div.children(command.searchInput(), command.list(h.div)),
+        }),
+    });
+    mountEffect((container, key) => BrowserHost.mount(TwoPages, {}, container, { key }));
+    const back = page.getByRole("button", { name: "Back" });
+    await expect.element(back).toBeInTheDocument();
+    expect(popped).not.toHaveBeenCalled();
+    await userEvent.click(back);
+    await expect.poll(() => popped.mock.calls.length).toBe(1);
+  });
+
   it("keeps a typed query on Backspace, which only edits it", async () => {
     mount({ paged: true });
     await userEvent.click(combobox("Commands"));
@@ -533,26 +559,6 @@ describe("Command grouped", () => {
       "Command received `virtualized` beside `grouped`, and a virtual list renders flat items only. Drop `grouped` and pass a flat list, or drop `virtualized`.",
     ],
     [
-      "the list of a search whose `virtualized` is widened to boolean",
-      (h: Html.H<never>) =>
-        Command(h, {
-          props: { value: "", items: HOME, virtualized: fromSetting(true) },
-          onEmit: { Updated: () => undefined, Picked: () => undefined },
-          view: (command) => {
-            try {
-              return command.list(h.div);
-            } catch (error) {
-              return h.output
-                .attr("aria-label", "Caught")
-                .children(
-                  error instanceof CommandCompositionError ? `${error.name}: ${error.message}` : "other"
-                );
-            }
-          },
-        }),
-      "Command's list draws every row, and a virtualized search draws only the rows in view, by index. Draw its rows with CommandVirtualList, or drop `virtualized`.",
-    ],
-    [
       "a virtual list on a search that is not virtualized",
       (h: Html.H<never>) =>
         Command(h, {
@@ -576,7 +582,7 @@ describe("Command grouped", () => {
         }),
       "CommandVirtualList must be used in a virtualized search. Add `virtualized` to the Command that holds the search.",
     ],
-  ])("throws a named error for %s that a cast or a widened type let past", async (_case, body, message) => {
+  ])("throws a named error for %s that a cast let past", async (_case, body, message) => {
     mountCaught(body);
     await expect
       .element(page.getByRole("status", { name: "Caught" }))

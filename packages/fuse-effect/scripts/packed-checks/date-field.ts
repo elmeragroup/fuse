@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * A DateField in the page's nb-NO provider: its label names the input, which writes nb-NO's date
  * order inside the date box, and a typed date commits on Enter.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkDateField(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkDateField({ root, label }: CheckContext): Promise<void> {
   const input = root.getByRole("textbox", { name: "Moving day", exact: true });
   assert.equal(await input.inputValue(), "14.10.2026", `${label}: nb-NO's date order`);
   const box = await input.evaluate((element) => {

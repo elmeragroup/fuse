@@ -12,6 +12,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { LocaleProvider } from "../src/locale-provider";
 import { RangeCalendar } from "../src/range-calendar";
+import type { RangeCalendarParts } from "../src/range-calendar";
 import { calendarView } from "./calendar-view";
 import { mountEffect } from "./mount";
 
@@ -27,8 +28,12 @@ const FixtureProps = Schema.Struct({
   start: Schema.NullOr(Schema.String),
   end: Schema.NullOr(Schema.String),
   unavailable: Schema.Array(Schema.String),
+  /** Days the view draws unavailable through `month.day`, which `isDateUnavailable` leaves out. */
+  drawnUnavailable: Schema.Array(Schema.String),
   min: Schema.NullOr(Schema.String),
   readOnly: Schema.Boolean,
+  /** Two calendars without month headings, each cell with a badge before its day. */
+  badged: Schema.Boolean,
 });
 
 type FixtureOptions = typeof FixtureProps.Type;
@@ -37,8 +42,10 @@ const DEFAULTS: FixtureOptions = {
   start: "2026-10-05",
   end: "2026-10-09",
   unavailable: [],
+  drawnUnavailable: [],
   min: null,
   readOnly: false,
+  badged: false,
 };
 
 const Range = Schema.Struct({ start: Schema.DateTimeUtc, end: Schema.DateTimeUtc });
@@ -47,6 +54,37 @@ const Message = UiSchema.TaggedEnum({
   Picked: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
   RequestedMonth: { month: Schema.DateTimeUtc },
 });
+
+/** One month's grid with no month heading, each cell holding a badge before its day. */
+const badgedView = <Msg>(h: Html.H<Msg>, calendar: RangeCalendarParts) => {
+  const [month] = calendar.months;
+  return calendar
+    .root(h.div)
+    .children(
+      month
+        .grid(h.table)
+        .children(
+          month
+            .gridBody(h.tbody)
+            .children(
+              ...month.weeks.map((week) =>
+                month
+                  .gridRow(h.tr)
+                  .children(
+                    ...week.map((date) =>
+                      month
+                        .cell({ element: h.td, date })
+                        .children(
+                          h.span.attr("aria-hidden", "true").children("•"),
+                          month.day({ element: h.button, date })
+                        )
+                    )
+                  )
+              )
+            )
+        )
+    );
+};
 
 /** A Fuse RangeCalendar whose range and month live in the model, with the last pick printed. */
 const Fixture = Html.component({
@@ -72,26 +110,34 @@ const Fixture = Html.component({
   view: (h, model) => {
     const p = h.props;
     const unavailable = new Set(p.unavailable);
+    const drawnUnavailable = new Set(p.drawnUnavailable);
+    const calendar = (key: string) =>
+      RangeCalendar(h, {
+        key,
+        props: {
+          value: model.value,
+          month: model.month,
+          today: day("2030-06-15"),
+          min: p.min === null ? undefined : day(p.min),
+          readOnly: p.readOnly,
+        },
+        isDateUnavailable: (date) => unavailable.has(DateTime.formatIsoDateUtc(date)),
+        onEmit: {
+          Picked: ({ start, end }) => Message.Picked({ start, end }),
+          RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
+        },
+        view: (parts) =>
+          p.badged
+            ? badgedView(h, parts)
+            : calendarView(h, parts, (date) => drawnUnavailable.has(DateTime.formatIsoDateUtc(date))),
+      });
     return LocaleProvider(h, {
       props: { locale: "en-US" },
       view: () =>
         h.div.children(
           h.button.attr("type", "button").children("Before"),
-          RangeCalendar(h, {
-            props: {
-              value: model.value,
-              month: model.month,
-              today: day("2030-06-15"),
-              min: p.min === null ? undefined : day(p.min),
-              readOnly: p.readOnly,
-            },
-            isDateUnavailable: (date) => unavailable.has(DateTime.formatIsoDateUtc(date)),
-            onEmit: {
-              Picked: ({ start, end }) => Message.Picked({ start, end }),
-              RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
-            },
-            view: (parts) => calendarView(h, parts),
-          }),
+          calendar("first"),
+          p.badged ? calendar("second") : null,
           h.output.attr("aria-label", "Picked").children(model.picked)
         ),
     });
@@ -241,5 +287,53 @@ describe("RangeCalendar validity", () => {
     mount({ unavailable: ["2026-10-07"] });
 
     expect(daysWith("data-in-range")).toEqual(["5", "6", "8", "9"]);
+  });
+
+  // Oracle: the case above, where `isDateUnavailable` marks the same day.
+  it("marks a cell the view draws unavailable as it marks one isDateUnavailable names", async () => {
+    const cellStates = () =>
+      ["data-in-range", "data-selected", "aria-selected", "aria-disabled"].map((name) => daysWith(name));
+    const oracle = mount({ unavailable: ["2026-10-07"] });
+    const expected = cellStates();
+    await oracle.stop();
+
+    mount({ drawnUnavailable: ["2026-10-07"] });
+
+    expect(cellStates()).toEqual(expected);
+  });
+});
+
+describe("RangeCalendar markup", () => {
+  // Oracle: React Fuse's range calendar, whose cell carries the selection of the day it holds
+  // whatever else the consumer draws in it, and whose prompt each calendar names on its own.
+  it("marks a cell by its day when the consumer draws a badge before the day", async () => {
+    mount({ badged: true });
+    const cells = [...document.querySelectorAll("[data-slot=calendar-day-grid-cell]")];
+    await expect.poll(() => cells.length).toBeGreaterThan(0);
+
+    const selected = cells
+      .filter((cell) => cell.getAttribute("aria-selected") === "true")
+      .map((cell) => cell.querySelector("button")?.textContent);
+    const banded = [...new Set(daysWith("data-in-range"))];
+
+    expect(selected).toEqual(["5", "6", "7", "8", "9", "5", "6", "7", "8", "9"]);
+    expect(banded).toEqual(["•5", "•6", "•7", "•8", "•9"]);
+  });
+
+  it("gives each calendar's prompt its own id without a month heading", async () => {
+    mount({ badged: true, start: null, end: null });
+    await expect
+      .poll(() => document.querySelectorAll("[data-slot=range-calendar] > span[hidden]").length)
+      .toBe(2);
+
+    const ids = [...document.querySelectorAll("[data-slot=range-calendar] > span[hidden]")].map(
+      (prompt) => prompt.id
+    );
+
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) {
+      const described = document.querySelectorAll(`[aria-describedby~="${id}"]`);
+      expect(described.length).toBe(1);
+    }
   });
 });

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The CheckboxCard entry, imported by its subpath: a press on the title checks the card's 24px
  * round checkbox.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCheckboxCard(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCheckboxCard({ label, root }: CheckContext): Promise<void> {
   const box = root.getByRole("checkbox", { name: /Packed insurance/ });
   assert.equal(await box.getAttribute("aria-checked"), "false", `${label}: card unchecked`);
   await root.getByText("Packed insurance", { exact: true }).click();

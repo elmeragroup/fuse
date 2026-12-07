@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import { FileDrop as KitFileDrop } from "effect/ui/kit";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import { describe, expect, it, vi } from "vitest";
@@ -437,6 +438,17 @@ const Nested = Html.component({
   },
 });
 
+it("gives a drop on the inner root to the inner FileUpload only, when FileUploads nest", async () => {
+  const { host } = mountEffect((container, key) => BrowserHost.mount(Nested, {}, container, { key }));
+  const roots = host.querySelectorAll('[data-slot="file-upload"]');
+  const inner = roots[1];
+  if (inner === undefined) throw new Error("Expected the inner root");
+  drag(inner, [png("a.png")]);
+  await expect.element(log()).toHaveTextContent("inner a.png");
+  drag(roots[0] ?? host, [png("b.png")]);
+  await expect.element(log()).toHaveTextContent("inner a.png | outer b.png");
+});
+
 it("gives a paste to the nearest root only, when FileUploads nest", async () => {
   mountEffect((container, key) => BrowserHost.mount(Nested, {}, container, { key }));
   element(button("Add to the item")).focus();
@@ -445,6 +457,160 @@ it("gives a paste to the nearest root only, when FileUploads nest", async () => 
   element(button("Add to the folder")).focus();
   paste(document.body, [png("b.png")]);
   await expect.element(log()).toHaveTextContent("inner a.png | outer b.png");
+});
+
+/** Where a kit `FileDrop` sits against a FileUpload: inside its root, or around it. */
+const KitNesting = Schema.Literals(["kit-inside", "kit-outside"]);
+
+/** A FileUpload and a kit `FileDrop`, one inside the other, each logging the drops it takes. */
+const MixedDrops = Html.component({
+  name: "MixedDropsFixture",
+  props: Schema.Struct({ nesting: KitNesting }),
+  model: Schema.Struct({ log: Schema.Array(Schema.String) }),
+  message: NestedMessage,
+}).make({
+  init: () => ({ log: [] }),
+  update: { Picked: ($, { at, names }) => $.evolve({ log: (log) => [...log, `${at} ${names.join(",")}`] }) },
+  view: (h, model) => {
+    const picked = (at: string) => ({
+      Picked: ({ files }: { readonly files: ReadonlyArray<File> }) =>
+        NestedMessage.Picked({ at, names: files.map((file) => file.name) }),
+      Rejected: () => undefined,
+    });
+    const kit = (inner: ReadonlyArray<View.Child<typeof NestedMessage.Type>>) =>
+      KitFileDrop(h, {
+        key: "kit",
+        props: { multiple: true },
+        onEmit: picked("kit"),
+        view: (drop) => drop.root(h.div.attr("data-testid", "kit")).children("Kit zone", ...inner),
+      });
+    const upload = (inner: ReadonlyArray<View.Child<typeof NestedMessage.Type>>) =>
+      FileUpload(h, {
+        key: "fuse",
+        props: { multiple: true },
+        onEmit: { ...picked("fuse"), RejectedEntries: () => undefined },
+        view: (parts) =>
+          parts
+            .root(h.div.attr("data-testid", "fuse"))
+            .children(parts.trigger(h.button).children("Add"), ...inner),
+      });
+    return h.div.children(
+      h.props.nesting === "kit-inside" ? upload([kit([])]) : kit([upload([])]),
+      h.output.attr("aria-label", "Log").children(model.log.join(" | "))
+    );
+  },
+});
+
+const mountMixed = (nesting: typeof KitNesting.Type) =>
+  mountEffect((container, key) => BrowserHost.mount(MixedDrops, { nesting }, container, { key }));
+
+/** A FileUpload's root or a kit `FileDrop`'s, as `at` names it, holding an empty element for another app. */
+const HostedDrop = Html.component({
+  name: "HostedDropFixture",
+  props: Schema.Struct({ at: Schema.String, kind: Schema.Literals(["fuse", "kit"]) }),
+  model: Schema.Struct({ log: Schema.Array(Schema.String) }),
+  message: NestedMessage,
+}).make({
+  init: () => ({ log: [] }),
+  update: { Picked: ($, { names }) => $.evolve({ log: (log) => [...log, names.join(",")] }) },
+  view: (h, model) => {
+    const at = h.props.at;
+    const onEmit = {
+      Picked: ({ files }: { readonly files: ReadonlyArray<File> }) =>
+        NestedMessage.Picked({ at, names: files.map((file) => file.name) }),
+      Rejected: () => undefined,
+    };
+    const inside = [
+      h.div.attr("data-testid", `${at} app`),
+      h.output.attr("aria-label", `${at} log`).children(model.log.join(" | ")),
+    ];
+    return h.props.kind === "fuse"
+      ? FileUpload(h, {
+          props: { multiple: true },
+          onEmit: { ...onEmit, RejectedEntries: () => undefined },
+          view: (parts) => parts.root(h.div.attr("data-testid", at)).children(...inside),
+        })
+      : KitFileDrop(h, {
+          props: { multiple: true },
+          onEmit,
+          view: (drop) => drop.root(h.div.attr("data-testid", at)).children(...inside),
+        });
+  },
+});
+
+/** Mounts a `kind` drop target as "outer", and an `innerKind` one as "inner" in its own app inside it. */
+const mountAcrossApps = (kind: "fuse" | "kit", innerKind: "fuse" | "kit") => {
+  const { host } = mountEffect((container, key) =>
+    BrowserHost.mount(HostedDrop, { at: "outer", kind }, container, { key })
+  );
+  const slot = host.querySelector('[data-testid="outer app"]');
+  if (slot === null) throw new Error("Expected the outer app's slot");
+  const inner = mountEffect(
+    (container, key) => BrowserHost.mount(HostedDrop, { at: "inner", kind: innerKind }, container, { key }),
+    slot
+  );
+  const target = (at: "outer" | "inner") => {
+    const found = (at === "outer" ? host : inner.host).querySelector(`[data-testid="${at}"]`);
+    if (found === null) throw new Error(`Expected the ${at} drop target`);
+    return found;
+  };
+  return { target, log: (at: "outer" | "inner") => page.getByRole("status", { name: `${at} log` }) };
+};
+
+/** Fires a drop of `files`, or of plain text without them, at `target`, and returns the event. */
+function dropAt(target: EventTarget, files: ReadonlyArray<File> | null): DragEvent {
+  const dataTransfer = new DataTransfer();
+  if (files === null) dataTransfer.setData("text/plain", "meter reading");
+  for (const file of files ?? []) dataTransfer.items.add(file);
+  const event = new DragEvent("drop", { bubbles: true, cancelable: true, composed: true, dataTransfer });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe("FileUpload drops", () => {
+  it("gives a drop to the kit FileDrop inside the root alone, and one on the root to the upload alone", async () => {
+    const { host } = mountMixed("kit-inside");
+    drag(host.querySelector('[data-testid="kit"]') ?? host, [png("a.png")]);
+    await expect.element(log()).toHaveTextContent("kit a.png");
+    drag(host.querySelector('[data-testid="fuse"]') ?? host, [png("b.png")]);
+    await expect.element(log()).toHaveTextContent("kit a.png | fuse b.png");
+  });
+
+  it("gives a drop on a root inside a kit FileDrop to the upload alone", async () => {
+    const { host } = mountMixed("kit-outside");
+    drag(host.querySelector('[data-testid="fuse"]') ?? host, [png("a.png")]);
+    await expect.element(log()).toHaveTextContent("fuse a.png");
+    drag(host.querySelector('[data-testid="kit"]') ?? host, [png("b.png")]);
+    await expect.element(log()).toHaveTextContent("fuse a.png | kit b.png");
+  });
+
+  it.each(["kit", "fuse"] as const)(
+    "gives a drop on a %s drop target in an app inside the root to that target alone",
+    async (innerKind) => {
+      const { target, log: logOf } = mountAcrossApps("fuse", innerKind);
+      drag(target("inner"), [png("a.png")]);
+      await expect.element(logOf("inner")).toHaveTextContent("a.png");
+      // Drops are taken in order, so a delivery of the first drop to the root would arrive first.
+      drag(target("outer"), [png("b.png")]);
+      await expect.element(logOf("outer")).toHaveTextContent("b.png");
+      expect(logOf("outer").element().textContent).toBe("b.png");
+      expect(logOf("inner").element().textContent).toBe("a.png");
+    }
+  );
+
+  it("keeps a file dropped outside every root from opening in the tab while any root is mounted", async () => {
+    expect(dropAt(document.body, [png("a.png")]).defaultPrevented).toBe(false);
+    const first = mountPosted();
+    const second = mountPosted();
+    await expect.element(button("Add files").first()).toBeInTheDocument();
+    expect(dropAt(document.body, [png("a.png")]).defaultPrevented).toBe(true);
+    // A drag of text is not a file drop, so it passes.
+    expect(dropAt(document.body, null).defaultPrevented).toBe(false);
+    await first.stop();
+    expect(dropAt(document.body, [png("a.png")]).defaultPrevented).toBe(true);
+    await second.stop();
+    expect(dropAt(document.body, [png("a.png")]).defaultPrevented).toBe(false);
+  });
 });
 
 describe("FileUpload Dropzone", () => {
@@ -483,6 +649,44 @@ describe("FileUpload Dropzone", () => {
   });
 });
 
+/** Two revisions of one image: the same name, type, size and time, with different bytes. */
+const REVISION_TIME = Date.UTC(2026, 0, 1);
+const revision = (bytes: "v1" | "v2") =>
+  new File([bytes], "meter.png", { type: "image/png", lastModified: REVISION_TIME });
+
+const RevisedMessage = UiSchema.TaggedEnum({ Revised: {} });
+
+/** A FileUpload in a form named "Revision form" that posts one file, and a button that revises it. */
+const Revised = Html.component({
+  name: "RevisedUploadFixture",
+  model: Schema.Struct({ files: Schema.Array(Schema.File) }),
+  message: RevisedMessage,
+}).make({
+  init: () => ({ files: [revision("v1")] }),
+  update: { Revised: ($) => $.evolve({ files: () => [revision("v2")] }) },
+  view: (h, model) =>
+    h.form.attr("aria-label", "Revision form").children(
+      FileUpload(h, {
+        props: { name: "attachments", files: model.files },
+        onEmit: { Picked: () => undefined, Rejected: () => undefined, RejectedEntries: () => undefined },
+        view: (upload) =>
+          upload.root(h.div).children(upload.trigger(h.button).children("Add files"), upload.input(h.input)),
+      }),
+      h.button.attr("type", "button").on("click", RevisedMessage.Revised()).children("Revise")
+    ),
+});
+
+/** The text of each file "Revision form" posts. */
+async function postedRevision(): Promise<ReadonlyArray<string>> {
+  const form = document.querySelector('form[aria-label="Revision form"]');
+  if (!(form instanceof HTMLFormElement)) throw new Error("expected the form");
+  return Promise.all(
+    new FormData(form)
+      .getAll("attachments")
+      .map((entry) => (entry instanceof File ? entry.text() : Promise.resolve(entry)))
+  );
+}
+
 describe("FileUpload posting with a native form", () => {
   it("posts the files under name, and a second pick adds to the post rather than wiping it", async () => {
     mountPosted();
@@ -509,6 +713,13 @@ describe("FileUpload posting with a native form", () => {
     if (!(form instanceof HTMLFormElement)) throw new Error("expected the form");
     form.reset();
     await vi.waitFor(() => expect(posted()).toEqual(["b.png"]));
+  });
+
+  it("posts a revised file's bytes when only its bytes changed", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Revised, {}, container, { key }));
+    await expect.poll(postedRevision).toEqual(["v1"]);
+    await userEvent.click(button("Revise"));
+    await expect.poll(postedRevision).toEqual(["v2"]);
   });
 
   it("posts nothing while disabled", async () => {

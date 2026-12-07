@@ -19,6 +19,7 @@ import { noDisplayNameAssignment } from "./rules/no-display-name-assignment.ts";
 import { noHookCalls } from "./rules/no-hook-calls.ts";
 import { noHostInCheck } from "./rules/no-host-in-check.ts";
 import { noKeptWindowCleanup } from "./rules/no-kept-window-cleanup.ts";
+import { noRealmInstanceof } from "./rules/no-realm-instanceof.ts";
 import { noRingShadowRead } from "./rules/no-ring-shadow-read.ts";
 import { noTempDirAtCollection } from "./rules/no-temp-dir-at-collection.ts";
 import { noThemeColorWrite } from "./rules/no-theme-color-write.ts";
@@ -27,6 +28,7 @@ import { oneBrowserTestPerModule } from "./rules/one-browser-test-per-module.ts"
 import { overlayRootOverrideLast } from "./rules/overlay-root-override-last.ts";
 import { ownedClassTokens } from "./rules/owned-class-tokens.ts";
 import { packedCheckRoot } from "./rules/packed-check-root.ts";
+import { readerFamily } from "./rules/reader-family.ts";
 import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
 import { sideOverlayState } from "./rules/side-overlay-state.ts";
@@ -62,6 +64,7 @@ const plugin: Plugin = {
     "no-hook-calls": noHookCalls,
     "no-host-in-check": noHostInCheck,
     "no-kept-window-cleanup": noKeptWindowCleanup,
+    "no-realm-instanceof": noRealmInstanceof,
     "no-ring-shadow-read": noRingShadowRead,
     "no-temp-dir-at-collection": noTempDirAtCollection,
     "no-theme-color-write": noThemeColorWrite,
@@ -69,6 +72,7 @@ const plugin: Plugin = {
     "one-browser-test-per-module": oneBrowserTestPerModule,
     "overlay-root-override-last": overlayRootOverrideLast,
     "packed-check-root": packedCheckRoot,
+    "reader-family": readerFamily,
     "owned-class-tokens": ownedClassTokens,
     "render-element-wiring": renderElementWiring,
     "restricted-imports": restrictedImports,

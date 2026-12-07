@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Alert entry: a `status` region holding its heading and a 20px icon, whose action button sends
  * its message.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAlert(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAlert({ label, root }: CheckContext): Promise<void> {
   const region = root.getByRole("status").filter({ hasText: "Packed sync delayed" });
   assert.equal(
     await region.locator('[data-slot="alert-icon"]').evaluate((icon) => getComputedStyle(icon).width),

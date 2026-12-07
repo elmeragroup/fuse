@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -8,10 +7,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * its words, a typed end commits the range on Enter, and the trigger opens the range calendar,
  * where two day presses pick a range, close the popup and return focus to the trigger.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkDateRangePicker(page: Page, { root, label }: CheckContext): Promise<void> {
+async function checkDateRangePicker({ root, label }: CheckContext): Promise<void> {
   const value = root.getByRole("status", { name: "Stay value" });
   const end = root.getByRole("textbox", { name: "Sluttdato, Stay", exact: true });
   assert.equal(await end.inputValue(), "09.10.2026", `${label}: nb-NO's date order`);

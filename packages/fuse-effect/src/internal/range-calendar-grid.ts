@@ -5,8 +5,9 @@
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import type * as Component from "effect/ui/Component";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import type { RangeCalendar as KitRangeCalendar } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
@@ -22,12 +23,18 @@ import {
   sameDay,
   styledRoot,
   toDay,
+  withPresent,
 } from "./calendar-grid";
-import type { GridParts, KitDay } from "./calendar-grid";
+import type { GridMonth, GridParts, KitDay } from "./calendar-grid";
 import { EnterRepeatGuard } from "./enter-repeat-guard";
 import { styled } from "./styled";
 
 type KitParts = Component.Headless.Parts<typeof KitRangeCalendar>;
+
+/** A builder the kit's keyed parts take: one tag, with `key`. */
+type Keyed<Tag extends string> = View.PartTarget<Tag> & {
+  readonly key: (key: string) => View.PartTarget<Tag>;
+};
 
 /** The parts a Fuse range calendar's `view` draws: the kit's, styled, and the ones Fuse adds. */
 export type RangeCalendarParts = Omit<GridParts, "root"> & {
@@ -91,59 +98,16 @@ const describeRange = (
 
 type AnyElement = View.Element<unknown, unknown>;
 
-const isElement = (node: View.Node<unknown, unknown>): node is AnyElement => node._tag === "Element";
-
-/** The first element under `node`, itself included, that `test` accepts, depth first. */
-const findElement = (node: AnyElement, test: (element: AnyElement) => boolean): AnyElement | undefined => {
-  if (test(node)) return node;
-  for (const child of node.children) {
-    if (!isElement(child)) continue;
-    const found = findElement(child, test);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-};
-
-/** `node` with `edit` applied to every element under it, itself included. */
-const mapElements = (node: AnyElement, edit: (element: AnyElement) => AnyElement): AnyElement =>
-  edit({
-    ...node,
-    children: node.children.map((child) => (isElement(child) ? mapElements(child, edit) : child)),
-  });
-
-/**
- * The root with React Fuse's hidden prompt as its first child, and the tab-stop day pointing at it
- * while the user can pick that day. The prompt's id comes from the first month heading's, which the
- * kit makes unique to the instance. The prompt goes first, so the consumer's last child stays the
- * root's last.
- *
- * @param h - The consumer's view helper.
- * @param root - The built root, with every part inside it.
- * @param text - The prompt.
- * @param inert - Whether no day can be picked: the calendar is read-only or disabled.
- * @returns The root with the prompt.
- */
-const withPrompt = <Msg>(h: Html.H<Msg>, root: AnyElement, text: string, inert: boolean): AnyElement => {
-  const heading = findElement(root, (element) => element.attrs["data-slot"] === "calendar-month-heading");
-  const id = `${heading?.attrs.id ?? "range-calendar"}-prompt`;
-  const described = inert
-    ? root
-    : mapElements(root, (element) => {
-        const { attrs } = element;
-        const pickable =
-          attrs["data-slot"] === "calendar-day-button" &&
-          attrs.tabindex === "0" &&
-          attrs["data-unavailable"] === undefined &&
-          attrs["data-disabled"] === undefined;
-        if (!pickable) return element;
-        // Joins a Field's description rather than replacing it.
-        const describedBy =
-          attrs["aria-describedby"] === undefined ? id : `${attrs["aria-describedby"]} ${id}`;
-        return { ...element, attrs: { ...attrs, "aria-describedby": describedBy } };
-      });
-  const prompt: AnyElement = View.build(h.span.attr("id", id).attr("hidden", "").children(text), []);
-  return { ...described, children: [prompt, ...described.children] };
-};
+/** The id of a range calendar's hidden prompt, owned by the calendar, as a headless component. */
+const RangePrompt = Html.component({
+  name: "FuseRangeCalendarPrompt",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  parts: (p) => ({ id: p.id("prompt") }),
+});
 
 /** A range's two days in order. */
 export const ordered = (a: DateTime.DateTime, b: DateTime.DateTime): Range => {
@@ -223,38 +187,75 @@ export const rangeCalendarView = <Msg, RV>(
   // A held Enter would anchor and complete a range in turn on each repeat, so the root cancels
   // repeats, as React Fuse's day does.
   return EnterRepeatGuard(h, {
-    view: (guard) => {
-      const root: KitParts["root"] = View.wrapPart(
-        calendar.root,
-        <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-          editBuilt(
-            guard.root(
-              calendar.root(
-                styledRoot(rootClass === undefined ? element : styled(element, rootClass), "range-calendar", {
-                  "data-invalid": invalid,
-                  "data-selecting": choosing,
+    view: (guard) =>
+      RangePrompt(h, {
+        view: (prompt) => {
+          /**
+           * The tab-stop day: described by the prompt while the user can pick it, and with
+           * `autofocus`, the kit popover's `initialFocus` marker, when a popover that opens focuses
+           * it, as the kit's DatePicker does.
+           */
+          const tabStop = (day: AnyElement): AnyElement => {
+            const { attrs } = day;
+            if (attrs.tabindex !== "0") return day;
+            const pickable =
+              !inert && attrs["data-unavailable"] === undefined && attrs["data-disabled"] === undefined;
+            // Joins a Field's description rather than replacing it.
+            const describedBy = !pickable
+              ? attrs["aria-describedby"]
+              : attrs["aria-describedby"] === undefined
+                ? prompt.id
+                : `${attrs["aria-describedby"]} ${prompt.id}`;
+            return withPresent(day, {
+              "aria-describedby": describedBy,
+              autofocus: focusTabStop ? "" : undefined,
+            });
+          };
+          const month = (drawn: GridMonth): GridMonth => ({
+            ...drawn,
+            day: View.wrapPart(
+              drawn.day,
+              <B extends Keyed<"button">>(options: {
+                readonly element: B;
+                readonly date: DateTime.DateTime;
+                readonly unavailable?: boolean | undefined;
+              }): ReturnType<B["attr"]> => editBuilt(drawn.day(options), tabStop)
+            ),
+          });
+          const [first, ...rest] = parts.months;
+          // The prompt goes first, so the consumer's last child stays the root's last.
+          const root: KitParts["root"] = View.wrapPart(
+            calendar.root,
+            <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+              editBuilt(
+                guard.root(
+                  calendar.root(
+                    styledRoot(
+                      rootClass === undefined ? element : styled(element, rootClass),
+                      "range-calendar",
+                      {
+                        "data-invalid": invalid,
+                        "data-selecting": choosing,
+                      }
+                    )
+                  )
+                ),
+                (built) => ({
+                  ...built,
+                  children: [
+                    View.build(h.span.attr("id", prompt.id).attr("hidden", "").children(promptText), []),
+                    ...built.children,
+                  ],
                 })
               )
-            ),
-            (built) => {
-              const prompted = withPrompt(h, built, promptText, inert);
-              return focusTabStop ? withTabStopFocus(prompted) : prompted;
-            }
-          )
-      );
-      return view({ ...parts, root, anchor: calendar.anchor });
-    },
+          );
+          return view({
+            ...parts,
+            months: [month(first), ...rest.map(month)] as const,
+            root,
+            anchor: calendar.anchor,
+          });
+        },
+      }),
   });
 };
-
-/**
- * The root with `autofocus` on the day that holds the grid's tab stop, the kit popover's
- * `initialFocus` marker, so opening the picker focuses the selected day or today, as the kit's
- * DatePicker does.
- */
-const withTabStopFocus = (root: AnyElement): AnyElement =>
-  mapElements(root, (element) =>
-    element.attrs["data-slot"] === "calendar-day-button" && element.attrs.tabindex === "0"
-      ? { ...element, attrs: { ...element.attrs, autofocus: "" } }
-      : element
-  );

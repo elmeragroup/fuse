@@ -118,12 +118,14 @@ import { dropdownMenuVariants } from "@elmeragroup/fuse-core/components/dropdown
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { CaretRight, Check } from "./icons";
-import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("DropdownMenu");
 
 type KitMenuParts = Component.Headless.Parts<typeof KitMenu>;
 
@@ -320,7 +322,7 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
               StillPointerGuard(h, {
                 view: (still) => {
                   const positioner: KitMenuParts["positioner"] = excluded
-                    ? excludedPositioner
+                    ? excludedLayer
                     : (element) =>
                         menu.positioner(styled(adapter.root(element, POSITIONER), slots.positioner()));
                   const popup: KitMenuParts["popup"] = (element) =>
@@ -333,9 +335,11 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
                             "data-slot": "dropdown-menu-content",
                           })
                     );
-                  // The backdrop is a manual popover too, and React Fuse draws none, so it keeps only the reset.
-                  const backdrop: KitMenuParts["backdrop"] = (element) =>
-                    menu.backdrop(adapter.popoverBox(element));
+                  // The backdrop is a manual popover too, and React Fuse draws none, so it keeps only the
+                  // reset, and an excluded menu hides it as it hides the positioner.
+                  const backdrop: KitMenuParts["backdrop"] = excluded
+                    ? excludedLayer
+                    : (element) => menu.backdrop(adapter.popoverBox(element));
                   return view({
                     ...menu,
                     positioner,

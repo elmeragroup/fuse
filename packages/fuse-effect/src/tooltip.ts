@@ -87,11 +87,13 @@ import { tooltipVariants } from "@elmeragroup/fuse-core/components/tooltip/toolt
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
+import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+
+const OverlayExclusionReader = makeOverlayExclusionReader("Tooltip");
 
 type KitTooltipParts = Component.Headless.Parts<typeof KitTooltip>;
 
@@ -216,7 +218,7 @@ const styledParts = <Msg>(
   excluded: boolean
 ): TooltipParts<Msg> => {
   const positioner: KitTooltipParts["positioner"] = excluded
-    ? excludedPositioner
+    ? excludedLayer
     : (element) => tooltip.positioner(styled(adapter.root(element, POSITIONER), overlayPositionerClass));
   // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which the
   // recipe measures from React Fuse's unpadded positioner, are measured from the popup here.

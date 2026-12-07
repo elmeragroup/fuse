@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
 import { expectVisuallyHidden } from "../../fuse/test/visually-hidden.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
@@ -57,12 +58,13 @@ const Confirm = Html.component({
     dialog: Schema.Boolean,
     confirms: Schema.Finite,
     disarms: Schema.Finite,
+    arms: Schema.Finite,
   }),
   message: ConfirmMessage,
 }).make({
-  init: () => ({ armed: false, blocked: false, dialog: false, confirms: 0, disarms: 0 }),
+  init: () => ({ armed: false, blocked: false, dialog: false, confirms: 0, disarms: 0, arms: 0 }),
   update: {
-    Armed: ($) => $.evolve({ armed: () => true }),
+    Armed: ($) => $.evolve({ armed: () => true, arms: (count) => count + 1 }),
     Confirmed: ($) => $.evolve({ armed: () => false, confirms: (count) => count + 1 }),
     Disarmed: ($) => $.evolve({ armed: () => false, disarms: (count) => count + 1 }),
     Blocked: ($) => $.evolve({ blocked: (blocked) => !blocked }),
@@ -93,9 +95,10 @@ const Confirm = Html.component({
       .children(
         `armed=${String(model.armed)} confirms=${String(model.confirms)} disarms=${String(model.disarms)}`
       );
+    const arms = h.output.attr("aria-label", "Arms").children(String(model.arms));
     const block = h.button.attr("type", "button").on("click", ConfirmMessage.Blocked()).children("Block");
     if (!props.inDialog)
-      return h.div.children(named, h.button.attr("type", "button").children("After"), block, record);
+      return h.div.children(named, h.button.attr("type", "button").children("After"), block, record, arms);
     return h.div.children(
       Dialog(h, {
         props: { open: model.dialog },
@@ -177,6 +180,41 @@ const Interpolated = Html.component({
     }),
 });
 
+const SubmitMessage = UiSchema.TaggedEnum({ Armed: {}, Confirmed: {}, Disarmed: {}, Submitted: {} });
+
+/** A submit ConfirmButton in a form that counts its submits, focusable once it is disabled. */
+const SubmitForm = Html.component({
+  name: "SubmitForm",
+  model: Schema.Struct({ armed: Schema.Boolean, confirms: Schema.Finite, submits: Schema.Finite }),
+  message: SubmitMessage,
+}).make({
+  init: () => ({ armed: false, confirms: 0, submits: 0 }),
+  update: {
+    Armed: ($) => $.evolve({ armed: () => true }),
+    Confirmed: ($) => $.evolve({ armed: () => false, confirms: (count) => count + 1 }),
+    Disarmed: ($) => $.evolve({ armed: () => false }),
+    Submitted: ($) => $.evolve({ submits: (count) => count + 1 }),
+  },
+  view: (h, model) =>
+    h.form
+      .attr("aria-label", "Removal")
+      .on("submit", () => SubmitMessage.Submitted(), { preventDefault: true })
+      .children(
+        ConfirmButton(h, {
+          armed: model.armed,
+          onArm: SubmitMessage.Armed(),
+          onConfirm: SubmitMessage.Confirmed(),
+          onDisarm: SubmitMessage.Disarmed(),
+          props: { type: "submit", focusableWhenDisabled: true },
+          children: "Delete",
+          armedChildren: "Confirm delete",
+        }),
+        h.output
+          .attr("aria-label", "Record")
+          .children(`confirms=${String(model.confirms)} submits=${String(model.submits)}`)
+      ),
+});
+
 describe("ConfirmButton", () => {
   it.each([
     ["the pointer", (button: HTMLElement) => userEvent.click(button)],
@@ -227,6 +265,42 @@ describe("ConfirmButton", () => {
       .element(page.getByRole("button", { name: "Delete", exact: true }))
       .not.toHaveAttribute("data-armed");
     expect(record()).toBe("armed=false confirms=0 disarms=1");
+  });
+
+  it("arms once on a held Enter, so the key's auto-repeat never confirms", async () => {
+    mount();
+    (await buttonNamed("Delete")).focus();
+    await whileKeyHeld("Enter", async (repeat) => {
+      await expect.poll(record).toBe("armed=true confirms=0 disarms=0");
+      for (let press = 0; press < 3; press += 1) await repeat();
+    });
+    await expect.poll(record).toBe("armed=true confirms=0 disarms=0");
+    expect(page.getByRole("status", { name: "Arms" }).element().textContent).toBe("1");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(record).toBe("armed=false confirms=1 disarms=0");
+  });
+
+  it("sends nothing for a held Enter while pending", async () => {
+    mount({ block: "pending" });
+    await userEvent.click(await buttonNamed("Block"));
+    const button = await buttonNamed("Delete");
+    await expect.element(button).toHaveAttribute("aria-busy", "true");
+    button.focus();
+    await whileKeyHeld("Enter", async (repeat) => {
+      for (let press = 0; press < 3; press += 1) await repeat();
+    });
+    await userEvent.click(await buttonNamed("Block"));
+    await expect.element(button).not.toHaveAttribute("aria-busy");
+    expect(record()).toBe("armed=false confirms=0 disarms=0");
+  });
+
+  it("submits its form only on the confirming press when it is a submit button that stays focusable while disabled", async () => {
+    mountEffect((container, key) => BrowserHost.mount(SubmitForm, {}, container, { key }));
+    await userEvent.click(await buttonNamed("Delete"));
+    const armed = await buttonNamed("Confirm delete");
+    expect(record()).toBe("confirms=0 submits=0");
+    await userEvent.click(armed);
+    await expect.poll(record).toBe("confirms=1 submits=1");
   });
 
   it("disarms on the first Escape inside a Dialog and closes the Dialog on the second", async () => {

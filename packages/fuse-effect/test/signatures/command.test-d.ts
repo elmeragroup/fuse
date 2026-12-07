@@ -2,14 +2,14 @@ import type * as Html from "effect/ui/html/Html";
 import type { Autocomplete } from "effect/ui/kit";
 
 import { Command } from "../../src/command";
-import type { CommandGroupedItem, CommandItem, CommandParts } from "../../src/command";
+import type { CommandGroupedItem, CommandItem, CommandParts, CommandProps } from "../../src/command";
 import { CommandVirtualList } from "../../src/command-virtual";
 import type { Exactly, KitParts, Same } from "./same-signature";
 
 declare const h: Html.H<"ran">;
 
 // The parts named after the kit's Autocomplete keep its signatures. Oracle: the kit's own part types.
-type Parts = CommandParts<"ran">;
+type Parts = CommandParts<"ran", { readonly value: string; readonly items: ReadonlyArray<CommandItem> }>;
 type Kit = KitParts<typeof Autocomplete>;
 export const kitSignatures = [
   true satisfies Same<Parts, Kit, "inputGroup">,
@@ -116,4 +116,22 @@ CommandVirtualList(h, {
   // @ts-expect-error -- the parts of a search that is not virtualized.
   command: flat,
   row: () => h.div,
+});
+
+// Props whose type leaves the mode open bind no handlers or parts: a widened `virtualized`, or
+// `CommandProps` itself. Each would otherwise reach a handler or a part
+// that the mode at run time does not have.
+declare const setting: boolean;
+Command(h, {
+  // @ts-expect-error -- `virtualized` may be true, and then there is no `list`.
+  props: { value: "", items: ITEMS, virtualized: setting },
+  onEmit: searchEvents,
+  view: () => h.div,
+});
+declare const widened: CommandProps;
+// @ts-expect-error -- the mode is open, so no mode's options match.
+Command(h, {
+  props: widened,
+  onEmit: searchEvents,
+  view: () => h.div,
 });

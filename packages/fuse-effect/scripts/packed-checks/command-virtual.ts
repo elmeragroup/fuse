@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,18 +6,15 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The CommandVirtual entry, shown from its button and hidden again after: of 500 meter points the list draws only a window, each row placed in
  * the whole set, and ArrowUp from the first row wraps to the last and scrolls it into view.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkCommandVirtual(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkCommandVirtual({ page, label, root, containing }: CheckContext): Promise<void> {
   await page.mouse.move(1, 1);
   const toggle = root.getByRole("button", { name: "Meter point palette", exact: true });
   await toggle.click();
   const input = root.getByRole("combobox", { name: "Meter points", exact: true });
   await input.focus();
-  const list = root
-    .getByRole("listbox")
-    .filter({ has: page.getByRole("option", { name: "Meter point 001" }) });
+  const list = containing(root.getByRole("listbox"), "option", { name: "Meter point 001" });
   const rows = await list.getByRole("option").count();
   assert.ok(rows > 0 && rows < 60, `${label}: a window of rows, got ${String(rows)}`);
   assert.equal(

@@ -52,6 +52,13 @@
  *   photo". The kit's `Field` lists its description and error after the upload's descriptions,
  *   where React Fuse lists them first.
  *
+ * - Drops: the host hands a drop to the innermost drop target under it, and only that one takes
+ *   it, so a kit `FileDrop` or another FileUpload inside the root takes its own drop and the root
+ *   takes none of it, even when another app mounted inside the root draws it. The kit hands one
+ *   drop to the innermost target of each app, so a kit `FileDrop` around the root in another app
+ *   takes the root's drops too, as it takes a nested kit `FileDrop`'s. While any root is mounted, a file dropped outside every drop target does not
+ *   open in the tab, through the document guard React Fuse's Root registers too.
+ *
  * **Decided differences from React Fuse**
  *
  * - The whole root is the drop target, not only the dropzone, because the kit's drop target is its
@@ -75,7 +82,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { ariaStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { FileIntake } from "./internal/file-intake";
+import { FileIntake, withFileIdentity } from "./internal/file-intake";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
 
@@ -162,6 +169,7 @@ export const FileUpload = <Msg, RV = never, RF = never>(
     view: (fileDrop) =>
       FileIntake<Msg, RV, RF>(h, {
         ...intake,
+        props: withFileIdentity(intake.props),
         view: (taker) => {
           // Filled while the view runs and read when the trigger is built, after the view returns.
           const descriptions: Array<string> = [];

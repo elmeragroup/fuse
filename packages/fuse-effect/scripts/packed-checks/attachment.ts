@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Attachment entry, imported by its subpath, listing an attachment whose action reports its press.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkAttachment(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkAttachment({ label, root }: CheckContext): Promise<void> {
   const list = root.getByRole("list", { name: "Packed files" });
   assert.equal(await list.getByRole("listitem").count(), 1, `${label}: one attachment`);
   await root.getByRole("button", { name: "Remove packed.pdf" }).click();

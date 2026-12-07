@@ -58,6 +58,10 @@ const RevealProps = Schema.Struct({
   reveal: Schema.Literals(["smart", "together", "sequence"]),
   font: Schema.NullOr(Schema.String),
   form: Schema.Boolean,
+  /** Whether the card holds a reveal of its own, always loading. */
+  nested: Schema.Boolean,
+  /** Whether the consumer's root holds an element of its own before the reveal's. */
+  extra: Schema.Boolean,
 });
 type RevealOptions = typeof RevealProps.Type;
 
@@ -67,6 +71,8 @@ const DEFAULTS: RevealOptions = {
   reveal: "smart",
   font: null,
   form: false,
+  nested: false,
+  extra: false,
 };
 
 const RevealMessage = UiSchema.TaggedEnum({ Revealed: {}, Loaded: { loading: Schema.Boolean } });
@@ -114,7 +120,20 @@ const Invoice = Html.component({
       props: { loading: model.loading, reveal: p.reveal },
       label: p.label ?? undefined,
       onReveal: () => RevealMessage.Revealed(),
-      content: card,
+      element: p.extra
+        ? h.div.children(h.span.attr("data-testid", "root-extra").children("Note"))
+        : undefined,
+      content: p.nested
+        ? h.div.children(
+            card,
+            SkeletonReveal(h, {
+              key: "inner",
+              props: { loading: true },
+              label: "Henter linjer",
+              content: h.p.class("w-48").children("Line 1"),
+            })
+          )
+        : card,
     });
     return h.div.children(
       p.form ? h.form.attr("aria-label", "Payment").children(reveal) : reveal,
@@ -263,8 +282,17 @@ describe("SkeletonReveal", () => {
     // The space is reserved, but nothing shows yet.
     expect(skeleton.getBoundingClientRect().height).toBeGreaterThan(0);
     for (const animation of skeleton.getAnimations()) animation.pause();
+    // Every fade the reveal runs starts through `animate`, so the spy records a crossfade on the
+    // incoming content even if it has finished before the press's round trip returns.
+    const animate = vi.spyOn(Element.prototype, "animate");
+    onTestFinished(() => {
+      animate.mockRestore();
+    });
     await clickHeld(page.getByRole("button", { name: "Load", exact: true }).element());
     const content = slot("skeleton-reveal-content");
+    expect(
+      animate.mock.contexts.filter((target) => target instanceof Node && content.contains(target))
+    ).toEqual([]);
     expect(content.getAnimations({ subtree: true })).toEqual([]);
     await pollFrames(() => querySlot("skeleton-reveal-skeleton"), null);
     await pollFrames(() => page.getByRole("status", { name: "Revealed" }).element().textContent, "1");
@@ -282,6 +310,42 @@ describe("SkeletonReveal", () => {
       return rect && [rect.left, rect.top, rect.width, rect.height].map(Math.round);
     };
     expect([...bones.children].map((bone) => box(bone))).toContainEqual(box(button));
+  });
+
+  it("draws each reveal's bones in its own layer when one reveal holds another", async () => {
+    mount({ nested: true });
+    await expect
+      .poll(() => document.querySelectorAll('[data-slot="skeleton-reveal-skeleton"]').length)
+      .toBe(2);
+    const [outer, inner] = document.querySelectorAll('[data-slot="skeleton-reveal-skeleton"]');
+    const layer = (pane: Element | undefined): Element | null =>
+      pane?.querySelector(':scope > [data-slot="skeleton-reveal-bones"]') ?? null;
+    // The outer ghost: the card's heading, line and button, and the inner reveal's line, which its
+    // ghost lays out. The inner ghost: its one line.
+    await expect.poll(() => layer(outer)?.children.length).toBe(4);
+    await expect.poll(() => layer(inner)?.children.length).toBe(1);
+  });
+
+  it("holds its own first skeleton when the consumer's root holds an element of its own", async () => {
+    mount({ extra: true });
+    await expect.poll(() => querySlot("skeleton-reveal-skeleton")).not.toBeNull();
+    expect(getComputedStyle(slot("skeleton-reveal-skeleton")).opacity).toBe("0");
+    expect(page.getByTestId("root-extra").element().getAnimations()).toEqual([]);
+  });
+
+  it("moves its own panes when the consumer's root holds an element of its own", async () => {
+    mount({ extra: true, reveal: "together" });
+    await expect.poll(() => querySlot("skeleton-reveal-skeleton")).not.toBeNull();
+    const extra = page.getByTestId("root-extra").element();
+    await press("Load");
+    // The content's pieces fade in.
+    await expect
+      .poll(() => querySlot("skeleton-reveal-content")?.getAnimations({ subtree: true }).length ?? 0)
+      .toBeGreaterThan(0);
+    expect(extra.getAnimations()).toEqual([]);
+    finishAnimations();
+    await expect.element(page.getByRole("status", { name: "Revealed" })).toHaveTextContent("1");
+    expect(getComputedStyle(extra).opacity).toBe("1");
   });
 
   it("redraws the bones at the font watch's next check when a face that already loaded is added", async () => {

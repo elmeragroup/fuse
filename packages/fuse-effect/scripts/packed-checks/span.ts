@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
 /**
  * The Span entry: its slot and the recipe's truncate axis.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkSpan(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkSpan({ label, root }: CheckContext): Promise<void> {
   const span = root.getByText("Et pakket notat for langt for boksen", { exact: true });
   assert.equal(await span.getAttribute("data-slot"), "span", `${label}: span slot`);
   assert.equal(

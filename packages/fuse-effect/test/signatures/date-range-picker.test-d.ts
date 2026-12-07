@@ -9,19 +9,21 @@ import type { KitParts, Same } from "./same-signature";
 declare const h: Html.H<"picked">;
 
 type Picker = DateRangePickerParts<"picked">;
+/** The calendar's parts, which `picker.calendar` gives its view. */
+type Calendar = Parameters<Parameters<Picker["calendar"]>[0]>[0];
 type KitCalendar = KitParts<typeof KitRangeCalendar>;
 type KitPopoverParts = KitParts<typeof KitPopover>;
-type Month = Picker["months"][number];
+type Month = Calendar["months"][number];
 type KitMonth = KitCalendar["months"][number];
 
 // The kit parts the picker composes keep the kit's signatures: the range calendar's and the
 // popover's.
 export const dateRangePickerPartsKeepTheKitsSignatures: [
-  Same<Picker, KitCalendar, "root">,
-  Same<Picker, KitCalendar, "previous">,
-  Same<Picker, KitCalendar, "next">,
-  Same<Picker, KitCalendar, "weekday">,
-  Same<Picker, KitCalendar, "anchor">,
+  Same<Calendar, KitCalendar, "root">,
+  Same<Calendar, KitCalendar, "previous">,
+  Same<Calendar, KitCalendar, "next">,
+  Same<Calendar, KitCalendar, "weekday">,
+  Same<Calendar, KitCalendar, "anchor">,
   Same<Picker, KitPopoverParts, "portal">,
   Same<Picker, KitPopoverParts, "positioner">,
   Same<Picker, KitPopoverParts, "popup">,

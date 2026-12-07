@@ -33,6 +33,26 @@ const ownerOf = (target: Element): Element | null => {
 /** A row's key: its id, which a virtual list keeps on the node it draws again, or the node itself. */
 const keyOf = (element: Element): string | Element => (element.id === "" ? element : element.id);
 
+/** What takes the highlight on a move: a list's options and a menu's items, not a trigger. */
+const ROWS = [
+  '[role="option"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+].join(", ");
+
+/** What the guard knows of one pointer. */
+type PointerState = {
+  /** Where its last `pointermove` was, or nothing before its first. */
+  last: { readonly x: number; readonly y: number } | undefined;
+  /** The row or trigger whose `pointerenter` it held back, by key. */
+  held: string | Element | undefined;
+  /** The rows and triggers whose `pointerenter` reached the app. */
+  readonly entered: WeakSet<Element>;
+  /** The entered rows that lost the highlight since the app last heard their `pointerenter`. */
+  readonly lost: WeakSet<Element>;
+};
+
 /**
  * Holds back the pointer boundary events that a still pointer fires on the rows and triggers of a
  * part drawn or moved under it: a popup opening under the pointer, a list scrolling under it, or a
@@ -44,28 +64,53 @@ const keyOf = (element: Element): string | Element => (element.id === "" ? eleme
  * Base UI highlights an option or a menu item on `mousemove`, and a navigation menu's trigger it
  * rests on opens on the first move, so a move inside the row or trigger a still pointer rests on
  * acts on it. The first move over one whose `pointerenter` was held back sends that event again,
- * so the kit's hover handler hears it then. A row is held by its id, since a virtual list draws a
- * new node for an option that scrolls back into its window.
+ * so the kit's hover handler hears it then. The first move over an entered row after it lost the
+ * highlight, to the keys for example, sends it again too, so the row takes the highlight back. A
+ * held row is known by its id, since a virtual list draws a new node for an option that scrolls
+ * back into its window.
+ *
+ * A `pointerleave` from a row or trigger whose `pointerenter` the app heard always goes through, so
+ * the kit's hover state and its hover delay end when a layout shift moves the trigger away from the
+ * pointer. The guard keeps its state per pointer, so a touch leaves the mouse's alone. A cancel
+ * forgets where the pointer was and what it held back.
  */
 const holdStillPointer = (root: HTMLElement) => {
   const document = root.ownerDocument;
-  let last: { readonly x: number; readonly y: number } | undefined;
-  let held: string | Element | undefined;
+  const pointers = new Map<number, PointerState>();
+  const stateOf = (pointerId: number): PointerState => {
+    const known = pointers.get(pointerId);
+    if (known !== undefined) return known;
+    const state: PointerState = {
+      last: undefined,
+      held: undefined,
+      entered: new WeakSet(),
+      lost: new WeakSet(),
+    };
+    pointers.set(pointerId, state);
+    return state;
+  };
   const owned = (target: EventTarget | null): Element | null => {
-    if (!(target instanceof Element)) return null;
+    if (!isElement(target)) return null;
     const hovered = target.closest(HOVERED);
     return hovered !== null && ownerOf(hovered) === root ? hovered : null;
   };
   const moved = (event: PointerEvent) => {
+    const state = stateOf(event.pointerId);
     // WebKit sends moves of zero distance from a resting pointer, which Base UI skips too.
     const still =
       (event.movementX === 0 && event.movementY === 0) ||
-      (last !== undefined && last.x === event.clientX && last.y === event.clientY);
-    last = { x: event.clientX, y: event.clientY };
-    if (still || held === undefined) return;
+      (state.last !== undefined && state.last.x === event.clientX && state.last.y === event.clientY);
+    state.last = { x: event.clientX, y: event.clientY };
+    if (still) return;
     const hovered = owned(event.target);
-    if (hovered === null || keyOf(hovered) !== held) return;
-    held = undefined;
+    if (hovered === null) return;
+    const wasHeld = state.held !== undefined && keyOf(hovered) === state.held;
+    const lostHighlight =
+      state.lost.has(hovered) && hovered.matches(ROWS) && !hovered.hasAttribute("data-highlighted");
+    if (!wasHeld && !lostHighlight) return;
+    if (wasHeld) state.held = undefined;
+    state.lost.delete(hovered);
+    state.entered.add(hovered);
     hovered.dispatchEvent(
       new PointerEvent("pointerenter", {
         pointerId: event.pointerId,
@@ -77,24 +122,55 @@ const holdStillPointer = (root: HTMLElement) => {
     );
   };
   const boundary = (event: Event) => {
-    if (!(event instanceof PointerEvent) || !event.isTrusted || !(event.target instanceof Element)) return;
+    if (!isPointerEvent(event, document) || !event.isTrusted || !isElement(event.target)) return;
     // A boundary event goes to each element the pointer enters or leaves, so only the row itself counts.
     if (!event.target.matches(HOVERED) || owned(event.target) !== event.target) return;
+    const state = stateOf(event.pointerId);
     const key = keyOf(event.target);
     if (event.type === "pointerleave") {
-      if (held === key) held = undefined;
-    } else held = undefined;
-    if (last === undefined || (last.x === event.clientX && last.y === event.clientY)) {
+      if (state.held === key) state.held = undefined;
+      // The app heard this row's enter, so it hears the leave that ends it.
+      if (state.entered.delete(event.target)) {
+        state.lost.delete(event.target);
+        return;
+      }
+    } else state.held = undefined;
+    if (state.last === undefined || (state.last.x === event.clientX && state.last.y === event.clientY)) {
       event.stopPropagation();
-      if (event.type === "pointerenter") held = key;
-    }
+      if (event.type === "pointerenter") state.held = key;
+    } else if (event.type === "pointerenter") state.entered.add(event.target);
   };
+  // The browser sends `pointerout` and `pointerleave` after a cancel, so the rows whose enter the
+  // app heard stay known and their leaves go through. The rest of the pointer is forgotten.
+  const cancelled = (event: PointerEvent) => {
+    const state = pointers.get(event.pointerId);
+    if (state === undefined) return;
+    state.last = undefined;
+    state.held = undefined;
+  };
+  // A row loses the highlight when the kit takes its `data-highlighted` away.
+  const highlights = new MutationObserver((records) => {
+    for (const record of records) {
+      const row = record.target;
+      if (!isElement(row) || record.oldValue === null || row.hasAttribute("data-highlighted")) continue;
+      for (const state of pointers.values()) if (state.entered.has(row)) state.lost.add(row);
+    }
+  });
+  highlights.observe(root, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-highlighted"],
+    attributeOldValue: true,
+  });
   guarded.add(root);
   document.addEventListener("pointermove", moved, { capture: true });
+  document.addEventListener("pointercancel", cancelled, { capture: true });
   for (const type of BOUNDARY_EVENTS) document.addEventListener(type, boundary, { capture: true });
   return () => {
     guarded.delete(root);
+    highlights.disconnect();
     document.removeEventListener("pointermove", moved, { capture: true });
+    document.removeEventListener("pointercancel", cancelled, { capture: true });
     for (const type of BOUNDARY_EVENTS) document.removeEventListener(type, boundary, { capture: true });
   };
 };
@@ -103,7 +179,7 @@ const holdStillPointer = (root: HTMLElement) => {
 // HTML element, which a div always is in a browser host.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
 const GuardStillPointer = Mount.make("Fuse.GuardStillPointer", {}, (root: unknown) =>
-  root instanceof HTMLElement
+  isHTMLElement(root)
     ? Effect.acquireRelease(
         Effect.sync(() => holdStillPointer(root)),
         (remove) => Effect.sync(remove)
@@ -130,3 +206,4 @@ export const StillPointerGuard = Html.component({
   update: ($) => $.model,
   parts: (p) => ({ root: p.part((b) => b.onMount(GuardStillPointer())) }),
 });
+import { isElement, isHTMLElement, isPointerEvent } from "@elmeragroup/fuse-core/dom/dom-node";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { recordFrames } from "../../fuse/test/animation-frames.ts";
@@ -6,6 +6,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { defineTour, localTourStorage, remoteTourStorage } from "../src/tour";
 import type { TourRecords, TourStorage } from "../src/tour";
+import { byText, shadowRoot } from "./shadow-root";
 import {
   dialogNamed,
   eventsOf,
@@ -353,6 +354,117 @@ describe("Tour never throws", () => {
     });
   });
 
+  /**
+   * A storage whose writes each wait until the test answers them, recorded in call order. `read`
+   * answers each read, empty records unless given.
+   */
+  const answeredByHand = (read: TourStorage["read"] = () => ({})) => {
+    const calls: {
+      readonly status: string | undefined;
+      readonly step: string | undefined;
+      readonly answer: (failure?: Error) => void;
+    }[] = [];
+    const storage: TourStorage = {
+      read,
+      write: (_records, change) =>
+        new Promise<void>((resolve, reject) => {
+          calls.push({
+            status: change.record.status,
+            step: change.record.step,
+            answer: (failure) => (failure === undefined ? resolve() : reject(failure)),
+          });
+        }),
+    };
+    return { storage, calls };
+  };
+
+  /** The writes of one welcome run: the place to resume at each step shown, then the completion. */
+  const WELCOME_WRITES = [
+    { status: undefined, step: "intro" },
+    { status: undefined, step: "usage" },
+    { status: undefined, step: "price" },
+    { status: "completed", step: "price" },
+  ];
+
+  /** Answers `calls` one at a time, failing if a second write is in flight before the first answers. */
+  async function answerInTurn(calls: ReturnType<typeof answeredByHand>["calls"]): Promise<void> {
+    for (let answered = 0; answered < WELCOME_WRITES.length; answered += 1) {
+      // The line sends a write as the one before it answers, so a second one in flight would show
+      // as soon as the first does.
+      await vi.waitFor(() => expect(calls.length).toBeGreaterThan(answered));
+      expect(calls, "one write in flight").toHaveLength(answered + 1);
+      calls[answered]?.answer();
+    }
+    await vi.waitFor(() =>
+      expect(calls.map(({ status, step }) => ({ status, step }))).toEqual(WELCOME_WRITES)
+    );
+  }
+
+  /** Runs the welcome tour from Start to Done. */
+  async function runWelcome(): Promise<void> {
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Usage");
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Price");
+    await userEvent.click(roleNamed("button", "Done"));
+    await expectNoDialog();
+  }
+
+  // React Fuse's Provider keeps its write chain outside the tree, so an app that leaves the tour's
+  // page on `Ended` still saves the run. Each write waits for the one before it to answer.
+  it("lands every accepted write, one at a time and in order, after the Tour leaves the view", async () => {
+    const { storage, calls } = answeredByHand();
+    const { stop } = mountTour({}, storage);
+    await runWelcome();
+    await stop();
+    await answerInTurn(calls);
+  });
+
+  // The write line is the storage's, shared by every Tour on it. One Tour's failed read moves only
+  // that Tour to memory; the line stops only on a failed write, which every Tour on it hears.
+  it("keeps landing one Tour's writes when another Tour's read of the same storage fails", async () => {
+    let reads = 0;
+    const { storage, calls } = answeredByHand(() => {
+      reads += 1;
+      return reads === 1 ? {} : Promise.reject(new Error("offline"));
+    });
+    const first = mountTour({}, storage);
+    await runWelcome();
+    await first.stop();
+    mountTour({}, storage);
+    await vi.waitFor(() => {
+      expect(failedOperations()).toEqual(["read"]);
+    });
+    await answerInTurn(calls);
+  });
+
+  it("lands the run's last write when the app stops drawing the Tour as it hears Ended", async () => {
+    const { storage, calls } = answeredByHand();
+    mountTour({ leaveOnEnd: true }, storage);
+    await runWelcome();
+    await expect.element(page.getByText("Left the tour", { exact: true })).toBeInTheDocument();
+    await vi.waitFor(() => {
+      for (const call of calls) call.answer();
+      expect(calls.at(-1)?.status).toBe("completed");
+    });
+  });
+
+  it("sends none of the writes queued behind a write that failed", async () => {
+    const { storage, calls } = answeredByHand();
+    mountTour({}, storage);
+    await runWelcome();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]?.answer(new Error("offline"));
+    // The failure reaches the page after the line has dropped what was queued, so a write sent
+    // behind the failed one would already show.
+    await vi.waitFor(() => {
+      expect(failedOperations()).toEqual(["write"]);
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it("counts a write that fails before the first read as storage having answered, and keeps auto-start going", async () => {
     const other = defineTour({
       id: "other",
@@ -435,5 +547,42 @@ describe("Tour storage and auto start", () => {
     } finally {
       localStorage.clear();
     }
+  });
+});
+
+describe("Tour in a shadow root", () => {
+  // The kit's `Positioning` finds the popup's anchor in the popup's own tree, so the tour finds each
+  // step's element, and the spotlight its hole, in that tree too, past an element outside it that
+  // names the same step.
+  it("points each step at the element in its own shadow root, and lights it", async () => {
+    const decoy = document.createElement("div");
+    decoy.setAttribute("data-tour-step", "welcome.usage welcome.price");
+    decoy.textContent = "Outside";
+    document.body.prepend(decoy);
+    onTestFinished(() => {
+      decoy.remove();
+    });
+    const shadow = shadowRoot();
+    mountTour({ popup: { modal: "trap-focus", spotlight: {} } }, undefined, shadow);
+    await vi.waitFor(() => byText(shadow, "button", "Start welcome"));
+    await userEvent.click(byText(shadow, "button", "Start welcome"));
+    await vi.waitFor(() => byText(shadow, "button", "Next"));
+    await userEvent.click(byText(shadow, "button", "Next"));
+    await vi.waitFor(() => {
+      expect(eventsOf().at(-1)).toMatchObject({ _tag: "Showed", stepId: "usage" });
+    });
+    const usage = byText(shadow, "div", "Usage card");
+    const cutout = shadow.querySelector<HTMLElement>('[data-slot="tour-cutout"]');
+    await vi.waitFor(() => {
+      expect(cutout?.style.getPropertyValue("--tour-highlight-w")).toBe(
+        `${String(usage.getBoundingClientRect().width + 16)}px`
+      );
+    });
+    await userEvent.click(byText(shadow, "button", "Next"));
+    await vi.waitFor(() => {
+      expect(eventsOf().at(-1)).toMatchObject({ _tag: "Showed", stepId: "price" });
+    });
+    expect(byText(shadow, "button", "Price").id).toBe("fuse-tour-target-welcome.price");
+    expect(decoy.id).toBe("");
   });
 });

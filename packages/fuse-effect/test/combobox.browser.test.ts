@@ -55,6 +55,8 @@ const AppProps = Schema.Struct({
   copy: Schema.Boolean,
   /** Whether a single combobox sits in a Field with a label and a description, in a form named "Order". */
   field: Schema.Boolean,
+  /** The main combobox's form `name`, which draws its input in the kit's form span. */
+  name: Schema.optional(Schema.String),
 });
 
 type AppProps = typeof AppProps.Type;
@@ -101,6 +103,7 @@ const App = Html.component({
         items: FRUITS,
         multiple: props.multiple,
         disabled: props.disabled,
+        name: props.name,
       },
       onEmit: {
         RequestedOpen: () => AppMessage.Requested({ open: true }),
@@ -373,6 +376,20 @@ describe("Combobox with chips", () => {
     expect(page.getByRole("listbox").query()).not.toBeNull();
     await expect.element(button("Remove Apple")).toBeInTheDocument();
     await expect.element(button("Remove Cherry")).toBeInTheDocument();
+  });
+
+  // A named combobox wraps its chips input in the kit's form span, so the chips box reads its
+  // control through it.
+  it("rings the chips box of a named combobox on keyboard focus", async () => {
+    mount({ multiple: true, name: "fruit" });
+    present(button("Before").element(), "the Before button").focus();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(input()).toHaveFocus();
+    expect(inputElement().parentElement?.tagName).toBe("SPAN");
+    expectFocusRing(
+      present(inputElement().closest("[data-slot=combobox-chips]"), "the chips box"),
+      "the chips box rings for its input"
+    );
   });
 
   it("walks chips with the arrow keys and removes the focused chip with Delete", async () => {

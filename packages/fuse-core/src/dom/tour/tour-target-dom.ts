@@ -1,6 +1,8 @@
 // Finding a step's element in the page. The session waits here for a step's element before it
 // shows the step; nothing here touches React or the session state.
 
+import { isShadowRoot } from "../dom-node";
+
 /**
  * The attribute plain HTML marks a step's element with: `data-tour-step="<tourId>.<stepId>"`.
  *
@@ -14,10 +16,11 @@ export const TOUR_STEP_ATTRIBUTE = "data-tour-step";
  * matches `welcome.step-10`.
  *
  * @param key - The step key, `"<tourId>.<stepId>"`.
- * @returns The first such element in document order, or `null`.
+ * @param tree - The document or shadow root to search, the document unless given.
+ * @returns The first such element in tree order, or `null`.
  */
-export function queryTourStepElement(key: string): Element | null {
-  return document.querySelector(`[${TOUR_STEP_ATTRIBUTE}~="${CSS.escape(key)}"]`);
+export function queryTourStepElement(key: string, tree: Document | ShadowRoot = document): Element | null {
+  return tree.querySelector(`[${TOUR_STEP_ATTRIBUTE}~="${CSS.escape(key)}"]`);
 }
 
 /**
@@ -68,11 +71,13 @@ export type WaitForTourTargetOptions = {
   readonly timeoutMs: number;
   /** Ends the wait early. */
   readonly signal: AbortSignal;
+  /** The document or shadow root whose changes it follows, the document unless given. */
+  readonly tree?: Document | ShadowRoot;
 };
 
 /**
  * Waits for `find` to return a visible element. It looks again at most once per frame while the
- * document changes, through one `MutationObserver` on the root, and gives up after `timeoutMs`.
+ * tree changes, through one `MutationObserver` on the tree's root, and gives up after `timeoutMs`.
  *
  * @param find - Finds the element, or returns `null`.
  * @param options - The timeout and the abort signal.
@@ -80,7 +85,7 @@ export type WaitForTourTargetOptions = {
  */
 export function waitForTourTarget(
   find: () => Element | null,
-  { timeoutMs, signal }: WaitForTourTargetOptions
+  { timeoutMs, signal, tree = document }: WaitForTourTargetOptions
 ): Promise<Element | null> {
   const visible = (): Element | null => {
     const found = find();
@@ -118,7 +123,7 @@ export function waitForTourTarget(
       finish(visible());
     }, timeoutMs);
     signal.addEventListener("abort", onAbort);
-    observer.observe(document.documentElement, {
+    observer.observe(isShadowRoot(tree) ? tree : tree.documentElement, {
       childList: true,
       subtree: true,
       attributes: true,

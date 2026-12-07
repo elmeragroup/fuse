@@ -7,7 +7,7 @@ const OWN_ACTIVATION = "a[href], area[href], button, input, select, textarea, la
 /** Whether `event` is a click that `label` would take as its own activation. */
 const activatesLabel = (event: MouseEvent, label: HTMLLabelElement) => {
   const target = event.target;
-  return target instanceof Element && target.closest(OWN_ACTIVATION) === label;
+  return isElement(target) && target.closest(OWN_ACTIVATION) === label;
 };
 
 /**
@@ -16,7 +16,7 @@ const activatesLabel = (event: MouseEvent, label: HTMLLabelElement) => {
  */
 const keepFromLabel = (root: HTMLElement) => (event: MouseEvent) => {
   const target = event.target;
-  if (!(target instanceof Element)) return;
+  if (!isElement(target)) return;
   const owner = target.closest(OWN_ACTIVATION);
   if (owner === null || !root.contains(owner)) event.preventDefault();
 };
@@ -37,7 +37,7 @@ const keepCrossingPressFromLabel = (root: HTMLElement, label: HTMLLabelElement) 
   let pressed: EventTarget | null = null;
   let released: EventTarget | null = null;
   let tracking = false;
-  const inside = (target: EventTarget | null) => target instanceof Node && root.contains(target);
+  const inside = (target: EventTarget | null) => isNode(target) && root.contains(target);
   const forget = () => {
     pressed = null;
     released = null;
@@ -91,3 +91,4 @@ export const guardLabelPress = (root: HTMLElement): (() => void) | undefined => 
     for (const [type, listener] of listeners) document.removeEventListener(type, listener, { capture: true });
   };
 };
+import { isElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";

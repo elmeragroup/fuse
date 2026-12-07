@@ -37,6 +37,45 @@ const settle = async (dialog: HTMLElement): Promise<void> => {
 
 const guided = { popup: { modal: "trap-focus" as const, spotlight: {} } };
 
+/**
+ * Closes the popup through `close` and holds its exit: once a part takes `data-ending-style`, every
+ * running transition and animation pauses, so the closing parts stay on the page. The listeners go
+ * on before `close` runs, so a slow click can't let the exit finish before it is held. The returned
+ * function finishes them.
+ */
+async function heldExit(close: () => Promise<void>): Promise<() => void> {
+  const pause = (): void => {
+    for (const animation of document.getAnimations()) {
+      if (animation.playState === "running") animation.pause();
+    }
+  };
+  const events = ["transitionrun", "transitionstart", "animationstart"] as const;
+  for (const name of events) document.addEventListener(name, pause, true);
+  try {
+    await close();
+    await pollFrames(() => {
+      pause();
+      return document.querySelector("[data-ending-style]") !== null;
+    }, true);
+  } finally {
+    for (const name of events) document.removeEventListener(name, pause, true);
+  }
+  return () => {
+    for (const animation of document.getAnimations()) animation.finish();
+  };
+}
+
+/** Whether `highlight`'s box covers `box`, the step element's last box. */
+const covers = (highlight: Element, box: DOMRect): boolean => {
+  const own = highlight.getBoundingClientRect();
+  return (
+    own.left <= box.left + 0.5 &&
+    own.top <= box.top + 0.5 &&
+    own.right >= box.right - 0.5 &&
+    own.bottom >= box.bottom - 0.5
+  );
+};
+
 describe("Tour spotlight", () => {
   it("holds focus in the popup and hides the page from assistive technology", async () => {
     mountTour(guided);
@@ -95,15 +134,52 @@ describe("Tour spotlight", () => {
       expect(width()).not.toBe("0px");
     });
     const lit = width();
+    const last = page.getByText("Usage card").element().getBoundingClientRect();
     // Unit under test: the hole while the popup closes. Oracle: it stays the size of the element it
-    // lit, and never closes to the 0px point a centered step uses.
-    const widths: string[] = [];
-    const observer = new MutationObserver(() => widths.push(width()));
-    observer.observe(cutout, { attributes: true, attributeFilter: ["style"] });
-    await userEvent.keyboard("{Escape}");
+    // lit, over that element's last box, and never closes to the 0px point a centered step uses.
+    const release = await heldExit(() => userEvent.keyboard("{Escape}"));
+    await nextFrames(2);
+    expect(cutoutOf()).toBe(cutout);
+    expect(cutout.closest("[data-ending-style]")).not.toBeNull();
+    expect(width()).toBe(lit);
+    expect(covers(cutout, last)).toBe(true);
+    release();
     await expectNoDialog();
-    observer.disconnect();
-    expect(widths.filter((value) => value !== lit)).toEqual([]);
+  });
+
+  // The closing popup keeps the step it showed and that step's element together, so a tour that
+  // starts while it fades cannot pull it to its own anchor.
+  it("keeps a closing popup at its step's element when another tour starts during the fade", async () => {
+    const other = defineTour({
+      id: "other",
+      steps: ["only"],
+      content: { only: { title: "Other tour", placement: "center" } },
+    });
+    mountTour({ tours: [welcome, other] });
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await userEvent.click(roleNamed("button", "Next"));
+    const usage = await dialogNamed("Usage");
+    await settle(usage);
+    await nextFrames(2);
+    const card = page.getByText("Usage card").element();
+    // Where the popup sits against the step's element, which the page may move.
+    const offset = () => {
+      const popup = usage.getBoundingClientRect();
+      const element = card.getBoundingClientRect();
+      return [Math.round(popup.left - element.left), Math.round(popup.top - element.bottom)];
+    };
+    const release = await heldExit(() => userEvent.keyboard("{Escape}"));
+    await nextFrames(2);
+    // Taken with the exit held, so the closing slide is part of it.
+    const before = offset();
+    roleNamed("button", "Start other").click();
+    await dialogNamed("Other tour");
+    await nextFrames(3);
+    expect(usage.isConnected).toBe(true);
+    expect(usage.getAttribute("data-placement")).toBe("target");
+    expect(offset()).toEqual(before);
+    release();
   });
 
   it("moves the lit hole and the ring with the element when the layout shifts under it", async () => {
@@ -287,7 +363,8 @@ describe("Tour beacon", () => {
   it("keeps the lit hole over the beacon while the dim fades, though the beacon leaves with the tip", async () => {
     mountTour({ tours: [tip], welcomeTargets: false, beacons: [tip], ...guided, minimal: true });
     await expect.element(page.getByRole("button", { name: "Show tip" })).toBeVisible();
-    await userEvent.click(roleNamed("button", "Show tip"));
+    const beacon = roleNamed("button", "Show tip");
+    await userEvent.click(beacon);
     await settle(await dialogNamed("Export your data"));
     const cutout = cutoutOf();
     const width = (): string => cutout.style.getPropertyValue("--tour-highlight-w");
@@ -295,14 +372,18 @@ describe("Tour beacon", () => {
       expect(width()).not.toBe("0px");
     });
     const lit = width();
-    const widths: string[] = [];
-    const observer = new MutationObserver(() => widths.push(width()));
-    observer.observe(cutout, { attributes: true, attributeFilter: ["style"] });
-    await userEvent.click(roleNamed("button", "Done"));
+    const last = beacon.getBoundingClientRect();
+    const release = await heldExit(() => userEvent.click(roleNamed("button", "Done")));
+    await vi.waitFor(() => {
+      expect(page.getByRole("button", { name: "Show tip" }).query()).toBeNull();
+    });
+    await nextFrames(2);
+    expect(cutoutOf()).toBe(cutout);
+    expect(cutout.closest("[data-ending-style]")).not.toBeNull();
+    expect(width()).toBe(lit);
+    expect(covers(cutout, last)).toBe(true);
+    release();
     await expectNoDialog();
-    observer.disconnect();
-    expect(page.getByRole("button", { name: "Show tip" }).query()).toBeNull();
-    expect(widths.filter((value) => value !== lit)).toEqual([]);
   });
 });
 

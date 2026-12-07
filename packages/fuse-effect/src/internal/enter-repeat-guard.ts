@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Component from "effect/ui/Component";
+import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
@@ -11,24 +11,26 @@ const cancelRepeatedEnter = (event: KeyboardEvent): void => {
 
 /**
  * Listens in the capture phase on the element while it is in the page, so a control inside that
- * handles the keydown itself cannot skip the guard.
+ * handles the keydown itself cannot skip the guard. ConfirmButton puts it on its button as the
+ * element's own mount, since it returns the button's builder rather than a component.
  */
 // A part's decoration builder has no element type, so the mount takes any node and guards only an
-// HTML element, which a popup always is in a browser host.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-const GuardRepeatedEnter = Mount.make("Fuse.AlertDialog.GuardRepeatedEnter", {}, (root: unknown) =>
-  root instanceof HTMLElement
-    ? Effect.acquireRelease(
-        Effect.sync(() => {
-          root.addEventListener("keydown", cancelRepeatedEnter, { capture: true });
-          return root;
-        }),
-        (guarded) =>
-          Effect.sync(() => {
-            guarded.removeEventListener("keydown", cancelRepeatedEnter, { capture: true });
-          })
-      ).pipe(Effect.as(Component.noop))
-    : Effect.succeed(Component.noop)
+// HTML element, which a popup or a button always is in a browser host. A stream mount holds its own
+// scope, so an element outside a component, such as ConfirmButton's, takes it without a Scope.
+export const GuardRepeatedEnter = Mount.makeStream(
+  "Fuse.AlertDialog.GuardRepeatedEnter",
+  {},
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
+  (root: unknown) =>
+    isHTMLElement(root)
+      ? Stream.callback<never>(() =>
+          Effect.acquireRelease(
+            Effect.sync(() => root.addEventListener("keydown", cancelRepeatedEnter, { capture: true })),
+            () =>
+              Effect.sync(() => root.removeEventListener("keydown", cancelRepeatedEnter, { capture: true }))
+          )
+        )
+      : Stream.empty
 );
 
 /**
@@ -48,3 +50,4 @@ export const EnterRepeatGuard = Html.component({
   update: ($) => $.model,
   parts: (p) => ({ root: p.part((b) => b.onMount(GuardRepeatedEnter())) }),
 });
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

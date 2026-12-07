@@ -20,14 +20,16 @@
  *   reads it from the enclosing root.
  * - Trigger: the primary action as one control over the whole root, a `<button type="button">`
  *   unless the element is another tag or sets its own `type`. A trigger with
- *   `aria-disabled="true"` cancels its own activation, as React Fuse's does.
+ *   `aria-disabled="true"` cancels its own click and middle-click, as React Fuse's does.
  * - Group: a horizontally scrolling list that snaps to each attachment and fades an edge while more
  *   lies past it. The viewport is a tab stop while it overflows, and the scrollbar shows on hover.
  *   An `attachment` element drawn as the list's direct child, with no role of its own, becomes a
  *   `listitem`. React Fuse marks a root inside a group through context, so its root becomes a list
  *   item at any depth; here only a direct child does. The kit's scroll area writes its viewport's
  *   `overflow` and `scrollbar-width` inline, and its root's and content's `position` and
- *   `min-width`, where Base UI writes them through its own styles.
+ *   `min-width`, where Base UI writes them through its own styles. `scrollbar-width` needs Chrome
+ *   121 or Safari 18.2, above this package's floor, so the viewport also takes Fuse's
+ *   `no-scrollbar` utility, which hides the native scrollbar below them too.
  */
 import type * as Html from "effect/ui/html/Html";
 import { ScrollArea } from "effect/ui/kit";
@@ -47,6 +49,7 @@ import { overlayFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { Button } from "./button";
 import type { ButtonOptions, ButtonSize, ButtonVariant } from "./button";
+import { guardAriaDisabled } from "./internal/aria-disabled-guard";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -181,14 +184,13 @@ export const Attachment = <Msg, RV = never>(
     trigger: (element) => {
       if (!(element instanceof View.ElementBuilder))
         throw new Error("Attachment: the trigger part takes an element builder, such as h.button");
-      const trigger = element.forward((node) => {
-        const typed =
-          node.tag === "button" && node.elementAttrs.type === undefined ? node.attr("type", "button") : node;
-        // An unavailable trigger cancels its own activation, as a link takes no `disabled`.
-        return node.elementAttrs["aria-disabled"] === "true"
-          ? typed.on("click", () => undefined, { preventDefault: "always" })
-          : typed;
-      });
+      // An unavailable trigger cancels its own activation, a middle-click included, as a link takes
+      // no `disabled`.
+      const trigger = guardAriaDisabled(
+        element.forward((node) =>
+          node.tag === "button" && node.elementAttrs.type === undefined ? node.attr("type", "button") : node
+        )
+      );
       // SAFETY: `forward` returns a copy of the consumer's builder, the type its `attr` returns.
       return styled(trigger, slots.trigger(), { "data-slot": "attachment-trigger" }) as ReturnType<
         (typeof element)["attr"]
@@ -248,7 +250,7 @@ export const AttachmentGroup = <Msg, R = never>(h: Html.H<Msg>, options: Attachm
           .viewport(
             h.div
               .attr("data-slot", "attachment-group-viewport")
-              .class(cn(scrollAreaViewportClass, slots.groupViewport()))
+              .class(cn("no-scrollbar", scrollAreaViewportClass, slots.groupViewport()))
           )
           .children(list),
         area.scrollbar({

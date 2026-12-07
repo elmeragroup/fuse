@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
 
@@ -7,10 +6,9 @@ import type { CheckContext, PackedCheck } from "../packed-check.ts";
  * The Textarea entry: named by its Field label, drawn in the field box at least 64px tall, and
  * reporting each edit to the model.
  *
- * @param page - The consumer's page, left as the previous check left it.
- * @param context - The engine and sheet the page runs.
+ * @param context - The family's element and the page as the previous check left it.
  */
-async function checkTextarea(page: Page, { label, root }: CheckContext): Promise<void> {
+async function checkTextarea({ label, root }: CheckContext): Promise<void> {
   const notes = root.getByRole("textbox", { name: "Merknad", exact: true });
   assert.equal(await notes.getAttribute("data-slot"), "textarea", `${label}: textarea slot`);
   assert.equal(
