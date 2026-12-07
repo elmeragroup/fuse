@@ -2,7 +2,8 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { itemActionsClass, itemContentClass, itemDescriptionClass, itemHeaderClass } from "./item-class";
 import { itemFooterVariants } from "./item-footer-variants";

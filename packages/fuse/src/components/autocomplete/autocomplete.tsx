@@ -7,6 +7,10 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react";
 import type { AutocompleteRootProps as AutocompletePrimitiveRootProps } from "@base-ui/react";
 
+import { overlayPositionerClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretDown } from "../../icons/generated/caret-down";
 import { X } from "../../icons/generated/x";
@@ -14,8 +18,6 @@ import { definedProps } from "../../internal/defined-props";
 import type { ListItemOf, ListItems } from "../../internal/list-items";
 import { pressesRegion } from "../../internal/own-click";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import {
   InputGroupAddon,
   InputGroupButton,
@@ -24,7 +26,6 @@ import {
   InputGroupRoot,
 } from "../input-group/input-group";
 import type { InputGroupRootProps } from "../input-group/input-group";
-import { overlayPositionerClass } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 import { autocompleteVariants } from "./autocomplete-variants";

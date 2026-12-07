@@ -8,7 +8,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { canonicalSpaces } from "../../../intl/canonical-spaces";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+
 import { LOCALES } from "./fixtures/judgement";
 import { JUDGES } from "./fixtures/judges";
 import { oracleDays } from "./fixtures/time-judges";

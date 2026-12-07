@@ -1,6 +1,7 @@
+import { overlayPopupFillClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { toolbarShellClass } from "../../styles/inner-corner/toolbar";
-import { tv } from "../../styles/tv";
-import { overlayPopupFillClass } from "../overlay/overlay-classes";
 import { separatorClass } from "../separator/separator-class";
 
 /**

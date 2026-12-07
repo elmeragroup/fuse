@@ -199,16 +199,59 @@ const COLOR_PACKAGE: RestrictedModule = {
 };
 
 /**
- * Published source imports no Effect, type imports included: `@elmeragroup/fuse` does not depend on
- * `effect`, so a declaration that names it would not resolve for a consumer. Fuse's Effect code lives
- * in private workspace packages, which `apiStabilityLeak` (tooling/typescript/effect.json) leaves
- * unchecked for that reason.
+ * `@elmeragroup/fuse` and the core it inlines import no Effect, type imports included: the package
+ * does not depend on `effect`, so a declaration that names it would not resolve for a consumer.
+ * `@elmeragroup/fuse-effect` is the renderer that depends on Effect.
  */
 const EFFECT_IN_PUBLISHED: RestrictedModule = {
   pattern: "^(?:effect|@effect/[^/]+)(?:/|$)",
   message:
     "@elmeragroup/fuse does not depend on effect, so its published code and declarations may not name it.",
 };
+
+/**
+ * Core is framework-free, so both renderers can inline it: no React, no Base UI, no React icon or
+ * table package, type imports included. It never imports a renderer either.
+ */
+const CORE_FRAMEWORK_FREE: ReadonlyArray<RestrictedModule> = [
+  {
+    pattern: "^(?:react|react-dom|@base-ui/react|@phosphor-icons/react|@tanstack/react-[^/]+)(?:/|$)",
+    message:
+      "@elmeragroup/fuse-core is framework-free, so both renderers can inline it. Keep React code in @elmeragroup/fuse.",
+  },
+  {
+    pattern: "^@elmeragroup/fuse(?:-effect)?(?:/|$)",
+    message: "@elmeragroup/fuse-core is the renderers' base, so it imports neither renderer.",
+  },
+];
+
+/** The overlay classes only core's `overlay-classes.ts` spells, for both renderers. */
+const OVERLAY_OWNED_TOKENS = {
+  owner: "fuse-core's components/overlay/overlay-classes.ts",
+  spellings: [
+    "z-50",
+    "z-60",
+    "origin-(--transform-origin)",
+    "text-xl font-medium",
+    "bg-popover text-popover-foreground",
+    "bg-dialog text-dialog-foreground",
+    "shadow-md ring-1 ring-foreground/10",
+  ],
+};
+
+/** `@elmeragroup/fuse-effect` renders through Effect UI, with no React in its tree. */
+const EFFECT_RENDERER_NO_REACT: ReadonlyArray<RestrictedModule> = [
+  {
+    pattern: "^(?:react|react-dom|@base-ui/react|@phosphor-icons/react|@tanstack/react-[^/]+)(?:/|$)",
+    message:
+      "@elmeragroup/fuse-effect renders through Effect UI and depends on no React; a React import would put React in its consumers' tree.",
+  },
+  {
+    pattern: "^@elmeragroup/fuse(?:/|$)",
+    message:
+      "@elmeragroup/fuse-effect shares Fuse's base through @elmeragroup/fuse-core, never the React renderer.",
+  },
+];
 
 /**
  * `tailwind-variants-3` is a dev-only alias of tailwind-variants 3.3.1, the oracle of the recipe
@@ -518,7 +561,8 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/**/*.{ts,tsx}"],
+      // Core is Fuse's published source too: each renderer's build emits it into its own dist.
+      files: ["packages/fuse/src/**/*.{ts,tsx}", "packages/fuse-core/src/**/*.ts"],
       rules: {
         "fuse/jsdoc-voice": "error",
         "elmera/no-primitive-colors": "error",
@@ -544,7 +588,7 @@ export default defineConfig({
         "fuse/declared-density-role": [
           "error",
           {
-            roles: "packages/fuse/src/theme/tokens/density-roles.ts",
+            roles: "packages/fuse-core/src/theme/tokens/density-roles.ts",
           },
         ],
         "fuse/motion-safe-transform": "error",
@@ -562,16 +606,8 @@ export default defineConfig({
         "fuse/owned-class-tokens": [
           "error",
           {
-            owner: "components/overlay/overlay-classes.ts",
-            spellings: [
-              "z-50",
-              "z-60",
-              "origin-(--transform-origin)",
-              "text-xl font-medium",
-              "bg-popover text-popover-foreground",
-              "bg-dialog text-dialog-foreground",
-              "shadow-md ring-1 ring-foreground/10",
-            ],
+            ...OVERLAY_OWNED_TOKENS,
+            // React Fuse's menus only: the Effect UI renderer draws no menu yet.
             superseded: [
               {
                 spelling: "pointer-events-none absolute right-2 flex items-center justify-center",
@@ -591,6 +627,41 @@ export default defineConfig({
         ]),
         "fuse/state-face": "error",
         "fuse/surface-muted-foreground": "error",
+      },
+    },
+    {
+      // The Effect UI renderer writes its slots from core's table, as the React renderer does, and
+      // spells only classes Tailwind knows.
+      files: ["packages/fuse-effect/src/**/*.ts"],
+      rules: {
+        "fuse/jsdoc-voice": "error",
+        "fuse/declared-density-role": [
+          "error",
+          {
+            roles: "packages/fuse-core/src/theme/tokens/density-roles.ts",
+          },
+        ],
+        "fuse/restricted-imports": restrictModules([TAILWIND_VARIANTS_ORACLE, ...EFFECT_RENDERER_NO_REACT]),
+        "elmera/no-primitive-colors": "error",
+        "elmera/no-local-focus-ring": "error",
+        "elmera/no-raw-class-map": "error",
+        "shadcn/no-raw-colors": "error",
+        // Reads JSX and plain calls only, not Effect UI's `.class(...)` member calls (#1374).
+        "shadcn/no-unknown-classes": "error",
+        "fuse/state-face": "error",
+        "fuse/owned-class-tokens": ["error", OVERLAY_OWNED_TOKENS],
+      },
+    },
+    {
+      // This override replaces the list above for core, so it repeats it.
+      files: ["packages/fuse-core/src/**/*.ts"],
+      rules: {
+        "fuse/restricted-imports": restrictModules([
+          TEMPORAL_POLYFILL,
+          EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
+          ...CORE_FRAMEWORK_FREE,
+        ]),
       },
     },
     {
@@ -741,13 +812,13 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/styles/tv.ts"],
+      files: ["packages/fuse-core/src/styles/tv.ts"],
       rules: {
         "no-restricted-imports": restrictImports(allowLiteFactories(LIBRARY_IMPORTS, ["createTV"])),
       },
     },
     {
-      files: ["packages/fuse/src/intl/create-string-dictionary.ts"],
+      files: ["packages/fuse-core/src/intl/create-string-dictionary.ts"],
       rules: {
         "no-restricted-imports": restrictImports(without(LIBRARY_IMPORTS, LOCALIZED_STRING_DICTIONARY)),
       },
@@ -810,13 +881,13 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/components/overlay/overlay-classes.ts"],
+      files: ["packages/fuse-core/src/components/overlay/overlay-classes.ts"],
       rules: {
         "fuse/owned-class-tokens": "off",
       },
     },
     {
-      files: ["packages/fuse/src/styles/state-face.ts"],
+      files: ["packages/fuse-core/src/styles/state-face.ts"],
       rules: {
         "fuse/state-face": "off",
       },
@@ -915,7 +986,8 @@ export default defineConfig({
       },
     },
     {
-      // @elmeragroup/fuse bundles the color package's source into its dist.
+      // Fuse's theme modules import the color package from source, so it keeps Effect out as Fuse's
+      // own source does.
       files: ["packages/color/src/**/*.{ts,tsx,js,jsx}"],
       rules: {
         "fuse/restricted-imports": restrictModules([EFFECT_IN_PUBLISHED]),
@@ -1026,7 +1098,10 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/components/**/*.test.{ts,tsx}"],
+      files: [
+        "packages/fuse/src/components/**/*.test.{ts,tsx}",
+        "packages/fuse-core/src/components/**/*.test.ts",
+      ],
       rules: {
         "fuse/no-ring-shadow-read": "error",
       },

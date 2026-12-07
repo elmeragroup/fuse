@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { cn } from "../../styles/cn";
-import { labelTypeClass } from "../../styles/label-type";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+
 import { DescriptionListHeading } from "./description-list-heading";
 
 /** Props for `DescriptionList.Root`, a native `div`'s props. */

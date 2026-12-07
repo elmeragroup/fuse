@@ -6,9 +6,10 @@ import type { FocusEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { temporal } from "../../temporal/temporal";
 import type { TemporalValue } from "../../temporal/temporal-value";
 import { CalendarRootContext, createSelectionOwner } from "../calendar/calendar-context";

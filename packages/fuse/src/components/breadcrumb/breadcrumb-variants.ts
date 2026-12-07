@@ -1,6 +1,6 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The module-private recipe for Breadcrumb's parts. It is not exported from

@@ -1,4 +1,4 @@
-import { cn } from "./cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * The base of a popup trigger's caret, shared by Select, Combobox, Autocomplete and

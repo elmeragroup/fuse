@@ -6,11 +6,12 @@ import type { ComponentProps, MouseEvent, ReactElement, ReactNode } from "react"
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { mergeProps } from "@base-ui/react/merge-props";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
+
 import { definedProps } from "../../internal/defined-props";
 import { OWN_CLICK_SELECTOR, selectionReaches } from "../../internal/own-click";
-import { cn } from "../../styles/cn";
 import { selectionItemShellClass } from "../../styles/inner-corner/item";
-import { labelTypeClass } from "../../styles/label-type";
 import { FieldItem } from "../field/field";
 import { ItemGroup } from "../item/item";
 import { ItemActions, ItemMedia, ItemTitle } from "../item/item-markup";

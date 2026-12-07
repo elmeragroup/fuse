@@ -7,14 +7,15 @@ import { useFieldRootContext } from "@base-ui/react/internals/field-root-context
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import { useFormReset } from "../../hooks/use-form-reset";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { deepActiveElement } from "../../internal/active-element";
 import { isShadowRoot } from "../../internal/dom-node";
 import { useFieldDisabled } from "../../internal/field-set-disabled";
 import { isTextEntry } from "../../internal/text-entry";
-import { cn } from "../../styles/cn";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import * as Accept from "./accept";
 import { registerDocumentDropGuard } from "./document-drop-guard";
 import { FileUploadContext } from "./file-upload-context";

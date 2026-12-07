@@ -7,7 +7,7 @@
  *   1. `var(--token)` written directly in a recipe or CSS file,
  *   2. Tailwind v4's CSS-variable shorthand, `h-(--control-h-md)`,
  *   3. Tailwind color utilities (`bg-primary`, `ring-error/20`), resolved through the
- *      `@theme inline` block of `packages/fuse/src/styles/fuse.css`, the library's own
+ *      `@theme inline` block of `packages/fuse-core/src/styles/fuse.css`, the library's own
  *      utility-to-token map, so no token name is ever hand-listed here,
  *   4. a utility that reads variables, resolved through `readUtilityTokenMap`: one of fuse.css's
  *      own `@utility` rules, such as `rounded-inner`, a theme text size, such as `text-sm`, a theme
@@ -124,7 +124,9 @@ function readVariables(text: string): readonly string[] {
 export function readColorTokenMap(fuseCssText: string): ColorTokenMap {
   const block = blocks(fuseCssText, /@theme\s+inline\s*\{/g)[0]?.body;
   if (block === undefined) {
-    throw new Error("packages/fuse/src/styles/fuse.css has no `@theme inline` block to derive tokens from");
+    throw new Error(
+      "packages/fuse-core/src/styles/fuse.css has no `@theme inline` block to derive tokens from"
+    );
   }
   const map = new Map<string, string>();
   const pattern = new RegExp(String.raw`--color-([a-z0-9-]+)\s*:\s*${VAR_READ}`, "gi");
@@ -138,7 +140,7 @@ export function readColorTokenMap(fuseCssText: string): ColorTokenMap {
     match = pattern.exec(block);
   }
   if (map.size === 0) {
-    throw new Error("packages/fuse/src/styles/fuse.css `@theme inline` block declared no color tokens");
+    throw new Error("packages/fuse-core/src/styles/fuse.css `@theme inline` block declared no color tokens");
   }
   return map;
 }
@@ -160,7 +162,7 @@ function writtenVariables(cssText: string): readonly string[] {
  * - Each variable of fuse.css's `@theme inline` block whose value reads other variables maps to
  *   them, except `--color-*`, which the color map resolves to its role.
  *
- * @param fuseCssText - The text of `packages/fuse/src/styles/fuse.css`.
+ * @param fuseCssText - The text of `packages/fuse-core/src/styles/fuse.css`.
  * @param themeCssText - The text of the Tailwind theme Fuse's classes read, `tailwindcss/theme.css`.
  * @returns The utilities, text sizes, line heights and inline variables, with the variables each reads.
  */
@@ -397,7 +399,7 @@ export function readColorTokenMapFromFile(fuseCssPath: string): ColorTokenMap {
 /**
  * Reads the utility map from files.
  *
- * @param fuseCssPath - The path of `packages/fuse/src/styles/fuse.css`.
+ * @param fuseCssPath - The path of `packages/fuse-core/src/styles/fuse.css`.
  * @param themeCssPath - The path of `tailwindcss/theme.css`.
  * @returns The utilities that read variables.
  */

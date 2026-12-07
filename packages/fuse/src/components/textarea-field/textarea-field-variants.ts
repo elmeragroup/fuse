@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The module-private recipe for the parts TextareaField adds to its FieldFrame. It is not

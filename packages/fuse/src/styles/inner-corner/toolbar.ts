@@ -1,5 +1,5 @@
-import { cn } from "../cn";
-import { publishShellBoundary } from "../corner-radius";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { publishShellBoundary } from "@elmeragroup/fuse-core/styles/corner-radius";
 
 // The inner-corner shell of Toolbar. The rules every shell follows are in `corner-radius.ts`. The
 // constant pairs the root's rung and inset with the corner it publishes.

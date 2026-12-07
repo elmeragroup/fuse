@@ -6,8 +6,9 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
 import { createChangeEventDetails } from "./calendar-change-details";
 import type { CalendarValueChangeEventDetails, CalendarValueChangeReason } from "./calendar-change-details";
 import { CalendarRootContext, createSelectionOwner, dayFlags, NO_DAY_FLAGS } from "./calendar-context";

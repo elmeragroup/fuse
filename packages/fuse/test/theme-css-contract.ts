@@ -1,4 +1,4 @@
-import type { TokenName } from "../src/theme/tokens/contract";
+import type { TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
 
 /** The secondary hover as the themes declare it, a live mix of the scope's own roles. */
 export const SECONDARY_HOVER_CSS = "color-mix(in oklch, var(--secondary), var(--foreground) 5%)";

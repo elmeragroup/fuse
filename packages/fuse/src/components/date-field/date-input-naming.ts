@@ -9,7 +9,8 @@
 
 import { useCallback } from "react";
 
-import { displayNames } from "../../internal/intl-cache";
+import { displayNames } from "@elmeragroup/fuse-core/internal/intl-cache";
+
 import type { TemporalValue } from "../../temporal/temporal-value";
 import type { EditableSegmentType } from "./date-draft";
 import { describeValue } from "./date-field-format";

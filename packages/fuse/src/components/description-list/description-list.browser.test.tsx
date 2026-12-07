@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+import type { Density } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import {
@@ -11,8 +14,6 @@ import {
   stampDensity,
   textNamed,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
-import type { Density } from "../../theme/density";
 import { DescriptionList } from "./description-list";
 
 /**

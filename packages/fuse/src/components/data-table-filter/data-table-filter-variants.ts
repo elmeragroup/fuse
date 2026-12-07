@@ -1,4 +1,4 @@
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * The filter's one recipe. Each slot names its density role, the row it has in

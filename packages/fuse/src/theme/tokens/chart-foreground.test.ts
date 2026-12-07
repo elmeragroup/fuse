@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { composeTheme } from "../compose-theme";
-import { chartForegrounds } from "./chart-foreground";
-import type { ChartForegroundName } from "./chart-foreground";
-import { LAYER_DEFAULTS } from "./defaults";
-import { PRIMITIVES, WHITE } from "./primitives";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { chartForegrounds } from "@elmeragroup/fuse-core/theme/tokens/chart-foreground";
+import type { ChartForegroundName } from "@elmeragroup/fuse-core/theme/tokens/chart-foreground";
+import { LAYER_DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
+import { PRIMITIVES, WHITE } from "@elmeragroup/fuse-core/theme/tokens/primitives";
 
 const NEUTRAL_950 = PRIMITIVES["neutral-950"];
 

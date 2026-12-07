@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { controlMd } from "../../styles/control-size-md";
+import { controlMd } from "@elmeragroup/fuse-core/styles/control-size-md";
+
 import { inputGroupButtonVariants } from "./input-group-variants";
 
 const BUTTON_SIZES = ["xs", "sm", "icon-xs", "icon-sm"] as const;

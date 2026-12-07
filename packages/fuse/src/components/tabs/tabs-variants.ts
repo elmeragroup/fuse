@@ -1,4 +1,3 @@
-import { tabsListShellClass } from "../../styles/inner-corner/tabs";
 /**
  * The public recipe, exported from `@elmeragroup/fuse/tabs`.
  *
@@ -7,7 +6,9 @@ import { tabsListShellClass } from "../../styles/inner-corner/tabs";
  * its corner come from its inner-corner shell, which publishes the corner its triggers
  * round with. It is not `--control-px-*`. The recipe has no `size` axis.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
+import { tabsListShellClass } from "../../styles/inner-corner/tabs";
 
 export const tabsListVariants = tv({
   base: [

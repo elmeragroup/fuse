@@ -1,3 +1,5 @@
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 /**
  * Module-private recipes. The public entry does not export them, since there is no proven
  * recipe-borrowing use.
@@ -7,7 +9,6 @@
  * `variant` is the icon or illustration box. Neither axis is a control size.
  */
 import { emptyBorderedShellClass, emptyShellClass } from "../../styles/inner-corner/empty";
-import { tv } from "../../styles/tv";
 
 export const emptyVariants = tv({
   slots: {

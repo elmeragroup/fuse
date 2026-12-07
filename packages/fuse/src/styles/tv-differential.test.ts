@@ -5,8 +5,8 @@ import type { ClassValue } from "tailwind-variants";
 import { createTV as createTV3 } from "tailwind-variants-3";
 import { describe, expect, it, vi } from "vitest";
 
-import type * as TvModule from "./tv";
-import { twMergeConfig } from "./tw-merge-config";
+import type * as TvModule from "@elmeragroup/fuse-core/styles/tv";
+import { twMergeConfig } from "@elmeragroup/fuse-core/styles/tw-merge-config";
 
 // Unit under test: Fuse's `tv`, the lite tailwind-variants 4 given Fuse's tailwind-merge instance.
 // Its oracle is the path every recipe shipped with before it: tailwind-variants 3.3.1, configured
@@ -68,7 +68,7 @@ const builds = vi.hoisted((): Builds => ({
 // builds every recipe on its own, including a config that calls another recipe, such as
 // ActionBar's `root` slot reading Toolbar's.
 // oxlint-disable-next-line anti-slop/no-module-mocking -- a recipe's author config exists only as the argument to tv at module load; the mock builds it with the engine under comparison
-vi.mock("./tv", () => ({
+vi.mock("@elmeragroup/fuse-core/styles/tv", () => ({
   tv: (config: RecipeConfig, ...options: ReadonlyArray<object>): Recipe => {
     if (options.length > 0) throw new Error("a recipe passed tv options, which the 3.3.1 build drops");
     if (builds.engine === undefined) throw new Error("a recipe module loaded outside a comparison load");
@@ -94,10 +94,23 @@ const tv3 = createTV3({ twMergeConfig }) as TvFunction;
 
 const sourceRoot = fileURLToPath(new URL("..", import.meta.url));
 
-/** Every source module of the package, relative to `src`, so each recipe module builds its recipes. */
-const modules = readdirSync(sourceRoot, { recursive: true, encoding: "utf8" })
-  .filter((path) => /\.tsx?$/.test(path) && !/\.(?:test|test-d|d)\.tsx?$/.test(path))
-  .toSorted();
+/** Core's `src`, whose modules the package emits as its own. */
+const coreRoot = fileURLToPath(new URL("../../../fuse-core/src", import.meta.url));
+
+/** The source modules under `root`, relative to it. */
+const sourceModules = (root: string): string[] =>
+  readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((path) => /\.tsx?$/.test(path) && !/\.(?:test|test-d|d)\.tsx?$/.test(path))
+    .toSorted();
+
+/**
+ * Every source module of the package, relative to `src`, then core's, so each recipe module builds
+ * its recipes.
+ */
+const modules = [
+  ...sourceModules(sourceRoot).map((path) => ({ root: sourceRoot, path })),
+  ...sourceModules(coreRoot).map((path) => ({ root: coreRoot, path: `core/${path}` })),
+];
 
 /** One load of every source module under one engine. */
 type Load = {
@@ -113,11 +126,11 @@ async function load(engine: TvFunction): Promise<Load> {
   builds.engine = engine;
   builds.recorded = [];
   const loaded: Array<readonly [string, object]> = [];
-  for (const path of modules) {
+  for (const { root, path } of modules) {
     // SAFETY: a module namespace is an object. Only its export names and values are read, and a
     // value is only looked up among the recorded recipes.
     // oxlint-disable-next-line elmera/no-internal-dynamic-import -- the test loads every source module so each recipe module builds its recipes; the package itself never lazy-loads
-    loaded.push([path, (await import(/* @vite-ignore */ join(sourceRoot, path))) as object]);
+    loaded.push([path, (await import(/* @vite-ignore */ join(root, path.replace(/^core\//, "")))) as object]);
   }
   builds.engine = undefined;
   const seen = new Map<string, number>();
@@ -485,7 +498,7 @@ function tokens(classes: string | undefined): string[] {
 // Both loads run while the file is collected, outside any test's time limit: they import every
 // source module, twice. Each recipe then gets its own test, so one slow recipe on a busy runner
 // cannot time out the others.
-const actual = await vi.importActual<typeof TvModule>("./tv");
+const actual = await vi.importActual<typeof TvModule>("@elmeragroup/fuse-core/styles/tv");
 // SAFETY: a recipe module passes one config object, and the recipe tv returns is called only
 // through the structural types above.
 const next = await load(actual.tv as TvFunction);

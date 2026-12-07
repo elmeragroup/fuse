@@ -1,6 +1,7 @@
 import type { ESTree } from "@oxlint/plugins";
 import { parseSync, Visitor } from "oxc-parser";
 import type {
+  CallExpression as ParsedCallExpression,
   JSXAttribute as ParsedJSXAttribute,
   Node as ParsedNode,
   PropertyKey as ParsedPropertyKey,
@@ -51,9 +52,35 @@ export function propertySlot(property: {
 }
 
 /**
+ * The slot an element builder's `attr` call writes, as Effect UI's builders spell it:
+ * `.attr("data-slot", "switch")`. The method name and the attribute name are both literal.
+ *
+ * @param call - A call expression from oxlint's AST or oxc-parser's.
+ * @returns The slot, or `undefined` for any other call or a value that can vary.
+ */
+export function attrCallSlot(call: ESTree.CallExpression | ParsedCallExpression): string | undefined {
+  const callee = call.callee;
+  if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") {
+    return undefined;
+  }
+  if (callee.property.name !== "attr") return undefined;
+  const [name, value] = call.arguments;
+  if (
+    name === undefined ||
+    value === undefined ||
+    name.type === "SpreadElement" ||
+    value.type === "SpreadElement"
+  ) {
+    return undefined;
+  }
+  return stringLiteral(name) === "data-slot" ? stringLiteral(value) : undefined;
+}
+
+/**
  * Every `data-slot` a module writes, through the same grammar the `fuse/declared-density-role`
- * rule reads: a `data-slot` or `dataSlot` JSX attribute, and a `data-slot`, `dataSlot` or `slot`
- * object key, which covers prop objects and the `useRender` state Base UI stamps as `data-slot`.
+ * rule reads: a `data-slot` or `dataSlot` JSX attribute, a `data-slot`, `dataSlot` or `slot`
+ * object key, which covers prop objects, the `useRender` state Base UI stamps as `data-slot` and
+ * Effect UI's `.attrs({...})`, and Effect UI's `.attr("data-slot", ...)` call.
  * The docs' theme studio indexes slots with it, so the index and the density table cover the same
  * slots.
  *
@@ -76,6 +103,7 @@ export function writtenSlots(relativePath: string, source: string): string[] {
   new Visitor({
     JSXAttribute: (attribute) => note(jsxAttributeSlot(attribute)),
     Property: (property) => note(propertySlot(property)),
+    CallExpression: (call) => note(attrCallSlot(call)),
   }).visit(parsed.program);
   return slots;
 }

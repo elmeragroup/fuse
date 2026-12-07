@@ -6,8 +6,9 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { Separator } from "../separator/separator";
 import { buttonGroupVariants } from "./button-group-variants";
 

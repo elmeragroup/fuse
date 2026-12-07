@@ -1,5 +1,5 @@
-import { cn } from "../cn";
-import { publishInnerCorner } from "../corner-radius";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { publishInnerCorner } from "@elmeragroup/fuse-core/styles/corner-radius";
 
 // The inner-corner shells of NavigationMenu, which relays its corner to inline panels. The rules
 // every shell follows are in `corner-radius.ts`. Each constant pairs a part's rung or padding with

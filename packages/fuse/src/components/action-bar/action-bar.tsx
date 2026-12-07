@@ -7,13 +7,14 @@ import { useOpenChangeComplete } from "@base-ui/react/internals/useOpenChangeCom
 import { useTransitionStatus } from "@base-ui/react/internals/useTransitionStatus";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { X } from "../../icons/generated/x";
 import { deepActiveElement } from "../../internal/active-element";
 import { containsAcrossShadowRoots, isFocusRoot, isHTMLElement, isNode } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import { Button } from "../button/button";
 import { actionBarVariants } from "./action-bar-variants";
 import { actionBarStrings } from "./intl";

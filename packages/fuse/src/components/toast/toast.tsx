@@ -11,6 +11,11 @@ import type {
 } from "@base-ui/react/toast";
 import type { VariantProps } from "tailwind-variants";
 
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+import { toastLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { CheckCircle } from "../../icons/generated/check-circle";
@@ -20,11 +25,7 @@ import { Warning } from "../../icons/generated/warning";
 import { WarningOctagon } from "../../icons/generated/warning-octagon";
 import { X } from "../../icons/generated/x";
 import { definedProps } from "../../internal/defined-props";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { selfFocusRingClass } from "../../styles/utils";
 import { Button } from "../button/button";
-import { overlayCloseStrings } from "../overlay/intl";
-import { toastLayer } from "../overlay/overlay-classes";
 import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps } from "../overlay/overlay-props";
 import { toastStrings } from "./intl";

@@ -6,12 +6,13 @@
 
 import { useEffect, useMemo } from "react";
 
+import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
+
 import type { SupportedLocale } from "../../intl/locale-context";
 import { parseTemporal, valueKind } from "../../temporal/temporal-value";
 import type { TemporalValue } from "../../temporal/temporal-value";
 import { firstDayOfWeek } from "../../temporal/week-info";
 import type { IsoWeekday } from "../../temporal/week-info";
-import { isThemeDevelopment } from "../../theme/validate-theme";
 import type { CalendarSettings } from "./calendar-context";
 import { boundDay, visibleMonthCount } from "./calendar-dates";
 import type { CalendarPageBehavior, DayBounds } from "./calendar-dates";

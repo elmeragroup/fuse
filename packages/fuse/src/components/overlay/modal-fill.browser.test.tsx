@@ -3,6 +3,9 @@ import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import type { ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import type { ThemeInput, ThemeIdentity } from "@elmeragroup/fuse-core/theme/theme-input";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
@@ -14,8 +17,6 @@ import {
   snapshotDocumentTheme,
 } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
-import type { ResolvedColorScheme } from "../../theme/color-scheme-types";
-import type { ThemeInput, ThemeIdentity } from "../../theme/theme-input";
 import { ThemeScope } from "../../theme/theme-scope";
 import { AlertDialog } from "../alert-dialog";
 import { Dialog } from "../dialog";

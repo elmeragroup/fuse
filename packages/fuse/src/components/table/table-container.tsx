@@ -3,11 +3,12 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { overlayFocusRingClass, overlayFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { definedProps } from "../../internal/defined-props";
 import { windowOf } from "../../internal/dom-node";
-import { cn } from "../../styles/cn";
 import { frameTableContainerShellClass } from "../../styles/inner-corner/frame";
-import { overlayFocusRingClass, overlayFocusRingControlClass } from "../../styles/utils";
 
 /** The `overflow-x` values that let a box scroll. `visible` and `clip` never do. */
 const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);

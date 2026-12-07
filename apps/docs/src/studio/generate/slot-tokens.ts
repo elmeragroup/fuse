@@ -8,7 +8,7 @@
 import path from "node:path";
 
 import { writtenSlots } from "../../../../../tooling/oxlint-plugin-fuse/src/data-slot.ts";
-import { fuseSrc } from "../../../scripts/lib/paths.ts";
+import { librarySources } from "../../../scripts/lib/paths.ts";
 import { collectRecipeSources } from "../../../scripts/lib/sources.ts";
 import type { TokenRef } from "../../lib/docs-model.ts";
 
@@ -35,7 +35,7 @@ export type SlotSourceModule = { readonly path: string; readonly text: string };
  * @param dir - The component's directory.
  */
 export function recipeModules(dir: string): readonly SlotSourceModule[] {
-  return collectRecipeSources(dir, fuseSrc);
+  return collectRecipeSources(dir, librarySources);
 }
 
 /** One documented component, as the index reads it. */

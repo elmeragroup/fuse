@@ -4,13 +4,13 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 import { Popover } from "@elmeragroup/fuse/popover";
 import { PopoverInfoButton } from "@elmeragroup/fuse/popover-info-button";
 
 import "../../../dist/styles.css";
 import { SUPPORTED_LOCALES, withLocale } from "../../../test/locale-matrix";
 import { LABEL, renderThemed, roleNamed, stampDensity } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Field } from "../field";
 
 const MORE_INFORMATION_COPY = {

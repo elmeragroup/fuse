@@ -7,12 +7,13 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
+import { catalogVersion, readWorkspaceCatalog } from "@elmeragroup/fuse-core/scripts/published-dependencies";
+import { runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-command";
+import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
+
 import { readChartDisplays } from "./package-check-chart";
 import { releaseAgeCutoff, withPackedConsumer } from "./packed-consumer";
 import { packageRootFromScript } from "./paths";
-import { catalogVersion, readWorkspaceCatalog } from "./published-dependencies";
-import { runCommandAsync } from "./run-command";
-import { findTarball } from "./tarball";
 
 /** The consumer's dependencies beside the tarball, each installed at its workspace catalog version. */
 const CONSUMER_DEPENDENCIES = [

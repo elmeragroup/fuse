@@ -9,12 +9,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode, RefObject } from "react";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretDoubleLeft } from "../../icons/generated/caret-double-left";
 import { CaretDoubleRight } from "../../icons/generated/caret-double-right";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import { pageStatus } from "../data-table/data-table-pagination-status";
 import { dataTableStrings } from "../data-table/intl";

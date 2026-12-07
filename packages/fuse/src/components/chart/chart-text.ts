@@ -1,7 +1,8 @@
 "use client";
 
-import { countOf } from "../../intl/count-of";
-import type { Inflected } from "../../intl/count-of";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+import type { Inflected } from "@elmeragroup/fuse-core/intl/count-of";
+
 /**
  * The spoken text of a cartesian chart. The option names the active slot and the readings at it,
  * and the description states the facts of the effective window. Both read the spoken forms of the

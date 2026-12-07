@@ -2,7 +2,8 @@
 
 import type { ChangeEvent, ComponentProps, ReactElement, ReactNode } from "react";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";
 import { Input } from "../input/input";

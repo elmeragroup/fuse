@@ -27,7 +27,7 @@ function fixture() {
     "plop-templates",
     "packages/fuse/scripts",
     "packages/fuse/src/icons/roster.ts",
-    "packages/fuse/src/theme/tokens/density-roles.ts",
+    "packages/fuse-core/src/theme/tokens/density-roles.ts",
   ]) {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     cpSync(join(root, path), join(directory, path), { recursive: true });
@@ -96,7 +96,7 @@ describe("component generator", () => {
     expect(result.status, result.stdout + result.stderr).toBe(0);
     // The new slot starts with a placeholder role the type check rejects.
     expect(
-      readFileSync(join(directory, "packages/fuse/src/theme/tokens/density-roles.ts"), "utf8")
+      readFileSync(join(directory, "packages/fuse-core/src/theme/tokens/density-roles.ts"), "utf8")
     ).toContain('  "status-light": "TODO",');
     writeFileSync(join(directory, "packages/fuse/src/index.ts"), "export {};\n");
     const discovery = execFileSync(
@@ -133,7 +133,7 @@ describe("component generator", () => {
     // An existing docs page blocks its name, and a missing marker blocks every valid name. Name
     // checks run before the marker check, so each name below fails for its own reason.
     mkdirSync(join(directory, "apps/docs/src/app/(docs)/components/status-light"), { recursive: true });
-    const roles = join(directory, "packages/fuse/src/theme/tokens/density-roles.ts");
+    const roles = join(directory, "packages/fuse-core/src/theme/tokens/density-roles.ts");
     writeFileSync(roles, readFileSync(roles, "utf8").replace("// plop:density-part", ""));
     // No entry is deferred today, so the fixture defers a scratch name to reach that refusal.
     const entries = join(directory, "packages/fuse/scripts/entries.ts");

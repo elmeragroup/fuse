@@ -1,7 +1,8 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { typographyFragments } from "../../styles/typography-fragments";
-import { selfFocusRingClass } from "../../styles/utils";
 
 /**
  * Text's colors minus the two arms Link leaves out, with Text's `destructive` class under

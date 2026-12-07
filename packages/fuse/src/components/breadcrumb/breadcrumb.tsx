@@ -5,10 +5,11 @@ import type { ComponentProps, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { DotsThree } from "../../icons/generated/dots-three";
-import { cn } from "../../styles/cn";
 import { breadcrumbVariants } from "./breadcrumb-variants";
 import { breadcrumbStrings } from "./intl";
 

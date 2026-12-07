@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { composeTheme } from "./compose-theme";
-import { cssVarReference } from "./css-values";
-import { LEGAL_THEMES, themeSlug } from "./theme-input";
-import { readTokenColor } from "./token-color";
-import { TOKEN_KINDS, TOKEN_NAMES } from "./tokens/contract";
-import { PRIMITIVES } from "./tokens/primitives";
+import { composeTheme } from "@elmeragroup/fuse-core/theme/compose-theme";
+import { cssVarReference } from "@elmeragroup/fuse-core/theme/css-values";
+import { LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
+import { readTokenColor } from "@elmeragroup/fuse-core/theme/token-color";
+import { TOKEN_KINDS, TOKEN_NAMES } from "@elmeragroup/fuse-core/theme/tokens/contract";
+import { PRIMITIVES } from "@elmeragroup/fuse-core/theme/tokens/primitives";
 
 describe("readTokenColor", () => {
   it.each<readonly [string, object]>([

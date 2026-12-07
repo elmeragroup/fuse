@@ -1,7 +1,7 @@
-import { cn } from "../../styles/cn";
-import { fieldBox } from "../../styles/field-box";
-import { fieldSize } from "../../styles/field-size";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { fieldBox } from "@elmeragroup/fuse-core/styles/field-box";
+import { fieldSize } from "@elmeragroup/fuse-core/styles/field-size";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 /**
  * Textarea's field box, at least 64px tall and growing with its text through

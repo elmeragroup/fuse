@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { parseSync } from "oxc-parser";
 import { describe, expect, it } from "vitest";
 
-import { OPTIONAL_PEER_ENTRIES, walkImportedSourceFiles } from "../scripts/entries";
+import { walkImportedSourceFiles } from "@elmeragroup/fuse-core/scripts/source-closure";
+
+import { OPTIONAL_PEER_ENTRIES } from "../scripts/entries";
 
 // Unit under test: the module graph `@elmeragroup/fuse` loads. Oracle: OPTIONAL_PEER_ENTRIES,
 // whose peers only their own entries may load, so `import { Button } from "@elmeragroup/fuse"`
@@ -29,7 +31,7 @@ function runtimeImports(file: string): string[] {
 }
 
 describe("the root barrel", () => {
-  const reached = walkImportedSourceFiles(packageRoot, ["src/index.ts"]);
+  const reached = walkImportedSourceFiles(packageRoot, ["src/index.ts"]).sourceFiles;
 
   it.each([...new Set(Object.values(OPTIONAL_PEER_ENTRIES))])("reaches no module that loads %s", (peer) => {
     expect(reached).toContain("src/components/button/button.tsx");

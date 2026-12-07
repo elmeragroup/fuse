@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { BRANDED_IDENTITY_LAYER } from "../theme/tokens/brand-palettes";
-import { LAYER_DEFAULTS } from "../theme/tokens/defaults";
+import { BRANDED_IDENTITY_LAYER } from "@elmeragroup/fuse-core/theme/tokens/brand-palettes";
+import { LAYER_DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wrapperPath = join(here, "../../scripts/standalone.css");

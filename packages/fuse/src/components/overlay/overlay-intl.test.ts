@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
-import { overlayCloseStrings } from "./intl";
 
 describe("overlay close dictionary", () => {
   it("carries no key beyond the one row owned by the overlay family", () => {

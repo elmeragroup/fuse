@@ -6,20 +6,21 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { VariantProps } from "tailwind-variants";
 
-import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
-import { CheckCircle } from "../../icons/generated/check-circle";
-import { Circle } from "../../icons/generated/circle";
-import { definedProps } from "../../internal/defined-props";
-import { cn } from "../../styles/cn";
-import { checkboxCardContentShellClass } from "../../styles/inner-corner/card";
-import { propDisabledStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { propDisabledStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import {
   iconCrossfadeHidden,
   iconCrossfadeShown,
   iconCrossfadeTransition,
   selfFocusRingClass,
-} from "../../styles/utils";
+} from "@elmeragroup/fuse-core/styles/utils";
+
+import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
+import { CheckCircle } from "../../icons/generated/check-circle";
+import { Circle } from "../../icons/generated/circle";
+import { definedProps } from "../../internal/defined-props";
+import { checkboxCardContentShellClass } from "../../styles/inner-corner/card";
 import { Badge } from "../badge/badge";
 import { Card } from "../card/card";
 

@@ -8,9 +8,9 @@
  * `pl-2.5` and `pr-2.5` are reviewed chevron-side layout literals, not a control-box size axis.
  * The ellipsis is the md control square, so it matches its sibling links at either density.
  */
-import { cn } from "../../styles/cn";
-import { controlMd } from "../../styles/control-size-md";
-import { tv } from "../../styles/tv";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlMd } from "@elmeragroup/fuse-core/styles/control-size-md";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
 
 export const paginationVariants = tv({
   slots: {

@@ -63,7 +63,7 @@ bump; retrying the same commit cannot fix it. Fix release-PR errors on `main` an
 the bot refresh. Manually prepared version bumps are not a stable release path.
 
 Fuse publishes some dependencies at exact versions
-([published-dependencies.ts](../packages/fuse/scripts/published-dependencies.ts)), so consumers
+([published-dependencies.ts](../packages/fuse-core/scripts/published-dependencies.ts)), so consumers
 receive an upstream security fix only through a Fuse release. A Dependabot security PR for one of
 them ships with a patch changeset. If the fixed version is younger than `minimumReleaseAge`, add
 it to `minimumReleaseAgeExclude` by exact version in the same PR.

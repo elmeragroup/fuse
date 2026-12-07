@@ -7,4 +7,4 @@ export type {
   LabelButtonProps,
   LabelButtonSize,
 } from "./components/button/button";
-export { buttonVariants } from "./components/button/button-variants";
+export { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";

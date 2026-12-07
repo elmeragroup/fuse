@@ -1,14 +1,15 @@
-import { cn } from "../../styles/cn";
-import { controlMetrics } from "../../styles/control-size";
-import { controlMd } from "../../styles/control-size-md";
-import { inputGroupRootClass } from "../../styles/field-box";
-import { fieldReads, fieldSize } from "../../styles/field-size";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlMetrics } from "@elmeragroup/fuse-core/styles/control-size";
+import { controlMd } from "@elmeragroup/fuse-core/styles/control-size-md";
+import { inputGroupRootClass } from "@elmeragroup/fuse-core/styles/field-box";
+import { fieldReads, fieldSize } from "@elmeragroup/fuse-core/styles/field-size";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import {
   addonBlockShellClass,
   addonEndShellClass,
   addonStartShellClass,
 } from "../../styles/inner-corner/input-group";
-import { tv } from "../../styles/tv";
 
 /**
  * Module-private recipe for the group's root, the field box: {@link inputGroupRootClass} plus the

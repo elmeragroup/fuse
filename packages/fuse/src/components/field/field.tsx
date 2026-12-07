@@ -13,18 +13,19 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "tailwind-variants";
 
+import { fieldLegendVariants, fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
+import { fieldStrings } from "@elmeragroup/fuse-core/components/field/intl/index";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { localizedStringsFor } from "../../hooks/use-localized-strings";
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { documentOrder } from "../../internal/dom-node";
 import { FieldSetDisabledContext } from "../../internal/field-set-disabled";
 import { useOptionalLocale } from "../../intl/locale-context";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import { Separator } from "../separator/separator";
 import { constraintMessage, firstFailedConstraint } from "./constraint-message";
-import { fieldLegendVariants, fieldVariants } from "./field-variants";
-import { fieldStrings } from "./intl";
 import { PressHoldOwnerContext, useExtensiblePressLayoutHold } from "./use-press-layout-hold";
 
 /** How a `Field.Set` collects the description elements it holds. */

@@ -28,7 +28,8 @@
  * the size arm and replaces the role, and so does a `className` leading. A `className` size,
  * such as `text-lg`, drops the role as well, leaving that size's own line height.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { typographyFragments } from "../../styles/typography-fragments";
 
 export const textVariants = tv({

@@ -1,5 +1,5 @@
-import { cn } from "../cn";
-import { publishShellBoundary } from "../corner-radius";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { publishShellBoundary } from "@elmeragroup/fuse-core/styles/corner-radius";
 
 // The inner-corner shell of the date pickers' preset group. The rules every shell follows are in
 // `corner-radius.ts`; the constant pairs the part's padding with the corner it publishes.

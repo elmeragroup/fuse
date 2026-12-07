@@ -14,7 +14,8 @@
  *   its own keeps the level-free scale: `text-base leading-snug font-medium` unless a size or
  *   font is given.
  */
-import { tv } from "../../styles/tv";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { typographyFragments } from "../../styles/typography-fragments";
 
 export const headingVariants = tv({

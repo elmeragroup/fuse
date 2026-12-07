@@ -6,13 +6,14 @@ import { useId } from "react";
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+
 import { useCheckedResetSync } from "../../hooks/use-checked-reset-sync";
 import { Check } from "../../icons/generated/check";
 import { Minus } from "../../icons/generated/minus";
 import { definedProps } from "../../internal/defined-props";
 import { isTextNode } from "../../internal/is-text-node";
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { FieldFrame } from "../field/field-frame";
 import type { RequiredMessageProps } from "../field/required-message-props";

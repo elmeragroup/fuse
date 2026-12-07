@@ -1,9 +1,9 @@
-import { cn } from "../../styles/cn";
-import { controlHitArea } from "../../styles/control-hit-area";
-import { checkboxCornerClass } from "../../styles/corner-radius";
-import { dataStateFaceClass } from "../../styles/state-face";
-import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { controlHitArea } from "@elmeragroup/fuse-core/styles/control-hit-area";
+import { checkboxCornerClass } from "@elmeragroup/fuse-core/styles/corner-radius";
+import { dataStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * The runtime-free recipe for Checkbox's box and its indicator. `@elmeragroup/fuse/checkbox` does

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactElement } from "react";
 
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { TABLE_CELL_CLASSES } from "./table-cell-classes";
 
 /**

@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames } from "../../../test/animation-frames";
@@ -39,7 +41,6 @@ import {
   stampDensity,
   textboxNamed,
 } from "../../../test/themed-browser-render";
-import { DENSITIES } from "../../theme/density";
 import { Frame } from "../frame/frame";
 import { Meter } from "../meter/meter";
 import { Table, VerticalTable } from "./table";

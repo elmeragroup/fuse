@@ -1,6 +1,7 @@
+import { overlayPopupMotionClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { tooltipShellClass } from "../../styles/inner-corner/tooltip";
-import { tv } from "../../styles/tv";
-import { overlayPopupMotionClass } from "../overlay/overlay-classes";
 
 /**
  * The module-private recipe for the Tooltip popup and its arrow. `@elmeragroup/fuse/tooltip` does

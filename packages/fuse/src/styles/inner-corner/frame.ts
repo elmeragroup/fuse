@@ -1,5 +1,5 @@
-import { cn } from "../cn";
-import { publishShellBoundary } from "../corner-radius";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { publishShellBoundary } from "@elmeragroup/fuse-core/styles/corner-radius";
 
 // The inner-corner shells of Frame. The rules every shell follows are in `corner-radius.ts`.
 // A Frame's items are the panels and Table containers that are its own: the root's direct

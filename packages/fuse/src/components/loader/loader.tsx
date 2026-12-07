@@ -2,8 +2,9 @@ import type { HTMLAttributes, ReactElement } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { SpinnerGap } from "../../icons/generated/spinner-gap";
-import { cn } from "../../styles/cn";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { LoaderDefaultLabel } from "./loader-default-label";
 import { loaderVariants } from "./loader-variants";

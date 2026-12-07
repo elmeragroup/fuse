@@ -7,7 +7,7 @@
  * one-line row measures exactly `--row-h` and a taller control grows the row by its own height.
  * `box-border` keeps the height a border-box one without preflight.
  */
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * A cell's or head's inline padding. Each side reads a cell-local default, `--table-cell-ps` or

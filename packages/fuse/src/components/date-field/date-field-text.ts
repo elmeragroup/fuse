@@ -3,7 +3,8 @@
 // reads as what it shows. Each part has a reader that takes the text left and returns the text
 // after its part, with the unit's number or the zone's name it read.
 
-import { canonicalSpaces } from "../../intl/canonical-spaces";
+import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+
 import type { EditableSegmentType } from "./date-draft";
 import {
   LEFT_TO_RIGHT_ISOLATE,

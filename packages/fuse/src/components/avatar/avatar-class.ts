@@ -1,4 +1,4 @@
-import { cn } from "../../styles/cn";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 /**
  * The Avatar root: the 32px `muted` circle that clips the image and centers the initials, set at

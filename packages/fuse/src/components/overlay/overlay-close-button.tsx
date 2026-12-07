@@ -2,12 +2,13 @@
 
 import type { ReactElement } from "react";
 
+import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { X } from "../../icons/generated/x";
-import { cn } from "../../styles/cn";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
-import { overlayCloseStrings } from "./intl";
 
 /**
  * The package-private close button every overlay family shares, so no overlay writes its own close

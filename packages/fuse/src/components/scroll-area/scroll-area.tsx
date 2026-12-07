@@ -5,9 +5,10 @@ import type { ComponentProps, ReactElement } from "react";
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import type { VariantProps } from "tailwind-variants";
 
-import { cn } from "../../styles/cn";
-import { mergeClassName } from "../../styles/merge-class-name";
-import { overlayFocusRingClass, overlayFocusRingControlClass } from "../../styles/utils";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
+import { overlayFocusRingClass, overlayFocusRingControlClass } from "@elmeragroup/fuse-core/styles/utils";
+
 import { scrollbarTypeVariants } from "./scroll-area-variants";
 
 type ScrollAreaType = NonNullable<VariantProps<typeof scrollbarTypeVariants>["type"]>;

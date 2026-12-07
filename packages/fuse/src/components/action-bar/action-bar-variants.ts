@@ -1,6 +1,7 @@
-import { cn } from "../../styles/cn";
-import { tv } from "../../styles/tv";
-import { actionBarLayer } from "../overlay/overlay-classes";
+import { actionBarLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { tv } from "@elmeragroup/fuse-core/styles/tv";
+
 import { toolbarVariants } from "../toolbar/toolbar-variants";
 
 const toolbar = toolbarVariants();

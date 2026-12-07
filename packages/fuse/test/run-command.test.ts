@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CommandAbortedError, CommandTimedOutError, runCommandAsync } from "../scripts/run-command";
+import {
+  CommandAbortedError,
+  CommandTimedOutError,
+  runCommandAsync,
+} from "@elmeragroup/fuse-core/scripts/run-command";
 
 function processExists(pid: number): boolean {
   try {
