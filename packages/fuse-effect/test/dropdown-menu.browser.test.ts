@@ -3,10 +3,11 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
+import { nextFrames } from "../../fuse/test/animation-frames.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
@@ -161,7 +162,10 @@ const App = Html.component({
           DropdownMenu(h, {
             props: {
               open: model.more,
-              items: [{ value: "team", label: "Team" }],
+              items: [
+                { value: "team", label: "Team" },
+                { value: "invite", label: "Invite" },
+              ],
               parentItem: "more",
               alignOffset: h.props.subAlignOffset,
               closeParentOnEsc: h.props.closeParentOnEsc,
@@ -174,7 +178,11 @@ const App = Html.component({
             view: (sub) =>
               h.div.children(
                 parts.item({ element: sub.submenuTrigger(h.div), value: "more" }).children("More"),
-                sub.content({}, sub.item({ element: h.div, value: "team" }).children("Team"))
+                sub.content(
+                  {},
+                  sub.item({ element: h.div, value: "team" }).children("Team"),
+                  sub.item({ element: h.div, value: "invite" }).children("Invite")
+                )
               ),
           }),
         ];
@@ -243,6 +251,33 @@ async function closed(): Promise<void> {
   });
 }
 
+/** The center of `element`'s box, where a test rests the pointer. */
+const centerOf = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/**
+ * Waits until the browser has sent `item` its `pointerenter` from the pointer resting on it, and then
+ * two more frames for the highlight it would take. Chromium sends it when it updates `:hover` at the
+ * start of a frame, and a headless page draws a frame only when one is asked for, so each poll asks
+ * for one.
+ */
+async function hoveredAtRest(item: HTMLElement): Promise<void> {
+  await expect
+    .poll(async () => {
+      await nextFrames(1);
+      return item.matches(":hover");
+    })
+    .toBe(true);
+  await nextFrames(2);
+}
+
+/** The highlighted item's text in the innermost open menu, so a submenu's parent row does not count. */
+const highlightedText = () =>
+  elementOf(page.getByRole("menu").last()).querySelector('[role^="menuitem"][data-highlighted]')
+    ?.textContent ?? null;
+
 const centerY = (element: Element) => {
   const box = element.getBoundingClientRect();
   return box.top + box.height / 2;
@@ -300,6 +335,69 @@ describe("DropdownMenu", () => {
     await userEvent.hover(itemNamed("Profile"));
     await expect.element(page.getByRole("menuitem", { name: "Profile", exact: true })).toHaveFocus();
     expect(itemNamed("Profile").hasAttribute("data-highlighted")).toBe(true);
+  });
+
+  // Base UI highlights an item on `mousemove`, so a menu opened by keyboard under a resting pointer
+  // keeps its first item, and the pointer takes the highlight once it moves.
+  it("keeps the first item highlighted under a resting pointer, and a move highlights the item under it", async () => {
+    mount();
+    elementOf(trigger()).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    const { x, y } = centerOf(itemNamed("Logout"));
+    await userEvent.keyboard("{Escape}");
+    await closed();
+    await commands.movePointerTo(x, y);
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    await hoveredAtRest(itemNamed("Logout"));
+    expect(highlightedText()).toBe("Profile");
+    await expect.element(page.getByRole("menuitem", { name: "Profile", exact: true })).toHaveFocus();
+    await commands.movePointerTo(x + 3, y);
+    await expect.poll(highlightedText).toBe("Logout");
+  });
+
+  it("keeps a submenu's first item highlighted under a resting pointer, and a move highlights the item under it", async () => {
+    mount();
+    elementOf(trigger()).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    await userEvent.keyboard("{End}{ArrowRight}");
+    await expect.element(page.getByRole("menuitem", { name: "Team", exact: true })).toHaveFocus();
+    const { x, y } = centerOf(itemNamed("Invite"));
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(page.getByRole("menuitem", { name: "More", exact: true })).toHaveFocus();
+    await vi.waitFor(() => {
+      expect(page.getByRole("menuitem", { name: "Invite", exact: true }).query()).toBeNull();
+    });
+    await commands.movePointerTo(x, y);
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(page.getByRole("menuitem", { name: "Team", exact: true })).toHaveFocus();
+    await hoveredAtRest(itemNamed("Invite"));
+    expect(highlightedText()).toBe("Team");
+    await commands.movePointerTo(x + 3, y);
+    await expect.poll(highlightedText).toBe("Invite");
+  });
+
+  // Base UI's submenu row takes the highlight on `mouseenter` without opening its submenu. Fuse's
+  // row cannot take the highlight without opening it, so it keeps the first item, a recorded difference.
+  it("leaves a submenu row under a resting pointer closed, and a move highlights it and opens its submenu", async () => {
+    mount();
+    elementOf(trigger()).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    const { x, y } = centerOf(itemNamed("More"));
+    await userEvent.keyboard("{Escape}");
+    await closed();
+    await commands.movePointerTo(x, y);
+    await userEvent.keyboard("{ArrowDown}");
+    await openedMenu();
+    await hoveredAtRest(itemNamed("More"));
+    expect(highlightedText()).toBe("Profile");
+    expect(page.getByRole("menuitem", { name: "Team", exact: true }).query()).toBeNull();
+    await commands.movePointerTo(x + 3, y);
+    await expect.element(page.getByRole("menuitem", { name: "Team", exact: true })).toBeInTheDocument();
+    expect(itemNamed("More").hasAttribute("data-highlighted")).toBe(true);
   });
 
   it("closes on Escape with focus back on the trigger, and on a press outside", async () => {
