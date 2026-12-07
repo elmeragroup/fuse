@@ -9,23 +9,8 @@
  * the same core modules, comments and all.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { parseSync } from "oxc-parser";
-
-/**
- * The JS files under `dir`, at any depth, outside `skip`.
- *
- * @param dir - The folder to walk.
- * @param skip - A folder whose files the walk leaves out.
- * @returns The files' paths.
- */
-function scriptFiles(dir: string, skip: string): ReadonlyArray<string> {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return path === skip ? [] : scriptFiles(path, skip);
-    return entry.name.endsWith(".js") ? [path] : [];
-  });
-}
 
 /**
  * `text` with each comment replaced by one space, so the code on either side stays apart.
@@ -57,8 +42,10 @@ function withoutComments(path: string, text: string): string {
  */
 export function writeStandaloneSource(dist: string, out: string): void {
   rmSync(out, { recursive: true, force: true });
-  for (const file of scriptFiles(dist, join(dist, "core"))) {
-    const target = join(out, relative(dist, file));
+  for (const name of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
+    if (!name.endsWith(".js") || name.startsWith(`core${sep}`)) continue;
+    const file = join(dist, name);
+    const target = join(out, name);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, withoutComments(file, readFileSync(file, "utf8")));
   }

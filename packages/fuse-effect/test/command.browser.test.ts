@@ -480,8 +480,16 @@ describe("Command grouped", () => {
 
   const GroupedMessage = UiSchema.TaggedEnum({ Typed: { value: Schema.String } });
 
+  /** Customers, Readings, then Customers again: one group whose items are apart. */
+  const INTERLEAVED: ReadonlyArray<CommandGroupedItem> = [
+    { value: "new", label: "New customer", group: "Customers" },
+    { value: "export", label: "Export readings", group: "Readings" },
+    { value: "find", label: "Find customer", group: "Customers" },
+  ];
+
   const Grouped = Html.component({
     name: "Grouped",
+    props: Schema.Struct({ interleaved: Schema.Boolean }),
     model: Schema.Struct({ query: Schema.String }),
     message: GroupedMessage,
   }).make({
@@ -489,7 +497,7 @@ describe("Command grouped", () => {
     update: { Typed: ($, { value }) => $.evolve({ query: () => value }) },
     view: (h, model) =>
       Command(h, {
-        props: { value: model.query, items: GROUPED, grouped: true },
+        props: { value: model.query, items: h.props.interleaved ? INTERLEAVED : GROUPED, grouped: true },
         onEmit: { Updated: ({ value }) => GroupedMessage.Typed({ value }), Picked: () => undefined },
         view: (command) =>
           h.div.children(
@@ -509,12 +517,29 @@ describe("Command grouped", () => {
   });
 
   it("names each group after its label, and drops a group with nothing left", async () => {
-    mountEffect((container, key) => BrowserHost.mount(Grouped, {}, container, { key }));
+    mountEffect((container, key) => BrowserHost.mount(Grouped, { interleaved: false }, container, { key }));
     await expect.element(page.getByRole("group", { name: "Customers" })).toBeInTheDocument();
     await expect.element(page.getByRole("group", { name: "Readings" })).toBeInTheDocument();
     await userEvent.click(page.getByRole("combobox"));
     await userEvent.keyboard("export");
     await expect.element(page.getByRole("group", { name: "Customers" })).not.toBeInTheDocument();
+  });
+
+  it("draws a group whose items are apart once, where it first appears, and moves through it in that order", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Grouped, { interleaved: true }, container, { key }));
+    const customers = page.getByRole("group", { name: "Customers" });
+    await expect.element(customers).toBeInTheDocument();
+
+    expect(page.getByRole("listbox").getByRole("group").elements()).toHaveLength(2);
+    expect(
+      customers
+        .getByRole("option")
+        .elements()
+        .map((option) => option.textContent)
+    ).toEqual(["New customer", "Find customer"]);
+    await userEvent.click(page.getByRole("combobox"));
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(highlightedLabel).toBe("Find customer");
   });
 
   /** Draws `body`, or the message of the `CommandCompositionError` it throws while drawing. */

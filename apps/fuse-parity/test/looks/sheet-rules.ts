@@ -3,10 +3,53 @@ import { expect } from "vitest";
 // Row C's standalone path shoots each side under its own renderer's sheet, so a class both sides
 // carry renders alike only when the two sheets give it the same rules in the same cascade order.
 // These helpers read a sheet through the browser's CSSOM and compare the two sheets' rules for the
-// classes both sides carry, as one sequence in sheet order.
+// classes both sides carry, as one sequence in sheet order, and the precedence of the cascade layers
+// that hold those rules.
 
-/** A sheet's style rules in sheet order, each with the classes it selects. */
-export type SheetRules = ReadonlyArray<{ readonly text: string; readonly classes: ReadonlySet<string> }>;
+/** A sheet's style rules in sheet order, each with the classes it selects, and its cascade layers. */
+export type SheetRules = {
+  readonly rules: ReadonlyArray<{
+    readonly text: string;
+    readonly classes: ReadonlySet<string>;
+    /** The full name of the layer that holds the rule, such as `fuse.base`, or `""` outside every layer. */
+    readonly layer: string;
+  }>;
+  /** Every layer's full name, lowest precedence first, ending with `""` for the rules outside every layer. */
+  readonly layers: ReadonlyArray<string>;
+};
+
+/** The layers declared inside one layer, or inside the sheet, in the order they were first declared. */
+type LayerTree = Map<string, LayerTree>;
+
+/**
+ * Adds a layer and the layers around it to `tree`, where a name declared again keeps its first place.
+ *
+ * @param tree - The sheet's layers.
+ * @param path - The layer's name in each layer around it, outermost first.
+ */
+function declareLayer(tree: LayerTree, path: ReadonlyArray<string>): void {
+  let level = tree;
+  for (const name of path) {
+    const next = level.get(name) ?? new Map();
+    level.set(name, next);
+    level = next;
+  }
+}
+
+/**
+ * The layers of `tree` from lowest precedence to highest: within a layer, the layers declared in it
+ * come first in their order, and its own rules after them.
+ *
+ * @param tree - The layers inside one layer, or inside the sheet.
+ * @param outer - The full name of the layer around them, empty at the sheet.
+ * @returns The full names.
+ */
+function precedence(tree: LayerTree, outer: ReadonlyArray<string>): ReadonlyArray<string> {
+  return [...tree].flatMap(([name, inner]) => [
+    ...precedence(inner, [...outer, name]),
+    [...outer, name].join("."),
+  ]);
+}
 
 /**
  * Splits a selector list at its top-level commas, so a rule Lightning CSS merged from two utilities
@@ -54,31 +97,43 @@ function classNames(selector: string): ReadonlyArray<string> {
 
 /**
  * Lists the style rules of `css` in sheet order, one entry per complex selector, as its at-rule
- * context, selector and declarations, with the classes it selects.
+ * context, selector and declarations, with the classes it selects and the layer that holds it, and
+ * the sheet's layers in precedence order, including those only a `@layer a, b;` statement declares.
  *
  * @param css - A whole sheet, its imports already inlined.
- * @returns The rules.
+ * @returns The rules and the layers.
  */
 export function sheetRules(css: string): SheetRules {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
-  const rules: Array<SheetRules[number]> = [];
-  const visit = (list: CSSRuleList, context: string): void => {
+  const rules: Array<SheetRules["rules"][number]> = [];
+  const tree: LayerTree = new Map();
+  let unnamed = 0;
+  const visit = (list: CSSRuleList, context: string, layer: ReadonlyArray<string>): void => {
     for (const rule of list) {
       if (rule instanceof CSSStyleRule) {
         for (const selector of complexSelectors(rule.selectorText)) {
           rules.push({
             text: `${context}${selector} { ${rule.style.cssText} }`,
             classes: new Set(classNames(selector)),
+            layer: layer.join("."),
           });
         }
+      } else if (rule instanceof CSSLayerStatementRule) {
+        for (const name of rule.nameList) declareLayer(tree, [...layer, ...name.split(".")]);
       } else if (rule instanceof CSSGroupingRule) {
-        visit(rule.cssRules, `${context}${rule.cssText.slice(0, rule.cssText.indexOf("{")).trim()} > `);
+        const within = `${context}${rule.cssText.slice(0, rule.cssText.indexOf("{")).trim()} > `;
+        if (rule instanceof CSSLayerBlockRule) {
+          // Each unnamed layer is a layer of its own.
+          const name = rule.name === "" ? [`(unnamed ${String(++unnamed)})`] : rule.name.split(".");
+          declareLayer(tree, [...layer, ...name]);
+          visit(rule.cssRules, within, [...layer, ...name]);
+        } else visit(rule.cssRules, within, layer);
       }
     }
   };
-  visit(sheet.cssRules, "");
-  return rules;
+  visit(sheet.cssRules, "", []);
+  return { rules, layers: [...precedence(tree, []), ""] };
 }
 
 /**
@@ -96,18 +151,17 @@ export function classesIn(root: Element): ReadonlySet<string> {
  *
  * @param sheet - A sheet's rules.
  * @param classes - The classes.
- * @returns Each rule's text.
+ * @returns The rules.
  */
-function rulesFor(sheet: SheetRules, classes: ReadonlySet<string>): ReadonlyArray<string> {
-  return sheet.flatMap(({ text, classes: selected }) =>
-    [...selected].some((name) => classes.has(name)) ? [text] : []
-  );
+function rulesFor(sheet: SheetRules, classes: ReadonlySet<string>): SheetRules["rules"] {
+  return sheet.rules.filter(({ classes: selected }) => [...selected].some((name) => classes.has(name)));
 }
 
 /**
- * Fails unless the two sheets give the classes both sides carry the same rules in the same order.
- * One sequence covers them all, since two equally specific rules for two classes on one element
- * apply in sheet order.
+ * Fails unless the two sheets give the classes both sides carry the same rules in the same order,
+ * held in layers of the same precedence. One sequence covers them all, since two equally specific
+ * rules for two classes on one element apply in sheet order within a layer, and in layer order
+ * across layers.
  *
  * @param name - The case, for the failure message.
  * @param sheets - Each side's sheet.
@@ -119,8 +173,16 @@ export function expectSameRules(
   classes: { readonly react: ReadonlySet<string>; readonly effect: ReadonlySet<string> }
 ): void {
   const shared = new Set([...classes.react].filter((className) => classes.effect.has(className)));
+  const react = rulesFor(sheets.react, shared);
+  const effect = rulesFor(sheets.effect, shared);
   expect(
-    rulesFor(sheets.effect, shared),
+    effect.map(({ text }) => text),
     `${name}: Effect UI's sheet against React Fuse's for the classes both carry`
-  ).toEqual(rulesFor(sheets.react, shared));
+  ).toEqual(react.map(({ text }) => text));
+  // Only the layers that hold those rules count, so a layer neither side styles them in may sit anywhere.
+  const held = new Set([...react, ...effect].map(({ layer }) => layer));
+  expect(
+    sheets.effect.layers.filter((layer) => held.has(layer)),
+    `${name}: the precedence of the layers that hold the rules for the classes both carry`
+  ).toEqual(sheets.react.layers.filter((layer) => held.has(layer)));
 }

@@ -21,8 +21,9 @@
  * - Focus: Fuse's self focus ring on the round checkbox. Space toggles it, and Enter does not.
  * - Group field: inside a framed `CheckboxGroup`, pass the group's `member(h.button)` as `control`,
  *   and an invalid group marks the checkbox `aria-invalid` and describes it by the error.
- * - Disabled: `props.disabled` dims the card and shows the `not-allowed` cursor, as React Fuse's
- *   `isDisabled` does, and the checkbox takes no press and leaves the tab order.
+ * - Disabled: `props.disabled`, or a disabled `CheckboxGroup` around the card, dims the card and
+ *   shows the `not-allowed` cursor, as React Fuse's `isDisabled` does, and the checkbox takes no
+ *   press and leaves the tab order.
  *
  * **Decided differences from React Fuse**
  *
@@ -34,15 +35,11 @@
  * - No `Field.Root` is needed. React Fuse's label is a `Field.Label`, which reads the nearest root;
  *   here the `<label>` around the checkbox names it.
  * - `disabled` is the kit's prop name, React Fuse's `isDisabled`. There is no `defaultChecked`.
- * - Fuse for Effect UI has no Card or Badge yet, so the card draws their parts from core's recipes
- *   with React Fuse's slots.
  */
 import type * as Html from "effect/ui/html/Html";
 import { Checkbox as KitCheckbox } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import { badgeVariants } from "@elmeragroup/fuse-core/components/badge/badge-variants";
-import { cardVariants } from "@elmeragroup/fuse-core/components/card/card-variants";
 import {
   checkboxCardContentClass,
   checkboxCardControlBoxClass,
@@ -60,14 +57,14 @@ import { Circle as CircleGlyph } from "@elmeragroup/fuse-core/icons/phosphor/cir
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { checkboxCardContentShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/card";
 
+import { Badge } from "./badge";
+import { Card } from "./card";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const circle = phosphorIcon(CircleGlyph);
 const checkCircle = phosphorIcon(CheckCircleGlyph);
-
-const card = cardVariants({ direction: "vertical", size: "default" });
 
 // The preflight-free sheet resets only a slotted button, and the card's checkbox has no slot, as
 // React Fuse's `<span>` has none, so it clears the button's margin, border, padding and fill itself.
@@ -117,57 +114,47 @@ export const CheckboxCard = <Msg, RV = never, RF = never>(
   options: CheckboxCardOptions<Msg, RV, RF>
 ) => {
   const { variant, title, tags, description, rightContent, children, control, ...kit } = options;
-  const surface = checkboxCardStyles({
-    variant: variant ?? "default",
-    isDisabled: kit.props?.disabled === true,
-  });
   return KitCheckbox<Msg, RV, RF>(h, {
     ...kit,
     view: (checkbox) => {
+      // The kit's `disabled` covers a disabled `CheckboxGroup` around the card too.
+      const surface = checkboxCardStyles({ variant: variant ?? "default", isDisabled: checkbox.disabled });
       const glyphs = checkboxCardGlyphClasses(checkbox.checked);
       return h.div.children(
-        h.div
-          .attrs({ "data-slot": "card", "data-direction": "vertical", "data-size": "default" })
-          .class(cn(card.base(), surface))
-          .children(
-            h.div
-              .attrs({ "data-slot": "card-content", "data-direction": "vertical" })
-              .class(cn(card.cardContent(), cn(checkboxCardContentShellClass, checkboxCardContentClass)))
+        Card.Root(h.div.class(surface)).children(
+          Card.Content(h.div.class(cn(checkboxCardContentShellClass, checkboxCardContentClass))).children(
+            h.label
+              .class(checkboxCardLabelClass)
               .children(
-                h.label.class(checkboxCardLabelClass).children(
-                  checkbox
-                    .root(
-                      styled(
-                        control ?? h.button,
-                        cn(checkboxCardControlClass, checkboxCardControlBoxClass, buttonResetClass)
-                      )
+                checkbox
+                  .root(
+                    styled(
+                      control ?? h.button,
+                      cn(checkboxCardControlClass, checkboxCardControlBoxClass, buttonResetClass)
                     )
+                  )
+                  .children(
+                    circle(h, { element: h.svg.class(glyphs.circle) }),
+                    checkCircle(h, { weight: "fill", element: h.svg.class(glyphs.check) })
+                  ),
+                h.div.children(
+                  h.div
+                    .class(checkboxCardHeadingClass)
                     .children(
-                      circle(h, { element: h.svg.class(glyphs.circle) }),
-                      checkCircle(h, { weight: "fill", element: h.svg.class(glyphs.check) })
-                    ),
-                  h.div.children(
-                    h.div.class(checkboxCardHeadingClass).children(
                       tags !== undefined && tags.length > 0
-                        ? h.div.class(checkboxCardTagsClass).children(
-                            tags.map((tag) =>
-                              h.span
-                                .key(tag)
-                                .attrs({ "data-slot": "badge", "data-skeleton-part": "badge" })
-                                .class(badgeVariants({ variant: "default", size: "default" }))
-                                .children(tag)
-                            )
-                          )
+                        ? h.div
+                            .class(checkboxCardTagsClass)
+                            .children(tags.map((tag) => Badge(h, { element: h.span.key(tag) }).children(tag)))
                         : null,
                       h.div.class(checkboxCardTitleClass).children(title)
                     ),
-                    h.div.class(checkboxCardDescriptionClass).children(description),
-                    children
-                  )
-                ),
-                rightContent
-              )
+                  h.div.class(checkboxCardDescriptionClass).children(description),
+                  children
+                )
+              ),
+            rightContent
           )
+        )
       );
     },
   });

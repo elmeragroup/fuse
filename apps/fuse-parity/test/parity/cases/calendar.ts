@@ -53,6 +53,19 @@ export const KIT_DISABLED_STATE =
 export const HEADING_SPAN =
   "React Fuse writes the month name in a span that carries the grid's labelling id; the kit puts the id on the heading itself";
 
+/** The calendar's state attributes, which its recipe selects, wherever a calendar is drawn. */
+export const CALENDAR_GATED_DATA = [
+  "data-selected",
+  "data-in-range",
+  "data-selection-start",
+  "data-selection-end",
+  "data-highlighted",
+  "data-invalid",
+  "data-current",
+  "data-outside-month",
+  "data-unavailable",
+];
+
 /** The causes of the differences each calendar kind shares, for its case names. */
 export const calendarCauses = (
   names: ReadonlyArray<string>,
@@ -61,7 +74,7 @@ export const calendarCauses = (
 ) => ({
   ...forCases(
     names.filter((name) => !twoMonths.includes(name)),
-    'calendar-day-grid: aria-labelledby="→span" (React) / "→calendar-month-heading" (Effect)',
+    'calendar-day-grid: aria-labelledby="→calendar-month-heading > span" (React) / "→calendar-month-heading" (Effect)',
     GRID_NAMED_BY_HEADING
   ),
   ...forCases(
@@ -74,12 +87,12 @@ export const calendarCauses = (
   ...forCases(disabled, 'calendar-month-heading: data-disabled="" only in Effect', KIT_DISABLED_STATE),
   ...forCases(
     twoMonths,
-    'calendar-day-grid #1: aria-labelledby="→span" (React) / "→calendar-month-heading" (Effect)',
+    'calendar-day-grid #1: aria-labelledby="→calendar-month-heading #1 > span" (React) / "→calendar-month-heading #1" (Effect)',
     GRID_NAMED_BY_HEADING
   ),
   ...forCases(
     twoMonths,
-    'calendar-day-grid #2: aria-labelledby="→span" (React) / "→calendar-month-heading" (Effect)',
+    'calendar-day-grid #2: aria-labelledby="→calendar-month-heading #2 > span" (React) / "→calendar-month-heading #2" (Effect)',
     GRID_NAMED_BY_HEADING
   ),
   ...forCases(twoMonths, 'calendar-month-heading #1: aria-live="polite" only in Effect', LIVE_MONTH_HEADING),
@@ -113,15 +126,5 @@ export const parity: ParityModule = {
     "calendar/two-months calendar-month-heading > span: 2 in React, 0 in Effect": HEADING_SPAN,
   },
   idReferences: [],
-  gatedData: [
-    "data-selected",
-    "data-in-range",
-    "data-selection-start",
-    "data-selection-end",
-    "data-highlighted",
-    "data-invalid",
-    "data-current",
-    "data-outside-month",
-    "data-unavailable",
-  ],
+  gatedData: CALENDAR_GATED_DATA,
 };

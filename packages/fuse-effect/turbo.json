@@ -12,10 +12,16 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/browser-floor.ts"]
     },
     // The suites mount the components from source; the dialog suite loads this package's built
-    // stylesheet, so its scrim covers the page as a consumer's does. They share Fuse's axe helper.
+    // stylesheet, so its scrim covers the page as a consumer's does. They and the Vitest config
+    // import Fuse's browser helpers, the modules at the top of packages/fuse/test, which import only
+    // each other.
     "test:browser": {
       "dependsOn": ["^build", "build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/test/axe.ts"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/test/*.ts"]
+    },
+    // `tsrs -p test` checks the suites against the same helpers.
+    "type-check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/test/*.ts"]
     },
     // The packed gate installs from the registry and drives Chromium and WebKit, so it runs in CI's
     // browser job, with every other packed-consumer task.

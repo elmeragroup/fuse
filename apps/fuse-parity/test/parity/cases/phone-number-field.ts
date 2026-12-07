@@ -4,9 +4,11 @@ import { page, userEvent } from "vitest/browser";
 import { mountPhoneNumberField, PHONE_NUMBER_FIELD_DEFAULTS } from "../../fixtures/effect/phone-number-field";
 import type { PhoneNumberFieldFixtureOptions } from "../../fixtures/effect/phone-number-field";
 import { renderPhoneNumberFieldOracle } from "../../fixtures/react/phone-number-field";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, forCases, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_FOCUSABLE, FOCUS_GUARDS, KIT_TRIGGER, LABELLED_BY } from "../shared-causes";
+import { COMBOBOX_GATED_DATA } from "./combobox";
 
 /** The frame, the field box and its parts, and the country trigger. */
 const SLOTS = new Set([
@@ -51,7 +53,7 @@ async function openPicker(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
 
 const OPEN = "phone-number-field/open";
@@ -114,7 +116,7 @@ export const parity: ParityModule = {
       "React Fuse writes an empty aria-labelledby on the search box so Base UI's labelable scope cannot name it with the field's label; the kit's combobox input is no Field control, so aria-label names it with no safeguard, and the name is the same",
     [`${OPEN} combobox-content: aria-modal="false" only in Effect`]:
       'the kit marks the popup that holds its combobox input a non-modal dialog with aria-modal="false"; Base UI writes no aria-modal',
-    [`${OPEN} combobox-list: aria-activedescendant="→combobox-item" only in React`]:
+    [`${OPEN} combobox-list: aria-activedescendant="→combobox-item #2" only in React`]:
       "Base UI points the list's aria-activedescendant at the highlighted row as well as the search box's; the kit writes it on the search box alone, which holds focus",
   },
   recorded: {
@@ -156,5 +158,6 @@ export const parity: ParityModule = {
     "data-combobox-input",
     "data-combobox-trigger",
   ],
-  gatedData: [],
+  // The combobox's attributes, whose `data-pressed` the country trigger's recipe selects too.
+  gatedData: COMBOBOX_GATED_DATA,
 };

@@ -18,6 +18,7 @@ import {
   KIT_TRIGGER,
   SCRIM_LAYER,
 } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
 
 const SLOTS = new Set([
   "dialog-trigger",
@@ -91,5 +92,5 @@ export const parity: ParityModule = {
     "data-dialog-portal",
     "data-dialog-backdrop",
   ],
-  gatedData: [],
+  gatedData: BUTTON_GATED_DATA,
 };

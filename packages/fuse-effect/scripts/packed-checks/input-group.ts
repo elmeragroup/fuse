@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * The InputGroup entry: the Root is the field box around the marked control, a click on the "kr"
@@ -18,11 +19,7 @@ async function checkInputGroup({ label, root, containing }: CheckContext): Promi
   assert.equal(await inputGroup.getAttribute("role"), "group", `${label}: group role`);
   assert.equal(await amount.getAttribute("data-slot"), "input-group-control", `${label}: control slot`);
   await inputGroup.getByText("kr", { exact: true }).click();
-  assert.equal(
-    await amount.evaluate((input) => input === document.activeElement),
-    true,
-    `${label}: addon click focuses the input`
-  );
+  await assertFocused(amount, `${label}: addon click focuses the input`);
   const boxes = await inputGroup.evaluate((group) => {
     const copy = group.querySelector('[aria-label="Kopier beløp"]');
     if (copy === null) throw new Error("Expected the copy button");

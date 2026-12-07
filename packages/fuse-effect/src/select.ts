@@ -382,7 +382,7 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                               // span stays out: the kit writes the same `aria-hidden` and `data-popup-open`.
                               node.children(
                                 CaretDown(h, {
-                                  element: h.svg.class(selectTriggerVariants({ size }).caret()).attrs({
+                                  element: h.svg.class(triggerSlots.caret()).attrs({
                                     "aria-hidden": "true",
                                     "data-popup-open": select.open ? "" : undefined,
                                   }),
@@ -391,9 +391,7 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                             ),
                           value: (element) =>
                             select.value(
-                              styled(element, selectTriggerVariants().value(), {
-                                "data-slot": "select-value",
-                              })
+                              styled(element, triggerSlots.value(), { "data-slot": "select-value" })
                             ),
                           itemRow: ({ element, value }, ...label) =>
                             item({ element, value }).children(

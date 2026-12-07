@@ -14,6 +14,8 @@ import {
   isSidebarShortcut,
 } from "@elmeragroup/fuse-core/dom/sidebar-shortcut";
 
+import { OverlayExclusion } from "./overlay-exclusion";
+
 /**
  * The complement of Tailwind's `md:` (`width >= 48rem`), as React Fuse's viewport probe reads it.
  * Both sides use rem, so no fractional width leaves a gap where neither matches.
@@ -84,11 +86,13 @@ const hasTooltip = (props: SidebarProps): boolean => props.tooltip !== undefined
  * layout can read it for the first paint. A contained Sidebar writes none. A page Sidebar hears
  * the shortcut on the window and a contained one on its wrapper, as React Fuse does, through
  * core's `isSidebarShortcut`: the kit's key payload counts a `<select>` as a text field and
- * carries no `defaultPrevented` on an element, so the mount reads the native keydown instead.
+ * carries no `defaultPrevented` on an element, so the mount reads the native keydown instead. A
+ * Sidebar in excluded content, such as a SkeletonReveal's ghost, hears no shortcut and writes no
+ * cookie, so only the copy on screen answers the page.
  */
 const TrackRail = Mount.makeStream(
   "Fuse.Sidebar.TrackRail",
-  { args: { open: Schema.Boolean, page: Schema.Boolean } },
+  { args: { open: Schema.Boolean, page: Schema.Boolean, excluded: Schema.Boolean } },
   // The wrapper is the consumer's element of any tag, so the mount takes any node and writes
   // through an HTML element's document only.
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
@@ -101,7 +105,7 @@ const TrackRail = Mount.makeStream(
       // Cancels the browser's own ⌘B, as React Fuse does, so a contained Sidebar's press reaches
       // a page Sidebar's window listener as handled.
       const hear = (page: boolean) => (event: KeyboardEvent) => {
-        if (current.page !== page || !isSidebarShortcut(event)) return;
+        if (current.excluded || current.page !== page || !isSidebarShortcut(event)) return;
         event.preventDefault();
         Queue.offerUnsafe(queue, SidebarMessage.Pressed({ reason: "shortcut" }));
       };
@@ -121,7 +125,7 @@ const TrackRail = Mount.makeStream(
                   current = next;
                   if (next.open === written) return;
                   written = next.open;
-                  if (next.page)
+                  if (next.page && !next.excluded)
                     wrapper.ownerDocument.cookie = `${SIDEBAR_COOKIE_NAME}=${String(next.open)}; path=/; max-age=${String(SIDEBAR_COOKIE_MAX_AGE)}`;
                   Queue.offerUnsafe(queue, SidebarMessage.ChangedRail());
                 })
@@ -151,6 +155,7 @@ export const SidebarState = Html.component({
   model: Schema.Struct({ mobile: Schema.Boolean }),
   message: SidebarMessage,
   events: SidebarEvents,
+  reads: { scope: { owner: OverlayExclusion, optional: true } },
   restore: false,
 }).make({
   init: () => ({ mobile: false }),
@@ -175,7 +180,9 @@ export const SidebarState = Html.component({
     const page = (p.props.bounds ?? "page") === "page";
     return {
       mobile: model.mobile,
-      wrapper: p.part("div", (b) => b.onMount(TrackRail({ open: p.props.open, page }))),
+      wrapper: p.part("div", (b) =>
+        b.onMount(TrackRail({ open: p.props.open, page, excluded: p.reads.scope?.excluded === true }))
+      ),
       trigger: p.part("button", (b) => b.on("click", SidebarMessage.Pressed({ reason: "trigger-press" }))),
       rail: p.part("button", (b) => b.on("click", SidebarMessage.Pressed({ reason: "rail-press" }))),
     };

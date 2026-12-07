@@ -1,17 +1,20 @@
 import * as Html from "effect/ui/html/Html";
+import type * as Positioning from "effect/ui/kit/Positioning";
 import * as View from "effect/ui/View";
 
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { InputGroup } from "../input-group";
 import type { InputGroupSize } from "../input-group";
+import type { PositionerSettings } from "./positioner";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
 
 // React Fuse's Combobox.Input and Autocomplete.Input draw their field box from InputGroup's parts:
 // the group, its plain input, the inline-end addon and the `icon-sm` ghost buttons in it. The
 // combobox and the autocomplete draw those parts from Fuse's InputGroup on the kit's `inputGroup`,
-// `input`, `trigger` and `clear` parts. This module holds what the kit's parts need beyond them.
+// `input`, `trigger` and `clear` parts. This module holds what the kit's parts need beyond them,
+// and the list placement both components share.
 
 /**
  * The states of a box around a combobox input, read through the kit's form span. With `name`,
@@ -139,3 +142,25 @@ export const presentational = <T>(element: T): T => {
   // SAFETY: `attrs` returns a copy of the same builder class and tag, the type that came in.
   return element.attrs({ role: "presentation", "aria-orientation": undefined }) as T;
 };
+
+/** The list's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
+export const LIST_POSITIONER: PositionerSettings = {
+  popoverBox: true,
+  coordinates: "device-pixel",
+  labelGuard: true,
+};
+
+/**
+ * Gives the props React Fuse's `Combobox.Content` and `Autocomplete.Content` placement defaults. A
+ * placement passed as `undefined` takes the default too.
+ *
+ * @param props - The consumer's props.
+ * @returns The props, with a default for each placement left out.
+ */
+export const withListPlacement = <P extends Positioning.PositionerOptions>(props: P): P => ({
+  ...props,
+  side: props.side ?? "bottom",
+  align: props.align ?? "start",
+  sideOffset: props.sideOffset ?? 6,
+  alignOffset: props.alignOffset ?? 0,
+});

@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { mountRadioGroup, RADIO_GROUP_DEFAULTS } from "../../fixtures/effect/radio-group";
 import type { RadioGroupFixtureOptions } from "../../fixtures/effect/radio-group";
 import { renderRadioGroupOracle, submitRadioGroupOracle } from "../../fixtures/react/radio-group";
-import { differenceCase, forCases, forParts } from "../parity-module";
+import { differenceCase, forCases, forEachPart } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import {
   RADIO_BUTTON,
@@ -82,9 +82,17 @@ const forBoth = (
   part: string,
   detail: string,
   cause: string
+): Readonly<Record<string, string>> => forBothParts(names, part, () => detail, cause);
+
+/** The same entries as `forBoth`, each part with its own difference, made from the part's number. */
+const forBothParts = (
+  names: ReadonlyArray<string>,
+  part: string,
+  detail: (part: number) => string,
+  cause: string
 ): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    names.flatMap((name) => Object.entries(forParts(`${name} ${part}`, [1, 2], detail, cause)))
+    names.flatMap((name) => Object.entries(forEachPart(`${name} ${part}`, [1, 2], detail, cause)))
   );
 
 /** The RadioGroup of rows in each of its states, and of icon buttons. */
@@ -116,7 +124,12 @@ export const parity: ParityModule = {
       "tag span (React) / button (Effect)",
       RADIO_BUTTON
     ),
-    ...forBoth(ROWS, "radio-group-item", 'aria-labelledby="→label" only in React', RADIO_WRAPPING_LABEL),
+    ...forBothParts(
+      ROWS,
+      "radio-group-item",
+      (part) => `aria-labelledby="→field-item #${String(part)} > label" only in React`,
+      RADIO_WRAPPING_LABEL
+    ),
     ...forCases(
       PICKED_ROWS,
       'radio-group-indicator: aria-hidden="true" only in Effect',
@@ -158,10 +171,10 @@ export const parity: ParityModule = {
       "Base UI draws a hidden radio input beside each icon button; the kit keeps the picked value in one hidden input in the radiogroup",
     'radio-group/icons radio-group > input #1: aria-hidden="true" only in React':
       "Base UI's hidden radio input carries aria-hidden; the kit's hidden input is type=hidden, which the accessibility tree skips",
-    ...forBoth(
+    ...forBothParts(
       ROWS,
       "field-item > label",
-      'for="→input" only in React',
+      (part) => `for="→field-item #${String(part)} > input" only in React`,
       "Base UI's Field label points at the radio's hidden input; the kit's radio is a button inside the label, which the label activates without for"
     ),
     ...forBoth(

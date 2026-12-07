@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * The Sheet's panel on the viewport's left edge in the top layer, closed by Escape.
@@ -52,11 +53,7 @@ async function checkSheet({ page, label, root }: CheckContext): Promise<void> {
   await panel.getByRole("button", { name: "Lukk", exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  assert.equal(
-    await meter.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the sheet trigger`
-  );
+  await assertFocused(meter, `${label}: focus back on the sheet trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

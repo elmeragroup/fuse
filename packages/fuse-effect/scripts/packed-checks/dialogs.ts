@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * The Dialog under a transformed, clipping ancestor in the top layer, its close button named by
@@ -74,22 +75,14 @@ async function checkDialogs({ page, label, root }: CheckContext): Promise<void> 
     `${label}: alert dialog in the top layer`
   );
   const keep = confirm.getByRole("button", { name: "Avbryt", exact: true });
-  assert.equal(
-    await keep.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus on Cancel`
-  );
+  await assertFocused(keep, `${label}: focus on Cancel`);
   await page.mouse.click(2, 2);
   await confirm.getByRole("button", { name: "Discard", exact: true }).click();
   await root.locator('output[aria-label="Discards"]').filter({ hasText: /^1$/u }).waitFor();
   assert.equal(await confirm.isVisible(), true, `${label}: open after a press outside and the action`);
   await page.keyboard.press("Escape");
   await confirm.waitFor({ state: "detached" });
-  assert.equal(
-    await discard.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the trigger`
-  );
+  await assertFocused(discard, `${label}: focus back on the trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

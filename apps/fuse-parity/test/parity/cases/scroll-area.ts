@@ -45,6 +45,21 @@ const BASE_UI_ID =
 const KIT_MARKER =
   "the kit's marker that finds the part from the root's mount, keyed by the instance's id, which names no element; Base UI keys its parts with `data-id`";
 
+/**
+ * The state the scrollbar's `type` classes and a consumer's edge fades select, wherever ScrollArea
+ * parts are drawn.
+ */
+export const SCROLL_AREA_GATED_DATA = [
+  "data-hovering",
+  "data-scrolling",
+  "data-has-overflow-x",
+  "data-has-overflow-y",
+  "data-overflow-x-start",
+  "data-overflow-x-end",
+  "data-overflow-y-start",
+  "data-overflow-y-end",
+];
+
 /** The ScrollArea's Root composite with each scrollbar type and orientation. */
 export const parity: ParityModule = {
   order: 1000,
@@ -86,15 +101,5 @@ export const parity: ParityModule = {
     "data-scroll-area-thumb-x",
     "data-scroll-area-thumb-y",
   ],
-  // The state the scrollbar's `type` classes and a consumer's edge fades select.
-  gatedData: [
-    "data-hovering",
-    "data-scrolling",
-    "data-has-overflow-x",
-    "data-has-overflow-y",
-    "data-overflow-x-start",
-    "data-overflow-x-end",
-    "data-overflow-y-start",
-    "data-overflow-y-end",
-  ],
+  gatedData: SCROLL_AREA_GATED_DATA,
 };

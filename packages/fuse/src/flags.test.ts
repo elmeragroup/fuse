@@ -6,15 +6,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { discoverEntries } from "../scripts/entries";
 import {
+  FLAG_RAW_CEILING_BYTES,
+  FLAG_SVG_COUNT,
   flagHashFailure,
   flagPayload,
   listFlagFiles,
   parseProvenanceHashes,
-  requireFlagsDirectory,
-} from "../scripts/flag-assets";
-import { FLAG_RAW_CEILING_BYTES, FLAG_SVG_COUNT } from "../scripts/flag-payload";
+} from "@elmeragroup/fuse-core/scripts/flags";
+
+import { discoverEntries } from "../scripts/entries";
+import { requireFlagsDirectory } from "../scripts/flag-assets";
 import { flagAssets } from "./flags";
 import type { FlagAssetCode } from "./flags";
 

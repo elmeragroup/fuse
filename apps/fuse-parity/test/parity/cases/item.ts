@@ -23,6 +23,12 @@ const SLOTS = new Set([
 
 const GROUPS: ReadonlyArray<ItemFixtureOptions["group"]> = ["default", "compact"];
 
+/**
+ * The Item attributes that the recipes, the density roles and SelectionItem's band select, wherever
+ * Item parts are drawn.
+ */
+export const ITEM_GATED_DATA = ["data-variant", "data-size", "data-mode", "data-item-footer"];
+
 /** A group of a plain row, a separator and a link row, then a loose row with a footer and a loose separator. */
 export const parity: ParityModule = {
   order: 1000,
@@ -39,6 +45,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  // The recipes, the density roles and SelectionItem's band select these.
-  gatedData: ["data-variant", "data-size", "data-mode", "data-item-footer"],
+  gatedData: ITEM_GATED_DATA,
 };

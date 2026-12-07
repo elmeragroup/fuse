@@ -77,7 +77,6 @@ import {
   overlaySizeVariants,
   overlayTitleClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
-import { overlayCornerCloseClass } from "@elmeragroup/fuse-core/components/overlay/overlay-corner-close-class";
 import {
   SIDE_TO_SWIPE_DIRECTION,
   sheetBodyClass,
@@ -95,7 +94,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { cornerCloseButton } from "./internal/overlay-close";
+import { cornerCloseButton, cornerCloseClass } from "./internal/overlay-close";
 import {
   dismissedOverlay,
   excludedPortal,
@@ -299,10 +298,7 @@ export const Sheet = <Msg, RV = never, RF = never>(
                           locale,
                           // A top panel at a partial snap point hides its top above the viewport, so the
                           // button moves down by the hidden height, as React Fuse's does.
-                          class:
-                            side === "top"
-                              ? cn("hit-area-1", overlayCornerCloseClass, sheetTopCloseClass)
-                              : undefined,
+                          class: side === "top" ? cn(cornerCloseClass, sheetTopCloseClass) : undefined,
                         });
                   return portal(h.div)?.children(
                     // The scrim follows Fuse's Dialog: only a modal sheet makes the page inert, so only a

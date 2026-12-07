@@ -6,19 +6,13 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { packedFlagsFailure } from "@elmeragroup/fuse-core/scripts/flags";
 import { CORE_DIST_DIRECTORY, coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
 
 import { COLOR_SCHEME_BOOTSTRAP_MANIFEST_KEY } from "../src/theme/color-scheme";
 import { runColorSchemeBootstrap } from "../test/memory-color-scheme-platform";
 import { exportKey } from "./entries";
 import type { DiscoveredEntries } from "./entries";
-import {
-  assertFlagPayload,
-  flagHashFailure,
-  flagPayload,
-  listFlagFiles,
-  parseProvenanceHashes,
-} from "./flag-assets";
 import { buildPublishExportMap, exportBindingsObject } from "./generate-exports";
 import type { ExportBinding } from "./generate-exports";
 import { emittedDirectiveFailure, packedValueExportFailure, parsePackedEvalJson } from "./package-check-lib";
@@ -201,36 +195,11 @@ export function checkPackedFlags(
   consumerRoot: string,
   flagsNames: readonly string[] | undefined
 ): void {
+  const flagsFailure = packedFlagsFailure(extracted);
+  if (flagsFailure !== undefined) {
+    throw new Error(flagsFailure);
+  }
   const flagsDir = join(extracted, "core/flags");
-  if (!existsSync(flagsDir)) {
-    throw new Error("Packed flags/ directory is missing");
-  }
-  if (!existsSync(join(flagsDir, "LICENSE"))) {
-    throw new Error("Packed flags/ is missing LICENSE");
-  }
-  if (!existsSync(join(flagsDir, "PROVENANCE.md"))) {
-    throw new Error("Packed flags/ is missing PROVENANCE.md");
-  }
-
-  const svgs = listFlagFiles(flagsDir);
-  try {
-    assertFlagPayload(flagPayload(flagsDir, svgs));
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : String(error));
-  }
-  const hashFailure = flagHashFailure(
-    flagsDir,
-    svgs,
-    parseProvenanceHashes(readFileSync(join(flagsDir, "PROVENANCE.md"), "utf8"))
-  );
-  if (hashFailure !== undefined) {
-    throw new Error(hashFailure);
-  }
-  for (const code of ["NO", "SE", "FI"]) {
-    if (!existsSync(join(flagsDir, `${code}.svg`))) {
-      throw new Error(`Packed flags/ is missing ${code}.svg`);
-    }
-  }
 
   if (flagsNames === undefined || !flagsNames.includes("flagAssets")) {
     throw new Error(`Packed /flags is missing flagAssets: ${(flagsNames ?? []).join(", ")}`);

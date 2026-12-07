@@ -10,6 +10,7 @@ import { whileKeyHeld } from "../../fuse/test/key-hold.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { AlertDialog } from "../src/alert-dialog";
+import { Button } from "../src/button";
 import { Form } from "../src/form";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
@@ -34,6 +35,7 @@ const ConfirmMessage = UiSchema.TaggedEnum({
   Submitted: {},
   Checked: {},
   Finished: {},
+  Relabeled: {},
 });
 
 const ConfirmProps = Schema.Struct({
@@ -41,6 +43,7 @@ const ConfirmProps = Schema.Struct({
   isActionDisabled: Schema.Boolean,
   /** Where the dialog is drawn: beside a "Behind" button, or inside a form that opens it on submit. */
   inForm: Schema.Boolean,
+  composed: Schema.Boolean,
   /** Whether an element in the body takes the first focus, marked with the kit's part. */
   bodyFocus: Schema.Boolean,
   cancelLabel: Schema.NullOr(Schema.String),
@@ -58,6 +61,7 @@ const DEFAULTS: ConfirmOptions = {
   variant: "destructive",
   isActionDisabled: false,
   inForm: false,
+  composed: false,
   bodyFocus: false,
   cancelLabel: null,
   locale: null,
@@ -79,10 +83,19 @@ const Confirm = Html.component({
     submits: Schema.Finite,
     checked: Schema.Boolean,
     performing: Schema.Boolean,
+    relabeled: Schema.Boolean,
   }),
   message: ConfirmMessage,
 }).make({
-  init: () => ({ open: false, closes: [], actions: 0, submits: 0, checked: false, performing: false }),
+  init: () => ({
+    open: false,
+    closes: [],
+    actions: 0,
+    submits: 0,
+    checked: false,
+    performing: false,
+    relabeled: false,
+  }),
   update: {
     RequestedOpen: ($) => $.evolve({ open: () => true }),
     RequestedClose: ($, { reason }) => $.evolve({ open: () => false, closes: (all) => [...all, reason] }),
@@ -94,6 +107,7 @@ const Confirm = Html.component({
     Submitted: ($) => $.evolve({ open: () => true, submits: (count) => count + 1 }),
     Checked: ($) => $.evolve({ checked: () => true }),
     Finished: ($) => $.evolve({ performing: () => false }),
+    Relabeled: ($) => $.evolve({ relabeled: () => true }),
   },
   view: (h, model) => {
     const props = h.props;
@@ -109,23 +123,34 @@ const Confirm = Html.component({
       view: (alert) =>
         h.div.children(
           props.inForm ? null : alert.trigger(h.button).children("Delete order"),
-          alert.content(
-            {
-              title: TITLE,
-              actionLabel: ACTION,
-              variant: props.variant,
-              isActionDisabled: props.isActionDisabled,
-              cancelLabel: props.cancelLabel ?? undefined,
-              onAction: ConfirmMessage.Acted(),
-            },
-            props.bodyFocus
-              ? alert.initialFocus(h.span.attr("tabindex", "-1")).children("Custom focus target")
-              : null,
-            BODY,
-            props.runsAction
-              ? h.button.attr("type", "button").on("click", ConfirmMessage.Finished()).children("Finish")
-              : null
-          )
+          props.composed
+            ? alert.portal(h.div)?.children(
+                alert.popup(h.div).children(
+                  alert.title(h.h2).children(TITLE),
+                  alert.description(h.p).children(BODY),
+                  Button(h, {
+                    element: alert.initialFocus(h.button),
+                    onPress: ConfirmMessage.Acted(),
+                  }).children(ACTION)
+                )
+              )
+            : alert.content(
+                {
+                  title: TITLE,
+                  actionLabel: ACTION,
+                  variant: props.variant,
+                  isActionDisabled: props.isActionDisabled,
+                  cancelLabel: model.relabeled ? "Keep order" : (props.cancelLabel ?? undefined),
+                  onAction: ConfirmMessage.Acted(),
+                },
+                props.bodyFocus
+                  ? alert.initialFocus(h.span.attr("tabindex", "-1")).children("Custom focus target")
+                  : null,
+                BODY,
+                props.runsAction
+                  ? h.button.attr("type", "button").on("click", ConfirmMessage.Finished()).children("Finish")
+                  : null
+              )
         ),
     });
     const scene = props.inForm
@@ -141,18 +166,21 @@ const Confirm = Html.component({
               ),
         })
       : h.div.children(h.button.attr("type", "button").children("Behind"), dialog);
-    const body = h.div.children(
-      scene,
-      h.button
-        .attr("type", "button")
-        .on("click", () => ConfirmMessage.Checked())
-        .children("Checkpoint"),
-      h.output
-        .attr("aria-label", "Record")
-        .children(
-          `${model.checked ? "Checked" : "Pending"} closes=${model.closes.join(",")} actions=${String(model.actions)} submits=${String(model.submits)}`
-        )
-    );
+    // F2 anywhere in the scene, the open popup included, gives Cancel its own label.
+    const body = h.div
+      .on("keyup", ({ key }) => (key === "F2" ? ConfirmMessage.Relabeled() : undefined))
+      .children(
+        scene,
+        h.button
+          .attr("type", "button")
+          .on("click", () => ConfirmMessage.Checked())
+          .children("Checkpoint"),
+        h.output
+          .attr("aria-label", "Record")
+          .children(
+            `${model.checked ? "Checked" : "Pending"} closes=${model.closes.join(",")} actions=${String(model.actions)} submits=${String(model.submits)}`
+          )
+      );
     return props.provider === null
       ? body
       : LocaleProvider(h, { props: { locale: props.provider }, view: () => body });
@@ -378,4 +406,29 @@ describe("AlertDialog", () => {
       );
     }
   );
+
+  it("keeps focus on Cancel when a cancel label arrives while the dialog is open", async () => {
+    mount();
+    await open();
+    const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+    await expect.element(cancel).toHaveFocus();
+    const button = cancel.element();
+    await userEvent.keyboard("{F2}");
+    const kept = page.getByRole("button", { name: "Keep order", exact: true });
+    await expect.element(kept).toHaveFocus();
+    expect(kept.element()).toBe(button);
+  });
+
+  it("ignores the Enter repeat that opened a composed alert dialog", async () => {
+    mount({ inForm: true, composed: true, variant: "neutral" });
+    page.getByRole("textbox", { name: "Amount" }).element().focus();
+    await whileKeyHeld("Enter", async (repeat) => {
+      await expect.element(named(ACTION)).toHaveFocus();
+      await repeat();
+    });
+    const output = document.querySelector('output[aria-label="Record"]');
+    expect(output?.textContent).toBe("Pending closes= actions=0 submits=1");
+    await userEvent.keyboard("{Enter}");
+    expect(output?.textContent).toBe("Pending closes= actions=1 submits=1");
+  });
 });

@@ -2,11 +2,14 @@ import { expect, vi } from "vitest";
 
 import { mountCarousel } from "../../fixtures/effect/carousel";
 import { renderCarouselOracle } from "../../fixtures/react/carousel";
-import { differenceCase } from "../parity-module";
+import { differenceCase, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 
 const FOCUSABLE_ENABLED =
   'Base UI writes aria-disabled="false" on an enabled button that stays focusable when disabled; the kit\'s button writes aria-disabled only while disabled and focusable, so Next reads the same';
+
+const SLIDE_MARKER =
+  "the viewport's mount finds the slides by this private marker, the carousel's own key, so a slide whose data-slot the consumer renames still counts; React Fuse's slides register through context";
 
 const SLOTS = new Set([
   "carousel",
@@ -36,7 +39,14 @@ export const parity: ParityModule = {
     }),
   ],
   expected: { 'carousel/measured carousel-next: aria-disabled="false" only in React': FOCUSABLE_ENABLED },
-  recorded: {},
-  idReferences: [],
-  gatedData: [],
+  recorded: forParts(
+    "carousel/measured carousel-slide",
+    upTo(3),
+    'data-carousel-slide="→?" only in Effect',
+    SLIDE_MARKER
+  ),
+  // The slide marker carries a generated key, which names no element.
+  idReferences: ["data-carousel-slide"],
+  // The indicator's recipe selects it.
+  gatedData: ["data-current"],
 };

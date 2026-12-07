@@ -140,20 +140,13 @@ export const TextField = <Msg, R = never>(h: Html.H<Msg>, options: TextFieldOpti
     filter,
     hidden = false,
     className,
-    label,
-    labelHidden,
-    description,
-    errorMessage,
-    requiredMessage,
-    pending,
-    success,
   } = options;
   const hasIcon = icon !== undefined && icon !== null && icon !== false;
   const slots = textFieldVariants({ variant, hidden, isIconActive: hasIcon });
   return FieldFrame<Msg, R, "label">(h, {
     key,
     heading: "label",
-    options: { label, labelHidden, description, errorMessage, requiredMessage, pending, success },
+    options,
     state: {
       id,
       invalid: invalid ? true : undefined,

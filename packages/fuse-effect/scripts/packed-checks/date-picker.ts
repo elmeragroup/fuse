@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
-
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused } from "../packed-check.ts";
 
 /**
  * A DatePicker in the page's nb-NO provider: the trigger, named in nb-NO's words, opens the popup
@@ -23,10 +22,7 @@ async function checkDatePicker({ page, root, label }: CheckContext): Promise<voi
     .filter({ hasText: /^2026-10-15$/u })
     .waitFor();
   await popup.waitFor({ state: "hidden" });
-  assert.ok(
-    await trigger.evaluate((element) => element === document.activeElement),
-    `${label}: focus back on the trigger`
-  );
+  await assertFocused(trigger, `${label}: focus back on the trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

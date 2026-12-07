@@ -23,8 +23,8 @@
  *   draws its `FieldFrame`: `label` names the input, `description` and the shown error describe
  *   it, and `pending` and `success` show the spinner and the check in the label row. Without
  *   `label`, name the input with an `aria-label` on its builder. A disabled `FieldSet` around the
- *   field disables it. The call returns that Field, or the `LocaleReader` around it when the
- *   locale comes from the nearest `LocaleProvider`.
+ *   field disables it. The call returns the `LocaleReader` around that Field, which reads the
+ *   nearest `LocaleProvider`.
  * - Validation: `min`, `max` and `isDateUnavailable` mark a value outside the bounds or on an
  *   unavailable day invalid, with React Fuse's words in the field's locale, such as "Value must be
  *   10/31/2026 or earlier." and "Selected date unavailable.". The bound is written as two-digit
@@ -37,8 +37,15 @@
  *   `Committed` handler, and draw `timeField(h.input)` in the box after `input`. The time input is
  *   named "Time, " and the label, as React Fuse names a time segment by its unit and the label.
  * - Locale: `props.locale`, else the nearest provider's, else `en-US`. It decides the text's order
- *   and separators, and the language of the messages.
+ *   and separators, and the language of the messages. The kit date field is keyed by it: a
+ *   `locale` that arrives later and names the locale already in use keeps the input, its focus and
+ *   its text. A different one remounts the kit date field and the view inside it, `timeField`
+ *   included: text not yet committed in either input is dropped, not read in an order it was not
+ *   typed in.
  * - Forms: with `name`, the kit's hidden input submits the date as `YYYY-MM-DD`, `""` when empty.
+ *   The message of a value out of bounds or unavailable is the input's custom validity, so the
+ *   form refuses to submit it, as React Fuse's native validation does. A read-only input is barred
+ *   from the form's checks, so a read-only field submits its value whatever it is.
  *
  * **Decided differences from React Fuse**
  *
@@ -68,9 +75,11 @@ import * as View from "effect/ui/View";
 import { dateInputVariants } from "@elmeragroup/fuse-core/components/date-field/date-input-variants";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
+import type { MarkupPart } from "./internal/calendar-grid";
 import { dateBoxAttributes, dateValidation, flag, present, timeInputOf } from "./internal/date-entry";
 import type { DateBounds, TimeEntry, TimeInputBuilder } from "./internal/date-entry";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./internal/date-entry-class";
+import { DateValidity } from "./internal/date-validity";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
@@ -85,9 +94,6 @@ export type DateFieldSize = "default" | "sm";
 
 /** The kit date field's parts. */
 type KitParts = Component.Headless.Parts<typeof KitDateField>;
-
-/** A part that takes the consumer's builder of one tag and returns it. */
-type MarkupPart<Tag extends string> = <B extends View.PartTarget<Tag>>(element: B) => ReturnType<B["attr"]>;
 
 /**
  * The parts a Fuse date field gives its `view`: the kit's, with `input` drawn from Fuse's recipe,
@@ -138,8 +144,9 @@ export type DateFieldOptions<Msg, RV, RF> = Omit<
   };
 
 /**
- * Fuse's DateField drawn on the kit's date field, inside its own Fuse Field. It returns the Field,
- * or the `LocaleReader` that draws it in the nearest provider's locale.
+ * Fuse's DateField drawn on the kit's date field, inside its own Fuse Field. It returns the
+ * `LocaleReader` that draws the Field, in the nearest provider's locale unless `props.locale` names
+ * one.
  *
  * @template Msg - The message the date field's view sends.
  * @template RV - What the view requires.
@@ -147,7 +154,7 @@ export type DateFieldOptions<Msg, RV, RF> = Omit<
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the labeled frame's, the bounds, `size`, `invalid`, `id`,
  *   `time` and the `view`.
- * @returns The Field around the kit date field, or the `LocaleReader` around both.
+ * @returns The `LocaleReader` around the Field and the kit date field.
  */
 export const DateField = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -172,12 +179,11 @@ export const DateField = <Msg, RV = never, RF = never>(
     view,
     ...kit
   } = options;
-  const draw = (locale: SupportedLocale, key: string | undefined) => {
+  const draw = (locale: SupportedLocale) => {
     const value = props.value === null ? null : DateTime.removeTime(props.value);
     const failure = dateValidation(value, { min, max, isDateUnavailable }, locale);
     const shownInvalid = invalid || failure !== null;
     return FieldFrame<Msg, RV | RF, "label">(h, {
-      key,
       heading: "label",
       options: {
         label,
@@ -202,60 +208,72 @@ export const DateField = <Msg, RV = never, RF = never>(
         const kitProps: KitDateFieldProps = { ...props, locale, disabled };
         const slots = dateInputVariants({ size });
         return frame.draw(
-          KitDateField<Msg, RV, RF>(h, {
-            ...kit,
-            key: undefined,
-            props: kitProps,
-            view: (field) => {
-              const input: KitParts["input"] = View.wrapPart(
-                field.input,
-                <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-                  field.input(
-                    styled(frame.control(element), dateEntryInputClass, {
-                      "data-slot": "date-field-input",
-                      ...DATE_ENTRY_RING,
-                    })
-                  )
-              );
-              const box: MarkupPart<string> = (element) =>
-                styled(
-                  element,
-                  slots.root(),
-                  present({
-                    "data-slot": "field-group",
-                    "data-size": size,
-                    ...dateBoxAttributes({
-                      invalid: shownInvalid,
+          DateValidity(h, {
+            view: ({ validity }) =>
+              KitDateField<Msg, RV, RF>(h, {
+                ...kit,
+                // Keyed by the locale, so a new locale remounts the field rather than reading its
+                // text in another order.
+                key: locale,
+                props: kitProps,
+                view: (field) => {
+                  // The message of a value out of bounds or unavailable is the input's custom
+                  // validity, so the form refuses the value the field shows invalid.
+                  const input: KitParts["input"] = View.wrapPart(
+                    field.input,
+                    <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
+                      validity(
+                        field.input(
+                          styled(frame.control(element), dateEntryInputClass, {
+                            "data-slot": "date-field-input",
+                            ...DATE_ENTRY_RING,
+                          })
+                        ),
+                        failure ?? ""
+                      )
+                  );
+                  const box: MarkupPart<string> = (element) =>
+                    styled(
+                      element,
+                      slots.root(),
+                      present({
+                        "data-slot": "field-group",
+                        "data-size": size,
+                        ...dateBoxAttributes({
+                          invalid: shownInvalid,
+                          disabled,
+                          readOnly: field.readOnly,
+                          required: field.required,
+                        }),
+                        "data-empty": flag(value === null),
+                      })
+                    );
+                  return view({
+                    ...field,
+                    input,
+                    box,
+                    timeField: timeInputOf(h, {
+                      time,
+                      label,
+                      locale,
                       disabled,
-                      readOnly: field.readOnly,
-                      required: field.required,
+                      readOnly: props.readOnly,
+                      size,
+                      inBox: true,
                     }),
-                    "data-empty": flag(value === null),
-                  })
-                );
-              return view({
-                ...field,
-                input,
-                box,
-                timeField: timeInputOf(h, {
-                  time,
-                  label,
-                  locale,
-                  disabled,
-                  readOnly: props.readOnly,
-                  size,
-                  inBox: true,
-                }),
-              });
-            },
+                  });
+                },
+              }),
           })
         );
       },
     });
   };
-  // The messages and the format need the locale before the kit's call, so a locale from the nearest
-  // provider draws the whole date field inside a `LocaleReader`.
-  return props.locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE, undefined) })
-    : draw(props.locale, kit.key);
+  // The messages and the format need the locale before the kit's call. The reader stays outside
+  // whether or not `props.locale` is set, so an override that names the locale in use keeps the
+  // field and the text typed in it.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+  });
 };

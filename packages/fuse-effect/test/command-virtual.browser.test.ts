@@ -6,19 +6,12 @@ import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 import { nextFrames } from "../../fuse/test/animation-frames.ts";
+import { withTouchscreen } from "../../fuse/test/touch-input.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Command } from "../src/command";
 import { CommandVirtualList } from "../src/command-virtual";
 import { mountEffect } from "./mount";
-
-// The touch tap from `test/touch-commands.ts`.
-declare module "vitest/browser" {
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
-  interface BrowserCommands {
-    touchTap: (x: number, y: number) => Promise<void>;
-  }
-}
 
 // Expectations come from React Fuse's command-virtual.browser.test.tsx: a window of rows in
 // Command.List's listbox, each placed in the full list; ArrowUp wrapping to the last row, which
@@ -248,7 +241,10 @@ describe("CommandVirtualList", () => {
       },
       { capture: true, signal: listening.signal }
     );
-    await commands.touchTap(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2);
+    await withTouchscreen(async (screen) => {
+      await screen.place([{ x: tapped.x + tapped.width / 2, y: tapped.y + tapped.height / 2 }]);
+      await screen.lift();
+    });
     await expect.poll(() => touched).toBe(true);
     await nextFrames(2);
     await commands.movePointerTo(x + 3, y);

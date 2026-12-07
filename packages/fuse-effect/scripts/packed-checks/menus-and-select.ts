@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { CheckContext, PackedCheck } from "../packed-check.ts";
+import { assertFocused, entered } from "../packed-check.ts";
 
 /**
  * The DropdownMenu and the Select, each opened from the keyboard in the top layer, placed against
@@ -20,10 +21,7 @@ async function checkMenusAndSelect({ page, label, root }: CheckContext): Promise
   await page.keyboard.press("ArrowDown");
   const orderMenu = root.getByRole("menu");
   await orderMenu.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await orderMenu.evaluate((popup) =>
     Promise.allSettled(popup.getAnimations().map((animation) => animation.finished))
   );
@@ -67,11 +65,7 @@ async function checkMenusAndSelect({ page, label, root }: CheckContext): Promise
     "archive",
     `${label}: the picked item's value`
   );
-  assert.equal(
-    await orderTrigger.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the menu trigger`
-  );
+  await assertFocused(orderTrigger, `${label}: focus back on the menu trigger`);
 
   // The Select entry: ArrowDown on its trigger opens a listbox in the top layer, out of the clipping
   // ancestor, over the trigger with the selected option's text on the trigger's value. The trigger
@@ -87,10 +81,7 @@ async function checkMenusAndSelect({ page, label, root }: CheckContext): Promise
   await page.keyboard.press("ArrowDown");
   const deliveryList = root.getByRole("listbox");
   await deliveryList.waitFor();
-  await page.waitForFunction(
-    (family) => family.querySelector("[data-starting-style]") === null,
-    await root.elementHandle()
-  );
+  await entered(page, root);
   await deliveryList.evaluate((list) =>
     Promise.allSettled((list.parentElement?.getAnimations() ?? []).map((animation) => animation.finished))
   );
@@ -144,11 +135,7 @@ async function checkMenusAndSelect({ page, label, root }: CheckContext): Promise
     "express",
     `${label}: the picked value in the form input`
   );
-  assert.equal(
-    await delivery.evaluate((button) => button === document.activeElement),
-    true,
-    `${label}: focus back on the select trigger`
-  );
+  await assertFocused(delivery, `${label}: focus back on the select trigger`);
 }
 
 /** The family's check. The runner runs the checks by `order`, lowest first. */

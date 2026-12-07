@@ -28,15 +28,13 @@ import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
 import { styled } from "./styled";
 import { treeOf } from "./tab-stops";
-import { requestTour, Tour, TourRequest } from "./tour-owner";
+import { REDUCED_MOTION, requestTour, Tour, TourRequest, tourReaderReport } from "./tour-owner";
 import type { TourShared } from "./tour-owner";
 import { TourDefinitionSchema, TourShownStepSchema } from "./tour-schema";
 import { MarkTourTree } from "./tour-tree";
 
 /** The gap between the step's element and the popup that React Fuse's `Tour.Popup` defaults to. */
 const SIDE_OFFSET = 12;
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 type KitPopoverParts = Component.Headless.Parts<typeof KitPopover>;
 
@@ -49,7 +47,6 @@ export type TourPopupReaderParts = {
   /** The step on screen, or the last one while the popup closes; `null` before any. */
   readonly step: typeof TourShownStepSchema.Type | null;
   readonly open: boolean;
-  readonly centered: boolean;
   readonly showsDone: boolean;
   /** The step's words from the tour's definition, or `null`. */
   readonly words: TourDefinitionStep | null;
@@ -196,20 +193,49 @@ const PopupBehavior = Mount.makeStream(
 );
 
 // Follows the step's element with a highlight box: the spotlight's lit hole or the ring. The element
-// is in the highlight's own tree, where the kit's `Positioning` finds the popup's anchor.
+// is in the highlight's own tree, where the kit's `Positioning` finds the popup's anchor. A page that
+// replaces the element with another of the same `id` moves the highlight to the new one, as the
+// popup's anchor moves.
 const FollowHighlight = Mount.make(
   "FuseTourHighlight",
   { args: { target: Schema.NullOr(Schema.String), padding: Schema.Finite } },
   (node: HTMLElement, _args, changes) => {
     let stop: (() => void) | undefined;
+    let followed: string | null = null;
+    let padded = 0;
+    let element: HTMLElement | null = null;
+    const follow = (target: string | null, padding: number) => {
+      stop?.();
+      followed = target;
+      padded = padding;
+      element = target === null ? null : treeOf(node).getElementById(target);
+      stop = followTourHighlight(node, element, padding);
+    };
+    // An element that left the page with no other in its place keeps its last box while the
+    // highlight fades.
+    const rebind = () => {
+      if (followed === null) return;
+      const next = treeOf(node).getElementById(followed);
+      if (next !== null && next !== element) follow(followed, padded);
+    };
+    const replaced = new MutationObserver(rebind);
+    replaced.observe(treeOf(node), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["id"],
+    });
     return Stream.runForEach(changes, ({ target, padding }) =>
-      Effect.sync(() => {
-        stop?.();
-        // An element that left the page keeps its last box while the highlight fades.
-        const element = target === null ? null : treeOf(node).getElementById(target);
-        stop = followTourHighlight(node, element, padding);
-      })
-    ).pipe(Effect.ensuring(Effect.sync(() => stop?.())), Effect.as(Component.noop));
+      Effect.sync(() => follow(target, padding))
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          replaced.disconnect();
+          stop?.();
+        })
+      ),
+      Effect.as(Component.noop)
+    );
   }
 );
 
@@ -234,12 +260,7 @@ export const TourPopupReader = Html.component({
   reads: {
     tour: {
       owner: Tour,
-      report: (_model, props, id) => ({
-        reader: id("tour"),
-        tour: props.tour,
-        candidate: false,
-        dueAt: null,
-      }),
+      report: (_model, props, id) => tourReaderReport(props.tour, id),
       onChange: () => TourPopupMessage.ChangedSession(),
     },
     locale: { owner: LocaleProvider, optional: true },
@@ -369,7 +390,6 @@ export const TourPopupReader = Html.component({
             return {
               step: view,
               open: shown !== null,
-              centered,
               showsDone,
               words,
               locale: p.props.locale ?? p.reads.locale?.locale,

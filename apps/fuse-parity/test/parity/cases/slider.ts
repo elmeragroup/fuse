@@ -59,11 +59,11 @@ export const parity: ParityModule = {
       'slider-thumb > input: aria-labelledby="→field-label" only in React',
       LABELLED_BY
     ),
-    'slider/single slider-value: for="→input" only in React':
+    'slider/single slider-value: for="→slider-thumb > input" only in React':
       "Base UI points the output's for at the inputs it draws; the inputs and their ids are the consumer's here",
-    'slider/vertical slider-value: for="→input" only in React':
+    'slider/vertical slider-value: for="→slider-thumb > input" only in React':
       "Base UI points the output's for at the inputs it draws; the inputs and their ids are the consumer's here",
-    'slider/range slider-value: for="→input →input" only in React':
+    'slider/range slider-value: for="→slider-thumb #1 > input →slider-thumb #2 > input" only in React':
       "Base UI points the output's for at the inputs it draws; the inputs and their ids are the consumer's here",
     'slider/disabled slider-thumb > input: data-disabled="" only in Effect':
       "the kit's Field marks the control it decorates disabled; Base UI's thumb input carries the native disabled alone",

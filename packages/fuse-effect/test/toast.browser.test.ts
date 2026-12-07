@@ -328,6 +328,54 @@ describe("Toast", () => {
     expect(record()).toBe("dismissed:saved");
   });
 
+  it("draws two corner close buttons for one toast, such as one per breakpoint", async () => {
+    // A view that hides one close button per breakpoint draws both for the same toast. Each is
+    // named on its own: the unlabeled one by the provider's `close` row, the other by its label.
+    const ResponsiveCloses = Html.component({
+      name: "ResponsiveCloses",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        LocaleProvider(h, {
+          props: { locale: "sv-SE" },
+          view: () =>
+            Toast(h, {
+              props: { timeout: 0 },
+              view: (toasts) =>
+                h.div.children(
+                  Poster(h, { props: { toasts: [{ id: "saved", title: "Saved" }] } }),
+                  toasts
+                    .viewport(h.div)
+                    .children(
+                      ...toasts.toasts.map((toast) =>
+                        toasts
+                          .root({ element: h.div, toast })
+                          .children(
+                            toasts.title({ element: h.h2, toast }).children(toast.title),
+                            h.div.class("sm:hidden").children(toasts.closeButton(toast)),
+                            h.div
+                              .class("hidden sm:block")
+                              .children(toasts.closeButton(toast, { closeLabel: "Dismiss" }))
+                          )
+                      )
+                    )
+                ),
+            }),
+        }),
+    });
+    mountEffect((container, key) => BrowserHost.mount(ResponsiveCloses, {}, container, { key }));
+    await userEvent.click(page.getByRole("button", { name: "Post", exact: true }));
+    await vi.waitFor(() => {
+      const names = [...rootOf("Saved").querySelectorAll('[data-slot="toast-close"]')].map((close) =>
+        close.getAttribute("aria-label")
+      );
+      expect(names).toEqual([CLOSE_COPY["sv-SE"], "Dismiss"]);
+    });
+  });
+
   it("draws the consumer's action as a small outline Button that sends its message with the toast's id", async () => {
     await post({ undo: true, toasts: [{ id: "deleted", title: "Item deleted" }] });
     const undo = page.getByRole("button", { name: "Undo", exact: true });

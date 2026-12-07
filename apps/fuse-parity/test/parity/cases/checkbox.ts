@@ -52,6 +52,12 @@ const DISABLED_MEMBER_INVALID =
 const INDICATOR_FIELD_STATE =
   "Base UI passes the Field's state to every part inside the field, a checkbox's indicator included; the kit's Field writes it on the parts it draws, here each box's root";
 
+/**
+ * The checkbox's state and the group's direction, which their recipes select, wherever checkbox
+ * parts are drawn.
+ */
+export const CHECKBOX_GATED_DATA = ["data-indeterminate", "data-direction", "data-parent"];
+
 /** The Checkbox in a Field in each of its states, and a horizontal CheckboxGroup with a mixed parent. */
 export const parity: ParityModule = {
   order: 1000,
@@ -144,5 +150,5 @@ export const parity: ParityModule = {
     'checkbox-group/framed field-legend: data-filled="" only in Effect': LEGEND_STATE,
   },
   idReferences: [],
-  gatedData: ["data-indeterminate", "data-direction", "data-parent"],
+  gatedData: CHECKBOX_GATED_DATA,
 };

@@ -1,12 +1,8 @@
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Component from "effect/ui/Component";
-import * as Html from "effect/ui/html/Html";
-import * as Mount from "effect/ui/Mount";
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { isKeyboardEvent, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
 
-import { isHTMLElement, isKeyboardEvent, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
-
-import { focusedFrom, tabStopsIn, treeOf } from "./tab-stops";
+import { elementMount, mountPart } from "./element-mount";
+import { tabStopsIn, treeOf } from "./tab-stops";
 
 /** Whether `event` is Tab, with or without Shift, that nothing has taken yet. */
 const isOpenTab = (event: KeyboardEvent): boolean =>
@@ -44,7 +40,7 @@ const bridgeTab = (trigger: HTMLElement, tree: ShadowRoot) => (event: Event) => 
   // A shadow root's listeners take a plain `Event`.
   if (!isKeyboardEvent(event, tree) || !isOpenTab(event)) return;
   const panel = panelOf(trigger);
-  const focused = focusedFrom(trigger);
+  const focused = activeElementFrom(trigger);
   if (panel === null || focused === null) return;
   const stops = tabStopsIn(tree);
   const inside = stops.filter((stop) => panel.contains(stop));
@@ -74,7 +70,7 @@ const returnFocusOnEscape = (trigger: HTMLElement, tree: ShadowRoot) => {
     escaped = false;
     if (!isKeyboardEvent(event, tree) || event.key !== "Escape") return;
     const panel = panelOf(trigger);
-    const focused = focusedFrom(trigger);
+    const focused = activeElementFrom(trigger);
     escaped = panel !== null && focused !== null && panel.contains(focused);
   };
   const observer = new MutationObserver(() => {
@@ -116,17 +112,7 @@ const listen = (trigger: HTMLElement): (() => void) => {
   };
 };
 
-// A part's decoration builder has no element type, so the mount takes any node and listens only on
-// an HTML element, which a trigger always is in a browser host.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-const TrackPanelFocus = Mount.make("Fuse.TrackPanelFocus", {}, (trigger: unknown) =>
-  isHTMLElement(trigger)
-    ? Effect.acquireRelease(
-        Effect.sync(() => listen(trigger)),
-        (stop) => Effect.sync(stop)
-      ).pipe(Effect.as(Component.noop))
-    : Effect.succeed(Component.noop)
-);
+const TrackPanelFocus = elementMount("Fuse.TrackPanelFocus", listen);
 
 /**
  * The navigation menu's focus steps that Fuse takes for a trigger, as a headless part, as the kit
@@ -142,12 +128,4 @@ const TrackPanelFocus = Mount.make("Fuse.TrackPanelFocus", {}, (trigger: unknown
  * - In a shadow root, Tab through and out of the panel, and focus back on the trigger when Escape
  *   closes it, which the kit takes only in a document.
  */
-export const PanelFocus = Html.component({
-  name: "FusePanelFocus",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  parts: (p) => ({ root: p.part((b) => b.onMount(TrackPanelFocus())) }),
-});
+export const PanelFocus = mountPart("FusePanelFocus", TrackPanelFocus);

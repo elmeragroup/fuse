@@ -23,29 +23,36 @@ const FixtureProps = Schema.Struct({
   provider: Schema.NullOr(SupportedLocaleSchema),
   size: Schema.Literals(["default", "sm"]),
   invalid: Schema.Boolean,
+  /** Whether the time is required, and starts empty. */
+  required: Schema.Boolean,
 });
 
 type FixtureOptions = typeof FixtureProps.Type;
 
-const Message = UiSchema.TaggedEnum({ Committed: { time: Schema.NullOr(TimeOfDay) } });
+const Message = UiSchema.TaggedEnum({ Committed: { time: Schema.NullOr(TimeOfDay) }, Submitted: {} });
 
 /** A Fuse TimeField in a Fuse Field inside a form, its time in the model and its commits printed. */
 const Fixture = Html.component({
   name: "TimeFieldFixture",
   props: FixtureProps,
-  model: Schema.Struct({ time: Schema.NullOr(TimeOfDay), commits: Schema.Array(Schema.String) }),
+  model: Schema.Struct({
+    time: Schema.NullOr(TimeOfDay),
+    commits: Schema.Array(Schema.String),
+    submits: Schema.Finite,
+  }),
   message: Message,
 }).make({
-  init: () => ({ time: TimeOfDay.make("14:30"), commits: [] }),
+  init: ({ props }) => ({ time: props.required ? null : TimeOfDay.make("14:30"), commits: [], submits: 0 }),
   update: {
     Committed: ($, { time }) => $.evolve({ time, commits: (commits) => [...commits, time ?? "null"] }),
+    Submitted: ($) => $.evolve({ submits: (submits) => submits + 1 }),
   },
   view: (h, model) => {
     const p = h.props;
     // The form never navigates, so Enter's implicit submission keeps the page.
     const body = h.form
       .attr("aria-label", "Meeting")
-      .on("submit", () => undefined, { preventDefault: true })
+      .on("submit", () => Message.Submitted(), { preventDefault: true })
       .children(
         Field(h, {
           props: { invalid: p.invalid ? true : undefined },
@@ -53,7 +60,7 @@ const Fixture = Html.component({
             field.root(h.div).children(
               field.label(h.label).children("Starts at"),
               TimeField(h, {
-                props: { value: model.time, name: "start", disabled: field.disabled },
+                props: { value: model.time, name: "start", required: p.required, disabled: field.disabled },
                 size: p.size,
                 onEmit: { Committed: ({ time }) => Message.Committed({ time }) },
                 view: (timeField) =>
@@ -62,7 +69,8 @@ const Fixture = Html.component({
             ),
         }),
         h.button.attr("type", "button").children("After"),
-        h.output.attr("aria-label", "Commits").children(model.commits.join(","))
+        h.output.attr("aria-label", "Commits").children(model.commits.join(",")),
+        h.output.attr("aria-label", "Submits").children(String(model.submits))
       );
     return p.provider === null
       ? body
@@ -72,13 +80,17 @@ const Fixture = Html.component({
 
 const mount = (options: Partial<FixtureOptions> = {}) =>
   mountEffect((container, key) =>
-    BrowserHost.mount(Fixture, { provider: null, size: "default", invalid: false, ...options }, container, {
-      key,
-    })
+    BrowserHost.mount(
+      Fixture,
+      { provider: null, size: "default", invalid: false, required: false, ...options },
+      container,
+      { key }
+    )
   );
 
 const input = () => page.getByRole("textbox", { name: "Starts at", exact: true });
 const commits = () => page.getByRole("status", { name: "Commits" });
+const submits = () => page.getByRole("status", { name: "Submits" });
 
 describe("TimeField", () => {
   it("shows the time in en-US without a provider, named by its label, with the pattern as placeholder", async () => {
@@ -124,5 +136,26 @@ describe("TimeField", () => {
     await expect.element(input()).toHaveAttribute("aria-invalid", "true");
     const style = getComputedStyle(input().element());
     expect(style.fontVariantNumeric).toBe("tabular-nums");
+  });
+
+  it("blocks Enter's submit while a required time is empty and its text does not parse", async () => {
+    const { host } = mount({ required: true });
+
+    await userEvent.fill(input(), "25:00");
+    await userEvent.keyboard("{Enter}");
+
+    await expect.element(input()).toHaveFocus();
+    expect(submits().element().textContent).toBe("0");
+    expect(host.querySelector("form")?.checkValidity()).toBe(false);
+  });
+
+  it("submits a required time on the Enter that commits it", async () => {
+    mount({ required: true });
+
+    await userEvent.fill(input(), "9:30 am");
+    await userEvent.keyboard("{Enter}");
+
+    await expect.element(commits()).toHaveTextContent("09:30");
+    await expect.element(submits()).toHaveTextContent("1");
   });
 });

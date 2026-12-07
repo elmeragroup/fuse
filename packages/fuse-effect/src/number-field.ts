@@ -8,8 +8,11 @@
  *   `value`, a number or `null` for an empty field, and stores what `Updated` asks for. `Committed`
  *   reports the value once the user is done: when the input blurs after typing, after each arrow,
  *   Home or End key, and when a stepper press ends. Enter does not commit, as in React Fuse. It
- *   returns its Fuse Field, with the kit number field inside it, or the `LocaleReader` around both
- *   when the locale comes from the nearest `LocaleProvider`.
+ *   returns the `LocaleReader` around its Fuse Field, with the kit number field inside it, keyed by
+ *   the locale. A `locale` that arrives later and names the locale already in use keeps the input,
+ *   its focus and its draft. A different locale remounts the kit number field and the view inside
+ *   it: the input loses focus, its text is not read again in the new locale, and no `Committed`
+ *   follows. The value stays what the model last stored from `Updated`.
  * - Parts: `root`, `group`, `input`, `decrement` and `increment` keep the kit's names and
  *   signatures. `group` is the field box, with `data-size` and, with `invalid`, `aria-invalid`.
  *   `input` takes the field's inset and `data-focus-ring-control`. `decrement` and `increment` are
@@ -39,8 +42,7 @@
  *   its bound, or in a disabled field, takes the recipe's disabled look.
  *
  * - Siblings: give two number fields in one view their own `key`, as two kit components need. The
- *   key names the number field's Field, or, for a locale from the provider, the `LocaleReader`
- *   around it.
+ *   key names the `LocaleReader` around the number field.
  *
  * **Decided differences from React Fuse**
  *
@@ -217,14 +219,14 @@ const withoutRole = <T>(element: T): T => {
 
 /**
  * Fuse's NumberField drawn on the kit's number field, inside its own Fuse Field. It returns the
- * Field, or the `LocaleReader` that draws it in the nearest provider's locale.
+ * `LocaleReader` that draws the Field.
  *
  * @template Msg - The message the number field's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the labeled frame's, `size`, `invalid`, `id` and the `view`.
- * @returns The Field around the kit number field, or the `LocaleReader` around both.
+ * @returns The `LocaleReader` around the Field and the kit number field.
  */
 export const NumberField = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -244,24 +246,14 @@ export const NumberField = <Msg, RV = never, RF = never>(
     view,
     ...kit
   } = options;
-  const frameOptions: FieldFrameOptions<Msg> = {
-    label,
-    labelHidden,
-    description,
-    errorMessage,
-    requiredMessage,
-    pending,
-    success,
-  };
   const groupAttributes: Readonly<Record<string, string>> = invalid
     ? { "data-size": size, "aria-invalid": "true" }
     : { "data-size": size };
-  const draw = (locale: string | ReadonlyArray<string>, key: string | undefined) => {
+  const draw = (locale: string | ReadonlyArray<string>) => {
     const strings = new LocalizedStringFormatter(firstLocale(locale), numberFieldStrings);
     return FieldFrame<Msg, RV | RF, "label">(h, {
-      key,
       heading: "label",
-      options: frameOptions,
+      options: { label, labelHidden, description, errorMessage, requiredMessage, pending, success },
       locale: firstLocale(locale),
       state: {
         id,
@@ -282,7 +274,9 @@ export const NumberField = <Msg, RV = never, RF = never>(
         return frame.draw(
           KitNumberField<Msg, RV, RF>(h, {
             ...kit,
-            key: undefined,
+            // Keyed by the locale, so an equivalent override keeps the kit field and a new locale
+            // remounts it rather than reading its draft in a locale it was not typed in.
+            key: [locale].flat().join(","),
             props,
             view: (field) => {
               const slots = numberFieldVariants({ size, isMuted: field.disabled || field.readOnly });
@@ -360,10 +354,11 @@ export const NumberField = <Msg, RV = never, RF = never>(
       },
     });
   };
-  // The strings and the format need the locale before the kit's call, so a locale from the nearest
-  // provider draws the whole number field inside a `LocaleReader`.
-  const locale = kit.props.locale;
-  return locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE, undefined) })
-    : draw(locale, kit.key);
+  // The strings and the format need the locale before the kit's call, so the whole number field is
+  // drawn inside a `LocaleReader`, whether or not `props.locale` is given, and adding it keeps the
+  // input.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+  });
 };

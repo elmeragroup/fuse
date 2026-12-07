@@ -11,8 +11,20 @@ ruleTester.run("no-realm-instanceof", noRealmInstanceof, {
     "element instanceof Html.Element;",
     "cause instanceof Error;",
     "value instanceof Map;",
+    "value instanceof globalThis.Map;",
+    "value instanceof globalThis.Temporal.ZonedDateTime;",
   ],
   invalid: [
+    {
+      // The press-release helper before this rule took the member form: in a frame it skipped the id check.
+      code: "event instanceof globalThis.PointerEvent;",
+      errors: [{ messageId: "realm", data: { name: "PointerEvent" } }],
+    },
+    {
+      code: "node instanceof window.HTMLElement;",
+      errors: [{ messageId: "realm", data: { name: "HTMLElement" } }],
+    },
+    { code: "node instanceof self.Element;", errors: [{ messageId: "realm", data: { name: "Element" } }] },
     {
       // SkeletonReveal's fieldset mount before this rule: in a frame it returned before `Isolated`.
       code: "if (!(node instanceof HTMLFieldSetElement)) return Effect.void;",

@@ -25,7 +25,11 @@ const BarMessage = UiSchema.TaggedEnum({ Selected: {}, Cleared: {}, Deleted: {} 
 
 const Bar = Html.component({
   name: "ActionBarTest",
-  props: Schema.Struct({ locale: Schema.Literals(["en-US", "nb-NO"]), labelledBy: Schema.Boolean }),
+  props: Schema.Struct({
+    locale: Schema.Literals(["en-US", "nb-NO"]),
+    labelledBy: Schema.Boolean,
+    rootSlot: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({ count: Schema.Finite, deleted: Schema.Finite }),
   message: BarMessage,
 }).make({
@@ -49,6 +53,7 @@ const Bar = Html.component({
           view: (bar) =>
             bar
               .root(h.div)
+              .attr("data-slot", h.props.rootSlot ?? "action-bar")
               .children(
                 bar.count(h.span),
                 bar.clear({ value: "clear", onPress: BarMessage.Cleared() }),
@@ -62,6 +67,73 @@ const Bar = Html.component({
               ),
         })
       )
+    ),
+});
+
+/** A bar whose view draws a second, always-open ActionBar ahead of its own root. */
+const NestedBars = Html.component({
+  name: "ActionBarNestedTest",
+  model: Schema.Boolean,
+  message: Schema.Literals(["selected", "cleared"]),
+}).make({
+  init: () => false,
+  update: (_context, message) => message === "selected",
+  view: (h, selected) =>
+    h.div.children(
+      h.button.on("click", "selected").children("Select"),
+      h.div.class("relative h-60 w-[36rem]").children(
+        ActionBar(h, {
+          count: selected ? 1 : 0,
+          items: [{ value: "clear" }],
+          locale: "en-US",
+          view: (orders) =>
+            h.div.children(
+              ActionBar(h, {
+                count: 1,
+                offset: 60,
+                items: [{ value: "review" }],
+                locale: "en-US",
+                "aria-label": "Review actions",
+                view: (review) =>
+                  review.root(h.div).children(review.button({ value: "review" }).children("Review")),
+              }),
+              orders.root(h.div).children(orders.clear({ value: "clear", onPress: "cleared" }))
+            ),
+        })
+      )
+    ),
+});
+
+const LayoutMessage = UiSchema.TaggedEnum({ Switched: {}, Cleared: {} });
+
+/** A bar whose root moves from one kept element to another when the layout switches. */
+const SwitchedBar = Html.component({
+  name: "ActionBarSwitchedTest",
+  model: Schema.Struct({ second: Schema.Boolean, count: Schema.Finite }),
+  message: LayoutMessage,
+}).make({
+  init: () => ({ second: false, count: 1 }),
+  update: {
+    Switched: ($) => $.evolve({ second: true }),
+    Cleared: ($) => $.evolve({ count: 0 }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      h.button.on("click", LayoutMessage.Switched()).children("Switch layout"),
+      ActionBar(h, {
+        count: model.count,
+        items: [{ value: "clear" }],
+        locale: "en-US",
+        view: (bar) => {
+          const inline = h.div.key("inline").attr("data-placement", "inline");
+          const floating = h.div.key("floating").attr("data-placement", "floating");
+          const clear = bar.clear({ value: "clear", onPress: LayoutMessage.Cleared() });
+          return h.div.children(
+            model.second ? inline : bar.root(inline).children(clear),
+            model.second ? bar.root(floating).children(clear) : floating
+          );
+        },
+      })
     ),
 });
 
@@ -128,6 +200,27 @@ describe("ActionBar", () => {
     await expect.element(page.getByRole("toolbar", { name: "Bulk actions" })).toBeVisible();
   });
 
+  it("returns focus after Clear from a bar whose slot the consumer renamed", async () => {
+    mountEffect((container, key) =>
+      BrowserHost.mount(
+        Bar,
+        { locale: "en-US", labelledBy: false, rootSlot: "selection-toolbar" },
+        container,
+        {
+          key,
+        }
+      )
+    );
+    await selectThree();
+    const select = button("Select");
+    select.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("Clear selection"));
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => page.getByRole("toolbar").query()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
   // React Fuse reads focus through core's root-aware helpers, and a document's `activeElement`
   // names only the shadow host for focus inside a shadow root.
   it("returns focus to where it came from inside a shadow root", async () => {
@@ -179,5 +272,65 @@ describe("ActionBar", () => {
     const toolbar = page.getByRole("toolbar", { name: "Selection" });
     await expect.element(toolbar).toBeVisible();
     expect(toolbar.element().hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("returns focus after Clear while the same app shows its bar in another document", async () => {
+    const repeated = (parent: ParentNode) =>
+      mountEffect(
+        (container) =>
+          BrowserHost.mount(Bar, { locale: "en-US", labelledBy: false }, container, { key: "repeated" }),
+        parent
+      );
+    repeated(document.body);
+    await selectThree();
+    await expect.element(page.getByRole("toolbar")).toBeVisible();
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    onTestFinished(() => {
+      frame.remove();
+    });
+    const other = frame.contentDocument;
+    if (other === null) throw new Error("Expected the frame's document");
+    const { host: otherHost } = repeated(other.body);
+    await expect.poll(() => otherHost.querySelector("button")).not.toBeNull();
+    otherHost.querySelector("button")?.click();
+    await expect.poll(() => otherHost.querySelector('[data-slot="action-bar"]')).not.toBeNull();
+    const select = button("Select");
+    select.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("Clear selection"));
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => page.getByRole("toolbar").query()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("returns focus after Clear when another ActionBar comes before its root", async () => {
+    mountEffect((container, key) => BrowserHost.mount(NestedBars, {}, container, { key }));
+    await userEvent.click(button("Select"));
+    const clear = page.getByRole("button", { name: "Clear selection" });
+    await expect.element(clear).toBeVisible();
+    const select = button("Select");
+    select.focus();
+    clear.element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => clear.query()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("returns focus after Clear from the element its root moved to", async () => {
+    const { host } = mountEffect((container, key) => BrowserHost.mount(SwitchedBar, {}, container, { key }));
+    const toolbar = page.getByRole("toolbar");
+    await expect.element(toolbar).toHaveAttribute("data-placement", "inline");
+    const former = toolbar.element();
+    await userEvent.click(button("Switch layout"));
+    await expect.element(toolbar).toHaveAttribute("data-placement", "floating");
+    // The former root stays in the page as a plain element.
+    expect(host.querySelector('[data-placement="inline"]')).toBe(former);
+    const previous = button("Switch layout");
+    previous.focus();
+    button("Clear selection").focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => host.querySelector('[data-slot="action-bar-positioner"]')).toBeNull();
+    expect(document.activeElement).toBe(previous);
   });
 });

@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { LIST_DETAIL_OVERLAY, LIST_DETAIL_SPLIT, mountListDetail } from "../../fixtures/effect/list-detail";
 import type { ListDetailFixtureOptions } from "../../fixtures/effect/list-detail";
 import { renderListDetailOracle } from "../../fixtures/react/list-detail";
-import { differenceCase } from "../parity-module";
+import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { settledDialog } from "../settle";
 import {
@@ -49,6 +49,9 @@ const STATES: ReadonlyArray<readonly [string, ListDetailFixtureOptions]> = [
 ];
 
 /** The ListDetail with its pane beside the list, and with its detail open in the Sheet. */
+const PANE_MARKS =
+  "the layout finds its own list and detail by private markers carrying its instance's key, so a renamed data-slot or a nested ListDetail keeps them apart; React Fuse holds its panes in context";
+
 export const parity: ParityModule = {
   order: 1000,
   cases: STATES.map(([state, options]) =>
@@ -81,7 +84,24 @@ export const parity: ParityModule = {
     'list-detail/overlay sheet-portal: data-base-ui-portal="" only in React': BASE_UI_PORTAL,
     'list-detail/overlay sheet-portal: data-dialog-portal="→list-detail-detail" only in Effect': KIT_PORTAL,
     "list-detail/overlay sheet-viewport > span: 2 in React, 0 in Effect": FOCUS_GUARDS,
+    ...forCases(
+      ["list-detail/split", "list-detail/overlay"],
+      'list-detail-list: data-fuse-list-detail-list="→?" only in Effect',
+      PANE_MARKS
+    ),
+    ...forCases(
+      ["list-detail/split", "list-detail/overlay"],
+      'list-detail-detail: data-fuse-list-detail-detail="→?" only in Effect',
+      PANE_MARKS
+    ),
   },
-  idReferences: [],
+  idReferences: [
+    "data-drawer-popup",
+    "data-drawer-backdrop",
+    "data-dialog-portal",
+    "data-dialog-backdrop",
+    "data-fuse-list-detail-list",
+    "data-fuse-list-detail-detail",
+  ],
   gatedData: ["data-layout"],
 };

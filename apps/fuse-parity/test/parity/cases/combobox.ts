@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { mountCombobox } from "../../fixtures/effect/combobox";
 import { renderComboboxOracle } from "../../fixtures/react/combobox";
+import { animationsSettled } from "../../settled-animations";
 import { differenceCase, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { BASE_UI_FOCUSABLE } from "../shared-causes";
@@ -46,8 +47,14 @@ async function openCombobox(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }
+
+/**
+ * The combobox's state attributes, which its recipes select, wherever its parts are drawn: the
+ * popup's anchor, the empty list's and popup's `data-empty`, and the caret's `data-pressed`.
+ */
+export const COMBOBOX_GATED_DATA = ["data-external-anchor", "data-empty", "data-pressed"];
 
 /** The combobox open from the keyboard with an option selected. */
 export const parity: ParityModule = {
@@ -85,8 +92,5 @@ export const parity: ParityModule = {
     "data-combobox-input",
     "data-combobox-trigger",
   ],
-  // The combobox's own state attributes its recipe selects. `data-pressed`, which the caret's
-  // recipe also selects, stays out: the vocabulary is shared, and Base UI's navigation menu
-  // trigger writes it where the kit's does not.
-  gatedData: ["data-external-anchor", "data-empty"],
+  gatedData: COMBOBOX_GATED_DATA,
 };

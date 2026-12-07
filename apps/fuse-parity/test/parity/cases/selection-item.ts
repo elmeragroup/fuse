@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 import { mountSelectionItems } from "../../fixtures/effect/selection-item";
 import type { SelectionItemFixtureOptions } from "../../fixtures/effect/selection-item";
 import { renderSelectionItemsOracle } from "../../fixtures/react/selection-item";
-import { differenceCase, forCases, forParts, upTo } from "../parity-module";
+import { differenceCase, forCases, forEachPart, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import {
   CHECKBOX_BUTTON,
@@ -14,6 +14,8 @@ import {
   CHECKBOX_INPUT,
   CHECKBOX_WRAPPING_LABEL,
 } from "../shared-causes";
+import { CHECKBOX_GATED_DATA } from "./checkbox";
+import { ITEM_GATED_DATA } from "./item";
 
 /** The rows' parts: the group and its list, each row and its parts, and the checkboxes. */
 const SLOTS = new Set([
@@ -35,6 +37,9 @@ const SLOTS = new Set([
 const ORIENTATIONS: ReadonlyArray<SelectionItemFixtureOptions["orientation"]> = ["vertical", "horizontal"];
 
 /** Three CheckboxItem rows in a CheckboxItemGroup, stacked and in a line. */
+const CONTROL_AT_END =
+  "at the end the label points `for` at the control, so a button in its label row does not take its activation; Base UI's label points at its hidden input";
+
 export const parity: ParityModule = {
   order: 1000,
   cases: ORIENTATIONS.map((orientation) =>
@@ -56,10 +61,10 @@ export const parity: ParityModule = {
       const name = `selection-item/${orientation}`;
       return [
         forParts(`${name} checkbox`, upTo(3), "tag span (React) / button (Effect)", CHECKBOX_BUTTON),
-        forParts(
+        forEachPart(
           `${name} checkbox`,
           upTo(3),
-          'aria-labelledby="→label" only in React',
+          (part) => `aria-labelledby="→checkbox-item #${String(part)} > label" only in React`,
           CHECKBOX_WRAPPING_LABEL
         ),
         forParts(`${name} checkbox`, [2], 'aria-disabled="true" only in React', CHECKBOX_DISABLED),
@@ -80,11 +85,17 @@ export const parity: ParityModule = {
         forParts(`${name} checkbox`, upTo(3), 'data-filled="" only in React', CHECKBOX_FILLED),
         forParts(`${name} checkbox-item`, upTo(3), 'data-filled="" only in React', CHECKBOX_FILLED),
         forParts(`${name} checkbox-item > label`, upTo(3), 'data-filled="" only in React', CHECKBOX_FILLED),
+        forEachPart(
+          `${name} checkbox-item > label`,
+          upTo(2),
+          (part) => `for="→selection-item-control #${String(part)} > input" only in React`,
+          CHECKBOX_WRAPPING_LABEL
+        ),
         forParts(
           `${name} checkbox-item > label`,
-          upTo(3),
-          'for="→input" only in React',
-          CHECKBOX_WRAPPING_LABEL
+          [3],
+          'for="→selection-item-control #3 > input" (React) / "→checkbox #3" (Effect)',
+          CONTROL_AT_END
         ),
         forParts(`${name} checkbox-indicator`, [1], 'data-filled="" only in React', CHECKBOX_FILLED),
         forCases([name], 'checkbox-group: data-filled="" only in React', CHECKBOX_FILLED),
@@ -94,11 +105,5 @@ export const parity: ParityModule = {
     }).reduce((all, entries) => ({ ...all, ...entries }), {}),
   },
   idReferences: [],
-  gatedData: [
-    "data-direction",
-    "data-selection-item",
-    "data-selection-item-band",
-    "data-item-footer",
-    "data-mode",
-  ],
+  gatedData: ["data-selection-item", "data-selection-item-band", ...ITEM_GATED_DATA, ...CHECKBOX_GATED_DATA],
 };

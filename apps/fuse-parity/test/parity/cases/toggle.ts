@@ -30,5 +30,6 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  gatedData: [],
+  // The toggle recipe selects it.
+  gatedData: ["data-pressed"],
 };

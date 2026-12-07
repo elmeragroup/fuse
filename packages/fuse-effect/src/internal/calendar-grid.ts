@@ -30,7 +30,7 @@ const caretLeft = phosphorIcon(CaretLeftGlyph);
 const caretRight = phosphorIcon(CaretRightGlyph);
 
 /** A builder the kit's keyed parts take: one tag, with `key`. */
-type Keyed<Tag extends string> = View.PartTarget<Tag> & {
+export type Keyed<Tag extends string> = View.PartTarget<Tag> & {
   readonly key: (key: string) => View.PartTarget<Tag>;
 };
 
@@ -77,7 +77,8 @@ export type GridContext = {
   readonly min: DateTime.Utc | null;
   readonly max: DateTime.Utc | null;
   readonly isDateUnavailable: ((date: DateTime.Utc) => boolean) | undefined;
-  readonly selection: Selection;
+  /** The calendar kind's selection. Without it, the calendar selects one date. */
+  readonly selection?: Selection | undefined;
 };
 
 /** A day: midnight UTC of any `DateTime`'s calendar day, as the kit normalizes it. */
@@ -95,9 +96,6 @@ export type TodaySource = {
   readonly timeZone: string | undefined;
   readonly today: DateTime.Utc | undefined;
 };
-
-/** No provider: today is read from the clock in the runtime's zone. */
-export const NO_PROVIDER: TodaySource = { timeZone: undefined, today: undefined };
 
 /**
  * Today for a calendar the consumer gives no `today`: the provider's, which moves at midnight,
@@ -144,17 +142,14 @@ export const monthRangeName = (locale: SupportedLocale, first: DateTime.Utc, las
 };
 
 /**
- * A day's full name, "Monday, October 12, 2026", as the kit's day label and React Fuse write it.
+ * The format of a day's full name, "Monday, October 12, 2026", as the kit's day label and React Fuse
+ * write it.
  *
  * @param locale - The locale.
- * @param date - The day.
- * @returns The name.
+ * @returns The format.
  */
-export const dayName = (locale: string, date: DateTime.Utc): string =>
-  DateTime.formatIntl(
-    date,
-    utcFormat(locale, { weekday: "long", year: "numeric", month: "long", day: "numeric" })
-  );
+export const dayNameFormat = (locale: string): Intl.DateTimeFormat =>
+  utcFormat(locale, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
 /**
  * Edits the element a kit part's builder builds, after the part's own attributes. It runs as the
@@ -251,7 +246,9 @@ type KitParts = Component.Headless.Parts<typeof KitCalendar>;
 type KitMonth = KitParts["months"][number];
 
 /** A part the kit leaves to the consumer's markup, for the builder of one tag. */
-type MarkupPart<Tag extends string> = <B extends View.PartTarget<Tag>>(element: B) => ReturnType<B["attr"]>;
+export type MarkupPart<Tag extends string> = <B extends View.PartTarget<Tag>>(
+  element: B
+) => ReturnType<B["attr"]>;
 
 /** One visible month's parts: the kit's, styled, and the ones Fuse adds. */
 export type GridMonth = KitMonth & {
@@ -267,8 +264,34 @@ export type GridMonth = KitMonth & {
   readonly gridRow: MarkupPart<"tr">;
 };
 
-/** A day as a render drew it: its date, its flags, and whether the user cannot pick it. */
-type DrawnDay = { readonly date: DateTime.Utc; readonly flags: DayFlags; readonly blocked: boolean };
+/** A day as a render drew it: its date as ISO text, its flags, and whether the user cannot pick it. */
+type DrawnDay = { readonly date: string; readonly flags: DayFlags; readonly blocked: boolean };
+
+/**
+ * The key a built day's element keeps its `DrawnDay` under. A symbol key stays out of the
+ * element's attributes, and an object spread copies it, so it outlasts the copies a decoration of
+ * the day makes, such as RangeCalendar's tab stop.
+ */
+const DRAWN_DAY = Symbol("fuse.calendar.drawnDay");
+
+type DrawnElement = View.Element<unknown, unknown> & { readonly [DRAWN_DAY]?: DrawnDay };
+
+/**
+ * The state of the first day drawn for `date` in `element` or under it.
+ *
+ * @param element - A built element, such as a cell.
+ * @param date - The day's ISO text.
+ * @returns Its state, or `undefined` when no day for `date` is drawn there.
+ */
+const drawnDayIn = (element: DrawnElement, date: string): DrawnDay | undefined => {
+  const own = element[DRAWN_DAY];
+  if (own?.date === date) return own;
+  for (const child of element.children) {
+    const found = child._tag === "Element" ? drawnDayIn(child, date) : undefined;
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
 
 /** The parts `fuseCalendarParts` draws: the kit's, styled, and the ones Fuse adds. */
 export type GridParts = Omit<KitParts, "months"> & {
@@ -291,10 +314,18 @@ export type GridParts = Omit<KitParts, "months"> & {
  * @returns The parts with Fuse's styles and its added parts.
  */
 export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: GridContext): GridParts => {
-  const { locale, min, max, selection } = context;
+  const { locale, min, max } = context;
+  const selection: Selection = context.selection ?? {
+    flags: (day) =>
+      day.attrs["data-selected"] === undefined
+        ? NO_FLAGS
+        : { ...NO_FLAGS, selected: true, invalid: day.unavailable || outOfRange(day.date, min, max) },
+    namePrefix: () => "",
+  };
   const strings = new LocalizedStringFormatter(locale, calendarStrings);
   const single = kit.months.length === 1;
   const weekdayFormat = utcFormat(locale, { weekday: weekdayStyle(locale) });
+  const dayFormat = dayNameFormat(locale);
   const firstWeek = kit.months[0].weeks[0] ?? [];
 
   const monthButton = <B extends View.PartTarget<"button">>(
@@ -333,7 +364,7 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     });
 
   const dayName_ = (day: KitDay, flags: DayFlags): string => {
-    let name = dayName(locale, day.date);
+    let name = DateTime.formatIntl(day.date, dayFormat);
     const prefix = day.inert ? "" : selection.namePrefix(day);
     if (prefix !== "") name = `${prefix}, ${name}`;
     if (isPresent(day.attrs, "data-today"))
@@ -361,28 +392,6 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     return { kitDay, flags: inert ? NO_FLAGS : selection.flags(kitDay) };
   };
 
-  /**
-   * What each day this render drew says of its date, by the attributes of the element `day` built.
-   * A keyed builder copies its built element to add the key, and the copy keeps the attributes. A
-   * cell reads the day it holds from here, so it follows the `unavailable` passed to `day`.
-   */
-  const drawnDays = new WeakMap<object, DrawnDay>();
-
-  /**
-   * The day drawn among an element's descendants for `date`, matched by date, or `undefined` while
-   * the cell holds none.
-   */
-  const drawnDayIn = (element: View.Element<unknown, unknown>, date: DateTime.Utc): DrawnDay | undefined => {
-    for (const child of element.children) {
-      if (child._tag !== "Element") continue;
-      const drawn = drawnDays.get(child.attrs);
-      if (drawn !== undefined && sameDay(drawn.date, date)) return drawn;
-      const nested = drawnDayIn(child, date);
-      if (nested !== undefined) return nested;
-    }
-    return undefined;
-  };
-
   const monthParts = (month: KitMonth): GridMonth => {
     const heading: KitMonth["heading"] = View.wrapPart(
       month.heading,
@@ -403,7 +412,7 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
       const unavailable = context.isDateUnavailable?.(date) ?? false;
       const probe = View.build(month.day({ element: h.button, date, unavailable }), []);
       const { kitDay, flags } = dayState(probe, date, unavailable);
-      return { date, flags, blocked: kitDay.inert || unavailable };
+      return { date: DateTime.formatIsoDateUtc(date), flags, blocked: kitDay.inert || unavailable };
     };
     const cell: KitMonth["cell"] = View.wrapPart(
       month.cell,
@@ -418,10 +427,11 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
           }),
           (td) => {
             // The day's flags reach its cell, so the recipe paints a range's band across cells. They
-            // come from the day the cell holds for its date. A cell drawn without one reads the kit's
-            // day for its date, built and dropped.
+            // come from the day drawn inside the cell for its date, which a day's hook builds before
+            // the cell's own runs, so they follow the `unavailable` passed to that day. A cell drawn
+            // without one reads the kit's day for its date, built and dropped.
             const date = toDay(options.date);
-            const { flags, blocked } = drawnDayIn(td, date) ?? probedDay(date);
+            const { flags, blocked } = drawnDayIn(td, DateTime.formatIsoDateUtc(date)) ?? probedDay(date);
             return withAttrs(td, {
               ...flagAttributes(flags),
               // As React Fuse writes them: selected from the day's flags, present only when true.
@@ -464,8 +474,12 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
             labelled.children.length > 0
               ? labelled
               : { ...labelled, children: [View.text(String(DateTime.getPartUtc(date, "day")))] };
-          drawnDays.set(result.attrs, { date, flags, blocked: inert || unavailable });
-          return result;
+          const drawnDay: DrawnDay = {
+            date: DateTime.formatIsoDateUtc(date),
+            flags,
+            blocked: inert || unavailable,
+          };
+          return { ...result, [DRAWN_DAY]: drawnDay };
         });
       }
     );

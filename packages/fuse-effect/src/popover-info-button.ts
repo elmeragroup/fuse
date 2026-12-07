@@ -6,8 +6,9 @@
  * - Kit shape: no kit module, built on Fuse's `Popover` for Effect UI, as React Fuse builds it on
  *   its Popover. The consumer owns `open` and stores what `RequestedOpen` and `RequestedClose` ask
  *   for, as with `Popover`. Its `view` draws the body, and it gets Popover's `header`, `title` and
- *   `description` parts, so a title drawn there names the popup. It returns the `Popover` call's own
- *   result, or the `LocaleReader` around it when the name comes from the nearest `LocaleProvider`.
+ *   `description` parts, so a title drawn there names the popup. It returns the `LocaleReader`
+ *   around the `Popover` call's own result, so a `label` or `locale` that arrives later keeps the
+ *   popover and its open body mounted.
  * - Parts: the trigger is a Fuse `Button`, `ghost` and `icon-inline` unless set, composed on
  *   Popover's trigger, so it keeps the `popover-trigger` slot, as React Fuse's does. It holds the
  *   `Info` glyph, hidden from assistive technology. The popup is `popover-content`, with the arrow
@@ -44,7 +45,7 @@
  *   information" in place of "Grid rent More information" while closed. React Fuse portals its
  *   popup out of the label.
  * - Siblings: give two info buttons in one view their own `key`, as two kit components need. The
- *   key names both the popover and, for a name from the provider, the `LocaleReader` around it.
+ *   key names both the popover and the `LocaleReader` around it.
  * - The trigger takes `disabled`, `pending` and `pendingIndicator` of Button's state. React Fuse's
  *   `focusableWhenDisabled`, `nativeButton`, `render`, `isVisuallyDisabled`, `onIntent` and the
  *   `className` and `style` callbacks have no counterpart: the kit's Button has none of them. Pass
@@ -136,7 +137,7 @@ export type PopoverInfoButtonOptions<Msg, RV, RF> = Omit<
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - Popover's options, the trigger's name, look and state, and the body's `view`.
- * @returns The `Popover`, or the `LocaleReader` that draws it in the nearest provider's locale.
+ * @returns The `LocaleReader` that draws the `Popover`.
  */
 export const PopoverInfoButton = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -189,15 +190,17 @@ export const PopoverInfoButton = <Msg, RV = never, RF = never>(
           )
         ),
     });
-  // The name comes before the popover, which needs it for the trigger and the popup, so a name
-  // from the nearest provider draws the whole popover inside a `LocaleReader`.
-  const formatIn = (resolved: SupportedLocale): string =>
-    new LocalizedStringFormatter(resolved, popoverInfoButtonStrings).format("moreInformation");
-  const known = label ?? (locale === undefined ? undefined : formatIn(locale));
-  return known === undefined
-    ? LocaleReader(h, {
-        key: popover.key,
-        view: (reader) => draw(formatIn(reader.locale ?? DEFAULT_LOCALE)),
-      })
-    : draw(known);
+  // The name comes before the popover, which needs it for the trigger and the popup. The reader
+  // is drawn whether or not `label` or `locale` is given, so adding either keeps the popover.
+  return LocaleReader(h, {
+    key: popover.key,
+    view: (reader) =>
+      draw(
+        label ??
+          new LocalizedStringFormatter(
+            locale ?? reader.locale ?? DEFAULT_LOCALE,
+            popoverInfoButtonStrings
+          ).format("moreInformation")
+      ),
+  });
 };

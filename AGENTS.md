@@ -15,6 +15,9 @@ accessibility and state, and Fuse adds recipes, tokens, density, strings and par
 the kit has a module, wrap it, even when React Fuse's model differs, and record the difference.
 Each wrapper is a plain function that returns the kit call's own result. It keeps the kit's names,
 parts, messages and identity, and draws its parts from core's recipes and `PART_DENSITY` slots.
+A wrapper that holds state, such as a draft, focus or a drag, and reads its locale or labels
+returns its `LocaleReader` around the kit call on every render instead, so a locale or label
+override cannot remount it.
 Where the kit has no module, build the component as the kit builds its own. Keep its value and
 open state in the consumer's model, send its events as messages, and give it parts that take the
 consumer's builders. Prefer any kit module, such as `Positioning`, `ListNavigation` or

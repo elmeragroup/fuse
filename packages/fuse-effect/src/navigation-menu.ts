@@ -187,6 +187,20 @@ const switchMotionClass = cn(
   "motion-safe:data-[activation-direction~=left]:*:data-ending-style:translate-x-1/2 motion-safe:data-[activation-direction~=right]:*:data-ending-style:-translate-x-1/2"
 );
 
+/** The root both menus draw, from the recipe with React Fuse's slot and the menu's orientation. */
+const rootPart = <B extends View.PartTarget<string>>(
+  element: B,
+  orientation: string
+): ReturnType<B["attr"]> =>
+  styled(element, slots.root(), { "data-slot": "navigation-menu", "data-orientation": orientation });
+
+/** The list both menus draw, from the recipe with React Fuse's slot and the menu's orientation. */
+const listPart = <B extends View.PartTarget<string>>(
+  element: B,
+  orientation: string
+): ReturnType<B["attr"]> =>
+  styled(element, slots.list(), { "data-slot": "navigation-menu-list", "data-orientation": orientation });
+
 /** A link's box: the `md` control in a horizontal bar, or a row in a panel or a vertical list. */
 export type NavigationMenuLinkBox = "bar" | "row";
 
@@ -317,20 +331,8 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
                         positioner,
                         popup,
                         viewport,
-                        root: (element) =>
-                          menu.root(
-                            styled(still.root(element), slots.root(), {
-                              "data-slot": "navigation-menu",
-                              "data-orientation": orientation,
-                            })
-                          ),
-                        list: (element) =>
-                          menu.list(
-                            styled(element, slots.list(), {
-                              "data-slot": "navigation-menu-list",
-                              "data-orientation": orientation,
-                            })
-                          ),
+                        root: (element) => menu.root(rootPart(still.root(element), orientation)),
+                        list: (element) => menu.list(listPart(element, orientation)),
                         item: (element) =>
                           menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
                         trigger: ({ element, value, disabled }) =>
@@ -507,20 +509,8 @@ export const NavigationMenuInline = <Msg, RV = never, RF = never>(
         view: (still) =>
           view({
             value: inline.value,
-            root: (element) =>
-              inline.root(
-                styled(still.root(element), slots.root(), {
-                  "data-slot": "navigation-menu",
-                  "data-orientation": orientation,
-                })
-              ),
-            list: (element) =>
-              inline.list(
-                styled(element, slots.list(), {
-                  "data-slot": "navigation-menu-list",
-                  "data-orientation": orientation,
-                })
-              ),
+            root: (element) => inline.root(rootPart(still.root(element), orientation)),
+            list: (element) => inline.list(listPart(element, orientation)),
             item: (element) =>
               inline.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
             trigger: ({ element, value, disabled }) =>

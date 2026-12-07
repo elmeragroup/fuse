@@ -12,6 +12,7 @@ import {
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { LABELLED_BY, SUBMIT_FOCUS } from "../shared-causes";
+import { AUTOCOMPLETE_GATED_DATA } from "./autocomplete";
 
 /** The frame around the autocomplete, the closed field box with its input and its buttons, and the status. */
 const SLOTS = new Set([
@@ -145,6 +146,11 @@ export const parity: ParityModule = {
     'autocomplete-field/required input-group-control: data-required="" only in Effect':
       "the kit marks a required autocomplete's input; Base UI marks its hidden validation input alone",
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: [
+    "data-combobox-inside",
+    "data-combobox-group",
+    "data-combobox-input",
+    "data-combobox-trigger",
+  ],
+  gatedData: AUTOCOMPLETE_GATED_DATA,
 };

@@ -13,9 +13,9 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
-import { containsAcrossShadowRoots, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { containsAcrossShadowRoots, isHTMLElement, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 
-import { tabStopsIn } from "./tab-stops";
+import { tabStopsIn, treeOf } from "./tab-stops";
 
 /** Where the detail shows: `split` in a pane beside the list, `overlay` in a Sheet over it. */
 export const ListDetailLayoutName = Schema.Literals(["split", "overlay"]);
@@ -97,8 +97,30 @@ const nextFrame = (root: HTMLElement, f: () => void): void => {
 };
 
 /**
- * Follows the root's container query through the probe, its last child, which has a box only while
- * the query matches, and reports the layout with whether focus is in the detail. It reports again
+ * The roots' breakpoint probes. Each probe's mount records it before the host commits, so the root's
+ * mount finds its own among its children, whatever else the consumer appends there.
+ */
+const probes = new WeakSet<Element>();
+
+const MarkProbe = Mount.make(
+  "Fuse.ListDetail.MarkProbe",
+  { beforeCommit: true },
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
+  (node: unknown) => {
+    if (isHTMLElement(node)) probes.add(node);
+    return Effect.succeed(Component.noop);
+  }
+);
+
+/** Whether `active` is in a detail of the instance other than the pane: the departing Sheet. */
+const inDepartingDetail = (pane: HTMLElement, id: string, active: Element): boolean =>
+  [...treeOf(pane).querySelectorAll(`[${DETAIL_MARK}="${CSS.escape(id)}"]`)].some(
+    (detail) => !containsAcrossShadowRoots(pane, detail) && containsAcrossShadowRoots(detail, active)
+  );
+
+/**
+ * Follows the root's container query through its probe child, which has a box only while the query
+ * matches, and reports the layout with whether focus is in the detail. It reports again
  * when `open` or `split` changes, so the root answers an `open` the pane shows and a `split` that
  * drops the pane. It records the list's last focused element, and returns focus there when a Sheet
  * the root opened on narrowing closes with focus in it.
@@ -113,10 +135,13 @@ const TrackLayout = Mount.makeStream(
       let current = args;
       let wasOpen = args.open;
       let listFocus: HTMLElement | null = null;
-      const probe = root.lastElementChild;
+      const probe = [...root.children].find((child) => probes.has(child)) ?? null;
+      /** The layout the root's width gives now, or `null` without a probe. */
+      const layoutNow = (): ListDetailLayoutName | null =>
+        isHTMLElement(probe) ? (getComputedStyle(probe).display === "none" ? "overlay" : "split") : null;
       const measure = (): void => {
-        if (!isHTMLElement(probe)) return;
-        const layout = getComputedStyle(probe).display === "none" ? "overlay" : "split";
+        const layout = layoutNow();
+        if (layout === null) return;
         const rising = current.open && !wasOpen;
         wasOpen = current.open;
         Queue.offerUnsafe(
@@ -145,8 +170,9 @@ const TrackLayout = Mount.makeStream(
         const previous = current;
         current = next;
         // The kit leaves focus where it was, as the Sheet's `finalFocus` is off; once it has made
-        // the closing panel inert, focus still in it, or lost with it, goes back to the list.
-        if (previous.open && !next.open && previous.opened)
+        // the closing panel inert, focus still in it, or lost with it, goes back to the list. A
+        // Sheet that closes because the root widened leaves focus to the pane.
+        if (previous.open && !next.open && previous.opened && layoutNow() !== "split")
           nextFrame(root, () => {
             if (focusInDetail(root, args.id) || focusLost(root)) returnToList();
           });
@@ -173,26 +199,61 @@ const TrackLayout = Mount.makeStream(
 );
 
 /**
- * Focuses the pane once it mounts, when the root widened with focus in the Sheet. The Sheet and any
- * dialog open in it return focus on the frame after they leave, so the pane takes focus on the
- * frame after that.
+ * Focuses the pane once it mounts, when the root widened with focus in the Sheet. Any dialog open
+ * in the Sheet returns focus on the frame after it leaves, so the pane takes focus on the frame
+ * after that, and only while focus is lost, still in the departing Sheet, or on the element in the
+ * pane that held it as the pane mounted, such as a menu the detail draws again, as the kit's Dialog
+ * checks focus before a delayed restore. Focus the app moved anywhere else meanwhile, the pane's
+ * own controls included, stays there. A pane that leaves first cancels the frame it waits for.
  */
-const FocusPane = Mount.make(
+const FocusPane = Mount.makeStream(
   "Fuse.ListDetail.FocusPane",
-  { args: { focus: Schema.Boolean } },
+  { args: { id: Schema.String, focus: Schema.Boolean } },
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
   (pane: unknown, args) =>
-    Effect.sync(() => {
-      if (args.focus && isHTMLElement(pane)) nextFrame(pane, () => nextFrame(pane, () => pane.focus()));
-      return Component.noop;
+    Stream.callback<never>(() => {
+      const view = isHTMLElement(pane) ? pane.ownerDocument.defaultView : null;
+      if (!args.focus || !isHTMLElement(pane) || view === null) return Effect.void;
+      /** The frame the pane waits for, with the document whose window scheduled it. */
+      let frame: { readonly id: number; readonly document: Document } | null = null;
+      let mountFocus: Element | null = null;
+      const take = (): void => {
+        frame = null;
+        const active = activeElementFrom(pane);
+        if (
+          focusLost(pane) ||
+          (active !== null &&
+            (containsAcrossShadowRoots(pane, active)
+              ? active === mountFocus
+              : inDepartingDetail(pane, args.id, active)))
+        )
+          pane.focus();
+      };
+      return Effect.acquireRelease(
+        Effect.sync(() => {
+          mountFocus = activeElementFrom(pane);
+          frame = {
+            id: view.requestAnimationFrame(() => {
+              frame = { id: view.requestAnimationFrame(take), document: view.document };
+            }),
+            document: view.document,
+          };
+        }),
+        () =>
+          Effect.sync(() => {
+            // Through the window that scheduled the frame, which may show another document by now.
+            if (frame !== null) windowShowing(frame.document)?.cancelAnimationFrame(frame.id);
+          })
+      );
     })
 );
 
 /**
  * The layout as a headless part, as the kit draws its own behavior. `root` adds the tracking mount,
- * `pane` the focus a widening carries into the pane. The parts also return the layout, whether the
- * client has read it, whether the open Sheet is one the root opened on narrowing, whether the
- * detail drawn is departing, the instance's id for the private marks, and an id for the title.
+ * `pane` the focus a widening carries into the pane, and `probe` marks the root's breakpoint probe.
+ * The parts also return the layout, whether the client has read it, whether the open Sheet is one
+ * the root opened on narrowing, whether the detail drawn is departing, the instance's id for the
+ * private marks, and an id for the title.
  *
  * A change of layout takes two steps. The reading that finds it keeps the old detail drawn and
  * marks it departing, so the dialogs open in it ask to close while they are still mounted. On the
@@ -234,6 +295,9 @@ export const ListDetailLayout = Html.component({
         opened = requested;
         requested = false;
       }
+      // A request the consumer ignored belongs to the overlay that asked it, so it expires when the
+      // split returns and cannot claim a later open.
+      if (layout === "split") requested = false;
       if (layout === "split" && open) events.push(ListDetailEvents.RequestedClose({ reason: "pane" }));
       // A widening with focus in the Sheet focuses the pane as it mounts. Several readings can land
       // before it does, so the request holds until the layout leaves the split.
@@ -263,7 +327,8 @@ export const ListDetailLayout = Html.component({
       id,
       titleId: p.id("title"),
       root: p.part((b) => b.onMount(TrackLayout({ id, open, split, opened: model.opened }))),
-      pane: p.part((b) => b.onMount(FocusPane({ focus: model.focusPane }))),
+      pane: p.part((b) => b.onMount(FocusPane({ id, focus: model.focusPane }))),
+      probe: p.part("span", (b) => b.onMount(MarkProbe())),
     };
   },
 });

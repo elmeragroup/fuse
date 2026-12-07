@@ -66,6 +66,8 @@
  *   within one event has no counterpart, because each request reads the props it was drawn with.
  * - The cookie follows the `open` the consumer stores. React Fuse writes the requested value, even
  *   one a controlling parent rejects.
+ * - A Sidebar in a SkeletonReveal's ghost or leaving content hears no shortcut and writes no
+ *   cookie, so the copy on screen answers alone. React Fuse's Sidebar listens wherever it mounts.
  * - The trigger's and the rail's own click handlers run after the toggle, as kit parts order them.
  *   React Fuse runs the caller's `onClick` first.
  * - `root` takes its sections as children with a `class` for the rail container, as Sheet's

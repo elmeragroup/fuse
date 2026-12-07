@@ -5,12 +5,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
-import { nextFrames, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
+import { nextFrames, pendingTimeout, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import { hoverHeld } from "../../fuse/test/clock-neutral-input.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { NavigationMenu } from "../src/navigation-menu";
+import { NavigationMenu, NavigationMenuInline } from "../src/navigation-menu";
 import { betweenDevicePixels } from "./device-pixel";
 import { mountEffect } from "./mount";
 import {
@@ -738,6 +739,64 @@ async function openAudiences(): Promise<HTMLElement> {
 // trigger hides it; Escape in it closes the outer panel and returns focus to the outer trigger; with
 // no item open the viewport is empty.
 describe("inline NavigationMenu", () => {
+  it("does not switch panels when a hovered trigger becomes disabled before the delay", async () => {
+    const Message = UiSchema.TaggedEnum({
+      Disabled: {},
+      Opened: { value: Schema.String },
+    });
+    const Fixture = Html.component({
+      name: "DisabledInlineTriggerFixture",
+      model: Schema.Struct({ disabled: Schema.Boolean, value: Schema.String }),
+      message: Message,
+    }).make({
+      init: () => ({ disabled: false, value: "homes" }),
+      update: {
+        Disabled: ($) => $.evolve({ disabled: true }),
+        Opened: ($, { value }) => $.evolve({ value }),
+      },
+      view: (h, model) =>
+        h.div.children(
+          h.button.on("click", Message.Disabled()).children("Disable Businesses"),
+          NavigationMenuInline(h, {
+            props: { value: model.value, delay: 100 },
+            onEmit: { RequestedOpen: ({ value }) => Message.Opened({ value }) },
+            view: (menu) =>
+              menu
+                .root(h.div)
+                .children(
+                  menu
+                    .list(h.ul)
+                    .children(
+                      menu
+                        .item(h.li)
+                        .children(menu.trigger({ element: h.button, value: "homes" }).children("Homes")),
+                      menu
+                        .item(h.li)
+                        .children(
+                          menu
+                            .trigger({ element: h.button, value: "businesses", disabled: model.disabled })
+                            .children("Businesses")
+                        )
+                    ),
+                  menu.viewport(h.div).children(menu.value)
+                ),
+          })
+        ),
+    });
+    mountEffect((container, key) => BrowserHost.mount(Fixture, {}, container, { key }));
+
+    await userEvent.hover(button("Disable Businesses"));
+    useFakeTimeouts();
+    await hoverHeld(elementOf(button("Businesses")));
+    await pendingTimeout();
+    const businesses = elementOf(button("Businesses"));
+    elementOf(button("Disable Businesses")).click();
+    await pollFrames(() => businesses.matches(":disabled"), true);
+    await vi.advanceTimersByTimeAsync(100);
+    await nextFrames(2);
+    expect(elementOf(button("Homes"))).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("shows the open item's panel in its viewport inside the outer panel, and swaps it on a press, and passes axe", async () => {
     const { host } = mountInline();
     const audiences = await openAudiences();

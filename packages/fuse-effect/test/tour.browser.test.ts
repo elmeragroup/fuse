@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { recordFrames } from "../../fuse/test/animation-frames.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { defineTour, localTourStorage, remoteTourStorage } from "../src/tour";
+import { defineTour, localTourStorage, memoryTourStorage, remoteTourStorage } from "../src/tour";
 import type { TourRecords, TourStorage } from "../src/tour";
 import { byText, shadowRoot } from "./shadow-root";
 import {
@@ -23,6 +23,33 @@ import {
 // never appears is skipped, and the storage's records follow the run.
 
 describe("Tour run", () => {
+  it("keeps both completions when two Tours write to one storage", async () => {
+    const storage = memoryTourStorage();
+    const only = (id: string, title: string) =>
+      defineTour({ id, steps: ["only"], content: { only: { title, placement: "center" } } });
+    const first = only("first", "First tour");
+    const second = only("second", "Second tour");
+    mountTour({ tours: [first], welcomeTargets: false }, storage);
+    mountTour({ tours: [second], welcomeTargets: false }, storage);
+    await expect.element(page.getByRole("status", { name: "second state" })).toHaveTextContent("idle");
+
+    await userEvent.click(roleNamed("button", "Start first"));
+    await dialogNamed("First tour");
+    await userEvent.click(roleNamed("button", "Done"));
+    await expectNoDialog();
+    await userEvent.click(roleNamed("button", "Start second"));
+    await dialogNamed("Second tour");
+    await userEvent.click(roleNamed("button", "Done"));
+    await expectNoDialog();
+
+    await vi.waitFor(async () => {
+      const statuses = Object.fromEntries(
+        Object.entries(await recordsOf(storage)).map(([id, record]) => [id, record.status])
+      );
+      expect(statuses).toEqual({ first: "completed", second: "completed" });
+    });
+  });
+
   it("shows each step as a dialog named by its title, and completes on Done", async () => {
     const { storage } = mountTour();
     await userEvent.click(roleNamed("button", "Start welcome"));
@@ -108,6 +135,19 @@ describe("Tour run", () => {
     await userEvent.keyboard("{Enter}");
     await dialogNamed("Price");
     expect((await recordsOf(storage)).welcome?.status).toBeUndefined();
+  });
+
+  it("draws two close buttons in one popup, each named on its own, either ending the run", async () => {
+    const { storage } = mountTour({ extras: "twoCloses" });
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    const dialog = await dialogNamed("Welcome");
+    const names = [...dialog.querySelectorAll('[data-slot="tour-close"]')].map((close) =>
+      close.getAttribute("aria-label")
+    );
+    expect(names).toEqual(["Close", "Dismiss"]);
+    await userEvent.click(roleNamed("button", "Dismiss"));
+    await expectNoDialog();
+    expect((await recordsOf(storage)).welcome?.status).toBe("dismissed");
   });
 
   it("moves focus into the popup by default, and returns it to the control that started the run", async () => {
@@ -362,15 +402,18 @@ describe("Tour never throws", () => {
     const calls: {
       readonly status: string | undefined;
       readonly step: string | undefined;
+      /** The tours the records handed with the write name. */
+      readonly tours: ReadonlyArray<string>;
       readonly answer: (failure?: Error) => void;
     }[] = [];
     const storage: TourStorage = {
       read,
-      write: (_records, change) =>
+      write: (records, change) =>
         new Promise<void>((resolve, reject) => {
           calls.push({
             status: change.record.status,
             step: change.record.step,
+            tours: Object.keys(records),
             answer: (failure) => (failure === undefined ? resolve() : reject(failure)),
           });
         }),
@@ -463,6 +506,195 @@ describe("Tour never throws", () => {
       expect(failedOperations()).toEqual(["write"]);
     });
     expect(calls).toHaveLength(1);
+  });
+
+  it("lands a later Tour's writes made while its read after another's failed write is on the way", async () => {
+    let reads = 0;
+    const recovery = Promise.withResolvers<TourRecords>();
+    const { storage, calls } = answeredByHand(() => {
+      reads += 1;
+      return reads === 1 ? {} : recovery.promise;
+    });
+    const first = mountTour({}, storage);
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]?.answer(new Error("offline"));
+    await vi.waitFor(() => expect(failedOperations()).toEqual(["write"]));
+    await first.stop();
+
+    mountTour({}, storage);
+    await runWelcome();
+    expect(reads).toBe(2);
+    expect(calls).toHaveLength(1);
+    recovery.resolve({});
+
+    for (let answered = 1; answered <= WELCOME_WRITES.length; answered += 1) {
+      await vi.waitFor(() => expect(calls).toHaveLength(answered + 1));
+      calls[answered]?.answer();
+    }
+    expect(calls.slice(1).map(({ status, step }) => ({ status, step }))).toEqual(WELCOME_WRITES);
+  });
+
+  // The line settles a Tour's read itself, so the kit stopping the Tour's commands strands nothing.
+  it("lands a later Tour's writes when it leaves the view before its read after another's failed write answers", async () => {
+    let reads = 0;
+    const recovery = Promise.withResolvers<TourRecords>();
+    const { storage, calls } = answeredByHand(() => (++reads === 1 ? {} : recovery.promise));
+    const first = mountTour({}, storage);
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]?.answer(new Error("offline"));
+    await vi.waitFor(() => expect(failedOperations()).toEqual(["write"]));
+    await first.stop();
+
+    const second = mountTour({}, storage);
+    await runWelcome();
+    expect(reads).toBe(2);
+    await second.stop();
+    recovery.resolve({});
+
+    for (let answered = 1; answered <= WELCOME_WRITES.length; answered += 1) {
+      await vi.waitFor(() => expect(calls).toHaveLength(answered + 1));
+      calls[answered]?.answer();
+    }
+    expect(calls.slice(1).map(({ status, step }) => ({ status, step }))).toEqual(WELCOME_WRITES);
+  });
+
+  it("keeps a recovering Tour's writes for its own read, not another Tour's, and drops them when it fails", async () => {
+    let reads = 0;
+    const recovery = Promise.withResolvers<TourRecords>();
+    onTestFinished(() => recovery.resolve({}));
+    const written: string[] = [];
+    const storage: TourStorage = {
+      read: () => (++reads === 2 ? recovery.promise : {}),
+      write: (_records, { tourId }) => {
+        written.push(tourId);
+        if (tourId === "welcome") return Promise.reject(new Error("offline"));
+      },
+    };
+    const only = (id: string, title: string) =>
+      defineTour({ id, steps: ["only"], content: { only: { title, placement: "center" } } });
+    const first = mountTour({}, storage);
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await vi.waitFor(() => expect(failedOperations()).toEqual(["write"]));
+    await first.stop();
+
+    const recovering = mountTour(
+      { tours: [only("recovering", "Recovering")], welcomeTargets: false },
+      storage
+    );
+    await userEvent.click(roleNamed("button", "Start recovering"));
+    await dialogNamed("Recovering");
+    mountTour({ tours: [only("other", "Other")], welcomeTargets: false }, storage);
+    await expect.element(page.getByRole("status", { name: "other state" })).toHaveTextContent("idle");
+    recovery.reject(new Error("offline"));
+    await vi.waitFor(() =>
+      expect(recovering.host.querySelector('output[aria-label="failures"]')?.textContent).toBe("storage")
+    );
+
+    expect(written).toEqual(["welcome"]);
+  });
+
+  it("reads records cleared on the backend as cleared once every write has landed", async () => {
+    const billing = defineTour({
+      id: "billing",
+      steps: ["only"],
+      content: { only: { title: "Billing", placement: "center" } },
+    });
+    let records: TourRecords = {};
+    const storage: TourStorage = {
+      read: () => records,
+      write: (next) => {
+        records = next;
+      },
+    };
+    const first = mountTour({}, storage);
+    await runWelcome();
+    await vi.waitFor(() => expect(records.welcome?.status).toBe("completed"));
+    await first.stop();
+    records = {};
+
+    mountTour({ tours: [welcome, billing] }, storage);
+    const welcomeState = page.getByRole("status", { name: "welcome state" });
+    await vi.waitFor(() => expect(welcomeState.element().textContent).not.toBe("unknown"));
+    expect(welcomeState.element().textContent).toBe("idle");
+    await userEvent.click(roleNamed("button", "Start billing"));
+    await dialogNamed("Billing");
+
+    await vi.waitFor(() =>
+      expect(Object.entries(records).map(([id, { status, step }]) => ({ id, status, step }))).toEqual([
+        { id: "billing", status: undefined, step: "only" },
+      ])
+    );
+  });
+
+  it("saves the later of two steps shown in the same millisecond", async () => {
+    vi.setSystemTime(new Date("2030-06-15T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const sent: { readonly records: TourRecords; readonly step: string | undefined }[] = [];
+    const storage: TourStorage = {
+      read: () => ({}),
+      write: (records, change) => {
+        sent.push({ records, step: change.record.step });
+      },
+    };
+    mountTour({}, storage);
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await userEvent.click(roleNamed("button", "Next"));
+    await dialogNamed("Usage");
+
+    const at = new Date("2030-06-15T12:00:00Z").getTime();
+    await vi.waitFor(() =>
+      expect(sent).toEqual([
+        { records: { welcome: { v: 1, step: "intro", at } }, step: "intro" },
+        { records: { welcome: { v: 1, step: "usage", at } }, step: "usage" },
+      ])
+    );
+  });
+
+  it("hands the storage none of a failed write's records with a later Tour's write", async () => {
+    const { storage, calls } = answeredByHand();
+    const only = (id: string, title: string) =>
+      defineTour({ id, steps: ["only"], content: { only: { title, placement: "center" } } });
+    const first = mountTour({ tours: [only("first", "First tour")], welcomeTargets: false }, storage);
+    await userEvent.click(roleNamed("button", "Start first"));
+    await dialogNamed("First tour");
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]?.answer(new Error("offline"));
+    await vi.waitFor(() => expect(failedOperations()).toEqual(["write"]));
+    await first.stop();
+
+    mountTour({ tours: [only("second", "Second tour")], welcomeTargets: false }, storage);
+    await userEvent.click(roleNamed("button", "Start second"));
+    await dialogNamed("Second tour");
+
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls.map(({ tours }) => tours)).toEqual([["first"], ["second"]]);
+  });
+
+  it("shows a run another Tour finished as completed while that Tour's writes are still on the way", async () => {
+    const release = Promise.withResolvers<void>();
+    onTestFinished(() => release.resolve());
+    let records: TourRecords = {};
+    const storage: TourStorage = {
+      read: () => records,
+      write: async (next) => {
+        await release.promise;
+        records = next;
+      },
+    };
+    const first = mountTour({}, storage);
+    await runWelcome();
+    await first.stop();
+
+    mountTour({}, storage);
+
+    await expect.element(page.getByRole("status", { name: "welcome state" })).toHaveTextContent("completed");
   });
 
   it("counts a write that fails before the first read as storage having answered, and keeps auto-start going", async () => {
@@ -583,6 +815,41 @@ describe("Tour in a shadow root", () => {
       expect(eventsOf().at(-1)).toMatchObject({ _tag: "Showed", stepId: "price" });
     });
     expect(byText(shadow, "button", "Price").id).toBe("fuse-tour-target-welcome.price");
+    expect(decoy.id).toBe("");
+  });
+
+  it("finds an auto-started tour's plain target in the frame it is drawn in", async () => {
+    const frame = document.createElement("iframe");
+    const decoy = document.createElement("div");
+    decoy.setAttribute("data-tour-step", "embedded.welcome");
+    decoy.textContent = "Outer decoy";
+    document.body.append(frame, decoy);
+    onTestFinished(() => {
+      frame.remove();
+      decoy.remove();
+    });
+    const body = frame.contentDocument?.body;
+    if (body === undefined) throw new Error("Expected the frame's document");
+    const embedded = defineTour({
+      id: "embedded",
+      steps: ["welcome"],
+      content: { welcome: { title: "Embedded help" } },
+    });
+    const { host } = mountTour(
+      {
+        tours: [embedded],
+        welcomeTargets: false,
+        plain: [{ step: "embedded.welcome", text: "Frame target" }],
+        autoStart: [{ tour: embedded, delayMs: 0 }],
+        autoOnly: true,
+      },
+      undefined,
+      body
+    );
+
+    await vi.waitFor(() => {
+      expect(byText(host, "[data-tour-step]", "Frame target").id).toBe("fuse-tour-target-embedded.welcome");
+    });
     expect(decoy.id).toBe("");
   });
 });

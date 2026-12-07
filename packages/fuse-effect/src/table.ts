@@ -18,8 +18,8 @@
  *   the overflow and finds the caption on the next animation frame after a resize of the viewport
  *   or the table, or a change to the text, children, `class`, `style` or `id` below the viewport.
  *   It is the one writer of the stop's attributes, which it writes from the measure and from the
- *   table's own `aria-label`, `aria-labelledby` and `tabindex`, so they follow a renamed table and
- *   leave together. React Fuse also remeasures after every render. So an ancestor's change that causes no resize, such as a class that sets the viewport's `overflow`,
+ *   mounted table's own `aria-label`, `aria-labelledby` and `tabindex`, those a `forward` hook sets
+ *   included, so they follow a renamed table and leave together. React Fuse also remeasures after every render. So an ancestor's change that causes no resize, such as a class that sets the viewport's `overflow`,
  *   updates the stop there, and here only at the next resize or change below the viewport. Without
  *   `ResizeObserver` or `MutationObserver` the table gets no stop, as in React Fuse. A table with
  *   its own `tabindex` handles its own focus: the viewport writes `tabindex="-1"` and nothing else,
@@ -36,7 +36,6 @@
  *   has no DataTable to do.
  */
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
@@ -80,38 +79,35 @@ let captionIds = 0;
 /** The attributes the viewport's mount writes: the stop's, and `tabindex` for a table with its own. */
 const STOP_ATTRIBUTES = ["tabindex", "role", "aria-labelledby", "aria-label"] as const;
 
-/** What the viewport's mount reads from the table's own attributes. */
-const StopArgs = {
-  /** Whether the table has its own `tabindex`, and so handles its own focus. */
-  handlesFocus: Schema.Boolean,
-  label: Schema.NullOr(Schema.String),
-  labelledBy: Schema.NullOr(Schema.String),
-};
-type StopArgs = Schema.Struct<typeof StopArgs>["Type"];
+/** The table's own attributes the viewport's stop reads. */
+const NAME_ATTRIBUTES = ["tabindex", "aria-label", "aria-labelledby"] as const;
 
 /** Whether the table overflows a viewport that scrolls, and its caption. */
 type Measure = { readonly scrolls: boolean; readonly caption: HTMLTableCaptionElement | null };
 
 /**
- * Writes the viewport's stop attributes from the last measure and the table's name, and removes the
- * ones it does not write. A caption that names the stop gets a generated id when it has none. A
- * table that handles its own focus gets `tabindex="-1"` and nothing else.
+ * Writes the viewport's stop attributes from the last measure and the table's own name, and removes
+ * the ones it does not write. A caption that names the stop gets a generated id when it has none. A
+ * table with its own `tabindex` handles its own focus, and gets `tabindex="-1"` and nothing else.
  *
  * @param viewport - The `table-viewport` element.
  * @param measure - The last measure.
- * @param args - The table's own name and focus handling.
+ * @param table - The table, whose own `tabindex`, `aria-label` and `aria-labelledby` it reads.
  */
-const writeStop = (viewport: HTMLElement, measure: Measure, args: StopArgs): void => {
-  const stop = !args.handlesFocus && measure.scrolls;
+const writeStop = (viewport: HTMLElement, measure: Measure, table: HTMLTableElement | null): void => {
+  const handlesFocus = table?.hasAttribute("tabindex") === true;
+  const label = table?.getAttribute("aria-label") ?? null;
+  const ownLabelledBy = table?.getAttribute("aria-labelledby") ?? null;
+  const stop = !handlesFocus && measure.scrolls;
   const { caption } = measure;
-  const byCaption = stop && args.labelledBy === null && args.label === null && caption !== null;
+  const byCaption = stop && ownLabelledBy === null && label === null && caption !== null;
   if (byCaption && caption.id === "") caption.id = `fuse-table-caption-${String(++captionIds)}`;
-  const labelledBy = args.labelledBy ?? (byCaption ? caption.id : null);
+  const labelledBy = ownLabelledBy ?? (byCaption ? caption.id : null);
   const wanted = {
-    tabindex: args.handlesFocus ? "-1" : stop ? "0" : null,
+    tabindex: handlesFocus ? "-1" : stop ? "0" : null,
     role: stop ? "group" : null,
     "aria-labelledby": stop ? labelledBy : null,
-    "aria-label": stop ? args.label : null,
+    "aria-label": stop ? label : null,
   } satisfies Record<(typeof STOP_ATTRIBUTES)[number], string | null>;
   for (const name of STOP_ATTRIBUTES) {
     const value = wanted[name];
@@ -120,16 +116,26 @@ const writeStop = (viewport: HTMLElement, measure: Measure, args: StopArgs): voi
   }
 };
 
+/** The viewport's table, its direct child. */
+const tableIn = (viewport: HTMLElement): HTMLTableElement | null =>
+  viewport.querySelector<HTMLTableElement>(":scope > table");
+
 /**
- * Measures whether the table overflows the viewport, and finds its caption, on the next animation
- * frame after a resize or a content change, and reports each measure.
+ * Keeps the viewport's stop: measures whether the table overflows the viewport, and finds its
+ * caption, on the next animation frame after a resize or a content change, and writes the stop
+ * from the last measure, and again at once when the table's own name or `tabindex` changes. A
+ * table that replaces the viewport's child, such as one a `forward` hook gives a new key, takes
+ * over the watch at once with its own caption, name and `tabindex`, and the next frame measures it.
+ * The stop keeps the old overflow until then, so a focused viewport keeps its focus.
  *
  * @param viewport - The `table-viewport` element.
- * @param report - Takes each measure.
  * @returns A function that stops watching.
  */
-const watchOverflow = (viewport: HTMLElement, report: (measured: Measure) => void): (() => void) => {
-  const table = viewport.querySelector<HTMLTableElement>(":scope > table");
+const watchStop = (viewport: HTMLElement): (() => void) => {
+  let table = tableIn(viewport);
+  let last: Measure = { scrolls: false, caption: null };
+  const write = (): void => writeStop(viewport, last, table);
+  write();
   const view = viewport.ownerDocument.defaultView;
   // Without either observer, as in jsdom, the table gets no stop, as in React Fuse.
   if (table === null || view === null || !("ResizeObserver" in view) || !("MutationObserver" in view))
@@ -141,16 +147,37 @@ const watchOverflow = (viewport: HTMLElement, report: (measured: Measure) => voi
     const scrolls =
       viewport.scrollWidth > viewport.clientWidth &&
       SCROLLING_OVERFLOW.has(view.getComputedStyle(viewport).overflowX);
-    report({ scrolls, caption: table.caption });
+    last = { scrolls, caption: table?.caption ?? null };
+    write();
   };
   const schedule = (): void => {
     frame ??= { id: view.requestAnimationFrame(measure), document: view.document };
   };
   const sizes = new view.ResizeObserver(schedule);
+  // The table's own name and `tabindex` may come from the consumer's `forward`, which runs after
+  // `TableRoot` builds the viewport, so the mount reads them from the mounted table.
+  const names = new view.MutationObserver(write);
+  const watchTable = (watched: HTMLTableElement): void => {
+    sizes.observe(watched);
+    names.observe(watched, { attributes: true, attributeFilter: [...NAME_ATTRIBUTES] });
+  };
   sizes.observe(viewport);
-  sizes.observe(table);
-  // `id` is for the caption's, which names the stop. The table's own name reaches the mount's args.
-  const content = new view.MutationObserver(schedule);
+  watchTable(table);
+  /** Moves the watch to the table now in the viewport, with its caption, and writes the stop. */
+  const retarget = (next: HTMLTableElement | null): void => {
+    if (table !== null) sizes.unobserve(table);
+    names.disconnect();
+    table = next;
+    last = { scrolls: last.scrolls, caption: next?.caption ?? null };
+    if (next !== null) watchTable(next);
+    write();
+  };
+  // `id` is for the caption's, which names the stop.
+  const content = new view.MutationObserver(() => {
+    const next = tableIn(viewport);
+    if (next !== table) retarget(next);
+    schedule();
+  });
   content.observe(viewport, {
     subtree: true,
     childList: true,
@@ -162,6 +189,7 @@ const watchOverflow = (viewport: HTMLElement, report: (measured: Measure) => voi
   return () => {
     sizes.disconnect();
     content.disconnect();
+    names.disconnect();
     // Through the window that scheduled the frame, which no longer shows the viewport's document
     // once the consumer moves the table into another document.
     if (frame !== null) windowShowing(frame.document)?.cancelAnimationFrame(frame.id);
@@ -170,45 +198,26 @@ const watchOverflow = (viewport: HTMLElement, report: (measured: Measure) => voi
 
 /**
  * The viewport's tab stop. The mount measures the overflow and writes the stop's attributes from
- * the measure and from the table's own name and `tabindex`, its args, so a renamed table's stop
+ * the measure and from the mounted table's own name and `tabindex`, so a renamed table's stop
  * follows it. It is the one writer of those attributes, and it keeps its state on the viewport
  * that holds it, so two tables in one view need no `key`. It sends nothing: the stream holds the
  * watch open until the viewport goes, as the kit's own direction tracking does.
  */
 const WatchScrollStop = Mount.makeStream(
   "Fuse.Table.WatchScrollStop",
-  { args: StopArgs },
+  {},
   // The viewport is the wrapper's own element, so the mount takes any node and watches only an
   // HTML element, which the viewport always is in a browser host.
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a mount on an unannotated builder gets no node type, so it narrows the host node itself
-  (viewport: unknown, args, changes) =>
-    Stream.callback<never>(() => {
-      if (!isHTMLElement(viewport)) return Effect.void;
-      let current = args;
-      let last: Measure = { scrolls: false, caption: null };
-      const write = (): void => writeStop(viewport, last, current);
-      return Effect.acquireRelease(
-        Effect.sync(() => {
-          write();
-          return watchOverflow(viewport, (measured) => {
-            last = measured;
-            write();
-          });
-        }),
-        (stop) => Effect.sync(stop)
-      ).pipe(
-        Effect.tap(() =>
-          Effect.forkScoped(
-            Stream.runForEach(changes, (next) =>
-              Effect.sync(() => {
-                current = next;
-                write();
-              })
-            )
+  (viewport: unknown) =>
+    Stream.callback<never>(() =>
+      isHTMLElement(viewport)
+        ? Effect.acquireRelease(
+            Effect.sync(() => watchStop(viewport)),
+            (stop) => Effect.sync(stop)
           )
-        )
-      );
-    })
+        : Effect.void
+    )
 );
 
 /**
@@ -234,13 +243,7 @@ export const TableRoot = <Msg, R = never>(
         h.div
           .attr("data-slot", "table-viewport")
           .class(tableViewportClass)
-          .onMount(
-            WatchScrollStop({
-              handlesFocus: node.elementAttrs.tabindex !== undefined,
-              label: node.elementAttrs["aria-label"] ?? null,
-              labelledBy: node.elementAttrs["aria-labelledby"] ?? null,
-            })
-          )
+          .onMount(WatchScrollStop())
           .children(node),
         // While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
         // z-index stacks inside it, and this later sibling paints the outline above them.

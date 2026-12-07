@@ -138,7 +138,7 @@ export const parity: ParityModule = {
     'sidebar/mobile sidebar: data-base-ui-focusable="" only in React': BASE_UI_FOCUSABLE,
     'sidebar/mobile sidebar: data-drawer-popup="→?" only in Effect': KIT_DRAWER,
   },
-  idReferences: [],
+  idReferences: ["data-drawer-popup", "data-drawer-backdrop", "data-dialog-portal", "data-dialog-backdrop"],
   // The recipes and the density roles select these.
   gatedData: [
     "data-state",

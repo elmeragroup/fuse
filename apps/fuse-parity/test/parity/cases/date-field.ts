@@ -8,7 +8,7 @@ import { differenceCase, forCases, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { settledDialog } from "../settle";
 import { BASE_UI_FOCUSABLE, BASE_UI_TRIGGER } from "../shared-causes";
-import { CALENDAR_SLOTS, HEADING_SPAN, calendarCauses } from "./calendar";
+import { CALENDAR_GATED_DATA, CALENDAR_SLOTS, HEADING_SPAN, calendarCauses } from "./calendar";
 
 /** The frame, the box and the picker's own parts, as both renderers slot them. */
 const FIELD_SLOTS = new Set([
@@ -146,7 +146,6 @@ export const parity: ParityModule = {
     ),
   ],
   expected: {
-    'date-picker/empty date-picker-input: data-empty="" only in React': ROW_EMPTY,
     ...forCases(FIELDS, "date-field-input: 0 in React, 1 in Effect", SEGMENTS),
     ...forCases(FIELDS, "date-input-segment: 5 in React, 0 in Effect", SEGMENTS),
     ...forCases(PICKERS, "date-input-segment: 5 in React, 0 in Effect", SEGMENTS),
@@ -158,7 +157,7 @@ export const parity: ParityModule = {
     ...forCases(PICKERS, 'field-group: aria-labelledby="→field-label" only in React', SINGLE_INPUT),
     ...forCases(
       field("default", "disabled", "read-only", "sm"),
-      'field-group: aria-describedby="→span →field-description" only in React',
+      'field-group: aria-describedby="→field > span →field-description" only in React',
       SINGLE_INPUT
     ),
     ...forCases(
@@ -168,7 +167,7 @@ export const parity: ParityModule = {
     ),
     ...forCases(
       field("invalid"),
-      'field-group: aria-describedby="→span →field-error →field-description" only in React',
+      'field-group: aria-describedby="→field > span →field-error →field-description" only in React',
       SINGLE_INPUT
     ),
     ...forCases(
@@ -213,14 +212,19 @@ export const parity: ParityModule = {
     ...calendarCauses(["date-picker/open"], [], []),
   },
   recorded: {
+    'date-picker/empty date-picker-input: data-empty="" only in React': ROW_EMPTY,
     ...forCases(FIELDS, "field > input: 1 in React, 0 in Effect", HIDDEN_ISO_INPUT),
-    ...forCases(FIELDS, 'field-label: for="→input" (React) / "→date-field-input" (Effect)', HIDDEN_ISO_INPUT),
+    ...forCases(
+      FIELDS,
+      'field-label: for="→field > input" (React) / "→date-field-input" (Effect)',
+      HIDDEN_ISO_INPUT
+    ),
     ...forCases(FILLED_FIELDS, "field > span: 1 in React, 0 in Effect", SELECTED_NOTE),
     ...forCases(FIELDS, "field-group > span: 0 in React, 1 in Effect", KIT_INPUT_WRAPPER),
     ...forCases(PICKERS, "date-picker > input: 1 in React, 0 in Effect", HIDDEN_ISO_INPUT),
     ...forCases(
       PICKERS,
-      'field-label: for="→input" (React) / "→date-picker-input" (Effect)',
+      'field-label: for="→field-group > input" (React) / "→date-picker-input" (Effect)',
       HIDDEN_ISO_INPUT
     ),
     ...forCases(PICKERS, "field-group > input: 1 in React, 0 in Effect", HIDDEN_ISO_INPUT),
@@ -276,5 +280,6 @@ export const parity: ParityModule = {
     ),
   },
   idReferences: ["data-date-picker-input", "data-date-picker-trigger"],
-  gatedData: [],
+  // The open picker's calendar.
+  gatedData: CALENDAR_GATED_DATA,
 };

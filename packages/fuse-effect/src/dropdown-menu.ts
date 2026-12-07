@@ -38,9 +38,9 @@
  *   `false` wins over it.
  * - Submenus: a submenu is another `DropdownMenu` drawn inside the parent's popup, with the
  *   parent's item value as `parentItem`. Its trigger is
- *   `menu.item({ element: submenu.submenuTrigger(h.div), value })`: the parent's `item` sees the
- *   sub-trigger's slot and adds the item behavior only, so the row keeps the sub-trigger's face and
- *   its `CaretRight` at its end.
+ *   `menu.item({ element: submenu.submenuTrigger(h.div), value })`: the parent's `item` knows the
+ *   sub-trigger and adds the item behavior only, so the row keeps the sub-trigger's face, its slot,
+ *   a renamed one too, and its `CaretRight` at its end.
  * - Placement: `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding` and
  *   `collisionAvoidance` go to the kit's `Positioning` through the menu's `props`. The defaults are
  *   React Fuse's: a root menu opens `bottom`, `start`, 4px from its trigger, and a submenu opens on
@@ -134,6 +134,16 @@ type KitMenuOptions<Msg, RV, RF> = Parameters<typeof KitMenu<Msg, RV, RF>>[1];
 const slots = dropdownMenuVariants();
 
 const SUB_TRIGGER_SLOT = "dropdown-menu-sub-trigger";
+
+/**
+ * The caret hooks `submenuTrigger` adds. A builder keeps its hooks through every copy, so the
+ * parent's `item` finds a submenu's trigger by its hook, after the consumer renames its slot too.
+ */
+const submenuCarets = new WeakSet<View.Forward>();
+
+/** Whether `element` was drawn by a `submenuTrigger`. */
+const isSubmenuTrigger = <Msg, R>(element: TagBuilder<Msg, R, "div">): boolean =>
+  element.hooks?.some((hook) => submenuCarets.has(hook)) === true;
 
 /** How a menu's positioner is drawn: it is the kit's manual popover, rounded, and guarded in a label. */
 const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: true };
@@ -286,34 +296,37 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
     ...kit,
     props,
     view: (menu) => {
-      const checkboxItem: KitMenuParts["checkboxItem"] = (options) =>
-        menu.checkboxItem({
-          ...options,
-          element: styled(options.element, slots.checkableItem(), {
-            "data-slot": "dropdown-menu-checkbox-item",
-          }),
-        });
-      const checkboxItemIndicator: KitMenuParts["checkboxItemIndicator"] = (options) =>
-        menu.checkboxItemIndicator({
-          ...options,
-          element: styled(options.element, slots.itemIndicator(), {
-            "data-slot": "dropdown-menu-checkbox-item-indicator",
-          }),
-        });
-      const radioItem: KitMenuParts["radioItem"] = (options) =>
-        menu.radioItem({
-          ...options,
-          element: styled(options.element, slots.checkableItem(), {
-            "data-slot": "dropdown-menu-radio-item",
-          }),
-        });
-      const radioItemIndicator: KitMenuParts["radioItemIndicator"] = (options) =>
-        menu.radioItemIndicator({
-          ...options,
-          element: styled(options.element, slots.itemIndicator(), {
-            "data-slot": "dropdown-menu-radio-item-indicator",
-          }),
-        });
+      // The kit gives the checkbox and radio items one type, and their indicators another.
+      const checkable =
+        (part: KitMenuParts["checkboxItem"], slot: string): KitMenuParts["checkboxItem"] =>
+        (options) =>
+          part({
+            ...options,
+            element: styled(options.element, slots.checkableItem(), { "data-slot": slot }),
+          });
+      const indicator =
+        (part: KitMenuParts["checkboxItemIndicator"], slot: string): KitMenuParts["checkboxItemIndicator"] =>
+        (options) =>
+          part({
+            ...options,
+            element: styled(options.element, slots.itemIndicator(), { "data-slot": slot }),
+          });
+      const checkboxItem = checkable(menu.checkboxItem, "dropdown-menu-checkbox-item");
+      const checkboxItemIndicator = indicator(
+        menu.checkboxItemIndicator,
+        "dropdown-menu-checkbox-item-indicator"
+      );
+      const radioItem = checkable(menu.radioItem, "dropdown-menu-radio-item");
+      const radioItemIndicator = indicator(menu.radioItemIndicator, "dropdown-menu-radio-item-indicator");
+      const checkableRow =
+        (
+          item: KitMenuParts["checkboxItem"],
+          mark: KitMenuParts["checkboxItemIndicator"]
+        ): DropdownMenuParts<Msg>["checkboxItemRow"] =>
+        ({ element, value, closeOnClick, inset }) =>
+          item({ element: element.attr("data-inset", insetAttr(inset)), value, closeOnClick }).children(
+            mark({ element: h.span, value })?.children(Check(h))
+          );
       // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
       return OverlayExclusionReader(h, {
         view: ({ excluded }) =>
@@ -353,23 +366,23 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
                           selfFocusRingClass
                         ),
                       }),
-                    submenuTrigger: (element) =>
-                      menu.submenuTrigger(
-                        styled(element.attrs({ "data-slot": SUB_TRIGGER_SLOT }), slots.subTrigger()).forward(
-                          (node) =>
-                            node.children(CaretRight(h, { element: h.svg.class(slots.subTriggerCaret()) }))
-                        )
-                      ),
+                    submenuTrigger: (element) => {
+                      const face = styled(
+                        element.attrs({ "data-slot": SUB_TRIGGER_SLOT }),
+                        slots.subTrigger()
+                      ).forward((node) =>
+                        node.children(CaretRight(h, { element: h.svg.class(slots.subTriggerCaret()) }))
+                      );
+                      const caret = face.hooks?.at(-1);
+                      if (caret !== undefined) submenuCarets.add(caret);
+                      return menu.submenuTrigger(face);
+                    },
                     item: ({ element, value, closeOnClick, inset, variant = "default" }) =>
-                      // A submenu's trigger already carries its slot and face, so it takes the item's behavior only.
-                      element.elementAttrs["data-slot"] === SUB_TRIGGER_SLOT
-                        ? menu.item({
-                            element: element.attr("data-inset", insetAttr(inset)),
-                            value,
-                            closeOnClick,
-                          })
-                        : menu.item({
-                            element: styled(
+                      menu.item({
+                        // A submenu's trigger already carries its slot and face, so it takes the item's behavior only.
+                        element: isSubmenuTrigger(element)
+                          ? element.attr("data-inset", insetAttr(inset))
+                          : styled(
                               element.attrs({
                                 "data-slot": "dropdown-menu-item",
                                 "data-inset": insetAttr(inset),
@@ -377,9 +390,9 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
                               }),
                               slots.item()
                             ),
-                            value,
-                            closeOnClick,
-                          }),
+                        value,
+                        closeOnClick,
+                      }),
                     linkItem: ({ element, value, closeOnClick }) =>
                       menu.linkItem({
                         element: styled(
@@ -393,20 +406,10 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
                     checkboxItemIndicator,
                     radioItem,
                     radioItemIndicator,
-                    checkboxItemRow: ({ element, value, closeOnClick, inset }) =>
-                      checkboxItem({
-                        element: element.attr("data-inset", insetAttr(inset)),
-                        value,
-                        closeOnClick,
-                      }).children(checkboxItemIndicator({ element: h.span, value })?.children(Check(h))),
+                    checkboxItemRow: checkableRow(checkboxItem, checkboxItemIndicator),
                     radioGroup: (element) =>
                       menu.radioGroup(element.attrs({ "data-slot": "dropdown-menu-radio-group" })),
-                    radioItemRow: ({ element, value, closeOnClick, inset }) =>
-                      radioItem({
-                        element: element.attr("data-inset", insetAttr(inset)),
-                        value,
-                        closeOnClick,
-                      }).children(radioItemIndicator({ element: h.span, value })?.children(Check(h))),
+                    radioItemRow: checkableRow(radioItem, radioItemIndicator),
                     group: ({ element, group }) =>
                       menu.group({ element: element.attrs({ "data-slot": "dropdown-menu-group" }), group }),
                     groupLabel: ({ element, group, inset }) =>

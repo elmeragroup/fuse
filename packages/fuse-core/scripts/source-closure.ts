@@ -329,15 +329,15 @@ export function walkImportedSourceFiles(packageRoot: string, entryFiles: readonl
 }
 
 /**
- * The packed files a consumer's bundler or compiler reads: code, declarations and styles. The check
- * skips `.map` files on purpose. A map's `sourcesContent` holds the original source, core's
- * specifiers included, and no tool resolves an import from it.
+ * The packed files a consumer's package manager, bundler or compiler reads: manifests, code,
+ * declarations and styles. The check skips `.map` files on purpose. A map's `sourcesContent` holds
+ * the original source, core's specifiers included, and no tool resolves an import from it.
  */
-const CONSUMED_FILE = /\.(?:js|d\.ts|css)$/u;
+const CONSUMED_FILE = /(?:^|\/)package\.json$|\.(?:js|d\.ts|css)$/u;
 
 /**
  * The first way the packed tarball fails to inline core: an entry with a `node_modules` segment, a
- * consumed file that names `@elmeragroup/fuse-core`, or a core module the source closure imports
+ * consumed file, the manifest included, that names `@elmeragroup/fuse-core`, or a core module the source closure imports
  * whose `.js` or `.d.ts` is missing from `core/`. The entries come from the archive itself, before a check links any
  * dependencies into an extraction.
  *

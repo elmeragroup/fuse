@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { DateRangePicker } from "../src/date-range-picker";
 import { FieldSet } from "../src/field";
+import { LocaleProvider, SupportedLocaleSchema } from "../src/locale-provider";
 import { dateRangePickerView } from "./date-range-picker-view";
 import { mountEffect } from "./mount";
 
@@ -42,6 +43,12 @@ const FixtureProps = Schema.Struct({
   fenceOnMonth: Schema.Boolean,
   /** Whether each named time is required and starts empty, with `withTime`. */
   timeRequired: Schema.Boolean,
+  /** Whether each time names no form of its own, so it takes the picker's, with `withTime`. */
+  inheritTimeForm: Schema.Boolean,
+  /** Whether "This week" lists its end before its start, with `presets`. */
+  reversedPreset: Schema.Boolean,
+  /** The locale of a `LocaleProvider` around the form, or none. */
+  provider: Schema.NullOr(SupportedLocaleSchema),
 });
 
 export type FixtureOptions = typeof FixtureProps.Type;
@@ -70,6 +77,9 @@ const DEFAULTS: FixtureOptions = {
   externalForm: false,
   fenceOnMonth: false,
   timeRequired: false,
+  inheritTimeForm: false,
+  reversedPreset: false,
+  provider: null,
 };
 
 const Message = UiSchema.TaggedEnum({
@@ -100,8 +110,9 @@ const SET_RANGE = { start: day("2026-10-26"), end: day("2026-10-30") };
 /**
  * A Fuse DateRangePicker in a form, its range, month and open state in the model, and its events
  * printed. Keys stand in for a consumer's own updates, without moving focus: F2 sets `minOnF2`,
- * F4 clears the range, F6 enables a picker a `Picked` or a month disabled, F8 sets the range
- * to October 26–30, and F9 passes `locale` where the provider's default stood.
+ * F4 clears the range, F6 enables a picker a `Picked` or a month disabled, F7 sets the range the
+ * props started with, F8 sets the range to October 26–30, and F9 passes `locale` where the
+ * provider's default stood.
  */
 const Fixture = Html.component({
   name: "DateRangePickerFixture",
@@ -156,6 +167,13 @@ const Fixture = Html.component({
           return $.evolve({ range: null });
         case "F6":
           return $.evolve({ fenced: false });
+        case "F7":
+          return $.evolve({
+            range:
+              $.props.start === null || $.props.end === null
+                ? null
+                : { start: day($.props.start), end: day($.props.end) },
+          });
         case "F8":
           return $.evolve({ range: SET_RANGE });
         case "F9":
@@ -174,7 +192,7 @@ const Fixture = Html.component({
             props: {
               value: p.timeRequired ? null : TimeOfDay.make(value),
               name,
-              form,
+              form: p.inheritTimeForm ? undefined : form,
               required: p.timeRequired,
             },
             onEmit: {
@@ -221,7 +239,8 @@ const Fixture = Html.component({
           p.presets
             ? parts.presets(h.div).children(
                 ...PRESETS.map(([text, start, end]) => {
-                  const range = { start: day(start), end: day(end) };
+                  const reversed = p.reversedPreset && text === "This week";
+                  const range = { start: day(reversed ? end : start), end: day(reversed ? start : end) };
                   return parts
                     .preset({ element: h.label, range })
                     .key(text)
@@ -248,7 +267,7 @@ const Fixture = Html.component({
     const body = h.form
       .attrs({ "aria-label": "Booking", id: BOOKING_FORM })
       .on("keydown", ({ key }) =>
-        ["F2", "F4", "F6", "F8", "F9"].includes(key) ? Message.PressedKey({ key }) : undefined
+        ["F2", "F4", "F6", "F7", "F8", "F9"].includes(key) ? Message.PressedKey({ key }) : undefined
       )
       .on(
         "submit",
@@ -263,7 +282,10 @@ const Fixture = Html.component({
         p.saveButton ? h.button.attr("type", "submit").children("Save") : null,
         h.output.attr("aria-label", "Events").children(model.events.join(","))
       );
-    return p.externalForm ? h.div.children(body, fieldSet) : body;
+    const content = p.externalForm ? h.div.children(body, fieldSet) : body;
+    return p.provider === null
+      ? content
+      : LocaleProvider(h, { props: { locale: p.provider }, view: () => content });
   },
 });
 

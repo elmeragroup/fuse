@@ -5,6 +5,7 @@ import type { TableFixtureOptions } from "../../fixtures/effect/table";
 import { renderTableOracle } from "../../fixtures/react/table";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { SKELETON_GATED_DATA } from "./skeleton";
 
 const SLOTS = new Set([
   "table-container",
@@ -40,6 +41,9 @@ const frames = async (): Promise<void> => {
   for (const _ of [1, 2]) await new Promise((resolve) => requestAnimationFrame(resolve));
 };
 
+/** The Table attributes its recipes select, wherever Table parts are drawn. */
+export const TABLE_GATED_DATA = ["data-state", "data-font-weight"];
+
 /** The Table in each of its states. */
 export const parity: ParityModule = {
   order: 1000,
@@ -61,5 +65,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  gatedData: ["data-state", "data-font-weight"],
+  gatedData: [...TABLE_GATED_DATA, ...SKELETON_GATED_DATA],
 };

@@ -1,4 +1,4 @@
-import { isHTMLElement } from "./dom-node";
+import { isHTMLElement, isNode, isPointerEvent } from "./dom-node";
 
 /**
  * How long a touch press waits for its click once the touch lifts. A browser sends a tap's compat
@@ -23,20 +23,22 @@ type ReleasedPress = {
  * Whether `click` is the click that `press`'s release brought: trusted, from a pointer, and landing
  * on the pressed path. A mouse or pen click carries the press's pointer id. A touch's compat click
  * may not, since WebKit sends a touch's pointerup with id 0 and its click with id 1. A click that is
- * no `PointerEvent`, in an engine without them, carries no id. A keyboard click, with a `detail` of
- * 0, a consumer's `click()` and another pointer's click are not the press's click. The caller
- * checks that the press has been released.
+ * no `PointerEvent`, in an engine without them, carries no id. It reads `PointerEvent` from the
+ * target's window, so a click in a same-origin frame keeps its id check. A keyboard click, with a
+ * `detail` of 0, a consumer's `click()` and another pointer's click are not the press's click. The
+ * caller checks that the press has been released.
  *
  * @param press - The released press.
  * @param click - The click.
  * @returns Whether the click is the press's.
  */
 export function isPressClick(press: ReleasedPress, click: MouseEvent): boolean {
-  if (!click.isTrusted || click.detail === 0 || click.target === null) return false;
-  if (!press.path.includes(click.target)) return false;
+  const { target } = click;
+  if (!click.isTrusted || click.detail === 0 || target === null) return false;
+  if (!press.path.includes(target)) return false;
   return (
     press.pointerType === "touch" ||
-    !(click instanceof globalThis.PointerEvent) ||
+    !(isNode(target) && isPointerEvent(click, target)) ||
     click.pointerId === press.pointerId
   );
 }

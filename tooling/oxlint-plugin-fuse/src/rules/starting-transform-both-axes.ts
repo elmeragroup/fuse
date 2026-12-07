@@ -1,5 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins";
 
+import { memberProperty } from "../ast-names.ts";
 import { descendants } from "../ast-walk.ts";
 import { classesOf, parseClass } from "../class-token.ts";
 import type { ClassToken } from "../class-token.ts";
@@ -82,14 +83,7 @@ function isMergeCall(node: ESTree.Node): boolean {
 
 /** Whether a node is an Effect UI builder's `.class(...)` call, which takes one element's class list. */
 function isClassCall(node: ESTree.Node): boolean {
-  if (node.type !== "CallExpression") return false;
-  const { callee } = node;
-  return (
-    callee.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.property.type === "Identifier" &&
-    callee.property.name === "class"
-  );
+  return node.type === "CallExpression" && memberProperty(node.callee) === "class";
 }
 
 /**

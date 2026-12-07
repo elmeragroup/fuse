@@ -5,6 +5,7 @@ import type { ButtonGroupFixtureOptions } from "../../fixtures/effect/button-gro
 import { renderButtonGroupOracle } from "../../fixtures/react/button-group";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
 
 const SLOTS = new Set(["button-group", "button-group-separator", "button-group-text", "button"]);
 
@@ -29,5 +30,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  gatedData: [],
+  gatedData: BUTTON_GATED_DATA,
 };

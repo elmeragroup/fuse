@@ -34,7 +34,7 @@ const PlansMessage = UiSchema.TaggedEnum({
  */
 const Plans = Html.component({
   name: "Plans",
-  props: Schema.Struct({ invalid: Schema.Boolean }),
+  props: Schema.Struct({ invalid: Schema.Boolean, groupDisabled: Schema.Boolean }),
   model: Schema.Struct({ value: Schema.Array(Schema.String), wrap: Schema.Boolean }),
   message: PlansMessage,
 }).make({
@@ -51,7 +51,7 @@ const Plans = Html.component({
           label: "Plans",
           errorMessage: "Pick a plan.",
           invalid: h.props.invalid,
-          props: { value: model.value, name: "plans" },
+          props: { value: model.value, name: "plans", disabled: h.props.groupDisabled },
           onEmit: { Updated: ({ value }) => PlansMessage.Updated({ value }) },
           view: (group) =>
             group.root(h.div).children(
@@ -93,8 +93,11 @@ const Plans = Html.component({
     ),
 });
 
-const mount = (parent?: Element, invalid = false) =>
-  mountEffect((container, key) => BrowserHost.mount(Plans, { invalid }, container, { key }), parent);
+const mount = (parent?: Element, invalid = false, groupDisabled = false) =>
+  mountEffect(
+    (container, key) => BrowserHost.mount(Plans, { invalid, groupDisabled }, container, { key }),
+    parent
+  );
 
 // Substring match on purpose: the card's name joins its tags, title and description.
 const card = (name: string) => page.getByRole("checkbox", { name, exact: false });
@@ -192,6 +195,12 @@ describe("CheckboxCard", () => {
     expect(getComputedStyle(muted).backgroundColor).toBe(cssVarColor(muted, "--muted"));
     expect(getComputedStyle(surface("Glass")).opacity).toBe("0.5");
     expect(getComputedStyle(plain).opacity).toBe("1");
+  });
+
+  it("paints the disabled face when the card inherits disabled from the group", async () => {
+    mount(undefined, false, true);
+    await expect.element(card("Insurance")).toBeDisabled();
+    expect(getComputedStyle(surface("Insurance")).opacity).toBe("0.5");
   });
 
   it("crossfades the circle out and the filled check in as the card is checked", async () => {

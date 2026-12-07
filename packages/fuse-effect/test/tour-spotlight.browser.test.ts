@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { nextFrames, pollFrames } from "../../fuse/test/animation-frames.ts";
@@ -212,6 +212,40 @@ describe("Tour spotlight", () => {
     await vi.waitFor(() => {
       expect(covers()).toBe(true);
     });
+  });
+
+  it("moves the lit hole to the element the page puts in place of the step's element", async () => {
+    const placed = (top: number) => {
+      const target = document.createElement("div");
+      target.id = "usage-panel";
+      target.setAttribute("data-tour-step", "welcome.usage");
+      target.style.cssText = `position:fixed;left:80px;top:${String(top)}px;width:120px;height:40px`;
+      target.textContent = "Usage panel";
+      return target;
+    };
+    const first = placed(120);
+    const replacement = placed(300);
+    document.body.append(first);
+    onTestFinished(() => {
+      first.remove();
+      replacement.remove();
+    });
+    mountTour({ ...guided, welcomeTargets: false });
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    await dialogNamed("Welcome");
+    await userEvent.click(roleNamed("button", "Next"));
+    await settle(await dialogNamed("Usage"));
+    // Unit under test: which element the lit hole surrounds. Oracle: the element's own box.
+    const surrounds = (target: HTMLElement) => {
+      const hole = cutoutOf().getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      return hole.top <= box.top && hole.bottom >= box.bottom;
+    };
+    await expect.poll(() => surrounds(first)).toBe(true);
+
+    first.replaceWith(replacement);
+
+    await expect.poll(() => surrounds(replacement)).toBe(true);
   });
 });
 

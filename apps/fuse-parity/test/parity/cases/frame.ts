@@ -5,6 +5,7 @@ import type { FrameFixtureOptions } from "../../fixtures/effect/frame";
 import { renderFrameOracle } from "../../fixtures/react/frame";
 import { differenceCase } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { TABLE_GATED_DATA } from "./table";
 
 const SLOTS = new Set([
   "frame",
@@ -39,5 +40,5 @@ export const parity: ParityModule = {
   expected: {},
   recorded: {},
   idReferences: [],
-  gatedData: ["data-layout", "data-sole-table"],
+  gatedData: ["data-layout", "data-sole-table", ...TABLE_GATED_DATA],
 };

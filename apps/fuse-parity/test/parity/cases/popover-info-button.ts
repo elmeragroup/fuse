@@ -7,6 +7,7 @@ import { differenceCase, openedDifferences } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { settledDialog } from "../settle";
 import { BASE_UI_FOCUSABLE, BASE_UI_TRIGGER, KIT_TRIGGER } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The parts of the PopoverInfoButton: Popover's trigger as a Button, its popup and the body. */
 const SLOTS = new Set(["popover-trigger", "button", "popover-content", "popover-info-button-body"]);
@@ -39,6 +40,6 @@ export const parity: ParityModule = {
       KIT_TRIGGER,
     'popover-info-button/open popover-content: data-base-ui-focusable="" only in React': BASE_UI_FOCUSABLE,
   },
-  idReferences: [],
-  gatedData: [],
+  idReferences: ["data-dialog-trigger"],
+  gatedData: BUTTON_GATED_DATA,
 };

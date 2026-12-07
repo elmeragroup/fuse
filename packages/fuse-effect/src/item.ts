@@ -110,9 +110,9 @@ const makeItemGroupReader = <const Part extends string>(part: Part) =>
     parts: (p) => ({ group: p.reads.group }),
   });
 
-const RootGroupReader = makeItemGroupReader("ItemRoot");
+const RootGroupReader = makeItemGroupReader("Item.Root");
 
-const SeparatorGroupReader = makeItemGroupReader("ItemSeparator");
+const SeparatorGroupReader = makeItemGroupReader("Item.Separator");
 
 /** Options for `Item.Group`. */
 export type ItemGroupOptions<Msg, RV> = {

@@ -25,7 +25,8 @@
  * - Forms: the portal stays where the dialog is drawn, so a dialog drawn inside a `<form>` belongs
  *   to it. Cancel and the action are `type="button"` and submit nothing. The popup cancels each
  *   auto-repeat of a held Enter, so the Enter that submitted a form and opened the dialog cannot
- *   press Cancel or the action; a fresh press still does. React Fuse moves the popup to the end of
+ *   press Cancel or the action; a fresh press still does. The guard is on the `popup` part, so a
+ *   dialog composed from `portal` and `popup` has it too. React Fuse moves the popup to the end of
  *   its theme scope.
  * - Strings: Cancel's text is `cancelLabel` when given, else the `cancel` string in the `locale`
  *   option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
@@ -55,7 +56,7 @@ import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 import { DialogEvents, AlertDialog as KitAlertDialog } from "effect/ui/kit";
 import type { AlertDialogParts as KitAlertDialogParts } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { alertDialogVariants } from "@elmeragroup/fuse-core/components/alert-dialog/alert-dialog-variants";
 import { alertDialogStrings } from "@elmeragroup/fuse-core/components/alert-dialog/intl/index";
@@ -223,9 +224,17 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
             },
             view: () =>
               EnterRepeatGuard(h, {
-                view: (guard) =>
-                  view({
+                view: (guard) => {
+                  // The popup carries the guard, so a dialog composed from `portal` and `popup`
+                  // ignores the held Enter too.
+                  const popup: KitAlertDialogParts["popup"] = View.wrapPart(
+                    dialog.popup,
+                    <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                      guard.root(dialog.popup(element))
+                  );
+                  return view({
                     ...dialog,
+                    popup,
                     portal: excluded ? excludedPortal : dialog.portal,
                     trigger: (element) =>
                       dialog.trigger(
@@ -246,6 +255,8 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                           locale,
                           strings: alertDialogStrings,
                           name: "cancel",
+                          // Cancel may hold focus, so a label that arrives later keeps the button.
+                          keepReader: true,
                         },
                         (label) => {
                           const close = dialog.close(h.button.attr("data-dialog-action-type", "secondary"));
@@ -278,39 +289,36 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                             dialogVariants({ backdropBlur: contentOptions.backdropBlur ?? true }).overlay()
                           )
                         ),
-                        guard
-                          .root(
-                            dialog.popup(
-                              styled(
-                                h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                                dialogContentVariants({ size: contentOptions.size ?? "md" })
-                              )
+                        popup(
+                          styled(
+                            h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
+                            dialogContentVariants({ size: contentOptions.size ?? "md" })
+                          )
+                        ).children(
+                          h.div
+                            .attrs({ "data-slot": "dialog-header" })
+                            .class(cn(slots.header(), alert.header()))
+                            .children(
+                              dialog
+                                .title(styled(h.h2.attrs({ "data-slot": "dialog-title" }), slots.title()))
+                                .class(alert.title())
+                                .children(contentOptions.title),
+                              h.div.class(alert.titleLine()).children(icon)
+                            ),
+                          dialog
+                            .description(
+                              styled(h.p.attrs({ "data-slot": "dialog-description" }), slots.description())
                             )
-                          )
-                          .children(
-                            h.div
-                              .attrs({ "data-slot": "dialog-header" })
-                              .class(cn(slots.header(), alert.header()))
-                              .children(
-                                dialog
-                                  .title(styled(h.h2.attrs({ "data-slot": "dialog-title" }), slots.title()))
-                                  .class(alert.title())
-                                  .children(contentOptions.title),
-                                h.div.class(alert.titleLine()).children(icon)
-                              ),
-                            dialog
-                              .description(
-                                styled(h.p.attrs({ "data-slot": "dialog-description" }), slots.description())
-                              )
-                              .children(...body),
-                            h.div
-                              .attrs({ "data-slot": "dialog-footer" })
-                              .class(slots.footer())
-                              .children(cancel, action)
-                          )
+                            .children(...body),
+                          h.div
+                            .attrs({ "data-slot": "dialog-footer" })
+                            .class(slots.footer())
+                            .children(cancel, action)
+                        )
                       );
                     },
-                  }),
+                  });
+                },
               }),
           });
         },

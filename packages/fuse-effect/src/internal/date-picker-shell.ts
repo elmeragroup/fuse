@@ -17,6 +17,7 @@ import { CalendarBlank } from "@elmeragroup/fuse-core/icons/phosphor/calendar-bl
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { editBuilt } from "./calendar-grid";
+import type { MarkupPart } from "./calendar-grid";
 import { dateBoxAttributes, flag, present } from "./date-entry";
 import type { DateBoxState } from "./date-entry";
 import { DATE_ENTRY_RING, dateEntryInputClass } from "./date-entry-class";
@@ -38,9 +39,6 @@ const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-
 
 /** The kit picker's parts. */
 type KitParts = Component.Headless.Parts<typeof KitDatePicker>;
-
-/** A part that takes the consumer's builder of one tag and returns it. */
-type MarkupPart<Tag extends string> = <B extends View.PartTarget<Tag>>(element: B) => ReturnType<B["attr"]>;
 
 /** What a preset part takes: the consumer's builder and the day the preset picks. */
 export type DatePickerPresetOptions<B> = {
@@ -179,8 +177,12 @@ export type PickerShellContext<Msg> = {
   readonly frame: FieldFrameParts<Msg, "label">;
   readonly adapter: Component.Headless.Parts<typeof Positioner>;
   readonly keys: Component.Headless.Parts<typeof PickerKeys>;
-  /** The core's part that asks to close a picker disabled while open. */
+  /** The core's part that asks to close on the gestures the kit's picker misses. */
   readonly dismissal: DatePickerCoreParts["dismissal"];
+  /** The core's part that gives the input its custom validity. */
+  readonly validity: DatePickerCoreParts["validity"];
+  /** The message of a value out of bounds or unavailable, `""` while valid. */
+  readonly failure: string;
   /** The id the field's label points at, which the input takes. */
   readonly inputId: string;
   /** The trigger's id, which the popup anchors to. */
@@ -304,6 +306,8 @@ export const pickerShellParts = <Msg>(
     adapter,
     keys,
     dismissal,
+    validity,
+    failure,
     inputId,
     triggerId,
     name,
@@ -338,16 +342,21 @@ export const pickerShellParts = <Msg>(
           present({ "data-slot": "field-group", "data-size": size, ...groupState })
         )
       ),
+    // The value's message is the input's custom validity, so the form refuses the value the picker
+    // shows invalid.
     input: View.wrapPart(
       picker.input,
       <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
-        picker.input(
-          styled(frame.member(element), cn(dateEntryInputClass, styles.input()), {
-            id: inputId,
-            "data-slot": "date-picker-input",
-            "data-size": size,
-            ...DATE_ENTRY_RING,
-          })
+        validity(
+          picker.input(
+            styled(frame.member(element), cn(dateEntryInputClass, styles.input()), {
+              id: inputId,
+              "data-slot": "date-picker-input",
+              "data-size": size,
+              ...DATE_ENTRY_RING,
+            })
+          ),
+          failure
         )
     ),
     trigger: View.wrapPart(

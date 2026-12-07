@@ -75,7 +75,11 @@ export function paste(target: EventTarget, files: ReadonlyArray<File>): Clipboar
 }
 
 /** A folder of the File and Directory Entries API: files and subfolders, in reader order. */
-export type FakeFolder = { readonly name: string; readonly children: ReadonlyArray<File | FakeFolder> };
+export type FakeFolder = {
+  readonly name: string;
+  readonly children: ReadonlyArray<File | FakeFolder>;
+  readonly deferRead?: (deliver: () => void) => void;
+};
 
 /** The members of a `FileSystemEntry` that core's folder walk reads. */
 type FakeEntry = {
@@ -106,8 +110,10 @@ const folderEntry = (folder: FakeFolder): FakeEntry => ({
     let read = false;
     return {
       readEntries: (done: (entries: ReadonlyArray<FakeEntry>) => void) => {
-        done(read ? [] : folder.children.map(entryOf));
+        const batch = read ? [] : folder.children.map(entryOf);
         read = true;
+        if (folder.deferRead === undefined) done(batch);
+        else folder.deferRead(() => done(batch));
       },
     };
   },

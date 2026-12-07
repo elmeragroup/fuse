@@ -23,6 +23,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { Collapsible } from "../src/collapsible";
 import { Sidebar } from "../src/sidebar";
+import { SkeletonReveal } from "../src/skeleton";
 import { mountEffect } from "./mount";
 import { mountSidebar } from "./sidebar-fixture";
 import type { SidebarFixtureOptions } from "./sidebar-fixture";
@@ -119,6 +120,34 @@ async function cookieWrites(run: () => Promise<void>): Promise<string[]> {
   }
 }
 
+const GhostSidebarMessage = UiSchema.TaggedEnum({ Toggled: { open: Schema.Boolean } });
+
+const GhostSidebar = Html.component({
+  name: "GhostSidebarTest",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: GhostSidebarMessage,
+}).make({
+  init: () => ({ open: true }),
+  update: { Toggled: ($, { open }) => $.evolve({ open }) },
+  view: (h, model) =>
+    h.div.children(
+      SkeletonReveal(h, {
+        props: { loading: true },
+        label: "Loading workspace",
+        content: Sidebar(h, {
+          locale: "en-US",
+          props: { open: model.open, openMobile: false },
+          onEmit: {
+            Toggled: ({ open }) => GhostSidebarMessage.Toggled({ open }),
+            ToggledMobile: () => undefined,
+          },
+          view: (parts) => parts.provider(h.div).children(parts.root({}, h.p.children("Workspace"))),
+        }),
+      }),
+      h.output.attr("aria-label", "Workspace rail").children(model.open ? "expanded" : "collapsed")
+    ),
+});
+
 describe("Sidebar toggle paths", () => {
   it("toggles data-state from ⌘B on Apple platforms and cancels the browser default", async () => {
     mount();
@@ -186,6 +215,17 @@ describe("Sidebar toggle paths", () => {
     await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
     expect((await pressB({ metaKey: true }, range)).defaultPrevented).toBe(true);
     await expect.poll(() => rail().getAttribute("data-state")).toBe("collapsed");
+  });
+
+  it("leaves the page shortcut and the model alone while drawn as a skeleton ghost", async () => {
+    mountEffect((container, key) => BrowserHost.mount(GhostSidebar, {}, container, { key }));
+    await expect.poll(() => rail().getAttribute("data-state")).toBe("expanded");
+    const event = await pressB({ metaKey: true });
+
+    expect({
+      prevented: event.defaultPrevented,
+      state: page.getByRole("status", { name: "Workspace rail" }).element().textContent,
+    }).toEqual({ prevented: false, state: "expanded" });
   });
 
   // React Fuse's shortcut skips only a field that takes typed text, as core's `isTextEntry` reads

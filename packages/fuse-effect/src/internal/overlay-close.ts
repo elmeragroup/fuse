@@ -21,6 +21,9 @@ const LocaleReader = makeLocaleReader("OverlayClose");
 /** The close button's cross, Phosphor's bold `X` as React Fuse draws it. */
 const cross = phosphorIcon(X);
 
+/** The corner close button's classes after its recipe: the widened hit area and the overlay corner. */
+export const cornerCloseClass = cn("hit-area-1", overlayCornerCloseClass);
+
 /** Where an overlay's string comes from, in the order it is looked for. */
 export type LocalizedLabelOptions<K extends string> = {
   /** The caller's own `LocaleReader`, so two families' labels in one view are two children. */
@@ -35,12 +38,18 @@ export type LocalizedLabelOptions<K extends string> = {
   readonly strings: LocalizedStringDictionary<K, string>;
   /** The string's key in `strings`. */
   readonly name: K;
+  /**
+   * Whether the `LocaleReader` is drawn even when `explicit` or `locale` resolves the string, so
+   * adding or dropping either keeps the leaf mounted and a focused button keeps its focus. Left
+   * out, only the provider case draws the reader, so a leaf with no state needs no key.
+   */
+  readonly keepReader?: boolean | undefined;
 };
 
 /**
  * Draws a leaf with an overlay's localized string: `explicit` when given, else the string in
- * `locale`, else in the nearest `LocaleProvider`'s locale, else in `en-US`. Only the provider case
- * draws a `LocaleReader` around the leaf.
+ * `locale`, else in the nearest `LocaleProvider`'s locale, else in `en-US`. The provider case, or
+ * every case with `keepReader`, draws a `LocaleReader` around the leaf.
  *
  * @template Msg - The message the overlay's view sends.
  * @template K - The dictionary's keys.
@@ -55,12 +64,12 @@ export const localizedLabel = <Msg, K extends string, Out extends View.Content<M
   options: LocalizedLabelOptions<K>,
   draw: (label: string) => Out
 ) => {
-  const { reader: Reader, key, explicit, locale, strings, name } = options;
+  const { reader: Reader, key, explicit, locale, strings, name, keepReader } = options;
   const formatIn = (resolved: SupportedLocale): string =>
     new LocalizedStringFormatter(resolved, strings).format(name);
   const known = explicit ?? (locale === undefined ? undefined : formatIn(locale));
-  return known === undefined
-    ? Reader(h, { key, view: (reader) => draw(formatIn(reader.locale ?? DEFAULT_LOCALE)) })
+  return known === undefined || keepReader === true
+    ? Reader(h, { key, view: (reader) => draw(known ?? formatIn(reader.locale ?? DEFAULT_LOCALE)) })
     : draw(known);
 };
 
@@ -82,6 +91,44 @@ export type CornerCloseOptions = {
   readonly class?: string | undefined;
 };
 
+/** What the corner close button draws once its name is resolved. */
+export type CornerCloseLeafOptions = {
+  /** The button's `data-slot`, such as `toast-close`. */
+  readonly slot: string;
+  /** The button's accessible name. */
+  readonly label: string;
+  /** The classes after the button recipe, as `CornerCloseOptions.class` takes them. */
+  readonly class?: string | undefined;
+};
+
+/**
+ * The corner close button with its name already resolved, and no `LocaleReader` around it, for an
+ * overlay that resolves its own locale. A view may draw several for one instance, such as one
+ * close button per breakpoint, because none takes a key.
+ *
+ * @template Msg - The message the overlay's view sends.
+ * @param h - The consumer's view helper.
+ * @param close - The overlay's close part, which makes a press close it.
+ * @param options - The slot, the name and the classes.
+ * @returns The button.
+ */
+export const cornerCloseLeaf = <Msg>(
+  h: Html.H<Msg>,
+  close: (element: TagBuilder<Msg, never, "button">) => TagBuilder<Msg, never, "button">,
+  options: CornerCloseLeafOptions
+) =>
+  close(
+    styled(
+      h.button.attrs({
+        "data-slot": options.slot,
+        "data-size": "icon-sm",
+        "data-skeleton-part": "button",
+        "aria-label": options.label,
+      }),
+      cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), options.class ?? cornerCloseClass)
+    )
+  ).children(cross(h));
+
 /**
  * The corner close button the overlays share, as React Fuse's `OverlayCloseButton` with the corner
  * class: a ghost `icon-sm` button with a widened hit area and a decorative cross, named by the
@@ -91,7 +138,7 @@ export type CornerCloseOptions = {
  * @param h - The consumer's view helper.
  * @param close - The overlay's close part, which makes a press close it.
  * @param options - The slot, the key and the name's sources.
- * @returns The button, or a `LocaleReader` that draws it.
+ * @returns The `LocaleReader` that draws the button, so a name that arrives later keeps its focus.
  */
 export const cornerCloseButton = <Msg>(
   h: Html.H<Msg>,
@@ -107,20 +154,7 @@ export const cornerCloseButton = <Msg>(
       locale: options.locale,
       strings: overlayCloseStrings,
       name: "close",
+      keepReader: true,
     },
-    (label) =>
-      close(
-        styled(
-          h.button.attrs({
-            "data-slot": options.slot,
-            "data-size": "icon-sm",
-            "data-skeleton-part": "button",
-            "aria-label": label,
-          }),
-          cn(
-            buttonVariants({ variant: "ghost", size: "icon-sm" }),
-            options.class ?? cn("hit-area-1", overlayCornerCloseClass)
-          )
-        )
-      ).children(cross(h))
+    (label) => cornerCloseLeaf(h, close, { slot: options.slot, label, class: options.class })
   );

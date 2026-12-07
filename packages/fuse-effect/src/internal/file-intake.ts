@@ -124,23 +124,28 @@ const classify = (entries: ReadonlyArray<SplitEntry>, props: Props): ReadonlyArr
 /**
  * Opens a folder picker. `HtmlFiles.pick` takes no `webkitdirectory`, so this opens a detached file
  * input of its own with it, through the host's `showPicker`, as `HtmlFiles.pick` opens its input.
+ * It takes `multiple`, as React Fuse's folder input does.
  */
-const PickFolder = Command.make("Fuse.FileUpload.pickFolder", { args: {} }, () =>
-  Effect.flatMap(Html.Host, (host) =>
-    Effect.callback<HtmlFiles.Picked>((resume) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.setAttribute("webkitdirectory", "");
-      const settle = (files: ReadonlyArray<File>) => resume(Effect.succeed({ opened: true, files }));
-      input.onchange = () => settle(Array.from(input.files ?? []));
-      input.oncancel = () => settle([]);
-      if (!host.showPicker(input)) return resume(Effect.succeed({ opened: false, files: [] }));
-      return Effect.sync(() => {
-        input.onchange = null;
-        input.oncancel = null;
-      });
-    })
-  )
+const PickFolder = Command.make(
+  "Fuse.FileUpload.pickFolder",
+  { args: { multiple: Schema.Boolean } },
+  ({ multiple }) =>
+    Effect.flatMap(Html.Host, (host) =>
+      Effect.callback<HtmlFiles.Picked>((resume) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.multiple = multiple;
+        input.setAttribute("webkitdirectory", "");
+        const settle = (files: ReadonlyArray<File>) => resume(Effect.succeed({ opened: true, files }));
+        input.onchange = () => settle(Array.from(input.files ?? []));
+        input.oncancel = () => settle([]);
+        if (!host.showPicker(input)) return resume(Effect.succeed({ opened: false, files: [] }));
+        return Effect.sync(() => {
+          input.onchange = null;
+          input.oncancel = null;
+        });
+      })
+    )
 );
 
 /** The element of every mounted intake root, so a paste and a surface click find the nearest one. */
@@ -293,22 +298,30 @@ const TakeFiles = Mount.makeStream(
   (root: unknown, args, changes) => {
     if (!isHTMLElement(root)) return Stream.empty;
     let latest = args;
-    const received = Stream.callback<ReadonlyArray<SplitEntry>>((queue) =>
+    const drops = Stream.callback<{
+      readonly entries: ReadonlyArray<ReadEntry>;
+      readonly directory: boolean;
+    }>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() =>
           listen(
             root,
             () => latest,
             (entries) => {
-              // A dropped folder is walked after the event, so its files arrive in a later task.
-              void expand(entries, { directory: latest.directory }).then((expanded) => {
-                Queue.offerUnsafe(queue, expanded);
-              });
+              Queue.offerUnsafe(queue, { entries, directory: latest.directory });
             }
           )
         ),
         (stop) => Effect.sync(stop)
       )
+    );
+    // A dropped folder is walked after the event, in the mount's scope, so an unmount aborts the
+    // walk and no further folder is read. Walks run side by side and each drop is taken once its
+    // walk ends, so a slow folder holds back no later drop or paste.
+    const received = Stream.mapEffect(
+      drops,
+      ({ entries, directory }) => Effect.promise((signal) => expand(entries, { directory, signal })),
+      { concurrency: "unbounded", unordered: true }
     );
     const follow = Stream.drain(
       Stream.tap(changes, (next) =>
@@ -427,7 +440,7 @@ export const FileIntake = Html.component({
         FileIntakeMessage.Received({ entries: opened ? fileEntries(files) : [] });
       return $.run(
         $.props.directory === true
-          ? Command.map(PickFolder.make({}), completed)
+          ? Command.map(PickFolder.make({ multiple: $.props.multiple === true }), completed)
           : HtmlFiles.pick(completed, {
               accept: $.props.accept,
               multiple: $.props.multiple,

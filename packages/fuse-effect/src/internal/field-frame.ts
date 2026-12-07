@@ -67,6 +67,7 @@ import {
 
 import { Field } from "../field";
 import type { FieldParts } from "../field";
+import { describedAfter } from "./described-by";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
 import { phosphorIcon } from "./phosphor-icon";
 import { styled } from "./styled";
@@ -232,23 +233,6 @@ export type FieldFrameConfig<Msg, RV, H extends FieldFrameHeading> = {
 };
 
 /**
- * Splits a token list, such as an `aria-describedby` value.
- *
- * @param value - The attribute's value, empty when it is absent.
- * @returns Its tokens.
- */
-const tokens = (value: string): ReadonlyArray<string> => value.split(/\s+/).filter((token) => token !== "");
-
-/**
- * Writes a token list, or removes the attribute when it is empty.
- *
- * @param list - The tokens.
- * @returns The attribute's value.
- */
-const joined = (list: ReadonlyArray<string>): string | undefined =>
-  list.length === 0 ? undefined : list.join(" ");
-
-/**
  * Whether a view input draws something.
  *
  * @param input - The input.
@@ -327,14 +311,8 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
             throw new Error("A part takes an element builder, such as h.div");
           const errorId = errorElement === undefined ? undefined : String(errorElement.elementAttrs.id);
           const ids = [descriptionId, errorId].filter((id): id is string => id !== undefined);
-          const out = grouped.forward((node) =>
-            node.attr(
-              "aria-describedby",
-              joined([...tokens(String(node.elementAttrs["aria-describedby"] ?? "")), ...ids])
-            )
-          );
-          // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-          return out as ReturnType<B["attr"]>;
+          // SAFETY: `describedAfter` keeps the builder's class and tag, which `attr` also keeps.
+          return describedAfter(grouped, ids) as ReturnType<B["attr"]>;
         }
       );
       const missingMessage = (resolved: string) => missingValueMessage(resolved, missing);

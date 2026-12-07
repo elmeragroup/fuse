@@ -51,6 +51,7 @@ const AppProps = Schema.Struct({
   subAlignOffset: Schema.optional(Schema.Finite),
   /** The submenu's `closeParentOnEsc`, always passed as the root's `sideOffset` is. */
   closeParentOnEsc: Schema.optional(Schema.Boolean),
+  submenuSlot: Schema.optional(Schema.String),
   /**
    * How the root menu draws its popup and checkable items: through `content`, `checkboxItemRow` and
    * `radioItemRow`, or `composed` from the kit-named parts `positioner`, `popup`, `checkboxItem`,
@@ -175,15 +176,23 @@ const App = Html.component({
               RequestedOpen: () => AppMessage.RequestedMore({ open: true }),
               RequestedClose: () => AppMessage.RequestedMore({ open: false }),
             },
-            view: (sub) =>
-              h.div.children(
-                parts.item({ element: sub.submenuTrigger(h.div), value: "more" }).children("More"),
+            view: (sub) => {
+              const trigger = sub.submenuTrigger(h.div);
+              const slot = h.props.submenuSlot;
+              return h.div.children(
+                parts
+                  .item({
+                    element: slot === undefined ? trigger : trigger.attr("data-slot", slot),
+                    value: "more",
+                  })
+                  .children("More"),
                 sub.content(
                   {},
                   sub.item({ element: h.div, value: "team" }).children("Team"),
                   sub.item({ element: h.div, value: "invite" }).children("Invite")
                 )
-              ),
+              );
+            },
           }),
         ];
         return h.div.children(
@@ -468,6 +477,15 @@ describe("DropdownMenu", () => {
     await userEvent.keyboard("{Escape}");
     await closed();
     await expect.element(trigger()).toHaveFocus();
+  });
+
+  it("keeps a consumer's submenu trigger slot when composing the parent item", async () => {
+    mount({ submenuSlot: "account-actions" });
+    await userEvent.click(trigger());
+    await openedMenu();
+    const more = itemNamed("More");
+    expect(more.getAttribute("data-slot")).toBe("account-actions");
+    expect(more.hasAttribute("data-variant")).toBe(false);
   });
 
   // Unit under test: the popup's place in device pixels. Oracle: Floating UI's rule for Base UI's

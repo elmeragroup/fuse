@@ -1,8 +1,11 @@
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import { TimeOfDay } from "effect/ui/kit";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -58,6 +61,8 @@ const DEFAULTS: FixtureOptions = {
 const Message = UiSchema.TaggedEnum({
   Committed: { date: Schema.NullOr(Schema.DateTimeUtc) },
   CommittedTime: { time: Schema.NullOr(TimeOfDay) },
+  NamedLocale: {},
+  SwitchedLocale: {},
 });
 
 const day = (iso: string): DateTime.Utc => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
@@ -70,6 +75,10 @@ const Fixture = Html.component({
     date: Schema.NullOr(Schema.DateTimeUtc),
     time: Schema.NullOr(TimeOfDay),
     commits: Schema.Array(Schema.String),
+    /** Whether `props.locale` names the provider's locale. */
+    namedLocale: Schema.Boolean,
+    /** Whether `props.locale` names en-US. */
+    switchedLocale: Schema.Boolean,
   }),
   message: Message,
 }).make({
@@ -77,6 +86,8 @@ const Fixture = Html.component({
     date: props.value === null ? null : day(props.value),
     time: TimeOfDay.make("14:30"),
     commits: [],
+    namedLocale: false,
+    switchedLocale: false,
   }),
   update: {
     Committed: ($, { date }) =>
@@ -85,6 +96,8 @@ const Fixture = Html.component({
         commits: (commits) => [...commits, date === null ? "null" : DateTime.formatIsoDateUtc(date)],
       }),
     CommittedTime: ($, { time }) => $.evolve({ time, commits: (commits) => [...commits, time ?? "null"] }),
+    NamedLocale: ($) => $.evolve({ namedLocale: true }),
+    SwitchedLocale: ($) => $.evolve({ switchedLocale: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -99,6 +112,7 @@ const Fixture = Html.component({
       isDateUnavailable: (date) => unavailable.has(DateTime.formatIsoDateUtc(date)),
       props: {
         value: model.date,
+        locale: model.switchedLocale ? "en-US" : model.namedLocale ? (p.provider ?? undefined) : undefined,
         name: "moving",
         required: p.required,
         disabled: p.disabled,
@@ -126,6 +140,14 @@ const Fixture = Html.component({
           view: (set) => set.root(h.fieldset).children(set.legend(h.div).children("Plans"), field),
         }),
         h.button.attr("type", "button").children("After"),
+        h.button
+          .attr("type", "button")
+          .on("click", Message.NamedLocale())
+          .children(model.namedLocale ? "Locale named" : "Name the locale"),
+        h.button
+          .attr("type", "button")
+          .on("click", Message.SwitchedLocale())
+          .children(model.switchedLocale ? "Switched to en-US" : "Switch to en-US"),
         h.output.attr("aria-label", "Commits").children(model.commits.join(","))
       );
     return p.provider === null
@@ -235,6 +257,104 @@ describe("DateField validation", () => {
 });
 
 describe("DateField in forms", () => {
+  it("keeps the custom validity the consumer's own mount gives the input while the date is valid", async () => {
+    const Booked = Mount.make("Test.Booked", {}, (element: HTMLInputElement) =>
+      Effect.sync(() => {
+        element.setCustomValidity("That date is already booked.");
+        element.setAttribute("data-booked", "");
+        return Component.noop;
+      })
+    );
+    const App = Html.component({
+      name: "BookedDateField",
+      model: Schema.Struct({}),
+      message: Schema.Never,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        h.form.children(
+          DateField(h, {
+            label: "Booking",
+            props: { value: day("2021-10-14"), name: "booking" },
+            view: (field) => field.input(h.input.onMount(Booked())),
+          })
+        ),
+    });
+    const { host } = mountEffect((container, key) => BrowserHost.mount(App, {}, container, { key }));
+    const booking = page.getByRole("textbox", { name: "Booking", exact: true });
+    await expect.element(booking).toHaveAttribute("data-booked", "");
+
+    expect(host.querySelector("form")?.checkValidity()).toBe(false);
+    expect(booking.element()).toHaveProperty("validationMessage", "That date is already booked.");
+  });
+
+  // A disabled or read-only input shows no message, so a bound that lifts while it is locked leaves
+  // Fuse unable to tell its message from one the consumer wrote in the meantime until it unlocks.
+  it.each([
+    {
+      outcome: "keeps the message the consumer wrote",
+      lock: "disabled",
+      booked: "That date is already booked.",
+      expected: { message: "That date is already booked.", valid: false },
+    },
+    {
+      outcome: "clears its own message",
+      lock: "disabled",
+      booked: null,
+      expected: { message: "", valid: true },
+    },
+    {
+      outcome: "clears its own message",
+      lock: "readonly",
+      booked: null,
+      expected: { message: "", valid: true },
+    },
+  ] as const)(
+    "$outcome when the bound lifts while the field is $lock",
+    async ({ lock, booked, expected }) => {
+      const Stage = Schema.Literals(["bounded", "locked", "unbounded", "unlocked"]);
+      const App = Html.component({ name: "LockedBoundDateField", model: Stage, message: Stage }).make({
+        init: () => "bounded",
+        update: (_$, stage) => stage,
+        view: (h, stage) => {
+          const locked = stage === "locked" || stage === "unbounded";
+          return h.form.children(
+            DateField(h, {
+              label: "Booking",
+              props: {
+                value: day("2021-10-14"),
+                name: "booking",
+                disabled: lock === "disabled" && locked,
+                readOnly: lock === "readonly" && locked,
+              },
+              min: stage === "bounded" || stage === "locked" ? day("2021-10-15") : undefined,
+              view: (field) => field.input(h.input),
+            }),
+            h.button.attr("type", "button").on("click", "locked").children("Lock"),
+            h.button.attr("type", "button").on("click", "unbounded").children("Lift the bound"),
+            h.button.attr("type", "button").on("click", "unlocked").children("Unlock")
+          );
+        },
+      });
+      const { host } = mountEffect((container, key) => BrowserHost.mount(App, {}, container, { key }));
+      const booking = page.getByRole("textbox", { name: "Booking", exact: true });
+      await expect.element(booking).toHaveProperty("validationMessage", "Value must be 10/15/2021 or later.");
+      const element = booking.element();
+      if (!(element instanceof HTMLInputElement)) throw new Error("Expected the booking input");
+
+      await userEvent.click(page.getByRole("button", { name: "Lock" }));
+      await expect.element(booking).toHaveAttribute(lock);
+      if (booked !== null) element.setCustomValidity(booked);
+      await userEvent.click(page.getByRole("button", { name: "Lift the bound" }));
+      await expect.element(booking).not.toHaveAttribute("aria-invalid");
+      await userEvent.click(page.getByRole("button", { name: "Unlock" }));
+      await expect.element(booking).not.toHaveAttribute(lock);
+
+      expect({ message: element.validationMessage, valid: form(host)?.checkValidity() }).toEqual(expected);
+    }
+  );
+
   it("submits the ISO value under its name", async () => {
     const { host } = mount();
 
@@ -244,6 +364,18 @@ describe("DateField in forms", () => {
     await userEvent.click(after());
     await expect.element(commits()).toHaveTextContent("2021-11-02");
     expect(new FormData(form(host)).get("moving")).toBe("2021-11-02");
+  });
+
+  it("blocks a submit with a date before the minimum until a valid date commits", async () => {
+    const { host } = mount({ value: "2021-10-14", min: "2021-10-15" });
+    await expect.element(input()).toHaveAttribute("aria-invalid", "true");
+    expect(form(host)?.checkValidity()).toBe(false);
+
+    await userEvent.fill(input(), "10/20/2021");
+    await userEvent.click(after());
+    await expect.element(commits()).toHaveTextContent("2021-10-20");
+
+    expect(form(host)?.checkValidity()).toBe(true);
   });
 
   it("blocks a submit with a required empty field", async () => {
@@ -261,6 +393,35 @@ describe("DateField in forms", () => {
 });
 
 describe("DateField locales", () => {
+  it("keeps the focused text when the props name the provider's locale", async () => {
+    mount({ provider: "nb-NO" });
+    await userEvent.fill(input(), "20.10.2021");
+
+    // The element's own click leaves focus in the input.
+    const naming = page.getByRole("button", { name: "Name the locale" }).element();
+    if (!(naming instanceof HTMLButtonElement)) throw new Error("Expected the locale button");
+    naming.click();
+    await expect.element(page.getByRole("button", { name: "Locale named" })).toBeInTheDocument();
+
+    expect(input().element()).toHaveValue("20.10.2021");
+    expect(input().element()).toHaveFocus();
+  });
+
+  it("drops a draft rather than reading it in a locale that arrives before blur", async () => {
+    // nb-NO reads 10.12.2021 as 10 December, where en-US reads it as 12 October.
+    mount({ provider: "nb-NO" });
+    await userEvent.fill(input(), "10.12.2021");
+    // The element's own click leaves focus in the input.
+    const switching = page.getByRole("button", { name: "Switch to en-US" }).element();
+    if (!(switching instanceof HTMLButtonElement)) throw new Error("Expected the switch button");
+    switching.click();
+    await expect.element(page.getByRole("button", { name: "Switched to en-US" })).toBeInTheDocument();
+    input().element().blur();
+    // The new locale remounts the input, which shows the model's date in en-US.
+    await expect.element(input()).toHaveValue("10/14/2021");
+    expect(commits().element().textContent).toBe("");
+  });
+
   it.each([
     ["nb-NO", "14.10.2021"],
     ["sv-SE", "2021-10-14"],

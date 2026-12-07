@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 // The pack gate. It reads the packed tarball alone: its manifest, the files that manifest exports,
-// core inlined under `core/`, the notices, and what publint and attw report. The packed gate,
+// core inlined under `core/`, core's flag inventory, the notices, and what publint and attw report. The packed gate,
 // `packed-consumer.ts`, installs the same tarball into a consumer and drives its page, so it checks
 // what a consumer sees at runtime and leaves the tarball's layout to this one.
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { packedFlagsFailure } from "@elmeragroup/fuse-core/scripts/flags";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
 import { coreInliningFailure } from "@elmeragroup/fuse-core/scripts/source-closure";
 import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
@@ -90,7 +91,10 @@ function checkManifest(extracted: string): void {
   }
 }
 
-/** Fails unless the tarball inlines the core modules its entries import and carries the notices. */
+/**
+ * Fails unless the tarball inlines the core modules its entries import, ships core's flag
+ * inventory as React Fuse's tarball does, and carries the notices.
+ */
 function checkContents(packed: string, extracted: string): void {
   const failure = coreInliningFailure(
     packed,
@@ -98,6 +102,8 @@ function checkContents(packed: string, extracted: string): void {
     sourceClosure().coreSourceFiles.map(({ stem }) => stem)
   );
   assert.equal(failure, undefined, failure);
+  const flags = packedFlagsFailure(extracted);
+  assert.equal(flags, undefined, flags);
   const notices = noticeFailure(extracted);
   assert.equal(notices, undefined, `Packed notices: ${String(notices)}`);
 }

@@ -9,8 +9,8 @@
  *   has no Schema factory, so Fuse's has none either. The consumer owns `open` and `value`, the
  *   text, and stores what `RequestedOpen`, `RequestedClose` and `Updated` ask for. `items` lists
  *   every suggestion with its label, and the view draws `autocomplete.items`, the filtered ones.
- *   Each call returns the kit call's own result, or the `LocaleReader` around it when the locale
- *   comes from a provider.
+ *   Each call returns the `LocaleReader` around the kit call, so adding or dropping `props.locale`
+ *   keeps the input and its typed text.
  * - Parts and their `data-slot`: every kit part keeps its name and signature and is drawn from
  *   Fuse's recipe. `inputGroup` is InputGroup's field box, `input-group` with `data-size`, and
  *   `input` its control, `input-group-control`. `trigger` is `autocomplete-trigger`, `icon` the
@@ -83,11 +83,17 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { CaretDown, X } from "./icons";
 import { InputGroup } from "./input-group";
 import type { InputGroupSize } from "./input-group";
-import { fieldBoxButton, fieldBoxGroup, namedByDefault, presentational } from "./internal/combobox-field-box";
+import {
+  LIST_POSITIONER,
+  fieldBoxButton,
+  fieldBoxGroup,
+  namedByDefault,
+  presentational,
+  withListPlacement,
+} from "./internal/combobox-field-box";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
@@ -97,16 +103,6 @@ const LocaleReader = makeLocaleReader("Autocomplete");
 const OverlayExclusionReader = makeOverlayExclusionReader("Autocomplete");
 
 const slots = autocompleteVariants();
-
-/** React Fuse's `Autocomplete.Content` placement defaults. */
-const PLACEMENT = { side: "bottom", align: "start", sideOffset: 6, alignOffset: 0 } as const;
-
-/** The autocomplete's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
-const POSITIONER: PositionerSettings = {
-  popoverBox: true,
-  coordinates: "device-pixel",
-  labelGuard: true,
-};
 
 /** The kit autocomplete's parts. */
 type KitParts = Component.Headless.Parts<typeof KitAutocomplete>;
@@ -212,7 +208,7 @@ export type AutocompleteOptions<Msg, RV, RF> = View.Child.Options<
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, `size` and the `view`.
- * @returns The kit autocomplete, or the `LocaleReader` around it.
+ * @returns The `LocaleReader` around the kit autocomplete.
  */
 export const Autocomplete = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -221,15 +217,7 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
   const { view, size = "default", ...kit } = options;
   const draw = (locale: string) => {
     const strings = new LocalizedStringFormatter(locale, autocompleteStrings);
-    // A placement passed as `undefined` keeps React Fuse's default too.
-    const props: KitAutocompleteProps = {
-      ...kit.props,
-      locale,
-      side: kit.props.side ?? PLACEMENT.side,
-      align: kit.props.align ?? PLACEMENT.align,
-      sideOffset: kit.props.sideOffset ?? PLACEMENT.sideOffset,
-      alignOffset: kit.props.alignOffset ?? PLACEMENT.alignOffset,
-    };
+    const props: KitAutocompleteProps = { ...withListPlacement(kit.props), locale };
     const labels = new Map<string, string>(
       [...(props.filteredItems ?? []), ...props.items].map((item) => [item.value, item.label])
     );
@@ -275,7 +263,7 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
                       ? excludedLayer
                       : (element) =>
                           autocomplete.positioner(
-                            styled(adapter.root(element, POSITIONER), overlayPositionerClass)
+                            styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass)
                           );
                     const popup: KitParts["popup"] = (element) =>
                       autocomplete.popup(
@@ -403,10 +391,10 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
         }),
     });
   };
-  // The strings and the filter need the locale before the kit's call, so a locale from the nearest
-  // provider draws the whole autocomplete inside a `LocaleReader`.
-  const locale = kit.props.locale;
-  return locale === undefined
-    ? LocaleReader(h, { key: kit.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(locale);
+  // The strings and the filter need the locale before the kit's call. The reader stays outside
+  // whether or not `props.locale` is set, so adding or dropping the override keeps the input.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+  });
 };

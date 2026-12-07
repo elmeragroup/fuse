@@ -10,9 +10,13 @@
  *   `Calendar`: the input commits typed text on blur or Enter, and a day press emits `Picked`, then
  *   `RequestedClose`, as React Fuse's `shouldCloseOnSelect` does by default. A Fuse core owns the
  *   kit picker and the picker keys, so one press can emit more than one event, as the kit's own
- *   picker emits `Picked` and `RequestedMonth` together. It returns its Fuse Field, with the core
- *   inside it, or the `LocaleReader` around both when the locale or today comes from the nearest
- *   `LocaleProvider`.
+ *   picker emits `Picked` and `RequestedMonth` together. It returns the `LocaleReader` around its
+ *   Fuse Field, with the core inside it, which reads the nearest `LocaleProvider` for a locale or
+ *   today the props leave out, so a today that comes or goes, or a locale that names the one in
+ *   use, keeps the picker and its typed text. The core is keyed by the locale, and the rest of the
+ *   picker's view is drawn inside it. A different locale remounts that view, the popup's content
+ *   and `timeField` included: text not yet committed in either input is dropped, not read in an
+ *   order it was not typed in.
  * - Values: the kit's `DateTime`. Every date prop takes any `DateTime`, and `Picked` carries a
  *   `DateTime.Utc` at midnight UTC, which denotes a civil day, not an instant. Today is
  *   `props.today`, else the provider's today, which moves at midnight, else the clock in the
@@ -56,9 +60,15 @@
  * - Disabled while open: the popup stays open, and Escape, a press outside it or focus leaving it
  *   still requests a close, as React Fuse's popover takes them. The kit's picker drops these
  *   requests while disabled, so Fuse's core listens for them itself, and takes Escape with focus
- *   on no control, where disabling the focused control leaves it. Inside a shadow root, open or
- *   closed, the root that holds the popup and each root around it listen, and the innermost root
- *   an event passes through decides it, as React Fuse's range calendar settles an outside press.
+ *   on no control, where disabling the focused control leaves it. That Escape goes through the
+ *   kit's dismissal stack, so an overlay opened above the picker, such as a tooltip, takes it
+ *   first. Inside a shadow root, open or closed, the root that holds the popup and each root
+ *   around it listen, and the innermost root an event passes through decides it, as React Fuse's
+ *   range calendar settles an outside press. The kit's picker sees the host as the target of a key
+ *   pressed in a shadow root, so the core also takes Escape there while the picker is enabled and
+ *   focus is in it or on no control, through the dismissal stack too, and leaves any other Escape
+ *   to the layer below. It moves focus back to the trigger when the popup closes with focus inside
+ *   it.
  * - Top layer and placement: the positioner is the kit's manual popover in the top layer, its box
  *   reset inline and its place rounded to the device pixel through Fuse's positioner adapter. It
  *   anchors to the trigger and opens 4px below it, aligned to its end, as React Fuse's popup does,
@@ -69,6 +79,9 @@
  *   popup under the calendar, where React Fuse draws its `DatePicker.TimeInput`. It is Fuse's
  *   TimeField, named "Time, " and the label.
  * - Forms: with `name`, the kit's hidden input submits the date as `YYYY-MM-DD`, `""` when empty.
+ *   The message of a value out of bounds or unavailable is the input's custom validity, so the
+ *   form refuses to submit it, as React Fuse's native validation does. A read-only input is barred
+ *   from the form's checks, so a read-only picker submits its value whatever it is.
  *
  * **Decided differences from React Fuse**
  *
@@ -100,7 +113,6 @@
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as DateTime from "effect/DateTime";
-import * as Predicate from "effect/Predicate";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import type { DatePicker as KitDatePicker } from "effect/ui/kit";
@@ -115,15 +127,7 @@ import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picke
 import { datePickerStrings } from "@elmeragroup/fuse-core/components/date-picker/intl/index";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
-import {
-  NO_FLAGS,
-  fuseCalendarParts,
-  outOfRange,
-  styledRoot,
-  toDay,
-  NO_PROVIDER,
-  todayFrom,
-} from "./internal/calendar-grid";
+import { fuseCalendarParts, styledRoot, toDay, todayFrom } from "./internal/calendar-grid";
 import type { GridParts, TodaySource } from "./internal/calendar-grid";
 import { dateValidation, timeInputOf } from "./internal/date-entry";
 import type { TimeEntry, TimeInputBuilder } from "./internal/date-entry";
@@ -226,30 +230,9 @@ export type DatePickerOptions<Msg, RV, RF> = Omit<
 const styles = datePickerVariants();
 
 /**
- * The consumer's message for a picker event, the kit's or one a Fuse part raises.
- *
- * @param onEmit - The consumer's `onEmit`.
- * @param event - The event.
- * @returns The consumer's message, or `undefined` when it handles none.
- */
-const emitTo = <Msg>(onEmit: OnEmit<DatePickerEvents, Msg>, event: DatePickerEvents): Msg | undefined => {
-  if (onEmit === undefined) return undefined;
-  if (Predicate.isFunction(onEmit)) return onEmit(event);
-  switch (event._tag) {
-    case "Picked":
-      return onEmit.Picked(event);
-    case "RequestedOpen":
-      return onEmit.RequestedOpen(event);
-    case "RequestedClose":
-      return onEmit.RequestedClose(event);
-    case "RequestedMonth":
-      return onEmit.RequestedMonth(event);
-  }
-};
-
-/**
  * Fuse's DatePicker drawn on the kit's date picker, inside its own Fuse Field. It returns the
- * Field, or the `LocaleReader` that draws it with the nearest provider's locale and today.
+ * `LocaleReader` that draws the Field, with the nearest provider's locale and today where the
+ * props leave them out.
  *
  * @template Msg - The message the picker's view sends.
  * @template RV - What the view requires.
@@ -257,7 +240,7 @@ const emitTo = <Msg>(onEmit: OnEmit<DatePickerEvents, Msg>, event: DatePickerEve
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the labeled frame's, `isDateUnavailable`, `size`, `invalid`,
  *   `id`, `time` and the `view`.
- * @returns The Field around the kit picker, or the `LocaleReader` around both.
+ * @returns The `LocaleReader` around the Field and the kit picker.
  */
 export const DatePicker = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -281,7 +264,7 @@ export const DatePicker = <Msg, RV = never, RF = never>(
     onEmit,
     ...kit
   } = options;
-  const draw = (locale: SupportedLocale, source: TodaySource, key: string | undefined) => {
+  const draw = (locale: SupportedLocale, source: TodaySource) => {
     const today = props.today ?? todayFrom(source);
     const min = props.min === undefined ? null : toDay(props.min);
     const max = props.max === undefined ? null : toDay(props.max);
@@ -294,7 +277,6 @@ export const DatePicker = <Msg, RV = never, RF = never>(
         ? strings.format("calendar")
         : `${strings.format("calendar")} ${label}`;
     return FieldFrame<Msg, RV | RF, "label">(h, {
-      key,
       heading: "label",
       options: {
         label,
@@ -333,10 +315,11 @@ export const DatePicker = <Msg, RV = never, RF = never>(
         return frame.draw(
           datePickerCore<Msg, RV, RF>(h, {
             ...kit,
-            key: undefined,
+            // Keyed by the locale, so a new locale remounts the picker rather than reading its text
+            // in another order.
+            key: locale,
             props: kitProps,
-            // Fuse's events widen the kit's, so each event is one the consumer's handlers take.
-            onEmit: (event) => emitTo(onEmit, event),
+            onEmit,
             // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as Popover.
             view: (picker) =>
               OverlayExclusionReader(h, {
@@ -347,23 +330,12 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                       // repeats, as Fuse's Calendar does.
                       EnterRepeatGuard(h, {
                         view: (guard) => {
-                          const { keys, dismissal, ...kitParts } = picker;
+                          const { keys, dismissal, validity, ...kitParts } = picker;
                           const calendar = fuseCalendarParts(h, kitParts, {
                             locale,
                             min,
                             max,
                             isDateUnavailable,
-                            selection: {
-                              flags: (day) =>
-                                day.attrs["data-selected"] === undefined
-                                  ? NO_FLAGS
-                                  : {
-                                      ...NO_FLAGS,
-                                      selected: true,
-                                      invalid: day.unavailable || outOfRange(day.date, min, max),
-                                    },
-                              namePrefix: () => "",
-                            },
                           });
                           const root: KitParts["root"] = View.wrapPart(
                             kitParts.root,
@@ -381,6 +353,8 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                             adapter,
                             keys,
                             dismissal,
+                            validity,
+                            failure: failure ?? "",
                             inputId,
                             triggerId,
                             name,
@@ -423,13 +397,11 @@ export const DatePicker = <Msg, RV = never, RF = never>(
       },
     });
   };
-  // The strings and today need the locale and the zone before the kit's call, so either one from
-  // the nearest provider draws the whole picker inside a `LocaleReader`.
-  const { locale, today } = props;
-  return locale !== undefined && today !== undefined
-    ? draw(locale, NO_PROVIDER, kit.key)
-    : LocaleReader(h, {
-        key: kit.key,
-        view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE, reader, undefined),
-      });
+  // The strings and today need the locale and the zone before the kit's call. The reader stays
+  // outside whether or not the props name them, so a `today` that comes or goes, or a `locale` that
+  // names the one in use, keeps the picker and its typed text.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) => draw(props.locale ?? reader.locale ?? DEFAULT_LOCALE, reader),
+  });
 };

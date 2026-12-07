@@ -29,11 +29,12 @@
  *   that pass. `maxSize` comes last, on the files that pass both. `accept` matches as React Fuse
  *   matches it, so the kit's wildcard token for any file matches none.
  * - Sources: the trigger opens the picker through `HtmlFiles.pick` with `accept`, `multiple` and
- *   `capture`. With `directory`, it opens a folder picker of Fuse's own, because `HtmlFiles.pick`
- *   takes no `webkitdirectory`. A paste adds its files while focus is anywhere inside the root
- *   except a text field, and only the nearest root takes it. A click on the dropzone's empty surface
+ *   `capture`. With `directory`, it opens a folder picker of Fuse's own with `multiple`, because
+ *   `HtmlFiles.pick` takes no `webkitdirectory`. A paste adds its files while focus is anywhere
+ *   inside the root except a text field, and only the nearest root takes it. A click on the dropzone's empty surface
  *   presses the root's first enabled trigger. A dropped folder expands into its files at any depth
- *   with `directory`, each file's `webkitRelativePath` holding its path.
+ *   with `directory`, each file's `webkitRelativePath` holding its path. The walk stops reading when
+ *   the upload unmounts.
  * - Forms: draw `input` inside the root to post `files` under `name` with a native form, and to stop
  *   a native submit with no files under `required`. The input holds exactly `files`, writes them
  *   back after a form reset, and hands the focus of a blocked submit to the root's first enabled
@@ -75,13 +76,14 @@
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { FileDrop as KitFileDrop } from "effect/ui/kit";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { fileUploadVariants } from "@elmeragroup/fuse-core/components/file-upload/file-upload-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { ariaStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { describedAfter } from "./internal/described-by";
 import { FileIntake, withFileIdentity } from "./internal/file-intake";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
@@ -129,22 +131,6 @@ const flags = (attributes: Readonly<Record<string, boolean>>): Record<string, st
   );
 
 /**
- * Lists `ids` in the element's `aria-describedby`, after the ids already there, when it is built.
- * The list is read then, so a description drawn after the trigger in the view is listed too.
- */
-const describedBy = <B extends View.PartTarget<string>>(element: B, ids: ReadonlyArray<string>): B => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.button");
-  const out = element.forward((node) => {
-    if (ids.length === 0) return node;
-    const own = node.elementAttrs["aria-describedby"]?.split(" ") ?? [];
-    return node.attr("aria-describedby", [...new Set([...own, ...ids])].filter((id) => id !== "").join(" "));
-  });
-  // SAFETY: `forward` returns a copy of the same builder class and tag, which is `B`.
-  return out as B;
-};
-
-/**
  * Fuse's FileUpload drawn on the kit's `FileDrop`, with Fuse's intake inside it. It returns the
  * kit call's own result.
  *
@@ -184,7 +170,7 @@ export const FileUpload = <Msg, RV = never, RF = never>(
             );
           const trigger: KitFileDropParts["trigger"] = (element) =>
             taker.trigger(
-              describedBy(
+              describedAfter(
                 styled(element, cn(selfFocusRingClass, ariaStateFaceClass), {
                   "data-slot": "file-upload-trigger",
                 }),

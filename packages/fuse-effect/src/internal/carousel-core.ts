@@ -16,7 +16,7 @@ import {
   initialModel,
   stateOf,
 } from "./carousel-model";
-import { TrackRotation, TrackViewport } from "./carousel-mounts";
+import { SLIDE_MARKER, TrackRotation, TrackViewport } from "./carousel-mounts";
 import { DEFAULT_LOCALE } from "./locale-reader";
 
 /** The flag attributes Fuse writes: an empty value while on, absent while off. */
@@ -41,7 +41,7 @@ const waiting = (changes: number, wanted: number, from: number, reason: ChangeRe
 });
 
 /** Whether the consumer gave a part children of its own. */
-const hasContent = (node: { readonly content: ReadonlyArray<unknown> | undefined }): boolean =>
+export const hasContent = (node: { readonly content: ReadonlyArray<unknown> | undefined }): boolean =>
   node.content !== undefined && node.content.length > 0;
 
 /**
@@ -60,7 +60,7 @@ export const CarouselCore = Html.component({
 }).make({
   init: () => initialModel,
   update: {
-    Measured: ($, measured) => $.evolve({ ...measured, measured: true }),
+    Measured: ($, measured) => $.evolve(measured),
     Scrolled: ($, { page, pageCount }) => {
       const next = clampIndex(page, pageCount);
       return next === clampIndex($.props.index, $.model.pageCount)
@@ -117,10 +117,10 @@ export const CarouselCore = Html.component({
     const strings = new LocalizedStringFormatter(locale, carouselStrings);
     const state = stateOf(props, model);
     const live = state.running ? "off" : "polite";
+    const owner = p.id("slides");
     return {
       ...state,
       orientation,
-      locale,
       root: p.part("div", (b) =>
         b
           .attrs({
@@ -149,6 +149,7 @@ export const CarouselCore = Html.component({
           })
           .onMount(
             TrackViewport({
+              owner,
               index: state.index,
               settled: model.settled,
               orientation,
@@ -157,11 +158,13 @@ export const CarouselCore = Html.component({
             })
           )
       ),
-      // The viewport's mount writes `inert` and the place name onto each slide's element, so that
-      // state follows the element the renderer moves by the consumer's key, however it is chained.
+      // The viewport's mount finds each slide by its marker and writes `inert` and the place name
+      // onto its element, so that state follows the element the renderer moves by the consumer's
+      // key, however it is chained.
       slide: p.part("div", (b) =>
         b.attrs({
           "data-slot": "carousel-slide",
+          [SLIDE_MARKER]: owner,
           role: "group",
           "aria-roledescription": strings.format("slide"),
         })

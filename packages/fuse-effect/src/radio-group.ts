@@ -179,7 +179,7 @@ export type RadioGroupParts<Msg, V extends string = string> = KitParts<V> & {
    * that `radioWithDot` draws. The label row's text names the radio, and a click anywhere on it
    * picks the radio. The row shows as disabled while its item in `items` is disabled. Draw its
    * content with `SelectionItem`'s parts. In a vertical group the rows join into one card; in a
-   * RadioItemGroup's `list` each row is a `listitem`.
+   * RadioItemGroup's `list` each row is a `listitem`. A row's `key` is its `value` unless given.
    */
   readonly radioItem: <R = never>(
     options: RadioItemOptions<Msg, R, V>
@@ -314,26 +314,14 @@ const fuseParts = <V extends string, Msg>(
         }),
         value,
       }),
-    radioItem: ({
-      value,
-      control = h.button,
-      key,
-      controlPosition,
-      subSectionSelectable,
-      element,
-      children,
-      subSections,
-    }) =>
+    radioItem: ({ value, control = h.button, ...shell }) =>
       SelectionItem.Shell(h, {
-        key,
+        ...shell,
+        // Rows in one group hold distinct values, so two unkeyed rows are two paths.
+        key: shell.key ?? value,
         slot: "radio-item",
         control: radioWithDot({ element: control, value }),
-        controlPosition,
         disabled: props.items.some((item) => item.value === value && item.disabled === true),
-        subSectionSelectable,
-        element,
-        children,
-        subSections,
       }),
   };
 };

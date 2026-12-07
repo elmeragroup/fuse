@@ -6,6 +6,7 @@ import { renderSearchFieldOracle, submitSearchFieldOracle } from "../../fixtures
 import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
 import { LABELLED_BY, SUBMIT_FOCUS } from "../shared-causes";
+import { BUTTON_GATED_DATA } from "./button";
 
 /** The frame, and the field box with its rails, its control and the clear button. */
 const SLOTS = new Set([
@@ -68,5 +69,5 @@ export const parity: ParityModule = {
     ])
   ),
   idReferences: [],
-  gatedData: [],
+  gatedData: BUTTON_GATED_DATA,
 };

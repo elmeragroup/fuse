@@ -159,8 +159,9 @@ const BillingProps = Schema.Struct({
 });
 
 /**
- * A FieldSet named "Billing" with a description, a label-variant legend beside its own, and a
- * FieldGroup of a responsive Company field and a Tax ID field.
+ * A FieldSet named "Billing" with a description and a hint its own `aria-describedby` lists, a
+ * label-variant legend beside its own, and a FieldGroup of a responsive Company field and a Tax ID
+ * field.
  */
 const Billing = Html.component({
   name: "Billing",
@@ -175,8 +176,9 @@ const Billing = Html.component({
       props: { disabled: h.props.disabled },
       described: true,
       view: (set) =>
-        set.root(h.fieldset).children(
+        set.root(h.fieldset.attr("aria-describedby", h.id("billing-hint"))).children(
           set.legend(h.div).children("Billing"),
+          h.p.attr("id", h.id("billing-hint")).children("Fields apply to this purchase."),
           set.description(h.p).children("Where invoices go."),
           FieldGroup(h.div.attr("style", `width: ${h.props.width}px`)).children(
             ["Company", "Tax ID"].map((name) =>
@@ -211,7 +213,10 @@ describe("FieldSet and FieldGroup", () => {
   it("names the fieldset by its legend, describes it, writes Fuse's parts, and passes axe", async () => {
     const { host } = mountBilling({ disabled: false, width: 600 });
     const set = page.getByRole("group", { name: "Billing", exact: true });
-    await expect.element(set).toHaveAccessibleDescription("Where invoices go.");
+    // The consumer's own id first, then the set's description, as React Fuse's Field.Set lists them.
+    await expect
+      .element(set)
+      .toHaveAccessibleDescription("Fields apply to this purchase. Where invoices go.");
     await expect.element(set).toHaveAttribute("data-slot", "field-set");
     const legend = page.getByText("Billing", { exact: true });
     await expect.element(legend).toHaveAttribute("data-slot", "field-legend");

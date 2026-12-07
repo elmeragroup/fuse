@@ -83,6 +83,10 @@ export const parity: ParityModule = {
     // carries as its id, which would otherwise print the mount's key.
     "data-drawer-popup",
     "data-drawer-backdrop",
+    // The kit's dialog markers under the drawer, as `dialog.ts` reads them.
+    "data-dialog-trigger",
+    "data-dialog-portal",
+    "data-dialog-backdrop",
   ],
   gatedData: [],
 };

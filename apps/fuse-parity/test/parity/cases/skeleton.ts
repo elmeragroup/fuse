@@ -3,8 +3,9 @@ import { expect, vi } from "vitest";
 import { mountSkeleton } from "../../fixtures/effect/skeleton";
 import type { SkeletonFixtureOptions } from "../../fixtures/effect/skeleton";
 import { renderSkeletonOracle } from "../../fixtures/react/skeleton";
-import { differenceCase } from "../parity-module";
+import { differenceCase, forCases } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { BUTTON_GATED_DATA } from "./button";
 
 const SLOTS = new Set([
   "skeleton",
@@ -29,6 +30,12 @@ const STATES: ReadonlyArray<readonly [string, SkeletonFixtureOptions]> = [
  * The Skeleton bar, and the reveal of one card while loading, with its bones drawn, and loaded, and
  * a data reveal with nothing to draw from, which draws three lines.
  */
+const FIRST_PANE_IN_PLACE =
+  "the reveal's first skeleton pane draws its ghost in place, without React Fuse's private form, since a view cannot tell hydration from a fresh mount; recorded in SkeletonReveal's JSDoc";
+
+/** The skeleton attributes its recipes select, wherever skeleton parts are drawn. */
+export const SKELETON_GATED_DATA = ["data-skeleton-part", "data-measured", "data-skeleton-covered"];
+
 export const parity: ParityModule = {
   order: 1000,
   cases: STATES.map(([state, options]) =>
@@ -46,7 +53,18 @@ export const parity: ParityModule = {
     })
   ),
   expected: {},
-  recorded: {},
+  recorded: {
+    ...forCases(
+      ["skeleton/loading", "skeleton/fallback"],
+      "skeleton-reveal-ghost > form: 1 in React, 0 in Effect",
+      FIRST_PANE_IN_PLACE
+    ),
+    ...forCases(
+      ["skeleton/loading", "skeleton/fallback"],
+      "skeleton-reveal-ghost > div: 1 in React, 0 in Effect",
+      FIRST_PANE_IN_PLACE
+    ),
+  },
   idReferences: [],
-  gatedData: ["data-skeleton-part", "data-measured", "data-skeleton-covered"],
+  gatedData: [...SKELETON_GATED_DATA, ...BUTTON_GATED_DATA],
 };

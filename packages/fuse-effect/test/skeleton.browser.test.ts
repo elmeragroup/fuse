@@ -75,18 +75,23 @@ const DEFAULTS: RevealOptions = {
   extra: false,
 };
 
-const RevealMessage = UiSchema.TaggedEnum({ Revealed: {}, Loaded: { loading: Schema.Boolean } });
+const RevealMessage = UiSchema.TaggedEnum({
+  Revealed: {},
+  Loaded: { loading: Schema.Boolean },
+  SetLabel: {},
+});
 
 const Invoice = Html.component({
   name: "Invoice",
   props: RevealProps,
-  model: Schema.Struct({ loading: Schema.Boolean, revealed: Schema.Finite }),
+  model: Schema.Struct({ loading: Schema.Boolean, revealed: Schema.Finite, customLabel: Schema.Boolean }),
   message: RevealMessage,
 }).make({
-  init: ({ props }) => ({ loading: props.loading, revealed: 0 }),
+  init: ({ props }) => ({ loading: props.loading, revealed: 0, customLabel: false }),
   update: {
     Revealed: ($) => $.evolve({ revealed: (count) => count + 1 }),
     Loaded: ($, { loading }) => $.evolve({ loading }),
+    SetLabel: ($) => $.evolve({ customLabel: true }),
   },
   view: (h, model) => {
     const p = h.props;
@@ -118,7 +123,7 @@ const Invoice = Html.component({
               );
     const reveal = SkeletonReveal(h, {
       props: { loading: model.loading, reveal: p.reveal },
-      label: p.label ?? undefined,
+      label: model.customLabel ? "Loading payment" : (p.label ?? undefined),
       onReveal: () => RevealMessage.Revealed(),
       element: p.extra
         ? h.div.children(h.span.attr("data-testid", "root-extra").children("Note"))
@@ -139,6 +144,10 @@ const Invoice = Html.component({
       p.form ? h.form.attr("aria-label", "Payment").children(reveal) : reveal,
       h.button.attr("aria-label", "Load").on("click", RevealMessage.Loaded({ loading: false })),
       h.button.attr("aria-label", "Reload").on("click", RevealMessage.Loaded({ loading: true })),
+      h.button
+        .attr("aria-pressed", `${model.customLabel}`)
+        .on("click", RevealMessage.SetLabel())
+        .children("Set loading label"),
       h.output.attr("aria-label", "Revealed").children(String(model.revealed))
     );
   },
@@ -387,6 +396,19 @@ describe("SkeletonReveal", () => {
     await pollFrames(() => widths().bone, loaded);
   });
 
+  it("keeps the content and its draft when a label is added", async () => {
+    mount({ loading: false, form: true, label: null });
+    const field = page.getByRole("textbox", { name: "Reference" });
+    await field.fill("Invoice draft");
+    const label = page.getByRole("button", { name: "Set loading label" });
+    label.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await expect.element(label).toHaveAttribute("aria-pressed", "true");
+    const input = field.element();
+    if (!(input instanceof HTMLInputElement)) throw new Error("expected the reference field");
+    expect(input.value).toBe("Invoice draft");
+    expect(document.activeElement).toBe(input);
+  });
+
   it("keeps the ghost and the outgoing content out of their form", async () => {
     mount({ loading: false, form: true });
     await expect.element(page.getByRole("button", { name: "Pay" })).toBeInTheDocument();
@@ -523,6 +545,54 @@ describe("SkeletonReveal server HTML", () => {
     expect(within(document, "skeleton-reveal-content")).toBeNull();
   });
 
+  it.each(["children", "data"] as const)(
+    "draws sibling %s reveals told apart by their roots' keys, one with its own label",
+    async (form) => {
+      const Siblings = Html.component({
+        name: "SiblingsServer",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          form === "children"
+            ? h.div.children(
+                SkeletonReveal(h, {
+                  props: { loading: true },
+                  label: "Loading orders",
+                  element: h.div.key("orders"),
+                  content: h.p.children("Orders"),
+                }),
+                SkeletonReveal(h, {
+                  props: { loading: true },
+                  element: h.div.key("invoices"),
+                  content: h.p.children("Invoices"),
+                })
+              )
+            : h.div.children(
+                InvoiceReveal(h, {
+                  props: { data: null },
+                  label: "Loading orders",
+                  element: h.div.key("orders"),
+                  render: (invoice) => h.p.children(invoice.number),
+                }),
+                InvoiceReveal(h, {
+                  props: { data: null },
+                  element: h.div.key("invoices"),
+                  render: (invoice) => h.p.children(invoice.number),
+                })
+              ),
+      });
+      const rendered = await Effect.runPromise(HtmlServer.renderToHtml(Siblings, {}));
+      expect(rendered.failures).toEqual([]);
+      const labels = new DOMParser()
+        .parseFromString(`<body>${rendered.html}</body>`, "text/html")
+        .querySelectorAll('[data-slot="skeleton-reveal-label"]');
+      expect([...labels].map((label) => label.textContent)).toEqual(["Loading orders", "Loading"]);
+    }
+  );
+
   it("defaults the label to the locale dictionary", async () => {
     const Provided = Html.component({
       name: "ProvidedServer",
@@ -620,6 +690,21 @@ describe("SkeletonReveal hydration", () => {
       expect(getComputedStyle(skeletonOf("served")).opacity).toBe("1");
       expect(skeletonOf("served").getAnimations()).toEqual([]);
 
+      // The hold lasts 150 ms, which a loaded machine can spend before the press returns, so the
+      // spy pauses each animation the press starts where it begins.
+      // oxlint-disable-next-line typescript/unbound-method -- the spy calls it back with its element as `this`
+      const original = Element.prototype.animate;
+      const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(function (
+        this: Element,
+        ...args: Parameters<Element["animate"]>
+      ) {
+        const animation = original.apply(this, args);
+        animation.pause();
+        return animation;
+      });
+      onTestFinished(() => {
+        animate.mockRestore();
+      });
       await page.getByRole("button", { name: "Second" }).click();
       await expect.poll(() => document.querySelector('[data-testid="client"]')).not.toBeNull();
       expect(getComputedStyle(skeletonOf("client")).opacity).toBe("0");

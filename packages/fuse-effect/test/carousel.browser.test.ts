@@ -49,6 +49,8 @@ const FixtureProps = Schema.Struct({
   shadow: Schema.Boolean,
   /** Whether each slide's key is chained on the part's result, `slide(h.div).key(id)`. */
   keyAfter: Schema.Boolean,
+  /** Whether the consumer renames the viewport's `data-slot` and the first slide's. */
+  renamed: Schema.Boolean,
 });
 type FixtureOptions = typeof FixtureProps.Type;
 
@@ -63,6 +65,7 @@ const DEFAULTS: FixtureOptions = {
   note: false,
   shadow: false,
   keyAfter: false,
+  renamed: false,
 };
 
 const Reason = Schema.Literals(["scroll", "previous", "next", "indicator", "autoplay"]);
@@ -181,7 +184,7 @@ const Fixture = Html.component({
                 : parts.indicators(h.div),
               parts.next({ element: h.button })
             ),
-          parts.viewport(h.div).children(
+          parts.viewport(p.renamed ? h.div.attr("data-slot", "offers-viewport") : h.div).children(
             model.hiddenLead
               ? keyed(parts.slide, h.div.attr("style", "display:none"), "hidden-lead").children("Hidden")
               : null,
@@ -194,7 +197,9 @@ const Fixture = Html.component({
                     ? h.div.attr("style", "scroll-snap-align: var(--late-snap, start)")
                     : h.div,
                 String(place)
-              ).children(slideContent(place))
+              )
+                .attrs(p.renamed && place === 0 ? { "data-slot": "offer-slide" } : {})
+                .children(slideContent(place))
             )
           ),
           p.thumbnails
@@ -260,6 +265,14 @@ const settledOn = (viewport: HTMLElement, left: number) =>
 const reports = (): string | null => named("status", "Reports").textContent;
 
 describe("Carousel roles and controls", () => {
+  it("counts and names the slides when the consumer renames the viewport's and a slide's data-slot", async () => {
+    mount({ count: 3, renamed: true });
+    await pollFrames(() => indicators().length, 3);
+
+    expect(named("group", "1 of 3")).toHaveAttribute("data-slot", "offer-slide");
+    expect(named("group", "2 of 3")).toHaveAttribute("inert");
+  });
+
   it("is a named carousel region of slides named by their place, and passes axe", async () => {
     const { host } = mount();
     await expect.element(page.getByRole("group", { name: "1 of 4", exact: true })).toBeInTheDocument();
@@ -632,6 +645,18 @@ describe("Carousel autoplay", () => {
     expect(named("region", "Offers").contains(field)).toBe(false);
     return field;
   }
+
+  it("keeps a slide reachable once it scrolls out of view while its shadow-root field holds focus", async () => {
+    mount({ count: 3, shadow: true });
+    await pollFrames(() => indicators().length, 3);
+    const first = named("group", "1 of 3");
+    const field = focusShadowField();
+    named("button", "Jump to last").click();
+    await settledOn(viewportOf(), 2 * WIDTH);
+
+    expect(first).not.toHaveAttribute("inert");
+    expect(field.matches(":focus")).toBe(true);
+  });
 
   it("stops when keyboard focus lands inside a shadow root after mount", async () => {
     mount({ count: 3, autoplay: true, shadow: true });

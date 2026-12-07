@@ -47,6 +47,7 @@ const AccountProps = Schema.Struct({
   orientation: Schema.Literals(["horizontal", "vertical"]),
   activateOnFocus: Schema.optional(Schema.Boolean),
   variant: Schema.Literals(["default", "line"]),
+  disabledBillingLink: Schema.optional(Schema.Boolean),
 });
 
 const AccountMessage = UiSchema.TaggedEnum({ Opened: { value: Section } });
@@ -65,7 +66,10 @@ const Account = Html.component({
       SectionTabs(h, {
         props: {
           value: model.value,
-          tabs: SECTIONS.map(({ value }) => ({ value })),
+          tabs: SECTIONS.map(({ value }) => ({
+            value,
+            disabled: value === "billing" && h.props.disabledBillingLink === true,
+          })),
           orientation: h.props.orientation,
           activateOnFocus: h.props.activateOnFocus,
         },
@@ -76,7 +80,11 @@ const Account = Html.component({
             tabs
               .list(h.div)
               .children(
-                SECTIONS.map(({ value, label }) => tabs.tab({ element: h.button, value }).children(label))
+                SECTIONS.map(({ value, label }) =>
+                  value === "billing" && h.props.disabledBillingLink
+                    ? tabs.tab({ element: h.a.attr("href", "#billing"), value }).children(label)
+                    : tabs.tab({ element: h.button, value }).children(label)
+                )
               ),
             SECTIONS.map(({ value, label }) =>
               tabs.panel({ element: h.div, value })?.children(`${label} panel`)
@@ -125,6 +133,15 @@ const selected = (name: string) =>
   expect.element(page.getByRole("tab", { name, exact: true, selected: true }));
 
 describe("Tabs", () => {
+  it("cancels a middle-click on a disabled link tab", async () => {
+    mount({ disabledBillingLink: true });
+    const billing = page.getByRole("tab", { name: "Billing" });
+    await expect.element(billing).toHaveAttribute("aria-disabled", "true");
+    const event = new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 });
+    billing.element().dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it("moves focus and opens the focused tab's panel with the arrow keys, Home and End", async () => {
     const { host } = mount();
     await expect.element(page.getByRole("tabpanel", { name: "Account" })).toBeInTheDocument();

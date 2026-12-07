@@ -12,14 +12,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { FLAG_SVG_COUNT, listFlagFiles } from "@elmeragroup/fuse-core/scripts/flags";
+
 import {
   assertFlagSourceCheckout,
   copyFlagAssets,
   FLAG_SOURCE_COMMIT,
-  listFlagFiles,
   vendorFlags,
 } from "../scripts/flag-assets";
-import { FLAG_SVG_COUNT } from "../scripts/flag-payload";
 
 const FIXTURE_SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 

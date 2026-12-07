@@ -18,7 +18,8 @@
  *   React Fuse writes them, with `data-layout` on the root and the detail. In the overlay the
  *   detail's slot is on the Sheet's panel, and the Sheet's other parts keep their own slots. The
  *   focus rules find the list and the detail by private attributes that carry the instance's id, so
- *   a consumer that renames a part's `data-slot` keeps them.
+ *   a consumer that renames a part's `data-slot` keeps them. The layout finds its probe by the
+ *   element its mount records, so a child the consumer appends to the root is not measured.
  * - Naming: the pane is a complementary `<aside>` named by the mounted `title`, or else by the
  *   detail's `aria-label`; below the breakpoint the Sheet's dialog takes the same names.
  * - Events: `RequestedClose` carries the Sheet's reason, or `pane` when the pane takes over an open
@@ -26,8 +27,9 @@
  * - Focus: a change of layout keeps focus where the user was. Losing the split with focus in the
  *   pane, a menu in it included, opens the Sheet, which takes focus; with focus elsewhere the list
  *   keeps it. Gaining the split with focus in the Sheet, or in a dialog open in it, moves focus to
- *   the pane. A Sheet the root opened on narrowing returns focus, when it closes, to the list item
- *   that last held focus. These hold inside a shadow root too.
+ *   the pane, and the Sheet returns none; focus the user moves out of the detail before the pane
+ *   takes it stays there. A Sheet the root opened on narrowing returns focus, when it closes, to
+ *   the list item that last held focus. These hold inside a shadow root too.
  * - Dialogs in the detail: a Fuse Dialog, AlertDialog or Sheet open in the detail when the layout
  *   changes sends its `RequestedClose`, with the reason `focus-out`, as React Fuse's nested dialog
  *   closes with the Sheet or the pane it was in. The old detail stays drawn for one frame, departing.
@@ -246,8 +248,9 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
         Sheet(h, {
           key: "list-detail-sheet",
           // A Sheet the root opened on narrowing returns focus to the list, which the layout's
-          // mount does; one the user opened returns it as a Sheet does.
-          props: { open: props.open, finalFocus: !state.opened },
+          // mount does; one the user opened returns it as a Sheet does. A Sheet that departs for
+          // the pane returns none, so the pane takes focus unless the user moved it meanwhile.
+          props: { open: props.open, finalFocus: !state.opened && !state.departing },
           locale,
           onEmit: {
             RequestedOpen: () => undefined,
@@ -304,7 +307,9 @@ export const ListDetail = <Msg, RV = never>(h: Html.H<Msg>, options: ListDetailO
         root: (element) =>
           state
             .root(styled(element, styles.root(), { "data-slot": "list-detail", "data-layout": state.layout }))
-            .forward((node) => node.children(h.span.attr("aria-hidden", "true").class(slots.probe()))),
+            .forward((node) =>
+              node.children(state.probe(h.span.attr("aria-hidden", "true").class(slots.probe())))
+            ),
         list: (element) =>
           styled(element, styles.list(), { "data-slot": "list-detail-list", [LIST_MARK]: state.id }),
         detail: (options, content) =>

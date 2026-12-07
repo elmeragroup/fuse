@@ -22,7 +22,7 @@
  *   wrapping unless `loopFocus` is false, and Home and End go to the ends. A tab opens its panel
  *   when it takes focus, unless `activateOnFocus` is `false`, as React Fuse's `Tabs.List` defaults
  *   it. Enter and Space activate the focused tab. A disabled tab keeps its focus and never
- *   activates. Fuse's self focus ring is on each tab and on the open panel.
+ *   activates, and a disabled link tab cancels its middle-click, so it opens no new tab. Fuse's self focus ring is on each tab and on the open panel.
  * - Forms: the tabs are `type="button"` and submit nothing.
  *
  * **Decided differences from React Fuse**
@@ -49,7 +49,7 @@ import type {
   TabsEvents as KitTabsEvents,
   TabsProps as KitTabsProps,
 } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import {
   tabsContentClass,
@@ -58,6 +58,7 @@ import {
 } from "@elmeragroup/fuse-core/components/tabs/tabs-classes";
 import { tabsListVariants } from "@elmeragroup/fuse-core/components/tabs/tabs-variants";
 
+import { guardAriaDisabled } from "./internal/aria-disabled-guard";
 import { styled } from "./internal/styled";
 
 /** The kit tabs for values of type `V`. */
@@ -120,8 +121,17 @@ export const makeTabs = <V extends string>(options: { readonly value: Schema.Cod
               "data-variant": variant,
             })
           );
-        const tab: TabsParts<V>["tab"] = ({ element, value }) =>
-          tabs.tab({ element: styled(element, tabsTriggerClass, { "data-slot": "tabs-trigger" }), value });
+        // The kit cancels a disabled tab's click; a disabled link tab also cancels its middle-click,
+        // which would open its `href` in a new tab.
+        const tab: TabsParts<V>["tab"] = ({ element, value }) => {
+          const drawn = tabs.tab({
+            element: styled(element, tabsTriggerClass, { "data-slot": "tabs-trigger" }),
+            value,
+          });
+          return element instanceof View.ElementBuilder && element.tag === "a"
+            ? guardAriaDisabled(drawn)
+            : drawn;
+        };
         const panel: TabsParts<V>["panel"] = ({ element, value }) =>
           tabs.panel({ element: styled(element, tabsContentClass, { "data-slot": "tabs-content" }), value });
         return view({ ...tabs, root, list, tab, panel });

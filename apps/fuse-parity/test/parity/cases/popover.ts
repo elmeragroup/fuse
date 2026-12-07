@@ -44,6 +44,6 @@ export const parity: ParityModule = {
     'popover/open popover-trigger: data-dialog-trigger="→popover-content" only in Effect': KIT_TRIGGER,
     'popover/open popover-content: data-base-ui-focusable="" only in React': BASE_UI_FOCUSABLE,
   },
-  idReferences: [],
+  idReferences: ["data-dialog-trigger"],
   gatedData: [],
 };

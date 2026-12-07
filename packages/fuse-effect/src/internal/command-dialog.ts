@@ -50,14 +50,15 @@ export type CommandDialogParts<Msg> = Omit<DialogParts<Msg>, "content"> & {
  * The command palette as a modal: Fuse's Dialog, whose `content` draws a palette-wide popup near
  * the top of the viewport with no close button, named `command.dialogLabel` in the locale unless
  * `label` names it. Escape closes it from any page, and focus returns to the trigger. Only a modal
- * dialog draws the scrim, as Fuse's Dialog decides. It returns the kit dialog call's own result.
+ * dialog draws the scrim, as Fuse's Dialog decides. It returns the kit dialog call inside its
+ * `LocaleReader`, so adding or dropping `locale` keeps the dialog.
  *
  * @template Msg - The message the dialog's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - Fuse Dialog's options, with a `view` over the palette's dialog parts.
- * @returns The kit dialog.
+ * @returns The `LocaleReader` around the kit dialog.
  */
 export const CommandDialog = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -105,9 +106,10 @@ export const CommandDialog = <Msg, RV = never, RF = never>(
         }),
     });
   };
-  // The dialog's name needs the locale before the kit's call, so a locale from the nearest provider
-  // draws the whole dialog inside a `LocaleReader`.
-  return locale === undefined
-    ? LocaleReader(h, { key: options.key, view: (reader) => draw(reader.locale ?? DEFAULT_LOCALE) })
-    : draw(locale);
+  // The dialog's name needs the locale before the kit's call. The reader stays outside whether or
+  // not `locale` is set, so adding or dropping it keeps the dialog and the palette in it.
+  return LocaleReader(h, {
+    key: options.key,
+    view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE),
+  });
 };

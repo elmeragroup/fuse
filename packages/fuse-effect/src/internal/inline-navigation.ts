@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
@@ -7,12 +8,14 @@ import * as Html from "effect/ui/html/Html";
 import { DirectionProvider } from "effect/ui/kit";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
+import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 
+import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
 import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
-import { focusedFrom, tabStopsIn } from "./tab-stops";
+import { tabStopsIn } from "./tab-stops";
 
 /**
  * The open item, the axis the list runs along, and how long the mouse rests on a trigger before
@@ -58,10 +61,22 @@ const InlineNavigationMessage = UiSchema.TaggedEnum({
   CompletedWait: { value: Schema.String },
 });
 
+/** An enabled trigger, by its item's value. A disabled trigger carries no ref. */
+const Trigger = Html.ref("FuseInlineNavigationTrigger", "button");
+
+// A trigger disabled or removed during the wait sent no `pointerleave`, so the wait looks it up once
+// it is over, as the kit's NavigationMenu does.
 const WaitBeforeOpening = Command.make(
   "FuseInlineNavigation.WaitBeforeOpening",
   { args: { delay: Schema.Finite, value: Schema.String }, mode: "switch" },
-  ({ delay, value }) => Effect.as(Effect.sleep(delay), InlineNavigationMessage.CompletedWait({ value }))
+  ({ delay, value }) =>
+    Effect.gen(function* () {
+      yield* Effect.sleep(delay);
+      const trigger = yield* Renderer.Refs.use((refs) => refs.lookup(Trigger.at(value)));
+      return Option.isSome(trigger)
+        ? InlineNavigationMessage.CompletedWait({ value })
+        : InlineNavigationMessage.LeftTrigger();
+    })
 );
 
 /** The attribute the list tells its triggers and links by, with the menu's scope. */
@@ -102,28 +117,30 @@ const moveFocus = (list: HTMLElement, args: ArrowKeyArgs) => (event: KeyboardEve
   const from = items.findIndex((item) => item.contains(target));
   if (from < 0) return;
   const ahead = event.key === next ? items.slice(from + 1) : items.slice(0, from).reverse();
-  const focused = focusedFrom(list);
+  const focused = activeElementFrom(list);
   const moved = ahead.some((item) => {
     if (item.getAttribute("aria-disabled") === "true") return false;
     item.focus();
-    return focusedFrom(list) !== focused;
+    return activeElementFrom(list) !== focused;
   });
   if (moved) event.preventDefault();
 };
 
-// A part's decoration builder has no element type, so the mount takes any node and listens only on
-// an HTML element, which a list always is in a browser host.
-const TrackArrowKeys = Mount.make(
-  "FuseInlineNavigation.TrackArrowKeys",
-  { args: ArrowKeyArgs.fields },
+/**
+ * A mount's body that sends the host's keydown to `onKey` with the mount's latest args. A part's
+ * decoration builder has no element type, so the body takes any node and listens only on an HTML
+ * element, which a list and a root always are in a browser host.
+ */
+const onKeyDownMount =
+  <A>(onKey: (element: HTMLElement, args: A) => (event: KeyboardEvent) => void) =>
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-  (list: unknown, args, changes) => {
-    if (!isHTMLElement(list)) return Effect.succeed(Component.noop);
+  (element: unknown, args: A, changes: Stream.Stream<A>) => {
+    if (!isHTMLElement(element)) return Effect.succeed(Component.noop);
     let current = args;
-    const onKeyDown = (event: KeyboardEvent) => moveFocus(list, current)(event);
+    const onKeyDown = (event: KeyboardEvent) => onKey(element, current)(event);
     return Effect.acquireRelease(
-      Effect.sync(() => list.addEventListener("keydown", onKeyDown)),
-      () => Effect.sync(() => list.removeEventListener("keydown", onKeyDown))
+      Effect.sync(() => element.addEventListener("keydown", onKeyDown)),
+      () => Effect.sync(() => element.removeEventListener("keydown", onKeyDown))
     ).pipe(
       Effect.tap(() =>
         Effect.forkScoped(
@@ -136,8 +153,16 @@ const TrackArrowKeys = Mount.make(
       ),
       Effect.as(Component.noop)
     );
-  }
+  };
+
+const TrackArrowKeys = Mount.make(
+  "FuseInlineNavigation.TrackArrowKeys",
+  { args: ArrowKeyArgs.fields },
+  onKeyDownMount(moveFocus)
 );
+
+/** What Tab reads: the menu's scope and the item whose panel shows. */
+const TabArgs = Schema.Struct({ scope: Schema.String, value: Schema.NullOr(Schema.String) });
 
 /**
  * Takes Tab through the page with the open panel just after its trigger, though the viewport is
@@ -153,14 +178,12 @@ const TrackArrowKeys = Mount.make(
  */
 const bridgeTab = (root: HTMLElement, scope: string, value: string | null) => (event: KeyboardEvent) => {
   if (event.key !== "Tab" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-  const viewport = root.querySelector<HTMLElement>(
-    `[data-navigation-inline-viewport="${CSS.escape(scope)}"]`
-  );
+  const viewport = root.querySelector<HTMLElement>(attrSelector("data-navigation-inline-viewport", scope));
   const trigger =
     value === null
       ? null
       : root.querySelector<HTMLElement>(attrSelector(ITEM, scope) + attrSelector(TRIGGER, value));
-  const focused = focusedFrom(root);
+  const focused = activeElementFrom(root);
   if (viewport === null || trigger === null || !isHTMLElement(focused)) return;
   const stops = tabStopsIn(root);
   const panel = stops.filter((stop) => viewport.contains(stop));
@@ -185,32 +208,10 @@ const bridgeTab = (root: HTMLElement, scope: string, value: string | null) => (e
   next.focus();
 };
 
-// A part's decoration builder has no element type, so the mount takes any node and listens only on
-// an HTML element, which a root always is in a browser host.
 const TrackTab = Mount.make(
   "FuseInlineNavigation.TrackTab",
-  { args: { scope: Schema.String, value: Schema.NullOr(Schema.String) } },
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-  (root: unknown, args, changes) => {
-    if (!isHTMLElement(root)) return Effect.succeed(Component.noop);
-    let current = args;
-    const onKeyDown = (event: KeyboardEvent) => bridgeTab(root, current.scope, current.value)(event);
-    return Effect.acquireRelease(
-      Effect.sync(() => root.addEventListener("keydown", onKeyDown)),
-      () => Effect.sync(() => root.removeEventListener("keydown", onKeyDown))
-    ).pipe(
-      Effect.tap(() =>
-        Effect.forkScoped(
-          Stream.runForEach(changes, (next) =>
-            Effect.sync(() => {
-              current = next;
-            })
-          )
-        )
-      ),
-      Effect.as(Component.noop)
-    );
-  }
+  { args: TabArgs.fields },
+  onKeyDownMount((root, args: typeof TabArgs.Type) => bridgeTab(root, args.scope, args.value))
 );
 
 const flag = (on: boolean): "" | undefined => (on ? "" : undefined);
@@ -279,6 +280,7 @@ export const InlineNavigation = Html.component({
       return disabled
         ? button
         : button
+            .ref(Trigger.at(item))
             .on("click", InlineNavigationMessage.PressedTrigger({ value: item }))
             .on("pointerenter", ({ pointerType }) =>
               pointerType === "touch" ? undefined : InlineNavigationMessage.EnteredTrigger({ value: item })

@@ -61,7 +61,7 @@ describe("Element parity with React Fuse", () => {
     if (entry._tag === "check") it(entry.title, entry.run);
     else
       it(entry.title, async () => {
-        expectReviewed(entry.name, await entry.differences(parity.compare));
+        expectReviewed(entry.name, await entry.differences());
       });
   }
 });

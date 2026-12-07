@@ -31,9 +31,11 @@
  *   there. The current page's indicator is `aria-disabled` with `data-current`. `indicators` draws
  *   one dot per page unless the consumer gives it children, and `status` the page count, such as
  *   "3 of 12", unless given children. A slide fully outside the viewport is `inert`, unless it
- *   holds focus.
- * - Slide state: the viewport's mount writes each slide's `inert` and place name onto the slide's
- *   element, as React Fuse's slide reads its state for its own element. The renderer moves a keyed
+ *   holds focus, also focus inside a shadow root in it.
+ * - Slide state: the viewport's mount finds the slides by a marker the `slide` part writes,
+ *   `data-carousel-slide` with the carousel's own id, so a slide whose `data-slot` the consumer
+ *   renames still counts, and writes each slide's `inert` and place name onto the slide's element,
+ *   as React Fuse's slide reads its state for its own element. The renderer moves a keyed
  *   slide's element with its key, so the state stays with the slide however the key is chained.
  *   Neither is in server HTML, as in React Fuse, whose slides learn their state once measured.
  * - Focus: the viewport is in the tab order, so the arrow keys scroll it, and it never takes them
@@ -67,6 +69,8 @@
  *   the `autoplay` control whenever the prop is set, since APG requires one.
  * - The root and the viewport carry the carousel's mounts, so neither takes a mount of the
  *   consumer's.
+ * - Each slide carries `data-carousel-slide`, which React Fuse's slides need not write, since they
+ *   register through React context. Row F records it without gating.
  * - No portals: the kit draws a slide's popover in place, in the top layer, so keyboard focus in
  *   it is inside the carousel and stops rotation, as focus in React Fuse's portals does. A field
  *   React Fuse portals into another frame has no counterpart, since a view draws nothing outside
@@ -91,7 +95,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { Button } from "./button";
 import type { ButtonSize } from "./button";
 import { CaretDown, CaretLeft, CaretRight, CaretUp, Pause, Play } from "./icons";
-import { CarouselCore } from "./internal/carousel-core";
+import { CarouselCore, hasContent } from "./internal/carousel-core";
 import type { CarouselAutoplay, CarouselEvents, CarouselOrientation } from "./internal/carousel-model";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -250,10 +254,6 @@ export type CarouselOptions<Msg, RV> = CarouselName & {
   /** Draws the carousel from the parts. */
   readonly view: (parts: CarouselParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
 };
-
-/** Whether the consumer gave a part children of its own. */
-const hasContent = (node: { readonly content: ReadonlyArray<unknown> | undefined }): boolean =>
-  node.content !== undefined && node.content.length > 0;
 
 /**
  * Fuse's Carousel. It returns the carousel component's own result.

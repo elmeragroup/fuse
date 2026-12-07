@@ -1,6 +1,6 @@
 import type { Rule } from "@oxlint/plugins";
 
-import { nameChain } from "../ast-names.ts";
+import { memberProperty, moduleExportName, nameChain } from "../ast-names.ts";
 import { unwrap } from "../ast-walk.ts";
 
 /**
@@ -22,8 +22,9 @@ const PAGE_ESCAPES = new Set([
 /** The Playwright exports a check may import: element types it reads, never the page or a browser. */
 const ALLOWED_PLAYWRIGHT_IMPORTS = new Set(["ElementHandle", "FileChooser", "JSHandle", "Locator"]);
 
-/** The DOM methods that search a subtree by selector, tag, class or name. */
+/** The DOM methods that search a subtree by selector, tag, class, name or XPath. */
 const DOM_QUERIES = new Set([
+  "evaluate",
   "getElementsByClassName",
   "getElementsByName",
   "getElementsByTagName",
@@ -31,6 +32,9 @@ const DOM_QUERIES = new Set([
   "querySelector",
   "querySelectorAll",
 ]);
+
+/** The names a member read reaches the whole document through: `document` and `ownerDocument`. */
+const DOCUMENT_READS: ReadonlySet<string> = new Set(["document", "ownerDocument"]);
 
 /**
  * Keeps a packed check inside its own family. Every family shares one consumer page, so a
@@ -44,11 +48,11 @@ const DOM_QUERIES = new Set([
  * - a call to `page()`, `context()`, `mainFrame()` or another method that returns a page, frame,
  *   browser context or browser, which a `Locator` or an element handle reaches;
  * - an import from `playwright` other than the element types, so no helper can take a `Page`;
- * - `document.querySelector` and the other subtree searches that start from `document`, inside a
- *   script the page runs.
+ * - `document.querySelector`, `document.evaluate` and the other subtree searches that reach the
+ *   document, from `document` or an element's `ownerDocument`, inside a script the page runs.
  *
  * Scripts keep the page-wide reads a family cannot answer: focus through `document.activeElement`,
- * an id reference through `document.getElementById`, the dialog hit test through
+ * an id reference through `getElementById` on `document` or an `ownerDocument`, the dialog hit test through
  * `document.elementFromPoint`, and `document.getAnimations()`. The context covers the rest:
  * `openFileChooser` for the file-chooser event and `engine` for the browser.
  */
@@ -76,9 +80,7 @@ export const packedCheckRoot: Rule = {
         for (const specifier of node.specifiers) {
           const imported =
             specifier.type === "ImportSpecifier"
-              ? specifier.imported.type === "Identifier"
-                ? specifier.imported.name
-                : specifier.imported.value
+              ? moduleExportName(specifier.imported)
               : specifier.local.name;
           if (specifier.type !== "ImportSpecifier" || !ALLOWED_PLAYWRIGHT_IMPORTS.has(imported)) {
             context.report({ node: specifier, messageId: "pageType", data: { name: imported } });
@@ -87,16 +89,15 @@ export const packedCheckRoot: Rule = {
       },
       CallExpression(node) {
         const callee = unwrap(node.callee);
-        if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier")
-          return;
-        const method = callee.property.name;
+        const method = memberProperty(callee);
+        if (method === undefined) return;
         if (PAGE_ESCAPES.has(method)) {
           context.report({ node, messageId: "pageEscape", data: { method } });
           return;
         }
         if (!DOM_QUERIES.has(method)) return;
         const chain = nameChain(callee);
-        if (chain?.[0] === "document") {
+        if (chain?.slice(0, -1).some((name) => DOCUMENT_READS.has(name)) === true) {
           context.report({ node, messageId: "documentQuery", data: { chain: chain.join(".") } });
         }
       },
