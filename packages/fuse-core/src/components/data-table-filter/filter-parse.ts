@@ -16,7 +16,7 @@ import { fieldAdmits, isFilterValue, isObject, isString } from "./filter-model";
  * @returns The filters the fields admit.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the parse boundary: a URL, a request body or TanStack's untyped state
-export function parseColumnFilters(input: unknown, fields: FilterFieldMap): DataTableFilterEntry[] {
+export function parseColumnFilters(input: unknown, fields: FilterFieldMap<unknown>): DataTableFilterEntry[] {
   return parseEntries(input, fields, fieldAdmits);
 }
 
@@ -31,15 +31,15 @@ export function parseColumnFilters(input: unknown, fields: FilterFieldMap): Data
  * @returns The filters of the fields' kinds.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- TanStack types each entry's value as unknown
-export function viewColumnFilters(input: unknown, fields: FilterFieldMap): DataTableFilterEntry[] {
+export function viewColumnFilters(input: unknown, fields: FilterFieldMap<unknown>): DataTableFilterEntry[] {
   return parseEntries(input, fields, (field, value) => field.kind === value.kind);
 }
 
 function parseEntries(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the shared walk over untyped input
   input: unknown,
-  fields: FilterFieldMap,
-  keeps: (field: FilterFieldMap[string], value: FilterValue) => boolean
+  fields: FilterFieldMap<unknown>,
+  keeps: (field: FilterFieldMap<unknown>[string], value: FilterValue) => boolean
 ): DataTableFilterEntry[] {
   if (!Array.isArray(input)) {
     return [];

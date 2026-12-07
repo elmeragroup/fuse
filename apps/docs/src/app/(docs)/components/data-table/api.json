@@ -306,7 +306,7 @@
           "type": "readonly number[] | undefined",
           "shortType": null,
           "defaultValue": "DEFAULT_PAGE_SIZES",
-          "description": "The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50, 100. Picking one calls `table.setPageSize` and keeps the page index. Reset the index in `onPaginationChange` when the data needs that.",
+          "description": "The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50, 100. Picking one calls `table.setPageSize`, which keeps the page's top row in view and moves the page index to the page that holds it. Reset the index in `onPaginationChange` when the data needs that.",
           "required": false
         },
         {

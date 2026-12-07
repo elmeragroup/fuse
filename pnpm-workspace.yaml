@@ -47,6 +47,8 @@ catalog:
   "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/typography": 0.5.20
   "@tanstack/react-table": 9.3.1
+  # fuse-effect's DataTable engine, the core of the react-table release above.
+  "@tanstack/table-core": 9.3.1
   # The TanStack Start first-paint fixture, apps/first-paint-tanstack-start. react-start 1.170.0 pins
   # this react-router exactly. Both past the minimum release age.
   "@tanstack/react-router": 1.170.46

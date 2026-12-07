@@ -23,6 +23,10 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
+import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import { isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { scrollStripOnWheel } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-wheel";
 import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -43,14 +47,10 @@ import {
   useFilterInternals,
 } from "./data-table-filter-context";
 import type { ChipFilter } from "./data-table-filter-context";
-import { dataTableFilterSlots as slots } from "./data-table-filter-variants";
 import { optionsOf } from "./filter-fields";
-import { isToggleOn } from "./filter-model";
-import type { FilterOperator } from "./filter-model";
 import { summarize } from "./filter-summary";
 import { OperatorOptions, useOperatorItems } from "./operator-options";
 import { createStripPress } from "./strip-press";
-import { scrollStripOnWheel } from "./strip-wheel";
 
 /**
  * Runs the consumer's handler, then the part's bookkeeping, whatever the consumer did with the

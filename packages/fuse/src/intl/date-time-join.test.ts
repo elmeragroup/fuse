@@ -12,9 +12,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { formatDateTime, formatDateTimeToParts } from "@elmeragroup/fuse-core/intl/date-time-join";
+
 import { formatChartSlot } from "../components/chart/chart-format";
 import { DATE_TIME_CASES, WEEKDAY_TIME_CASE } from "../components/chart/format/fixtures/time-literals";
-import { formatDateTime, formatDateTimeToParts } from "./date-time-join";
 
 const SENTINEL = " ENGINE JOIN ";
 

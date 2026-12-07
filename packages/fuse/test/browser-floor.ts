@@ -39,6 +39,9 @@ import { BROWSER_FLOOR } from "../scripts/browser-floor";
 
 type Engine = keyof typeof BROWSER_FLOOR;
 
+/** The oldest version of each engine a package supports. */
+export type BrowserFloor = Readonly<Record<Engine, string>>;
+
 const ENGINES = ["chrome", "safari", "firefox"] as const satisfies readonly Engine[];
 
 /** Pairs each name with the MDN row `prefix` + the name. */
@@ -417,16 +420,18 @@ export type FloorProblem =
  * @param sheets - The built stylesheets to read.
  * @param approvals - The approved above-floor uses.
  * @param equivalences - The selectors whose floor-safe equivalents excuse them in a forgiving list.
+ * @param floor - The engine versions the sheets must work in, Fuse's floor when left out.
  * @returns The problems, empty when the sheets pass.
  */
 export function browserFloorProblems(
   sheets: readonly FloorSheet[],
   approvals: readonly FloorApproval[],
-  equivalences: readonly FloorEquivalence[] = []
+  equivalences: readonly FloorEquivalence[] = [],
+  floor: BrowserFloor = BROWSER_FLOOR
 ): FloorProblem[] {
   const problems = invalidMappings();
   const matched = new Set<FloorApproval>();
-  const forgiving: Forgiving = { equivalences, used: new Set() };
+  const forgiving: Forgiving = { equivalences, used: new Set(), floor };
   for (const sheet of sheets) {
     const reading = readSheet(sheet, forgiving);
     problems.push(...reading.problems);
@@ -484,7 +489,13 @@ export function describeFloorProblem(problem: FloorProblem): string {
   }
 }
 
-type Identified = Pick<FloorApproval, "within" | "where" | "property" | "value" | "features">;
+type Identified = {
+  readonly within?: readonly string[] | undefined;
+  readonly where: string;
+  readonly property?: string | undefined;
+  readonly value?: string | undefined;
+  readonly features: readonly string[];
+};
 
 /** The fields that identify a use, as an approval spells them. */
 function identityFields(use: Identified): Identified {
@@ -622,15 +633,15 @@ function compareVersions(left: string, right: string): number {
   return 0;
 }
 
-/** Whether `engine` at its floor lacks `key`. */
-function lacksAt(key: string, engine: Engine): boolean {
+/** Whether `engine` at its version in `floor` lacks `key`. */
+function lacksAt(key: string, engine: Engine, floor: BrowserFloor): boolean {
   const version = firstVersions(key)[engine];
-  return version === undefined || compareVersions(version, BROWSER_FLOOR[engine]) > 0;
+  return version === undefined || compareVersions(version, floor[engine]) > 0;
 }
 
-/** Whether some engine at the floor lacks `key`. */
-function aboveFloor(key: string): boolean {
-  return ENGINES.some((engine) => lacksAt(key, engine));
+/** Whether some engine at its version in `floor` lacks `key`. */
+function aboveFloor(key: string, floor: BrowserFloor): boolean {
+  return ENGINES.some((engine) => lacksAt(key, engine, floor));
 }
 
 const VENDOR_PREFIX = /^-(?:webkit|moz|ms|o)-/u;
@@ -656,8 +667,10 @@ function merge(into: Reading, from: Reading): void {
 }
 
 /** Whether a reading relies on nothing above the floor, unknown or unmapped. */
-function floorSafe(reading: Reading): boolean {
-  return reading.unmapped.size === 0 && [...reading.keys].every((key) => known(key) && !aboveFloor(key));
+function floorSafe(reading: Reading, floor: BrowserFloor): boolean {
+  return (
+    reading.unmapped.size === 0 && [...reading.keys].every((key) => known(key) && !aboveFloor(key, floor))
+  );
 }
 
 /** Adds `key` unless `name` is a prefixed spelling MDN has no row for. */
@@ -751,6 +764,8 @@ function readDeclaration(declaration: Declaration, descriptorOf: string | undefi
 type Forgiving = {
   readonly equivalences: readonly FloorEquivalence[];
   readonly used: Set<FloorEquivalence>;
+  /** The floor that a branch must be safe at to excuse another. */
+  readonly floor: BrowserFloor;
 };
 
 /**
@@ -778,7 +793,9 @@ function readSelector(selector: CssNode, reading: Reading, forgiving: Forgiving)
       readSelector(branch, branchReading, forgiving);
       return { text: csstree.generate(branch), reading: branchReading };
     });
-    const safe = new Set(branches.filter((branch) => floorSafe(branch.reading)).map((branch) => branch.text));
+    const safe = new Set(
+      branches.filter((branch) => floorSafe(branch.reading, forgiving.floor)).map((branch) => branch.text)
+    );
     for (const branch of branches) {
       const equivalence = forgiving.equivalences.find(
         (candidate) =>
@@ -875,11 +892,15 @@ const SUBSTITUTION_ROWS: ReadonlySet<string> = new Set(
  * declaration at parse time and fails it only at substitution. An engine that lacks the property
  * drops it at parse time anyway.
  */
-function failsAtSubstitution(row: string | undefined, features: readonly string[]): boolean {
+function failsAtSubstitution(
+  row: string | undefined,
+  features: readonly string[],
+  floor: BrowserFloor
+): boolean {
   return ENGINES.some(
     (engine) =>
-      (row === undefined || !lacksAt(row, engine)) &&
-      features.some((feature) => feature !== row && lacksAt(feature, engine))
+      (row === undefined || !lacksAt(row, engine, floor)) &&
+      features.some((feature) => feature !== row && lacksAt(feature, engine, floor))
   );
 }
 
@@ -1009,7 +1030,7 @@ function readSheet(sheet: FloorSheet, forgiving: Forgiving): SheetReading {
     const features: string[] = [];
     for (const key of reading.keys) {
       if (!known(key)) problems.push({ _tag: "UnknownFeature", sheet: sheet.name, where, feature: key });
-      else if (aboveFloor(key)) features.push(key);
+      else if (aboveFloor(key, forgiving.floor)) features.push(key);
     }
     if (features.length === 0) return;
     const use = {
@@ -1030,7 +1051,8 @@ function readSheet(sheet: FloorSheet, forgiving: Forgiving): SheetReading {
       final: [...(repeated?.final ?? []), values],
       // Per engine: one that lacks the property drops the declaration at parse time anyway, so
       // its earlier declaration holds there, but one that knows it keeps it until substitution.
-      substituted: written?.substitutes === true && failsAtSubstitution(written.row, features),
+      substituted:
+        written?.substitutes === true && failsAtSubstitution(written.row, features, forgiving.floor),
     });
   };
 
@@ -1064,7 +1086,7 @@ function readSheet(sheet: FloorSheet, forgiving: Forgiving): SheetReading {
             property.startsWith("--") || [...reading.keys].some((key) => SUBSTITUTION_ROWS.has(key)),
         };
         record(scope, where, written, reading, effective);
-        const safe = floorSafe(reading);
+        const safe = floorSafe(reading, forgiving.floor);
         // A shorthand or `all` that fails at substitution resets what it sets too, to unset values.
         if (safe || written.substitutes) {
           const entry = { property, value: written.value, important, safe };

@@ -4,7 +4,7 @@
 // so the filter needs no polyfill. Each week starts on the day the Temporal core's week table
 // gives for the locale.
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import type { SupportedLocale } from "../../intl/supported-locale";
 import { firstDayOfWeek } from "../../temporal/week-info";
 import type { IsoDate } from "./filter-model";
 

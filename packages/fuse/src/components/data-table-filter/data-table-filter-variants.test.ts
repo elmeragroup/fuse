@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
-
-import { dataTableFilterSlots } from "./data-table-filter-variants";
+import { dataTableFilterSlots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
 
 /**
  * The fill classes a class string applies at rest. A class with a variant, such as `hover:bg-…`,

@@ -6,6 +6,9 @@ import type { ComponentProps, MouseEvent, PointerEvent, ReactElement } from "rea
 import { mergeProps } from "@base-ui/react/merge-props";
 import type { ColumnSizingState } from "@tanstack/react-table";
 
+import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
 import { isHTMLElement, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -14,13 +17,10 @@ import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { isComposing } from "../../internal/is-composing";
 import { useLocale } from "../../intl/locale-context";
-import { formatNumberCell } from "./data-table-format";
 import { HeadNameContext, rootLayoutOf, TableLayoutContext, tableIdentity } from "./data-table-head-name";
 import { columnBoundsOf, DEFAULT_MAX_SIZE, hasResizeRange } from "./data-table-layout";
 import type { ColumnBounds, TableLayout } from "./data-table-layout";
 import type { ResizeColumnSource, ResizeHeaderSource } from "./data-table-source";
-import { dataTableVariants } from "./data-table-variants";
-import { dataTableStrings } from "./intl";
 
 const { resizeHandle } = dataTableVariants();
 

@@ -8,7 +8,7 @@ import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
 
 import { formatDateTime } from "../../intl/date-time-join";
-import type { SupportedLocale } from "../../intl/locale-context";
+import type { SupportedLocale } from "../../intl/supported-locale";
 
 /**
  * The `Intl.NumberFormatOptions` members a number cell documents. The API extractor skips the
@@ -172,6 +172,18 @@ type TimeZoneOption = {
   timeZone?: Intl.DateTimeFormatOptions["timeZone"];
 };
 
+/**
+ * The date style a date or date-time cell writes when its options name none. React Fuse's cells
+ * repeat it as a literal in their destructured defaults, which the API reference prints as written.
+ */
+export const DEFAULT_DATE_STYLE = "medium";
+
+/**
+ * The time style a date-time cell writes when its options name none. React Fuse's date-time cell
+ * repeats it as a literal, as `DEFAULT_DATE_STYLE` says.
+ */
+export const DEFAULT_TIME_STYLE = "short";
+
 /** The date style a date cell formats in. */
 type DateStyleOption = {
   /**
@@ -199,6 +211,33 @@ export type CellValue =
   | { readonly kind: "number"; readonly value: number }
   | { readonly kind: "date"; readonly value: Date }
   | { readonly kind: "text"; readonly value: string };
+
+/**
+ * Parses a cell's untyped value into the kind a cell formats. A boolean or a bigint reads as its
+ * text, and a value with no text of its own, such as `null`, an object or a symbol, as empty text.
+ *
+ * @param value - The cell's value, as the table reads it from its row.
+ * @returns The parsed value.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the parse boundary over a column's untyped value
+export function cellValueOf(value: unknown): CellValue {
+  if (value instanceof Date) {
+    return { kind: "date", value };
+  }
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a cell's value is untyped per column; this is the parse at that boundary
+  switch (typeof value) {
+    case "number":
+      return { kind: "number", value };
+    case "string":
+      return { kind: "text", value };
+    case "boolean":
+    case "bigint":
+      return { kind: "text", value: String(value) };
+    default:
+      // null, undefined, objects, symbols and functions have no text of their own.
+      return { kind: "text", value: "" };
+  }
+}
 
 /**
  * The raw text of a parsed cell value.
@@ -259,4 +298,52 @@ export function formatDateCell(locale: SupportedLocale, value: Date, options: Da
   return Number.isNaN(value.getTime())
     ? String(value)
     : canonicalSpaces(formatDateTime(locale, options, value.getTime()));
+}
+
+/**
+ * Formats a date cell's date in `DEFAULT_DATE_STYLE` unless `options` names another, in the
+ * options' `timeZone`, else `timeZone`. A style passed as `undefined` keeps its default.
+ *
+ * @param locale - The active supported locale.
+ * @param value - The date.
+ * @param options - The date style and the time zone.
+ * @param timeZone - The zone when the options name none, the `LocaleProvider`'s.
+ * @returns The formatted date, as `formatDateCell` writes it.
+ */
+export function formatDateOnlyCell(
+  locale: SupportedLocale,
+  value: Date,
+  options: DateFormatOptions,
+  timeZone: string | undefined
+): string {
+  return formatDateCell(locale, value, {
+    ...options,
+    dateStyle: options.dateStyle ?? DEFAULT_DATE_STYLE,
+    timeZone: options.timeZone ?? timeZone,
+  });
+}
+
+/**
+ * Formats a date-time cell's date and time in `DEFAULT_DATE_STYLE` and `DEFAULT_TIME_STYLE` unless
+ * `options` names others, in the options' `timeZone`, else `timeZone`. A style passed as `undefined`
+ * keeps its default.
+ *
+ * @param locale - The active supported locale.
+ * @param value - The date.
+ * @param options - The date and time styles and the time zone.
+ * @param timeZone - The zone when the options name none, the `LocaleProvider`'s.
+ * @returns The formatted date and time, as `formatDateCell` writes them.
+ */
+export function formatDateTimeCell(
+  locale: SupportedLocale,
+  value: Date,
+  options: DateTimeFormatOptions,
+  timeZone: string | undefined
+): string {
+  return formatDateCell(locale, value, {
+    ...options,
+    dateStyle: options.dateStyle ?? DEFAULT_DATE_STYLE,
+    timeStyle: options.timeStyle ?? DEFAULT_TIME_STYLE,
+    timeZone: options.timeZone ?? timeZone,
+  });
 }

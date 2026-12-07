@@ -5,10 +5,8 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-import { defineFilterFields } from "./filter-fields";
-import type { FilterFieldMap } from "./filter-fields";
-import { createDataTableFilterFn } from "./filter-fn";
-import { matchesFilter } from "./filter-match";
+import { createDataTableFilterFn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fn";
+import { matchesFilter } from "@elmeragroup/fuse-core/components/data-table-filter/filter-match";
 import {
   allowedOperators,
   allowsManyValues,
@@ -25,9 +23,17 @@ import {
   toFilterValue,
   toggleBoolean,
   toggleOption,
-} from "./filter-model";
-import type { DataTableFilterState, FilterKind, FilterOperator, FilterValue } from "./filter-model";
-import { parseColumnFilters } from "./filter-parse";
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type {
+  DataTableFilterState,
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
+
+import { defineFilterFields } from "./filter-fields";
+import type { FilterFieldMap } from "./filter-fields";
 
 describe("OPERATORS negations", () => {
   const NEGATIONS: ReadonlyArray<readonly [FilterKind, FilterOperator, FilterOperator]> = [

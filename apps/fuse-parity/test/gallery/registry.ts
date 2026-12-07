@@ -25,6 +25,8 @@ import { mountCombobox } from "../fixtures/effect/combobox";
 import { COMBOBOX_FIELD_DEFAULTS, mountComboboxField } from "../fixtures/effect/combobox-field";
 import { mountCommand } from "../fixtures/effect/command";
 import { mountConfirmButton } from "../fixtures/effect/confirm-button";
+import { mountDataTable } from "../fixtures/effect/data-table";
+import { mountDataTableFilter } from "../fixtures/effect/data-table-filter";
 import { DATE_FIELD_DEFAULTS, mountDateField, mountDatePicker } from "../fixtures/effect/date-field";
 import { DATE_RANGE_PICKER_DEFAULTS, mountDateRangePicker } from "../fixtures/effect/date-range-picker";
 import { mountDescriptionList } from "../fixtures/effect/description-list";
@@ -108,6 +110,8 @@ import { renderComboboxOracle } from "../fixtures/react/combobox";
 import { renderComboboxFieldOracle, submitComboboxFieldOracle } from "../fixtures/react/combobox-field";
 import { renderCommandOracle } from "../fixtures/react/command";
 import { renderConfirmButtonOracle } from "../fixtures/react/confirm-button";
+import { renderDataTableOracle } from "../fixtures/react/data-table";
+import { renderDataTableFilterOracle } from "../fixtures/react/data-table-filter";
 import { renderDateFieldOracle, renderDatePickerOracle } from "../fixtures/react/date-field";
 import { renderDateRangePickerOracle } from "../fixtures/react/date-range-picker";
 import { renderDescriptionListOracle } from "../fixtures/react/description-list";
@@ -398,6 +402,23 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
     ...each(renderCommandOracle, mountCommand, [["dialog", { palette: "dialog" }]], true)
   ),
   entry("confirm-button", "ConfirmButton", only("default", renderConfirmButtonOracle, mountConfirmButton)),
+  entry(
+    "data-table",
+    "DataTable",
+    ...each(renderDataTableOracle, mountDataTable, [
+      ["default", { demo: "default" }],
+      ["sorting", { demo: "sorting" }],
+      ["pagination", { demo: "pagination" }],
+      ["server-paged", { demo: "server" }],
+      ["loading", { demo: "loading" }],
+      ["empty", { demo: "empty" }],
+    ])
+  ),
+  entry(
+    "data-table-filter",
+    "DataTableFilter",
+    only("toggle", renderDataTableFilterOracle, mountDataTableFilter)
+  ),
   entry(
     "date-field",
     "DateField",

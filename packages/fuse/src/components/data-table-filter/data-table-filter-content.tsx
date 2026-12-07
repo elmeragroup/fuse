@@ -14,6 +14,8 @@ import type { ComponentProps, ReactElement, ReactNode, TransitionEvent } from "r
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
+import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import { findFilter, isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import {
   menuGroupLabelClass,
   menuItemClass,
@@ -48,9 +50,7 @@ import {
 import type { EditorTarget } from "./data-table-filter-context";
 import { OptionCount } from "./data-table-filter-editors";
 import { DefaultEditor } from "./data-table-filter-value-content";
-import { dataTableFilterSlots as slots } from "./data-table-filter-variants";
 import type { BooleanFilterField, FilterField, FilterFieldOfKind, FilterOption } from "./filter-fields";
-import { findFilter, isToggleOn } from "./filter-model";
 import {
   isListField,
   listSource,

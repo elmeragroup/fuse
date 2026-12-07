@@ -14,6 +14,7 @@
   "dependencies": {
     "@elmeragroup/fuse": "workspace:*",
     "@elmeragroup/fuse-effect": "workspace:*",
+    "@tanstack/react-table": "catalog:",
     "effect": "4.2.0",
     "react": "catalog:",
     "react-dom": "catalog:"

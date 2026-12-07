@@ -21,6 +21,26 @@ import type { ReactElement, ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import type {
+  DataTableFilterEntry,
+  DataTableFilterState,
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  findFilter,
+  isToggleOn,
+  removeFilter,
+  setFilterOperator,
+  setFilterValues,
+  setOptionValues,
+  toggleBoolean,
+  toggleOption,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { viewColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
+import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
+import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
 import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -44,26 +64,6 @@ import { createFacetReader } from "./filter-facets";
 import type { AnyFilterFacets, FilterFacets, FilterFieldMap } from "./filter-fields";
 import { firstOperator } from "./filter-fields";
 import { focusEdge } from "./filter-focus";
-import type {
-  DataTableFilterEntry,
-  DataTableFilterState,
-  FilterKind,
-  FilterOperator,
-  FilterValue,
-} from "./filter-model";
-import {
-  findFilter,
-  isToggleOn,
-  removeFilter,
-  setFilterOperator,
-  setFilterValues,
-  setOptionValues,
-  toggleBoolean,
-  toggleOption,
-} from "./filter-model";
-import { viewColumnFilters } from "./filter-parse";
-import { dataTableFilterStrings } from "./intl";
-import type { DataTableFilterStringKey } from "./intl";
 import { isListField } from "./option-list";
 import type { StripPress } from "./strip-press";
 

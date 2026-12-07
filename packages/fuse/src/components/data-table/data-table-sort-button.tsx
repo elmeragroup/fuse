@@ -2,6 +2,7 @@
 
 import type { ReactElement, ReactNode } from "react";
 
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CaretDown } from "../../icons/generated/caret-down";
@@ -10,7 +11,6 @@ import { CaretUpDown } from "../../icons/generated/caret-up-down";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import type { SortColumnSource } from "./data-table-source";
-import { dataTableVariants } from "./data-table-variants";
 
 const { sortButton, sortIcon, sortLabel } = dataTableVariants();
 

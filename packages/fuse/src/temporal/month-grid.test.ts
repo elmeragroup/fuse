@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import type { IsoWeekday } from "@elmeragroup/fuse-core/temporal/week-info";
+
 /**
  * Unit under test: `monthWeeks`. Oracle: printed calendars for 2026, written out by hand. February
  * starts on a Sunday and August on a Saturday.
  */
 import "../temporal-polyfill";
 import { monthWeeks } from "./month-grid";
-import type { IsoWeekday } from "./week-info";
 
 /** Each week as its first and last day. */
 function weekSpans(month: string, firstDay: IsoWeekday): string[] {

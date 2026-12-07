@@ -9,6 +9,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode, RefObject } from "react";
 
+import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -17,8 +19,6 @@ import { CaretDoubleRight } from "../../icons/generated/caret-double-right";
 import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { Button } from "../button/button";
-import { pageStatus } from "../data-table/data-table-pagination-status";
-import { dataTableStrings } from "../data-table/intl";
 import { Table } from "../table/table";
 import { chartPart } from "./chart-part-marker";
 import type { ChartStrings } from "./format/chart-strings";

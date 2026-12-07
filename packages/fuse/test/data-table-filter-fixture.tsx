@@ -22,13 +22,14 @@ import type { ColumnFiltersState, Updater } from "@tanstack/react-table";
 import { expect } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 
+import { createDataTableFilterFn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fn";
+
 import { DataTableFilter } from "../src/components/data-table-filter";
 import type { DataTableFilterRootProps } from "../src/components/data-table-filter/data-table-filter";
 import { useDataTableFilter } from "../src/components/data-table-filter/data-table-filter-context";
 import type { DataTableFilterContextValue } from "../src/components/data-table-filter/data-table-filter-context";
 import { defineFilterFields } from "../src/components/data-table-filter/filter-fields";
 import type { FilterFacets, FilterFieldMap } from "../src/components/data-table-filter/filter-fields";
-import { createDataTableFilterFn } from "../src/components/data-table-filter/filter-fn";
 import { definedProps } from "../src/internal/defined-props";
 import type { SupportedLocale } from "../src/intl/locale-context";
 import { nextFrames } from "./animation-frames";

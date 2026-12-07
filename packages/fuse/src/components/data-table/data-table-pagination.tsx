@@ -4,6 +4,13 @@ import type { ComponentProps, ReactElement } from "react";
 
 import type { SelectRoot as SelectRootType } from "@base-ui/react/select";
 
+import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
+import type {
+  PageStatus,
+  PaginationTotal,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -15,11 +22,7 @@ import { definedProps } from "../../internal/defined-props";
 import { Button } from "../button/button";
 import { FieldLabel, FieldRoot } from "../field/field";
 import { SelectContent, SelectItem, SelectRoot, SelectTrigger, SelectValue } from "../select/select";
-import { pageStatus } from "./data-table-pagination-status";
-import type { PageStatus, PaginationTotal } from "./data-table-pagination-status";
 import type { PaginationSource } from "./data-table-source";
-import { dataTableVariants } from "./data-table-variants";
-import { dataTableStrings } from "./intl";
 
 const { pagination, pageSize, pageStatus: pageStatusClass, pageControls } = dataTableVariants();
 
@@ -42,8 +45,9 @@ export type DataTablePaginationProps = Omit<ComponentProps<"div">, "children"> &
   total?: PaginationTotal;
   /**
    * The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50,
-   * 100. Picking one calls `table.setPageSize` and keeps the page index. Reset the index in
-   * `onPaginationChange` when the data needs that.
+   * 100. Picking one calls `table.setPageSize`, which keeps the page's top row in view and moves
+   * the page index to the page that holds it. Reset the index in `onPaginationChange` when the data
+   * needs that.
    */
   pageSizes?: readonly number[];
   /** Label of the rows-per-page select. Defaults to the locale dictionary. */
@@ -81,9 +85,9 @@ function pageSizeChoices(pageSizes: readonly number[], current: number): number[
  * Rows-per-page select, page status, and first, previous, next and last buttons for a paginated
  * table. The page status is a polite `role="status"` region, so each page change is announced, and
  * an unavailable move stays focusable with `aria-disabled`, so focus never drops when a press
- * reaches the first or last page. Changing the page size calls `table.setPageSize` and keeps the
- * page index. Reset to the first page on a size change in the state owner, such as in
- * `onPaginationChange`.
+ * reaches the first or last page. Changing the page size calls `table.setPageSize`, which keeps the
+ * page's top row in view and moves the page index to the page that holds it. Reset to the first
+ * page on a size change in the state owner, such as in `onPaginationChange`.
  */
 export function DataTablePagination({
   table,
