@@ -1,0 +1,86 @@
+/**
+ * Fuse's Text for Effect UI: a paragraph of body text, or another text element, in Fuse's text
+ * recipe.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: no kit module, built on the consumer's builder in the shape of the kit's
+ *   `Separator`. It is a view function that returns the builder, so the consumer chains children
+ *   and attributes on the result.
+ * - Parts: `text`, as React Fuse writes it. It adds no markup.
+ * - Element: `element` takes any tag's builder, `h.p` when left out. It stands for both React
+ *   Fuse's `elementType` and its `render`.
+ * - Classes: a class on the element merges after the recipe's and wins a conflict, as
+ *   `className` does.
+ */
+import type * as View from "effect/ui/View";
+
+import { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
+import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
+
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+type TextRecipe = NonNullable<Parameters<typeof textVariants>[0]>;
+
+/**
+ * The recipe axes `Text` and `Span` take, each documented as React Fuse's Text documents it.
+ */
+export type TextAxes = TextColorProps<TextRecipe["variant"]> & {
+  /**
+   * The font size. Descendants take the same font size. Descendants without their own line height
+   * inherit the Text's, so a `<strong>` inside keeps the paragraph's type.
+   */
+  readonly size?: TextRecipe["size"];
+  /** The font weight. `bold` renders at the medium weight, which caps body text weight. */
+  readonly weight?: TextRecipe["weight"];
+  /** Whether a line too long for its box ends in an ellipsis. */
+  readonly truncate?: TextRecipe["truncate"];
+  /** The alignment: `left`, `center`, `right` or `justify`. */
+  readonly align?: TextRecipe["align"];
+};
+
+/**
+ * Options for `Text`: the recipe axes, and the element when one is given.
+ *
+ * @template E - The element's type, `undefined` for none.
+ */
+export type TextOptions<E = undefined> = TextAxes & {
+  /** The consumer's builder, of any tag, such as `h.span` or `h.div`. `h.p` when left out. */
+  readonly element?: E;
+  /**
+   * The line height. When unset, `sm`, `default` and `lg` text reads the theme's
+   * `--paragraph-leading-sm`, `--paragraph-leading-base` and `--paragraph-leading-lg`, and the
+   * other sizes are relaxed. A leading or size class on the element replaces the theme's line
+   * height too.
+   */
+  readonly leading?: TextRecipe["leading"];
+};
+
+/**
+ * Fuse's Text. It returns the builder, with `data-slot="text"` and the recipe's classes, so the
+ * consumer chains children on the result: `h.p`'s when no element is given, else the element's own.
+ *
+ * @template Msg - The message the element's handlers send.
+ * @template B - The element's builder.
+ * @param h - The consumer's view helper.
+ * @param options - The recipe axes and `element`.
+ * @returns The builder.
+ */
+export function Text<Msg>(
+  h: { readonly p: TagBuilder<Msg, never, "p"> },
+  options?: TextOptions
+): TagBuilder<Msg, never, "p">;
+export function Text<Msg, B extends View.PartTarget<string>>(
+  h: { readonly p: TagBuilder<Msg, never, "p"> },
+  options: TextOptions<B> & { readonly element: B }
+): ReturnType<B["attr"]>;
+export function Text<Msg, B extends View.PartTarget<string>>(
+  h: { readonly p: TagBuilder<Msg, never, "p"> },
+  options: TextOptions<B | undefined> = {}
+): ReturnType<B["attr"]> | TagBuilder<Msg, never, "p"> {
+  const { element, variant = "default", size = "default", weight = "normal", ...recipe } = options;
+  const classes = textVariants({ ...recipe, variant, size, weight });
+  const slot = { "data-slot": "text" };
+  return element === undefined ? styled(h.p, classes, slot) : styled(element, classes, slot);
+}

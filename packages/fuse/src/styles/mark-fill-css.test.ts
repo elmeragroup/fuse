@@ -7,9 +7,10 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { separatorClass } from "@elmeragroup/fuse-core/components/separator/separator-class";
+
 import { parseScopedDeclarations } from "../../test/css-rules";
 import { consumerCss, STANDALONE_ENTRY } from "../../test/tailwind-consumer-build";
-import { separatorClass } from "../components/separator/separator-class";
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 

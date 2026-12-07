@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactElement } from "react";
 
+import { TABLE_CELL_CLASSES } from "@elmeragroup/fuse-core/components/table/table-cell-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-
-import { TABLE_CELL_CLASSES } from "./table-cell-classes";
 
 /**
  * A semantic `<td>`. It lives in its own module so `VerticalTable.Key` can default its `render` to

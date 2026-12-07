@@ -99,6 +99,7 @@ import { Check, MagnifyingGlass } from "./icons";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PhoneNumberFieldCore } from "./internal/phone-number-field-core";
 import type { PhoneNumberFieldCoreProps } from "./internal/phone-number-field-core";
 import { Positioner } from "./internal/positioner";
@@ -349,70 +350,87 @@ export const PhoneNumberField = <Msg>(h: Html.H<Msg>, options: PhoneNumberFieldO
                 // `aria-autocomplete` and `aria-haspopup`, written over the kit's.
                 .attrs({ "aria-autocomplete": "none", "aria-haspopup": "false" })
             );
+            // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as
+            // Dialog.
             const popup = single
               ? null
-              : Positioner(h, {
-                  view: (adapter) =>
-                    phone.picker
-                      .positioner(
-                        styled(
-                          adapter.root(h.div, {
-                            popoverBox: true,
-                            coordinates: "device-pixel",
-                            labelGuard: true,
-                            style: "width:max-content",
-                          }),
-                          overlayPositionerClass
-                        )
-                      )
-                      // The popup's rows are drawn while it shows, so a closed field holds no
-                      // row and no flag, as React Fuse's closed popup is not drawn.
-                      .children(
-                        !phone.picker.mounted
-                          ? null
-                          : phone.picker
-                              .popup(
-                                styled(h.div, comboboxSlots.content(), {
-                                  "data-slot": "combobox-content",
-                                  "data-external-anchor": "true",
-                                  "aria-label": selectCountry,
-                                })
+              : OverlayExclusionReader(h, {
+                  view: ({ excluded }) =>
+                    excluded
+                      ? excludedPositioner(h.div)
+                      : Positioner(h, {
+                          view: (adapter) =>
+                            phone.picker
+                              .positioner(
+                                styled(
+                                  adapter.root(h.div, {
+                                    popoverBox: true,
+                                    coordinates: "device-pixel",
+                                    labelGuard: true,
+                                    style: "width:max-content",
+                                  }),
+                                  overlayPositionerClass
+                                )
                               )
+                              // The popup's rows are drawn while it shows, so a closed field holds no
+                              // row and no flag, as React Fuse's closed popup is not drawn.
                               .children(
-                                search,
-                                phone.picker
-                                  .empty(
-                                    styled(h.div, comboboxSlots.empty(), { "data-slot": "combobox-empty" })
-                                  )
-                                  .children(noCountries),
-                                phone.picker
-                                  .list(styled(h.div, comboboxSlots.list(), { "data-slot": "combobox-list" }))
-                                  .children(
-                                    ...phone.picker.items.map(({ value, label: name }) =>
-                                      phone.picker
-                                        .item({
-                                          element: styled(h.div, comboboxSlots.item(), {
-                                            "data-slot": "combobox-item",
-                                          }),
-                                          value,
+                                !phone.picker.mounted
+                                  ? null
+                                  : phone.picker
+                                      .popup(
+                                        styled(h.div, comboboxSlots.content(), {
+                                          "data-slot": "combobox-content",
+                                          "data-external-anchor": "true",
+                                          "aria-label": selectCountry,
                                         })
-                                        .children(
-                                          flagImage(h, phone.flagUrl(value)),
-                                          h.span.class(phoneRowDialCodeClass).children(phone.dialCode(value)),
-                                          h.span.class(phoneRowNameClass).children(name),
-                                          phone.picker
-                                            .itemIndicator({
-                                              element: h.span.class(comboboxSlots.itemIndicator()),
-                                              value,
+                                      )
+                                      .children(
+                                        search,
+                                        phone.picker
+                                          .empty(
+                                            styled(h.div, comboboxSlots.empty(), {
+                                              "data-slot": "combobox-empty",
                                             })
-                                            ?.children(
-                                              Check(h, { element: h.svg.class("pointer-events-none") })
+                                          )
+                                          .children(noCountries),
+                                        phone.picker
+                                          .list(
+                                            styled(h.div, comboboxSlots.list(), {
+                                              "data-slot": "combobox-list",
+                                            })
+                                          )
+                                          .children(
+                                            ...phone.picker.items.map(({ value, label: name }) =>
+                                              phone.picker
+                                                .item({
+                                                  element: styled(h.div, comboboxSlots.item(), {
+                                                    "data-slot": "combobox-item",
+                                                  }),
+                                                  value,
+                                                })
+                                                .children(
+                                                  flagImage(h, phone.flagUrl(value)),
+                                                  h.span
+                                                    .class(phoneRowDialCodeClass)
+                                                    .children(phone.dialCode(value)),
+                                                  h.span.class(phoneRowNameClass).children(name),
+                                                  phone.picker
+                                                    .itemIndicator({
+                                                      element: h.span.class(comboboxSlots.itemIndicator()),
+                                                      value,
+                                                    })
+                                                    ?.children(
+                                                      Check(h, {
+                                                        element: h.svg.class("pointer-events-none"),
+                                                      })
+                                                    )
+                                                )
                                             )
-                                        )
-                                    )
-                                  )
-                              )
-                      ),
+                                          )
+                                      )
+                              ),
+                        }),
                 });
             return frame.draw([group, popup, phone.submitted(h.input).disabled(off)]);
           },

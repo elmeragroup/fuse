@@ -2,6 +2,7 @@ import type { AriaRole, ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { alertVariants } from "@elmeragroup/fuse-core/components/alert/alert-variants";
 import { ITEM_DESCRIPTION_CLASSES } from "@elmeragroup/fuse-core/components/item/item-description-classes";
 import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-title-classes";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
@@ -12,7 +13,6 @@ import { Warning } from "../../icons/generated/warning";
 import { WarningOctagon } from "../../icons/generated/warning-octagon";
 import { Button } from "../button/button";
 import { ItemActions, ItemContent, ItemMedia, ItemRootElement } from "../item/item-markup";
-import { alertVariants } from "./alert-variants";
 
 type AlertVariant = NonNullable<VariantProps<typeof alertVariants>["variant"]>;
 type AlertTitleLevel = 1 | 2 | 3 | 4 | 5 | 6;

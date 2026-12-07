@@ -3,6 +3,8 @@ import { commands } from "vitest/browser";
 
 import type { ThemeInput } from "@elmeragroup/fuse/theme";
 
+import { animationsSettled } from "../settled-animations";
+
 // Row C's registry. Each component adds `cases/<component>.ts` exporting `looks`, a `LooksModule`;
 // `looks.capture.tsx` gathers them with `import.meta.glob` and runs every case in each sheet, theme
 // and density, so a new component edits no shared list.
@@ -115,5 +117,5 @@ export async function settled(): Promise<void> {
   await vi.waitFor(() => {
     expect(document.querySelector("[data-starting-style], [data-ending-style]")).toBeNull();
   });
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+  await animationsSettled();
 }

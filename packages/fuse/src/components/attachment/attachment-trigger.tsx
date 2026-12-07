@@ -5,11 +5,11 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { attachmentVariants } from "@elmeragroup/fuse-core/components/attachment/attachment-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
-import { attachmentVariants } from "./attachment-variants";
 
 const styles = attachmentVariants();
 

@@ -28,8 +28,10 @@
  *   one, and the arrow keys of the group's orientation move focus, wrapping unless `loopFocus` is
  *   false, as Base UI's do. Fuse's self focus ring is on each item.
  * - Forms: the items are `type="button"` and submit nothing, as in React Fuse.
- * - Toolbar: inside the kit's `Toolbar`, the toolbar owns the tab stop and the arrow keys, as the
- *   kit documents. Fuse's Toolbar for Effect UI is not ported yet, so no test covers it here.
+ * - Toolbar: inside Fuse's `Toolbar`, the toolbar owns the tab stop and the arrow keys, as the kit
+ *   documents. Each item is drawn on a toolbar button,
+ *   `group.item({ element: toolbar.button({ element: h.button, value }), value })`, so it keeps its
+ *   slot. `toolbar.browser.test.ts` covers it.
  *
  * **Decided differences from React Fuse**
  *

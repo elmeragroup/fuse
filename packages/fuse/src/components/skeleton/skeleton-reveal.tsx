@@ -6,18 +6,18 @@ import type { ReactElement, ReactNode } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { skeletonRevealStrings } from "@elmeragroup/fuse-core/components/skeleton/intl/index";
+import { INPUT_WINDOW_MS } from "@elmeragroup/fuse-core/components/skeleton/skeleton-reveal-plan";
+import type { SkeletonRevealMode } from "@elmeragroup/fuse-core/components/skeleton/skeleton-reveal-plan";
 import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+import { RevealMotion } from "@elmeragroup/fuse-core/dom/skeleton/skeleton-reveal-motion";
+import type { PaneKind } from "@elmeragroup/fuse-core/dom/skeleton/skeleton-reveal-motion";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { skeletonRevealStrings } from "./intl";
 import { SkeletonPane } from "./skeleton-pane";
 import { PaneExclusion } from "./skeleton-reveal-exclusion";
-import { RevealMotion } from "./skeleton-reveal-motion";
-import type { PaneKind } from "./skeleton-reveal-motion";
-import { INPUT_WINDOW_MS } from "./skeleton-reveal-plan";
-import type { SkeletonRevealMode } from "./skeleton-reveal-plan";
 
 /** Props every form of `SkeletonReveal` takes. */
 export type SkeletonRevealSharedProps = Omit<useRender.ComponentProps<"div">, "children"> & {

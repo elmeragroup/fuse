@@ -135,6 +135,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { CaretDown } from "./icons";
 import { InlineNavigation } from "./internal/inline-navigation";
+import { excludedPortal, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PanelFocus } from "./internal/panel-focus";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
@@ -287,81 +288,87 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
       align: kit.props.align ?? ALIGN,
       sideOffset: kit.props.sideOffset ?? SIDE_OFFSET,
     },
+    // Inside a SkeletonReveal's ghost or leaving content the menu draws no panel, as Dialog.
     view: (menu) =>
-      PanelFocus(h, {
-        view: (focus) =>
-          Positioner(h, {
-            view: (adapter) => {
-              const positioner: KitNavigationMenuParts["positioner"] = (element) =>
-                menu.positioner(styled(adapter.root(element, POSITIONER), positionerClass));
-              const popup: KitNavigationMenuParts["popup"] = (element) =>
-                menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
-              const viewport: KitNavigationMenuParts["viewport"] = (element) =>
-                menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
-              return view({
-                ...menu,
-                positioner,
-                popup,
-                viewport,
-                root: (element) =>
-                  menu.root(
-                    styled(element, slots.root(), {
-                      "data-slot": "navigation-menu",
-                      "data-orientation": orientation,
-                    })
-                  ),
-                list: (element) =>
-                  menu.list(
-                    styled(element, slots.list(), {
-                      "data-slot": "navigation-menu-list",
-                      "data-orientation": orientation,
-                    })
-                  ),
-                item: (element) =>
-                  menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
-                trigger: ({ element, value, disabled }) =>
-                  menu.trigger({
-                    element: styled(focus.root(element), slots.trigger({ orientation }), {
-                      "data-slot": "navigation-menu-trigger",
-                    }).forward((node) =>
-                      // The caret follows the consumer's children, as React Fuse's does.
-                      node.children(
-                        CaretDown(h, {
-                          element: h.svg.class(slots.triggerIcon()).attrs({
-                            "aria-hidden": "true",
-                            "data-side": caretSide,
-                          }),
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          PanelFocus(h, {
+            view: (focus) =>
+              Positioner(h, {
+                view: (adapter) => {
+                  const positioner: KitNavigationMenuParts["positioner"] = (element) =>
+                    menu.positioner(styled(adapter.root(element, POSITIONER), positionerClass));
+                  const popup: KitNavigationMenuParts["popup"] = (element) =>
+                    menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
+                  const viewport: KitNavigationMenuParts["viewport"] = (element) =>
+                    menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
+                  const portal = excluded ? excludedPortal : menu.portal;
+                  return view({
+                    ...menu,
+                    portal,
+                    positioner,
+                    popup,
+                    viewport,
+                    root: (element) =>
+                      menu.root(
+                        styled(element, slots.root(), {
+                          "data-slot": "navigation-menu",
+                          "data-orientation": orientation,
                         })
-                      )
-                    ),
-                    value,
-                    disabled,
-                  }),
-                link: ({ element, active, closeOnClick, box = "row" }) =>
-                  menu.link({
-                    element: styled(element, slots.link({ box }), { "data-slot": "navigation-menu-link" }),
-                    active,
-                    closeOnClick,
-                  }),
-                content: (element) =>
-                  styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
-                indicator: ({ element, value }) =>
-                  styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
-                    .attrs({
-                      "aria-hidden": "true",
-                      "data-popup-open": menu.open && menu.value === value ? "" : undefined,
-                    })
-                    .children(h.span.class(slots.indicatorArrow())),
-                panelPopup: (popupOptions, ...body) =>
-                  menu
-                    .portal(h.div)
-                    ?.children(
-                      positioner(h.div).children(
-                        popup(h.div.class(popupOptions.class)).children(viewport(h.div).children(...body))
-                      )
-                    ),
-              });
-            },
+                      ),
+                    list: (element) =>
+                      menu.list(
+                        styled(element, slots.list(), {
+                          "data-slot": "navigation-menu-list",
+                          "data-orientation": orientation,
+                        })
+                      ),
+                    item: (element) =>
+                      menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
+                    trigger: ({ element, value, disabled }) =>
+                      menu.trigger({
+                        element: styled(focus.root(element), slots.trigger({ orientation }), {
+                          "data-slot": "navigation-menu-trigger",
+                        }).forward((node) =>
+                          // The caret follows the consumer's children, as React Fuse's does.
+                          node.children(
+                            CaretDown(h, {
+                              element: h.svg.class(slots.triggerIcon()).attrs({
+                                "aria-hidden": "true",
+                                "data-side": caretSide,
+                              }),
+                            })
+                          )
+                        ),
+                        value,
+                        disabled,
+                      }),
+                    link: ({ element, active, closeOnClick, box = "row" }) =>
+                      menu.link({
+                        element: styled(element, slots.link({ box }), {
+                          "data-slot": "navigation-menu-link",
+                        }),
+                        active,
+                        closeOnClick,
+                      }),
+                    content: (element) =>
+                      styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
+                    indicator: ({ element, value }) =>
+                      styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
+                        .attrs({
+                          "aria-hidden": "true",
+                          "data-popup-open": menu.open && menu.value === value ? "" : undefined,
+                        })
+                        .children(h.span.class(slots.indicatorArrow())),
+                    panelPopup: (popupOptions, ...body) =>
+                      portal(h.div)?.children(
+                        positioner(h.div).children(
+                          popup(h.div.class(popupOptions.class)).children(viewport(h.div).children(...body))
+                        )
+                      ),
+                  });
+                },
+              }),
           }),
       }),
   });

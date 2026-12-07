@@ -2,9 +2,8 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { VariantProps } from "tailwind-variants";
 
+import { aspectRatioVariants } from "@elmeragroup/fuse-core/components/aspect-ratio/aspect-ratio-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-
-import { aspectRatioVariants } from "./aspect-ratio-variants";
 
 /**
  * A ratio AspectRatio frames content in, written width first. `"16:9"` is wider than tall, and

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { textVariants } from "@elmeragroup/fuse-core/components/text/text-variants";
+import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
+
 import { RAW_PALETTE_RE } from "../../../test/raw-palette";
-import { typographyFragments } from "../../styles/typography-fragments";
-import { textVariants } from "./text-variants";
 
 const FRAGMENT_VARIANTS = [
   "default",

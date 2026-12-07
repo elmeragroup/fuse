@@ -1,0 +1,309 @@
+/**
+ * Fuse's TimelineList for Effect UI: an ordered list of events, each with a rail, a status mark and
+ * its text, drawn from Fuse's timeline list recipe.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: no kit module. `TimelineList` hands its `view` the parts, each of which takes the
+ *   consumer's builder and returns it, as the kit's headless parts do. The list keeps no state; an
+ *   item's `status` comes from the consumer's model. It returns its `view`'s result, drawn inside a
+ *   `LocaleReader` unless `locale` is given.
+ * - Name: React Fuse renamed its TimelineList to Timeline and added badge rows. This module keeps
+ *   the TimelineList name and options and has no badge parts yet.
+ * - Parts: `timeline`, `timeline-item`, `timeline-opposite`, `timeline-indicator`,
+ *   `timeline-connector`, `timeline-lane`, `timeline-mark`, `timeline-content`, `timeline-title`,
+ *   `timeline-time` and `timeline-description`, each with its `data-timeline-part`, as React Fuse
+ *   writes them. The layout axes and the status are written after the consumer's attributes, so a
+ *   consumer's `data-status` or `data-layout` cannot replace them.
+ * - Status: `current` writes `aria-current="step"` unless the element sets its own. `complete`,
+ *   `upcoming` and `error` add visually hidden text as the item's first child, "Completed",
+ *   "Upcoming" or "Error", in `locale`, else in the nearest `LocaleProvider`'s locale, else in
+ *   `en-US`. `statusLabel` replaces it, for `current` too, and an empty one adds none.
+ * - Indicator: an indicator given no children shows the default mark, one given children shows
+ *   them in the lane, and one given `empty` shows no mark, as React Fuse's `undefined`, node and
+ *   `null` children do. It is hidden from assistive technology unless the element sets its own
+ *   `aria-hidden`.
+ * - Title: the heading's tag picks its outline level, `h3` as in React Fuse's default, where React
+ *   Fuse takes `level`.
+ * - Time: `date` is a `Date` or an HTML date or date-time string, written as `datetime` as React
+ *   Fuse writes it. An invalid date throws the same `RangeError`.
+ */
+import { LocalizedStringFormatter } from "@internationalized/string";
+import type * as Html from "effect/ui/html/Html";
+import * as View from "effect/ui/View";
+
+import { headingClass } from "@elmeragroup/fuse-core/components/heading/heading-class";
+import type {
+  HeadingClassOptions,
+  HeadingLevel,
+} from "@elmeragroup/fuse-core/components/heading/heading-class";
+import { timelineStrings } from "@elmeragroup/fuse-core/components/timeline/intl/index";
+import { machineDateTime } from "@elmeragroup/fuse-core/components/timeline/machine-date-time";
+import { timelineVariants } from "@elmeragroup/fuse-core/components/timeline/timeline-variants";
+import { Check } from "@elmeragroup/fuse-core/icons/phosphor/check";
+import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+import { cn } from "@elmeragroup/fuse-core/styles/cn";
+
+import { DEFAULT_LOCALE, LocaleReader } from "./internal/locale-reader";
+import { phosphorIcon } from "./internal/phosphor-icon";
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+const check = phosphorIcon(Check);
+const cross = phosphorIcon(X);
+
+/** The slot classes that read no axis. */
+const slots = timelineVariants();
+
+/** The direction a list runs. `alternate` is vertical, with each item's content and opposite swapped on every other item. */
+export type TimelineListLayout = "vertical" | "alternate" | "horizontal";
+
+/** The space between a list's items. */
+export type TimelineListSpacing = "default" | "compact";
+
+/** The size of the lane every item's indicator sits in: `dot` is 8.75px, `md` 24px and `lg` 32px. */
+export type TimelineListIndicatorSize = "dot" | "md" | "lg";
+
+/** The statuses an item can show. */
+export type TimelineListStatus = "complete" | "current" | "upcoming" | "error";
+
+type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+
+/** A title's type size and weight, Heading's `size` and `font` axes. */
+export type TimelineListTitleOptions = {
+  /** The type size. It replaces the size the heading's level sets. */
+  readonly size?: HeadingClassOptions["size"];
+  /** The font weight. It replaces the medium weight every level sets. */
+  readonly font?: HeadingClassOptions["font"];
+};
+
+/** What an item takes: its status and the hidden text that names it. */
+export type TimelineListItemOptions =
+  | {
+      /** The event's status, which draws the item's mark. */
+      readonly status: TimelineListStatus;
+      /** The visually hidden text that names the status, in place of the locale's. An empty string adds none. */
+      readonly statusLabel?: string | undefined;
+    }
+  | { readonly status?: undefined; readonly statusLabel?: undefined };
+
+/**
+ * The parts a timeline list gives its `view`. Each takes the consumer's builder and returns it.
+ *
+ * @template Msg - The message the list's view sends.
+ */
+export type TimelineListParts<Msg> = {
+  /** The consumer's `h.ol`, drawn as the list. */
+  readonly root: <R = never>(element: TagBuilder<Msg, R, "ol">) => TagBuilder<Msg, R, "ol">;
+  /** The consumer's `h.li`, drawn as one event, with its hidden status text first. */
+  readonly item: <R = never>(
+    element: TagBuilder<Msg, R, "li">,
+    options?: TimelineListItemOptions
+  ) => TagBuilder<Msg, R, "li">;
+  /** The consumer's `h.div`, drawn as the cell across the rail from the content. */
+  readonly opposite: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  /**
+   * The consumer's `h.div`, drawn as the rail. Its children show in the lane; without children it
+   * shows the default mark, and with `empty` it shows no mark and the line runs on to the text.
+   */
+  readonly indicator: <R = never>(
+    element: TagBuilder<Msg, R, "div">,
+    options?: { readonly empty?: boolean | undefined }
+  ) => TagBuilder<Msg, R, "div">;
+  /**
+   * The consumer's `h.span`, drawn as the mark in the lane. Without children it draws the item's
+   * status; with children it fills the lane and holds them.
+   */
+  readonly mark: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
+  /** The consumer's `h.div`, drawn as the event's body. */
+  readonly content: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  /** The consumer's heading, such as `h.h3`, drawn as the event's title. Its tag picks its level. */
+  readonly title: <R = never, T extends HeadingTag = HeadingTag>(
+    element: TagBuilder<Msg, R, T>,
+    options?: TimelineListTitleOptions
+  ) => TagBuilder<Msg, R, T>;
+  /** The consumer's `h.time`, drawn as the event's date, with `datetime` from `date`. */
+  readonly time: <R = never>(
+    element: TagBuilder<Msg, R, "time">,
+    options: { readonly date: string | Date }
+  ) => TagBuilder<Msg, R, "time">;
+  /** The consumer's `h.div`, drawn as the event's description. */
+  readonly description: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+};
+
+/** Options for `TimelineList`. */
+export type TimelineListOptions<Msg, RV> = {
+  /**
+   * The direction the list runs. An `alternate` list folds to one side when it is narrower than
+   * 32rem, so give it a definite inline size. A `horizontal` list wider than its parent overflows,
+   * so wrap it in a horizontal scroll area. `vertical` when left out.
+   */
+  readonly layout?: TimelineListLayout | undefined;
+  /** The space between the items. `default` when left out. */
+  readonly spacing?: TimelineListSpacing | undefined;
+  /** The size of every item's lane. `dot` when left out. */
+  readonly indicatorSize?: TimelineListIndicatorSize | undefined;
+  /** The locale of the status text, which wins over the nearest `LocaleProvider`'s. */
+  readonly locale?: SupportedLocale | undefined;
+  /** The list's key for its `LocaleReader`, among its siblings. Give two lists in one view each their own. */
+  readonly key?: string | undefined;
+  /** Draws the list with the parts. */
+  readonly view: (parts: TimelineListParts<Msg>) => View.Content<Msg, RV>;
+};
+
+/** The size Heading gave each level before the theme roles: `2xl` at level 1, `lg` at level 2, `default` below. */
+const levelSize = (level: HeadingLevel): NonNullable<HeadingClassOptions["size"]> =>
+  level === 1 ? "2xl" : level === 2 ? "lg" : "default";
+
+/** The text that names a status, or `undefined` for none. */
+const statusText = (
+  status: TimelineListStatus,
+  statusLabel: string | undefined,
+  format: (status: "complete" | "upcoming" | "error") => string
+): string | undefined => {
+  if (statusLabel !== undefined) return statusLabel === "" ? undefined : statusLabel;
+  return status === "current" ? undefined : format(status);
+};
+
+const parts = <Msg>(
+  h: Html.H<Msg>,
+  options: TimelineListOptions<Msg, unknown>,
+  locale: SupportedLocale
+): TimelineListParts<Msg> => {
+  const layout = options.layout ?? "vertical";
+  const spacing = options.spacing ?? "default";
+  const indicatorSize = options.indicatorSize ?? "dot";
+  const formatter = new LocalizedStringFormatter(locale, timelineStrings);
+  const defaultMark = timelineVariants({ kind: "default" }).mark();
+  const customMark = timelineVariants({ kind: "custom" }).mark();
+  const mark = <R>(element: TagBuilder<Msg, R, "span">): TagBuilder<Msg, R, "span"> =>
+    element.attr("data-slot", "timeline-mark").forward((node) => {
+      const custom = (node.content ?? []).length > 0;
+      const marked = node.attrs({
+        class: cn(custom ? customMark : defaultMark, node.elementAttrs.class),
+        "data-mark": custom ? "custom" : "default",
+        "data-timeline-part": "mark",
+        "data-skeleton-part": custom ? undefined : "timeline-mark",
+      });
+      return custom
+        ? marked
+        : marked.children(
+            check(h, { element: h.svg.attr("data-glyph", "check").class(slots.glyph()) }),
+            cross(h, { element: h.svg.attr("data-glyph", "cross").class(slots.glyph()) }),
+            h.span.attr("data-glyph", "halo").class(slots.halo())
+          );
+    });
+  const part =
+    (slot: string, recipe: string) =>
+    <R>(element: TagBuilder<Msg, R, "div">): TagBuilder<Msg, R, "div"> =>
+      styled(element, recipe, { "data-slot": `timeline-${slot}` }).forward((node) =>
+        node.attr("data-timeline-part", slot)
+      );
+  return {
+    root: (element) =>
+      styled(element, timelineVariants({ layout, spacing, indicatorSize }).root(), {
+        "data-slot": "timeline",
+      }).forward((node) =>
+        // Safari drops the list role of a list whose items draw no marker unless the list states it.
+        (node.elementAttrs.role === undefined ? node.attr("role", "list") : node).attrs({
+          "data-layout": layout,
+          "data-spacing": spacing,
+          "data-indicator-size": indicatorSize,
+          "data-timeline-part": "root",
+        })
+      ),
+    item: (element, item = {}) =>
+      styled(element, slots.item(), { "data-slot": "timeline-item" }).forward((node) => {
+        const current =
+          node.elementAttrs["aria-current"] === undefined && item.status === "current"
+            ? node.attr("aria-current", "step")
+            : node;
+        const own = current.attrs({
+          "data-status": item.status,
+          "data-timeline-part": "item",
+        });
+        const text =
+          item.status === undefined
+            ? undefined
+            : statusText(item.status, item.statusLabel, (status) => formatter.format(status));
+        if (text === undefined) return own;
+        const built = View.build(own, []);
+        return {
+          ...built,
+          children: [View.build(h.span.class("sr-only").children(`${text} `), []), ...built.children],
+        };
+      }),
+    opposite: part("opposite", slots.opposite()),
+    indicator: (element, { empty = false } = {}) =>
+      styled(element, slots.indicator(), { "data-slot": "timeline-indicator" }).forward((node) => {
+        const built = View.build(
+          (node.elementAttrs["aria-hidden"] === undefined ? node.attr("aria-hidden", "true") : node).attr(
+            "data-timeline-part",
+            "indicator"
+          ),
+          []
+        );
+        const connector = (recipe: string) =>
+          View.build(
+            h.span
+              .attrs({ "data-slot": "timeline-connector", "data-timeline-part": "connector" })
+              .class(recipe),
+            []
+          );
+        const lane = h.div
+          .attrs({ "data-slot": "timeline-lane", "data-timeline-part": "lane" })
+          .class(slots.lane())
+          .children(built.children.length === 0 && !empty ? mark(h.span) : built.children);
+        return {
+          ...built,
+          children: [connector(slots.incoming()), View.build(lane, []), connector(slots.outgoing())],
+        };
+      }),
+    mark,
+    content: part("content", slots.content()),
+    title: (element, title = {}) => {
+      if (!(element instanceof View.ElementBuilder))
+        throw new Error("TimelineList: the title part takes a heading builder, such as h.h3");
+      // SAFETY: the part takes only `h1` to `h6`, so the digit after the `h` is a level from 1 to 6.
+      const level = Number(element.tag.slice(1)) as HeadingLevel;
+      return styled(
+        element,
+        cn(
+          headingClass({
+            level,
+            variant: "default",
+            size: title.size ?? levelSize(level),
+            font: title.font ?? "default",
+            noMargin: true,
+          }),
+          slots.title()
+        ),
+        { "data-slot": "timeline-title" }
+      ).forward((node) => node.attr("data-timeline-part", "title"));
+    },
+    time: (element, { date }) =>
+      styled(element, slots.time(), { "data-slot": "timeline-time" }).forward((node) =>
+        node.attrs({ "data-timeline-part": "time", datetime: machineDateTime(date) })
+      ),
+    description: part("description", slots.description()),
+  };
+};
+
+/**
+ * Fuse's TimelineList. It draws its `view` with the parts, inside a `LocaleReader` that resolves the
+ * status text's locale unless `locale` is given, and returns the result.
+ *
+ * @template Msg - The message the list's view sends.
+ * @template RV - What the view requires.
+ * @param h - The consumer's view helper.
+ * @param options - The layout axes, the locale, the reader's key and the `view`.
+ * @returns The list's view.
+ */
+export const TimelineList = <Msg, RV = never>(h: Html.H<Msg>, options: TimelineListOptions<Msg, RV>) =>
+  options.locale === undefined
+    ? LocaleReader(h, {
+        key: options.key ?? "",
+        view: (reader) => options.view(parts(h, options, reader.locale ?? DEFAULT_LOCALE)),
+      })
+    : options.view(parts(h, options, options.locale));

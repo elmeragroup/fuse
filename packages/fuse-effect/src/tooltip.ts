@@ -87,6 +87,7 @@ import { tooltipVariants } from "@elmeragroup/fuse-core/components/tooltip/toolt
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { excludedPositioner, OverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { styled } from "./internal/styled";
@@ -185,7 +186,12 @@ export const Tooltip = <Msg, RV = never, RF = never>(
         sideOffset: kit.props.sideOffset ?? SIDE_OFFSET,
         describesTrigger: kit.props.describesTrigger ?? true,
       },
-      view: (tooltip) => Positioner(h, { view: (adapter) => view(styledParts(h, tooltip, adapter)) }),
+      // Inside a SkeletonReveal's ghost or leaving content the tooltip draws no popup, as Dialog.
+      view: (tooltip) =>
+        OverlayExclusionReader(h, {
+          view: ({ excluded }) =>
+            Positioner(h, { view: (adapter) => view(styledParts(h, tooltip, adapter, excluded)) }),
+        }),
     });
   };
   // The reader is the one child the tooltip draws in the consumer's view, with or without a `delay`,
@@ -206,10 +212,12 @@ export const Tooltip = <Msg, RV = never, RF = never>(
 const styledParts = <Msg>(
   h: Html.H<Msg>,
   tooltip: KitTooltipParts,
-  adapter: PositionerParts
+  adapter: PositionerParts,
+  excluded: boolean
 ): TooltipParts<Msg> => {
-  const positioner: KitTooltipParts["positioner"] = (element) =>
-    tooltip.positioner(styled(adapter.root(element, POSITIONER), overlayPositionerClass));
+  const positioner: KitTooltipParts["positioner"] = excluded
+    ? excludedPositioner
+    : (element) => tooltip.positioner(styled(adapter.root(element, POSITIONER), overlayPositionerClass));
   // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which the
   // recipe measures from React Fuse's unpadded positioner, are measured from the popup here.
   const popup: KitTooltipParts["popup"] = (element) =>

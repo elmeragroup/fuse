@@ -1,0 +1,167 @@
+/**
+ * Fuse's Frame for Effect UI: a muted band behind a 1px border that lays out a header, panels,
+ * Tables and a footer, drawn from Fuse's frame classes.
+ *
+ * **Compatibility with React Fuse**
+ *
+ * - Kit shape: no kit module. Each part is a view function, as the kit's `Separator` is: it takes
+ *   the consumer's `h` and an optional `element`, and returns the builder, so the consumer chains
+ *   classes, attributes and children on it. The Frame keeps no state.
+ * - Parts: `frame` with `data-layout`, `frame-panel` with `data-sole-table`, `frame-panel-header`,
+ *   `frame-panel-title`, `frame-panel-description` and `frame-panel-footer`, as React Fuse writes
+ *   them.
+ * - Layout: the Frame lays out its own items through CSS, as in React Fuse: the panels and Tables
+ *   that are its direct children, and those in the `collapsible-content` of a `collapsible` that is
+ *   its direct child.
+ * - Sole table: a panel whose only child, blank text aside, is a `TableRoot` or a
+ *   `VerticalTableBody` writes `data-sole-table="true"` and drops its padding. The panel reads its
+ *   children when it is built. React Fuse compares the child's component, so a consumer's own
+ *   component that renders a table keeps the padding there; here the panel sees only elements, so
+ *   any element drawn with the `table-container` or `vertical-table` slot counts.
+ */
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import {
+  frameDescriptionClass,
+  frameFooterClass,
+  frameHeaderClass,
+  framePanelClass,
+  frameRootClass,
+  frameTitleClass,
+} from "@elmeragroup/fuse-core/components/frame/frame-classes";
+
+import { styled } from "./internal/styled";
+import type { TagBuilder } from "./internal/styled";
+
+/**
+ * How a Frame lays out its panels.
+ *
+ * - `gutter`: the Frame pads its panels with the small surface tier and keeps a 4px muted gutter
+ *   between adjacent panels, each a card of its own.
+ * - `stacked`: adjacent panels fuse into one card that shares their radii and hairline.
+ * - `flush`: the Frame drops its padding, its header and footer sit in its muted band, and its
+ *   panels and Tables run to its edges and round with its own corner. Adjacent panels fuse as in
+ *   `stacked`.
+ */
+export type FrameLayout = "gutter" | "stacked" | "flush";
+
+/** The slots of the elements a panel drops its padding for, `TableRoot`'s and `VerticalTableBody`'s. */
+const TABLE_SLOTS: ReadonlySet<string> = new Set(["table-container", "vertical-table"]);
+
+/** Whether a panel's only child, blank text aside, is a Table's outermost element. */
+const holdsOnlyTable = (content: ReadonlyArray<View.Node<unknown, unknown>> | undefined): boolean => {
+  const nodes = (content ?? []).filter((node) => !(node._tag === "Text" && node.text.trim() === ""));
+  const [only] = nodes;
+  return nodes.length === 1 && only?._tag === "Element" && TABLE_SLOTS.has(only.attrs["data-slot"] ?? "");
+};
+
+/**
+ * The Frame surface: an optional `FrameHeader`, then panels and Tables, then an optional
+ * `FrameFooter`. Each item takes the Frame's corner, the layout's gutter, seams and flush edges, and
+ * the Frame's text inset. A panel inside any other wrapper, such as a `div`, is a plain panel that
+ * rounds with `rounded-xl`.
+ *
+ * @template Msg - The message the Frame's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.div`, and `layout`, `gutter` when left out.
+ * @returns The `<div>` builder.
+ */
+export const FrameRoot = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: {
+    readonly element?: TagBuilder<Msg, R, "div"> | undefined;
+    readonly layout?: FrameLayout | undefined;
+  } = {}
+): TagBuilder<Msg, R, "div"> =>
+  styled(options.element ?? h.div, frameRootClass, {
+    "data-slot": "frame",
+    "data-layout": options.layout ?? "gutter",
+  });
+
+/**
+ * A panel in the `panel` fill. As a Frame's item it rounds with the corner the Frame hands it, and
+ * elsewhere with `rounded-xl`. A panel whose only child is a `TableRoot` or a `VerticalTableBody`
+ * drops its padding, and the table runs to its edges. A `bg-*` class that changes the fill should
+ * set `--surface` and `--surface-muted-foreground` to match.
+ *
+ * @template Msg - The message the panel's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.div`.
+ * @returns The `<div>` builder.
+ */
+export const FramePanel = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
+): TagBuilder<Msg, R, "div"> =>
+  styled(
+    (options.element ?? h.div)
+      .attr("data-slot", "frame-panel")
+      // Set before the class hook, so it runs last and reads every child the consumer chained.
+      .forward((node) => node.attr("data-sole-table", String(holdsOnlyTable(node.content)))),
+    framePanelClass
+  );
+
+/**
+ * A header band in the Frame's muted surface, usually holding a `FrameTitle` and a
+ * `FrameDescription`. A Collapsible trigger as its direct child takes the whole band and turns a
+ * trailing icon half a turn while its panel is open.
+ *
+ * @template Msg - The message the header's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.header`.
+ * @returns The `<header>` builder.
+ */
+export const FrameHeader = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: { readonly element?: TagBuilder<Msg, R, "header"> | undefined } = {}
+): TagBuilder<Msg, R, "header"> =>
+  styled(options.element ?? h.header, frameHeaderClass, { "data-slot": "frame-panel-header" });
+
+/**
+ * The header's title, in the small semibold type.
+ *
+ * @template Msg - The message the title's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.div`.
+ * @returns The `<div>` builder.
+ */
+export const FrameTitle = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
+): TagBuilder<Msg, R, "div"> =>
+  styled(options.element ?? h.div, frameTitleClass, { "data-slot": "frame-panel-title" });
+
+/**
+ * The header's description, in the small muted type.
+ *
+ * @template Msg - The message the description's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.div`.
+ * @returns The `<div>` builder.
+ */
+export const FrameDescription = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
+): TagBuilder<Msg, R, "div"> =>
+  styled(options.element ?? h.div, frameDescriptionClass, { "data-slot": "frame-panel-description" });
+
+/**
+ * A footer band in the Frame's muted surface, padded as the header is, so its text lines up too.
+ *
+ * @template Msg - The message the footer's children send.
+ * @template R - The element's requirements.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, the consumer's `h.footer`.
+ * @returns The `<footer>` builder.
+ */
+export const FrameFooter = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: { readonly element?: TagBuilder<Msg, R, "footer"> | undefined } = {}
+): TagBuilder<Msg, R, "footer"> =>
+  styled(options.element ?? h.footer, frameFooterClass, { "data-slot": "frame-panel-footer" });

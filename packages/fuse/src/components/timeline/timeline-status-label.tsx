@@ -2,8 +2,9 @@
 
 import type { ReactElement } from "react";
 
+import { timelineStrings } from "@elmeragroup/fuse-core/components/timeline/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
-import { timelineStrings } from "./intl";
 
 /** The statuses the dictionary names. `current` has no default text: `aria-current` announces it. */
 export type TimelineLabeledStatus = "complete" | "upcoming" | "error";
