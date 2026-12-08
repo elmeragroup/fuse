@@ -8,12 +8,12 @@ import { useEffect, useId, useState } from "react";
 import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode } from "react";
 
 import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import { datePresetOffers } from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
 import {
-  DEFAULT_DATE_PRESETS,
-  datePresetRange,
-  isOneDayPreset,
-} from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
-import type { DatePresetKey } from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
+  completeValues,
+  draftSays,
+  stepBounds,
+} from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import { calendarDateIn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-match";
 import type {
   FilterOperator,
@@ -26,6 +26,15 @@ import {
   isOperatorOf,
   targetOf,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  LIST_KINDS,
+  listSource,
+  matchOptions,
+  OPTION_LIMIT,
+  pickedValues,
+  snapshotOrder,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import type { ListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -54,17 +63,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from "../toggle-group/toggle-group";
 import { useFilterInternals, useFocusRequest, ValueListContext } from "./data-table-filter-context";
 import type { DraftValues, EditorContextValue } from "./data-table-filter-editor-context";
 import { useKindEditor } from "./data-table-filter-editor-context";
-import { completeValues, draftSays, stepBounds } from "./editor-draft";
 import type { DateFilterField, FilterOption, NumberFilterField, TextFilterField } from "./filter-fields";
-import {
-  LIST_KINDS,
-  listSource,
-  matchOptions,
-  OPTION_LIMIT,
-  pickedValues,
-  snapshotOrder,
-} from "./option-list";
-import type { ListField } from "./option-list";
 import { useContains } from "./use-contains";
 
 /** Props for every kind editor, which are its body element's props. */
@@ -104,7 +103,7 @@ function OptionEditorBody({
   children,
   ...props
 }: DataTableFilterKindEditorProps & {
-  readonly editor: EditorContextValue & { readonly field: ListField };
+  readonly editor: EditorContextValue & { readonly field: ListField<ReactNode> };
 }): ReactElement {
   const { actions, meta } = useFilterInternals("DataTableFilter.OptionEditor");
   const { field, fieldId, filter } = editor;
@@ -469,27 +468,6 @@ export type DateEditorState = {
   readonly onValueChange: (values: readonly IsoDate[]) => void;
 };
 
-type PresetWrite = { readonly operator: FilterOperator<"date">; readonly values: readonly IsoDate[] };
-
-/**
- * The filter a preset writes, in an operator the field allows: `isBetween` over its range, or `is`
- * on its day for a one-day preset when the field allows no range. A preset the field cannot
- * express writes nothing, and the editor leaves it out.
- */
-function presetWrite(
-  key: DatePresetKey,
-  range: readonly [IsoDate, IsoDate],
-  allowed: readonly FilterOperator[]
-): PresetWrite | undefined {
-  if (allowed.includes("isBetween")) {
-    return { operator: "isBetween", values: range };
-  }
-  if (isOneDayPreset(key) && allowed.includes("is")) {
-    return { operator: "is", values: [range[0]] };
-  }
-  return undefined;
-}
-
 /**
  * The viewports wide enough for the presets beside a slot, Tailwind's `sm`. It is a viewport query
  * because the popup sizes to this layout, so a query on the popup would be circular. It drives the
@@ -543,10 +521,7 @@ function DateEditorBody({
   const target = targetOf("date", draft.operator) === "range" ? "range" : "single";
   const allowed = allowedOperators(field);
   // A key listed twice shows once, at its first place, so React keys and toggle values stay unique.
-  const presets = [...new Set(field.presets ?? DEFAULT_DATE_PRESETS)].flatMap((key) => {
-    const write = presetWrite(key, datePresetRange(key, today, meta.locale), allowed);
-    return write === undefined ? [] : [{ key, write }];
-  });
+  const presets = datePresetOffers(field.presets, today, meta.locale, allowed);
   const pressed = presets.find(({ write }) => draftSays("date", write, filter))?.key;
   const focusRef = useFocusRequest<HTMLDivElement>(editor.focusKey);
   const bodyRef = useMergedRefs(ref, focusRef);

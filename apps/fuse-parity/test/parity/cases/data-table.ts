@@ -3,6 +3,7 @@ import { expect, vi } from "vitest";
 import { mountDataTable } from "../../fixtures/effect/data-table";
 import type { DataTableFixtureOptions } from "../../fixtures/effect/data-table";
 import { mountDataTableFilter } from "../../fixtures/effect/data-table-filter";
+import type { Demo } from "../../fixtures/effect/data-table-filter";
 import { renderDataTableOracle } from "../../fixtures/react/data-table";
 import { renderDataTableFilterOracle } from "../../fixtures/react/data-table-filter";
 import { differenceCase } from "../parity-module";
@@ -45,9 +46,33 @@ const FILTER_SLOTS = new Set([
   "data-table-filter-chips",
   "data-table-filter-chip",
   "data-table-filter-subject",
+  "data-table-filter-operator",
+  "data-table-filter-value",
   "data-table-filter-remove",
   "data-table-filter-clear",
 ]);
+
+/** Each demo's toolbar buttons beside the Trigger, which Base UI marks enabled. */
+const FILTER_BUTTONS = {
+  default: [],
+  server: [],
+  high: ["clear", "operator", "remove", "value"],
+  toggle: ["clear", "remove"],
+  composed: ["clear", "remove", "value"],
+  footer: [],
+  calendar: [],
+} satisfies Readonly<Record<Demo, ReadonlyArray<string>>>;
+
+/** Each DataTableFilter demo, by its docs title. */
+const FILTER_DEMOS: ReadonlyArray<readonly [Demo, string]> = [
+  ["default", "default"],
+  ["server", "server facets"],
+  ["high", "3000 options"],
+  ["toggle", "toggle"],
+  ["composed", "composed bar"],
+  ["footer", "values footer"],
+  ["calendar", "date editor"],
+];
 
 /** Base UI's `aria-disabled="false"` on an enabled button that stays focusable when disabled. */
 const ENABLED_BUTTON =
@@ -56,10 +81,6 @@ const ENABLED_BUTTON =
 /** The rows-per-page label, the kit Select's own label part. */
 const OWN_LABEL =
   "the kit's select label is a <div> that names the trigger through its aria-labelledby, as the kit's Select documents for a field; React Fuse's Field.Label is a <label for> the trigger, as DataTable's record says";
-
-/** The add menu, a menu where React Fuse's is a dialog around a search field and the menu. */
-const ADD_MENU =
-  "the add menu is the kit's menu, where React Fuse's is a dialog around its search field and the menu, as DataTableFilter's record says";
 
 /** Each demo, and the slot that shows once its side has drawn. */
 const DEMOS: ReadonlyArray<readonly [DataTableFixtureOptions["demo"], string]> = [
@@ -88,29 +109,35 @@ export const parity: ParityModule = {
         );
       })
     ),
-    differenceCase("DataTableFilter toggle", "data-table-filter/toggle", async (compare) => {
-      const { host: oracle } = renderDataTableFilterOracle();
-      const { host: effect } = mountDataTableFilter();
-      await vi.waitFor(() => {
-        expect(effect.querySelector('[data-slot="data-table-filter-chip"]')).not.toBeNull();
-      });
-      return compare.differences(
-        compare.describe([oracle], FILTER_SLOTS),
-        compare.describe([effect], FILTER_SLOTS)
-      );
-    }),
+    ...FILTER_DEMOS.map(([demo, title]) =>
+      differenceCase(`DataTableFilter ${title}`, `data-table-filter/${demo}`, async (compare) => {
+        const { host: oracle } = renderDataTableFilterOracle(demo);
+        const { host: effect } = mountDataTableFilter(demo);
+        await vi.waitFor(() => {
+          expect(oracle.querySelector('[data-slot="data-table-filter-trigger"]')).not.toBeNull();
+          expect(effect.querySelector('[data-slot="data-table-filter-trigger"]')).not.toBeNull();
+        });
+        return compare.differences(
+          compare.describe([oracle], FILTER_SLOTS),
+          compare.describe([effect], FILTER_SLOTS)
+        );
+      })
+    ),
   ],
   expected: {
+    ...Object.fromEntries(
+      FILTER_DEMOS.flatMap(([demo]) =>
+        ["trigger", ...FILTER_BUTTONS[demo]].map((part) => [
+          `data-table-filter/${demo} data-table-filter-${part}: aria-disabled="false" only in React`,
+          ENABLED_BUTTON,
+        ])
+      )
+    ),
     'data-table/pagination button #3: aria-disabled="false" only in React': ENABLED_BUTTON,
     'data-table/pagination button #4: aria-disabled="false" only in React': ENABLED_BUTTON,
     "data-table/pagination field-label: tag label (React) / div (Effect)": OWN_LABEL,
     'data-table/server button #3: aria-disabled="false" only in React': ENABLED_BUTTON,
     "data-table/server field-label: tag label (React) / div (Effect)": OWN_LABEL,
-    'data-table-filter/toggle data-table-filter-clear: aria-disabled="false" only in React': ENABLED_BUTTON,
-    'data-table-filter/toggle data-table-filter-remove: aria-disabled="false" only in React': ENABLED_BUTTON,
-    'data-table-filter/toggle data-table-filter-trigger: aria-disabled="false" only in React': ENABLED_BUTTON,
-    'data-table-filter/toggle data-table-filter-trigger: aria-haspopup="dialog" (React) / "menu" (Effect)':
-      ADD_MENU,
   },
   recorded: {},
   idReferences: [],

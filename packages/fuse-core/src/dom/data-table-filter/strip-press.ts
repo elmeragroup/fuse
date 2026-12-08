@@ -1,7 +1,10 @@
-import type { MouseEvent, PointerEvent } from "react";
-
-import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
-import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "@elmeragroup/fuse-core/dom/press-release";
+/**
+ * A chip strip's press tracking, the DOM half every renderer shares. React Fuse's
+ * `DataTableFilter.Chips` and fuse-effect's chip strip mount drive it from the strip's own
+ * listeners, passing each native event with the strip it was captured on.
+ */
+import { activeElementFrom } from "../active-element";
+import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "../press-release";
 
 /**
  * A primary press on the strip, from its pointerdown until the pointerup or pointercancel of the
@@ -77,9 +80,9 @@ export type StripPress = {
    * pointerdown that is not primary, such as a second finger's, drops the path and leaves the
    * activation running.
    */
-  readonly startPointer: (event: PointerEvent<HTMLElement>) => void;
-  /** Records the path of a trusted mousedown captured on the strip outside any held activation. */
-  readonly recordMouseDown: (event: MouseEvent<HTMLElement>) => void;
+  readonly startPointer: (event: PointerEvent, strip: HTMLElement) => void;
+  /** Records the path of a trusted mousedown captured on `strip` outside any held activation. */
+  readonly recordMouseDown: (event: MouseEvent, strip: HTMLElement) => void;
   /**
    * Whether a focus on `target` comes from the press, and so must not scroll the strip. It drops
    * the press's path, so only the first focus can come from the press.
@@ -89,7 +92,7 @@ export type StripPress = {
    * Takes a click captured on the strip. It drops the press's path without a focus, and ends the
    * width hold when the click is the one the press's release brought.
    */
-  readonly takeClick: (event: MouseEvent<HTMLElement>) => void;
+  readonly takeClick: (event: MouseEvent) => void;
   /**
    * Holds the width of the strip's child that holds `element`, a chip or one of its segments, as
    * a draft write is about to resize that chip, until the press ends. It does nothing outside a
@@ -114,12 +117,12 @@ export type StripPress = {
 /**
  * The elements the press `event` passes through inside the strip, from its target up to the strip
  * itself, left out. The path keeps the pressed element even after a handler detaches the pressed
- * node. A press in a portaled popup reaches the strip's React handler but not its DOM path, so its
- * path is empty.
+ * node. A press in a portaled popup can reach the strip's React handler but not its DOM path, so
+ * its path is empty.
  */
-function pressedElements(event: MouseEvent<HTMLElement>): ReadonlyArray<EventTarget> {
-  const path = event.nativeEvent.composedPath();
-  const end = path.indexOf(event.currentTarget);
+function pressedElements(event: MouseEvent, strip: HTMLElement): ReadonlyArray<EventTarget> {
+  const path = event.composedPath();
+  const end = path.indexOf(strip);
   return end === -1 ? [] : path.slice(0, end);
 }
 
@@ -189,7 +192,7 @@ export function createStripPress(): StripPress {
 
   // The one place an activation ends. `release` is its pointerup, during which the path still holds.
   // A mouse or pen release brings its click in the same task. A tap's click comes later.
-  const endActivation = (release: globalThis.PointerEvent | null) => {
+  const endActivation = (release: PointerEvent | null) => {
     activation?.stop();
     activation = null;
     if (release === null) {
@@ -206,35 +209,34 @@ export function createStripPress(): StripPress {
   };
 
   return {
-    startPointer: (event) => {
+    startPointer: (event, strip) => {
       if (!event.isPrimary) {
         focusPath = NO_PATH;
         return;
       }
       // A press that starts no activation, such as a right-click, leaves a held one alone.
-      const elements = pressedElements(event);
+      const elements = pressedElements(event, strip);
       if (event.button !== 0 || elements.length === 0) {
         return;
       }
       endActivation(null);
       const { pointerId } = event;
-      const strip = event.currentTarget;
       const { ownerDocument } = strip;
-      const onEnd = (next: globalThis.PointerEvent) => {
+      const onEnd = (next: PointerEvent) => {
         if (next.pointerId === pointerId) {
           endActivation(next.type === "pointerup" ? next : null);
         }
       };
       // A release in another document, such as an iframe the pointer moved into, never reaches this
       // one. The next move this document sees with the primary button up ends the activation then.
-      const onMove = (next: globalThis.PointerEvent) => {
+      const onMove = (next: PointerEvent) => {
         if (next.pointerId === pointerId && (next.buttons & 1) === 0) {
           endActivation(null);
         }
       };
       // A pointer that leaves the document, for an iframe or past the window, may release there
       // and stay there, so this document would see neither its release nor a later move.
-      const onOut = (next: globalThis.PointerEvent) => {
+      const onOut = (next: PointerEvent) => {
         if (next.pointerId === pointerId && leavesDocument(next)) {
           endActivation(null);
         }
@@ -261,16 +263,16 @@ export function createStripPress(): StripPress {
       };
       focusPath = { _tag: "held", elements: focusable(strip, elements) };
     },
-    recordMouseDown: (event) => {
+    recordMouseDown: (event, strip) => {
       // A standalone synthetic mousedown brings no focus, and a held activation's path already
       // covers the focus its mousedown brings.
-      if (!event.nativeEvent.isTrusted || event.button !== 0 || activation !== null) {
+      if (!event.isTrusted || event.button !== 0 || activation !== null) {
         return;
       }
       // The browser focuses after the mousedown's dispatch, in the same task.
       setPathUntilNextTask({
         _tag: "passing",
-        elements: focusable(event.currentTarget, pressedElements(event)),
+        elements: focusable(strip, pressedElements(event, strip)),
       });
     },
     takeFocus: (target) => {
@@ -288,7 +290,7 @@ export function createStripPress(): StripPress {
     },
     takeClick: (event) => {
       focusPath = NO_PATH;
-      if (hold?.phase._tag === "up" && isPressClick({ ...hold, path: hold.elements }, event.nativeEvent)) {
+      if (hold?.phase._tag === "up" && isPressClick({ ...hold, path: hold.elements }, event)) {
         releaseHold();
       }
     },

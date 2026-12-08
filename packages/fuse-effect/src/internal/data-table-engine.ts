@@ -26,6 +26,7 @@ import {
   columnFilteringFeature,
   columnVisibilityFeature,
   constructTable,
+  createFacetedMinMaxValues,
   createFacetedRowModel,
   createFacetedUniqueValues,
   createFilteredRowModel,
@@ -72,6 +73,34 @@ export type EngineState = {
 };
 
 /**
+ * The facets a filter's editor reads: each value's count, the lowest and highest number, or none,
+ * so the engine reads a column's rows for its facets only when an editor shows them.
+ */
+export type EngineFacetKind = "counts" | "range" | "none";
+
+/**
+ * How a filter reads a column: how its values match, which values a row counts toward in the
+ * facets, and which facets it takes.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineFilter<Row> = {
+  readonly match: MatchOptions;
+  /** The values a row counts toward, TanStack's `getUniqueValues`. The cell itself when left out. */
+  readonly uniqueValues?: ((row: Row) => ReadonlyArray<unknown>) | undefined;
+  /** The facets the column takes. */
+  readonly facet: EngineFacetKind;
+};
+
+/**
+ * One column's facets, among the rows every other filter keeps: each value's count, or the lowest
+ * and highest number, `undefined` when no row holds a number.
+ */
+export type EngineFacet =
+  | { readonly kind: "counts"; readonly counts: ReadonlyMap<unknown, number> }
+  | { readonly kind: "range"; readonly range: readonly [number, number] | undefined };
+
+/**
  * One column: its id, how it reads a row, whether it sorts, and how a filter on it matches. A
  * column with `filter` takes Fuse's filter values.
  *
@@ -90,7 +119,7 @@ export type EngineColumn<Row> = {
   readonly maxSize?: number | undefined;
   /** Whether the column may resize, as TanStack's `enableResizing`. */
   readonly resizable?: boolean | undefined;
-  readonly filter?: MatchOptions | undefined;
+  readonly filter?: EngineFilter<Row> | undefined;
 };
 
 /** How the table sorts: TanStack's removal, multi-sort and multi-sort cap. */
@@ -187,9 +216,9 @@ export type EngineSnapshot<Row> = {
   readonly selectedRowIds: ReadonlyArray<string>;
   /**
    * For each filtered column, each value's count among the rows every other filter keeps, as
-   * TanStack's faceted unique values count them.
+   * TanStack's faceted unique values count them, and the number range its filter asks for.
    */
-  readonly facets: ReadonlyMap<string, ReadonlyMap<unknown, number>>;
+  readonly facets: ReadonlyMap<string, EngineFacet>;
 };
 
 /**
@@ -244,6 +273,7 @@ const features = () =>
     filteredRowModel: createFilteredRowModel(),
     facetedRowModel: createFacetedRowModel(),
     facetedUniqueValues: createFacetedUniqueValues(),
+    facetedMinMaxValues: createFacetedMinMaxValues(),
     sortFns,
   });
 
@@ -299,6 +329,16 @@ const sizesOf = <Row>(column: EngineColumn<Row>): ColumnSizes => {
   return sizes;
 };
 
+/** A column definition's filter members, from how the filter reads the column. */
+const filterDefOf = <Row>(filter: EngineFilter<Row> | undefined) => {
+  if (filter === undefined) return { enableColumnFilter: false };
+  const { uniqueValues } = filter;
+  const filterFn = createDataTableFilterFn(filter.match);
+  return uniqueValues === undefined
+    ? { filterFn }
+    : { filterFn, getUniqueValues: (boxed: Boxed<Row>) => [...uniqueValues(boxed.row)] };
+};
+
 /** What `build` reads: an input whose row ids may read each row's index, as TanStack's own do. */
 type BuildInput<Row> = Omit<EngineInput<Row>, "getRowId"> & {
   readonly getRowId: (row: Row, index: number) => string;
@@ -319,9 +359,7 @@ const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
     enableHiding: column.hideable,
     enableResizing: column.resizable ?? true,
     ...sizesOf(column),
-    ...(column.filter === undefined
-      ? { enableColumnFilter: false }
-      : { filterFn: createDataTableFilterFn(column.filter) }),
+    ...filterDefOf(column.filter),
   }));
   return constructTable<Features, Boxed<Row>>({
     features: features(),
@@ -380,18 +418,27 @@ type Table<Row> = ReturnType<typeof build<Row>>;
 export type EngineChange = Pick<EngineState, "sorting" | "pagination" | "rowSelection" | "columnVisibility">;
 
 /**
- * Each filtered column's facets, the table's and the filter's own: each value's count among the rows
- * every other filter keeps.
+ * Each filtered column's facets, the table's and the filter's own, as its filter asks for them: each
+ * value's count among the rows every other filter keeps, or the number range. A column whose filter
+ * takes none is not read for facets.
  */
-const columnFacets = <Row>(
-  table: Table<Row>,
-  input: BuildInput<Row>
-): ReadonlyMap<string, ReadonlyMap<unknown, number>> =>
+const columnFacets = <Row>(table: Table<Row>, input: BuildInput<Row>): ReadonlyMap<string, EngineFacet> =>
   new Map(
-    [...input.columns, ...input.filterColumns].flatMap((column) => {
-      const tableColumn = column.filter === undefined ? undefined : table.getColumn(tableId(column.id));
-      return tableColumn === undefined ? [] : [[column.id, tableColumn.getFacetedUniqueValues()] as const];
-    })
+    [...input.columns, ...input.filterColumns].flatMap(
+      (column): ReadonlyArray<readonly [string, EngineFacet]> => {
+        const kind = column.filter?.facet ?? "none";
+        const tableColumn = kind === "none" ? undefined : table.getColumn(tableId(column.id));
+        if (tableColumn === undefined) return [];
+        switch (kind) {
+          case "counts":
+            return [[column.id, { kind, counts: tableColumn.getFacetedUniqueValues() }]];
+          case "range":
+            return [[column.id, { kind, range: tableColumn.getFacetedMinMaxValues() }]];
+          case "none":
+            return [];
+        }
+      }
+    )
   );
 
 /**
@@ -484,7 +531,7 @@ export type EngineMatch<Row> = {
   /** The rows every filter keeps, in their order. */
   readonly rows: ReadonlyArray<Row>;
   /** As `EngineSnapshot`'s. */
-  readonly facets: ReadonlyMap<string, ReadonlyMap<unknown, number>>;
+  readonly facets: ReadonlyMap<string, EngineFacet>;
 };
 
 /**

@@ -4,19 +4,23 @@
  */
 import { describe, expect, it } from "vitest";
 
+import {
+  currentOrder,
+  unpickedMatches,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import type { OptionOrder } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+
 import type { FilterOption } from "./filter-fields";
-import { currentOrder, unpickedMatches } from "./option-list";
-import type { OptionOrder } from "./option-list";
 
 const option = (value: string, label = value): FilterOption => ({ value, label });
 
 /** The order as a list opened: b picked, then c, a and d by count. */
-const OPENED: OptionOrder = {
+const OPENED: OptionOrder<unknown> = {
   pinned: [option("b", "Bravo")],
   rest: [option("c", "Charlie"), option("a", "Alpha"), option("d", "Delta")],
 };
 
-const values = (order: OptionOrder) => ({
+const values = (order: OptionOrder<unknown>) => ({
   pinned: order.pinned.map((item) => item.value),
   rest: order.rest.map((item) => item.value),
 });

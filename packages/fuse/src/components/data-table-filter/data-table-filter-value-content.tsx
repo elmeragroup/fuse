@@ -13,6 +13,15 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 
 import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import {
+  draftFor,
+  draftSays,
+  draftWrite,
+} from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
+import type {
+  DraftValues,
+  EditorDraft,
+} from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import {
   convertValues,
@@ -20,10 +29,12 @@ import {
   findFilter,
   isToggleOn,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import {
   overlayPositionerClass,
   overlayResizingPopupClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
+import { resolveFocusTarget } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { popoverShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/popover";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -54,12 +65,8 @@ import {
   DataTableFilterTextEditor,
 } from "./data-table-filter-editors";
 import { DataTableFilterCompositionError } from "./data-table-filter-error";
-import { draftFor, draftSays, draftWrite } from "./editor-draft";
-import type { DraftValues, EditorDraft } from "./editor-draft";
 import type { FilterField } from "./filter-fields";
-import { resolveFocusTarget } from "./filter-focus";
 import { OperatorOptions, useOperatorItems } from "./operator-options";
-import { isListField } from "./option-list";
 
 /**
  * Props for `DataTableFilter.ValueContent`, which takes Base UI Popover Popup's props except

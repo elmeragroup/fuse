@@ -1,279 +1,215 @@
 /**
- * Fuse's DataTableFilter for Effect UI: a bar of filter chips over a table's rows, with a menu that
- * adds them, on the private TanStack engine that DataTable uses.
+ * Fuse's DataTableFilter for Effect UI: a bar of filter chips over a table's rows, an add menu that
+ * adds them, and an editor per field kind, on the private TanStack engine that DataTable uses.
  *
  * **Compatibility with React Fuse**
  *
  * - Kit shape: no kit module, so the filter is built as the kit builds its components. The
  *   consumer's model holds `DataTableFilter.State`, a fixed Schema of the `filters`, TanStack's
- *   `columnFilters` value as React Fuse writes it, and which overlay is `open`. A user's edit sends
- *   an `Intent`, and `update` applies it through core's filter model, the same pure edits React
- *   Fuse's Root runs, and reports `applied` when the filters changed by value. Composed with a
- *   DataTable, the consumer passes the new filters in the table's `Source` and sends the table
- *   `FiltersApplied`, which resets the page on the client, as TanStack's auto reset does in React
- *   Fuse.
- * - Fields: `fields<Row>()({ ... })` takes core's field config with an Effect UI view as each icon.
- *   This release takes boolean toggle fields, a scope such as "My orders" that is on or off. How a
- *   field reads a row is the rule on `accessor`.
+ *   `columnFilters` value as React Fuse writes it, and which overlay is `open`, with what the user
+ *   does in it. A user's edit sends an `Intent`, and `update` applies it through core's filter
+ *   model, the same pure edits React Fuse's Root runs, and reports `applied` when the filters
+ *   changed by value. Composed with a DataTable, the consumer passes the new filters in the table's
+ *   `Source` and sends the table `FiltersApplied`, which resets the page on the client, as
+ *   TanStack's auto reset does in React Fuse.
+ * - Fields: `fields<Row>()({ ... })` takes core's field config with an Effect UI view as each icon:
+ *   option, multi-option, text, number, date and boolean fields, a boolean `toggle` among them. A
+ *   key that is a row key takes only the kinds its cell type admits, as `defineFilterFields`
+ *   checks. How a field reads a row is the rule on `accessor`.
  * - Filters: every read of the `filters`, by `makeState`, `update`, `derive`, the view and a
  *   DataTable's `Source`, keeps the entries core's `parseColumnFilters` admits: the first per field,
  *   of a field the map owns, with a value the field admits. So restored filters, the matching and the
  *   chips agree. React Fuse's view keeps an entry of the field's kind that its config no longer
  *   admits, while TanStack still applies it.
- * - Parts and their `data-slot`: `bar` draws `data-table-filter-bar`, a `toolbar` named "Filters"
- *   unless `label` says otherwise, `data-table-filter-bar-row`, the Trigger,
- *   `data-table-filter-trigger`, named "Filter", the strip, `data-table-filter-chips`, one
- *   `data-table-filter-chip` group per filter named "My orders filter", with its
- *   `data-table-filter-subject` and its Remove, `data-table-filter-remove`, named "Remove My orders
- *   filter", and Clear, `data-table-filter-clear`, named "Clear filters", while any filter is
- *   applied, as React Fuse draws them. The bar is the kit's `Toolbar`, one Tab stop whose arrow
- *   keys move between the Trigger, each Remove and Clear, wrapping, as Base UI's toolbar does. A
- *   vertical wheel turn scrolls the strip sideways until it reaches an end, and a control that
- *   keyboard focus reaches scrolls into view clear of the strip's faded ends, as React Fuse's do. A
- *   control a pointer press focuses stays where it is, under the pointer.
- * - Add menu: the Trigger opens Fuse's DropdownMenu, which is not modal, with one checkbox row per
- *   toggle field, `data-table-filter-field` with `data-toggle`, in config order. A row ticks its
- *   toggle on and off and keeps the menu open, and ends with the count of rows the toggle keeps,
- *   while the facets know it, and a decorative switch, as React Fuse's toggle row does.
+ * - Parts: `bar` draws `data-table-filter-bar`, a `toolbar` named "Filters" unless `label` says
+ *   otherwise, with the Trigger, the chip strip and Clear, or the parts its `children` draws: React
+ *   Fuse's composed bar, such as a chip template without the Operator. The composition runs once
+ *   per render, and the parts its returned elements and the slots of the components it calls hold
+ *   are the ones drawn and roved. A part inside a headless child's `view` or a `fallback` is not
+ *   drawn, where React Fuse's parts render anywhere under the bar. Each chip is a
+ *   `data-table-filter-chip` group named "Status filter", of its Subject, its Operator, a Select
+ *   named "Status operator", its Value, which opens the value popover, and its Remove, "Remove Status
+ *   filter". A toggle that is on shows only its name and Remove. `clear` draws the plain outline
+ *   Clear for elsewhere under the filter, such as a table's empty state. Every part keeps React
+ *   Fuse's `data-slot`.
+ * - Bar keys and strip: the bar is the kit's `Toolbar`, one Tab stop whose arrow keys move between
+ *   the Trigger, each chip's segments and Clear, wrapping. Delete and Backspace on a segment remove
+ *   its chip. A vertical wheel turn scrolls the strip sideways until it reaches an end, and a control
+ *   that keyboard focus reaches scrolls into view clear of the faded ends. A pointer press focuses
+ *   its segment where it is, and holds the other chips at their widths until its click, so a draft
+ *   that applies as the press blurs its editor never moves the pressed segment.
+ * - Add menu: the Trigger opens the kit's `Menu`, which is not modal, around a `dialog` named "Add
+ *   filter" with its field search. An option, multi-option or boolean field's row opens a submenu
+ *   of its values with their counts, its own search and the shared 50-row cap, each tick applying
+ *   at once. A toggle's row ticks it on and off. A text, number or date field's row drills in place:
+ *   its editor replaces the search and the list, and Back, Escape or a fresh Backspace in an empty
+ *   text input return to the list with the search kept. From two typed characters on, the menu also
+ *   lists matching option values across every field, "Status › Pending". A search highlights the
+ *   first row it shows, quick-search values included, so Enter picks it, and Enter with no row
+ *   highlighted submits no form around the filter. The Enter that ends an input method's
+ *   composition picks nothing. Tab moves between a drilled editor's controls,
+ *   through an input's own stops such as a date input's segments, and from a value submenu's search
+ *   to its footer. A Select's open list takes its own Tab: Shift+Tab returns to its trigger, and Tab
+ *   moves to the control after it. Tab leaves the menu past the popup's last control, and Shift+Tab
+ *   past its first, as Tab from the field search does. The app's own `keydown` handlers in the menu
+ *   run first, and a key one of them cancels stays with them. A listener the app adds to its control
+ *   with `addEventListener` never hears a Tab that moves between the popup's controls, nor the Enter
+ *   that ends a composition, where React Fuse's hears both.
+ *   A tap opens the menu
+ *   or a submenu without focusing its search, so the on-screen keyboard stays down until the user
+ *   taps the search.
+ * - Value popover: every chip's Value opens one kit `Popover`, anchored below the whole chip, which
+ *   moves from chip to chip. Its title names it. Focus moves to the editor's first control as it
+ *   opens and back to the Value as it closes. The strip scrolls the chip, then its Value, into view
+ *   as the popover opens on it and again on each `EditRequested` for it, after a press the strip
+ *   holds lets the chips go, as React Fuse's Root reveals each `actions.edit`.
+ * - Editors: an option, multi-option or boolean field edits a list in an inline kit `Combobox`
+ *   whose order is fixed as it opens, the picked values first. A text field applies after a 300ms
+ *   pause, on Enter, which also closes, and on every exit. A number field shows a Slider over its
+ *   facet range and one or two NumberFields, and refuses a minimum above the maximum. A date field
+ *   offers its presets and one or two date inputs, or the consumer's calendar in the `dateEditor`
+ *   slot, with the presets in a column beside it from a 40rem viewport up. An operator pick in an
+ *   editor's header converts the draft and applies the pair in one write, and a number field's
+ *   change to a range takes the facet range's highest value as its end. Enter in an editor's field
+ *   never submits a form around the filter.
+ * - Ghost chip: an editor that empties its chip while the value popover is open keeps a dashed
+ *   ghost of the chip in place, so the popover keeps its anchor, and a value applied to the ghost
+ *   puts the filter back at its old place.
+ * - Facets: `facets` are the client's, from DataTable's or the standalone `derive`, and
+ *   `serverFacets` win per field. A field without counts shows none, and a number field without a
+ *   range uses its `min` and `max`, else shows no slider.
+ * - Values footer: `valuesFooter` draws Select all, Clear all and Done under each value list, in the
+ *   submenus and the option editor alike.
  * - Focus: a removal that takes away the focused control moves focus to the chip now in the removed
- *   chip's place, else the chip before it, else the Trigger, and Clear sends it to the Trigger, as
- *   React Fuse's Root does. Focus that has left the bar stays where it went.
+ *   chip's place, its first segment, else the chip before it, its last segment, else the Trigger,
+ *   and Clear sends it to the Trigger, as React Fuse's Root does. Focus that has left the bar stays
+ *   where it went.
  * - Strings: in the `locale` option, else the nearest `LocaleProvider`'s locale, else `en-US`.
+ *   `formatOperator` relabels an operator for one field.
  *
  * **Decided differences from React Fuse**
  *
  * - State lives in the consumer's model and edits arrive as messages, where React Fuse's Root
  *   writes TanStack's `columnFilters` through the table. `derive` gives a standalone filter its
  *   matching rows and facets.
- * - The add menu is the kit's menu, which the kit names after the Trigger, "Filter", and the Trigger
- *   says `aria-haspopup="menu"`. The Trigger's `id` comes from the filter's place in the view, so the
- *   menu keeps its anchor while the bar redraws. React Fuse's is a `dialog` named "Add filter" around a search field
- *   and the menu. This release has no search field, value submenus, operator or value segments, or
- *   editors: they come with the other field kinds.
- * - An enabled Trigger, Remove or Clear carries no `aria-disabled`, where Base UI's toolbar writes
+ * - An editor's draft, the ghost chip, the menu's and lists' searches and the values picked as a
+ *   list opened live in `State.open`, where React Fuse's Root and editors hold them in component
+ *   state. Effect UI sends no message when a prop changes, so a draft that follows the applied
+ *   filter, and a ghost that keeps its chip's place, live beside the filters that `update` changes.
+ *   A refill reads its place from the ghost, so the intent that refills carries no position. An
+ *   open editor that draws a filter a host restored sends `FilterShown`, so its draft ends then,
+ *   as React Fuse's editor drops it on that render, however many restores follow.
+ * - The add menu's popup is the kit's menu popup, `presentation` around its search, with the
+ *   `dialog` named "Add filter" inside it. React Fuse's popup is itself the dialog. A value
+ *   submenu's dialog is named by its field the same way.
+ * - The Trigger's `id`, each chip's and each Value's come from the filter's place in the view, so
+ *   an open overlay keeps its anchor while the bar redraws.
+ * - An enabled Trigger, segment or Clear carries no `aria-disabled`, where Base UI's toolbar writes
  *   `aria-disabled="false"`, as Fuse's Toolbar for Effect UI records.
- * - A date field sets its own `timeZone`, where React Fuse's filter function takes one zone for the
- *   table. No field of this release reads it.
+ * - The search inputs are the kit's, `type="search"` with `role="searchbox"`, where Base UI's
+ *   searchbox role comes from the type alone.
+ * - A date field sets its own `timeZone`, where React Fuse's filter function and Root take one zone
+ *   for the table. A multi-option field counts each value its cell's array holds, or what its own
+ *   `getUniqueValues` returns, where React Fuse's needs the column's `getUniqueValues`.
+ * - The date editor reads today's date at each render, where React Fuse reads it once per opening.
+ * - The option editor highlights its first shown value as it takes focus, as Base UI's inline
+ *   Combobox does as it mounts, by sending the kit's search one ArrowDown, since the kit's inline
+ *   list has no prop that seeds a highlight.
+ * - A field row whose value submenu is open stays highlighted while the pointer is in the submenu,
+ *   as the kit's filterable `Menu` keeps it, where Base UI's moves the highlight off it and keeps
+ *   only `data-popup-open`. In forced-colors mode both fill the row apart from a closed one.
+ * - A value submenu's popup stands beside its row inside the add menu's popup, where the kit's
+ *   `Menu` resolves a submenu's parent as the nearest menu, and React Fuse portals it. The rows
+ *   stand in a box of their own, and the kit's `menu` beside them owns the shown rows and the
+ *   quick-search group through `aria-owns`, so it owns no submenu dialog. An open row's and the open
+ *   Trigger's `aria-controls` name the dialog they open first. A closing submenu draws no rows
+ *   during its exit.
+ * - A tap that opens a value submenu leaves focus on the tapped row, where React Fuse's leaves it
+ *   on the Trigger. Either way no search takes focus until the user taps it, so the on-screen
+ *   keyboard stays down. The kit's menu keeps a submenu open only while focus stays on its row or
+ *   inside it.
+ * - An open value list keeps the order it took as it opened, its picked values and the rest, as
+ *   React Fuse's does, with the current labels and live counts. An option the field offers only since the list opened follows the others, where
+ *   React Fuse's open list leaves it out.
+ * - Each editor marks its first control `autofocus`, which the kit popover's and menu's initial
+ *   focus read, where Base UI's `initialFocus` takes a ref.
+ * - `valuesFooter` draws one footer for every value list, the submenus' and the option editor's, as
+ *   React Fuse's docs compose one shared footer in both. Its `fields` ignore an id the map does not
+ *   own, where React Fuse throws.
+ * - `EditRequested` opens a field's editor from code, as React Fuse's `actions.edit` does. React
+ *   Fuse's `onActiveFieldChange` has no callback: the consumer reads `state.open`.
  * - Give two filters in one view their own `key`, as two kit components need.
+ * - A press outside the value popover reaches the filter through the kit's dialog, which can
+ *   deliver its close after a later press on another chip's Value. A script `click()` on the strip
+ *   in a tap's `pointerup` handler can then close the popover the tap opened. React Fuse's popover
+ *   handles both presses in order.
  */
-import { LocalizedStringFormatter } from "@internationalized/string";
-import * as Equal from "effect/Equal";
-import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
-import { Toolbar as KitToolbar } from "effect/ui/kit";
-import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { dataTableFilterVariants } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
-import type { BooleanFilterField } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fields";
-import {
-  filterValuesEqual,
-  findFilter,
-  isFilterValue,
-  isToggleOn,
-  removeFilter,
-  toggleBoolean,
-} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type { AnyFilterFacets } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fields";
 import type {
-  DataTableFilterEntry,
-  FilterValue,
+  FilterKind,
+  FilterOperator,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
-import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
-import { menuItemClass } from "@elmeragroup/fuse-core/components/overlay/menu-row-classes";
-import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
-import { scrollStripOnWheel } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-wheel";
-import { numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
-import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { menuPopupShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/menu";
 
-import { Button } from "./button";
-import { DropdownMenu } from "./dropdown-menu";
-import { Funnel, X, XCircle } from "./icons";
 import { facetsOf, filterOnlyColumns } from "./internal/data-table-columns";
 import type { Facets } from "./internal/data-table-columns";
 import { filterRows } from "./internal/data-table-engine";
-import { elementMount, mountPart } from "./internal/element-mount";
-import { BarFocusKeeper, revealKeyboardFocus } from "./internal/filter-bar-focus";
+import { plainClear } from "./internal/filter-bar";
+import type { BarParts, ChipParts } from "./internal/filter-bar";
+import { contextOf } from "./internal/filter-context";
+import type {
+  ChipFilter,
+  DateEditorSlot,
+  DateEditorState,
+  ValuesFooterAction,
+  ValuesFooterOptions,
+} from "./internal/filter-context";
+import type { Fields } from "./internal/filter-fields";
+import type { Intent, State } from "./internal/filter-state";
+import { drawBar } from "./internal/filter-view";
+import type { BarOptions } from "./internal/filter-view";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { styled } from "./internal/styled";
-import type { TagBuilder } from "./internal/styled";
 
-export type { Facets };
-
-/**
- * An icon in a field's menu row and chip: a view that draws for any message, such as `User` from
- * `@elmeragroup/fuse-effect/icons`.
- */
-export type FilterIcon = <M>(h: Html.H<M>) => View.Input<M>;
-
-/**
- * A boolean toggle field: a scope such as "My orders" that is on or off. Its menu row ticks the
- * filter on and off, its chip is its name and Remove, and it admits only `is` `true`.
- *
- * @template Row - The table's row type.
- */
-export type ToggleField<Row> = Omit<BooleanFilterField<FilterIcon>, "toggle" | "operators"> & {
-  readonly toggle: true;
-  /**
-   * How the field reads a row. Composed with a DataTable that has a column of the field's id, the
-   * field reads that column, as the column's own `accessor` or key. Otherwise it reads through this,
-   * else `row[id]`, as TanStack's `accessorKey` does. That key may be an array's index, such as
-   * `"1"` of a tuple, or an inherited property, such as a getter of the row's class.
-   */
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a field reads an untyped cell, which core's filter matching parses
-  readonly accessor?: ((row: Row) => unknown) | undefined;
-};
-
-/**
- * One filter field.
- *
- * @template Row - The table's row type.
- */
-export type Field<Row> = ToggleField<Row>;
-
-/**
- * A fields map, by field id: the column id or row key it filters.
- *
- * @template Row - The table's row type.
- */
-export type Fields<Row> = { readonly [fieldId: string]: Field<Row> };
-
-/**
- * Pins a fields map to a row type. Pass the row type once, and TypeScript keeps the map's literal
- * type.
- *
- * @template Row - The table's row type.
- * @returns A function that returns the map it receives.
- */
-export const fields =
-  <Row>() =>
-  <const F extends Fields<Row>>(map: F): F =>
-    map;
-
-/** One filter value, parsed through core's filter model. */
-const FilterValueSchema = Schema.declare<FilterValue>(isFilterValue, { expected: "a Fuse filter value" });
-
-/** One applied filter: the field id and its value, TanStack's `columnFilters` entry. */
-export const FilterEntry = Schema.Struct({ id: Schema.String, value: FilterValueSchema });
-
-/**
- * The field of an id, when the map owns one. An id such as `"toString"` names no field, though the
- * map inherits a member of that name.
- */
-const fieldOf = <Row>(map: Fields<Row>, id: string): Field<Row> | undefined =>
-  Object.hasOwn(map, id) ? map[id] : undefined;
-
-/** The overlay of the filter that is open: the add menu, or none. */
-export const Open = Schema.NullOr(Schema.Struct({ kind: Schema.Literal("add") }));
-
-/** Which overlay of the filter is open. */
-export type Open = typeof Open.Type;
-
-/**
- * The filter's state in the consumer's model: the applied `filters`, in chip order, and which
- * overlay is `open`. Make the first one with `makeState`. A later release adds its fields as
- * optional keys that decode to a default, so a model saved against this one still decodes.
- */
-export const State = Schema.Struct({ filters: Schema.Array(FilterEntry), open: Open });
-
-/** The filter's state. */
-export type State = typeof State.Type;
-
-/**
- * The filter's first state.
- *
- * @template Row - The table's row type.
- * @param map - The fields.
- * @param filters - The filters applied at first, such as a toggle that starts on, or a list restored
- * from a URL. It keeps the first entry per field, of a field the map owns, with a value the field
- * admits. None when left out.
- * @returns The state, with no overlay open.
- */
-export const makeState = <Row>(
-  map: Fields<Row>,
-  filters: ReadonlyArray<DataTableFilterEntry> = []
-): State => ({
-  filters: parseColumnFilters(filters, map),
-  open: null,
-});
-
-/**
- * What the filter's parts send through `toMsg`, and what `update` applies.
- *
- * - `BooleanPicked`: a pick of `true` or `false` on a boolean field. On a toggle, `true` turns it
- *   on, or off when it is on, and `false` changes nothing.
- * - `Removed`: a chip's Remove.
- * - `Cleared`: Clear.
- * - `OpenChanged`: an overlay opens or closes.
- */
-export const Intent = UiSchema.TaggedEnum({
-  BooleanPicked: { fieldId: Schema.String, picked: Schema.Boolean },
-  Removed: { fieldId: Schema.String },
-  Cleared: {},
-  OpenChanged: { open: Open },
-});
-
-/** One of the filter's intents. */
-export type Intent = typeof Intent.Type;
-
-/** The state `update` returns, and whether the filters changed. */
-export type Updated = {
-  readonly state: State;
-  /**
-   * Whether the filters changed by value. Send the table `FiltersApplied` then. Opening an overlay
-   * or a pick that changes nothing leaves it `false`, so the page stays.
-   */
-  readonly applied: boolean;
-};
-
-/** Whether two filter lists say the same thing, entry by entry, in order. */
-const sameFilters = (
-  left: ReadonlyArray<DataTableFilterEntry>,
-  right: ReadonlyArray<DataTableFilterEntry>
-): boolean =>
-  left.length === right.length &&
-  left.every((entry, index) => {
-    const other = right[index];
-    return other !== undefined && other.id === entry.id && filterValuesEqual(entry.value, other.value);
-  });
-
-/**
- * Applies one intent to the filter's state through core's filter model.
- *
- * @template Row - The table's row type.
- * @param map - The fields.
- * @param state - The filter's state.
- * @param intent - What the user did.
- * @returns The next state, and whether its filters changed.
- */
-export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Updated => {
-  // The state as the fields admit it, the same object when it already is, so a duplicated or
-  // retired entry leaves with any intent, and only a change to the admitted filters counts.
-  const current = parseColumnFilters(state.filters, map);
-  const canonical = sameFilters(state.filters, current) ? state : { ...state, filters: current };
-  const filtered = (filters: ReadonlyArray<DataTableFilterEntry>): Updated =>
-    sameFilters(current, filters)
-      ? { state: canonical, applied: false }
-      : { state: { ...canonical, filters: [...filters] }, applied: true };
-  switch (intent._tag) {
-    case "BooleanPicked": {
-      const field = fieldOf(map, intent.fieldId);
-      return filtered(
-        field === undefined ? current : toggleBoolean(current, intent.fieldId, field, intent.picked, "is")
-      );
-    }
-    case "Removed":
-      return filtered(removeFilter(current, intent.fieldId));
-    case "Cleared":
-      return filtered([]);
-    case "OpenChanged":
-      return {
-        state: Equal.equals(canonical.open, intent.open) ? canonical : { ...canonical, open: intent.open },
-        applied: false,
-      };
-  }
+export { fields } from "./internal/filter-fields";
+export type {
+  BooleanField,
+  DateField,
+  Field,
+  Fields,
+  FilterIcon,
+  FilterOption,
+  MultiOptionField,
+  NumberField,
+  OptionField,
+  TextField,
+  ToggleField,
+} from "./internal/filter-fields";
+export {
+  Draft,
+  FilterEntry,
+  Ghost,
+  Intent,
+  makeState,
+  Open,
+  OpenRequest,
+  State,
+  update,
+} from "./internal/filter-state";
+export type { Updated } from "./internal/filter-state";
+export type {
+  BarOptions,
+  BarParts,
+  ChipFilter,
+  ChipParts,
+  DateEditorSlot,
+  DateEditorState,
+  Facets,
+  ValuesFooterAction,
+  ValuesFooterOptions,
 };
 
 /**
@@ -284,7 +220,7 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
 export type Snapshot<Row> = {
   /** The rows every filter keeps, in their order. */
   readonly rows: ReadonlyArray<Row>;
-  /** Each field's value counts among the rows every other filter keeps. */
+  /** Each field's value counts among the rows every other filter keeps, and a number field's range. */
   readonly facets: Facets;
 };
 
@@ -299,64 +235,31 @@ export type Snapshot<Row> = {
  */
 export const derive = <Row>(map: Fields<Row>, data: ReadonlyArray<Row>, state: State): Snapshot<Row> => {
   const match = filterRows(filterOnlyColumns(map, new Set()), data, parseColumnFilters(state.filters, map));
-  return { rows: match.rows, facets: facetsOf(match.facets) };
+  return { rows: match.rows, facets: facetsOf(match.facets, map) };
 };
 
 const LocaleReader = makeLocaleReader("DataTableFilter");
 
-const slots = dataTableFilterVariants();
-
-const switchSlots = switchVariants({ size: "sm" });
-
-/**
- * The chip strip's scrolling, as a headless part: a vertical wheel turn scrolls the strip sideways
- * until it reaches an end, and a control that keyboard focus reaches scrolls into view.
- */
-const ChipStrip = mountPart(
-  "FuseDataTableFilterChipStrip",
-  elementMount("Fuse.DataTableFilter.ScrollChipStrip", (strip) => {
-    const stopWheel = scrollStripOnWheel(strip);
-    const stopReveal = revealKeyboardFocus(strip);
-    return () => {
-      stopWheel?.();
-      stopReveal();
-    };
-  })
-);
-
-/** The toolbar item of the Trigger. */
-const TRIGGER_ITEM = "trigger";
-
-/** The toolbar item of Clear. */
-const CLEAR_ITEM = "clear";
-
-/** The toolbar group of a chip. */
-const chipGroup = (fieldId: string): string => `chip:${fieldId}`;
-
-/** The toolbar item of a chip's Remove. */
-const removeItem = (fieldId: string): string => `remove:${fieldId}`;
-
-/**
- * What `bar` takes.
- *
- * @template Msg - The message the view sends.
- * @template R - The bar element's requirements.
- */
-export type BarOptions<Msg, R> = {
-  /** The consumer's `h.div`, drawn as the toolbar. `h.div` when left out. */
-  readonly element?: TagBuilder<Msg, R, "div"> | undefined;
-  /** The toolbar's name. The dictionary's "Filters" when left out; an `aria-label` on `element` wins. */
+/** What `clear` takes. */
+export type ClearOptions = {
+  /** The button's text. The dictionary's "Clear filters" when left out. */
   readonly label?: string | undefined;
 };
 
 /**
  * The parts a DataTableFilter gives its view's callback.
  *
+ * @template Row - The table's row type.
  * @template Msg - The message the view sends.
  */
-export type Parts<Msg> = {
-  /** The bar: the Trigger and its add menu, the chips and Clear. */
-  readonly bar: <R = never>(options?: BarOptions<Msg, R>) => View.Content<Msg, R>;
+export type Parts<Row, Msg> = {
+  /** The bar, with the add menu and the value popover: the Trigger, the chips and Clear by default. */
+  readonly bar: <R = never>(options?: BarOptions<Row, Msg, R>) => View.Content<Msg, R>;
+  /**
+   * The plain outline Clear, for elsewhere under the filter, such as a table's empty state. It draws
+   * nothing while no filter is applied.
+   */
+  readonly clear: (options?: ClearOptions) => View.Input<Msg, never>;
 };
 
 /**
@@ -371,250 +274,63 @@ export type ViewOptions<Row, Msg> = {
   readonly fields: Fields<Row>;
   readonly state: State;
   /**
-   * Each field's facets in core's shape, from DataTable's or the standalone `derive`, or the
-   * server's. A field without counts shows no count.
+   * Each field's facets in core's shape, from DataTable's or the standalone `derive`. A field
+   * without counts shows no count. A server filter leaves them out, since the client's rows are one
+   * page.
    */
   readonly facets?: Facets | undefined;
+  /**
+   * The server's facets, which win per field over `facets`. A field the server leaves out takes its
+   * counts and range from `facets` when they are given, and shows none when neither has them.
+   */
+  readonly serverFacets?: AnyFilterFacets | undefined;
   /** Wraps each of the filter's intents in the consumer's message. */
   readonly toMsg: (intent: Intent) => Msg;
   /** The locale of the strings, over the nearest `LocaleProvider`'s. */
   readonly locale?: SupportedLocale | undefined;
+  /**
+   * An operator's label for one field. Return `undefined` to keep the dictionary's. The field id
+   * lets one field relabel an operator without changing every field of its kind.
+   */
+  readonly formatOperator?:
+    | ((operator: FilterOperator, kind: FilterKind, fieldId: string) => string | undefined)
+    | undefined;
+  /**
+   * The date editor's body in place of the date inputs, such as Fuse's `Calendar` or
+   * `RangeCalendar`, drawn by the consumer from the editor's state. The presets and the header
+   * stay, and from a 40rem viewport up the presets stand in a column beside it. Keep the calendar
+   * in the consumer's own modules, so the filter's entry carries none.
+   */
+  readonly dateEditor?: DateEditorSlot<Row, Msg> | undefined;
+  /** The actions under each value list: Select all, Clear all and Done. None when left out. */
+  readonly valuesFooter?: ValuesFooterOptions | undefined;
 };
 
 /**
  * Draws a filter from its state, through a callback over its parts. It returns the filter's
- * `LocaleReader` around the parts, so a locale change never remounts the bar or its menu.
+ * `LocaleReader` around the parts, so a locale change never remounts the bar or its overlays.
  *
  * @template Row - The table's row type.
  * @template Msg - The message the view sends.
  * @template RV - What the callback's view requires.
  * @param h - The consumer's view helper.
- * @param options - The fields, the state, the facets, `toMsg` and the locale.
+ * @param options - The fields, the state, the facets, `toMsg`, the locale and the editors' slots.
  * @param draw - Draws the filter from its parts.
  * @returns The reader that draws the parts.
  */
 export const view = <Row, Msg, RV = never>(
   h: Html.H<Msg>,
   options: ViewOptions<Row, Msg>,
-  draw: (parts: Parts<Msg>) => View.Content<NoInfer<Msg>, RV>
+  draw: (parts: Parts<Row, Msg>) => View.Content<NoInfer<Msg>, RV>
 ) =>
   LocaleReader(h, {
     key: options.key,
     view: (reader) => {
       const locale = options.locale ?? reader.locale ?? DEFAULT_LOCALE;
-      const triggerId = reader.id("trigger");
-      return draw({ bar: (barOptions) => drawBar(h, options, locale, triggerId, barOptions) });
+      const ctx = contextOf(h, options, locale, reader.id);
+      return draw({
+        bar: (barOptions) => drawBar(ctx, barOptions),
+        clear: (clearOptions = {}) => plainClear(ctx, clearOptions.label),
+      });
     },
   });
-
-/**
- * The bar for one render, in the resolved locale. The Trigger takes `triggerId`, which stays the
- * same across renders: the kit numbers a trigger without an id by call, so the toolbar's own redraw
- * would give it a new one and the open menu would lose its anchor.
- */
-const drawBar = <Row, Msg, R>(
-  h: Html.H<Msg>,
-  { fields: map, state, facets, toMsg }: ViewOptions<Row, Msg>,
-  locale: SupportedLocale,
-  triggerId: string,
-  { element, label }: BarOptions<Msg, R> = {}
-) => {
-  const strings = new LocalizedStringFormatter(locale, dataTableFilterStrings);
-  const filters = parseColumnFilters(state.filters, map);
-  // Each field with its applied value, resolved once for the menu rows and the chips.
-  const resolved = Object.keys(map).flatMap((id) => {
-    const field = fieldOf(map, id);
-    if (field === undefined) return [];
-    const applied = findFilter(filters, id);
-    return [{ id, field, applied, checked: isToggleOn(field, applied) }];
-  });
-  const byId = new Map(resolved.map((entry) => [entry.id, entry]));
-  // The chips in the order the filters were applied.
-  const chips = filters.flatMap((entry) => byId.get(entry.id) ?? []);
-  const empty = chips.length === 0;
-  const items = [
-    { value: TRIGGER_ITEM },
-    ...chips.map(({ id }) => ({ value: removeItem(id), group: chipGroup(id) })),
-    ...(empty ? [] : [{ value: CLEAR_ITEM }]),
-  ];
-  const close = () => toMsg(Intent.OpenChanged({ open: null }));
-  return DropdownMenu(h, {
-    key: "add-menu",
-    props: {
-      open: state.open?.kind === "add",
-      triggerId,
-      // Picks apply at once, so the page stays live while the menu is open, as in React Fuse.
-      modal: false,
-      items: resolved.map(({ id, field, checked }) => ({ value: id, label: field.label, checked })),
-    },
-    onEmit: {
-      RequestedOpen: () => toMsg(Intent.OpenChanged({ open: { kind: "add" } })),
-      RequestedClose: close,
-      Picked: ({ value }) => toMsg(Intent.BooleanPicked({ fieldId: value, picked: true })),
-      Highlighted: () => undefined,
-      RequestedQuery: () => undefined,
-      Settled: () => undefined,
-    },
-    view: (menu) =>
-      KitToolbar(h, {
-        key: "bar",
-        props: { items, groups: chips.map(({ id }) => ({ value: chipGroup(id) })) },
-        view: (toolbar) => {
-          const bar = styled(element ?? h.div, slots.bar(), { "data-slot": "data-table-filter-bar" });
-          const named =
-            bar.elementAttrs["aria-label"] === undefined
-              ? bar.attr("aria-label", label ?? strings.format("filters"))
-              : bar;
-          const filterLabel = strings.format("filter");
-          const trigger = menu
-            .trigger({
-              element: toolbar.button({
-                element: Button(h, {
-                  variant: "outline",
-                  size: "icon-sm",
-                  element: h.button.attr("id", triggerId).class(slots.trigger()),
-                }),
-                value: TRIGGER_ITEM,
-              }),
-            })
-            .attrs({
-              "data-slot": "data-table-filter-trigger",
-              "data-empty": empty ? "true" : undefined,
-              "aria-label": filterLabel,
-            })
-            .children(Funnel(h));
-          const drawChip = ({ id, field, applied }: (typeof resolved)[number]) => {
-            const removeLabel = strings.format("removeFilter", { field: field.label });
-            const removed = () => toMsg(Intent.Removed({ fieldId: id }));
-            return toolbar
-              .group({
-                element: h.div
-                  .attrs({
-                    "data-slot": "data-table-filter-chip",
-                    "data-kind": field.kind,
-                    "data-field": id,
-                    "data-operator": applied?.operator,
-                    "aria-label": strings.format("chip", { field: field.label }),
-                  })
-                  .class(slots.chip()),
-                value: chipGroup(id),
-              })
-              .key(id)
-              .children(
-                h.span
-                  .attr("data-slot", "data-table-filter-subject")
-                  .class(slots.subject())
-                  .children(
-                    field.icon === undefined
-                      ? null
-                      : h.span.attr("aria-hidden", "true").class("contents").children(field.icon(h)),
-                    field.label
-                  ),
-                toolbar
-                  .button({
-                    element: Button(h, {
-                      variant: "ghost",
-                      size: "icon-sm",
-                      onPress: removed(),
-                      element: h.button.class(slots.segment()),
-                    }),
-                    value: removeItem(id),
-                  })
-                  .attrs({ "data-slot": "data-table-filter-remove", "aria-label": removeLabel })
-                  // Delete and Backspace on a chip's segment remove the chip, as in React Fuse.
-                  .on(
-                    "keydown",
-                    ({ key }) => (key === "Delete" || key === "Backspace" ? removed() : undefined),
-                    {
-                      preventDefault: true,
-                    }
-                  )
-                  .children(X(h))
-              );
-          };
-          const clear = empty
-            ? null
-            : toolbar
-                .button({
-                  element: Button(h, {
-                    variant: "ghost",
-                    size: "sm",
-                    onPress: toMsg(Intent.Cleared()),
-                    element: h.button.class(slots.clear()),
-                  }),
-                  value: CLEAR_ITEM,
-                })
-                .attrs({
-                  "data-slot": "data-table-filter-clear",
-                  "aria-label": strings.format("clearFilters"),
-                })
-                .children(
-                  XCircle(h, { element: h.svg.class(slots.clearIcon()) }),
-                  h.span.class(slots.clearLabel()).children(strings.format("clearFilters"))
-                );
-          const drawFieldRow = ({ id, field, checked }: (typeof resolved)[number]) => {
-            // With counts known, a value no row holds counts 0, as React Fuse's facet reader reads it.
-            const counts = facets?.[id]?.counts;
-            const count = counts === undefined ? undefined : (counts.true ?? 0);
-            const face = {
-              "data-checked": checked ? "" : undefined,
-              "data-unchecked": checked ? undefined : "",
-            };
-            return menu
-              .checkboxItem({
-                element: h.div.class(cn(menuItemClass, slots.row())),
-                value: id,
-                closeOnClick: false,
-              })
-              .key(id)
-              .attrs({ "data-slot": "data-table-filter-field", "data-field": id, "data-toggle": "" })
-              .children(
-                field.icon === undefined
-                  ? null
-                  : h.span
-                      .attr("aria-hidden", "true")
-                      .class("contents text-muted-foreground")
-                      .children(field.icon(h)),
-                h.span.class("min-w-0 truncate").children(field.label),
-                count === undefined
-                  ? null
-                  : h.span
-                      .attrs({ "aria-hidden": "true", "data-slot": "data-table-filter-count" })
-                      .class(slots.count())
-                      .children(numberFormat(locale).format(count)),
-                // The row draws a decorative switch. The row is the one `menuitemcheckbox`, so the
-                // switch has no role, focus or handler.
-                h.span
-                  .attrs({ "aria-hidden": "true", "data-slot": "data-table-filter-toggle-switch", ...face })
-                  .class(cn(switchSlots.root(), count === undefined ? "ms-auto" : undefined))
-                  .children(h.span.attrs(face).class(switchSlots.thumb()))
-              );
-          };
-          return toolbar.root(named.attr("data-empty", empty ? "true" : undefined)).children(
-            BarFocusKeeper(h, {
-              view: (keeper) =>
-                keeper
-                  .root(h.div.attr("data-slot", "data-table-filter-bar-row").class(slots.barRow()))
-                  .children(
-                    trigger,
-                    ChipStrip(h, {
-                      view: (strip) =>
-                        strip
-                          .root(h.div.attr("data-slot", "data-table-filter-chips").class(slots.chips()))
-                          .children(chips.map(drawChip)),
-                    }),
-                    clear,
-                    menu.content(
-                      { class: cn(menuPopupShellClass, slots.menu()) },
-                      h.div
-                        .attr("data-slot", "data-table-filter-fields")
-                        .class(slots.list())
-                        .children(resolved.map(drawFieldRow))
-                    )
-                  ),
-            })
-          );
-        },
-      }),
-  });
-};

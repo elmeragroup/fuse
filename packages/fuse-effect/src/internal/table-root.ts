@@ -4,10 +4,7 @@
  * width, which React Fuse's DataTable passes through `WeightedTableMinWidthContext`, and `TableRoot`
  * passes none.
  */
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
-import * as Mount from "effect/ui/Mount";
 
 import {
   tableContainerClass,
@@ -17,9 +14,10 @@ import {
   weightedContainerClass,
   weightedViewportClass,
 } from "@elmeragroup/fuse-core/components/table/table-classes";
-import { isHTMLElement, windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
+import { windowShowing } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
+import { listenerMount } from "./element-mount";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
 
@@ -155,25 +153,10 @@ const watchStop = (viewport: HTMLElement): (() => void) => {
  * The viewport's tab stop. The mount measures the overflow and writes the stop's attributes from
  * the measure and from the mounted table's own name and `tabindex`, so a renamed table's stop
  * follows it. It is the one writer of those attributes, and it keeps its state on the viewport
- * that holds it, so two tables in one view need no `key`. It sends nothing: the stream holds the
- * watch open until the viewport goes, as the kit's own direction tracking does.
+ * that holds it, so two tables in one view need no `key`. It sends nothing, and the watch lasts
+ * until the viewport goes.
  */
-const WatchScrollStop = Mount.makeStream(
-  "Fuse.Table.WatchScrollStop",
-  {},
-  // The viewport is the wrapper's own element, so the mount takes any node and watches only an
-  // HTML element, which the viewport always is in a browser host.
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a mount on an unannotated builder gets no node type, so it narrows the host node itself
-  (viewport: unknown) =>
-    Stream.callback<never>(() =>
-      isHTMLElement(viewport)
-        ? Effect.acquireRelease(
-            Effect.sync(() => watchStop(viewport)),
-            (stop) => Effect.sync(stop)
-          )
-        : Effect.void
-    )
-);
+const WatchScrollStop = listenerMount("Fuse.Table.WatchScrollStop", watchStop);
 
 /**
  * The table in its container, viewport and focus indicator, as `TableRoot` draws it.

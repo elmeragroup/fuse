@@ -17,9 +17,12 @@ import type { DensityMetricName } from "@elmeragroup/fuse-core/theme/tokens/dens
 import type { ResolvedColorScheme } from "../src/theme/color-scheme";
 import { ThemeScope } from "../src/theme/theme-scope";
 import { render } from "./browser-render";
+import { roleNamed } from "./role-named";
 import { fkasPrivate, stampTheme } from "./theme-fixtures";
 
 export { cssVarColor } from "./css-var-color";
+export { roleNamed } from "./role-named";
+export type { QueryableRole } from "./role-named";
 export { fkasBranded, fkasPrivate, guenBranded, stampTheme } from "./theme-fixtures";
 
 /** A density metric in the pixels a browser computes, with `rem` at the 16px root. */
@@ -230,21 +233,6 @@ export function effectiveOpacity(element: Element): number {
     opacity *= Number.parseFloat(getComputedStyle(current).opacity);
   }
   return opacity;
-}
-
-/** The ARIA role names `page.getByRole` accepts, so callers keep the checked union. */
-export type QueryableRole = Parameters<typeof page.getByRole>[0];
-
-/**
- * The one role query every browser suite uses: exact accessible name, asserted to be an element.
- * Suites query by role and name, never by class or `data-slot`.
- */
-export function roleNamed(role: QueryableRole, name: string): HTMLElement {
-  const element = page.getByRole(role, { name, exact: true }).element();
-  if (!(element instanceof HTMLElement)) {
-    throw new Error(`expected ${role} named ${name}`);
-  }
-  return element;
 }
 
 /**

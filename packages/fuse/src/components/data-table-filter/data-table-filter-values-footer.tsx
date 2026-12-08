@@ -13,6 +13,11 @@ import {
   canAddOptionValues,
   findFilter,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  currentOrder,
+  pickedValues,
+  unpickedMatches,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { definedProps } from "../../internal/defined-props";
@@ -22,7 +27,6 @@ import { chain } from "./chain-handlers";
 import { useFilterInternals, useValueList } from "./data-table-filter-context";
 import { DataTableFilterCompositionError } from "./data-table-filter-error";
 import { firstOperator } from "./filter-fields";
-import { currentOrder, pickedValues, unpickedMatches } from "./option-list";
 
 /** Props for `DataTableFilter.ValuesFooter`. */
 export type DataTableFilterValuesFooterProps = ComponentProps<"div"> & {

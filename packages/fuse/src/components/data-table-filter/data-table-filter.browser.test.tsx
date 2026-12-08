@@ -22,7 +22,6 @@ import {
   columnFilters,
   CUSTOMER_NORD,
   FIELDS,
-  finishMotion,
   Orders,
   PEEKING_FILTERS,
   renderOrders,
@@ -40,13 +39,14 @@ import {
   shownStart,
   sizeAmountPeeking,
   tapShownStart,
-  watchPressEndListeners,
 } from "../../../test/data-table-filter-fixture";
+import { finishMotion } from "../../../test/document-motion";
 import { centerY } from "../../../test/first-line";
 import { expectFocusInsideFill, expectStateFill } from "../../../test/forced-highlight";
 import { withLocale } from "../../../test/locale-matrix";
 import { withForcedColors } from "../../../test/media-emulation";
 import { whilePointerPressed } from "../../../test/pointer-press";
+import { watchPressEndListeners } from "../../../test/press-end-listeners";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { differsFromCanvas } from "../../../test/screenshot-pixels";
 import {

@@ -1,11 +1,13 @@
 import { activeElementFrom } from "@elmeragroup/fuse-core/dom/active-element";
+import { focusEdge } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { elementMount, mountPart } from "./element-mount";
 
 /** The chip strip's chips and the controls focus can land on. */
 const CHIP = '[data-slot="data-table-filter-chip"]';
-const REMOVE = '[data-slot="data-table-filter-remove"]';
+/** A chip's segments, the controls in it that may take focus. */
+const SEGMENT = "button, [tabindex]";
 const TRIGGER = '[data-slot="data-table-filter-trigger"]';
 
 /**
@@ -20,9 +22,9 @@ type Held = {
 
 /**
  * Keeps focus in the bar when a removal takes away the control that holds it, as React Fuse's Root
- * does: to the first chip after the removed one that is still there, which is the chip now in its
- * place, else the last chip before it, else the Trigger. A removed Clear sends focus to the
- * Trigger.
+ * does: to the first segment that takes focus of the first chip after the removed one that is
+ * still there, which is the chip now in its place, else to the last segment of the last chip before
+ * it, else to the Trigger. A removed Clear sends focus to the Trigger.
  *
  * The bar holds a control from its `focusin`, and reads the chips around it again after each
  * change to the bar while the control is there, so a chip the app removes first leaves the record
@@ -46,7 +48,12 @@ const watchFocus = (row: HTMLElement): (() => void) => {
       : { control, before: chips.slice(0, index), after: chips.slice(index + 1) };
   };
   const remember = (event: FocusEvent): void => {
-    if (isHTMLElement(event.target)) held = hold(event.target);
+    const target = event.target;
+    if (!isHTMLElement(target)) return;
+    // An overlay drawn in the row, a top-layer popover, returns its own focus as it closes. A popover
+    // around the bar, such as a Dialog's popup, is no overlay of the row's.
+    const layer = target.closest("[popover]");
+    if (layer === null || !row.contains(layer)) held = hold(target);
   };
   const release = (event: FocusEvent): void => {
     const control = event.target;
@@ -70,9 +77,16 @@ const watchFocus = (row: HTMLElement): (() => void) => {
     const active = activeElementFrom(row);
     if (active !== null && active !== row.ownerDocument.body) return;
     const present = (chip: Element) => row.contains(chip);
-    const chip = after.find(present) ?? before.findLast(present);
-    const target = chip?.querySelector(REMOVE) ?? row.querySelector(TRIGGER);
-    if (isHTMLElement(target)) target.focus();
+    const trigger = row.querySelector(TRIGGER);
+    const fallback = isHTMLElement(trigger) ? trigger : null;
+    const segments = (chip: Element | undefined) =>
+      chip === undefined ? [] : [...chip.querySelectorAll(SEGMENT)].filter(isHTMLElement);
+    const next = after.find(present);
+    if (next !== undefined) {
+      focusEdge(segments(next), "first", fallback);
+      return;
+    }
+    focusEdge(segments(before.findLast(present)), "last", fallback);
   };
   const removals = new view.MutationObserver(restore);
   removals.observe(row, { childList: true, subtree: true });
@@ -90,46 +104,3 @@ export const BarFocusKeeper = mountPart(
   "FuseDataTableFilterBarFocusKeeper",
   elementMount("Fuse.DataTableFilter.KeepBarFocus", watchFocus)
 );
-
-/**
- * Scrolls a control that keyboard focus reaches in the chip strip into view, as React Fuse's
- * `DataTableFilter.Chips` does, since `focus()` scrolls only a control that does not show in full.
- * The strip's scroll padding then keeps the control's focus ring clear of the faded ends. A focus
- * that a pointer press brings scrolls nothing, so the pressed control stays under the pointer.
- *
- * A press marks the strip from its pointerdown or mousedown until the first focus in the strip or
- * the next task. A mouse press brings its focus in the same task as its pointerdown, and a touch
- * tap's mousedown comes just before its focus, after the finger lifts.
- *
- * @param strip - The chip strip.
- * @returns A function that stops watching.
- */
-export const revealKeyboardFocus = (strip: HTMLElement): (() => void) => {
-  const view = strip.ownerDocument.defaultView;
-  if (view === null) return () => undefined;
-  // The latest press's mark. Each press's one-shot timeout drops only its own mark, so it needs no
-  // clearing, and a later press keeps its mark.
-  let pressed: object | null = null;
-  const press = (): void => {
-    const mark = {};
-    pressed = mark;
-    view.setTimeout(() => {
-      if (pressed === mark) pressed = null;
-    }, 0);
-  };
-  const reveal = (event: FocusEvent): void => {
-    if (pressed !== null) {
-      pressed = null;
-      return;
-    }
-    if (isHTMLElement(event.target)) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
-  };
-  strip.addEventListener("pointerdown", press, true);
-  strip.addEventListener("mousedown", press, true);
-  strip.addEventListener("focusin", reveal);
-  return () => {
-    strip.removeEventListener("pointerdown", press, true);
-    strip.removeEventListener("mousedown", press, true);
-    strip.removeEventListener("focusin", reveal);
-  };
-};

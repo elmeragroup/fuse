@@ -17,6 +17,16 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
 import { findFilter, isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import {
+  isListField,
+  listSource,
+  matchOptions,
+  OPTION_LIMIT,
+  pickedValues,
+  quickSearch,
+  snapshotOrder,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import type { ListField, QuickSearch } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import {
   menuGroupLabelClass,
   menuItemClass,
   menuItemIndicatorClass,
@@ -28,6 +38,8 @@ import {
   overlayResizingPopupClass,
 } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { switchVariants } from "@elmeragroup/fuse-core/components/switch/switch-variants";
+import { createStepMorph } from "@elmeragroup/fuse-core/dom/data-table-filter/step-morph";
+import type { StepMorph } from "@elmeragroup/fuse-core/dom/data-table-filter/step-morph";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { menuPopupShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/menu";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -51,15 +63,6 @@ import type { EditorTarget } from "./data-table-filter-context";
 import { OptionCount } from "./data-table-filter-editors";
 import { DefaultEditor } from "./data-table-filter-value-content";
 import type { BooleanFilterField, FilterField, FilterFieldOfKind, FilterOption } from "./filter-fields";
-import {
-  isListField,
-  listSource,
-  matchOptions,
-  OPTION_LIMIT,
-  pickedValues,
-  snapshotOrder,
-} from "./option-list";
-import type { ListField } from "./option-list";
 import { closeSubmenuOnBackspace, keepKeysFromToolbar, SearchableMenu } from "./searchable-menu";
 import { useContains } from "./use-contains";
 
@@ -70,98 +73,42 @@ const switchSlots = switchVariants({ size: "sm" });
 /** The menu's query. `Content` provides it beside its filter provider, and `FieldList` reads it. */
 const MenuQueryContext = createContext("");
 
-/** The query length from which quick search lists option values across fields. */
-const QUICK_SEARCH_MIN = 2;
-
-/** The popup's two morphed dimensions. */
-const MORPHED = ["width", "height"] as const;
-
-type Size = Record<(typeof MORPHED)[number], number>;
-
-/** Whether the morph has pinned either dimension inline. */
-function pinned(popup: HTMLElement): boolean {
-  return MORPHED.some((dimension) => popup.style[dimension] !== "");
-}
+/** Quick search's rows while a field's editor stands in for the list. */
+const NO_QUICK_SEARCH: QuickSearch<OptionField> = { rows: [], more: false };
 
 /**
  * Morphs the popup's width and height when its step changes, from the field list to an editor and
- * back, and only then, so a keystroke that grows or shrinks the list snaps. Base UI measures a
- * popup only when its payload changes, in `usePopupViewport.tsx`, and the menu has none, so this
- * measures the step change itself. It uses a CSS transition, so a change mid-flight retargets. A
- * dimension the central reduced-motion rule leaves out of the transition list is never pinned.
+ * back, through core's `createStepMorph`. It reports the step change in a layout effect, after the
+ * new step renders and before it paints.
  *
  * @param step - The current step.
  * @returns A ref for the popup and its `transitionend` handler.
  */
 function useStepMorph(step: string) {
-  // The popup's settled size. The menu opens and filters without rendering this part again, so a
-  // ResizeObserver attached as the popup mounts keeps it current. It reports after layout, so at a
-  // step change the effect below still reads the size from before the change.
-  const lastSize = useRef<Size | null>(null);
+  const morphRef = useRef<StepMorph | null>(null);
   const lastStep = useRef(step);
-  const popupRef = useRef<HTMLElement | null>(null);
   const ref = useCallback((popup: HTMLElement | null) => {
-    popupRef.current = popup;
-    lastSize.current = null;
     if (popup === null) {
       return undefined;
     }
-    const observer = new ResizeObserver(() => {
-      if (!pinned(popup)) {
-        lastSize.current = { width: popup.offsetWidth, height: popup.offsetHeight };
-      }
-    });
-    observer.observe(popup);
+    const morph = createStepMorph(popup);
+    morphRef.current = morph;
     return () => {
-      observer.disconnect();
+      morph.dispose();
+      if (morphRef.current === morph) {
+        morphRef.current = null;
+      }
     };
   }, []);
   useLayoutEffect(() => {
-    const popup = popupRef.current;
     const changed = lastStep.current !== step;
     lastStep.current = step;
-    if (popup === null || !changed) {
-      return;
-    }
-    const transitioned = getComputedStyle(popup)
-      .transitionProperty.split(",")
-      .map((property) => property.trim());
-    // The dimensions leave the transition list while the morph measures and pins its start. The
-    // field list's width is a length, 18rem, so pinning the start would otherwise run a transition
-    // of its own, which the end value then cancels before any `transitionend` releases the pin.
-    const ownProperty = popup.style.transitionProperty;
-    popup.style.transitionProperty =
-      transitioned.filter((property) => !MORPHED.some((dimension) => dimension === property)).join(", ") ||
-      "none";
-    // A Back right after a drill starts from where the running morph has got to.
-    const from = pinned(popup) ? popup.getBoundingClientRect() : lastSize.current;
-    for (const dimension of MORPHED) {
-      popup.style[dimension] = "";
-    }
-    const to = { width: popup.offsetWidth, height: popup.offsetHeight } satisfies Size;
-    lastSize.current = to;
-    // Before the first settled size there is nothing to morph from.
-    const start = from ?? to;
-    const morphing = MORPHED.filter(
-      (dimension) => transitioned.includes(dimension) && Math.abs(start[dimension] - to[dimension]) >= 0.5
-    );
-    for (const dimension of morphing) {
-      popup.style[dimension] = `${String(start[dimension])}px`;
-    }
-    // Reading the size commits the start values, so the end values transition from them.
-    popup.getBoundingClientRect();
-    popup.style.transitionProperty = ownProperty;
-    for (const dimension of morphing) {
-      popup.style[dimension] = `${String(to[dimension])}px`;
+    if (changed) {
+      morphRef.current?.morph();
     }
   }, [step]);
-  // The morph hands each dimension back to the content when it ends, so a later keystroke snaps.
-  // Only `transitionend`: a canceled transition is one a newer morph replaced.
   const onTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
-    const dimension = MORPHED.find((name) => name === event.propertyName);
-    if (event.target === event.currentTarget && dimension !== undefined) {
-      event.currentTarget.style[dimension] = "";
-    }
+    morphRef.current?.release(event.nativeEvent);
   };
   return { ref, onTransitionEnd };
 }
@@ -398,26 +345,12 @@ export function DataTableFilterFieldList({ children }: DataTableFilterFieldListP
   });
 
   // Quick search: every option field's values in config order, capped across fields.
-  const quick: { readonly fieldId: string; readonly field: OptionField; readonly option: FilterOption }[] =
-    [];
-  let more = false;
-  if (!drilled && needle.length >= QUICK_SEARCH_MIN) {
-    for (const [fieldId, field] of Object.entries(meta.fields)) {
-      if (more || (field.kind !== "option" && field.kind !== "multiOption")) {
-        continue;
-      }
-      for (const option of field.options) {
-        if (!contains(option.label, needle)) {
-          continue;
-        }
-        if (quick.length === OPTION_LIMIT) {
-          more = true;
-          break;
-        }
-        quick.push({ fieldId, field, option });
-      }
-    }
-  }
+  const optionFields = Object.entries(meta.fields).flatMap(([fieldId, field]) =>
+    field.kind === "option" || field.kind === "multiOption" ? [[fieldId, field] as const] : []
+  );
+  const { rows: quick, more } = drilled
+    ? NO_QUICK_SEARCH
+    : quickSearch(optionFields, query, contains, OPTION_LIMIT);
 
   return (
     <>
@@ -586,7 +519,7 @@ function FieldSubmenu({
   children,
 }: {
   readonly fieldId: string;
-  readonly field: ListField;
+  readonly field: ListField<ReactNode>;
   readonly active: boolean;
   /** The FieldList's children, at the submenu's foot. */
   readonly children: ReactNode;
@@ -653,7 +586,7 @@ function OptionMenuBody({
   children,
 }: {
   readonly fieldId: string;
-  readonly field: ListField;
+  readonly field: ListField<ReactNode>;
   readonly query: string;
   readonly children: ReactNode;
 }): ReactElement {
@@ -705,7 +638,7 @@ function ValueItem({
   path = false,
 }: {
   readonly fieldId: string;
-  readonly field: ListField;
+  readonly field: ListField<ReactNode>;
   readonly option: FilterOption;
   readonly pinned?: boolean;
   /** A quick-search row, "Status › Pending", named "Status Pending". */

@@ -78,9 +78,8 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
+import { popoverFrame } from "./internal/kit-overlay-frame";
+import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -129,9 +128,6 @@ export type PopoverContentOptions = {
    */
   readonly label?: string | undefined;
 };
-
-/** How a popover's positioner is drawn: inside the kit's portal, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device-pixel", labelGuard: true };
 
 /**
  * The parts a Fuse popover gives its `view`: the kit popover's state and its parts, each with the
@@ -187,18 +183,14 @@ export const Popover = <Msg, RV = never, RF = never>(
     view: (popover) =>
       OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          Positioner(h, {
-            view: (adapter) => {
-              // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
-              // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
-              // content's widest size instead, up to the room on its side.
-              const positioner: KitPopoverParts["positioner"] = (element) =>
-                popover.positioner(
-                  styled(
-                    adapter.root(element, POSITIONER),
-                    cn(overlayPositionerClass, "w-max max-w-(--available-width)")
-                  )
-                );
+          popoverFrame(h, {
+            popover,
+            excluded,
+            // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
+            // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
+            // content's widest size instead, up to the room on its side.
+            positionerClass: cn(overlayPositionerClass, "w-max max-w-(--available-width)"),
+            view: ({ positioner, portal }) => {
               // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
               // the recipe measures from React Fuse's unpadded positioner, are measured from the popup
               // here. It paints no border, so its box is the same.
@@ -208,7 +200,6 @@ export const Popover = <Msg, RV = never, RF = never>(
                 );
               const arrow: KitPopoverParts["arrow"] = (element) =>
                 popover.arrow(styled(element, popoverArrowClass));
-              const portal = excluded ? excludedPortal : popover.portal;
               const parts = { ...popover, portal, positioner, popup, arrow };
               return view({
                 ...parts,

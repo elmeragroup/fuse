@@ -9,7 +9,7 @@ import type {
   FilterOperator,
   FilterValue,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import { operatorChoices } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { operatorMenu } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 
 import type { SelectContentProps } from "../select/select";
 import { SelectContent, SelectItem } from "../select/select";
@@ -39,8 +39,7 @@ export function useOperatorItems(
   current: FilterOperator
 ): readonly OperatorItem[] {
   const { meta } = useFilterInternals(part);
-  const choices = operatorChoices(field, filter);
-  return (choices.includes(current) ? choices : [current, ...choices]).map((operator) => ({
+  return operatorMenu(field, filter, current).map((operator) => ({
     value: operator,
     label: meta.formatOperator(operator, field.kind, fieldId),
   }));

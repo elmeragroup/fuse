@@ -118,10 +118,8 @@ import { dropdownMenuVariants } from "@elmeragroup/fuse-core/components/dropdown
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { CaretRight, Check } from "./icons";
-import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
-import { StillPointerGuard } from "./internal/still-pointer-guard";
+import { menuFrame } from "./internal/kit-overlay-frame";
+import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
@@ -144,9 +142,6 @@ const submenuCarets = new WeakSet<View.Forward>();
 /** Whether `element` was drawn by a `submenuTrigger`. */
 const isSubmenuTrigger = <Msg, R>(element: TagBuilder<Msg, R, "div">): boolean =>
   element.hooks?.some((hook) => submenuCarets.has(hook)) === true;
-
-/** How a menu's positioner is drawn: it is the kit's manual popover, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: true };
 
 /** The defaults a menu's props take over the kit's: placement, and a submenu's Escape. */
 type Placement = Pick<
@@ -330,112 +325,100 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
       // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
       return OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          Positioner(h, {
-            view: (adapter) =>
-              StillPointerGuard(h, {
-                view: (still) => {
-                  const positioner: KitMenuParts["positioner"] = excluded
-                    ? excludedLayer
-                    : (element) =>
-                        menu.positioner(styled(adapter.root(element, POSITIONER), slots.positioner()));
-                  const popup: KitMenuParts["popup"] = (element) =>
-                    menu.popup(
-                      menu.nested
-                        ? styled(still.root(element), slots.subContent(), {
-                            "data-slot": "dropdown-menu-sub-content",
-                          })
-                        : styled(still.root(element), slots.content(), {
-                            "data-slot": "dropdown-menu-content",
-                          })
-                    );
-                  // The backdrop is a manual popover too, and React Fuse draws none, so it keeps only the
-                  // reset, and an excluded menu hides it as it hides the positioner.
-                  const backdrop: KitMenuParts["backdrop"] = excluded
-                    ? excludedLayer
-                    : (element) => menu.backdrop(adapter.popoverBox(element));
-                  return view({
-                    ...menu,
-                    positioner,
-                    popup,
-                    backdrop,
-                    trigger: ({ element, ...trigger }) =>
-                      menu.trigger({
-                        ...trigger,
-                        element: styled(
-                          element.attrs({ "data-slot": "dropdown-menu-trigger" }),
-                          selfFocusRingClass
-                        ),
-                      }),
-                    submenuTrigger: (element) => {
-                      const face = styled(
-                        element.attrs({ "data-slot": SUB_TRIGGER_SLOT }),
-                        slots.subTrigger()
-                      ).forward((node) =>
-                        node.children(CaretRight(h, { element: h.svg.class(slots.subTriggerCaret()) }))
-                      );
-                      const caret = face.hooks?.at(-1);
-                      if (caret !== undefined) submenuCarets.add(caret);
-                      return menu.submenuTrigger(face);
-                    },
-                    item: ({ element, value, closeOnClick, inset, variant = "default" }) =>
-                      menu.item({
-                        // A submenu's trigger already carries its slot and face, so it takes the item's behavior only.
-                        element: isSubmenuTrigger(element)
-                          ? element.attr("data-inset", insetAttr(inset))
-                          : styled(
-                              element.attrs({
-                                "data-slot": "dropdown-menu-item",
-                                "data-inset": insetAttr(inset),
-                                "data-variant": variant,
-                              }),
-                              slots.item()
-                            ),
-                        value,
-                        closeOnClick,
-                      }),
-                    linkItem: ({ element, value, closeOnClick }) =>
-                      menu.linkItem({
-                        element: styled(
-                          element.attrs({ "data-slot": "dropdown-menu-link-item" }),
+          menuFrame(h, {
+            menu,
+            excluded,
+            positionerClass: slots.positioner(),
+            view: ({ positioner, backdrop, guard }) => {
+              const popup: KitMenuParts["popup"] = (element) =>
+                menu.popup(
+                  menu.nested
+                    ? styled(guard(element), slots.subContent(), {
+                        "data-slot": "dropdown-menu-sub-content",
+                      })
+                    : styled(guard(element), slots.content(), {
+                        "data-slot": "dropdown-menu-content",
+                      })
+                );
+              return view({
+                ...menu,
+                positioner,
+                popup,
+                backdrop,
+                trigger: ({ element, ...trigger }) =>
+                  menu.trigger({
+                    ...trigger,
+                    element: styled(
+                      element.attrs({ "data-slot": "dropdown-menu-trigger" }),
+                      selfFocusRingClass
+                    ),
+                  }),
+                submenuTrigger: (element) => {
+                  const face = styled(
+                    element.attrs({ "data-slot": SUB_TRIGGER_SLOT }),
+                    slots.subTrigger()
+                  ).forward((node) =>
+                    node.children(CaretRight(h, { element: h.svg.class(slots.subTriggerCaret()) }))
+                  );
+                  const caret = face.hooks?.at(-1);
+                  if (caret !== undefined) submenuCarets.add(caret);
+                  return menu.submenuTrigger(face);
+                },
+                item: ({ element, value, closeOnClick, inset, variant = "default" }) =>
+                  menu.item({
+                    // A submenu's trigger already carries its slot and face, so it takes the item's behavior only.
+                    element: isSubmenuTrigger(element)
+                      ? element.attr("data-inset", insetAttr(inset))
+                      : styled(
+                          element.attrs({
+                            "data-slot": "dropdown-menu-item",
+                            "data-inset": insetAttr(inset),
+                            "data-variant": variant,
+                          }),
                           slots.item()
                         ),
-                        value,
-                        closeOnClick,
+                    value,
+                    closeOnClick,
+                  }),
+                linkItem: ({ element, value, closeOnClick }) =>
+                  menu.linkItem({
+                    element: styled(element.attrs({ "data-slot": "dropdown-menu-link-item" }), slots.item()),
+                    value,
+                    closeOnClick,
+                  }),
+                checkboxItem,
+                checkboxItemIndicator,
+                radioItem,
+                radioItemIndicator,
+                checkboxItemRow: checkableRow(checkboxItem, checkboxItemIndicator),
+                radioGroup: (element) =>
+                  menu.radioGroup(element.attrs({ "data-slot": "dropdown-menu-radio-group" })),
+                radioItemRow: checkableRow(radioItem, radioItemIndicator),
+                group: ({ element, group }) =>
+                  menu.group({ element: element.attrs({ "data-slot": "dropdown-menu-group" }), group }),
+                groupLabel: ({ element, group, inset }) =>
+                  menu.groupLabel({
+                    element: styled(
+                      element.attrs({
+                        "data-slot": "dropdown-menu-label",
+                        "data-inset": insetAttr(inset),
+                        // The group's `aria-labelledby` names it, so the label is hidden, as Base UI hides it.
+                        "aria-hidden": "true",
                       }),
-                    checkboxItem,
-                    checkboxItemIndicator,
-                    radioItem,
-                    radioItemIndicator,
-                    checkboxItemRow: checkableRow(checkboxItem, checkboxItemIndicator),
-                    radioGroup: (element) =>
-                      menu.radioGroup(element.attrs({ "data-slot": "dropdown-menu-radio-group" })),
-                    radioItemRow: checkableRow(radioItem, radioItemIndicator),
-                    group: ({ element, group }) =>
-                      menu.group({ element: element.attrs({ "data-slot": "dropdown-menu-group" }), group }),
-                    groupLabel: ({ element, group, inset }) =>
-                      menu.groupLabel({
-                        element: styled(
-                          element.attrs({
-                            "data-slot": "dropdown-menu-label",
-                            "data-inset": insetAttr(inset),
-                            // The group's `aria-labelledby` names it, so the label is hidden, as Base UI hides it.
-                            "aria-hidden": "true",
-                          }),
-                          slots.label()
-                        ),
-                        group,
-                      }),
-                    separator: (element) =>
-                      menu.separator(
-                        styled(element.attrs({ "data-slot": "dropdown-menu-separator" }), slots.separator())
-                      ),
-                    shortcut: (element) =>
-                      styled(element.attrs({ "data-slot": "dropdown-menu-shortcut" }), slots.shortcut()),
-                    content: (contentOptions, ...body) =>
-                      positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
-                  });
-                },
-              }),
+                      slots.label()
+                    ),
+                    group,
+                  }),
+                separator: (element) =>
+                  menu.separator(
+                    styled(element.attrs({ "data-slot": "dropdown-menu-separator" }), slots.separator())
+                  ),
+                shortcut: (element) =>
+                  styled(element.attrs({ "data-slot": "dropdown-menu-shortcut" }), slots.shortcut()),
+                content: (contentOptions, ...body) =>
+                  positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
+              });
+            },
           }),
       });
     },

@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { summarize } from "./filter-summary";
+import { summarize } from "@elmeragroup/fuse-core/components/data-table-filter/filter-summary";
 
 const strings = {
   moreValues: (count: string) => `+${count}`,

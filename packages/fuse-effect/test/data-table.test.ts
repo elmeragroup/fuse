@@ -459,7 +459,7 @@ describe("DataTableFilter toggle picks", () => {
       DataTableFilter.Intent.OpenChanged({ open: { kind: "add" } })
     );
     expect(result.applied).toBe(false);
-    expect(result.state.open).toEqual({ kind: "add" });
+    expect(result.state.open).toEqual({ kind: "add", query: "", fromEditor: false, selectQuery: false });
   });
 });
 

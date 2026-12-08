@@ -2,19 +2,10 @@
 // editor commits through the same rules: a draft is a position per value, an incomplete draft
 // writes nothing, and a draft that already says what the applied filter says writes nothing.
 
-import type {
-  FilterKind,
-  FilterOperator,
-  FilterValue,
-} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import {
-  isFiniteNumber,
-  isIsoDate,
-  targetOf,
-} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-
 import type { FilterField } from "./filter-fields";
 import { firstOperator } from "./filter-fields";
+import type { FilterKind, FilterOperator, FilterValue } from "./filter-model";
+import { isFiniteNumber, isIsoDate, targetOf } from "./filter-model";
 import { isListField, isListKind } from "./option-list";
 
 /** An operator and its values, one per position. */
@@ -53,7 +44,7 @@ export function stepBounds(range: readonly [number, number], step: number): [num
  * @returns The draft.
  */
 export function draftFor(
-  field: FilterField,
+  field: FilterField<unknown>,
   filter: FilterValue | undefined,
   range: readonly [number, number] | undefined
 ): EditorDraft {
