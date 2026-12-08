@@ -1,6 +1,6 @@
 /**
- * The released package's history read from the checkout's git: its changelog, its version and the
- * subject of a release commit. git runs in the working directory, which the workflow
+ * The released package's history read from the checkout's git: its changelog and the subject of a
+ * release commit. git runs in the working directory, which the workflow
  * checks out with its full history so a retried record's commit is present.
  */
 
@@ -11,22 +11,18 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { ChangelogSource, GitReadFailed } from "./release-announcement.ts";
-import { oneLine, StableVersion } from "./release-record.ts";
 import type { CommitSha } from "./release-record.ts";
-import { changelogPath, manifestPath } from "./released-package.ts";
+import { changelogPath } from "./released-package.ts";
 import type { ReleasedPackage } from "./released-package.ts";
 import type { Changelog } from "./render-protocol.ts";
-
-const Manifest = Schema.fromJsonString(Schema.Struct({ version: StableVersion }));
 
 /**
  * Reads the release history of `pkg` with the `git` on `PATH`.
  *
- * @param pkg - The released package, whose directory holds the changelog and manifest.
+ * @param pkg - The released package, whose directory holds the changelog.
  * @returns The layer.
  */
 export const layer = (pkg: ReleasedPackage) =>
@@ -34,7 +30,6 @@ export const layer = (pkg: ReleasedPackage) =>
     ChangelogSource,
     Effect.gen(function* () {
       const changelogFile = changelogPath(pkg);
-      const manifestFile = manifestPath(pkg);
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
       /**
@@ -84,7 +79,7 @@ export const layer = (pkg: ReleasedPackage) =>
           )
         );
 
-      /** A short output, such as a subject or a manifest, read in full. */
+      /** A short output, such as a subject, read in full. */
       const text = Effect.fnUntraced(function* (args: readonly string[]) {
         const output = yield* git(args, SHORT_OUTPUT_LIMIT);
         if (output._tag === "Prefix") {
@@ -105,23 +100,9 @@ export const layer = (pkg: ReleasedPackage) =>
         return (yield* text(["log", "-1", "--format=%s", commit])).trim();
       });
 
-      const packageVersion = Effect.fn("GitChangelog.packageVersion")(function* (commit: CommitSha) {
-        yield* Effect.annotateCurrentSpan({ commit });
-        const manifest = yield* text(["show", `${commit}:${manifestFile}`]);
-        const decoded = yield* Schema.decodeEffect(Manifest)(manifest).pipe(
-          Effect.mapError(
-            (error) =>
-              new GitReadFailed({
-                message: `${manifestFile} at ${commit} names no stable version: ${oneLine(error)}`,
-              })
-          )
-        );
-        return decoded.version;
-      });
-
-      return ChangelogSource.of({ changelog, subject, packageVersion });
+      return ChangelogSource.of({ changelog, subject });
     })
   );
 
-/** Subjects and manifests are a few hundred bytes; a megabyte means git read something else. */
+/** Subjects are a few hundred bytes; a megabyte means git read something else. */
 const SHORT_OUTPUT_LIMIT = 1024 * 1024;

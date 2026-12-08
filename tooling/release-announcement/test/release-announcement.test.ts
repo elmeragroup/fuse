@@ -3,70 +3,30 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
 import * as Announcement from "../src/announcement.ts";
 import type { ChatPostMessage, SlackChannelId } from "../src/announcement.ts";
 import {
   announce,
   ChangelogSource,
-  findPublished,
   GitReadFailed,
-  ReleaseRecords,
   NotesRenderer,
   SlackChannel,
-  Trigger,
 } from "../src/release-announcement.ts";
 import { versionNotes } from "../src/release-notes.ts";
-import { CommitSha, RecordTag, StableVersion } from "../src/release-record.ts";
-import type { Release } from "../src/release-record.ts";
 import type { Changelog } from "../src/render-protocol.ts";
-import {
-  canaryChannel,
-  canaryRelease,
-  changelog,
-  commit,
-  fusePackage,
-  olderCommit,
-  releasesChannel,
-  repository,
-  stableRelease,
-} from "./fixtures.ts";
+import { changelog, commit, releasesChannel, repository, stableRelease } from "./fixtures.ts";
 
-// Unit under test: the ReleaseAnnouncement application service, through its ports. Oracles: the
-// engine's identity rules (a run's records are `canary-<commit>`, or `v<package version>` when that
-// record's commit is the run's), and the history window an announcement is looked for in. These
-// are the policies the CLI suites cannot reach: GitHub never holds both of a commit's records, a
-// retry's draft record, or a canary beside an older commit's stable release in those suites, and
-// Slack's message times are the stand-in's own clock. The CLI suites cover posting, re-runs, lost
-// answers and Slack's failures.
+// Unit under test: the ReleaseAnnouncement application service's `announce`, through its ports.
+// Oracles: the message a release whose notes cannot be shown carries, and the history window an
+// announcement is looked for in. These are the policies the CLI suites cannot reach: Slack's
+// message times are the stand-in's own clock there. The CLI suites cover confirming the record,
+// posting, re-runs, lost answers and Slack's failures.
 
-const sha = Schema.decodeUnknownSync(CommitSha);
-const tag = Schema.decodeUnknownSync(RecordTag);
-
-/** Records GitHub publishes, by tag; any other tag is a draft or missing. */
-function recordsLayer(published: readonly Release[]) {
-  return Layer.succeed(
-    ReleaseRecords,
-    ReleaseRecords.of({
-      published: (asked) =>
-        Effect.succeed(
-          Option.fromNullishOr(
-            published.find(
-              (release) =>
-                (release._tag === "Stable" ? `v${release.version}` : `canary-${release.commit}`) === asked
-            )
-          )
-        ),
-    })
-  );
-}
-
-/** One commit of a scratch history: its changelog, subject and package version. */
+/** One commit of a scratch history: its changelog and subject. */
 type CommitFixture = {
   readonly changelog: string | undefined;
   readonly subject: string;
-  readonly version: string;
 };
 
 /** A git history of the given commits; any other commit is missing from the clone. */
@@ -91,8 +51,6 @@ function changelogLayer(commits: ReadonlyMap<string, CommitFixture>) {
           )
         ),
       subject: (asked) => find(asked).pipe(Effect.map(({ subject }) => subject)),
-      packageVersion: (asked) =>
-        find(asked).pipe(Effect.map(({ version }) => Schema.decodeSync(StableVersion)(version))),
     })
   );
 }
@@ -153,43 +111,11 @@ class FakeSlack {
 }
 
 const settings = {
-  package: fusePackage,
   repository,
-  channels: { Stable: Option.some(releasesChannel), Canary: Option.some(canaryChannel) },
+  channel: releasesChannel,
 } as const;
 
-const history = new Map<string, CommitFixture>([
-  [commit, { changelog, subject: "Version Packages (#460)", version: "0.2.0" }],
-  [olderCommit, { changelog, subject: "Keep A Device Pixel (#456)", version: "0.2.0" }],
-]);
-
-describe("finding the release a run published", () => {
-  const canary = canaryRelease("0.2.1-canary.0", commit);
-  const ownStable = stableRelease("0.2.0", commit);
-  const olderStable = stableRelease("0.2.0", olderCommit);
-  const find = (trigger: Trigger, published: readonly Release[]) =>
-    findPublished(trigger).pipe(Effect.provide([recordsLayer(published), changelogLayer(history)]));
-  const publish = Trigger.Publish({ commit: sha(commit) });
-
-  it.effect("keeps the canary when its version's stable release is an older commit's", () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(yield* find(publish, [canary, olderStable]), Option.some(canary));
-    })
-  );
-
-  it.effect("refuses to choose when both of the commit's records are published", () =>
-    Effect.gen(function* () {
-      const error = yield* Effect.flip(find(publish, [canary, ownStable]));
-      assert.strictEqual(error._tag, "ConflictingRecords");
-    })
-  );
-
-  it.effect("finds nothing for a retry that left its record a draft", () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(yield* find(Trigger.Retry({ tag: tag(`canary-${commit}`) }), []), Option.none());
-    })
-  );
-});
+const history = new Map<string, CommitFixture>([[commit, { changelog, subject: "Version Packages (#460)" }]]);
 
 describe("announcing a release", () => {
   const release = stableRelease("0.2.0", commit);
@@ -215,7 +141,7 @@ describe("announcing a release", () => {
             type: "mrkdwn",
             text:
               "The notes for 0.2.0 could not be shown here. " +
-              "<https://github.com/elmeragroup/fuse/blob/v0.2.0/packages/fuse/CHANGELOG.md#020|Read them in the changelog>.",
+              `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md#020|Read them in the changelog>.`,
             verbatim: true,
           },
         },
@@ -225,7 +151,7 @@ describe("announcing a release", () => {
             {
               type: "mrkdwn",
               text:
-                "<https://github.com/elmeragroup/fuse/releases/tag/v0.2.0|GitHub release> · " +
+                "<https://github.com/elmeragroup/fuse/releases/tag/%40elmeragroup/fuse%40v0.2.0|GitHub release> · " +
                 "<https://www.npmjs.com/package/@elmeragroup/fuse/v/0.2.0|npm>",
               verbatim: true,
             },

@@ -1,27 +1,26 @@
 /**
- * A published release, as the release engine (`@elmeragroup/internal/release`) records it. The
- * record names no package; `released-package.ts` holds the one the release CLI selected. The engine keeps each release as a GitHub release whose tag names it and whose body is
- * a small JSON intent; the record turns from draft to published as the engine's last step.
+ * A release the release engine (`@elmeragroup/internal/release`) finished, as the announcement
+ * reads it. The engine's outcome is the source of truth: the release CLI hands the notify job the
+ * record tag exactly as the engine reported it, and the engine's intent (channel, version and
+ * commit). The announcement never reads the record's body or rebuilds its tag. GitHub only confirms
+ * that the record under that exact tag is published, and supplies its page and publication time.
  *
- * A record's tag is derived from its release: `v<version>` for a stable release and
- * `canary-<commit>` for a canary. A `Release` therefore holds no tag of its own, so a tag that
- * disagrees with its record cannot be represented; `parse` rejects a record whose body does not
- * name the release its tag does.
+ * The tag is the engine's to spell, so the announcement holds it to nothing but what the lookup
+ * needs to put it into a URL as one path segment (`RecordTag`).
  */
 
 import * as Url from "effect/http/Url";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-/** The source of a full, lower-case commit SHA's pattern. */
-const SHA = "[0-9a-f]{40}";
+import { ReleasedPackage } from "./released-package.ts";
 
 /** The source of a stable version's pattern: three numbers without leading zeros. */
 const SEMVER_CORE = String.raw`(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
 
 /** A full, lower-case git commit SHA. */
 export const CommitSha = Schema.String.pipe(
-  Schema.check(Schema.isPattern(new RegExp(`^${SHA}$`, "u"), { message: "a full commit SHA" })),
+  Schema.check(Schema.isPattern(/^[0-9a-f]{40}$/u, { message: "a full commit SHA" })),
   Schema.brand("CommitSha")
 );
 
@@ -54,11 +53,19 @@ export const CanaryVersion = Schema.String.pipe(
 /** A parsed canary version. */
 export type CanaryVersion = typeof CanaryVersion.Type;
 
-/** A record's tag: `v<stable version>` or `canary-<full commit SHA>`. */
+/**
+ * A record tag, as the engine reported it. The lookup appends it to a URL path percent-encoded, so
+ * it needs only to be one segment: not empty, without control characters, and not `.` or `..`,
+ * which `encodeURIComponent` leaves as they are and the URL parser would resolve as a step up. It
+ * is well-formed Unicode, without a lone surrogate, on which `encodeURIComponent` throws.
+ */
 export const RecordTag = Schema.String.pipe(
   Schema.check(
-    Schema.isPattern(new RegExp(`^(?:v${SEMVER_CORE}|canary-${SHA})$`, "u"), {
-      message: "a v<version> or canary-<commit> tag",
+    Schema.isPattern(/^(?!\.{1,2}$)[^\p{Cc}]+$/u, {
+      message: "a record tag: not empty, without control characters, and not . or ..",
+    }),
+    Schema.makeFilter((text) => text.isWellFormed(), {
+      message: "a record tag of well-formed Unicode, which encodeURIComponent can encode",
     })
   ),
   Schema.brand("RecordTag")
@@ -68,15 +75,43 @@ export const RecordTag = Schema.String.pipe(
 export type RecordTag = typeof RecordTag.Type;
 
 /**
+ * The engine's intent for a release: its channel, its version, whose grammar the channel sets, and
+ * its source commit.
+ */
+export const Intent = Schema.Union([
+  Schema.Struct({ channel: Schema.Literal("stable"), version: StableVersion, commit: CommitSha }),
+  Schema.Struct({ channel: Schema.Literal("canary"), version: CanaryVersion, commit: CommitSha }),
+]);
+
+/** A parsed intent. */
+export type Intent = typeof Intent.Type;
+
+/**
+ * A release the engine finished, as the release CLI writes each entry of its `published` output:
+ * the record tag exactly as the record lives, the package, and the intent.
+ */
+export const FinishedRelease = Schema.Struct({ tag: RecordTag, package: ReleasedPackage, intent: Intent });
+
+/** A parsed finished release. */
+export type FinishedRelease = typeof FinishedRelease.Type;
+
+/** One notify job's input: a finished release as JSON. */
+export const FinishedReleaseJson = Schema.fromJsonString(FinishedRelease);
+
+/**
  * The GitHub page of a release: an https URL of a lower-case host, an optional port and plain path
  * segments, written as the URL parser writes it back, so nothing in it is normalised away before
- * Slack links it.
+ * Slack links it. A segment may hold percent-encoded octets, as GitHub writes a scoped tag's `@`
+ * (`releases/tag/%40elmeragroup/fuse%40v1.2.0`).
  */
 const ReleaseUrl = Schema.String.pipe(
   Schema.check(
-    Schema.isPattern(/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d+)?(?:\/[\w~@-][\w.~@-]*)+$/u, {
-      message: "an https URL",
-    }),
+    Schema.isPattern(
+      /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d+)?(?:\/(?:[\w~@-]|%[0-9A-F]{2})(?:[\w.~@-]|%[0-9A-F]{2})*)+$/u,
+      {
+        message: "an https URL",
+      }
+    ),
     Schema.makeFilter(
       (text) =>
         Result.match(Url.fromString(text), { onFailure: () => false, onSuccess: (url) => url.href === text }),
@@ -86,127 +121,55 @@ const ReleaseUrl = Schema.String.pipe(
   Schema.brand("ReleaseUrl")
 );
 
-/** A parsed release page URL. */
-type ReleaseUrl = typeof ReleaseUrl.Type;
-
-/** What a record holds of either release beside its version. */
-const recorded = {
-  commit: CommitSha,
+/** What GitHub says of a published record: its page and when it was published. */
+export const PublishedRecord = Schema.Struct({
   url: ReleaseUrl,
   /** When GitHub published the record, which is when the engine finished the release. */
   publishedAt: Schema.DateTimeUtcFromString,
-};
+});
 
-/** A published stable release, recorded as `v<version>`. */
-export const Stable = Schema.TaggedStruct("Stable", { version: StableVersion, ...recorded });
+/** A parsed published record. */
+export type PublishedRecord = typeof PublishedRecord.Type;
+
+/**
+ * What either release holds beside its version: the engine's tag, package and commit, and GitHub's
+ * page and publication time for its record.
+ */
+const announced = { tag: RecordTag, package: ReleasedPackage, commit: CommitSha, ...PublishedRecord.fields };
+
+/** A published stable release. */
+export const Stable = Schema.TaggedStruct("Stable", { version: StableVersion, ...announced });
 
 /** A published stable release. */
 export type Stable = typeof Stable.Type;
 
-/** A published canary release, recorded as `canary-<commit>`. */
-export const Canary = Schema.TaggedStruct("Canary", { version: CanaryVersion, ...recorded });
+/** A published canary release. */
+export const Canary = Schema.TaggedStruct("Canary", { version: CanaryVersion, ...announced });
 
 /** A published canary release. */
 export type Canary = typeof Canary.Type;
 
-/**
- * A published release. Its JSON encoding carries a release between workflow jobs: the publish job
- * writes it and the notify job reads it back with this schema.
- */
+/** A published release, stable or canary. */
 export const Release = Schema.Union([Stable, Canary]);
 
 /** A published release, stable or canary. */
 export type Release = typeof Release.Type;
 
-/** What the publish job hands the notify job: the release it published, as JSON. */
-export const ReleaseJson = Schema.fromJsonString(Release);
-
-/** A record that GitHub publishes but that does not read as the release its tag names. */
-export class DamagedRecord extends Schema.TaggedError<DamagedRecord>()("DamagedRecord", {
-  message: Schema.String,
-}) {}
-
 /**
- * The tag the engine records a stable release under.
+ * The release a finished release's record confirms: the engine's tag, package and intent, with the
+ * page and publication time GitHub holds for that tag.
  *
- * @param version - The stable version.
- * @returns `v<version>`.
+ * @param finished - The tag, package and intent the engine reported.
+ * @param record - GitHub's published record under that tag.
+ * @returns The release.
  */
-export function stableTag(version: StableVersion): RecordTag {
-  // StableVersion and RecordTag share SEMVER_CORE, so this never fails.
-  return RecordTag.make(`v${version}`);
-}
-
-/**
- * The tag the engine records a canary of `commit` under.
- *
- * @param commit - The commit the canary was built from.
- * @returns `canary-<commit>`.
- */
-export function canaryTag(commit: CommitSha): RecordTag {
-  // CommitSha and RecordTag share SHA, so this never fails.
-  return RecordTag.make(`canary-${commit}`);
-}
-
-/**
- * The tag a release is recorded under.
- *
- * @param release - The release.
- * @returns Its record tag.
- */
-export function tagOf(release: Release): RecordTag {
-  return release._tag === "Stable" ? stableTag(release.version) : canaryTag(release.commit);
-}
-
-/** The engine's JSON intent in a record's release body. */
-const RecordBody = Schema.fromJsonString(
-  Schema.Struct({
-    schema: Schema.Literal(1),
-    owner: Schema.Literal("elmera-release"),
-    channel: Schema.Literals(["stable", "canary"]),
-    version: Schema.String,
-    commit: Schema.String,
-  })
-);
-
-/** The fields of a published record, as GitHub lists them for its release. */
-type PublishedRecord = {
-  /** The tag GitHub was asked for and answered with. */
-  readonly tag: RecordTag;
-  /** The release's page. */
-  readonly url: string;
-  /** When GitHub published the release, in ISO 8601. */
-  readonly publishedAt: string;
-  /** The release body, the engine's JSON intent. */
-  readonly body: string;
-};
-
-/**
- * Parses a published record into the release it records. The record must name the release its tag
- * does: a canary body must name the tag's commit, and a stable body the tag's version.
- *
- * @param record - The record's tag, page, publication time and body.
- * @returns The release, or `DamagedRecord` naming what does not read.
- */
-export function parse(record: PublishedRecord): Result.Result<Release, DamagedRecord> {
-  const damaged = (reason: string): Result.Result<never, DamagedRecord> =>
-    Result.fail(new DamagedRecord({ message: `Release record ${record.tag} ${reason}` }));
-  const body = Schema.decodeResult(RecordBody)(record.body);
-  if (Result.isFailure(body)) return damaged(`has an unreadable body: ${oneLine(body.failure)}`);
-  const fields = {
-    version: body.success.version,
-    commit: body.success.commit,
-    url: record.url,
-    publishedAt: record.publishedAt,
-  };
-  const decoded = Schema.decodeResult(Release)({
-    _tag: body.success.channel === "stable" ? "Stable" : "Canary",
-    ...fields,
-  });
-  if (Result.isFailure(decoded)) return damaged(`is damaged: ${oneLine(decoded.failure)}`);
-  const release = decoded.success;
-  if (tagOf(release) !== record.tag) return damaged(`records ${tagOf(release)}`);
-  return Result.succeed(release);
+export function confirmed(finished: FinishedRelease, record: PublishedRecord): Release {
+  const { tag, package: pkg, intent } = finished;
+  const { url, publishedAt } = record;
+  const fields = { tag, package: pkg, commit: intent.commit, url, publishedAt };
+  return intent.channel === "stable"
+    ? Stable.make({ ...fields, version: intent.version })
+    : Canary.make({ ...fields, version: intent.version });
 }
 
 /**

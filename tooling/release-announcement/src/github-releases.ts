@@ -2,10 +2,13 @@
  * The engine's release records through GitHub's REST API. GitHub's release-by-tag endpoint
  * answers a published release with its JSON and a draft or missing tag with 404 (checked against
  * elmeragroup/fuse's draft record canary-81d9b003… and published canary-699f103f…), so a 404 is a
- * record that is not published. Any other answer fails, rather than calling the record unpublished.
+ * record that is not published. A release the answer marks as a draft, with `draft` set and no
+ * `published_at`, is not published either, in case the endpoint ever answers one. Any other answer
+ * fails, rather than calling the record unpublished.
  *
- * It asks for nothing but the record tags it is given, at a URL built under `GITHUB_API_URL`
- * (`addresses.ts`), so the token goes to no other path.
+ * It reads nothing of a record but its tag, page and publication time: the engine's outcome says
+ * what was released (`release-record.ts`). It asks for nothing but the record tag it is given, at
+ * a URL built under `GITHUB_API_URL` (`addresses.ts`), so the token goes to no other path.
  *
  * A lookup is a read, so it is retried by `http-retry.ts`'s policy: after a failure in transit, a
  * server error, or a rate limit, which GitHub answers with 429, or with 403 and either
@@ -17,15 +20,15 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as Url from "effect/http/Url";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { baseUrlSetting, PathSegment, repositorySetting, under } from "./addresses.ts";
 import { attemptTimeout, describe, readJson } from "./http-retry.ts";
 import { RecordsUnavailable, ReleaseRecords } from "./release-announcement.ts";
-import * as ReleaseRecord from "./release-record.ts";
+import { oneLine, PublishedRecord } from "./release-record.ts";
 import type { RecordTag } from "./release-record.ts";
 
 /** The path segments of `GET /repos/{owner}/{repo}/releases/tags/{tag}`. */
@@ -39,13 +42,24 @@ const TAGS = PathSegment.make("tags");
  */
 const USER_AGENT = "elmeragroup-fuse-release-announcement";
 
-/** The fields of GitHub's release response that a record is read from. */
+/** The fields of GitHub's release response that the lookup reads. */
 const GitHubRelease = Schema.Struct({
   tag_name: Schema.String,
   html_url: Schema.String,
-  published_at: Schema.String,
-  body: Schema.String,
+  draft: Schema.Boolean,
+  published_at: Schema.NullOr(Schema.String),
 });
+
+/**
+ * The URL of the release under `tag`. The tag is percent-encoded into one path segment, so a
+ * scoped tag's `@` and `/` travel as `%40` and `%2F`, which GitHub decodes back into the tag.
+ * `RecordTag` is never `.` or `..`, so the parser removes nothing and the URL stays under `tags`.
+ */
+function releaseByTag(tags: URL, tag: RecordTag): URL {
+  return Url.mutate(tags, (url) => {
+    url.pathname = `${tags.pathname}/${encodeURIComponent(tag)}`;
+  });
+}
 
 /** Whether a response is a rate limit or a server error, which a later read may not meet. */
 function isThrottled(response: HttpClientResponse.HttpClientResponse): boolean {
@@ -87,13 +101,13 @@ export const layer = Layer.effect(
         )
       );
 
+    const tags = under(api, [REPOS, owner, name, RELEASES, TAGS]);
+
     const published = Effect.fn("GitHubReleases.published")(function* (tag: RecordTag) {
       yield* Effect.annotateCurrentSpan({ tag });
       const unavailable = (reason: string) =>
         new RecordsUnavailable({ message: `GitHub ${reason} for ${tag}` });
-      // A record tag is letters, digits, dots and dashes, so it is a path segment as it stands.
-      const url = under(api, [REPOS, owner, name, RELEASES, TAGS, PathSegment.make(tag)]);
-      const answer = yield* read(url, `GitHub's release ${tag}`).pipe(
+      const answer = yield* read(releaseByTag(tags, tag), `GitHub's release ${tag}`).pipe(
         Effect.mapError((failure) => unavailable(describe(failure)))
       );
       if (Option.isNone(answer)) return Option.none();
@@ -103,14 +117,16 @@ export const layer = Layer.effect(
       if (release.tag_name !== tag)
         // @effect-diagnostics-next-line globalJsonInEffect:off -- it quotes a decoded string, which JSON.stringify cannot fail on
         return yield* unavailable(`answered with ${JSON.stringify(release.tag_name)}`);
-      const parsed = ReleaseRecord.parse({
-        tag,
+      if (release.draft || release.published_at === null) return Option.none();
+      const record = yield* Schema.decodeEffect(PublishedRecord)({
         url: release.html_url,
         publishedAt: release.published_at,
-        body: release.body,
-      });
-      if (Result.isFailure(parsed)) return yield* parsed.failure;
-      return Option.some(parsed.success);
+      }).pipe(
+        Effect.mapError((error) =>
+          unavailable(`answered with a release that does not read: ${oneLine(error)}`)
+        )
+      );
+      return Option.some(record);
     });
 
     return ReleaseRecords.of({ published });

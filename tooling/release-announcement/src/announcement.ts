@@ -17,10 +17,8 @@ import * as Schema from "effect/Schema";
 
 import { PathSegment, under } from "./addresses.ts";
 import { escapeText, link } from "./mrkdwn.ts";
-import { stableTag, tagOf } from "./release-record.ts";
 import type { Canary, CanaryVersion, RecordTag, Release, Stable, StableVersion } from "./release-record.ts";
 import { changelogPath } from "./released-package.ts";
-import type { ReleasedPackage } from "./released-package.ts";
 import type { VersionNotes } from "./render-protocol.ts";
 import { cutText } from "./text-cut.ts";
 
@@ -79,12 +77,6 @@ export function parseChannelSetting(
   );
 }
 
-/**
- * Where each release channel is announced, by the release's kind: stable releases to the releases
- * channel, canaries to the canary channel; none while its Slack channel is not set up.
- */
-export type Channels = { readonly [Kind in Release["_tag"]]: Option.Option<SlackChannelId> };
-
 /** A mrkdwn text object, posted verbatim so Slack links and mentions nothing by itself. */
 export type MrkdwnText = { readonly type: "mrkdwn"; readonly text: string; readonly verbatim: true };
 
@@ -106,21 +98,17 @@ export type Message = {
  * link to the changelog; notes the parser could not read, or that lie past what it reads, are only
  * linked.
  *
- * @param release - The stable release.
- * @param pkg - The package it released.
+ * @param release - The stable release, with the package it released.
  * @param notes - Its version's notes, or why there are none.
  * @param repository - The repository's web URL, such as `https://github.com/elmeragroup/fuse`.
  * @returns The message.
  */
-export function stable(release: Stable, pkg: ReleasedPackage, notes: VersionNotes, repository: URL): Message {
-  const { version } = release;
+export function stable(release: Stable, notes: VersionNotes, repository: URL): Message {
+  const { version, commit, package: pkg } = release;
   const { name } = pkg;
-  // A stable tag is letters, digits and dots, so it is a path segment as it stands.
-  const changelog = under(repository, [
-    BLOB,
-    PathSegment.make(stableTag(version)),
-    ...pathSegments(changelogPath(pkg)),
-  ]);
+  // The changelog at the release's commit, which a scoped record tag's `/` would make ambiguous as
+  // a ref. A commit SHA is hex digits, so it is a path segment as it stands.
+  const changelog = under(repository, [BLOB, PathSegment.make(commit), ...pathSegments(changelogPath(pkg))]);
   const changelogUrl = changelog.href;
   // GitHub anchors a `## 1.2.0` heading as `#120`.
   const fullNotes = Url.setHash(changelog, version.replaceAll(".", "")).href;
@@ -161,15 +149,14 @@ export function stable(release: Stable, pkg: ReleasedPackage, notes: VersionNote
  * The canary announcement: the version linked to npm, the merged PR's title linked to the PR,
  * the commit, and the install command.
  *
- * @param release - The canary release.
- * @param pkg - The package it released.
+ * @param release - The canary release, with the package it released.
  * @param subject - The release commit's subject, a squash merge's `<PR title> (#<number>)`.
  * @param repository - The repository's web URL, such as `https://github.com/elmeragroup/fuse`.
  * @returns The message.
  */
-export function canary(release: Canary, pkg: ReleasedPackage, subject: string, repository: URL): Message {
+export function canary(release: Canary, subject: string, repository: URL): Message {
   const { version, commit } = release;
-  const { name } = pkg;
+  const { name } = release.package;
   const squash = squashSubject(subject);
   const title = shorten(
     Option.match(squash, { onNone: () => subject, onSome: (s) => s.title }),
@@ -276,7 +263,7 @@ export function postMessage(release: Release, message: Message, channel: SlackCh
     link_names: false,
     unfurl_links: false,
     unfurl_media: false,
-    metadata: { event_type: ANNOUNCEMENT_EVENT, event_payload: { tag: tagOf(release) } },
+    metadata: { event_type: ANNOUNCEMENT_EVENT, event_payload: { tag: release.tag } },
   };
 }
 

@@ -3,8 +3,8 @@
   "compilerOptions": {
     // The release selection imports packages/fuse-core/scripts/release-gates.ts, so the program
     // root is the checkout and that file is checked here with `["ESNext"]` only, which is correct
-    // for Node-executed scripts. The release CLI loads the selected package's pack adapter at run
-    // time, so that package's own program checks the adapter. This is a type-check-only program:
+    // for Node-executed scripts. The release CLI loads each releasing package's pack adapter at run
+    // time, so each package's own program checks its adapter. This is a type-check-only program:
     // base.json already sets `noEmit` and no incremental state is configured.
     "rootDir": "..",
     // `node` runs this program's scripts by stripping types, which cannot run enums or parameter properties.

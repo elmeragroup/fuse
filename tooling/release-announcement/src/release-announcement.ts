@@ -1,14 +1,13 @@
 /**
- * The release announcement: finding the release a Publish Release run published, then announcing
- * it in Slack exactly once.
+ * The release announcement: confirming that a release the engine finished is published, then
+ * announcing it in Slack exactly once.
  *
- * The two operations run in different jobs of publish-release.yml. `findPublished` runs in the
- * publish job right after the engine, inside the `npm-release` concurrency group, so no other
- * publication can change the records between the engine finishing and the lookup. `announce` runs
- * in the notify job, one at a time per release, and uses Slack's history as the delivery receipt:
- * it posts only when the channel holds no message carrying the release's receipt, and posts once,
- * without retrying, so a lost response is settled by the next run's history check rather than by
- * a second post.
+ * Both operations run in one notify job of publish-release.yml, one job per release and one at a
+ * time per release. `findPublished` asks GitHub only whether the record under the engine's exact
+ * tag is published, and takes the record's page and publication time; what was released is the
+ * engine's intent. `announce` uses Slack's history as the delivery receipt: it posts only when the
+ * channel holds no message carrying the release's receipt, and posts once, without retrying, so a
+ * lost response is settled by the next run's history check rather than by a second post.
  */
 
 import * as Context from "effect/Context";
@@ -21,9 +20,15 @@ import * as Schema from "effect/Schema";
 
 import * as Announcement from "./announcement.ts";
 import type { ChatPostMessage, SlackChannelId } from "./announcement.ts";
-import * as ReleaseRecord from "./release-record.ts";
-import type { CommitSha, DamagedRecord, RecordTag, Release, StableVersion } from "./release-record.ts";
-import type { ReleasedPackage } from "./released-package.ts";
+import { confirmed } from "./release-record.ts";
+import type {
+  CommitSha,
+  FinishedRelease,
+  PublishedRecord,
+  RecordTag,
+  Release,
+  StableVersion,
+} from "./release-record.ts";
 import { READ_LIMIT } from "./render-protocol.ts";
 import type { Changelog, VersionNotes } from "./render-protocol.ts";
 
@@ -37,12 +42,10 @@ export class ReleaseRecords extends Context.Service<
   ReleaseRecords,
   {
     /**
-     * The release a published record records. A draft record, as the engine leaves one it has
-     * not finished, and a missing one are none alike.
+     * The published record under `tag`: its page and publication time. A draft record, as the
+     * engine leaves one it has not finished, and a missing one are none alike.
      */
-    readonly published: (
-      tag: RecordTag
-    ) => Effect.Effect<Option.Option<Release>, RecordsUnavailable | DamagedRecord>;
+    readonly published: (tag: RecordTag) => Effect.Effect<Option.Option<PublishedRecord>, RecordsUnavailable>;
   }
 >()("@elmeragroup/release-announcement/ReleaseRecords") {}
 
@@ -51,7 +54,7 @@ export class GitReadFailed extends Schema.TaggedError<GitReadFailed>()("GitReadF
   message: Schema.String,
 }) {}
 
-/** The released package's history in git: its changelog, version and the commit's subject. */
+/** The released package's history in git: its changelog and the commit's subject. */
 export class ChangelogSource extends Context.Service<
   ChangelogSource,
   {
@@ -66,9 +69,6 @@ export class ChangelogSource extends Context.Service<
 
     /** The commit's subject line. */
     readonly subject: (commit: CommitSha) => Effect.Effect<string, GitReadFailed>;
-
-    /** The stable version the package manifest at `commit` names. */
-    readonly packageVersion: (commit: CommitSha) => Effect.Effect<StableVersion, GitReadFailed>;
   }
 >()("@elmeragroup/release-announcement/ChangelogSource") {}
 
@@ -134,63 +134,41 @@ export class SlackChannel extends Context.Service<
   }
 >()("@elmeragroup/release-announcement/SlackChannel") {}
 
-/** What a Publish Release run was asked to do. */
-export type Trigger = Data.TaggedEnum<{
-  /** The call path: publish the checked commit, as a canary or, for a version commit, a stable. */
-  Publish: { readonly commit: CommitSha };
-  /** The dispatch path: retry exactly one recorded release. */
-  Retry: { readonly tag: RecordTag };
-}>;
-
-/** Constructors and matchers for `Trigger`. */
-export const Trigger = Data.taggedEnum<Trigger>();
-
-/** Both the commit's canary record and its stable record are published. */
-export class ConflictingRecords extends Schema.TaggedError<ConflictingRecords>()("ConflictingRecords", {
+/** The engine finished a release, but GitHub holds its record as a draft or not at all. */
+export class UnpublishedRecord extends Schema.TaggedError<UnpublishedRecord>()("UnpublishedRecord", {
   message: Schema.String,
 }) {}
 
 /**
- * Finds the release a Publish Release run published, if any.
+ * Confirms that GitHub publishes the record of a release the engine finished, reading exactly the
+ * tag the engine reported and guessing no other.
  *
- * A record turns from draft to published as the engine's last step, so a published candidate is
- * one this run's engine published or found published. The candidates are this run's own identity
- * only: on the retry path exactly its record tag; on the publish path `canary-<commit>`, and
- * `v<package version>` when that record's commit is this commit. A canary commit carries the
- * version of the last stable release, whose record belongs to an older commit and is not this
- * run's. A skipped or superseded canary leaves its candidates unpublished, so the run found none.
- *
- * @param trigger - What the run was asked to do.
- * @returns The published release, or none.
+ * @param finished - The engine's tag and intent for the release.
+ * @returns The release, or `UnpublishedRecord` when GitHub does not hold the record as published.
  */
-export const findPublished = Effect.fn("ReleaseAnnouncement.findPublished")(function* (trigger: Trigger) {
-  const records = yield* ReleaseRecords;
-  if (trigger._tag === "Retry") return yield* records.published(trigger.tag);
-  const { commit } = trigger;
-  // The canary tag names the commit, so a published canary record of it is this run's.
-  const canaryTag = ReleaseRecord.canaryTag(commit);
-  const canary = yield* records.published(canaryTag);
-  const stableTag = ReleaseRecord.stableTag(yield* (yield* ChangelogSource).packageVersion(commit));
-  const stable = Option.filter(yield* records.published(stableTag), (release) => release.commit === commit);
-  if (Option.isSome(canary) && Option.isSome(stable)) {
-    return yield* new ConflictingRecords({
-      message: `Both ${canaryTag} and ${stableTag} are published records of commit ${commit}`,
+export const findPublished = Effect.fn("ReleaseAnnouncement.findPublished")(function* (
+  finished: FinishedRelease
+) {
+  const record = yield* (yield* ReleaseRecords).published(finished.tag);
+  if (Option.isNone(record)) {
+    return yield* new UnpublishedRecord({
+      message: `The engine finished ${finished.tag}, but GitHub does not hold its record as a published release`,
     });
   }
-  return Option.orElse(canary, () => stable);
+  return confirmed(finished, record.value);
 });
 
-/** How a release is announced: the package it released, the repository its links point into and the channels. */
+/**
+ * Where a release is announced: the repository its links point into and the Slack channel its
+ * release channel posts to.
+ */
 type AnnouncementSettings = {
-  readonly package: ReleasedPackage;
   readonly repository: URL;
-  readonly channels: Announcement.Channels;
+  readonly channel: SlackChannelId;
 };
 
 /** What announcing a release did. */
 type Outcome = Data.TaggedEnum<{
-  /** The release's channel is not set up, so nothing was read or posted. */
-  Unrouted: Record<never, never>;
   /** The channel already holds the release's announcement, so nothing was posted. */
   AlreadyAnnounced: { readonly channel: SlackChannelId; readonly message: SlackMessage };
   Posted: { readonly channel: SlackChannelId; readonly message: SlackMessage };
@@ -212,35 +190,29 @@ const CLOCK_SKEW = { hours: 1 } as const;
  * asked anything; then it checks the channel's history from an hour before the publication, and
  * posts once. Any failure leaves the post unsent, except a post whose answer is lost.
  *
- * @param release - The published release.
- * @param settings - The package, the repository and the channels.
+ * @param release - The published release, with its package.
+ * @param settings - The repository and the Slack channel.
  * @returns What was done.
  */
 export const announce = Effect.fn("ReleaseAnnouncement.announce")(function* (
   release: Release,
   settings: AnnouncementSettings
 ) {
-  const tag = ReleaseRecord.tagOf(release);
+  const { tag } = release;
+  const { channel } = settings;
   yield* Effect.annotateCurrentSpan({ tag });
-  const channel = settings.channels[release._tag];
-  if (Option.isNone(channel)) return Outcome.Unrouted();
-  const message = yield* messageFor(release, settings.package, settings.repository);
+  const message = yield* messageFor(release, settings.repository);
   yield* Effect.logInfo(`The announcement of ${tag}`, message);
   const slack = yield* SlackChannel;
   const postedAfter = DateTime.subtract(release.publishedAt, CLOCK_SKEW);
-  const earlier = yield* slack.findAnnouncement(channel.value, tag, postedAfter);
-  if (Option.isSome(earlier))
-    return Outcome.AlreadyAnnounced({ channel: channel.value, message: earlier.value });
-  const posted = yield* slack.post(Announcement.postMessage(release, message, channel.value));
-  return Outcome.Posted({ channel: channel.value, message: posted });
+  const earlier = yield* slack.findAnnouncement(channel, tag, postedAfter);
+  if (Option.isSome(earlier)) return Outcome.AlreadyAnnounced({ channel, message: earlier.value });
+  const posted = yield* slack.post(Announcement.postMessage(release, message, channel));
+  return Outcome.Posted({ channel, message: posted });
 });
 
 /** Builds a release's message, reading its notes or subject from git. */
-const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (
-  release: Release,
-  pkg: ReleasedPackage,
-  repository: URL
-) {
+const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (release: Release, repository: URL) {
   const source = yield* ChangelogSource;
   return yield* Match.valueTags(release, {
     Stable: Effect.fnUntraced(function* (stable) {
@@ -253,11 +225,11 @@ const messageFor = Effect.fn("ReleaseAnnouncement.messageFor")(function* (
       }
       if (notes._tag === "Unreadable")
         yield* Effect.logWarning(`The notes of ${stable.version} could not be shown: ${notes.cause}`);
-      return Announcement.stable(stable, pkg, notes, repository);
+      return Announcement.stable(stable, notes, repository);
     }),
     Canary: (canary) =>
       source
         .subject(canary.commit)
-        .pipe(Effect.map((subject) => Announcement.canary(canary, pkg, subject, repository))),
+        .pipe(Effect.map((subject) => Announcement.canary(canary, subject, repository))),
   });
 });

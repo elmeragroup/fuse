@@ -19,12 +19,12 @@ import {
   sectionTexts,
   stableRelease,
   fuseEffectPackage,
-  fusePackage,
 } from "./fixtures.ts";
 
 // Unit under test: the Announcement domain module. Oracles: Slack's mrkdwn rules (escape &, < and
 // >; a link is <url|label>), Block Kit's text objects (verbatim stops mention parsing),
-// chat.postMessage's arguments, the engine's record tags, and Slack's channel IDs. Expected
+// chat.postMessage's arguments, the engine's scoped record tags and GitHub's pages for them, and
+// Slack's channel IDs. Expected
 // messages are written out by hand.
 
 /** Asserts that Slack will notify no one for a payload's text. */
@@ -40,7 +40,6 @@ describe("the stable announcement", () => {
     const release = stableRelease("0.2.0");
     const message = Announcement.stable(
       release,
-      fusePackage,
       versionNotes({ _tag: "Whole", text: changelog }, "0.2.0"),
       repository
     );
@@ -51,7 +50,7 @@ describe("the stable announcement", () => {
         { type: "header", text: { type: "plain_text", text: "@elmeragroup/fuse 0.2.0" } },
         section(notes020),
         context(
-          "<https://github.com/elmeragroup/fuse/releases/tag/v0.2.0|GitHub release> · " +
+          "<https://github.com/elmeragroup/fuse/releases/tag/%40elmeragroup/fuse%40v0.2.0|GitHub release> · " +
             "<https://www.npmjs.com/package/@elmeragroup/fuse/v/0.2.0|npm>"
         ),
         context("`pnpm add @elmeragroup/fuse@0.2.0`"),
@@ -60,22 +59,21 @@ describe("the stable announcement", () => {
       link_names: false,
       unfurl_links: false,
       unfurl_media: false,
-      metadata: { event_type: "fuse_release_announced", event_payload: { tag: "v0.2.0" } },
+      metadata: { event_type: "fuse_release_announced", event_payload: { tag: "@elmeragroup/fuse@v0.2.0" } },
     });
   });
 
   it("says the notes are missing for a commit without a changelog", () => {
-    const message = Announcement.stable(stableRelease("0.3.0"), fusePackage, { _tag: "Missing" }, repository);
+    const message = Announcement.stable(stableRelease("0.3.0"), { _tag: "Missing" }, repository);
     expect(sectionTexts(message)).toEqual([
       "The changelog has no notes for 0.3.0. " +
-        "<https://github.com/elmeragroup/fuse/blob/v0.3.0/packages/fuse/CHANGELOG.md|Open the changelog>",
+        `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md|Open the changelog>`,
     ]);
   });
 
   it("names the released package and links its own changelog and npm page", () => {
     const message = Announcement.stable(
-      stableRelease("0.3.0"),
-      fuseEffectPackage,
+      stableRelease("0.3.0", commit, fuseEffectPackage),
       { _tag: "Missing" },
       repository
     );
@@ -85,10 +83,10 @@ describe("the stable announcement", () => {
         { type: "header", text: { type: "plain_text", text: "@elmeragroup/fuse-effect 0.3.0" } },
         section(
           "The changelog has no notes for 0.3.0. " +
-            "<https://github.com/elmeragroup/fuse/blob/v0.3.0/packages/fuse-effect/CHANGELOG.md|Open the changelog>"
+            `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse-effect/CHANGELOG.md|Open the changelog>`
         ),
         context(
-          "<https://github.com/elmeragroup/fuse/releases/tag/v0.3.0|GitHub release> · " +
+          "<https://github.com/elmeragroup/fuse/releases/tag/%40elmeragroup/fuse-effect%40v0.3.0|GitHub release> · " +
             "<https://www.npmjs.com/package/@elmeragroup/fuse-effect/v/0.3.0|npm>"
         ),
         context("`pnpm add @elmeragroup/fuse-effect@0.3.0`"),
@@ -98,8 +96,7 @@ describe("the stable announcement", () => {
 
   it("names the released package in a canary's announcement", () => {
     const message = Announcement.canary(
-      canaryRelease("0.3.1-canary.4"),
-      fuseEffectPackage,
+      canaryRelease("0.3.1-canary.4", commit, fuseEffectPackage),
       "Version Packages",
       repository
     );
@@ -113,19 +110,14 @@ describe("the stable announcement", () => {
   it.each(["parse-failed", "render-failed", "over-budget", "renderer-failed", "answer-too-large"] as const)(
     "keeps the header and links, and links the notes, when they could not be shown (%s)",
     (cause) => {
-      const message = Announcement.stable(
-        stableRelease("1.0.0"),
-        fusePackage,
-        { _tag: "Unreadable", cause },
-        repository
-      );
+      const message = Announcement.stable(stableRelease("1.0.0"), { _tag: "Unreadable", cause }, repository);
       expect(message.blocks[0]).toEqual({
         type: "header",
         text: { type: "plain_text", text: "@elmeragroup/fuse 1.0.0" },
       });
       expect(sectionTexts(message)).toEqual([
         "The notes for 1.0.0 could not be shown here. " +
-          "<https://github.com/elmeragroup/fuse/blob/v1.0.0/packages/fuse/CHANGELOG.md#100|Read them in the changelog>.",
+          `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md#100|Read them in the changelog>.`,
       ]);
       expect(JSON.stringify(message)).toContain("|GitHub release>");
     }
@@ -135,7 +127,6 @@ describe("the stable announcement", () => {
     const release = stableRelease("1.0.0");
     const message = Announcement.stable(
       release,
-      fusePackage,
       versionNotes({ _tag: "Whole", text: "## 1.0.0\n\n- Ping @here and <!channel>.\n" }, "1.0.0"),
       repository
     );
@@ -149,7 +140,6 @@ describe("the canary announcement", () => {
     const release = canaryRelease("0.2.1-canary.0");
     const message = Announcement.canary(
       release,
-      fusePackage,
       "Keep A Device Pixel For Small Non-Zero Bar Values (#456)",
       repository
     );
@@ -168,18 +158,16 @@ describe("the canary announcement", () => {
       link_names: false,
       unfurl_links: false,
       unfurl_media: false,
-      metadata: { event_type: "fuse_release_announced", event_payload: { tag: `canary-${commit}` } },
+      metadata: {
+        event_type: "fuse_release_announced",
+        event_payload: { tag: `@elmeragroup/fuse@canary-${commit}` },
+      },
     });
   });
 
   it("posts mentions in a PR title as plain text", () => {
     const release = canaryRelease("0.2.1-canary.0");
-    const message = Announcement.canary(
-      release,
-      fusePackage,
-      "Ping @here @channel @everyone <!here> (#12)",
-      repository
-    );
+    const message = Announcement.canary(release, "Ping @here @channel @everyone <!here> (#12)", repository);
     expect(message.text).toBe(
       "@elmeragroup/fuse 0.2.1-canary.0: Ping @here @channel @everyone &lt;!here&gt;"
     );
@@ -192,7 +180,6 @@ describe("the canary announcement", () => {
   it("escapes a subject without a PR number and links only the commit", () => {
     const message = Announcement.canary(
       canaryRelease("0.2.1-canary.0"),
-      fusePackage,
       'Revert "Use <dialog>" & <!here>',
       repository
     );
@@ -209,7 +196,6 @@ describe("the canary announcement", () => {
   it("cuts a subject longer than 500 characters", () => {
     const message = Announcement.canary(
       canaryRelease("0.2.1-canary.0"),
-      fusePackage,
       `${"x".repeat(600)} (#7)`,
       repository
     );
@@ -226,12 +212,7 @@ describe("the canary announcement", () => {
     // An accented letter is two units: 2 + 248 × 2 = 498.
     { case: "accented letters", subject: `xy${"e\u0301".repeat(300)}`, title: `xy${"e\u0301".repeat(248)}…` },
   ])("cuts a subject of $case between whole characters", ({ subject, title }) => {
-    const message = Announcement.canary(
-      canaryRelease("0.2.1-canary.0"),
-      fusePackage,
-      `${subject} (#7)`,
-      repository
-    );
+    const message = Announcement.canary(canaryRelease("0.2.1-canary.0"), `${subject} (#7)`, repository);
     expect(message.text).toBe(`@elmeragroup/fuse 0.2.1-canary.0: ${title}`);
     expect(sectionTexts(message)[0]).toContain(`|${title}> (#7)`);
     for (const text of [message.text, ...sectionTexts(message)]) expect(text.isWellFormed()).toBe(true);
@@ -273,7 +254,10 @@ describe("receipts", () => {
     const receipt = Schema.decodeUnknownSync(Announcement.Receipt)(
       JSON.parse(JSON.stringify(posted.metadata))
     );
-    expect(receipt).toEqual({ event_type: "fuse_release_announced", event_payload: { tag: "v0.2.0" } });
+    expect(receipt).toEqual({
+      event_type: "fuse_release_announced",
+      event_payload: { tag: "@elmeragroup/fuse@v0.2.0" },
+    });
   });
 
   it.each([

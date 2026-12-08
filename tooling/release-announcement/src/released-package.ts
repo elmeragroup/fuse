@@ -1,18 +1,23 @@
 /**
- * The package a release published, as the release CLI selects it (`scripts/release-package.ts`).
- * The engine's record names no package (#1385), so the publish job hands the CLI's selection to
- * both steps: `pnpm release package` prints it as JSON, and each step reads it from
- * `RELEASE_PACKAGE`. The announcement names the package, and git reads its changelog and manifest
- * from its directory.
+ * The package a release belongs to, as the release CLI reports it with each release the engine
+ * finished (`scripts/release-output.ts`): its name and its directory, which no record names. The CLI
+ * writes one `{ tag, package, intent }` entry per release to the publish job's `published`
+ * output (`release-record.ts` reads one as `FinishedRelease`), and the notify job runs one matrix
+ * job per entry with the entry as `RELEASE`. The announcement names the package, and git reads its
+ * changelog from its directory.
  */
 
 import * as Schema from "effect/Schema";
 
-/** An npm package name, scoped or not, as npm allows new packages to be named. */
+/**
+ * A package name the engine releases, such as `@elmeragroup/fuse`: the engine's record package
+ * names, npm names, optionally `@scope/`-prefixed, of lowercase `[a-z0-9._-]` segments that never
+ * start with `.` or `_`.
+ */
 export const PackageName = Schema.String.pipe(
   Schema.check(
-    Schema.isPattern(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u, {
-      message: "an npm package name such as @elmeragroup/fuse",
+    Schema.isPattern(/^(?:@[a-z0-9-][a-z0-9._-]*\/)?[a-z0-9-][a-z0-9._-]*$/u, {
+      message: "a lowercase npm package name such as @elmeragroup/fuse",
     })
   ),
   Schema.brand("PackageName")
@@ -43,9 +48,6 @@ export const ReleasedPackage = Schema.Struct({ name: PackageName, directory: Pac
 /** A released package. */
 export type ReleasedPackage = typeof ReleasedPackage.Type;
 
-/** What `pnpm release package` prints and the steps read from `RELEASE_PACKAGE`. */
-export const ReleasedPackageJson = Schema.fromJsonString(ReleasedPackage);
-
 /**
  * The changelog `changeset version` writes for a package.
  *
@@ -54,14 +56,4 @@ export const ReleasedPackageJson = Schema.fromJsonString(ReleasedPackage);
  */
 export function changelogPath(pkg: ReleasedPackage): string {
   return `${pkg.directory}/CHANGELOG.md`;
-}
-
-/**
- * The manifest whose version a version commit publishes as a stable release.
- *
- * @param pkg - The package.
- * @returns Its `package.json`, relative to the checkout root.
- */
-export function manifestPath(pkg: ReleasedPackage): string {
-  return `${pkg.directory}/package.json`;
 }

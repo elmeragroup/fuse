@@ -9,7 +9,7 @@ import {
   fakeSlack,
   inScratchRepository,
   pathWith,
-  releaseJson,
+  finishedRelease,
   ScratchRepository,
 } from "./cli-harness.ts";
 import { bulk } from "./fixtures.ts";
@@ -22,8 +22,8 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 // leaves the notes linked, never a failed step or a hang) and Slack's mrkdwn as the suite writes
 // it out.
 
-/** The publish job's `release` output for the stable release `version` of `commit`. */
-const stableRelease = (commit: string, version: string) => releaseJson("Stable", commit, version);
+/** The `published` entry of Fuse's stable release `version` of `commit`. */
+const stableRelease = (commit: string, version: string) => finishedRelease("Stable", commit, version);
 
 inScratchRepository("announcing a release with a long changelog", (it) => {
   it.effect("posts the release's short notes from the top of a changelog over a megabyte", () =>
@@ -33,11 +33,10 @@ inScratchRepository("announcing a release with a long changelog", (it) => {
         "Version Packages (#491)",
         Option.some(
           `# @elmeragroup/fuse\n\n## 0.3.0\n\n### Patch Changes\n\n- abc1234: Small fix.\n\n## 0.2.0\n\n${bulk}\n`
-        ),
-        "0.3.0"
+        )
       );
       const slack = yield* fakeSlack;
-      const run = yield* announce(slack.url, yield* stableRelease(sha, "0.3.0"));
+      const run = yield* announce(slack.url, stableRelease(sha, "0.3.0"));
       assert.strictEqual(run.exitCode, 0, run.stdout);
       const payload = yield* encodeJson(slack.held[0]?.payload);
       assert.include(payload, yield* encodeJson("*Patch Changes*\n\n• abc1234: Small fix."));
@@ -49,10 +48,10 @@ inScratchRepository("announcing a release with a long changelog", (it) => {
     Effect.gen(function* () {
       // The stand-in git writes the changelog without end, so only a bounded read finishes.
       const repo = yield* ScratchRepository;
-      const sha = yield* repo.commit("Version Packages (#503)", Option.some("## 1.0.0\n"), "1.0.0");
+      const sha = yield* repo.commit("Version Packages (#503)", Option.some("## 1.0.0\n"));
       const gitDir = yield* endlessChangelogGit;
       const slack = yield* fakeSlack;
-      const run = yield* announce(slack.url, yield* stableRelease(sha, "1.0.0"), {
+      const run = yield* announce(slack.url, stableRelease(sha, "1.0.0"), {
         PATH: yield* pathWith(gitDir),
       });
       assert.strictEqual(run.exitCode, 0, run.stdout);
@@ -74,13 +73,9 @@ inScratchRepository("announcing a release with a long changelog", (it) => {
   ])("posts notes holding deeply nested $kind, flattened and marked shortened", ({ markdown, shown }) =>
     Effect.gen(function* () {
       const repo = yield* ScratchRepository;
-      const sha = yield* repo.commit(
-        "Version Packages (#504)",
-        Option.some(`## 1.0.0\n\n${markdown}\n`),
-        "1.0.0"
-      );
+      const sha = yield* repo.commit("Version Packages (#504)", Option.some(`## 1.0.0\n\n${markdown}\n`));
       const slack = yield* fakeSlack;
-      const run = yield* announce(slack.url, yield* stableRelease(sha, "1.0.0"));
+      const run = yield* announce(slack.url, stableRelease(sha, "1.0.0"));
       assert.strictEqual(run.exitCode, 0, run.stdout);
       const payload = yield* encodeJson(slack.held[0]?.payload);
       assert.include(payload, shown);
@@ -133,12 +128,12 @@ inScratchRepository("announcing a release with a long changelog", (it) => {
     ({ body, limit }) =>
       Effect.gen(function* () {
         const repo = yield* ScratchRepository;
-        const sha = yield* repo.commit("Version Packages (#505)", Option.some(hostile(body)), "1.0.0");
+        const sha = yield* repo.commit("Version Packages (#505)", Option.some(hostile(body)));
         const slack = yield* fakeSlack;
         // Which outcome a section gets depends on how fast this machine parses it, so either is
         // right; a failed step or a hang never is. The renderer stopped by its time limit is
         // isolated-notes.test.ts's, and the post it then makes is release-announcement.test.ts's.
-        const run = yield* announce(slack.url, yield* stableRelease(sha, "1.0.0"), limit);
+        const run = yield* announce(slack.url, stableRelease(sha, "1.0.0"), limit);
         assert.strictEqual(run.exitCode, 0, run.stdout);
         const payload = yield* encodeJson(slack.held[0]?.payload);
         assert.include(payload, '"text":"@elmeragroup/fuse 1.0.0"');
@@ -158,11 +153,10 @@ inScratchRepository("announcing a release with a long changelog", (it) => {
       const repo = yield* ScratchRepository;
       const sha = yield* repo.commit(
         "Version Packages (#501)",
-        Option.some(`# @elmeragroup/fuse\n\n## 0.0.1\n\n${bulk}\n\n## 1.0.0\n\n- Late notes.\n`),
-        "1.0.0"
+        Option.some(`# @elmeragroup/fuse\n\n## 0.0.1\n\n${bulk}\n\n## 1.0.0\n\n- Late notes.\n`)
       );
       const slack = yield* fakeSlack;
-      const run = yield* announce(slack.url, yield* stableRelease(sha, "1.0.0"));
+      const run = yield* announce(slack.url, stableRelease(sha, "1.0.0"));
       assert.strictEqual(run.exitCode, 0, run.stdout);
       assert.include(
         yield* encodeJson(slack.held[0]?.payload),

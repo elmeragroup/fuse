@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@actions/expressions':
+      specifier: 0.3.62
+      version: 0.3.62
     '@arethetypeswrong/cli':
       specifier: 0.18.5
       version: 0.18.5
@@ -21,9 +24,6 @@ catalogs:
     '@changesets/cli':
       specifier: 3.1.0
       version: 3.1.0
-    '@changesets/parse':
-      specifier: 1.1.0
-      version: 1.1.0
     '@effect/platform-node':
       specifier: 4.2.0
       version: 4.2.0
@@ -34,8 +34,8 @@ catalogs:
       specifier: 4.2.0
       version: 4.2.0
     '@elmeragroup/internal':
-      specifier: 0.2.0-canary.28
-      version: 0.2.0-canary.28
+      specifier: 0.2.0-canary.30
+      version: 0.2.0-canary.30
     '@figma/plugin-typings':
       specifier: 1.143.0
       version: 1.143.0
@@ -318,18 +318,21 @@ importers:
 
   .:
     devDependencies:
+      '@actions/expressions':
+        specifier: 'catalog:'
+        version: 0.3.62
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
-      '@changesets/parse':
+      '@effect/platform-node':
         specifier: 'catalog:'
-        version: 1.1.0
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@effect/tsgo':
         specifier: 'catalog:'
         version: 0.74.1
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.28
+        version: 0.2.0-canary.30
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:tooling/typescript
@@ -447,7 +450,7 @@ importers:
         version: link:../../packages/fuse-core
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.28
+        version: 0.2.0-canary.30
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -902,7 +905,7 @@ importers:
         version: link:../fuse-core
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.28
+        version: 0.2.0-canary.30
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -1487,6 +1490,10 @@ importers:
 
 packages:
 
+  '@actions/expressions@0.3.62':
+    resolution: {integrity: sha512-z3cIOc3phey4kAUZeVQaAlphewdR3UGp68wyC9KKypMGS4RYTi+jr/qxTzKGV+CI5HIb7WwJn/8yuORNyOuV2w==}
+    engines: {node: '>= 20'}
+
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
@@ -1863,8 +1870,8 @@ packages:
       effect: ^4.2.0
       vitest: '>=5.0.0 <6.0.0'
 
-  '@elmeragroup/internal@0.2.0-canary.28':
-    resolution: {integrity: sha512-RLXXZIDbsEWXsKae0tjVaKKtnX+spQDBnDjAl0SUA4PrU3+PZUCImdYfVE2J7LQQL+e0acZ+iPl65emMhmMuFQ==}
+  '@elmeragroup/internal@0.2.0-canary.30':
+    resolution: {integrity: sha512-QiSl/gwR0krRTV096w8Shxay1ssS3Pryzebry4XgEA9t1OoUg8frVM18hZe8HQVeNXBcbyNuwXKnBqGBGV7rjQ==}
     engines: {node: '>=24.13.0 <25'}
 
   '@emnapi/runtime@1.11.3':
@@ -6399,6 +6406,8 @@ packages:
 
 snapshots:
 
+  '@actions/expressions@0.3.62': {}
+
   '@alloc/quick-lru@5.3.0': {}
 
   '@andrewbranch/untar.js@1.0.4': {}
@@ -6915,7 +6924,7 @@ snapshots:
       effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@elmeragroup/internal@0.2.0-canary.28':
+  '@elmeragroup/internal@0.2.0-canary.30':
     dependencies:
       '@oxlint/plugins': 1.95.0
       effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)

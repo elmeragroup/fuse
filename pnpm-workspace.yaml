@@ -4,17 +4,18 @@ packages:
   - tooling/*
 
 catalog:
+  # GitHub's own Actions expression evaluator, which merge-task-graph.test.mjs runs the notify
+  # job's condition through. Past the minimum release age.
+  "@actions/expressions": 0.3.62
   "@arethetypeswrong/cli": 0.18.5
   "@changesets/cli": 3.1.0
-  # The release CLI's changeset reader. It must match the parser @changesets/cli 3.1.0 runs.
-  "@changesets/parse": 1.1.0
   "@effect/platform-node": 4.2.0
   # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.74.1
   # supports oxlint 1.93 to 1.95 and tsrs 7.1.0-beta.tsrs2, tsrs4 and tsrs5, so oxlint stays
   # below 1.96.
   "@effect/tsgo": 0.74.1
   "@effect/vitest": 4.2.0
-  "@elmeragroup/internal": 0.2.0-canary.28
+  "@elmeragroup/internal": 0.2.0-canary.30
   "@arethetypeswrong/core": 0.18.5
   # The axe pass of the docs route smoke test. 4.14.1 is past the minimum
   # release age, so it needs no exclude entry.
@@ -167,7 +168,10 @@ minimumReleaseAge: 4320
 # Versions installed before they pass the minimum release age, each by exact version. A bump of the
 # in-house tooling package's canary line that is younger than the three days goes here, and its
 # entry goes once the version is past them.
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  # The first canary whose release outcome names the record tags it published (published
+  # 2026-12-08); the entry can go after 2026-12-11.
+  - "@elmeragroup/internal@0.2.0-canary.30"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in

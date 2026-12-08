@@ -2,7 +2,7 @@
   "name": "@elmeragroup/release-announcement",
   "version": "0.0.0",
   "private": true,
-  "description": "Announces each published release of the package the release CLI selects in Slack.",
+  "description": "Announces in Slack each release the release engine finished.",
   "license": "MIT",
   "type": "module",
   "scripts": {

@@ -6,6 +6,7 @@ import { READ_LIMIT } from "../src/render-protocol.ts";
 import type { Changelog, VersionNotes } from "../src/render-protocol.ts";
 import {
   bulk,
+  commit,
   context,
   notesOf,
   repository,
@@ -13,7 +14,6 @@ import {
   shortenedNotice,
   shown,
   stableRelease,
-  fusePackage,
 } from "./fixtures.ts";
 
 // Unit under test: ReleaseNotes.versionNotes on large and adversarial changelogs, and on the
@@ -50,7 +50,6 @@ describe("large changelogs", () => {
   it("reports notes that run past the read limit as shortened", () => {
     const message = Announcement.stable(
       stableRelease("1.0.0"),
-      fusePackage,
       versionNotes(read(`## 1.0.0\n\n${bulk}\n\n## 0.9.0\n\n- Old.\n`), "1.0.0"),
       repository
     );
@@ -67,14 +66,14 @@ describe("large changelogs", () => {
     const text = `# @elmeragroup/fuse\n\n## 0.0.1\n\n${older.join("\n")}\n\n## 1.0.0\n\n- Late notes.\n`;
     const notes = versionNotes(read(text), "1.0.0");
     expect(notes).toEqual({ _tag: "BeyondReadLimit" });
-    const message = Announcement.stable(stableRelease("1.0.0"), fusePackage, notes, repository);
+    const message = Announcement.stable(stableRelease("1.0.0"), notes, repository);
     expect(sectionTexts(message)).toEqual([
       "The notes for 1.0.0 are too large to show here. " +
-        "<https://github.com/elmeragroup/fuse/blob/v1.0.0/packages/fuse/CHANGELOG.md#100|Read them in the changelog>.",
+        `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md#100|Read them in the changelog>.`,
     ]);
     expect(message.blocks.at(-2)).toEqual(
       context(
-        "<https://github.com/elmeragroup/fuse/releases/tag/v1.0.0|GitHub release> · " +
+        "<https://github.com/elmeragroup/fuse/releases/tag/%40elmeragroup/fuse%40v1.0.0|GitHub release> · " +
           "<https://www.npmjs.com/package/@elmeragroup/fuse/v/1.0.0|npm>"
       )
     );
