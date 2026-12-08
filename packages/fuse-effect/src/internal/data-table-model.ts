@@ -2,7 +2,6 @@
  * DataTable's model: the State Schema, the intents and events, and `derive` and `update`, which read
  * and change the table through the private engine. The entry re-exports each of them.
  */
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -15,10 +14,13 @@ import {
 import type { PaginationTotal } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 
 import type { ColumnView, Definition, Snapshot, Source } from "../data-table";
-import { facetsOf, filterOnlyColumns, readKey } from "./data-table-columns";
+import { engineFilterOf, facetsOf, filterOnlyColumns, readKey } from "./data-table-columns";
 import { apply, derive as deriveEngine, filteredRowCount } from "./data-table-engine";
-import type { EngineChange, EngineColumn, EngineInput, EngineState } from "./data-table-engine";
+import type { EngineChange, EngineColumn, EngineFilter, EngineInput, EngineState } from "./data-table-engine";
 import { isPageIndex, isPageSize, moveTarget, PageSize, shownPage, shownPageIndex } from "./data-table-pages";
+import { withDecodingDefault } from "./decoding-default";
+import { fieldOf } from "./filter-fields";
+import type { Fields } from "./filter-fields";
 
 /** The page size a table starts with when `makeState` names none, TanStack's own. */
 const DEFAULT_PAGE_SIZE = 10;
@@ -50,10 +52,6 @@ export const ColumnSizing = Schema.Record(Schema.String, Schema.Finite);
  */
 export const SavedSizing = Schema.Record(Schema.String, Schema.NullOr(Schema.Finite));
 
-/** A key a model saved before the key existed leaves out, which decodes to `value`. */
-const withDefault = <S extends Schema.Top>(schema: S, value: S["Encoded"]) =>
-  schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)));
-
 /**
  * The table's state in the consumer's model. Make the first one with `makeState`.
  *
@@ -73,11 +71,11 @@ export const State = Schema.Struct({
   sorting: Schema.Array(Sort),
   pagination: Pagination,
   pageSizeOpen: Schema.NullOr(Schema.String),
-  rowSelection: withDefault(RowSelection, {}),
-  columnVisibility: withDefault(Visibility, {}),
-  columnToggleOpen: withDefault(Schema.NullOr(Schema.String), null),
-  rowActionsOpen: withDefault(Schema.NullOr(Schema.String), null),
-  columnSizing: withDefault(ColumnSizing, {}),
+  rowSelection: withDecodingDefault(RowSelection, {}),
+  columnVisibility: withDecodingDefault(Visibility, {}),
+  columnToggleOpen: withDecodingDefault(Schema.NullOr(Schema.String), null),
+  rowActionsOpen: withDecodingDefault(Schema.NullOr(Schema.String), null),
+  columnSizing: withDecodingDefault(ColumnSizing, {}),
 });
 
 /** The table's state. */
@@ -176,13 +174,24 @@ export const Event = UiSchema.TaggedEnum({
 /** One of the table's events. */
 export type Event = typeof Event.Type;
 
+/** How a field of a column's id filters that column, read as the column reads its rows. */
+const filterOf = <Row>(
+  fields: Fields<Row> | undefined,
+  id: string,
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a column's value is untyped, as TanStack reads it
+  read: (row: Row) => unknown
+): EngineFilter<Row> | undefined => {
+  const field = fields === undefined ? undefined : fieldOf(fields, id);
+  return field === undefined ? undefined : engineFilterOf(field, read);
+};
+
 /** The engine's input for a definition, a source and a state. */
 const engineInput = <Row>(
   definition: Definition<Row>,
   source: Source<Row>,
   state: State
 ): EngineInput<Row> => {
-  const fields = source.filter?.fields ?? {};
+  const fields = source.filter?.fields;
   const columns: ReadonlyArray<EngineColumn<Row>> = definition.columns.map((column) => ({
     id: column.id,
     read: column.accessor ?? readKey(column.id),
@@ -192,12 +201,13 @@ const engineInput = <Row>(
     minSize: column.minSize,
     maxSize: column.maxSize,
     resizable: column.resizable,
-    filter: Object.hasOwn(fields, column.id) ? {} : undefined,
+    filter: filterOf(fields, column.id, column.accessor ?? readKey(column.id)),
   }));
   const engineState: EngineState = {
     sorting: state.sorting,
     pagination: state.pagination,
-    columnFilters: source.filter === undefined ? [] : parseColumnFilters(source.filter.filters, fields),
+    columnFilters:
+      source.filter === undefined ? [] : parseColumnFilters(source.filter.filters, source.filter.fields),
     rowSelection: state.rowSelection,
     columnVisibility: state.columnVisibility,
     columnSizing: state.columnSizing,
@@ -205,7 +215,8 @@ const engineInput = <Row>(
   return {
     getRowId: definition.getRowId,
     columns,
-    filterColumns: filterOnlyColumns(fields, new Set(columns.map((column) => column.id))),
+    filterColumns:
+      fields === undefined ? [] : filterOnlyColumns(fields, new Set(columns.map((column) => column.id))),
     sorting:
       definition.sorting === undefined
         ? undefined
@@ -323,7 +334,7 @@ export const derive = <Row>(
     selectedRowIds: read.selectedRowIds,
     pageStatus: page?.status,
     refetch: page?.refetch,
-    facets: facetsOf(read.facets),
+    facets: source.filter === undefined ? {} : facetsOf(read.facets, source.filter.fields),
   };
 };
 

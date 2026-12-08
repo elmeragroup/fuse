@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
@@ -51,3 +52,53 @@ export const mountPart = <const Name extends string, A extends Component.Noop, R
     update: ($) => $.model,
     parts: (p) => ({ root: p.part((b) => b.onMount(mount())) }),
   });
+
+/**
+ * A mount that runs `run` once on its host as the host enters the page, on any builder, as a kit
+ * part's mount does: it sends nothing and needs nothing from the view.
+ *
+ * @param name - The mount's name.
+ * @param run - What the mount does with the host.
+ * @returns The mount's factory.
+ */
+export const onceMount = <const Name extends string>(name: Name, run: (host: HTMLElement) => void) =>
+  Mount.makeStream(
+    name,
+    {},
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
+    (host: unknown) =>
+      isHTMLElement(host)
+        ? Stream.fromEffect(
+            Effect.sync(() => {
+              run(host);
+            })
+          ).pipe(Stream.drain)
+        : Stream.empty
+  );
+
+/**
+ * A mount that runs `install` on its host while the host is in the page, and the function `install`
+ * returns when the host leaves, on any builder: it sends nothing and needs nothing from the view.
+ *
+ * @param name - The mount's name.
+ * @param install - Starts the behavior on the host and returns what stops it.
+ * @returns The mount's factory.
+ */
+export const listenerMount = <const Name extends string>(
+  name: Name,
+  install: (host: HTMLElement) => () => void
+) =>
+  Mount.makeStream(
+    name,
+    {},
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
+    (host: unknown) =>
+      isHTMLElement(host)
+        ? Stream.callback<never>(() =>
+            Effect.acquireRelease(
+              Effect.sync(() => install(host)),
+              (stop) => Effect.sync(stop)
+            )
+          )
+        : Stream.empty
+  );

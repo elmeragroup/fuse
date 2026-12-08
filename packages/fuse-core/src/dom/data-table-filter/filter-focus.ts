@@ -1,8 +1,8 @@
 /**
  * The filter's DOM focus algorithms, which read and move focus by what the browser reports, in
- * shadow roots and same-origin frames too. The Root decides when they run.
+ * shadow roots and same-origin frames too. Each renderer decides when they run.
  */
-import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
+import { hasFocus } from "../active-element";
 
 const FOCUSABLE = "input:not([type=hidden]), button, [tabindex]:not([tabindex='-1'])";
 
@@ -30,7 +30,7 @@ export function resolveFocusTarget(scope: HTMLElement): HTMLElement | null {
  * @returns The element that took focus, or `null` when nothing did.
  */
 export function focusEdge(
-  segments: ReadonlySet<HTMLElement> | undefined,
+  segments: Iterable<HTMLElement> | undefined,
   edge: "first" | "last",
   fallback: HTMLElement | null
 ): HTMLElement | null {

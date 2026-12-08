@@ -5,14 +5,18 @@
 import { describe, expect, it } from "vitest";
 
 import { OPERATORS } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { summarize } from "@elmeragroup/fuse-core/components/data-table-filter/filter-summary";
 import { enUS } from "@elmeragroup/fuse-core/components/data-table-filter/intl/en-US";
 import { fiFI } from "@elmeragroup/fuse-core/components/data-table-filter/intl/fi-FI";
 import { nbNO } from "@elmeragroup/fuse-core/components/data-table-filter/intl/nb-NO";
 import { svSE } from "@elmeragroup/fuse-core/components/data-table-filter/intl/sv-SE";
+import {
+  matchOptions,
+  OPTION_LIMIT,
+  snapshotOrder,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 
 import type { OptionFilterField } from "./filter-fields";
-import { summarize } from "./filter-summary";
-import { matchOptions, OPTION_LIMIT, snapshotOrder } from "./option-list";
 
 const STATUS: OptionFilterField = {
   kind: "option",

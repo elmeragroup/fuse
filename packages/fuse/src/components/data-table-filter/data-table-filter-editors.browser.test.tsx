@@ -18,13 +18,13 @@ import {
   captureActions,
   columnFilters,
   CUSTOMER_NORD,
-  finishMotion,
   focusIs,
   Orders,
   popoverOpen,
   renderCounted,
 } from "../../../test/data-table-filter-fixture";
 import type { CountedRender } from "../../../test/data-table-filter-fixture";
+import { finishMotion } from "../../../test/document-motion";
 import { inputNamed, roleNamed } from "../../../test/themed-browser-render";
 import { DataTableFilter } from "./index";
 

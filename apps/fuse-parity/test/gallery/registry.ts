@@ -433,7 +433,15 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
   entry(
     "data-table-filter",
     "DataTableFilter",
-    only("toggle", renderDataTableFilterOracle, mountDataTableFilter)
+    ...each(renderDataTableFilterOracle, mountDataTableFilter, [
+      ["default", "default"],
+      ["server-facets", "server"],
+      ["3000-options", "high"],
+      ["toggle", "toggle"],
+      ["composed-bar", "composed"],
+      ["values-footer", "footer"],
+      ["date-editor", "calendar"],
+    ])
   ),
   entry(
     "date-field",

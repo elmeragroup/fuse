@@ -2,7 +2,10 @@ import * as Predicate from "effect/Predicate";
 
 import type { AnyFilterFacets } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fields";
 
-import type { EngineColumn } from "./data-table-engine";
+import type { EngineColumn, EngineFacet, EngineFilter } from "./data-table-engine";
+import { fieldOf } from "./filter-fields";
+import type { Field, Fields } from "./filter-fields";
+import { isList } from "./readonly-array";
 
 /**
  * Reads a row's key, for a field or column whose id names it, as TanStack's `accessorKey` reads
@@ -23,56 +26,123 @@ export const readKey =
     return Predicate.hasProperty(wrapped, id) ? wrapped[id] : undefined;
   };
 
-/** What a filter field tells the engine about itself: how it reads a row. */
-type FieldReader<Row> = {
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a field reads an untyped cell, which core's filter matching parses
-  readonly accessor?: ((row: Row) => unknown) | undefined;
+/**
+ * How a field's filter reads its column in the engine: its zone, a multi-option field's unique
+ * values, and the facets its editor reads, an option, multi-option or boolean field's counts and a
+ * number field's range. A text or date field takes none.
+ *
+ * @template Row - The table's row type.
+ * @param field - The field.
+ * @param read - How the column reads a row.
+ * @returns The engine's filter.
+ */
+export const engineFilterOf = <Row>(
+  field: Field<Row>,
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a column's value is untyped, as TanStack reads it
+  read: (row: Row) => unknown
+): EngineFilter<Row> => {
+  switch (field.kind) {
+    case "date":
+      return { match: { timeZone: field.timeZone }, facet: "none" };
+    case "number":
+      return { match: {}, facet: "range" };
+    case "multiOption": {
+      const own = field.getUniqueValues;
+      return {
+        match: {},
+        facet: "counts",
+        uniqueValues:
+          own ??
+          ((row) => {
+            const cell = read(row);
+            return isList(cell) ? cell : [cell];
+          }),
+      };
+    }
+    case "option":
+    case "boolean":
+      return { match: {}, facet: "counts" };
+    case "text":
+      return { match: {}, facet: "none" };
+  }
 };
 
 /**
  * The engine columns a fields map adds to a table's: one per field whose id is not one of the
- * table's columns, read as the rule on DataTableFilter's `ToggleField.accessor` says.
+ * table's columns, read as the rule on DataTableFilter's `accessor` says.
  *
+ * @template Row - The table's row type.
  * @param fields - The fields, by id.
  * @param columnIds - The ids of the table's own columns.
  * @returns The filter-only columns.
  */
 export const filterOnlyColumns = <Row>(
-  fields: { readonly [fieldId: string]: FieldReader<Row> },
+  fields: Fields<Row>,
   columnIds: ReadonlySet<string>
 ): ReadonlyArray<EngineColumn<Row>> =>
-  Object.entries(fields).flatMap(([id, field]) =>
-    columnIds.has(id)
-      ? []
-      : [{ id, read: field.accessor ?? readKey(id), sortable: false, hideable: false, filter: {} }]
-  );
+  Object.keys(fields).flatMap((id) => {
+    const field = fieldOf(fields, id);
+    if (field === undefined || columnIds.has(id)) return [];
+    const read = field.accessor ?? readKey(id);
+    return [{ id, read, sortable: false, hideable: false, filter: engineFilterOf(field, read) }];
+  });
 
 /**
- * Each field's facets by field id, in core's shape: value counts among the rows every other filter
- * keeps, each value written as its text, or a number field's range. A toggle field counts the rows
- * that hold the boolean `true` or `false`, under `"true"` and `"false"`, and no other value, since
- * only a boolean matches it. This release fills toggle counts only.
+ * Each field's facets by field id, in core's shape: an option, multi-option or boolean field's
+ * value counts among the rows every other filter keeps, each value written as its text, and a
+ * number field's range. A boolean field counts the rows that hold the boolean `true` or `false`,
+ * under `"true"` and `"false"`, since only a boolean matches it. A multi-option field counts each
+ * value a row holds. A text or date field has none.
  */
 export type Facets = AnyFilterFacets;
 
 /**
- * The engine's facets as plain data, for this release's toggle fields: the counts of the boolean
- * values, each present only when a row holds it.
+ * The engine's facets as plain data, by each field's kind.
  *
+ * @template Row - The table's row type.
  * @param facets - The engine's facets.
+ * @param fields - The fields, by id.
  * @returns The facets by field id.
  */
-export const facetsOf = (facets: ReadonlyMap<string, ReadonlyMap<unknown, number>>): Facets =>
+export const facetsOf = <Row>(facets: ReadonlyMap<string, EngineFacet>, fields: Fields<Row>): Facets =>
   Object.fromEntries(
-    [...facets].map(([id, counts]) => [
-      id,
-      {
-        counts: Object.fromEntries(
-          [true, false].flatMap((value) => {
-            const count = counts.get(value);
-            return count === undefined ? [] : [[String(value), count] as const];
-          })
-        ),
-      },
-    ])
+    [...facets].flatMap(([id, facet]): ReadonlyArray<readonly [string, Facets[string]]> => {
+      const field = fieldOf(fields, id);
+      switch (field?.kind) {
+        case "boolean":
+          return facet.kind === "counts"
+            ? [[id, { counts: countsOf(facet.counts, [true, false]) }] as const]
+            : [];
+        case "option":
+        case "multiOption":
+          return facet.kind === "counts"
+            ? [[id, { counts: countsOf(facet.counts, undefined) }] as const]
+            : [];
+        case "number":
+          return facet.kind === "range" && facet.range !== undefined
+            ? [[id, { range: facet.range }] as const]
+            : [];
+        case "text":
+        case "date":
+        case undefined:
+          return [];
+      }
+    })
+  );
+
+/**
+ * Counts by each value's text: of `only`'s values, each present only when a row holds it, or of
+ * every string value.
+ */
+const countsOf = (
+  counts: ReadonlyMap<unknown, number>,
+  only: ReadonlyArray<boolean> | undefined
+): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    only === undefined
+      ? [...counts].flatMap(([value, count]) => (Predicate.isString(value) ? [[value, count] as const] : []))
+      : only.flatMap((value) => {
+          const count = counts.get(value);
+          return count === undefined ? [] : [[String(value), count] as const];
+        })
   );

@@ -1,12 +1,8 @@
 // The rows, order and cap every value list shares: a value submenu, quick search and the chip's
 // option editor. These are pure functions the parts call while rendering.
 
-import type {
-  FilterKind,
-  FilterValue,
-} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-
 import type { BooleanFilterField, FilterFieldOfKind, FilterOption } from "./filter-fields";
+import type { FilterKind, FilterValue } from "./filter-model";
 
 /**
  * The kinds whose values a list offers. A list commits on each pick, while every other kind edits
@@ -17,8 +13,12 @@ export const LIST_KINDS = ["option", "multiOption", "boolean"] as const;
 /** A kind whose values a list offers. */
 export type ListKind = (typeof LIST_KINDS)[number];
 
-/** A field whose values a list offers: an option, multi-option or boolean field. */
-export type ListField = FilterFieldOfKind<ListKind>;
+/**
+ * A field whose values a list offers: an option, multi-option or boolean field.
+ *
+ * @template TIcon - The renderer's icon type.
+ */
+export type ListField<TIcon> = FilterFieldOfKind<ListKind, TIcon>;
 
 /**
  * Whether a kind's values come from a list.
@@ -55,16 +55,20 @@ export type BooleanLabels = { readonly yes: string; readonly no: string };
  * @returns The name.
  */
 export function booleanLabel(
-  field: Pick<BooleanFilterField, "trueLabel" | "falseLabel">,
+  field: Pick<BooleanFilterField<unknown>, "trueLabel" | "falseLabel">,
   value: boolean,
   labels: BooleanLabels
 ): string {
   return value ? (field.trueLabel ?? labels.yes) : (field.falseLabel ?? labels.no);
 }
 
-/** What a list's order reads: its options and, for an option field, its `order`. */
-export type ListSource = {
-  readonly options: readonly FilterOption[];
+/**
+ * What a list's order reads: its options and, for an option field, its `order`.
+ *
+ * @template TIcon - The renderer's icon type.
+ */
+export type ListSource<TIcon> = {
+  readonly options: readonly FilterOption<string, TIcon>[];
   readonly order?: "options" | "count" | undefined;
 };
 
@@ -77,7 +81,7 @@ export type ListSource = {
  * @param labels - The dictionary's yes and no.
  * @returns The list's options and order.
  */
-export function listSource(field: ListField, labels: BooleanLabels): ListSource {
+export function listSource<TIcon>(field: ListField<TIcon>, labels: BooleanLabels): ListSource<TIcon> {
   if (field.kind !== "boolean") {
     return field;
   }
@@ -95,7 +99,7 @@ export function listSource(field: ListField, labels: BooleanLabels): ListSource 
  * @param filter - The field's filter, if any.
  * @returns The picked values, none for a filter of another kind.
  */
-export function pickedValues(field: ListField, filter: FilterValue | undefined): readonly string[] {
+export function pickedValues(field: ListField<unknown>, filter: FilterValue | undefined): readonly string[] {
   if (filter?.kind !== field.kind) {
     return [];
   }
@@ -110,10 +114,14 @@ export function pickedValues(field: ListField, filter: FilterValue | undefined):
  */
 export const OPTION_LIMIT = 50;
 
-/** A list's order while it is open: the values picked when it opened, then the rest. */
-export type OptionOrder = {
-  readonly pinned: readonly FilterOption[];
-  readonly rest: readonly FilterOption[];
+/**
+ * A list's order while it is open: the values picked when it opened, then the rest.
+ *
+ * @template TIcon - The renderer's icon type.
+ */
+export type OptionOrder<TIcon> = {
+  readonly pinned: readonly FilterOption<string, TIcon>[];
+  readonly rest: readonly FilterOption<string, TIcon>[];
 };
 
 /**
@@ -127,11 +135,11 @@ export type OptionOrder = {
  * @param counts - The option counts, when known.
  * @returns The order.
  */
-export function snapshotOrder(
-  source: ListSource,
+export function snapshotOrder<TIcon>(
+  source: ListSource<TIcon>,
   picked: readonly string[],
   counts: ReadonlyMap<string, number> | undefined
-): OptionOrder {
+): OptionOrder<TIcon> {
   const pickedSet = new Set(picked);
   const pinned = source.options.filter((option) => pickedSet.has(option.value));
   const rest = source.options.filter((option) => !pickedSet.has(option.value));
@@ -147,17 +155,21 @@ export function snapshotOrder(
 
 /** Whether an option's label contains a trimmed query. An empty query matches every option. */
 function labelMatches(
-  option: FilterOption,
+  option: FilterOption<string, unknown>,
   needle: string,
   contains: (text: string, query: string) => boolean
 ): boolean {
   return needle === "" || contains(option.label, needle);
 }
 
-/** The rows a list renders for a query. */
-export type OptionMatches = {
-  readonly pinned: readonly FilterOption[];
-  readonly rest: readonly FilterOption[];
+/**
+ * The rows a list renders for a query.
+ *
+ * @template TIcon - The renderer's icon type.
+ */
+export type OptionMatches<TIcon> = {
+  readonly pinned: readonly FilterOption<string, TIcon>[];
+  readonly rest: readonly FilterOption<string, TIcon>[];
   /** Whether more options match than the list shows, so it shows its "type to narrow" row. */
   readonly more: boolean;
 };
@@ -172,15 +184,15 @@ export type OptionMatches = {
  * @param limit - The most rows to keep.
  * @returns The rows to render and whether more match.
  */
-export function matchOptions(
-  order: OptionOrder,
+export function matchOptions<TIcon>(
+  order: OptionOrder<TIcon>,
   query: string,
   contains: (text: string, query: string) => boolean,
   limit: number
-): OptionMatches {
+): OptionMatches<TIcon> {
   const needle = query.trim();
-  const pinned: FilterOption[] = [];
-  const rest: FilterOption[] = [];
+  const pinned: FilterOption<string, TIcon>[] = [];
+  const rest: FilterOption<string, TIcon>[] = [];
   let shown = 0;
   for (const [list, into] of [
     [order.pinned, pinned],
@@ -200,6 +212,70 @@ export function matchOptions(
   return { pinned, rest, more: false };
 }
 
+/** The query length, trimmed, from which quick search lists option values across fields. */
+export const QUICK_SEARCH_MIN = 2;
+
+/**
+ * Quick search's rows for a query.
+ *
+ * @template F - The renderer's option field type.
+ */
+export type QuickSearch<F extends { readonly options: readonly FilterOption<string, unknown>[] }> = {
+  /** Each matching value with its field, field by field and in config order. */
+  readonly rows: readonly {
+    readonly fieldId: string;
+    readonly field: F;
+    readonly option: F["options"][number];
+  }[];
+  /** Whether more values match than the rows hold, so the menu shows its "type to narrow" row. */
+  readonly more: boolean;
+};
+
+/**
+ * Quick search: from `QUICK_SEARCH_MIN` typed characters on, the option values whose label
+ * contains the query, across the given option and multi-option fields in their order, each
+ * field's values in config order, the first `limit` across fields. A shorter query lists none.
+ *
+ * @param fields - The option and multi-option fields, as `[id, field]` entries in the menu's order.
+ * @param query - The menu's search text.
+ * @param contains - The locale's matcher.
+ * @param limit - The most rows to keep.
+ * @returns The rows and whether more match.
+ */
+export function quickSearch<F extends { readonly options: readonly FilterOption<string, unknown>[] }>(
+  fields: readonly (readonly [string, F])[],
+  query: string,
+  contains: (text: string, query: string) => boolean,
+  limit: number
+): QuickSearch<F> {
+  const needle = query.trim();
+  const rows: QuickSearch<F>["rows"][number][] = [];
+  if (needle.length < QUICK_SEARCH_MIN) {
+    return { rows, more: false };
+  }
+  for (const [fieldId, field] of fields) {
+    for (const option of field.options) {
+      if (!contains(option.label, needle)) {
+        continue;
+      }
+      if (rows.length === limit) {
+        return { rows, more: true };
+      }
+      rows.push({ fieldId, field, option });
+    }
+  }
+  return { rows, more: false };
+}
+
+/**
+ * A list's order by value: the values picked when it opened, then the rest, each in the order the
+ * list showed them. An `OptionOrder` is one.
+ */
+export type ValueOrder = {
+  readonly pinned: readonly { readonly value: string }[];
+  readonly rest: readonly { readonly value: string }[];
+};
+
 /**
  * A list's order against the field's current options, for an action that must reach every option
  * while the list stays open. Options that are still offered keep their place, taken as the list
@@ -211,9 +287,12 @@ export function matchOptions(
  * @param options - The field's current options.
  * @returns The order over the current options.
  */
-export function currentOrder(order: OptionOrder, options: readonly FilterOption[]): OptionOrder {
+export function currentOrder<TIcon>(
+  order: ValueOrder,
+  options: readonly FilterOption<string, TIcon>[]
+): OptionOrder<TIcon> {
   const byValue = new Map(options.map((option) => [option.value, option]));
-  const kept = (list: readonly FilterOption[]) =>
+  const kept = (list: ValueOrder["rest"]) =>
     list.flatMap((option) => {
       const current = byValue.get(option.value);
       return current === undefined ? [] : [current];
@@ -238,15 +317,15 @@ export function currentOrder(order: OptionOrder, options: readonly FilterOption[
  * @param limit - The most options to return.
  * @returns The options, at most `limit` of them.
  */
-export function unpickedMatches(
-  order: OptionOrder,
+export function unpickedMatches<TIcon>(
+  order: OptionOrder<TIcon>,
   query: string,
   contains: (text: string, query: string) => boolean,
   picked: ReadonlySet<string>,
   limit: number
-): readonly FilterOption[] {
+): readonly FilterOption<string, TIcon>[] {
   const needle = query.trim();
-  const found: FilterOption[] = [];
+  const found: FilterOption<string, TIcon>[] = [];
   for (const list of [order.pinned, order.rest]) {
     for (const option of list) {
       if (found.length === limit) {

@@ -440,6 +440,47 @@ export function operatorChoices(
   return all;
 }
 
+/**
+ * The operators an operator list offers: `operatorChoices`, and first the list's current operator
+ * when they leave it out, such as an editor's draft operator, so the list can show it.
+ *
+ * @param field - The field.
+ * @param applied - The applied filter, if any.
+ * @param current - The list's current operator.
+ * @returns The operators, in menu order.
+ */
+export function operatorMenu(
+  field: OperatorPolicy,
+  applied: FilterValue | undefined,
+  current: FilterOperator
+): readonly FilterOperator[] {
+  const choices = operatorChoices(field, applied);
+  return choices.includes(current) ? choices : [current, ...choices];
+}
+
+/**
+ * The entries with `id` moved to `index`, held to the list's end, such as a ghost chip's filter
+ * returning to its place.
+ *
+ * @param entries - The entries.
+ * @param id - The entry to move.
+ * @param index - Where it goes.
+ * @returns The entries, the same array when none has `id`.
+ */
+export function moveEntry<Entry extends { readonly id: string }>(
+  entries: readonly Entry[],
+  id: string,
+  index: number
+): readonly Entry[] {
+  const entry = entries.find((item) => item.id === id);
+  if (entry === undefined) {
+    return entries;
+  }
+  const rest = entries.filter((item) => item.id !== id);
+  rest.splice(Math.min(index, rest.length), 0, entry);
+  return rest;
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 /**

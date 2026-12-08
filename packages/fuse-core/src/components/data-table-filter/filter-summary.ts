@@ -5,14 +5,13 @@
 // the runtime supplies can still differ by engine, such as a currency's name under
 // `currencyDisplay: "name"`.
 
-import type { FilterValue } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import { dateTimeFormat, listFormat, numberFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
-import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
-import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
-
-import type { SupportedLocale } from "../../intl/locale-context";
-import type { FilterField } from "./filter-fields";
+import { dateTimeFormat, listFormat, numberFormat } from "../../internal/intl-cache";
+import { canonicalSpaces } from "../../intl/canonical-spaces";
+import { rangeSeparator } from "../../intl/range-separator";
+import type { SupportedLocale } from "../../intl/supported-locale";
+import type { FilterField, FilterOption } from "./filter-fields";
 import { optionsOf } from "./filter-fields";
+import type { FilterValue } from "./filter-model";
 import { booleanLabel } from "./option-list";
 
 /** A summary and the whole value it may shorten. */
@@ -38,6 +37,32 @@ export type SummaryStrings = {
 /** The number of option labels a summary shows before "+N". */
 const VISIBLE_OPTIONS = 2;
 
+/** The number of a chip's first values whose icons it shows. */
+const ICON_VALUES = 3;
+
+/**
+ * The options whose icons a chip shows before its summary: those of its first three values that
+ * have an icon, in value order. The first option wins on a repeated value, as in the summary.
+ *
+ * @template TIcon - The renderer's icon type.
+ * @param value - The filter.
+ * @param field - Its field, for the options.
+ * @returns The options, none for a value that is not an option kind.
+ */
+export function chipIcons<TIcon>(
+  value: FilterValue,
+  field: FilterField<TIcon>
+): readonly FilterOption<string, TIcon>[] {
+  if (value.kind !== "option" && value.kind !== "multiOption") {
+    return [];
+  }
+  const options = optionsOf(field);
+  return value.values.slice(0, ICON_VALUES).flatMap((item) => {
+    const option = options.find((candidate) => candidate.value === item);
+    return option?.icon === undefined ? [] : [option];
+  });
+}
+
 function utcDay(iso: string): Date {
   return new Date(`${iso}T00:00:00Z`);
 }
@@ -53,14 +78,14 @@ function utcDay(iso: string): Date {
  */
 export function summarize(
   value: FilterValue,
-  field: FilterField,
+  field: FilterField<unknown>,
   locale: SupportedLocale,
   strings: SummaryStrings
 ): FilterSummary {
   switch (value.kind) {
     case "option":
     case "multiOption": {
-      // First option wins on a repeated value, as the chip's icon lookup does.
+      // First option wins on a repeated value, as `chipIcons` does.
       const labelOf = new Map<string, string>();
       for (const option of optionsOf(field)) {
         if (!labelOf.has(option.value)) labelOf.set(option.value, option.label);

@@ -6,7 +6,7 @@
 
 import type { SupportedLocale } from "../../intl/supported-locale";
 import { firstDayOfWeek } from "../../temporal/week-info";
-import type { IsoDate } from "./filter-model";
+import type { FilterOperator, IsoDate } from "./filter-model";
 
 /** A preset a date field can offer. Each is a whole calendar period, or a span ending today. */
 export type DatePresetKey =
@@ -120,4 +120,43 @@ export function datePresetRange(
  */
 export function isOneDayPreset(key: DatePresetKey): boolean {
   return key === "today" || key === "yesterday";
+}
+
+/** The filter a date preset writes: `isBetween` over its range, or `is` on its one day. */
+export type DatePresetWrite = {
+  readonly operator: FilterOperator<"date">;
+  readonly values: readonly IsoDate[];
+};
+
+/** A preset a date editor offers, with the filter it writes. */
+export type DatePresetOffer = { readonly key: DatePresetKey; readonly write: DatePresetWrite };
+
+/**
+ * The presets a date editor offers, in the field's order, or the default five when it lists none.
+ * A key listed twice shows once, at its first place. Each writes `isBetween` over its range. On a
+ * field whose operators leave out `isBetween`, Today and Yesterday write `is` on their day if the
+ * field allows it, and the editor leaves the other presets out.
+ *
+ * @param keys - The field's `presets`, if any.
+ * @param today - Today's calendar date in the field's time zone.
+ * @param locale - The locale, which decides the first day of a week.
+ * @param allowed - The operators the field allows.
+ * @returns The presets the editor shows, with what each writes.
+ */
+export function datePresetOffers(
+  keys: readonly DatePresetKey[] | undefined,
+  today: IsoDate,
+  locale: SupportedLocale,
+  allowed: readonly FilterOperator[]
+): readonly DatePresetOffer[] {
+  return [...new Set(keys ?? DEFAULT_DATE_PRESETS)].flatMap((key): readonly DatePresetOffer[] => {
+    const range = datePresetRange(key, today, locale);
+    if (allowed.includes("isBetween")) {
+      return [{ key, write: { operator: "isBetween", values: range } }];
+    }
+    if (isOneDayPreset(key) && allowed.includes("is")) {
+      return [{ key, write: { operator: "is", values: [range[0]] } }];
+    }
+    return [];
+  });
 }

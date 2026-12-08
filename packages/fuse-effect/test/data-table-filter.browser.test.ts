@@ -191,13 +191,17 @@ describe("DataTableFilter toggle", () => {
     await expect.element(trigger()).toHaveFocus();
 
     await userEvent.keyboard("{Enter}");
-    const menu = page.getByRole("menu", { name: "Filter" });
+    const menu = page.getByRole("dialog", { name: "Add filter" });
     await expect.element(menu).toBeVisible();
     await expect.element(trigger()).toHaveAttribute("aria-expanded", "true");
     // The popup opens just below the Trigger, as React Fuse's does, once its open motion settles:
     // nearer to it than the Trigger is tall.
     const { bottom, height } = button.getBoundingClientRect();
-    const gap = () => htmlElement(menu.element(), "the menu").getBoundingClientRect().top - bottom;
+    const gap = () =>
+      htmlElement(
+        document.querySelector('[data-slot="data-table-filter-content"]'),
+        "the menu"
+      ).getBoundingClientRect().top - bottom;
     await expect.poll(gap).toBeGreaterThanOrEqual(0);
     expect(gap()).toBeLessThan(height);
 
@@ -358,3 +362,7 @@ describe("DataTableFilter chip strip", () => {
     expect(turn()).toBe(false);
   });
 });
+
+// The editors, the add menu, the value popover and the values footer, ported from React Fuse's
+// data-table-filter, data-table-filter-editors and data-table-filter-values-footer browser suites.
+// Their expectations are React Fuse's, written out by hand from the suites' six orders.
