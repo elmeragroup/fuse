@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compileStandaloneCss, writeCoreSheets } from "@elmeragroup/fuse-core/scripts/core-css";
+import { assertDeclarationsBesideModules } from "@elmeragroup/fuse-core/scripts/declarations";
 import { copyCoreFlags } from "@elmeragroup/fuse-core/scripts/flags";
 import type { ReleaseStamp } from "@elmeragroup/fuse-core/scripts/release-stamp";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
@@ -20,6 +21,7 @@ import { writeStandaloneSource } from "./standalone-source.ts";
 export function buildPackage(release?: ReleaseStamp): void {
   const dist = join(packageRoot, "dist");
   runCommand("pnpm", ["exec", "tsdown"], packageRoot);
+  assertDeclarationsBesideModules(dist);
   writeCoreSheets(packageRoot, dist);
   writeStandaloneSource(dist, join(packageRoot, ".cache/standalone-source"));
   compileStandaloneCss(packageRoot, join(packageRoot, "scripts/standalone.css"), join(dist, "styles.css"));
