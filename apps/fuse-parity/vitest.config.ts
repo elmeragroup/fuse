@@ -50,6 +50,10 @@ const optimizeDeps = {
     "@elmeragroup/fuse-effect > clsx",
     "@elmeragroup/fuse-effect > tailwind-merge",
     "@elmeragroup/fuse-effect > tailwind-variants/lite",
+    // The DataTable engines: TanStack's React adapter for the oracles, its core for Fuse for Effect UI.
+    "@tanstack/react-table",
+    "@elmeragroup/fuse-effect > @tanstack/table-core",
+    "@elmeragroup/fuse-effect > @tanstack/table-core/store-reactivity-bindings",
     // Every `effect` module the two renderers' Effect sources, this app and its tests import, read
     // when the config loads, so a component's new import needs no edit here.
     ...effectSpecifiers(

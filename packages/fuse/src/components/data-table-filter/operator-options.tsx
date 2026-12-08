@@ -5,12 +5,16 @@
 
 import type { ReactElement } from "react";
 
+import type {
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { operatorChoices } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+
 import type { SelectContentProps } from "../select/select";
 import { SelectContent, SelectItem } from "../select/select";
 import { useFilterInternals } from "./data-table-filter-context";
 import type { FilterField } from "./filter-fields";
-import type { FilterOperator, FilterValue } from "./filter-model";
-import { operatorChoices } from "./filter-model";
 
 /** One operator in the Select, with its label. */
 export type OperatorItem = { readonly value: FilterOperator; readonly label: string };

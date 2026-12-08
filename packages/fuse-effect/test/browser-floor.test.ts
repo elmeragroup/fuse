@@ -1,9 +1,13 @@
 import bcd from "@mdn/browser-compat-data" with { type: "json" };
 import type { SupportStatement } from "@mdn/browser-compat-data";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { BROWSER_FLOOR as FUSE_FLOOR } from "../../fuse/scripts/browser-floor.ts";
+import { BROWSER_FLOOR_APPROVALS as FUSE_APPROVALS } from "../../fuse/test/browser-floor-approvals.ts";
+import { browserFloorProblems, describeFloorProblem } from "../../fuse/test/browser-floor.ts";
 import { BROWSER_FLOOR } from "../scripts/browser-floor.ts";
+import { BROWSER_FLOOR_APPROVALS, BROWSER_FLOOR_EQUIVALENCES, LEFT_OUT } from "./browser-floor-approvals.ts";
 
 // Unit under test: the floor this package declares. Oracles: Fuse's CSS floor, and the first
 // release of each engine with the Popover API's method and attribute, read from
@@ -36,5 +40,28 @@ describe("browser floor", () => {
       .map(([feature, statement]) => firstRelease(statement, feature, engine))
       .reduce(later, FUSE_FLOOR[engine]);
     expect(BROWSER_FLOOR[engine]).toBe(expected);
+  });
+});
+
+describe("the built stylesheet at the browser floor", () => {
+  it("relies on no feature above the floor without an approved fallback", () => {
+    // Why a test: oxlint reads no CSS, and the sheet is a built artifact. Unit under test: every
+    // declaration, selector and at-rule in `dist/styles.css`. Oracle: MDN's browser-compat-data
+    // first versions against this package's floor, and the approvals that name each fallback. The
+    // package's `test` task depends on its `build`.
+    const path = new URL("../dist/styles.css", import.meta.url);
+    expect(existsSync(path), path.pathname).toBe(true);
+    const sheet = { name: "styles.css", css: readFileSync(path, "utf8") };
+    expect(
+      browserFloorProblems([sheet], BROWSER_FLOOR_APPROVALS, BROWSER_FLOOR_EQUIVALENCES, BROWSER_FLOOR).map(
+        describeFloorProblem
+      )
+    ).toEqual([]);
+  });
+
+  it("leaves out only approvals Fuse's list holds", () => {
+    // A left-out entry that names no Fuse approval would excuse nothing and stay unnoticed.
+    const fuseWheres = new Set(FUSE_APPROVALS.map((approval) => approval.where));
+    expect([...LEFT_OUT.keys()].filter((where) => !fuseWheres.has(where))).toEqual([]);
   });
 });

@@ -2,12 +2,13 @@
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { DotsThree } from "../../icons/generated/dots-three";
 import { Button } from "../button/button";
 import { DropdownMenuContent, DropdownMenuRoot, DropdownMenuTrigger } from "../dropdown-menu/dropdown-menu";
-import { dataTableVariants } from "./data-table-variants";
-import { dataTableStrings } from "./intl";
 
 const { actionsCell } = dataTableVariants();
 

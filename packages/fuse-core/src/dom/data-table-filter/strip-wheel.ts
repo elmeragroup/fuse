@@ -67,10 +67,11 @@ function inlineScrollOf(strip: HTMLElement): InlineScroll {
 }
 
 /**
- * A ref callback that lets a vertical mouse wheel scroll a sideways strip. React's `onWheel` is
- * passive and cannot keep the page from scrolling, so the listener is native. A turn the strip
- * cannot take scrolls the page as usual, and a turn a descendant already canceled stays canceled.
- * The jump is instant, as a native wheel scroll is.
+ * Lets a vertical mouse wheel scroll a sideways strip, as React Fuse's ref callback and Fuse for
+ * Effect UI's mount install it. The listener is native and not passive, since a passive one, such as
+ * React's `onWheel`, cannot keep the page from scrolling. A turn the strip cannot take scrolls the
+ * page as usual, and a turn a descendant already canceled stays canceled. The jump is instant, as a
+ * native wheel scroll is.
  *
  * @param strip - The strip, a horizontal scroll box.
  * @returns The listener's removal.

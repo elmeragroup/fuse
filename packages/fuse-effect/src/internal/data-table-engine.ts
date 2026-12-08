@@ -1,0 +1,399 @@
+/**
+ * The DataTable's engine: TanStack Table's core, behind plain data. It is the package's one importer
+ * of `@tanstack/table-core`, and nothing it returns or takes names a TanStack type, so the public
+ * modules and fuse-core stay free of them.
+ *
+ * Each call builds one fresh table from the consumer's state, which it controls slice by slice,
+ * reads what it needs, and drops the table. `derive` reads rows, columns, the row count and the
+ * facets. `filterRows` reads only the rows the filters keep and the facets. `apply` runs one of
+ * TanStack's mutators, captures the updater it hands the slice's change handler, and resolves it
+ * against the state it was given. TanStack's own resets stay off, through `autoResetAll: false`:
+ * the DataTable's reducer owns every reset.
+ *
+ * The table names each column by its id behind `COLUMN_PREFIX`, so no public id meets an id TanStack
+ * reserves, such as its global facet's `__global__`. Every id the engine takes or returns is the
+ * public one.
+ *
+ * The table uses table-core's store bindings with `schedule` replaced by a no-op. Each memoized
+ * row model queues an `onAfterUpdate` callback through `schedule`, which would outlive the call and
+ * run against a table nothing reads again. The bindings' `addSubscription` and `unmount`, which
+ * throw, run only for wrapped external atoms, which these bindings turn off.
+ */
+import {
+  columnFacetingFeature,
+  columnFilteringFeature,
+  constructTable,
+  createFacetedRowModel,
+  createFacetedUniqueValues,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  rowPaginationFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+} from "@tanstack/table-core";
+import type { ColumnDef, Updater } from "@tanstack/table-core";
+import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings";
+
+import { createDataTableFilterFn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fn";
+import type { MatchOptions } from "@elmeragroup/fuse-core/components/data-table-filter/filter-match";
+import type { DataTableFilterState } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+
+/** One sorted column, first in the list sorts first. */
+export type EngineSort = { readonly id: string; readonly desc: boolean };
+
+/** The page on screen and the rows a page holds. */
+export type EnginePagination = { readonly pageIndex: number; readonly pageSize: number };
+
+/** The slices the engine controls. */
+export type EngineState = {
+  readonly sorting: ReadonlyArray<EngineSort>;
+  readonly pagination: EnginePagination;
+  readonly columnFilters: DataTableFilterState;
+};
+
+/**
+ * One column: its id, how it reads a row, whether it sorts, and how a filter on it matches. A
+ * column with `filter` takes Fuse's filter values.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineColumn<Row> = {
+  readonly id: string;
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a column's value is untyped, as TanStack reads it; the cells parse it through core's cellValueOf
+  readonly read: (row: Row) => unknown;
+  readonly sortable: boolean;
+  readonly filter?: MatchOptions | undefined;
+};
+
+/** How the table sorts: TanStack's removal, multi-sort and multi-sort cap. */
+export type EngineSorting = {
+  readonly removal: boolean;
+  readonly multi: boolean;
+  readonly maxMultiSortColCount?: number | undefined;
+};
+
+/**
+ * Who pages the rows: the table, `client`, the server, `manual`, or nobody, which shows every row.
+ */
+export type EnginePaging = "client" | "manual" | "none";
+
+/**
+ * Everything one call reads: the setup the definition fixes, the rows and the state.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineInput<Row> = {
+  readonly getRowId: (row: Row) => string;
+  /** The table's own columns, whose values each row carries. */
+  readonly columns: ReadonlyArray<EngineColumn<Row>>;
+  /** The columns only a filter reads, which count and match rows but add no value to a row. */
+  readonly filterColumns: ReadonlyArray<EngineColumn<Row>>;
+  readonly sorting: EngineSorting | undefined;
+  readonly paging: EnginePaging;
+  readonly data: ReadonlyArray<Row>;
+  readonly state: EngineState;
+};
+
+/**
+ * A row on the current page.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineRow<Row> = {
+  readonly id: string;
+  readonly original: Row;
+  /** Each of the table's own columns' value, by column id. */
+  readonly values: ReadonlyMap<string, unknown>;
+};
+
+/** A column's sort state. */
+export type EngineColumnState = {
+  readonly id: string;
+  readonly canSort: boolean;
+  readonly sorted: "asc" | "desc" | false;
+};
+
+/**
+ * What the engine reads from a table.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineSnapshot<Row> = {
+  /** The rows on the current page, sorted and filtered. */
+  readonly rows: ReadonlyArray<EngineRow<Row>>;
+  readonly columns: ReadonlyArray<EngineColumnState>;
+  /** The rows the filters keep, before paging. */
+  readonly rowCount: number;
+  /** The page index the rows were read at. */
+  readonly pageIndex: number;
+  /**
+   * For each filtered column, each value's count among the rows every other filter keeps, as
+   * TanStack's faceted unique values count them.
+   */
+  readonly facets: ReadonlyMap<string, ReadonlyMap<unknown, number>>;
+};
+
+/**
+ * A change `apply` makes through one of TanStack's mutators. A page move needs none: the DataTable
+ * resolves it from the page status it shows. A page-size pick keeps the top row of the page
+ * `pageIndexAt` names, which it reads from the count of rows the filters keep, as `derive` does.
+ * The count is a function, so a server-paged table, whose total is the server's, never counts.
+ */
+export type EngineAction =
+  | { readonly _tag: "toggleSort"; readonly columnId: string; readonly multi: boolean }
+  | {
+      readonly _tag: "setPageSize";
+      readonly size: number;
+      readonly pageIndexAt: (rowCount: () => number) => number;
+    };
+
+/** The updaters a mutator handed the change handlers, at most one per slice. */
+type Captured = {
+  sorting?: Updater<Array<EngineSort>>;
+  pagination?: Updater<EnginePagination>;
+};
+
+const resolve = <T>(updater: Updater<T> | undefined, previous: T): T =>
+  updater === undefined ? previous : updater instanceof Function ? updater(previous) : updater;
+
+/** table-core's store bindings without their microtask, so a call leaves no work behind. */
+const bindings = () => ({ ...storeReactivityBindings(), schedule: () => undefined });
+
+const features = () =>
+  tableFeatures({
+    coreReactivityFeature: bindings(),
+    rowSortingFeature,
+    rowPaginationFeature,
+    columnFilteringFeature,
+    columnFacetingFeature,
+    sortedRowModel: createSortedRowModel(),
+    paginatedRowModel: createPaginatedRowModel(),
+    filteredRowModel: createFilteredRowModel(),
+    facetedRowModel: createFacetedRowModel(),
+    facetedUniqueValues: createFacetedUniqueValues(),
+    sortFns,
+  });
+
+type Features = ReturnType<typeof features>;
+
+/**
+ * A row as the table holds it. TanStack takes objects or arrays only, and the consumer's row type
+ * is any type, so each row travels in a box.
+ */
+type Boxed<Row> = { readonly row: Row };
+
+/** The prefix of each column's id inside the table. */
+const COLUMN_PREFIX = "fuse:";
+
+const tableId = (id: string): string => `${COLUMN_PREFIX}${id}`;
+
+/** The sorting as the table holds it, under the prefixed column ids. */
+const tableSorting = (sorting: ReadonlyArray<EngineSort>): Array<EngineSort> =>
+  sorting.map((sort) => ({ id: tableId(sort.id), desc: sort.desc }));
+
+/** A sort read back from the table, under its public column id. */
+const publicSort = (sort: EngineSort): EngineSort => ({
+  id: sort.id.startsWith(COLUMN_PREFIX) ? sort.id.slice(COLUMN_PREFIX.length) : sort.id,
+  desc: sort.desc,
+});
+
+/** What `build` reads: an input whose row ids may read each row's index, as TanStack's own do. */
+type BuildInput<Row> = Omit<EngineInput<Row>, "getRowId"> & {
+  readonly getRowId: (row: Row, index: number) => string;
+};
+
+/**
+ * Builds a fresh table over the input, with change handlers that record the updaters into
+ * `captured`.
+ */
+const build = <Row>(input: BuildInput<Row>, captured: Captured) => {
+  const { state, paging, sorting, getRowId } = input;
+  const all = [...input.columns, ...input.filterColumns];
+  const columns: Array<ColumnDef<Features, Boxed<Row>, unknown>> = all.map((column) => ({
+    id: tableId(column.id),
+    accessorFn: (boxed) => column.read(boxed.row),
+    enableSorting: column.sortable,
+    ...(column.filter === undefined
+      ? { enableColumnFilter: false }
+      : { filterFn: createDataTableFilterFn(column.filter) }),
+  }));
+  return constructTable<Features, Boxed<Row>>({
+    features: features(),
+    columns,
+    data: input.data.map((row) => ({ row })),
+    getRowId: (boxed, index) => getRowId(boxed.row, index),
+    autoResetAll: false,
+    enableSorting: sorting !== undefined,
+    enableSortingRemoval: sorting?.removal ?? true,
+    enableMultiSort: sorting?.multi ?? true,
+    // TanStack's own cap when the definition names none.
+    maxMultiSortColCount: sorting?.maxMultiSortColCount ?? Number.MAX_SAFE_INTEGER,
+    // A table nobody pages shows every row, as TanStack's paginated model does under manual paging.
+    manualPagination: paging !== "client",
+    state: {
+      sorting: tableSorting(state.sorting),
+      pagination: { ...state.pagination },
+      columnFilters: state.columnFilters.map((entry) => ({ id: tableId(entry.id), value: entry.value })),
+    },
+    onSortingChange: (updater) => {
+      captured.sorting = updater;
+    },
+    onPaginationChange: (updater) => {
+      captured.pagination = updater;
+    },
+  });
+};
+
+/**
+ * The rows the filters keep, before sorting and paging. It reads only the filtered columns.
+ *
+ * @template Row - The table's row type.
+ * @param input - The setup, rows and state.
+ * @returns The row count.
+ */
+export const filteredRowCount = <Row>(input: EngineInput<Row>): number =>
+  build(input, {}).getFilteredRowModel().rows.length;
+
+type Table<Row> = ReturnType<typeof build<Row>>;
+
+/**
+ * Each filtered column's facets, the table's and the filter's own: each value's count among the rows
+ * every other filter keeps.
+ */
+const columnFacets = <Row>(
+  table: Table<Row>,
+  input: BuildInput<Row>
+): ReadonlyMap<string, ReadonlyMap<unknown, number>> =>
+  new Map(
+    [...input.columns, ...input.filterColumns].flatMap((column) => {
+      const tableColumn = column.filter === undefined ? undefined : table.getColumn(tableId(column.id));
+      return tableColumn === undefined ? [] : [[column.id, tableColumn.getFacetedUniqueValues()] as const];
+    })
+  );
+
+/**
+ * Reads the table the input describes, at the page index `pageIndexAt` gives for the rows the
+ * filters keep. The table counts those rows before it sorts them, and reads the page from the same
+ * table, so each row's values are read once.
+ *
+ * @template Row - The table's row type.
+ * @param input - The setup, rows and state.
+ * @param pageIndexAt - The page index to read at, from the filtered row count.
+ * @returns The current page's rows, the columns' sort state, the counts and the facets.
+ */
+export const derive = <Row>(
+  input: EngineInput<Row>,
+  pageIndexAt: (rowCount: number) => number
+): EngineSnapshot<Row> => {
+  const table = build(input, {});
+  const rowCount = table.getFilteredRowModel().rows.length;
+  const pageIndex = pageIndexAt(rowCount);
+  if (pageIndex !== input.state.pagination.pageIndex) {
+    // Only the pagination slice changes, so the filtered and sorted models keep their memos.
+    table.setOptions((options) => ({
+      ...options,
+      state: { ...options.state, pagination: { ...input.state.pagination, pageIndex } },
+    }));
+  }
+  const rows = table.getRowModel().rows.map((row) => ({
+    id: row.id,
+    original: row.original.row,
+    values: new Map(input.columns.map((column) => [column.id, row.getValue(tableId(column.id))] as const)),
+  }));
+  const columns = input.columns.map((column) => {
+    const tableColumn = table.getColumn(tableId(column.id));
+    return {
+      id: column.id,
+      canSort: tableColumn?.getCanSort() ?? false,
+      sorted: tableColumn?.getIsSorted() ?? false,
+    };
+  });
+  return { rows, columns, rowCount, pageIndex, facets: columnFacets(table, input) };
+};
+
+/**
+ * What `filterRows` reads: the rows the filters keep and the facets.
+ *
+ * @template Row - The table's row type.
+ */
+export type EngineMatch<Row> = {
+  /** The rows every filter keeps, in their order. */
+  readonly rows: ReadonlyArray<Row>;
+  /** As `EngineSnapshot`'s. */
+  readonly facets: ReadonlyMap<string, ReadonlyMap<unknown, number>>;
+};
+
+/**
+ * Filters rows through a table of filter columns alone, for a filter without a DataTable. The table
+ * neither sorts nor pages, and its rows take their index as their id, as TanStack's do by default.
+ *
+ * @template Row - The table's row type.
+ * @param columns - The filter's columns.
+ * @param data - The rows.
+ * @param columnFilters - The filters.
+ * @returns The rows the filters keep and the facets.
+ */
+export const filterRows = <Row>(
+  columns: ReadonlyArray<EngineColumn<Row>>,
+  data: ReadonlyArray<Row>,
+  columnFilters: DataTableFilterState
+): EngineMatch<Row> => {
+  const input: BuildInput<Row> = {
+    getRowId: (_row, index) => String(index),
+    columns: [],
+    filterColumns: columns,
+    sorting: undefined,
+    paging: "none",
+    data,
+    state: { sorting: [], pagination: { pageIndex: 0, pageSize: 1 }, columnFilters },
+  };
+  const table = build(input, {});
+  return {
+    rows: table.getFilteredRowModel().rows.map((row) => row.original.row),
+    facets: columnFacets(table, input),
+  };
+};
+
+/**
+ * Runs one of TanStack's mutators on the table the input describes and resolves the updater it
+ * produces against the input's state, at the page index a page-size pick names. A mutator that
+ * changes nothing leaves the state as it was.
+ *
+ * @template Row - The table's row type.
+ * @param input - The setup, rows and state.
+ * @param action - The change.
+ * @returns The next sorting and pagination.
+ */
+export const apply = <Row>(
+  input: EngineInput<Row>,
+  action: EngineAction
+): Pick<EngineState, "sorting" | "pagination"> => {
+  const captured: Captured = {};
+  const table = build(input, captured);
+  // TanStack's page-size updater reads only the pagination it is handed, so it resolves at the page
+  // the pick names, and the table keeps its own.
+  const pagination =
+    action._tag === "setPageSize"
+      ? {
+          ...input.state.pagination,
+          pageIndex: action.pageIndexAt(() => table.getFilteredRowModel().rows.length),
+        }
+      : input.state.pagination;
+  switch (action._tag) {
+    case "toggleSort":
+      table.getColumn(tableId(action.columnId))?.toggleSorting(undefined, action.multi);
+      break;
+    case "setPageSize":
+      table.setPageSize(action.size);
+      break;
+  }
+  return {
+    sorting:
+      captured.sorting === undefined
+        ? input.state.sorting
+        : resolve(captured.sorting, tableSorting(input.state.sorting)).map(publicSort),
+    pagination: resolve(captured.pagination, pagination),
+  };
+};

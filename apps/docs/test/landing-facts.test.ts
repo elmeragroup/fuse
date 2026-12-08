@@ -34,15 +34,16 @@ function dictionariesUnder(root: string): string[] {
 }
 
 describe("landingFacts", () => {
-  it.each(Object.entries(librarySources))(
-    "lists exactly the locales every component dictionary in %s's source ships rows for",
-    (_name, root) => {
-      const dictionaries = dictionariesUnder(root);
-      expect(dictionaries.length).toBeGreaterThan(0);
-      const locales = [...landingFacts({ density: [] }, []).locales].sort();
-      for (const dir of dictionaries) {
-        expect(localeRowFiles(dir).sort(), path.relative(root, dir)).toEqual(locales);
-      }
+  // A source root may hold no dictionary of its own, as Fuse's does once core holds them all, so the
+  // count that proves the walk found the dictionaries spans both roots.
+  it("lists exactly the locales every component dictionary in Fuse's and core's source ships rows for", () => {
+    const dictionaries = Object.values(librarySources).flatMap((root) =>
+      dictionariesUnder(root).map((dir) => ({ root, dir }))
+    );
+    expect(dictionaries.length).toBeGreaterThan(0);
+    const locales = [...landingFacts({ density: [] }, []).locales].sort();
+    for (const { root, dir } of dictionaries) {
+      expect(localeRowFiles(dir).sort(), path.relative(root, dir)).toEqual(locales);
     }
-  );
+  });
 });

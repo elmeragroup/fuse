@@ -2,12 +2,21 @@
 
 import type { ReactElement } from "react";
 
+import {
+  formatCurrencyCell,
+  formatDateOnlyCell,
+  formatDateTimeCell,
+  formatNumberCell,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import type {
+  DateFormatOptions,
+  DateTimeFormatOptions,
+  NumberFormatOptions,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocale } from "../../intl/locale-context";
-import { formatCurrencyCell, formatDateCell, formatNumberCell } from "./data-table-format";
-import type { DateFormatOptions, DateTimeFormatOptions, NumberFormatOptions } from "./data-table-format";
-import { dataTableVariants } from "./data-table-variants";
 
 const { cellNumber } = dataTableVariants();
 
@@ -98,7 +107,7 @@ export function DataTableDate({
   const { locale, timeZone } = useLocale();
   return (
     <span data-slot="data-table-date" className={className}>
-      {formatDateCell(locale, value, { dateStyle, ...options, timeZone: options.timeZone ?? timeZone })}
+      {formatDateOnlyCell(locale, value, { ...options, dateStyle }, timeZone)}
     </span>
   );
 }
@@ -117,12 +126,7 @@ export function DataTableDateTime({
   const { locale, timeZone } = useLocale();
   return (
     <span data-slot="data-table-date-time" className={className}>
-      {formatDateCell(locale, value, {
-        dateStyle,
-        timeStyle,
-        ...options,
-        timeZone: options.timeZone ?? timeZone,
-      })}
+      {formatDateTimeCell(locale, value, { ...options, dateStyle, timeStyle }, timeZone)}
     </span>
   );
 }

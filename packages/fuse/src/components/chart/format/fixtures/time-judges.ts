@@ -4,7 +4,8 @@
  * `time-literals.ts`. `README.md` names each source. The hand-written slot labels run through the
  * public `formatChartSlot`, so every engine places each slot by its own zone data.
  */
-import { formatDateTime } from "../../../../intl/date-time-join";
+import { formatDateTime } from "@elmeragroup/fuse-core/intl/date-time-join";
+
 import type { SupportedLocale } from "../../../../intl/locale-context";
 import { formatChartSlot } from "../../chart-format";
 import { formatTime } from "../time-format";

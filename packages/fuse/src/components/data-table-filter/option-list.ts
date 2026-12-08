@@ -1,8 +1,12 @@
 // The rows, order and cap every value list shares: a value submenu, quick search and the chip's
 // option editor. These are pure functions the parts call while rendering.
 
+import type {
+  FilterKind,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+
 import type { BooleanFilterField, FilterFieldOfKind, FilterOption } from "./filter-fields";
-import type { FilterKind, FilterValue } from "./filter-model";
 
 /**
  * The kinds whose values a list offers. A list commits on each pick, while every other kind edits

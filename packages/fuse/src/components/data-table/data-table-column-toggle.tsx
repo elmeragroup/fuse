@@ -2,6 +2,8 @@
 
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { SlidersHorizontal } from "../../icons/generated/sliders-horizontal";
 import { definedProps } from "../../internal/defined-props";
@@ -14,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "../dropdown-menu/dropdown-menu";
 import type { ColumnToggleSource, VisibilityColumnSource } from "./data-table-source";
-import { dataTableStrings } from "./intl";
 
 /** Props for `DataTable.ColumnToggle`. */
 export type DataTableColumnToggleProps<TColumn extends VisibilityColumnSource> = Omit<

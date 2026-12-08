@@ -2,10 +2,11 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
 import { Checkbox } from "../checkbox/checkbox";
 import type { SelectAllSource, SelectRowSource } from "./data-table-source";
-import { dataTableStrings } from "./intl";
 
 type CheckboxProps = ComponentProps<typeof Checkbox>;
 

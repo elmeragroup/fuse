@@ -2,7 +2,7 @@
 // filter's date presets read it on a server without the polyfill. A table rather than
 // `Intl.Locale#getWeekInfo`, so the answer never depends on an engine's Intl data.
 
-import type { SupportedLocale } from "../intl/locale-context";
+import type { SupportedLocale } from "../intl/supported-locale";
 
 /** A day of the week as Temporal numbers it: Monday is 1 and Sunday is 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;

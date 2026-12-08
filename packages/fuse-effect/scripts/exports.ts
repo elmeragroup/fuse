@@ -15,9 +15,16 @@ import type { Statement } from "oxc-parser";
 
 /**
  * The entries the root barrel leaves out, which a consumer imports by subpath only: the artwork
- * entries and the flag assets.
+ * entries, the flag assets, and the DataTable entries, which load TanStack Table's core.
  */
-const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set(["emoji", "flags", "icons", "illustrations"]);
+const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
+  "data-table",
+  "data-table-filter",
+  "emoji",
+  "flags",
+  "icons",
+  "illustrations",
+]);
 
 /** The exports that follow the JS entries: the stylesheets and the flag files. */
 const FILE_EXPORTS = {
@@ -200,7 +207,7 @@ const barrelSource = (entries: ReadonlyArray<EntryExports>): string =>
   [
     "/**",
     " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `scripts/exports.ts` writes it from the entries in",
-    " * `src`. Icons, illustrations, emoji and flags stay subpath-only.",
+    " * `src`. Icons, illustrations, emoji, flags and the DataTable entries stay subpath-only.",
     " */",
     ...entries.flatMap(({ name, values, types }) => [
       ...(values.length > 0 ? [reExport("export", values, name)] : []),

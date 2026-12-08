@@ -1,4 +1,4 @@
-import type { IsoWeekday } from "./week-info";
+import type { IsoWeekday } from "@elmeragroup/fuse-core/temporal/week-info";
 
 /**
  * The weeks a month's day grid shows: every week that holds one of the month's days, each seven

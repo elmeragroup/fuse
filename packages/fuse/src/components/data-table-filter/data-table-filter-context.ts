@@ -10,6 +10,13 @@ import { createContext, use, useCallback, useLayoutEffect, useRef, useState } fr
 import type { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import type {
+  DataTableFilterState,
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 import type { SupportedLocale } from "../../intl/locale-context";
@@ -18,8 +25,6 @@ import type { DataTableFilterCompositionRule } from "./data-table-filter-error";
 import type { FacetReader } from "./filter-facets";
 import type { FilterField, FilterFieldMap } from "./filter-fields";
 import { resolveFocusTarget } from "./filter-focus";
-import type { DataTableFilterState, FilterKind, FilterOperator, FilterValue } from "./filter-model";
-import type { DataTableFilterStringKey } from "./intl";
 import type { ListField, OptionOrder } from "./option-list";
 import type { StripPress } from "./strip-press";
 

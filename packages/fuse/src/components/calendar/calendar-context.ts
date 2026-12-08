@@ -7,8 +7,9 @@
 
 import { createContext, use } from "react";
 
+import type { IsoWeekday } from "@elmeragroup/fuse-core/temporal/week-info";
+
 import type { SupportedLocale } from "../../intl/locale-context";
-import type { IsoWeekday } from "../../temporal/week-info";
 import type { CalendarValueChangeReason } from "./calendar-change-details";
 import type { CalendarPageBehavior, DayBounds, FocusMove, VisibleMonths } from "./calendar-dates";
 import { useCalendarSelector } from "./calendar-store";

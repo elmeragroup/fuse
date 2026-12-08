@@ -3,6 +3,9 @@
 import { Fragment, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, CSSProperties, MouseEvent, ReactElement, ReactNode } from "react";
 
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
 import { pressesRegion } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
@@ -34,8 +37,6 @@ import type {
   RowsSource,
   SizingStateSource,
 } from "./data-table-source";
-import { dataTableVariants } from "./data-table-variants";
-import { dataTableStrings } from "./intl";
 
 const {
   emptyCell,
@@ -140,25 +141,6 @@ type BodyState = {
   /** Replaces the localized "No results." text of the empty row. */
   empty?: ReactNode;
 };
-
-/** Skeleton rows never exceed this, whatever the page size. */
-const MAX_SKELETON_ROWS = 10;
-
-/** Skeleton rows for a table without pagination. */
-const DEFAULT_SKELETON_ROWS = 5;
-
-/**
- * The number of skeleton rows a loading table shows.
- *
- * @param pageSize - The table's page size, or `undefined` without `rowPaginationFeature`.
- * @returns The page size clamped to one to ten, or five without a page size.
- */
-export function skeletonRowCount(pageSize: number | undefined): number {
-  if (pageSize === undefined || Number.isNaN(pageSize)) {
-    return DEFAULT_SKELETON_ROWS;
-  }
-  return Math.min(MAX_SKELETON_ROWS, Math.max(1, Math.floor(pageSize)));
-}
 
 /** The number of columns a full-width row spans, which is the visible leaf columns. */
 function visibleColumnCount(table: RowsSource<unknown>): number {

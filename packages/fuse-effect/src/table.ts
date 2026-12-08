@@ -32,8 +32,8 @@
  *   `VerticalTableKey` takes `h.th.attr("scope", "row")` as `element` for a row header, and
  *   `VerticalTableHeader` another heading, where React Fuse takes `render`. A row's `hidden` option
  *   is React Fuse's `isHidden`, and a cell's `loading` its `isLoading`.
- * - No weighted layout: React Fuse's DataTable hands its table a minimum width, which this package
- *   has no DataTable to do.
+ * - No weighted layout: React Fuse's DataTable hands its table a minimum width for weighted
+ *   columns. This package's DataTable has no column sizing yet, so its tables take none.
  */
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

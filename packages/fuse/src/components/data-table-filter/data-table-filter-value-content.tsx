@@ -12,6 +12,14 @@ import type { ComponentProps, KeyboardEvent, ReactElement, ReactNode } from "rea
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 
+import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  convertValues,
+  filterValuesEqual,
+  findFilter,
+  isToggleOn,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import {
   overlayPositionerClass,
   overlayResizingPopupClass,
@@ -46,13 +54,10 @@ import {
   DataTableFilterTextEditor,
 } from "./data-table-filter-editors";
 import { DataTableFilterCompositionError } from "./data-table-filter-error";
-import { dataTableFilterSlots as slots } from "./data-table-filter-variants";
 import { draftFor, draftSays, draftWrite } from "./editor-draft";
 import type { DraftValues, EditorDraft } from "./editor-draft";
 import type { FilterField } from "./filter-fields";
 import { resolveFocusTarget } from "./filter-focus";
-import type { FilterOperator } from "./filter-model";
-import { convertValues, filterValuesEqual, findFilter, isToggleOn } from "./filter-model";
 import { OperatorOptions, useOperatorItems } from "./operator-options";
 import { isListField } from "./option-list";
 

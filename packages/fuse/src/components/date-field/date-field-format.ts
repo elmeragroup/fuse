@@ -7,8 +7,8 @@
 
 import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
 import { canonicalSpaces } from "@elmeragroup/fuse-core/intl/canonical-spaces";
+import { formatDateTime, formatDateTimeToParts } from "@elmeragroup/fuse-core/intl/date-time-join";
 
-import { formatDateTime, formatDateTimeToParts } from "../../intl/date-time-join";
 import type { DateGranularity, TemporalValue } from "../../temporal/temporal-value";
 import type { DateDraft, EditableSegmentType, HourCycle } from "./date-draft";
 import { scopeShows } from "./date-input-scope";

@@ -11,7 +11,7 @@ import type { LooksModule } from "../looks-case";
  *
  * @returns What removes the rule.
  */
-function stopPulse(): () => void {
+export function stopPulse(): () => void {
   const style = document.createElement("style");
   style.textContent =
     '[data-slot="skeleton"], [data-slot="skeleton-reveal-bone"] { animation: none !important; }';

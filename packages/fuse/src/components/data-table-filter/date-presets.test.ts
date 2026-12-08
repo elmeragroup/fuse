@@ -3,8 +3,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_DATE_PRESETS, datePresetRange, isOneDayPreset } from "./date-presets";
-import type { DatePresetKey } from "./date-presets";
+import {
+  DEFAULT_DATE_PRESETS,
+  datePresetRange,
+  isOneDayPreset,
+} from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
+import type { DatePresetKey } from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
 
 // 2026-10-21 is a Wednesday.
 const TODAY = "2026-10-21";
