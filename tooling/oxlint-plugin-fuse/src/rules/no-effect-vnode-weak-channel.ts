@@ -6,13 +6,24 @@ import { variableOf } from "../resolve.ts";
 /** The weak collections, whose key type says what they tag. */
 const WEAK = new Set(["WeakSet", "WeakMap"]);
 
+/** The global types that take any object as a key, a builder or a node included. */
+const ANY_OBJECT: ReadonlySet<string> = new Set(["Object", "WeakKey"]);
+
+/** The type a local alias stands for or a type parameter is constrained to, else `null`. */
+const namedType = (declaration: ESTree.Node): ESTree.TSType | null => {
+  if (declaration.type === "TSTypeAliasDeclaration") return declaration.typeAnnotation;
+  if (declaration.type === "TSTypeParameter") return declaration.constraint;
+  return null;
+};
+
 /**
- * Whether a key type can hold a view value: `object`, the global `Object`, a type `namesViewType`
- * places as a view value, a local alias of one of these, or a union or an intersection with one.
+ * Whether a key type can hold a view value: `object`, the global `Object` or `WeakKey`, a type
+ * `namesViewType` places as a view value, a local alias or a type parameter whose type or
+ * constraint is one of these, or a union or an intersection with one.
  *
  * @param context - The rule context.
  * @param type - The key type.
- * @param seen - The aliases on the walk, so an alias cycle ends.
+ * @param seen - The aliases and type parameters on the walk, so a cycle ends.
  */
 const holdsViewValue = (
   context: Context,
@@ -24,13 +35,15 @@ const holdsViewValue = (
     return type.types.some((member) => holdsViewValue(context, member, seen));
   if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
     const variable = variableOf(context, type.typeName);
-    if (type.typeName.name === "Object" && variable === undefined) return true;
+    if (ANY_OBJECT.has(type.typeName.name) && variable === undefined) return true;
     const [definition, ...others] = variable?.defs ?? [];
-    const alias = others.length === 0 ? definition?.node : undefined;
+    const declaration = others.length === 0 ? definition?.node : undefined;
+    const target = declaration === undefined ? null : namedType(declaration);
     if (
-      alias?.type === "TSTypeAliasDeclaration" &&
-      !seen.has(alias) &&
-      holdsViewValue(context, alias.typeAnnotation, new Set(seen).add(alias))
+      declaration !== undefined &&
+      target !== null &&
+      !seen.has(declaration) &&
+      holdsViewValue(context, target, new Set(seen).add(declaration))
     )
       return true;
   }
@@ -44,7 +57,7 @@ const holdsViewValue = (
  * lands on the wrong node. Pass it through a part's options or a `p.part` layer instead. A weak
  * collection keyed by a DOM node, an event or a model of Fuse's own is fine.
  *
- * Scope: `new WeakSet<K>()` and `new WeakMap<K, V>()` whose `K` is `object`, `Object`, or a
+ * Scope: `new WeakSet<K>()` and `new WeakMap<K, V>()` whose `K` is `object`, `Object`, `WeakKey`, or a
  * builder, element, node or view helper type of `effect/ui/View`, `effect/ui/html/Html`,
  * `effect/ui/kit` or Fuse's `internal/styled.ts`, through a namespace or a named import under any
  * local name, a local alias or a type parameter's constraint. Another type of those modules, such

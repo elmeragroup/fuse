@@ -34,6 +34,8 @@ ruleTester.run("no-effect-vnode-weak-channel", noEffectVnodeWeakChannel, {
     },
     // A collection that is not weak.
     { code: "const seen = new Set<object>();" },
+    // A local type that shadows the global `WeakKey`.
+    { code: "type WeakKey = Element; const seen = new WeakSet<WeakKey>();" },
   ],
   invalid: [
     {
@@ -93,6 +95,19 @@ ruleTester.run("no-effect-vnode-weak-channel", noEffectVnodeWeakChannel, {
     {
       code: "const tagged = new WeakSet<Object>();",
       errors: viewKey("WeakSet"),
+    },
+    {
+      // The global `WeakKey` takes any object, a builder included.
+      code: "const roots = new WeakSet<WeakKey>();",
+      errors: viewKey("WeakSet"),
+    },
+    {
+      code: "const tag = <K extends object>() => new WeakSet<K>();",
+      errors: viewKey("WeakSet"),
+    },
+    {
+      code: "const tag = <K extends WeakKey>() => new WeakMap<K, string>();",
+      errors: viewKey("WeakMap"),
     },
     {
       code: "const roots = new WeakSet();",

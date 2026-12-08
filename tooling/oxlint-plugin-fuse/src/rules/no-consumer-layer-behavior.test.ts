@@ -134,6 +134,22 @@ ruleTester.run("no-consumer-layer-behavior", noConsumerLayerBehavior, {
       // A local function's result is no builder, whatever it takes.
       code: "const rowOf = (element) => rows.get(element); const watch = (options) => rowOf(options.element).on('change', Changed());",
     },
+    {
+      // The bridge's decorative builders are fresh builders Fuse made from a tag name.
+      code: `
+        import { decorativeElement } from "./internal/styled";
+        const icon = (tag) => decorativeElement(tag).on("click", handler);`,
+    },
+    {
+      code: `
+        import { decorativeVoidElement } from "./internal/styled";
+        const rule = (tag) => decorativeVoidElement(tag).onMount(Mount());`,
+    },
+    {
+      code: `
+        import { decorativeElement } from "./internal/styled";
+        const caret = () => decorativeElement("span").forward((node) => node.onMount(Mount()));`,
+    },
   ],
   invalid: [
     {

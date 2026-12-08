@@ -95,6 +95,9 @@ function importOf(alternative: Alt): ImportRef | undefined {
     : undefined;
 }
 
+/** The builder bridge's functions that make a fresh builder from a tag name rather than decorate one. */
+const FRESH_BRIDGE_BUILDERS: ReadonlySet<string> = new Set(["decorativeElement", "decorativeVoidElement"]);
+
 /** Fuse's builder bridge, `internal/styled.ts`, as a relative import names it. */
 const STYLED_MODULE = /^\.{1,2}\/(?:.*\/)?styled(?:\.ts)?$/u;
 
@@ -229,7 +232,8 @@ export function namesViewType(
  * Where a value comes from, as far as the file alone tells:
  *
  * - `fresh`: a builder Fuse made: from the view helper, such as `h.div`, with an Effect UI
- *   constructor, such as `new View.ElementBuilder("div")`, or held in a `const` typed as one.
+ *   constructor, such as `new View.ElementBuilder("div")`, from a tag name through the bridge's
+ *   `decorativeElement`, or held in a `const` typed as one.
  * - `part`: the builder a `p.part` layer of an `Html.component` decorates.
  * - `consumer`: the consumer's builder, by evidence: an `element` option, a parameter typed as a
  *   view value, a `forward` hook's node, or a parameter a builder method or a bridge helper drew.
@@ -414,8 +418,9 @@ const decoratesPart = (context: Context, fn: ESTree.Node): boolean =>
  * 5. A parameter is a part's builder in the decoration `p.part` takes, a `forward` hook's node
  *    takes the hook's builder unless Fuse made it, a parameter typed as a view value or
  *    destructured from `element` is the consumer's, and any other is a `parameter`.
- * 6. A member read off the view helper and an Effect UI constructor's `new` are fresh, a read of
- *    `element` is the consumer's, and a call to a View function that builds nodes is a `node`.
+ * 6. A member read off the view helper, an Effect UI constructor's `new` and a builder the bridge
+ *    makes from a tag name, such as `decorativeElement("span")`, are fresh, a read of `element` is
+ *    the consumer's, and a call to a View function that builds nodes is a `node`.
  *
  * @param context - The rule context.
  * @returns The resolver.
@@ -464,7 +469,9 @@ export function makeOriginResolver(context: Context): (node: ESTree.Node) => Ori
     if (callee.type === "MemberExpression" && isHelper(callee.object)) return "fresh";
     const imports = importsOf(context, callee);
     if (imports.some((ref) => ref.source === VIEW_MODULE && NODE_BUILDERS.has(ref.imported))) return "node";
-    // Every call into the builder bridge decorates the builder it takes or reads a value off it.
+    if (imports.some((ref) => isStyledModule(ref.source) && FRESH_BRIDGE_BUILDERS.has(ref.imported)))
+      return "fresh";
+    // Every other call into the builder bridge decorates the builder it takes or reads a value off it.
     const bridged = imports.some((ref) => EFFECT_UI_MODULES.has(ref.source) || isStyledModule(ref.source));
     if (bridged) return confirmed(decoratedOrigin(call, seen));
     return isPartCall(callee) ? decoratedOrigin(call, seen) : "unknown";

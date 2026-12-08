@@ -19,9 +19,9 @@ const GUARDS: ReadonlySet<string> = new Set(["isElementBuilder"]);
  *
  * Scope: an `instanceof` whose right operand resolves to `effect/ui/View`'s `ElementBuilder` or
  * `ContainerBuilder`, or `effect/ui/html/Html`'s `Element` or `VoidElement`, and a call to
- * `effect/ui/View`'s `isElementBuilder`, its public form of the same check, through a namespace or
- * a named import under any local name. A local class or function of the same name is not Effect
- * UI's.
+ * `effect/ui/View`'s `isElementBuilder`, its public form of the same check, or the function passed
+ * as a callback, such as `items.filter(View.isElementBuilder)`, through a namespace or a named
+ * import under any local name. A local class or function of the same name is not Effect UI's.
  */
 export const noEffectElementBuilderCheck: Rule = {
   meta: {
@@ -42,8 +42,13 @@ export const noEffectElementBuilderCheck: Rule = {
     return {
       CallExpression(node) {
         const name = importedFrom(context, node.callee, VIEW_MODULE, GUARDS);
-        if (name === undefined) return;
-        context.report({ node, messageId: "guard", data: { name: `View.${name}` } });
+        if (name !== undefined) context.report({ node, messageId: "guard", data: { name: `View.${name}` } });
+        // One passed as a callback, such as `items.filter(View.isElementBuilder)`, checks each item.
+        for (const argument of node.arguments) {
+          const passed = importedFrom(context, argument, VIEW_MODULE, GUARDS);
+          if (passed !== undefined)
+            context.report({ node: argument, messageId: "guard", data: { name: `View.${passed}` } });
+        }
       },
       BinaryExpression(node) {
         if (node.operator !== "instanceof") return;

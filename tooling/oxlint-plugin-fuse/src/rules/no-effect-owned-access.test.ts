@@ -77,5 +77,10 @@ ruleTester.run("no-effect-owned-access", noEffectOwnedAccess, {
       code: "const layers = (menu, options) => menu.item({ element: options.element }).owned;",
       errors: [{ messageId: "owned" }],
     },
+    {
+      // A builder the bridge made from a tag name.
+      code: "import { decorativeElement } from './internal/styled'; const layers = () => decorativeElement('span').owned;",
+      errors: [{ messageId: "owned" }],
+    },
   ],
 });

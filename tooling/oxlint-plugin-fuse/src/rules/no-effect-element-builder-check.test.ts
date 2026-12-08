@@ -64,5 +64,14 @@ ruleTester.run("no-effect-element-builder-check", noEffectElementBuilderCheck, {
       code: "import { VoidElement as Void } from 'effect/ui/html/Html'; element instanceof Void;",
       errors: [{ messageId: "check", data: { name: "Html.VoidElement" } }],
     },
+    {
+      // The guard passed as a callback checks each item it is given.
+      code: `${VIEW} const builders = items.filter(View.isElementBuilder);`,
+      errors: [{ messageId: "guard", data: { name: "View.isElementBuilder" } }],
+    },
+    {
+      code: "import { isElementBuilder } from 'effect/ui/View'; const builders = items.filter(isElementBuilder);",
+      errors: [{ messageId: "guard", data: { name: "View.isElementBuilder" } }],
+    },
   ],
 });
