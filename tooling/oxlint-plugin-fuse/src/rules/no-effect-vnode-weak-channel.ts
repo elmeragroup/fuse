@@ -1,54 +1,9 @@
-import type { Context, ESTree, Rule } from "@oxlint/plugins";
+import type { Rule } from "@oxlint/plugins";
 
-import { namesViewType } from "../effect-ui.ts";
-import { variableOf } from "../resolve.ts";
+import { holdsViewValue } from "../effect-ui.ts";
 
 /** The weak collections, whose key type says what they tag. */
 const WEAK = new Set(["WeakSet", "WeakMap"]);
-
-/** The global types that take any object as a key, a builder or a node included. */
-const ANY_OBJECT: ReadonlySet<string> = new Set(["Object", "WeakKey"]);
-
-/** The type a local alias stands for or a type parameter is constrained to, else `null`. */
-const namedType = (declaration: ESTree.Node): ESTree.TSType | null => {
-  if (declaration.type === "TSTypeAliasDeclaration") return declaration.typeAnnotation;
-  if (declaration.type === "TSTypeParameter") return declaration.constraint;
-  return null;
-};
-
-/**
- * Whether a key type can hold a view value: `object`, the global `Object` or `WeakKey`, a type
- * `namesViewType` places as a view value, a local alias or a type parameter whose type or
- * constraint is one of these, or a union or an intersection with one.
- *
- * @param context - The rule context.
- * @param type - The key type.
- * @param seen - The aliases and type parameters on the walk, so a cycle ends.
- */
-const holdsViewValue = (
-  context: Context,
-  type: ESTree.TSType,
-  seen: ReadonlySet<ESTree.Node> = new Set()
-): boolean => {
-  if (type.type === "TSObjectKeyword") return true;
-  if (type.type === "TSUnionType" || type.type === "TSIntersectionType")
-    return type.types.some((member) => holdsViewValue(context, member, seen));
-  if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
-    const variable = variableOf(context, type.typeName);
-    if (ANY_OBJECT.has(type.typeName.name) && variable === undefined) return true;
-    const [definition, ...others] = variable?.defs ?? [];
-    const declaration = others.length === 0 ? definition?.node : undefined;
-    const target = declaration === undefined ? null : namedType(declaration);
-    if (
-      declaration !== undefined &&
-      target !== null &&
-      !seen.has(declaration) &&
-      holdsViewValue(context, target, new Set(seen).add(declaration))
-    )
-      return true;
-  }
-  return namesViewType(context, type);
-};
 
 /**
  * A `WeakSet` or `WeakMap` keyed by builders, elements or nodes passes a fact from one

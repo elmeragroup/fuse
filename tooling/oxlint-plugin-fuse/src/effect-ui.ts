@@ -190,6 +190,53 @@ const isViewTypeImport = (head: ImportRef, rest: ReadonlyArray<string>): boolean
   return isStyledModule(ref.source) && STYLED_TYPES.has(ref.imported);
 };
 
+/** The global types that take any object as a key, a builder or a node included. */
+const ANY_OBJECT: ReadonlySet<string> = new Set(["Object", "WeakKey"]);
+
+/**
+ * Whether a binding is a global: unbound, or declared by the config's `env` with no definition in
+ * the file, as `env: { builtin: true }` declares `Object`.
+ */
+const isGlobal = (variable: Variable | undefined): boolean =>
+  variable === undefined || variable.defs.length === 0;
+
+/**
+ * The walker behind `namesViewType` and `holdsViewValue`. With `includeAnyObject`, a type that
+ * takes any object, `object` or the global `Object` or `WeakKey`, also matches.
+ *
+ * @param context - The rule context.
+ * @param type - Any type node.
+ * @param includeAnyObject - Whether a type that takes any object matches.
+ * @param seen - The aliases and type parameters on the walk, so a cycle ends.
+ */
+const matchesViewType = (
+  context: Context,
+  type: ESTree.TSType,
+  includeAnyObject: boolean,
+  seen: ReadonlySet<ESTree.Node>
+): boolean => {
+  if (type.type === "TSObjectKeyword") return includeAnyObject;
+  if (type.type === "TSUnionType" || type.type === "TSIntersectionType")
+    return type.types.some((member) => matchesViewType(context, member, includeAnyObject, seen));
+  if (type.type === "TSIndexedAccessType") return matchesViewType(context, type.objectType, false, seen);
+  if (type.type !== "TSTypeReference") return false;
+  let head: ESTree.Node = type.typeName;
+  while (head.type === "TSQualifiedName") head = head.left;
+  if (head.type !== "Identifier") return false;
+  const ref = typeImportOf(context, head);
+  if (ref !== undefined) return isViewTypeImport(ref, (nameChain(type.typeName) ?? []).slice(1));
+  if (head !== type.typeName) return false;
+  if (includeAnyObject && ANY_OBJECT.has(head.name) && isGlobal(variableOf(context, head))) return true;
+  const declaration = definitionOf(context, head)?.node;
+  if (declaration === undefined || seen.has(declaration)) return false;
+  const next = new Set(seen).add(declaration);
+  if (declaration.type === "TSTypeAliasDeclaration")
+    return matchesViewType(context, declaration.typeAnnotation, includeAnyObject, next);
+  if (declaration.type === "TSTypeParameter" && declaration.constraint !== null)
+    return matchesViewType(context, declaration.constraint, includeAnyObject, next);
+  return false;
+};
+
 /**
  * Whether a type names an Effect UI view value: a builder, element, node or view helper type of
  * `effect/ui/View`, `effect/ui/html/Html` or `effect/ui/kit`, through a namespace, a barrel's
@@ -200,32 +247,23 @@ const isViewTypeImport = (head: ImportRef, rest: ReadonlyArray<string>): boolean
  *
  * @param context - The rule context.
  * @param type - Any type node.
- * @param seen - The aliases on the walk, so an alias cycle ends.
  * @returns `true` for a type that holds a builder, an element, a node or the view helper.
  */
-export function namesViewType(
-  context: Context,
-  type: ESTree.TSType,
-  seen: ReadonlySet<ESTree.Node> = new Set()
-): boolean {
-  if (type.type === "TSUnionType" || type.type === "TSIntersectionType")
-    return type.types.some((member) => namesViewType(context, member, seen));
-  if (type.type === "TSIndexedAccessType") return namesViewType(context, type.objectType, seen);
-  if (type.type !== "TSTypeReference") return false;
-  let head: ESTree.Node = type.typeName;
-  while (head.type === "TSQualifiedName") head = head.left;
-  if (head.type !== "Identifier") return false;
-  const ref = typeImportOf(context, head);
-  if (ref !== undefined) return isViewTypeImport(ref, (nameChain(type.typeName) ?? []).slice(1));
-  if (head !== type.typeName) return false;
-  const declaration = definitionOf(context, head)?.node;
-  if (declaration === undefined || seen.has(declaration)) return false;
-  const next = new Set(seen).add(declaration);
-  if (declaration.type === "TSTypeAliasDeclaration")
-    return namesViewType(context, declaration.typeAnnotation, next);
-  if (declaration.type === "TSTypeParameter" && declaration.constraint !== null)
-    return namesViewType(context, declaration.constraint, next);
-  return false;
+export function namesViewType(context: Context, type: ESTree.TSType): boolean {
+  return matchesViewType(context, type, false, new Set());
+}
+
+/**
+ * Whether a type can hold a view value: a type `namesViewType` places, or one that takes any
+ * object, `object` or the global `Object` or `WeakKey`, directly, through a local alias or a type
+ * parameter's constraint, or as a member of a union or an intersection.
+ *
+ * @param context - The rule context.
+ * @param type - Any type node.
+ * @returns `true` for a type whose values may be a builder, an element, a node or the view helper.
+ */
+export function holdsViewValue(context: Context, type: ESTree.TSType): boolean {
+  return matchesViewType(context, type, true, new Set());
 }
 
 /**
