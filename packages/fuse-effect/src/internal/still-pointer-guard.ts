@@ -79,8 +79,8 @@ const holdStillPointer = (root: HTMLElement) => {
     const state: PointerState = {
       last: undefined,
       held: undefined,
-      entered: new WeakSet(),
-      lost: new WeakSet(),
+      entered: new WeakSet<Element>(),
+      lost: new WeakSet<Element>(),
     };
     pointers.set(pointerId, state);
     return state;

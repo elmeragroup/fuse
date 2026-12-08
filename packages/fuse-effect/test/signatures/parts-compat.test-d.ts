@@ -103,6 +103,9 @@ type FuseParts<F> = F extends (h: Html.H<"pressed">, options: infer Options) => 
   ? ViewParts<Options>
   : never;
 
+/** A row of the Fuse record `F` against the kit's `K`: no part that fails to stand in, none left out. */
+type StandsIn<F, K> = readonly [Exactly<Incompatible<F, K>, never>, Exactly<Missing<F, K>, never>];
+
 // The check itself: a part the kit's accepts is compatible, and one that narrows the builder it
 // takes or drops the kit's requirements is not.
 type KitButtonPart = View.Part<"button", [], "Store">;
@@ -155,77 +158,53 @@ export const missingNamesADroppedSharedPart: Exactly<
 const Size = Schema.Literals(["s", "m"]);
 
 // Collapsible, Form, Accordion, Avatar, Checkbox and Field draw a kit component of the same name.
-export const collapsible: [
-  Exactly<Incompatible<FuseParts<typeof Collapsible<"pressed">>, KitParts<typeof KitCollapsible>>, never>,
-  Exactly<Missing<FuseParts<typeof Collapsible<"pressed">>, KitParts<typeof KitCollapsible>>, never>,
-] = [true, true];
-export const form: [
-  Exactly<Incompatible<FuseParts<typeof Form<"pressed">>, KitParts<typeof KitForm>>, never>,
-  Exactly<Missing<FuseParts<typeof Form<"pressed">>, KitParts<typeof KitForm>>, never>,
-] = [true, true];
-export const accordion: [
-  Exactly<Incompatible<FuseParts<typeof Accordion<"pressed">>, KitParts<typeof KitAccordion>>, never>,
-  Exactly<Missing<FuseParts<typeof Accordion<"pressed">>, KitParts<typeof KitAccordion>>, never>,
-] = [true, true];
-export const avatar: [
-  Exactly<Incompatible<FuseParts<typeof Avatar<"pressed">>, KitParts<typeof KitAvatar>>, never>,
-  Exactly<Missing<FuseParts<typeof Avatar<"pressed">>, KitParts<typeof KitAvatar>>, never>,
-] = [true, true];
-export const checkbox: [
-  Exactly<Incompatible<FuseParts<typeof Checkbox<"pressed">>, KitParts<typeof KitCheckbox>>, never>,
-  Exactly<Missing<FuseParts<typeof Checkbox<"pressed">>, KitParts<typeof KitCheckbox>>, never>,
-] = [true, true];
-export const field: [
-  Exactly<Incompatible<FuseParts<typeof Field<"pressed">>, KitParts<typeof KitField>>, never>,
-  Exactly<Missing<FuseParts<typeof Field<"pressed">>, KitParts<typeof KitField>>, never>,
-] = [true, true];
+export const collapsible: StandsIn<
+  FuseParts<typeof Collapsible<"pressed">>,
+  KitParts<typeof KitCollapsible>
+> = [true, true];
+export const form: StandsIn<FuseParts<typeof Form<"pressed">>, KitParts<typeof KitForm>> = [true, true];
+export const accordion: StandsIn<FuseParts<typeof Accordion<"pressed">>, KitParts<typeof KitAccordion>> = [
+  true,
+  true,
+];
+export const avatar: StandsIn<FuseParts<typeof Avatar<"pressed">>, KitParts<typeof KitAvatar>> = [true, true];
+export const checkbox: StandsIn<FuseParts<typeof Checkbox<"pressed">>, KitParts<typeof KitCheckbox>> = [
+  true,
+  true,
+];
+export const field: StandsIn<FuseParts<typeof Field<"pressed">>, KitParts<typeof KitField>> = [true, true];
 
 // Switch is the kit's view function, so its parts are the kit's.
-export const switchParts: [
-  Exactly<
-    Incompatible<FuseParts<typeof Switch<"pressed", View.Content<"pressed">>>, KitSwitchParts<"pressed">>,
-    never
-  >,
-  Exactly<
-    Missing<FuseParts<typeof Switch<"pressed", View.Content<"pressed">>>, KitSwitchParts<"pressed">>,
-    never
-  >,
-] = [true, true];
+export const switchParts: StandsIn<
+  FuseParts<typeof Switch<"pressed", View.Content<"pressed">>>,
+  KitSwitchParts<"pressed">
+> = [true, true];
 
 // The overlays: Dialog, AlertDialog, whose kit function hands its view the kit Dialog's parts, Sheet
 // on the kit's Drawer, Popover, Tooltip, DropdownMenu on
 // the kit's Menu, and NavigationMenu.
-export const dialog: [
-  Exactly<Incompatible<FuseParts<typeof Dialog<"pressed">>, KitParts<typeof KitDialog>>, never>,
-  Exactly<Missing<FuseParts<typeof Dialog<"pressed">>, KitParts<typeof KitDialog>>, never>,
-] = [true, true];
-export const alertDialog: [
-  Exactly<Incompatible<FuseParts<typeof AlertDialog<"pressed">>, KitAlertDialogParts>, never>,
-  Exactly<Missing<FuseParts<typeof AlertDialog<"pressed">>, KitAlertDialogParts>, never>,
-] = [true, true];
-export const sheet: [
-  Exactly<Incompatible<FuseParts<typeof Sheet<"pressed">>, KitParts<typeof KitDrawer>>, never>,
-  Exactly<Missing<FuseParts<typeof Sheet<"pressed">>, KitParts<typeof KitDrawer>>, never>,
-] = [true, true];
-export const popover: [
-  Exactly<Incompatible<FuseParts<typeof Popover<"pressed">>, KitParts<typeof KitPopover>>, never>,
-  Exactly<Missing<FuseParts<typeof Popover<"pressed">>, KitParts<typeof KitPopover>>, never>,
-] = [true, true];
-export const tooltip: [
-  Exactly<Incompatible<FuseParts<typeof Tooltip<"pressed">>, KitParts<typeof KitTooltip>>, never>,
-  Exactly<Missing<FuseParts<typeof Tooltip<"pressed">>, KitParts<typeof KitTooltip>>, never>,
-] = [true, true];
-export const dropdownMenu: [
-  Exactly<Incompatible<FuseParts<typeof DropdownMenu<"pressed">>, KitParts<typeof KitMenu>>, never>,
-  Exactly<Missing<FuseParts<typeof DropdownMenu<"pressed">>, KitParts<typeof KitMenu>>, never>,
-] = [true, true];
-export const navigationMenu: [
-  Exactly<
-    Incompatible<FuseParts<typeof NavigationMenu<"pressed">>, KitParts<typeof KitNavigationMenu>>,
-    never
-  >,
-  Exactly<Missing<FuseParts<typeof NavigationMenu<"pressed">>, KitParts<typeof KitNavigationMenu>>, never>,
-] = [true, true];
+export const dialog: StandsIn<FuseParts<typeof Dialog<"pressed">>, KitParts<typeof KitDialog>> = [true, true];
+export const alertDialog: StandsIn<FuseParts<typeof AlertDialog<"pressed">>, KitAlertDialogParts> = [
+  true,
+  true,
+];
+export const sheet: StandsIn<FuseParts<typeof Sheet<"pressed">>, KitParts<typeof KitDrawer>> = [true, true];
+export const popover: StandsIn<FuseParts<typeof Popover<"pressed">>, KitParts<typeof KitPopover>> = [
+  true,
+  true,
+];
+export const tooltip: StandsIn<FuseParts<typeof Tooltip<"pressed">>, KitParts<typeof KitTooltip>> = [
+  true,
+  true,
+];
+export const dropdownMenu: StandsIn<FuseParts<typeof DropdownMenu<"pressed">>, KitParts<typeof KitMenu>> = [
+  true,
+  true,
+];
+export const navigationMenu: StandsIn<
+  FuseParts<typeof NavigationMenu<"pressed">>,
+  KitParts<typeof KitNavigationMenu>
+> = [true, true];
 
 // The pickers on a kit Schema factory, each made for the same value schema as the kit's.
 const KitSizeSelect = makeKitSelect({ value: Size });
@@ -238,119 +217,98 @@ const KitSizeRadioGroup = makeKitRadioGroup({ value: Size });
 const SizeRadioGroup = makeRadioGroup({ value: Size });
 const KitSizeToggleGroup = makeKitToggleGroup({ value: Size });
 const SizeToggleGroup = makeToggleGroup({ value: Size });
-export const select: [
-  Exactly<Incompatible<FuseParts<typeof SizeSelect<"pressed">>, KitParts<typeof KitSizeSelect>>, never>,
-  Exactly<Missing<FuseParts<typeof SizeSelect<"pressed">>, KitParts<typeof KitSizeSelect>>, never>,
-] = [true, true];
-export const combobox: [
-  Exactly<Incompatible<FuseParts<typeof SizeCombobox<"pressed">>, KitParts<typeof KitSizeCombobox>>, never>,
-  Exactly<Missing<FuseParts<typeof SizeCombobox<"pressed">>, KitParts<typeof KitSizeCombobox>>, never>,
-] = [true, true];
-export const tabs: [
-  Exactly<Incompatible<FuseParts<typeof SizeTabs<"pressed">>, KitParts<typeof KitSizeTabs>>, never>,
-  Exactly<Missing<FuseParts<typeof SizeTabs<"pressed">>, KitParts<typeof KitSizeTabs>>, never>,
-] = [true, true];
-export const radioGroup: [
-  Exactly<
-    Incompatible<FuseParts<typeof SizeRadioGroup<"pressed">>, KitParts<typeof KitSizeRadioGroup>>,
-    never
-  >,
-  Exactly<Missing<FuseParts<typeof SizeRadioGroup<"pressed">>, KitParts<typeof KitSizeRadioGroup>>, never>,
-] = [true, true];
-export const toggleGroup: [
-  Exactly<
-    Incompatible<FuseParts<typeof SizeToggleGroup<"pressed">>, KitParts<typeof KitSizeToggleGroup>>,
-    never
-  >,
-  Exactly<Missing<FuseParts<typeof SizeToggleGroup<"pressed">>, KitParts<typeof KitSizeToggleGroup>>, never>,
-] = [true, true];
-export const autocomplete: [
-  Exactly<Incompatible<FuseParts<typeof Autocomplete<"pressed">>, KitParts<typeof KitAutocomplete>>, never>,
-  Exactly<Missing<FuseParts<typeof Autocomplete<"pressed">>, KitParts<typeof KitAutocomplete>>, never>,
-] = [true, true];
+export const select: StandsIn<FuseParts<typeof SizeSelect<"pressed">>, KitParts<typeof KitSizeSelect>> = [
+  true,
+  true,
+];
+export const combobox: StandsIn<
+  FuseParts<typeof SizeCombobox<"pressed">>,
+  KitParts<typeof KitSizeCombobox>
+> = [true, true];
+export const tabs: StandsIn<FuseParts<typeof SizeTabs<"pressed">>, KitParts<typeof KitSizeTabs>> = [
+  true,
+  true,
+];
+export const radioGroup: StandsIn<
+  FuseParts<typeof SizeRadioGroup<"pressed">>,
+  KitParts<typeof KitSizeRadioGroup>
+> = [true, true];
+export const toggleGroup: StandsIn<
+  FuseParts<typeof SizeToggleGroup<"pressed">>,
+  KitParts<typeof KitSizeToggleGroup>
+> = [true, true];
+export const autocomplete: StandsIn<
+  FuseParts<typeof Autocomplete<"pressed">>,
+  KitParts<typeof KitAutocomplete>
+> = [true, true];
 
 // The ranges: ScrollArea, Slider, Meter and NumberField.
-export const scrollArea: [
-  Exactly<Incompatible<FuseParts<typeof ScrollArea<"pressed">>, KitParts<typeof KitScrollArea>>, never>,
-  Exactly<Missing<FuseParts<typeof ScrollArea<"pressed">>, KitParts<typeof KitScrollArea>>, never>,
-] = [true, true];
-export const slider: [
-  Exactly<Incompatible<FuseParts<typeof Slider<"pressed">>, KitParts<typeof KitSlider>>, never>,
-  Exactly<Missing<FuseParts<typeof Slider<"pressed">>, KitParts<typeof KitSlider>>, never>,
-] = [true, true];
-export const meter: [
-  Exactly<Incompatible<FuseParts<typeof Meter<"pressed">>, KitParts<typeof KitMeter>>, never>,
-  Exactly<Missing<FuseParts<typeof Meter<"pressed">>, KitParts<typeof KitMeter>>, never>,
-] = [true, true];
-export const numberField: [
-  Exactly<Incompatible<FuseParts<typeof NumberField<"pressed">>, KitParts<typeof KitNumberField>>, never>,
-  Exactly<Missing<FuseParts<typeof NumberField<"pressed">>, KitParts<typeof KitNumberField>>, never>,
-] = [true, true];
+export const scrollArea: StandsIn<FuseParts<typeof ScrollArea<"pressed">>, KitParts<typeof KitScrollArea>> = [
+  true,
+  true,
+];
+export const slider: StandsIn<FuseParts<typeof Slider<"pressed">>, KitParts<typeof KitSlider>> = [true, true];
+export const meter: StandsIn<FuseParts<typeof Meter<"pressed">>, KitParts<typeof KitMeter>> = [true, true];
+export const numberField: StandsIn<
+  FuseParts<typeof NumberField<"pressed">>,
+  KitParts<typeof KitNumberField>
+> = [true, true];
 
 // The dates: Calendar, RangeCalendar, DateField, DatePicker and TimeField.
-export const calendar: [
-  Exactly<Incompatible<FuseParts<typeof Calendar<"pressed">>, KitParts<typeof KitCalendar>>, never>,
-  Exactly<Missing<FuseParts<typeof Calendar<"pressed">>, KitParts<typeof KitCalendar>>, never>,
-] = [true, true];
-export const rangeCalendar: [
-  Exactly<Incompatible<FuseParts<typeof RangeCalendar<"pressed">>, KitParts<typeof KitRangeCalendar>>, never>,
-  Exactly<Missing<FuseParts<typeof RangeCalendar<"pressed">>, KitParts<typeof KitRangeCalendar>>, never>,
-] = [true, true];
-export const dateField: [
-  Exactly<Incompatible<FuseParts<typeof DateField<"pressed">>, KitParts<typeof KitDateField>>, never>,
-  Exactly<Missing<FuseParts<typeof DateField<"pressed">>, KitParts<typeof KitDateField>>, never>,
-] = [true, true];
-export const datePicker: [
-  Exactly<Incompatible<FuseParts<typeof DatePicker<"pressed">>, KitParts<typeof KitDatePicker>>, never>,
-  Exactly<Missing<FuseParts<typeof DatePicker<"pressed">>, KitParts<typeof KitDatePicker>>, never>,
-] = [true, true];
-export const timeField: [
-  Exactly<Incompatible<FuseParts<typeof TimeField<"pressed">>, KitParts<typeof KitTimeField>>, never>,
-  Exactly<Missing<FuseParts<typeof TimeField<"pressed">>, KitParts<typeof KitTimeField>>, never>,
-] = [true, true];
+export const calendar: StandsIn<FuseParts<typeof Calendar<"pressed">>, KitParts<typeof KitCalendar>> = [
+  true,
+  true,
+];
+export const rangeCalendar: StandsIn<
+  FuseParts<typeof RangeCalendar<"pressed">>,
+  KitParts<typeof KitRangeCalendar>
+> = [true, true];
+export const dateField: StandsIn<FuseParts<typeof DateField<"pressed">>, KitParts<typeof KitDateField>> = [
+  true,
+  true,
+];
+export const datePicker: StandsIn<FuseParts<typeof DatePicker<"pressed">>, KitParts<typeof KitDatePicker>> = [
+  true,
+  true,
+];
+export const timeField: StandsIn<FuseParts<typeof TimeField<"pressed">>, KitParts<typeof KitTimeField>> = [
+  true,
+  true,
+];
 
 // The rest: Toast on the kit's ToastProvider, Toolbar and FileUpload on the kit's FileDrop.
-export const toast: [
-  Exactly<Incompatible<FuseParts<typeof Toast<"pressed">>, KitParts<typeof KitToastProvider>>, never>,
-  Exactly<Missing<FuseParts<typeof Toast<"pressed">>, KitParts<typeof KitToastProvider>>, never>,
-] = [true, true];
-export const toolbar: [
-  Exactly<Incompatible<FuseParts<typeof Toolbar<"pressed">>, KitParts<typeof KitToolbar>>, never>,
-  Exactly<Missing<FuseParts<typeof Toolbar<"pressed">>, KitParts<typeof KitToolbar>>, never>,
-] = [true, true];
-export const fileUpload: [
-  Exactly<Incompatible<FuseParts<typeof FileUpload<"pressed">>, KitParts<typeof KitFileDrop>>, never>,
-  Exactly<Missing<FuseParts<typeof FileUpload<"pressed">>, KitParts<typeof KitFileDrop>>, never>,
-] = [true, true];
+export const toast: StandsIn<FuseParts<typeof Toast<"pressed">>, KitParts<typeof KitToastProvider>> = [
+  true,
+  true,
+];
+export const toolbar: StandsIn<FuseParts<typeof Toolbar<"pressed">>, KitParts<typeof KitToolbar>> = [
+  true,
+  true,
+];
+export const fileUpload: StandsIn<FuseParts<typeof FileUpload<"pressed">>, KitParts<typeof KitFileDrop>> = [
+  true,
+  true,
+];
 
 // The groups beside their kit components: CheckboxGroup and CheckboxItemGroup on the kit's
 // CheckboxGroup, FieldSet on its Fieldset, and RadioItemGroup on its radio group.
 const SizeRadioItemGroup = makeRadioItemGroup({ value: Size });
-export const checkboxGroup: [
-  Exactly<Incompatible<FuseParts<typeof CheckboxGroup<"pressed">>, KitParts<typeof KitCheckboxGroup>>, never>,
-  Exactly<Missing<FuseParts<typeof CheckboxGroup<"pressed">>, KitParts<typeof KitCheckboxGroup>>, never>,
-] = [true, true];
-export const checkboxItemGroup: [
-  Exactly<
-    Incompatible<FuseParts<typeof CheckboxItemGroup<"pressed">>, KitParts<typeof KitCheckboxGroup>>,
-    never
-  >,
-  Exactly<Missing<FuseParts<typeof CheckboxItemGroup<"pressed">>, KitParts<typeof KitCheckboxGroup>>, never>,
-] = [true, true];
-export const fieldSet: [
-  Exactly<Incompatible<FuseParts<typeof FieldSet<"pressed">>, KitParts<typeof KitFieldset>>, never>,
-  Exactly<Missing<FuseParts<typeof FieldSet<"pressed">>, KitParts<typeof KitFieldset>>, never>,
-] = [true, true];
-export const radioItemGroup: [
-  Exactly<
-    Incompatible<FuseParts<typeof SizeRadioItemGroup<"pressed">>, KitParts<typeof KitSizeRadioGroup>>,
-    never
-  >,
-  Exactly<
-    Missing<FuseParts<typeof SizeRadioItemGroup<"pressed">>, KitParts<typeof KitSizeRadioGroup>>,
-    never
-  >,
-] = [true, true];
+export const checkboxGroup: StandsIn<
+  FuseParts<typeof CheckboxGroup<"pressed">>,
+  KitParts<typeof KitCheckboxGroup>
+> = [true, true];
+export const checkboxItemGroup: StandsIn<
+  FuseParts<typeof CheckboxItemGroup<"pressed">>,
+  KitParts<typeof KitCheckboxGroup>
+> = [true, true];
+export const fieldSet: StandsIn<FuseParts<typeof FieldSet<"pressed">>, KitParts<typeof KitFieldset>> = [
+  true,
+  true,
+];
+export const radioItemGroup: StandsIn<
+  FuseParts<typeof SizeRadioItemGroup<"pressed">>,
+  KitParts<typeof KitSizeRadioGroup>
+> = [true, true];
 
 // The components that hand their view a few of a kit component's parts beside their own: Command
 // on the kit's Autocomplete, the tour's popup and DateRangePicker on its Popover, ActionBar on its
@@ -402,53 +360,36 @@ type KitToolbarButtonWithDisabled = (<B extends ActionBarButtonElement>(options:
 }) => ReturnType<B["attr"]>) &
   Pick<KitToolbarButton, "~R">;
 type PaginationKitParts = SharedKitParts<KitParts<typeof KitNavigationLinks>, "item" | "root">;
-export const command: [
-  Exactly<Incompatible<CommandPaletteParts, CommandKitParts>, never>,
-  Exactly<Missing<CommandPaletteParts, CommandKitParts>, never>,
-] = [true, true];
-export const tourPopup: [
-  Exactly<Incompatible<TourPopupParts<"pressed">, TourKitParts>, never>,
-  Exactly<Missing<TourPopupParts<"pressed">, TourKitParts>, never>,
-] = [true, true];
-export const dateRangePicker: [
-  Exactly<Incompatible<DateRangePickerParts<"pressed">, DateRangePickerKitParts>, never>,
-  Exactly<Missing<DateRangePickerParts<"pressed">, DateRangePickerKitParts>, never>,
-] = [true, true];
+export const command: StandsIn<CommandPaletteParts, CommandKitParts> = [true, true];
+export const tourPopup: StandsIn<TourPopupParts<"pressed">, TourKitParts> = [true, true];
+export const dateRangePicker: StandsIn<DateRangePickerParts<"pressed">, DateRangePickerKitParts> = [
+  true,
+  true,
+];
 export const actionBar: [
-  Exactly<Incompatible<ActionBarParts<"pressed">, ActionBarKitParts>, never>,
-  Exactly<Missing<ActionBarParts<"pressed">, ActionBarKitParts>, never>,
+  ...StandsIn<ActionBarParts<"pressed">, ActionBarKitParts>,
   Compatible<ActionBarParts<"pressed">["button"], KitToolbarButtonWithDisabled>,
 ] = [true, true, true];
-export const pagination: [
-  Exactly<Incompatible<PaginationParts<"pressed">, PaginationKitParts>, never>,
-  Exactly<Missing<PaginationParts<"pressed">, PaginationKitParts>, never>,
-] = [true, true];
+export const pagination: StandsIn<PaginationParts<"pressed">, PaginationKitParts> = [true, true];
 
 // The part records inside a part: an accordion item's, and each month's of the calendars.
 type KitMonth = KitParts<typeof KitCalendar>["months"][number];
 type KitRangeMonth = KitParts<typeof KitRangeCalendar>["months"][number];
 type RangePickerCalendar = Parameters<Parameters<DateRangePickerParts<"pressed">["calendar"]>[0]>[0];
-export const accordionItem: [
-  Exactly<Incompatible<AccordionItemParts, KitParts<typeof KitAccordionItem>>, never>,
-  Exactly<Missing<AccordionItemParts, KitParts<typeof KitAccordionItem>>, never>,
-] = [true, true];
-export const calendarMonth: [
-  Exactly<Incompatible<FuseParts<typeof Calendar<"pressed">>["months"][number], KitMonth>, never>,
-  Exactly<Missing<FuseParts<typeof Calendar<"pressed">>["months"][number], KitMonth>, never>,
-] = [true, true];
-export const rangeCalendarMonth: [
-  Exactly<Incompatible<FuseParts<typeof RangeCalendar<"pressed">>["months"][number], KitRangeMonth>, never>,
-  Exactly<Missing<FuseParts<typeof RangeCalendar<"pressed">>["months"][number], KitRangeMonth>, never>,
-] = [true, true];
-export const datePickerMonth: [
-  Exactly<Incompatible<FuseParts<typeof DatePicker<"pressed">>["months"][number], KitMonth>, never>,
-  Exactly<Missing<FuseParts<typeof DatePicker<"pressed">>["months"][number], KitMonth>, never>,
-] = [true, true];
+export const accordionItem: StandsIn<AccordionItemParts, KitParts<typeof KitAccordionItem>> = [true, true];
+export const calendarMonth: StandsIn<FuseParts<typeof Calendar<"pressed">>["months"][number], KitMonth> = [
+  true,
+  true,
+];
+export const rangeCalendarMonth: StandsIn<
+  FuseParts<typeof RangeCalendar<"pressed">>["months"][number],
+  KitRangeMonth
+> = [true, true];
+export const datePickerMonth: StandsIn<FuseParts<typeof DatePicker<"pressed">>["months"][number], KitMonth> =
+  [true, true];
 export const dateRangePickerCalendar: [
-  Exactly<Incompatible<RangePickerCalendar, KitParts<typeof KitRangeCalendar>>, never>,
-  Exactly<Missing<RangePickerCalendar, KitParts<typeof KitRangeCalendar>>, never>,
-  Exactly<Incompatible<RangePickerCalendar["months"][number], KitRangeMonth>, never>,
-  Exactly<Missing<RangePickerCalendar["months"][number], KitRangeMonth>, never>,
+  ...StandsIn<RangePickerCalendar, KitParts<typeof KitRangeCalendar>>,
+  ...StandsIn<RangePickerCalendar["months"][number], KitRangeMonth>,
 ] = [true, true, true, true];
 
 // Call sites a kit view writes, against Fuse's parts: a callable root, a bare builder, a keyed

@@ -29,7 +29,8 @@ import type {
 
 /**
  * The Effect UI renderer's internal modules that build nodes by hand, for `fuse/no-effect-vnode-build`.
- * Each draws or walks nodes Fuse made itself, builds an element only to draw it, or is upstream debt.
+ * Each draws or walks nodes Fuse made itself, or builds an element only to draw it. Upstream debt
+ * goes in `EFFECT_UI_BASELINE` instead.
  */
 const EFFECT_NODE_BUILDERS: ReadonlyArray<string> = [
   // Walk nodes Fuse made: DataTable's and DataTableFilter's walks over their own composition.
@@ -38,16 +39,6 @@ const EFFECT_NODE_BUILDERS: ReadonlyArray<string> = [
   "packages/fuse-effect/src/internal/filter-bar.ts",
   // Builds ConfirmButton's label to find its runs of text, which it draws whole as the children.
   "packages/fuse-effect/src/internal/confirm-button-label.ts",
-  // Upstream debt (#1434): an `effect/ui` `forward` hook adds children only after the consumer's,
-  // so `timeline-status.ts` builds a timeline item to put its hidden status text before its
-  // children, for a screen reader to read the status before the title, and
-  // `range-calendar-grid.ts` builds its root to put its prompt before the root's children.
-  "packages/fuse-effect/src/internal/timeline-status.ts",
-  "packages/fuse-effect/src/internal/range-calendar-grid.ts",
-  // Upstream debt (#1433): `effect/ui`'s calendar day exposes no state on its part, so
-  // `calendar-grid.ts` edits the day and the cell `editBuilt` built and builds a kit day to read its
-  // state back.
-  "packages/fuse-effect/src/internal/calendar-grid.ts",
 ];
 
 /** The Effect UI contract rules a baseline entry turns off. */
@@ -71,7 +62,18 @@ const EFFECT_UI_BASELINE: EffectUiBaseline = {
   "fuse/no-effect-type-assertion": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
   "fuse/no-effect-owned-access": [],
   "fuse/no-effect-element-builder-check": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
-  "fuse/no-effect-vnode-build": [],
+  "fuse/no-effect-vnode-build": [
+    // Upstream debt (#1434): an `effect/ui` `forward` hook adds children only after the consumer's,
+    // so `timeline-status.ts` builds a timeline item to put its hidden status text before its
+    // children, for a screen reader to read the status before the title, and
+    // `range-calendar-grid.ts` builds its root to put its prompt before the root's children.
+    "packages/fuse-effect/src/internal/timeline-status.ts",
+    "packages/fuse-effect/src/internal/range-calendar-grid.ts",
+    // Upstream debt (#1433): `effect/ui`'s calendar day exposes no state on its part, so
+    // `calendar-grid.ts` edits the day and the cell `editBuilt` built and builds a kit day to read
+    // its state back.
+    "packages/fuse-effect/src/internal/calendar-grid.ts",
+  ],
   "fuse/no-effect-vnode-weak-channel": [],
   "fuse/no-consumer-layer-behavior": [],
 };
@@ -724,17 +726,15 @@ export default defineConfig({
         "fuse/no-effect-type-assertion": "error",
         "fuse/no-effect-owned-access": "error",
         "fuse/no-effect-element-builder-check": "error",
-        "fuse/no-effect-vnode-build": ["error", { allow: EFFECT_NODE_BUILDERS }],
-        "fuse/no-effect-vnode-weak-channel": ["error", { untyped: "allow" }],
+        "fuse/no-effect-vnode-build": "error",
+        "fuse/no-effect-vnode-weak-channel": "error",
         "fuse/no-consumer-layer-behavior": "error",
       },
     },
     {
-      // A component module names the key type of each weak collection it makes.
-      files: ["packages/fuse-effect/src/*.ts"],
-      rules: {
-        "fuse/no-effect-vnode-weak-channel": ["error", { untyped: "report" }],
-      },
+      // The internal modules that build nodes by hand, each with its reason in `EFFECT_NODE_BUILDERS`.
+      files: [...EFFECT_NODE_BUILDERS],
+      rules: { "fuse/no-effect-vnode-build": "off" },
     },
     {
       // The one bridge between a part's `View.PartTarget` and the builder it is at run time.

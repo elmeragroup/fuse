@@ -349,8 +349,10 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     // month stays on it. The kit's step refuses a press past the bound, so the native `disabled`
     // goes and `aria-disabled` carries the state.
     withFinished(part, (button) => ({
-      attrs: { "aria-disabled": isPresent(button.elementAttrs, "data-disabled") ? "true" : "false" },
-      remove: ["disabled"],
+      attrs: {
+        "aria-disabled": isPresent(button.elementAttrs, "data-disabled") ? "true" : "false",
+        disabled: undefined,
+      },
       append: button.hasChildren ? [] : [caret("rtl:-scale-x-100")],
     }));
 

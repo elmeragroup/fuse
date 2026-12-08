@@ -8,6 +8,9 @@ const BUILDER_CLASSES = [
   { source: HTML_MODULE, label: "Html", names: new Set(["Element", "VoidElement"]) },
 ] as const;
 
+/** Effect UI's View functions that narrow a builder as `instanceof` does. */
+const GUARDS: ReadonlySet<string> = new Set(["isElementBuilder"]);
+
 /**
  * A kit part types the builder it takes as `View.PartTarget<Tag>`, so a callable root such as
  * `h.div` keeps its chain type. A Fuse module that narrows it back with `instanceof` repeats a check,
@@ -15,24 +18,33 @@ const BUILDER_CLASSES = [
  * read its tag and key. The config turns this rule off in that module.
  *
  * Scope: an `instanceof` whose right operand resolves to `effect/ui/View`'s `ElementBuilder` or
- * `ContainerBuilder`, or `effect/ui/html/Html`'s `Element` or `VoidElement`, through a namespace or
- * a named import under any local name. A local class of the same name is not Effect UI's.
+ * `ContainerBuilder`, or `effect/ui/html/Html`'s `Element` or `VoidElement`, and a call to
+ * `effect/ui/View`'s `isElementBuilder`, its public form of the same check, through a namespace or
+ * a named import under any local name. A local class or function of the same name is not Effect
+ * UI's.
  */
 export const noEffectElementBuilderCheck: Rule = {
   meta: {
     type: "problem",
     docs: {
       description:
-        "Forbid `instanceof` against an Effect UI builder class outside the builder bridge, `internal/styled.ts`.",
+        "Forbid `instanceof` against an Effect UI builder class, and `View.isElementBuilder`, outside the builder bridge, `internal/styled.ts`.",
     },
     messages: {
       check:
-        "Leave `instanceof {{name}}` to `internal/styled.ts`. Decorate the builder through `styled`, `attributed`, `removeAttrs` or `withForward`, and read it through `builderTag` or `builderKey`.",
+        "Leave `instanceof {{name}}` to `internal/styled.ts`. Decorate the builder through `styled`, `attributed` or `withForward`, and read it through `builderTag` or `builderKey`.",
+      guard:
+        "Leave `{{name}}` to `internal/styled.ts`. Decorate the builder through `styled`, `attributed` or `withForward`, and read it through `builderTag` or `builderKey`.",
     },
     schema: [],
   },
   create(context) {
     return {
+      CallExpression(node) {
+        const name = importedFrom(context, node.callee, VIEW_MODULE, GUARDS);
+        if (name === undefined) return;
+        context.report({ node, messageId: "guard", data: { name: `View.${name}` } });
+      },
       BinaryExpression(node) {
         if (node.operator !== "instanceof") return;
         for (const { source, label, names } of BUILDER_CLASSES) {

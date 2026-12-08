@@ -1,15 +1,10 @@
-import type { ESTree, Rule } from "@oxlint/plugins";
-import type { Context } from "@oxlint/plugins";
+import type { Context, ESTree, Rule } from "@oxlint/plugins";
 
 import { namesViewType } from "../effect-ui.ts";
 import { variableOf } from "../resolve.ts";
-import { requiredOptions } from "../rule-options.ts";
 
 /** The weak collections, whose key type says what they tag. */
 const WEAK = new Set(["WeakSet", "WeakMap"]);
-
-/** What to do with a weak collection that names no key type. */
-type NoEffectVnodeWeakChannelOptions = { readonly untyped: "allow" | "report" };
 
 /**
  * Whether a key type can hold a view value: `object`, the global `Object`, a type `namesViewType`
@@ -54,8 +49,7 @@ const holdsViewValue = (
  * `effect/ui/kit` or Fuse's `internal/styled.ts`, through a namespace or a named import under any
  * local name, a local alias or a type parameter's constraint. Another type of those modules, such
  * as the kit's `ButtonProps`, and a type of another module, such as a DOM event, pass whatever
- * their names. With `untyped: "report"`, also a weak collection with no type
- * argument, whose key type only a run could know; with `"allow"`, such a collection passes.
+ * their names. Also a weak collection with no type argument, whose key type only a run could know.
  */
 export const noEffectVnodeWeakChannel: Rule = {
   meta: {
@@ -70,27 +64,17 @@ export const noEffectVnodeWeakChannel: Rule = {
       untyped:
         "Name the `{{collection}}`'s key type, such as `Element` or a model of Fuse's own, so it cannot key on a builder, an element or a forward hook.",
     },
-    schema: [
-      {
-        type: "object",
-        properties: { untyped: { enum: ["allow", "report"] } },
-        required: ["untyped"],
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
   },
   create(context) {
-    const { untyped } = requiredOptions<NoEffectVnodeWeakChannelOptions>(context);
     return {
       NewExpression(node) {
         if (node.callee.type !== "Identifier" || !WEAK.has(node.callee.name)) return;
         const collection = node.callee.name;
         const key = node.typeArguments?.params[0];
-        if (key === undefined) {
-          if (untyped === "report") context.report({ node, messageId: "untyped", data: { collection } });
-        } else if (holdsViewValue(context, key)) {
+        if (key === undefined) context.report({ node, messageId: "untyped", data: { collection } });
+        else if (holdsViewValue(context, key))
           context.report({ node, messageId: "viewKey", data: { collection } });
-        }
       },
     };
   },

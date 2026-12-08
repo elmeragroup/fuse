@@ -60,7 +60,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { attributed, removeAttrs, styled, withForward } from "./internal/styled";
+import { attributed, styled, withDefaults, withForward } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("Slider");
 
@@ -243,18 +243,11 @@ const fuseParts = (parts: KitSliderParts, drawing: Drawing): SliderParts => {
         );
         const name = range ? thumbName(drawing, index, parts.values.length) : undefined;
         // A thumb with no value drops any `aria-valuetext`, as the kit's input then has none.
-        const valued =
-          value === undefined
-            ? removeAttrs(attributed(thumb.input, { "data-focus-ring-control": "" }), ["aria-valuetext"])
-            : attributed(thumb.input, {
-                "data-focus-ring-control": "",
-                "aria-valuetext": drawing.format(value),
-              });
-        const input = withForward(valued, (node) =>
-          name === undefined || node.elementAttrs["aria-label"] !== undefined
-            ? {}
-            : { attrs: { "aria-label": name } }
-        );
+        const valued = attributed(thumb.input, {
+          "data-focus-ring-control": "",
+          "aria-valuetext": value === undefined ? undefined : drawing.format(value),
+        });
+        const input = name === undefined ? valued : withDefaults(valued, { "aria-label": name });
         return parts.thumb({ element, input, index: thumb.index });
       }
     ),

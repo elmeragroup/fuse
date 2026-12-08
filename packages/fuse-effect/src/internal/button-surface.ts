@@ -5,7 +5,7 @@ import type * as View from "effect/ui/View";
 import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 
 import { phosphorIcon } from "./phosphor-icon";
-import { attributed, removeAttrs, styled, withDefaults, withForward } from "./styled";
+import { attributed, styled, withDefaults, withForward } from "./styled";
 import type { WrittenAttributes } from "./styled";
 
 /*
@@ -104,12 +104,19 @@ export const nativeButtonAttributes = (
   };
 };
 
-/** The marks a pending button carries, by its indicator: `data-pending-indicator` while one shows. */
+/**
+ * The marks a pending button carries, by its indicator: `data-pending-indicator` while one shows.
+ * The recipe hides the leading icons under `data-pending-indicator`, so a button without an
+ * indicator removes one the builder holds.
+ */
 const PENDING_MARKS = {
   Spinner: { "data-pending": "true", "data-pending-indicator": "true" },
   Content: { "data-pending": "true", "data-pending-indicator": "true" },
-  None: { "data-pending": "true" },
-} satisfies Record<PendingIndicator<unknown>["_tag"], Readonly<Record<string, string>>>;
+  None: { "data-pending": "true", "data-pending-indicator": undefined },
+} satisfies Record<PendingIndicator<unknown>["_tag"], WrittenAttributes>;
+
+/** The marks a button that is not pending carries: no `data-pending-indicator`. */
+const NO_INDICATOR: WrittenAttributes = { "data-pending-indicator": undefined };
 
 /** How `drawButton` draws a button. */
 export type ButtonLook = {
@@ -138,13 +145,9 @@ export const drawButton = <B extends View.PartTarget<"button">>(
   look: ButtonLook
 ): ReturnType<B["attr"]> => {
   const { status } = look;
-  const marks = status._tag === "Pending" ? PENDING_MARKS[status.indicator._tag] : {};
+  const marks = status._tag === "Pending" ? PENDING_MARKS[status.indicator._tag] : NO_INDICATOR;
   const marked = attributed(element, { "data-size": look.size, "data-skeleton-part": "button", ...marks });
-  // The recipe hides the leading icons under `data-pending-indicator`, so a button without an
-  // indicator drops one the builder holds.
-  const indicated =
-    "data-pending-indicator" in marks ? marked : removeAttrs(marked, ["data-pending-indicator"]);
-  const slotted = withDefaults(indicated, { "data-slot": "button" });
+  const slotted = withDefaults(marked, { "data-slot": "button" });
   // Written only while pending, so a consumer's own `aria-busy` stays otherwise.
   return styled(
     status._tag === "Pending" ? withForward(slotted, () => ({ attrs: { "aria-busy": "true" } })) : slotted,

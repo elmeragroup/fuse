@@ -160,6 +160,19 @@ ruleTester.run("no-consumer-layer-behavior", noConsumerLayerBehavior, {
       errors: [consumer("onMount")],
     },
     {
+      // Any decoration from the builder bridge, `withDefaults` included, returns the consumer's builder.
+      code: `
+        import { withDefaults } from "./internal/styled";
+        const Addon = (element) => withDefaults(element, { role: "group" }).onMount(FocusControlFromAddon());`,
+      errors: [consumer("onMount")],
+    },
+    {
+      code: `
+        import { withDefaults } from "./internal/styled";
+        const Addon = (element) => withDefaults(element, { role: "group" }).on("click", FocusControl());`,
+      errors: [consumer("on")],
+    },
+    {
       // input-group.ts:318-333: a local decoration of `element ?? h.textarea`, then a forward hook.
       code: `
         const Textarea = (h, options) => {

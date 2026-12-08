@@ -3,8 +3,8 @@ import type * as Html from "effect/ui/html/Html";
 import type { Calendar as KitCalendar } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import { removeAttrs, styled, withForward } from "../../src/internal/styled";
-import type { attributed, guardAriaDisabled, TagBuilder } from "../../src/internal/styled";
+import { attributed, styled, withForward } from "../../src/internal/styled";
+import type { guardAriaDisabled, TagBuilder } from "../../src/internal/styled";
 import type { Exactly, KitParts } from "./same-signature";
 
 // Unit under test: the builder bridge's types. Oracle: the kit's own part signature,
@@ -28,10 +28,9 @@ declare const needing: TagBuilder<"pressed", "Store", "div">;
 export const requirementsKept: [
   Exactly<ReturnType<typeof styled<typeof needing>>, typeof needing>,
   Exactly<ReturnType<typeof attributed<typeof needing>>, typeof needing>,
-  Exactly<ReturnType<typeof removeAttrs<typeof needing>>, typeof needing>,
   Exactly<ReturnType<typeof withForward<typeof needing>>, typeof needing>,
   Exactly<ReturnType<typeof guardAriaDisabled<typeof needing>>, typeof needing>,
-] = [true, true, true, true, true];
+] = [true, true, true, true];
 
 // A keyed kit part takes a styled builder, concrete or generic, with no cast.
 type Month = KitParts<typeof KitCalendar>["months"][number];
@@ -44,9 +43,9 @@ export const keyedCell = <
   element: B
 ) =>
   month.cell({
-    element: removeAttrs(
+    element: attributed(
       withForward(styled(element, "p-0"), () => ({})),
-      ["role"]
+      { role: undefined }
     ),
     date,
   });
@@ -65,7 +64,7 @@ withForward(h.div, () => ({ append: [needsStore] }));
 // @ts-expect-error -- the hook returns a change, not a replacement element.
 withForward(h.div, () => h.span);
 
-// Attributes are strings: removing one goes through `removeAttrs`, not `undefined`.
+// `styled`'s attributes are strings: removing one goes through `attributed`.
 // @ts-expect-error -- `undefined` would delete the attribute.
 styled(h.div, "p-0", { role: undefined });
 // @ts-expect-error -- a default slot is a string.

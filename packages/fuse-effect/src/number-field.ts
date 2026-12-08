@@ -85,7 +85,7 @@ import { Minus, Plus } from "./icons";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { attributed, builderAttribute, removeAttrs, styled, withForward } from "./internal/styled";
+import { attributed, builderAttribute, styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("NumberField");
@@ -267,7 +267,9 @@ export const NumberField = <Msg, RV = never, RF = never>(
               const group: KitParts["group"] = View.wrapPart(
                 field.group,
                 <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-                  removeAttrs(field.group(styled(element, slots.group(), groupAttributes)), ["role"])
+                  attributed(field.group(styled(element, slots.group(), groupAttributes)), {
+                    role: undefined,
+                  })
               );
               const input: KitParts["input"] = View.wrapPart(
                 field.input,

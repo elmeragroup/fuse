@@ -63,16 +63,6 @@ const KIT_BUILDER_TYPE = /(?:Element|^AvatarImg|^AvatarSpan)$/u;
 /** The builder types of Fuse's builder bridge. */
 const STYLED_TYPES: ReadonlySet<string> = new Set(["Keyed", "TagBuilder", "VoidTagBuilder"]);
 
-/** The helpers of Fuse's builder bridge that return the builder they take, decorated. */
-const STYLED_HELPERS: ReadonlySet<string> = new Set([
-  "attributed",
-  "guardAriaDisabled",
-  "removeAttrs",
-  "styled",
-  "withFinished",
-  "withForward",
-]);
-
 /** The barrels that re-export a module as a namespace, such as `View` from `effect/ui`, by barrel. */
 const BARRELS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
   ["effect/ui", new Map([["View", VIEW_MODULE]])],
@@ -95,7 +85,7 @@ const throughBarrel = (ref: ImportRef): ImportRef => {
  * @param alternative - Any alternative.
  * @returns The import, or `undefined` for any other value.
  */
-export function importOf(alternative: Alt): ImportRef | undefined {
+function importOf(alternative: Alt): ImportRef | undefined {
   if (alternative.kind === "import")
     return throughBarrel({ source: alternative.source, imported: alternative.imported });
   if (alternative.kind !== "member") return undefined;
@@ -109,7 +99,7 @@ export function importOf(alternative: Alt): ImportRef | undefined {
 const STYLED_MODULE = /^\.{1,2}\/(?:.*\/)?styled(?:\.ts)?$/u;
 
 /** One import a value resolves to: its module and the name it takes, `*` for a namespace. */
-export type ImportRef = { readonly source: string; readonly imported: string };
+type ImportRef = { readonly source: string; readonly imported: string };
 
 /** Any identifier node. */
 type Identifier = Extract<ESTree.Node, { readonly type: "Identifier" }>;
@@ -123,7 +113,7 @@ type Identifier = Extract<ESTree.Node, { readonly type: "Identifier" }>;
  * @param node - Any expression.
  * @returns The imports among its alternatives.
  */
-export function importsOf(context: Context, node: ESTree.Node): ReadonlyArray<ImportRef> {
+function importsOf(context: Context, node: ESTree.Node): ReadonlyArray<ImportRef> {
   return evaluate(context, node).flatMap((alternative) => {
     const ref = importOf(alternative);
     return ref === undefined ? [] : [ref];
@@ -155,7 +145,7 @@ export function importedFrom(
  * @param source - An import's module specifier.
  * @returns `true` for the bridge.
  */
-export const isStyledModule = (source: string): boolean => STYLED_MODULE.test(source);
+const isStyledModule = (source: string): boolean => STYLED_MODULE.test(source);
 
 /**
  * The single definition of the binding an identifier reads, or `undefined` for a global or a
@@ -298,8 +288,8 @@ const BUILDER_ONLY: ReadonlySet<string> = new Set([
   "props",
 ]);
 
-/** The View functions that build nodes. */
-const NODE_BUILDERS: ReadonlySet<string> = new Set(["build", "children", "toNode"]);
+/** Effect UI's functions that turn a builder or view input into nodes before the runtime does. */
+export const NODE_BUILDERS: ReadonlySet<string> = new Set(["build", "children", "toNode"]);
 
 /** The option a Fuse part or a kit part takes the consumer's builder in. */
 const ELEMENT = "element";
@@ -344,7 +334,7 @@ const destructuredKey = (identifier: Identifier): string | undefined => {
  * @param call - Any call.
  * @returns `true` for a part of an `Html.component`.
  */
-export function isComponentPartCall(context: Context, call: ESTree.CallExpression): boolean {
+function isComponentPartCall(context: Context, call: ESTree.CallExpression): boolean {
   const callee = unwrap(call.callee);
   if (callee.type !== "MemberExpression" || memberProperty(callee) !== "part") return false;
   const receiver = unwrap(callee.object);
@@ -474,10 +464,8 @@ export function makeOriginResolver(context: Context): (node: ESTree.Node) => Ori
     if (callee.type === "MemberExpression" && isHelper(callee.object)) return "fresh";
     const imports = importsOf(context, callee);
     if (imports.some((ref) => ref.source === VIEW_MODULE && NODE_BUILDERS.has(ref.imported))) return "node";
-    const bridged = imports.some(
-      (ref) =>
-        EFFECT_UI_MODULES.has(ref.source) || (isStyledModule(ref.source) && STYLED_HELPERS.has(ref.imported))
-    );
+    // Every call into the builder bridge decorates the builder it takes or reads a value off it.
+    const bridged = imports.some((ref) => EFFECT_UI_MODULES.has(ref.source) || isStyledModule(ref.source));
     if (bridged) return confirmed(decoratedOrigin(call, seen));
     return isPartCall(callee) ? decoratedOrigin(call, seen) : "unknown";
   };

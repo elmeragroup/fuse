@@ -43,10 +43,10 @@
  * - No `isVisuallyDisabled`: Fuse's Button for Effect UI has none, as its record says.
  * - It returns a child component, a `View.Child`, where React Fuse returns its Button element.
  *   Chain attributes, classes, handlers and a mount on `element`, such as
- *   `element: h.button.attr("aria-label", "Delete row")`, and give `key`, or a key on `element`, to
- *   tell two buttons among their siblings apart. A `keydown`, `blur` or `click` handler and a mount
- *   on `element` run beside the button's own, as React Fuse calls the consumer's `onKeyDown` and
- *   `onBlur` after its own.
+ *   `element: h.button.attr("aria-label", "Delete row")`. Two buttons in one view each need their
+ *   own `key`, or a key on `element`, rows of a list included. A `keydown`, `blur` or `click`
+ *   handler and a mount on `element` run beside the button's own, as React Fuse calls the
+ *   consumer's `onKeyDown` and `onBlur` after its own.
  */
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -79,7 +79,10 @@ import { builderAttribute, ownerKey, withForward } from "./internal/styled";
  * @template R - The element's requirements.
  */
 export type ConfirmButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "onPress"> & {
-  /** The button's key among its siblings. The key set on `element` when left out. */
+  /**
+   * The button's key. Two buttons in one view each need their own `key`, or a key on `element`,
+   * rows of a list included. The key set on `element` when left out.
+   */
   readonly key?: string | undefined;
   /**
    * Whether the button is armed, from the consumer's model. A disabled or pending button draws

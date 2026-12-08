@@ -2,7 +2,7 @@ import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import type { Dialog as KitDialog } from "effect/ui/kit";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { commandVariants } from "@elmeragroup/fuse-core/components/command/command-variants";
 import { commandStrings } from "@elmeragroup/fuse-core/components/command/intl/index";
@@ -14,7 +14,6 @@ import { commandContentShellClass } from "@elmeragroup/fuse-core/styles/inner-co
 import type { Dialog, DialogParts } from "../dialog";
 import { DialogFrame } from "./dialog-parts";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
-import { attributed } from "./styled";
 import type { TagBuilder } from "./styled";
 
 const LocaleReader = makeLocaleReader("CommandDialog");
@@ -78,6 +77,7 @@ export const CommandDialog = <Msg, RV = never, RF = never>(
     const strings = new LocalizedStringFormatter(resolved, commandStrings);
     return DialogFrame<Msg, RV, RF>(h, {
       ...dialogOptions,
+      triggerSlot: "command-trigger",
       // The kit's popup drawn from the palette's recipe, as React Fuse's is Base UI's popup and not
       // `Dialog.Content`.
       popup: {
@@ -87,11 +87,6 @@ export const CommandDialog = <Msg, RV = never, RF = never>(
       view: (dialog) =>
         view({
           ...dialog,
-          trigger: View.wrapPart(
-            dialog.trigger,
-            <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> =>
-              attributed(dialog.trigger(element), { "data-slot": "command-trigger" })
-          ),
           content: (contentOptions, ...body) =>
             dialog.portal(h.div)?.children(
               // Only a modal dialog makes the page inert, so only it draws the scrim, as Fuse's

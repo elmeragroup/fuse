@@ -14,7 +14,7 @@ import { AddonFocus, drawInputGroupRoot } from "./input-group-root";
 import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
 import { StillPointerGuard } from "./still-pointer-guard";
-import { attributed, removeAttrs, styled, withDefaults, withForward } from "./styled";
+import { attributed, styled, withDefaults, withForward } from "./styled";
 
 // React Fuse's Combobox.Input and Autocomplete.Input draw their field box from InputGroup's parts:
 // the group, its plain input, the inline-end addon and the `icon-sm` ghost buttons in it. The
@@ -126,7 +126,7 @@ export const namedByDefault = <B extends View.PartTarget<"button">>(
  * @returns The builder without the separator role, typed as its `attr` returns it.
  */
 export const presentational = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-  removeAttrs(attributed(element, { role: "presentation" }), ["aria-orientation"]);
+  attributed(element, { role: "presentation", "aria-orientation": undefined });
 
 /** The list's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
 export const LIST_POSITIONER: PositionerSettings = {

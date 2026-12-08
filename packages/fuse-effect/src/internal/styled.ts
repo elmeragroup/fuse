@@ -144,33 +144,23 @@ export const styled = <B extends View.PartTarget<string>>(
       .forward((node) => node.attr("class", cn(recipe, node.elementAttrs.class)))
   );
 
+/** Attributes to write by name, where an `undefined` value removes the attribute. */
+export type WrittenAttributes = Readonly<Record<string, string | undefined>>;
+
 /**
  * Writes `attributes`, such as a part's `data-slot`, on the builder a part takes, whatever its tag,
- * for a part the recipe gives no class. It keeps the builder's own type, as `styled` does.
+ * for a part the recipe gives no class. An `undefined` value removes the attribute, such as a
+ * `role` a kit part wrote that Fuse's markup does not want. To remove an attribute the part writes,
+ * call this on the part's result. It keeps the builder's own type, as `styled` does.
  *
  * @param element - The consumer's builder.
- * @param attributes - The attributes to write.
+ * @param attributes - The attributes to write or remove.
  * @returns The builder with the attributes, typed as its `attr` returns it.
  */
 export const attributed = <B extends View.PartTarget<string>>(
   element: B,
-  attributes: Readonly<Record<string, string>>
+  attributes: WrittenAttributes
 ): ReturnType<B["attr"]> => edited(element, (builder) => builder.attrs(attributes));
-
-/**
- * Removes the named attributes from the builder a part takes, such as a `role` a kit part wrote
- * that Fuse's markup does not want. Chain it after the part, so it runs after the part's own
- * attributes. It keeps the builder's own type, as `styled` does.
- *
- * @param element - The builder.
- * @param names - The attributes to remove.
- * @returns The builder without them, typed as its `attr` returns it.
- */
-export const removeAttrs = <B extends View.PartTarget<string>>(
-  element: B,
-  names: ReadonlyArray<string>
-): ReturnType<B["attr"]> =>
-  edited(element, (builder) => builder.attrs(Object.fromEntries(names.map((name) => [name, undefined]))));
 
 /** What a `withForward` hook reads of the element being built. */
 export type ForwardedElement = {
@@ -186,15 +176,10 @@ export type FinishedElement = ForwardedElement & {
   readonly hasChildren: boolean;
 };
 
-/** Attributes to write by name, where an `undefined` value removes the attribute. */
-export type WrittenAttributes = Readonly<Record<string, string | undefined>>;
-
 /** What a `withForward` or `withFinished` hook changes on the element. */
 export type ForwardPatch = {
   /** The attributes to write over the element's own. An `undefined` value removes the attribute. */
   readonly attrs?: WrittenAttributes | undefined;
-  /** The attributes to remove, after `attrs` is written. */
-  readonly remove?: ReadonlyArray<string> | undefined;
   /**
    * The nodes to add after the element's children, such as an icon. They send no message and have
    * no requirements. Only a tag that takes children, which a void tag such as `input` does not,
@@ -240,15 +225,12 @@ const appended = (tag: string, patch: ForwardPatch): ReadonlyArray<View.Input<ne
   return append;
 };
 
-/** The attributes `patch` writes, with each one it removes set to `undefined`. */
-const writtenBy = (patch: ForwardPatch) => ({
-  ...patch.attrs,
-  ...Object.fromEntries((patch.remove ?? []).map((name) => [name, undefined])),
-});
-
-/** The builder with `patch` applied. Any builder takes children through `View.withContent`. */
+/**
+ * The builder with `patch` applied. Any builder takes children through `View.withContent`. A patch
+ * that writes no attribute keeps the builder, since `attrs` copies it whatever it writes.
+ */
 const patched = (node: Builder, patch: ForwardPatch): Builder => {
-  const written = node.attrs(writtenBy(patch));
+  const written = patch.attrs === undefined ? node : node.attrs(patch.attrs);
   const append = appended(written.tag, patch);
   return append.length === 0 ? written : View.withContent(written, append);
 };
@@ -332,11 +314,10 @@ export const withDefaults = <B extends View.PartTarget<string>>(
   element: B,
   defaults: Readonly<Record<string, string>>
 ): ReturnType<B["attr"]> =>
-  withForward(element, (node) => ({
-    attrs: Object.fromEntries(
-      Object.entries(defaults).filter(([name]) => node.elementAttrs[name] === undefined)
-    ),
-  }));
+  withForward(element, (node) => {
+    const missing = Object.entries(defaults).filter(([name]) => node.elementAttrs[name] === undefined);
+    return missing.length === 0 ? {} : { attrs: Object.fromEntries(missing) };
+  });
 
 /** The options of the handlers `guardAriaDisabled` sets, which always cancel the default. */
 const CANCEL = { preventDefault: "always" } as const;

@@ -233,9 +233,9 @@ const Button = <Msg, R = never>(h: Html.H<Msg>, options: InputGroupButtonOptions
   // with the consumer's class first, and Button's recipe merges under that result: the addon size
   // wins over Button's recipe, and the consumer's class over both, as React Fuse's `cn` orders them.
   // Button writes its own `data-size`, which the addon size replaces.
-  return FuseButton<Msg, R>(h, { ...button, variant })
-    .attr("data-size", size)
-    .forward((node) => node.attr("class", cn(inputGroupButtonVariants({ size }), node.elementAttrs.class)));
+  return styled(FuseButton<Msg, R>(h, { ...button, variant }), inputGroupButtonVariants({ size }), {
+    "data-size": size,
+  });
 };
 
 /**

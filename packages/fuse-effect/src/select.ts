@@ -127,7 +127,7 @@ import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-ex
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
-import { attributed, removeAttrs, styled } from "./internal/styled";
+import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Select");
@@ -408,16 +408,11 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                           // A listbox owns options and groups only, so the line is presentational, as Base
                           // UI's is; the kit's `role="separator"` fails axe's aria-required-children.
                           separator: (element) =>
-                            removeAttrs(
-                              attributed(
-                                select.separator(
-                                  styled(element, contentSlots.separator(), {
-                                    "data-slot": "select-separator",
-                                  })
-                                ),
-                                { role: "presentation" }
+                            attributed(
+                              select.separator(
+                                styled(element, contentSlots.separator(), { "data-slot": "select-separator" })
                               ),
-                              ["aria-orientation"]
+                              { role: "presentation", "aria-orientation": undefined }
                             ),
                           content: (contentOptions, ...body) =>
                             positioner(h.div).children(

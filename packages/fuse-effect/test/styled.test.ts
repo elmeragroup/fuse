@@ -9,7 +9,6 @@ import {
   attributed,
   builderKey,
   builderTag,
-  removeAttrs,
   styled,
   withFinished,
   withForward,
@@ -83,14 +82,14 @@ describe("styled", () => {
   });
 });
 
-describe("removeAttrs", () => {
-  it("removes each named attribute and keeps the rest", async () => {
+describe("attributed", () => {
+  it("removes each attribute given as undefined and keeps the rest", async () => {
     const attrs = await withH((h) =>
       attrsOf(
-        removeAttrs(attributed(h.div, { role: "group", "aria-orientation": "vertical", id: "x" }), [
-          "role",
-          "aria-orientation",
-        ])
+        attributed(attributed(h.div, { role: "group", "aria-orientation": "vertical", id: "x" }), {
+          role: undefined,
+          "aria-orientation": undefined,
+        })
       )
     );
     expect(attrs).toEqual({ id: "x" });
@@ -102,8 +101,7 @@ describe("withForward", () => {
     const element = await withH((h) =>
       built(
         withForward(h.output, (node) => ({
-          attrs: { "data-label": node.elementAttrs["aria-label"] ?? "none" },
-          remove: ["title"],
+          attrs: { "data-label": node.elementAttrs["aria-label"] ?? "none", title: undefined },
           append: [" units"],
         }))
           .attr("aria-label", "Volume")

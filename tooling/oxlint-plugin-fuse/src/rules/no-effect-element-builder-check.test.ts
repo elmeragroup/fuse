@@ -14,6 +14,8 @@ ruleTester.run("no-effect-element-builder-check", noEffectElementBuilderCheck, {
     // A local class of the same name is not Effect UI's.
     "class ElementBuilder {} const local = value instanceof ElementBuilder;",
     "const View = { ElementBuilder: class {} }; const local = value instanceof View.ElementBuilder;",
+    // A local function of the same name is not Effect UI's.
+    "const isElementBuilder = (value) => value.tag !== undefined; isElementBuilder(element);",
     // An unbound `Html` names no import.
     "const isButton = (element) => element instanceof Html.Element;",
   ],
@@ -26,6 +28,15 @@ ruleTester.run("no-effect-element-builder-check", noEffectElementBuilderCheck, {
     {
       code: `${VIEW} const container = element instanceof View.ContainerBuilder;`,
       errors: [{ messageId: "check", data: { name: "View.ContainerBuilder" } }],
+    },
+    {
+      // The public guard narrows the consumer's builder exactly as `instanceof` does.
+      code: `${VIEW} return View.isElementBuilder(element) && element.tag === "a" ? guardAriaDisabled(drawn) : drawn;`,
+      errors: [{ messageId: "guard", data: { name: "View.isElementBuilder" } }],
+    },
+    {
+      code: "import { isElementBuilder as isBuilder } from 'effect/ui/View'; isBuilder(element);",
+      errors: [{ messageId: "guard", data: { name: "View.isElementBuilder" } }],
     },
     {
       code: "import { ElementBuilder } from 'effect/ui/View'; element instanceof ElementBuilder;",

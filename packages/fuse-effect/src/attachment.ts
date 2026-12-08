@@ -51,7 +51,7 @@ import { overlayFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { Button } from "./button";
 import type { ButtonOptions, ButtonSize, ButtonVariant } from "./button";
-import { guardAriaDisabled, styled, withForward } from "./internal/styled";
+import { guardAriaDisabled, styled, withDefaults, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const slots = attachmentVariants();
@@ -226,13 +226,7 @@ export type AttachmentGroupOptions<Msg, R> = {
 const ITEM_CLASS = cn("flex flex-none snap-start");
 
 const groupParts: AttachmentGroupParts = {
-  item: (element) =>
-    styled(
-      withForward(element, (node) =>
-        node.elementAttrs.role === undefined ? { attrs: { role: "listitem" } } : {}
-      ),
-      ITEM_CLASS
-    ),
+  item: (element) => styled(withDefaults(element, { role: "listitem" }), ITEM_CLASS),
 };
 
 /**
