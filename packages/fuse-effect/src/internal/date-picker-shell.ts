@@ -16,7 +16,6 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { CalendarBlank } from "@elmeragroup/fuse-core/icons/phosphor/calendar-blank";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { editBuilt } from "./calendar-grid";
 import type { MarkupPart } from "./calendar-grid";
 import { dateBoxAttributes, flag, present } from "./date-entry";
 import type { DateBoxState } from "./date-entry";
@@ -24,15 +23,15 @@ import { DATE_ENTRY_RING, dateEntryInputClass } from "./date-entry-class";
 import type { DatePickerCoreParts } from "./date-picker-core";
 import type { FieldFrameParts } from "./field-frame";
 import { excludedLayer } from "./overlay-exclusion";
-import { phosphorIcon } from "./phosphor-icon";
+import { decorativeIcon } from "./phosphor-icon";
 import type { PickerKeys } from "./picker-keys";
 import type { Positioner, PositionerSettings } from "./positioner";
-import { styled } from "./styled";
+import { styled, withFinished } from "./styled";
 import type { VoidTagBuilder } from "./styled";
 
 const styles = datePickerVariants();
 const popoverSlots = popoverVariants();
-const calendarBlank = phosphorIcon(CalendarBlank);
+const calendarBlank = decorativeIcon(CalendarBlank);
 
 /** How the picker's positioner is drawn: the kit's manual popover, rounded, and guarded in a label. */
 const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: true };
@@ -233,34 +232,22 @@ export const triggerBuilder = <B extends View.PartTarget<"button">>(
 
 /**
  * The trigger after the kit's part: disabled while the picker is read-only, as React Fuse's is,
- * since the kit would still open it, and with the `CalendarBlank` glyph unless it has children.
+ * since the kit would still open it, and with the `CalendarBlank` glyph unless it has children. Both
+ * read the finished trigger, so a consumer's `forward` hook that enables it or gives it children
+ * counts.
  *
- * @param h - The consumer's view helper.
  * @param drawn - The trigger the kit's part drew.
  * @param readOnly - Whether the picker is read-only.
- * @returns The trigger.
+ * @returns The trigger, typed as its `attr` returns it.
  */
 export const drawTrigger = <B extends View.PartTarget<"button">>(
-  h: Html.H<unknown>,
   drawn: B,
   readOnly: boolean
-): B =>
-  editBuilt(drawn, (built) => {
-    const button = readOnly
-      ? { ...built, attrs: { ...built.attrs, disabled: "", "data-disabled": "" } }
-      : built;
-    return button.children.length > 0
-      ? button
-      : {
-          ...button,
-          children: [
-            View.build(
-              calendarBlank(h, { element: h.svg.class(styles.icon()).attr("aria-hidden", "true") }),
-              []
-            ),
-          ],
-        };
-  });
+): ReturnType<B["attr"]> =>
+  withFinished(drawn, (button) => ({
+    attrs: readOnly ? { disabled: "", "data-disabled": "" } : undefined,
+    append: button.hasChildren ? [] : [calendarBlank(styles.icon())],
+  }));
 
 /**
  * The ids that describe a picker's trigger and box, as React Fuse's: the shown error, then the
@@ -362,11 +349,7 @@ export const pickerShellParts = <Msg>(
     trigger: View.wrapPart(
       picker.trigger,
       <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> =>
-        drawTrigger(
-          h,
-          picker.trigger(triggerBuilder(element, { triggerId, name, description })),
-          state.readOnly
-        )
+        drawTrigger(picker.trigger(triggerBuilder(element, { triggerId, name, description })), state.readOnly)
     ),
     positioner: excluded
       ? excludedLayer

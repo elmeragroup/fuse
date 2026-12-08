@@ -17,20 +17,22 @@ const Amount = Html.component({
   init: () => ({ amount: "" }),
   update: { UpdatedAmount: ($, { value }) => $.evolve({ amount: value }) },
   view: (h, model) =>
-    InputGroup.Root(h.div).children(
-      InputGroup.Input(h, {
-        element: h.input.attr("aria-label", "Beløp"),
-        props: { value: model.amount },
-        onUpdate: ({ value }) => AmountMessage.UpdatedAmount({ value }),
-      }),
-      InputGroup.Addon(h.div, { align: "inline-end" }).children(
-        InputGroup.Text(h.span).children("kr"),
-        InputGroup.Button(h, {
-          size: "icon-sm",
-          element: h.button.attr("aria-label", "Kopier beløp"),
-        }).children("K")
-      )
-    ),
+    InputGroup.Root(h, {
+      children: [
+        InputGroup.Input(h, {
+          element: h.input.attr("aria-label", "Beløp"),
+          props: { value: model.amount },
+          onUpdate: ({ value }) => AmountMessage.UpdatedAmount({ value }),
+        }),
+        InputGroup.Addon(h.div, { align: "inline-end" }).children(
+          InputGroup.Text(h.span).children("kr"),
+          InputGroup.Button(h, {
+            size: "icon-sm",
+            element: h.button.attr("aria-label", "Kopier beløp"),
+          }).children("K")
+        ),
+      ],
+    }),
 });
 
 /** The input group, after the earlier families. */

@@ -85,7 +85,7 @@ import { Minus, Plus } from "./icons";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { styled } from "./internal/styled";
+import { attributed, builderAttribute, removeAttrs, styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("NumberField");
@@ -115,29 +115,24 @@ const styledStepper = <B extends View.PartTarget<"button">>(
   recipe: string,
   slot: string,
   word: string
-): ReturnType<B["attr"]> => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.button");
-  const attributes: Readonly<Record<string, string>> =
-    element.elementAttrs["aria-label"] === undefined
-      ? { "data-slot": slot, "aria-label": word }
-      : { "data-slot": slot };
-  const out = element
-    .attrs(attributes)
-    .forward((node) =>
-      node.attr(
-        "class",
-        cn(
+): ReturnType<B["attr"]> =>
+  withForward(
+    attributed(
+      element,
+      builderAttribute(element, "aria-label") === undefined
+        ? { "data-slot": slot, "aria-label": word }
+        : { "data-slot": slot }
+    ),
+    (node) => ({
+      attrs: {
+        class: cn(
           recipe,
           node.elementAttrs["data-disabled"] === undefined ? undefined : STEPPER_DISABLED,
           node.elementAttrs.class
-        )
-      )
-    );
-  // SAFETY: `attrs` and `forward` return a copy of the same builder class and tag, which is the
-  // builder's `this`, the type its `attr` returns.
-  return out as ReturnType<B["attr"]>;
-};
+        ),
+      },
+    })
+  );
 
 /** The field box's control size: `default` is the md control size, and `sm` the sm one. */
 export type NumberFieldSize = "sm" | "default";
@@ -207,17 +202,6 @@ export type NumberFieldOptions<Msg, RV, RF> = Omit<
 const firstLocale = (locale: string | ReadonlyArray<string>): string => [locale].flat()[0] ?? DEFAULT_LOCALE;
 
 /**
- * Removes the kit's `role="group"` from the group. The kit writes it when the part is applied, so
- * an attribute chained after the part wins.
- */
-const withoutRole = <T>(element: T): T => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
-  // SAFETY: `attrs` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return element.attrs({ role: undefined }) as T;
-};
-
-/**
  * Fuse's NumberField drawn on the kit's number field, inside its own Fuse Field. It returns the
  * `LocaleReader` that draws the Field.
  *
@@ -283,7 +267,7 @@ export const NumberField = <Msg, RV = never, RF = never>(
               const group: KitParts["group"] = View.wrapPart(
                 field.group,
                 <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-                  withoutRole(field.group(styled(element, slots.group(), groupAttributes)))
+                  removeAttrs(field.group(styled(element, slots.group(), groupAttributes)), ["role"])
               );
               const input: KitParts["input"] = View.wrapPart(
                 field.input,

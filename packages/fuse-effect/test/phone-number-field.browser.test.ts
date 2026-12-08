@@ -188,6 +188,20 @@ describe("PhoneNumberField", () => {
     expect(root?.matches(":last-child")).toBe(true);
   });
 
+  it("keeps the country search box focused and the picker open through a click on its icon", async () => {
+    mountPhone();
+    await openPicker();
+    const search = countrySearch("Search countries");
+    const addon = search
+      .closest('[data-slot="input-group"]')
+      ?.querySelector('[data-slot="input-group-addon"]');
+    if (!(addon instanceof HTMLElement)) throw new Error("expected the search box's addon");
+    await expect.element(search).toHaveFocus();
+    await userEvent.click(addon);
+    await expect.element(search).toHaveFocus();
+    expect(page.getByRole("listbox").query()).not.toBeNull();
+  });
+
   it("submits E.164 from the hidden input and keeps the formatted display name", async () => {
     mountPhone();
     await userEvent.fill(phoneInput(), "41234567");

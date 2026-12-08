@@ -85,8 +85,6 @@ import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Popover");
 
-type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-
 type KitPopoverParts = Component.Headless.Parts<typeof KitPopover>;
 
 /** The gap between the trigger and the popup that React Fuse's `Popover.Content` defaults to. */
@@ -136,15 +134,13 @@ export type PopoverContentOptions = {
  *
  * @template Msg - The message the popover's view sends.
  */
-export type PopoverParts<Msg> = Omit<KitPopoverParts, "trigger" | "title" | "description"> & {
+export type PopoverParts<Msg> = KitPopoverParts & {
   /** The consumer's `h.button`, with the kit trigger's hover options, drawn as the trigger. */
-  readonly trigger: <R = never>(options: PopoverTriggerOptions<Msg, R>) => TagBuilder<Msg, R, "button">;
+  readonly trigger: KitPopoverParts["trigger"];
   /** The consumer's heading, drawn as the title that names the popup. */
-  readonly title: <R = never, T extends Heading = Heading>(
-    element: TagBuilder<Msg, R, T>
-  ) => TagBuilder<Msg, R, T>;
+  readonly title: KitPopoverParts["title"];
   /** The consumer's `h.p`, drawn as the description. */
-  readonly description: <R = never>(element: TagBuilder<Msg, R, "p">) => TagBuilder<Msg, R, "p">;
+  readonly description: KitPopoverParts["description"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
@@ -206,13 +202,13 @@ export const Popover = <Msg, RV = never, RF = never>(
                 trigger: ({ element, ...hover }) =>
                   popover.trigger({
                     ...hover,
-                    element: styled(element.attrs({ "data-slot": "popover-trigger" }), selfFocusRingClass),
+                    element: styled(element, selfFocusRingClass, { "data-slot": "popover-trigger" }),
                   }),
                 title: (element) =>
-                  popover.title(styled(element.attrs({ "data-slot": "popover-title" }), slots.title())),
+                  popover.title(styled(element, slots.title(), { "data-slot": "popover-title" })),
                 description: (element) =>
                   popover.description(
-                    styled(element.attrs({ "data-slot": "popover-description" }), slots.description())
+                    styled(element, slots.description(), { "data-slot": "popover-description" })
                   ),
                 header: (element) => styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
                 content: (contentOptions, ...body) =>

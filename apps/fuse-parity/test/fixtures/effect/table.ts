@@ -99,16 +99,17 @@ const TableFixture = Html.component({
               { id: "reading", label: "Last reading", value: "12 345 kWh", fontWeight: "bold" },
               { id: "next", label: "Next reading", value: "1 April", loading: h.props.loading },
             ],
-          }).children(
-            VerticalTableRow(h).children(
-              VerticalTableKey(h, { element: h.th.attr("scope", "row") }).children("Address"),
-              VerticalTableValue(h, { text: "default" }).children("Storgata 1, 0155 Oslo")
-            ),
-            VerticalTableRow(h, { hidden: true }).children(
-              VerticalTableKey(h, { element: h.td }).children("Hidden"),
-              VerticalTableValue(h).children("Not shown")
-            )
-          )
+            children: [
+              VerticalTableRow(h).children(
+                VerticalTableKey(h, { element: h.th.attr("scope", "row"), children: "Address" }),
+                VerticalTableValue(h, { text: "default", children: "Storgata 1, 0155 Oslo" })
+              ),
+              VerticalTableRow(h, { hidden: true }).children(
+                VerticalTableKey(h, { element: h.td, children: "Hidden" }),
+                VerticalTableValue(h, { children: "Not shown" })
+              ),
+            ],
+          })
         )
       ),
 });

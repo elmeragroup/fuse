@@ -45,36 +45,39 @@ const Files = Html.component({
       h.button.attr("type", "button").children("Before"),
       AttachmentGroup(h, {
         "aria-label": "Files",
-        children: FILES.map((name, index) =>
-          Attachment(h, {
-            state: index === 1 ? "error" : "done",
-            orientation: h.props.orientation,
-            view: (file) =>
-              (h.props.rootSlot === undefined
-                ? file.root(h.div)
-                : file.root(h.div).attr("data-slot", h.props.rootSlot)
-              )
-                .key(name)
-                .children(
-                  file.content(h.div).children(file.title(h.span).children(name)),
-                  file.trigger(
-                    h.button
-                      .attrs({
-                        "aria-label": `Preview ${name}`,
-                        "aria-disabled": index === 2 ? "true" : undefined,
-                      })
-                      .on("click", AttachmentMessage.Previewed({ name }))
+        view: (group) =>
+          FILES.map((name, index) =>
+            Attachment(h, {
+              state: index === 1 ? "error" : "done",
+              orientation: h.props.orientation,
+              view: (file) =>
+                group
+                  .item(
+                    h.props.rootSlot === undefined
+                      ? file.root(h.div)
+                      : file.root(h.div).attr("data-slot", h.props.rootSlot)
+                  )
+                  .key(name)
+                  .children(
+                    file.content(h.div).children(file.title(h.span).children(name)),
+                    file.trigger(
+                      h.button
+                        .attrs({
+                          "aria-label": `Preview ${name}`,
+                          "aria-disabled": index === 2 ? "true" : undefined,
+                        })
+                        .on("click", AttachmentMessage.Previewed({ name }))
+                    ),
+                    file
+                      .actions(h.div)
+                      .children(
+                        file
+                          .action({ label: `Remove ${name}`, onPress: AttachmentMessage.Removed({ name }) })
+                          .children(Trash(h))
+                      )
                   ),
-                  file
-                    .actions(h.div)
-                    .children(
-                      file
-                        .action({ label: `Remove ${name}`, onPress: AttachmentMessage.Removed({ name }) })
-                        .children(Trash(h))
-                    )
-                ),
-          })
-        ),
+            })
+          ),
       }),
       h.output.attr("aria-label", "Log").children(model.log.join(", "))
     ),
@@ -113,7 +116,12 @@ const ComposedFiles = Html.component({
   init: () => null,
   update: () => null,
   view: (h) =>
-    AttachmentGroup(h, { "aria-label": "Files", children: [LinkFile(h, { props: { disabled: false } })] }),
+    AttachmentGroup(h, {
+      "aria-label": "Files",
+      view: (group) => [
+        group.item(h.div.key("floor-plan")).children(LinkFile(h, { props: { disabled: false } })),
+      ],
+    }),
 });
 
 /** An app component that draws one attachment holding a memo field named `label`. */
@@ -137,10 +145,19 @@ const SortedRows = Html.component({
   init: () => false,
   update: ($) => !$.model,
   view: (h, reversed) => {
-    const rows = [InvoiceRow(h, { key: "1" }), PhotoRow(h, { key: "1" })];
     return h.div.children(
       h.button.attr("type", "button").on("click", "sorted").children("Sort"),
-      AttachmentGroup(h, { "aria-label": "Files", children: reversed ? rows.toReversed() : rows })
+      AttachmentGroup(h, {
+        "aria-label": "Files",
+        view: (group) => {
+          // Each item takes a key of its own, so the rows' shared key stays theirs.
+          const rows = [
+            group.item(h.div.key("invoice-1")).children(InvoiceRow(h, { key: "1" })),
+            group.item(h.div.key("photo-1")).children(PhotoRow(h, { key: "1" })),
+          ];
+          return reversed ? rows.toReversed() : rows;
+        },
+      })
     );
   },
 });

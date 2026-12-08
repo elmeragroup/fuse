@@ -41,7 +41,7 @@ import {
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import { viewColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
 import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
-import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
+import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
 import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import { focusEdge } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
 import type { StripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-press";
@@ -639,11 +639,12 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       fields,
       facets: facetReader,
       timeZone,
-      formatOperator: (operator, kind, fieldId) =>
-        formatOperator?.(operator, kind, fieldId) ??
-        // SAFETY: every kind and operator pair of OPERATORS has a dictionary row, which the
-        // dictionary's unit test checks.
-        strings.format(`${kind}.${operator}` as DataTableFilterStringKey),
+      formatOperator: (operator, kind, fieldId) => {
+        const key = operatorKey(kind, operator);
+        return (
+          formatOperator?.(operator, kind, fieldId) ?? (key === undefined ? operator : strings.format(key))
+        );
+      },
     },
   };
 

@@ -49,7 +49,7 @@ import type {
   TabsEvents as KitTabsEvents,
   TabsProps as KitTabsProps,
 } from "effect/ui/kit";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import {
   tabsContentClass,
@@ -58,8 +58,7 @@ import {
 } from "@elmeragroup/fuse-core/components/tabs/tabs-classes";
 import { tabsListVariants } from "@elmeragroup/fuse-core/components/tabs/tabs-variants";
 
-import { guardAriaDisabled } from "./internal/aria-disabled-guard";
-import { styled } from "./internal/styled";
+import { builderTag, guardAriaDisabled, styled } from "./internal/styled";
 
 /** The kit tabs for values of type `V`. */
 type KitTabsOf<V extends string> = ReturnType<typeof makeKitTabs<V>>;
@@ -128,9 +127,7 @@ export const makeTabs = <V extends string>(options: { readonly value: Schema.Cod
             element: styled(element, tabsTriggerClass, { "data-slot": "tabs-trigger" }),
             value,
           });
-          return element instanceof View.ElementBuilder && element.tag === "a"
-            ? guardAriaDisabled(drawn)
-            : drawn;
+          return builderTag(element) === "a" ? guardAriaDisabled(drawn) : drawn;
         };
         const panel: TabsParts<V>["panel"] = ({ element, value }) =>
           tabs.panel({ element: styled(element, tabsContentClass, { "data-slot": "tabs-content" }), value });

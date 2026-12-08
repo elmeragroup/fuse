@@ -9,18 +9,21 @@
  *   page: `props.page` marks the current link, and a press on a link sends `onPageChange` with the
  *   link's page, which the consumer stores and passes back. It returns the kit call's own result,
  *   or the `LocaleReader` around it when a string comes from the nearest `LocaleProvider`.
- * - Parts: `root` (`<nav>`, `role="navigation"`), `content` (`<ul>`), `item` (`<li>`), `link` (`<a>`),
- *   `previous` and `next` (`<a>`, with a caret and their text) and `ellipsis` (`<span>`), with React
- *   Fuse's `pagination-*` slots and classes. Links take Button's `buttonVariants`: the current page
+ * - Parts: `root` (`<nav>`, `role="navigation"`), `content` (`<ul>`), `item` (`<li>`), `pageLink`
+ *   (`<a>`), `previous` and `next` (`<a>`, with a caret and their text) and `ellipsis` (`<span>`),
+ *   with React Fuse's `pagination-*` slots and classes. `root` and `item` are the kit's parts.
+ *   React Fuse's `PaginationLink` is `pageLink`, which takes a page where the kit's `link` takes
+ *   `active`, so it keeps a name of its own. Links take Button's `buttonVariants`: the current page
  *   is `outline` with `aria-current="page"`, the others `ghost`. Each link writes
  *   `data-skeleton-part="pagination-link"`, so a SkeletonReveal draws it as one block.
- * - Pages: `link({ element, page })` links to `page`. `previous` and `next` link to the page before
+ * - Pages: `pageLink({ element, page })` links to `page`. `previous` and `next` link to the page before
  *   and after `props.page` unless given their own `page`. Whether to draw them at the first and the
  *   last page is the consumer's, as in React Fuse.
  * - Presses: given `onPageChange`, a press on a link with the primary button and no modifier key
- *   sends it and cancels the browser's navigation, so the `href` serves a new tab or a crawler. A
- *   press with a modifier key is the browser's. A link that already handles `click` throws at
- *   render, because `onPageChange` would replace that handler. Without `onPageChange`, following a
+ *   sends its message and cancels the browser's navigation, so the `href` serves a new tab or a
+ *   crawler. A press with a modifier key, or one `onPageChange` returns `undefined` for, is the
+ *   browser's. The press is handled on a layer of Fuse's own, so a
+ *   `click` handler the consumer sets on the link runs as well. Without `onPageChange`, following a
  *   link is the browser's and the router's.
  * - Names: the landmark's name is an `aria-label` on the root's builder, else `label`, else
  *   `pagination.landmark`. Previous and Next are named by an `aria-label` on their builder, else
@@ -39,6 +42,7 @@
  * - Siblings: give two paginations in one view their own `key`, as two kit components need.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
+import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { NavigationLinks } from "effect/ui/kit";
 import type { NavigationLinksProps } from "effect/ui/kit";
@@ -54,7 +58,8 @@ import type { SkeletonPart } from "@elmeragroup/fuse-core/theme/tokens/skeleton-
 import type { ButtonSize } from "./button";
 import { CaretLeft, CaretRight, DotsThree } from "./icons";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { attributed, styled } from "./internal/styled";
+import { makePressRelay, relayPresses } from "./internal/press-relay";
+import { attributed, styled, withDefaults } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("Pagination");
@@ -82,6 +87,15 @@ const EDGES = {
     step: 1,
   },
 } as const;
+
+/**
+ * The links' presses, on a layer of Fuse's own, so a `click` handler the consumer sets on a link
+ * runs as well. A press that sends a message cancels the browser's navigation.
+ */
+const PagePresses = makePressRelay("Pagination", { preventDefault: true });
+
+/** The parts the kit's `NavigationLinks` hands its view. */
+type NavigationLinksParts = Component.Headless.Parts<typeof NavigationLinks>;
 
 /**
  * What a link part takes: the consumer's `h.a`, with its `href`, the page it links to and the
@@ -123,13 +137,13 @@ export type PaginationEdgeOptions<Msg, R = never> = {
  */
 export type PaginationParts<Msg> = {
   /** The consumer's `h.nav`, drawn as the navigation landmark, named unless it has an `aria-label`. */
-  readonly root: <R = never>(element: TagBuilder<Msg, R, "nav">) => TagBuilder<Msg, R, "nav">;
+  readonly root: NavigationLinksParts["root"];
   /** The consumer's `h.ul`, drawn as the row of page links. It wraps in a narrow container. */
   readonly content: <R = never>(element: TagBuilder<Msg, R, "ul">) => TagBuilder<Msg, R, "ul">;
   /** The consumer's `h.li`, drawn as one entry of the row, holding a link or an ellipsis. */
-  readonly item: <R = never>(element: TagBuilder<Msg, R, "li">) => TagBuilder<Msg, R, "li">;
+  readonly item: NavigationLinksParts["item"];
   /** A link to one page, the current one when its `page` is `props.page`. */
-  readonly link: <R = never>(options: PaginationLinkOptions<Msg, R>) => TagBuilder<Msg, R, "a">;
+  readonly pageLink: <R = never>(options: PaginationLinkOptions<Msg, R>) => TagBuilder<Msg, R, "a">;
   /** The link to the previous page, with a caret before its text. */
   readonly previous: <R = never>(options: PaginationEdgeOptions<Msg, R>) => TagBuilder<Msg, R, "a">;
   /** The link to the next page, with a caret after its text. */
@@ -155,7 +169,11 @@ export type PaginationOptions<Msg, RV> = {
   readonly key?: string | undefined;
   /** The page on screen, which the consumer's model holds, and the direction the links run in. */
   readonly props: { readonly page: number; readonly orientation?: NavigationLinksProps["orientation"] };
-  /** The message a press on a link sends, with the link's page. */
+  /**
+   * The message a press on a link sends, with the link's page. A press it returns a message for
+   * cancels the browser's navigation. Return `undefined` to leave a press to the browser and the
+   * router, which follow the link's `href`.
+   */
   readonly onPageChange?: ((event: { readonly page: number }) => NoInfer<Msg> | undefined) | undefined;
   /** The landmark's name. An `aria-label` on the root's builder wins over it. */
   readonly label?: string | undefined;
@@ -183,71 +201,68 @@ export const Pagination = <Msg, RV = never>(h: Html.H<Msg>, options: PaginationO
     return NavigationLinks<Msg, RV>(h, {
       key,
       props: { orientation: props.orientation },
-      view: (kit) => {
-        const pageLink = <R>(element: TagBuilder<Msg, R, "a">, page: number, size: ButtonSize) => {
-          const active = page === props.page;
-          return styled(
-            kit.link({ element: element.attrs({ "data-slot": "pagination-link" }), active }),
-            // Forced colors draw the outline and ghost variants alike, so the current page takes
-            // the forced highlight there.
-            cn(
-              buttonVariants({ variant: active ? "outline" : "ghost", size }),
-              "aria-[current=page]:forced-highlight",
-              link()
-            )
-          ).forward((node) => {
-            const marked = node.attr("data-skeleton-part", "pagination-link" satisfies SkeletonPart);
-            if (onPageChange === undefined) return marked;
-            if (node.handlers.click !== undefined) {
-              throw new Error(
-                "Pagination: the link already handles click, which onPageChange would replace. Send the message from onPageChange"
-              );
-            }
-            return marked.on(
-              "click",
-              ({ button, shift, ctrl, alt, meta }) =>
-                button !== 0 || shift || ctrl || alt || meta ? undefined : onPageChange({ page }),
-              { preventDefault: true }
-            );
-          });
-        };
-        const edge =
-          (direction: keyof typeof EDGES) =>
-          <R>({ element, page, size = "default", text, label: name }: PaginationEdgeOptions<Msg, R>) => {
-            const spec = EDGES[direction];
-            const caret = spec.icon(h, { element: h.svg.class(linkIcon()) });
-            const copy = h.span.children(text ?? format(spec.textKey));
-            return styled(
-              pageLink(element, page ?? props.page + spec.step, size).attrs({ "data-slot": spec.slot }),
-              spec.link()
-            )
-              .forward((node) =>
-                node.elementAttrs["aria-label"] === undefined
-                  ? node.attr("aria-label", name ?? format(spec.labelKey))
-                  : node
-              )
-              .children(...(direction === "previous" ? [caret, copy] : [copy, caret]));
-          };
-        return view({
-          root: (element) =>
-            styled(kit.root(element), base(), { "data-slot": "pagination", role: "navigation" }).forward(
-              (node) =>
-                node.elementAttrs["aria-label"] === undefined
-                  ? node.attr("aria-label", label ?? format("landmark"))
-                  : node
-            ),
-          content: (element) => styled(kit.list(element), content(), { "data-slot": "pagination-content" }),
-          item: (element) => attributed(kit.item(element), { "data-slot": "pagination-item" }),
-          link: ({ element, page, size = "icon" }) => pageLink(element, page, size),
-          previous: edge("previous"),
-          next: edge("next"),
-          ellipsis: (element, ellipsisOptions = {}) =>
-            styled(element, ellipsis(), { "data-slot": "pagination-ellipsis" }).children(
-              DotsThree(h, { element: h.svg.class(ellipsisIcon()) }),
-              h.span.class("sr-only").children(ellipsisOptions.label ?? format("morePages"))
-            ),
-        });
-      },
+      view: (kit) =>
+        relayPresses<Msg, RV>(h, PagePresses, {
+          view: (press) => {
+            const pageLink = <R>(element: TagBuilder<Msg, R, "a">, page: number, size: ButtonSize) => {
+              const active = page === props.page;
+              const slotted = element.attrs({ "data-slot": "pagination-link" });
+              return styled(
+                kit.link({
+                  element:
+                    onPageChange === undefined
+                      ? slotted
+                      : // A press with the primary button and no modifier key sends the message
+                        // `onPageChange` returns for it, resolved once, here. A press it returns
+                        // `undefined` for, or one with a modifier key, is the browser's.
+                        press(slotted, ({ button, shift, ctrl, alt, meta }) =>
+                          button !== 0 || shift || ctrl || alt || meta ? undefined : onPageChange({ page })
+                        ),
+                  active,
+                }),
+                // Forced colors draw the outline and ghost variants alike, so the current page takes
+                // the forced highlight there.
+                cn(
+                  buttonVariants({ variant: active ? "outline" : "ghost", size }),
+                  "aria-[current=page]:forced-highlight",
+                  link()
+                )
+              ).forward((node) => node.attr("data-skeleton-part", "pagination-link" satisfies SkeletonPart));
+            };
+            const edge =
+              (direction: keyof typeof EDGES) =>
+              <R>({ element, page, size = "default", text, label: name }: PaginationEdgeOptions<Msg, R>) => {
+                const spec = EDGES[direction];
+                const caret = spec.icon(h, { element: h.svg.class(linkIcon()) });
+                const copy = h.span.children(text ?? format(spec.textKey));
+                return withDefaults(
+                  styled(
+                    pageLink(element, page ?? props.page + spec.step, size).attrs({ "data-slot": spec.slot }),
+                    spec.link()
+                  ),
+                  { "aria-label": name ?? format(spec.labelKey) }
+                ).children(...(direction === "previous" ? [caret, copy] : [copy, caret]));
+              };
+            return view({
+              root: (element) =>
+                withDefaults(
+                  styled(kit.root(element), base(), { "data-slot": "pagination", role: "navigation" }),
+                  { "aria-label": label ?? format("landmark") }
+                ),
+              content: (element) =>
+                styled(kit.list(element), content(), { "data-slot": "pagination-content" }),
+              item: (element) => attributed(kit.item(element), { "data-slot": "pagination-item" }),
+              pageLink: ({ element, page, size = "icon" }) => pageLink(element, page, size),
+              previous: edge("previous"),
+              next: edge("next"),
+              ellipsis: (element, ellipsisOptions = {}) =>
+                styled(element, ellipsis(), { "data-slot": "pagination-ellipsis" }).children(
+                  DotsThree(h, { element: h.svg.class(ellipsisIcon()) }),
+                  h.span.class("sr-only").children(ellipsisOptions.label ?? format("morePages"))
+                ),
+            });
+          },
+        }),
     });
   };
   return locale === undefined

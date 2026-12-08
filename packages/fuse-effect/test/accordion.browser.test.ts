@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
+import "../dist/styles.css";
+import "../dist/themes.css";
 import { Accordion } from "../src/accordion";
 import { mountEffect } from "./mount";
 
@@ -21,7 +23,11 @@ const AccordionMessage = UiSchema.TaggedEnum({ Toggled: { value: Schema.Array(Sc
 
 const Faq = Html.component({
   name: "Faq",
-  props: Schema.Struct({ value: Schema.Array(Schema.String) }),
+  props: Schema.Struct({
+    value: Schema.Array(Schema.String),
+    /** What the shipping trigger draws after its label: the caret, nothing, or a custom indicator. */
+    indicator: Schema.Literals(["caret", "none", "custom"]),
+  }),
   model: Schema.Struct({
     value: Schema.Array(Schema.String),
     reports: Schema.Array(Schema.Array(Schema.String)),
@@ -45,13 +51,24 @@ const Faq = Html.component({
                 props: { value: entry.id },
                 view: (item) =>
                   item.root(h.div).children(
-                    item.header(h.h3).children(item.trigger(h.button).children(entry.question)),
+                    item
+                      .header(h.h3)
+                      .children(
+                        item
+                          .trigger(
+                            h.button,
+                            entry.id !== "shipping" || h.props.indicator === "caret"
+                              ? {}
+                              : { indicator: h.props.indicator === "none" ? null : "+" }
+                          )
+                          .children(entry.question)
+                      ),
                     // The kit's two forms, children after the part and children on the element,
                     // and a consumer `forward` that wraps the panel in a grid beside an aside.
                     entry.id === "shipping"
-                      ? item.panel(h.div)?.children(entry.answer)
+                      ? item.panel(h.div)?.children(item.content(h.div).children(entry.answer))
                       : entry.id === "returns"
-                        ? item.panel(h.div.children(entry.answer))
+                        ? item.panel(h.div.children(item.content(h.div).children(entry.answer)))
                         : item
                             .panel(
                               h.div.forward((panel) =>
@@ -60,7 +77,7 @@ const Faq = Html.component({
                                   .children(panel, h.aside.children("See the terms"))
                               )
                             )
-                            ?.children(entry.answer)
+                            ?.children(item.content(h.div).children(entry.answer))
                   ),
               })
             )
@@ -70,8 +87,8 @@ const Faq = Html.component({
     ),
 });
 
-const mount = (value: ReadonlyArray<string>) =>
-  mountEffect((container, key) => BrowserHost.mount(Faq, { value }, container, { key }));
+const mount = (value: ReadonlyArray<string>, indicator: "caret" | "none" | "custom" = "caret") =>
+  mountEffect((container, key) => BrowserHost.mount(Faq, { value, indicator }, container, { key }));
 
 const [SHIPPING, RETURNS] = FAQ;
 
@@ -136,5 +153,30 @@ describe("Accordion", () => {
     await vi.waitFor(() => {
       expect(page.getByRole("region", { name: SHIPPING.question }).query()).toBeNull();
     });
+  });
+
+  // React Fuse's `indicator={null}` draws no caret and packs the label at the start, where a
+  // trigger with an indicator spreads the label and the indicator across the row.
+  it("draws no indicator for `indicator: null` and packs the label at the start", async () => {
+    mount([], "none");
+    const trigger = page.getByRole("button", { name: SHIPPING.question, exact: true });
+    await expect.element(trigger).toBeInTheDocument();
+    expect(trigger.element().children).toHaveLength(0);
+    const returns = page.getByRole("button", { name: RETURNS.question, exact: true }).element();
+    expect(returns.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(getComputedStyle(returns).justifyContent).toBe("space-between");
+    expect(getComputedStyle(trigger.element()).justifyContent).not.toBe("space-between");
+  });
+
+  it("draws a custom indicator in its wrapper in place of the caret, at the row's end", async () => {
+    mount([], "custom");
+    const indicator = page.getByText("+", { exact: true });
+    await expect.element(indicator).toHaveAttribute("data-slot", "accordion-indicator");
+    const trigger = indicator.element().closest("button");
+    if (trigger === null) throw new Error("Expected the indicator inside the trigger");
+    expect(trigger.lastElementChild).toBe(indicator.element());
+    expect(trigger.textContent).toBe(`${SHIPPING.question}+`);
+    expect(trigger.querySelector("svg")).toBeNull();
+    expect(getComputedStyle(trigger).justifyContent).toBe("space-between");
   });
 });

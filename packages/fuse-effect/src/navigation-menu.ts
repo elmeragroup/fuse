@@ -131,19 +131,20 @@
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { NavigationMenu as KitNavigationMenu } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { navigationMenuVariants } from "@elmeragroup/fuse-core/components/navigation-menu/navigation-menu-variants";
+import { CaretDown as CaretDownGlyph } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { CaretDown } from "./icons";
 import { InlineNavigation } from "./internal/inline-navigation";
 import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PanelFocus } from "./internal/panel-focus";
+import { decorativeIcon } from "./internal/phosphor-icon";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
-import { styled } from "./internal/styled";
+import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("NavigationMenu");
@@ -153,6 +154,8 @@ type KitNavigationMenuParts = Component.Headless.Parts<typeof KitNavigationMenu>
 type KitNavigationMenuOptions<Msg, RV, RF> = Parameters<typeof KitNavigationMenu<Msg, RV, RF>>[1];
 
 const slots = navigationMenuVariants();
+
+const caretDown = decorativeIcon(CaretDownGlyph);
 
 /**
  * How the menu's positioner is drawn: inside the kit's portal, at the kit's exact coordinates, as
@@ -204,6 +207,25 @@ const listPart = <B extends View.PartTarget<string>>(
 /** A link's box: the `md` control in a horizontal bar, or a row in a panel or a vertical list. */
 export type NavigationMenuLinkBox = "bar" | "row";
 
+/**
+ * What a navigation menu's `link` takes: the kit link's options and the link's box.
+ *
+ * @template B - The link's builder.
+ */
+type NavigationMenuLinkOptions<B> = {
+  /** The link's element. */
+  readonly element: B;
+  /** Whether the link points to the current page, which sets `aria-current="page"`. */
+  readonly active?: boolean | undefined;
+  /** Whether a press on the link asks to close the open panel, with `link-press`. */
+  readonly closeOnClick?: boolean | undefined;
+  /**
+   * The link's box: `bar` for a link directly in a horizontal list, the `md` control size beside
+   * the triggers, or `row` for a link in a panel or a vertical list. `row` when left out.
+   */
+  readonly box?: NavigationMenuLinkBox | undefined;
+};
+
 /** What `panelPopup` draws around the panel: the popup's classes. */
 export type NavigationMenuPanelPopupOptions = {
   /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
@@ -213,47 +235,31 @@ export type NavigationMenuPanelPopupOptions = {
 /**
  * The parts a Fuse navigation menu gives its `view`: the kit menu's state and its parts drawn from
  * Fuse's recipe, and `content`, `indicator` and `panelPopup`, which the kit does not have.
- * `panelPopup` draws the portal, positioner, popup and viewport at once. The `portal`,
- * `positioner`, `popup`, `viewport` and `arrow` keep the kit's names and signatures.
+ * `panelPopup` draws the portal, positioner, popup and viewport at once. Every part named after the
+ * kit's keeps the kit's signature, and `link` also takes the link's `box`.
  *
  * @template Msg - The message the menu's view sends.
  */
-export type NavigationMenuParts<Msg> = Omit<
-  KitNavigationMenuParts,
-  "root" | "list" | "item" | "trigger" | "link"
-> & {
+export type NavigationMenuParts<Msg> = Omit<KitNavigationMenuParts, "link"> & {
   /**
    * The consumer's `h.nav`, drawn as the landmark. Name it with an `aria-label`. Name a submenu's too,
    * such as after the trigger whose panel holds it, since it is a landmark of its own.
    */
-  readonly root: <R = never>(element: TagBuilder<Msg, R, "nav">) => TagBuilder<Msg, R, "nav">;
+  readonly root: KitNavigationMenuParts["root"];
   /** The consumer's `h.ul`, drawn as the list of top-level items. */
-  readonly list: <R = never>(element: TagBuilder<Msg, R, "ul">) => TagBuilder<Msg, R, "ul">;
+  readonly list: KitNavigationMenuParts["list"];
   /** The consumer's `h.li`, drawn as one top-level item: a trigger or a link. */
-  readonly item: <R = never>(element: TagBuilder<Msg, R, "li">) => TagBuilder<Msg, R, "li">;
-  /** The consumer's `h.button`, drawn as the trigger that opens the item named `value`, with its caret last. */
-  readonly trigger: <R = never>(options: {
-    /** The trigger's element. */
-    readonly element: TagBuilder<Msg, R, "button">;
-    /** The item the trigger opens, as `RequestedOpen` reports it and `value` takes it. */
-    readonly value: string;
-    /** Whether the trigger ignores presses, hover and focus. */
-    readonly disabled?: boolean | undefined;
-  }) => TagBuilder<Msg, R, "button">;
+  readonly item: KitNavigationMenuParts["item"];
+  /**
+   * The consumer's `h.button`, drawn as the trigger that opens the item named `value`, with its
+   * caret last. `disabled` makes it ignore presses, hover and focus.
+   */
+  readonly trigger: KitNavigationMenuParts["trigger"];
   /** The consumer's `h.a` with an `href`, drawn as a link in the list or in a panel. */
-  readonly link: <R = never>(options: {
-    /** The link's element. */
-    readonly element: TagBuilder<Msg, R, "a">;
-    /** Whether the link points to the current page, which sets `aria-current="page"`. */
-    readonly active?: boolean | undefined;
-    /** Whether a press on the link asks to close the open panel, with `link-press`. */
-    readonly closeOnClick?: boolean | undefined;
-    /**
-     * The link's box: `bar` for a link directly in a horizontal list, the `md` control size beside
-     * the triggers, or `row` for a link in a panel or a vertical list. `row` when left out.
-     */
-    readonly box?: NavigationMenuLinkBox | undefined;
-  }) => TagBuilder<Msg, R, "a">;
+  readonly link: (<B extends View.PartTarget<"a">>(
+    options: NavigationMenuLinkOptions<B>
+  ) => ReturnType<B["attr"]>) &
+    Pick<KitNavigationMenuParts["link"], "~R">;
   /**
    * The consumer's `h.div`, drawn as the open item's panel. Draw it inside `panelPopup` while `value`
    * names its item. It pads its rows inside the popup's corner.
@@ -337,30 +343,34 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
                           menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
                         trigger: ({ element, value, disabled }) =>
                           menu.trigger({
-                            element: styled(focus.root(element), slots.trigger({ orientation }), {
-                              "data-slot": "navigation-menu-trigger",
-                            }).forward((node) =>
+                            element: withForward(
+                              styled(focus.root(element), slots.trigger({ orientation }), {
+                                "data-slot": "navigation-menu-trigger",
+                              }),
                               // The caret follows the consumer's children, as React Fuse's does.
-                              node.children(
-                                CaretDown(h, {
-                                  element: h.svg.class(slots.triggerIcon()).attrs({
-                                    "aria-hidden": "true",
-                                    "data-side": caretSide,
-                                  }),
-                                })
-                              )
+                              () => ({
+                                append: [caretDown(slots.triggerIcon()).attr("data-side", caretSide)],
+                              })
                             ),
                             value,
                             disabled,
                           }),
-                        link: ({ element, active, closeOnClick, box = "row" }) =>
-                          menu.link({
-                            element: styled(element, slots.link({ box }), {
-                              "data-slot": "navigation-menu-link",
-                            }),
+                        link: View.wrapPart(
+                          menu.link,
+                          <B extends View.PartTarget<"a">>({
+                            element,
                             active,
                             closeOnClick,
-                          }),
+                            box = "row",
+                          }: NavigationMenuLinkOptions<B>) =>
+                            menu.link({
+                              element: styled(element, slots.link({ box }), {
+                                "data-slot": "navigation-menu-link",
+                              }),
+                              active,
+                              closeOnClick,
+                            })
+                        ),
                         content: (element) =>
                           styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
                         indicator: ({ element, value }) =>

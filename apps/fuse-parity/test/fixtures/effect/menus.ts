@@ -91,7 +91,9 @@ const DropdownMenuFixture = Html.component({
               },
               view: (submenu) =>
                 h.div.children(
-                  menu.item({ element: submenu.submenuTrigger(h.div), value: "more" }).children("More"),
+                  menu
+                    .submenuItem({ element: submenu.submenuTrigger(h.div), value: "more" })
+                    .children("More"),
                   submenu.content({}, submenu.item({ element: h.div, value: "team" }).children("Team"))
                 ),
             })

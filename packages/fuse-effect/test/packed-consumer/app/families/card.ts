@@ -14,10 +14,10 @@ const Cards = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
-    Card.Root(h.div).children(
-      Card.Header(h.div).children(Card.Title(h.h3).children("Packed card")),
-      Card.Section(h.div).children("Packed section"),
-      Card.SectionButton(h.button).children("Packed change plan")
+    Card.Root(h).children(
+      Card.Header(h).children(Card.Title(h).children("Packed card")),
+      Card.Section(h).children("Packed section"),
+      Card.SectionButton(h).children("Packed change plan")
     ),
 });
 

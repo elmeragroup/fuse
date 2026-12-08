@@ -25,6 +25,7 @@ import { findFilter } from "@elmeragroup/fuse-core/components/data-table-filter/
 import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
 import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
 import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
+import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { fieldOf } from "./filter-fields";
@@ -223,11 +224,10 @@ export const contextOf = <Row, Msg>(
     toMsg: input.toMsg,
     locale,
     format,
-    formatOperator: (operator, kind, fieldId) =>
-      input.formatOperator?.(operator, kind, fieldId) ??
-      // SAFETY: every kind and operator pair of OPERATORS has a dictionary row, which the
-      // dictionary's unit test checks.
-      format(`${kind}.${operator}` as DataTableFilterStringKey),
+    formatOperator: (operator, kind, fieldId) => {
+      const key = operatorKey(kind, operator);
+      return input.formatOperator?.(operator, kind, fieldId) ?? (key === undefined ? operator : format(key));
+    },
     contains,
     dateEditor: input.dateEditor,
     valuesFooter: input.valuesFooter,

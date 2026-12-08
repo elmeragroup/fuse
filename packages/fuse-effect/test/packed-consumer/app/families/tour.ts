@@ -53,7 +53,7 @@ const PackedTour = Html.component({
             view: (popup) =>
               popup.content(
                 {},
-                popup.header(h.div).children(popup.progress(h.div), popup.close()),
+                popup.header(h.div).children(popup.progress(h.div), popup.closeButton()),
                 popup.title(h.h2),
                 popup.description(h.p),
                 popup.footer(h.div).children(popup.prev(h.button), popup.next(h.button))

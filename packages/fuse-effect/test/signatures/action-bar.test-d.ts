@@ -20,10 +20,10 @@ ActionBar(h, {
   view: (bar) =>
     bar.root(h.div).children(
       // @ts-expect-error -- the toolbar entry, not Button's props, disables an item.
-      bar.button({ value: "delete", props: { disabled: true } }),
+      bar.button({ element: h.button, value: "delete", props: { disabled: true } }),
       // @ts-expect-error -- the toolbar writes `type="button"` on every item.
       bar.clear({ value: "clear", props: { type: "submit" } }),
       // @ts-expect-error -- a pending Button disables itself, which the toolbar's state would not know.
-      bar.button({ value: "delete", pending: true })
+      bar.button({ element: h.button, value: "delete", pending: true })
     ),
 });

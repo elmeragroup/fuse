@@ -135,13 +135,12 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Button } from "./button";
 import type { ButtonVariant } from "./button";
-import { guardAriaDisabled } from "./internal/aria-disabled-guard";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseButton } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { SidebarState } from "./internal/sidebar-state";
 import type { SidebarBounds, SidebarEvents, SidebarProps } from "./internal/sidebar-state";
-import { styled } from "./internal/styled";
+import { guardAriaDisabled, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
 import { Separator } from "./separator";
 import { Sheet } from "./sheet";

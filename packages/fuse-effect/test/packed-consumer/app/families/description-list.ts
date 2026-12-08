@@ -14,24 +14,19 @@ const Receipt = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
-    DescriptionList(h, {
-      view: (list) =>
-        list
-          .root(h.div)
-          .children(
-            list.heading(h.h2).children("Kvittering"),
-            list
-              .content(h.dl, { layout: "inline" })
-              .children(
-                list
-                  .item(h.div.key("sum"))
-                  .children(list.term(h.dt).children("Sum"), list.details(h.dd).children("412 kr")),
-                list
-                  .item(h.div.key("mva"))
-                  .children(list.term(h.dt).children("Mva"), list.details(h.dd).children("103 kr"))
-              )
-          ),
-    }),
+    DescriptionList.Root(h).children(
+      DescriptionList.Heading(h).children("Kvittering"),
+      DescriptionList.Content(h, { layout: "inline" }).children(
+        DescriptionList.Item(h, { element: h.div.key("sum") }).children(
+          DescriptionList.Term(h).children("Sum"),
+          DescriptionList.Details(h).children("412 kr")
+        ),
+        DescriptionList.Item(h, { element: h.div.key("mva") }).children(
+          DescriptionList.Term(h).children("Mva"),
+          DescriptionList.Details(h).children("103 kr")
+        )
+      )
+    ),
 });
 
 /** The DescriptionList, after the page's other parts. */

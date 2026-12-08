@@ -239,7 +239,7 @@ type Identifier = Extract<ESTree.Node, { readonly type: "Identifier" }>;
  * @param identifier - An identifier reference.
  * @returns The variable, or `undefined` for a global.
  */
-function variableOf(context: Context, identifier: Identifier): Variable | undefined {
+export function variableOf(context: Context, identifier: Identifier): Variable | undefined {
   for (
     let scope: Scope | null = context.sourceCode.getScope(identifier);
     scope !== null;

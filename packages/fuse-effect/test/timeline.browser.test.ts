@@ -68,7 +68,7 @@ const OrderTimeline = Html.component({
                 list
                   .item(h.li, { status: "upcoming", statusLabel: "" })
                   .children(
-                    list.indicator(h.div).children(list.mark(h.span).children("A")),
+                    list.indicator(h.div, { children: list.mark(h.span).children("A") }),
                     list.content(h.div).children("Delivered")
                   )
               ),
@@ -187,7 +187,7 @@ const scenarios = (h: Html.H<never>) =>
         list.title(h.h3).children("Fixed price"),
       ],
       (list) => [
-        list.badges(h.div).children(list.badge(h.span).attr("hidden", "").children("Spot")),
+        list.badges(h.div).children(list.badge(h.span, { hidden: true }).children("Spot")),
         list.time(h.time, { date: "2026-04-15" }).children("15 April 2026"),
         list.title(h.h3).children("Fixed price"),
       ],
@@ -224,6 +224,10 @@ const scenarios = (h: Html.H<never>) =>
             list.badge(h.span, { size: "lg" }).children("Start product"),
             list.badge(h.span).children("Spot")
           ),
+        list.title(h.h3).children("Fixed price"),
+      ],
+      (list) => [
+        list.badges(h.div).children(list.badge(h.span.attr("hidden", "")).children("Spot")),
         list.title(h.h3).children("Fixed price"),
       ],
     ],
@@ -327,7 +331,7 @@ const offLine = (item: Element, part: HTMLElement): number =>
   Math.abs(centerY(box(markOf(item))) - (box(part).top + px(getComputedStyle(part).lineHeight) / 2));
 
 describe("Timeline badges", () => {
-  it("wraps each badge in a line box, writes its part markers last and copies its hidden to the box", async () => {
+  it("wraps each badge in a line box, writes its part markers last, hides both for the option and the badge alone for a chained hidden", async () => {
     const items = await mountScenario("badges");
     const [row] = contentOf(required(items[0], "an item")).children;
     expect([row?.getAttribute("data-slot"), row?.getAttribute("data-timeline-part")]).toEqual([
@@ -352,6 +356,11 @@ describe("Timeline badges", () => {
     expect([hidden?.hasAttribute("hidden"), hidden?.parentElement?.hasAttribute("hidden")]).toEqual([
       true,
       true,
+    ]);
+    const chained = contentOf(required(items[9], "an item")).querySelector("[data-slot=timeline-badge]");
+    expect([chained?.hasAttribute("hidden"), chained?.parentElement?.hasAttribute("hidden")]).toEqual([
+      true,
+      false,
     ]);
   });
 

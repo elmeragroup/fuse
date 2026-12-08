@@ -16,7 +16,8 @@ import { mountEffect } from "./mount";
 // Expectations come from React Fuse's pagination.browser.test.tsx: the landmark and its links by
 // name, an aria-label over the label and the dictionary, the copy in every locale with overrides
 // winning, the hidden ellipsis icon beside its named text, the outline current page apart from the
-// ghost others, and aria-current following the consumer's page after a click.
+// ghost others, and aria-current following the consumer's page after a click. A click handler on a
+// link runs beside `onPageChange`, as React Fuse's `onClick` on its anchor runs beside the router's.
 
 const LANDMARK_COPY = {
   "nb-NO": "Sidenavigasjon",
@@ -57,29 +58,51 @@ const PagesProps = Schema.Struct({
   label: Schema.NullOr(Schema.String),
   ariaLabel: Schema.NullOr(Schema.String),
   overrides: Schema.Boolean,
+  /** The page `onPageChange` returns `undefined` for. */
+  declined: Schema.NullOr(Schema.Finite),
 });
 type PagesOptions = typeof PagesProps.Type;
 
-const DEFAULTS: PagesOptions = { page: 2, provider: null, label: null, ariaLabel: null, overrides: false };
+const DEFAULTS: PagesOptions = {
+  page: 2,
+  provider: null,
+  label: null,
+  ariaLabel: null,
+  overrides: false,
+  declined: null,
+};
 
-const PagesMessage = UiSchema.TaggedEnum({ Paged: { page: Schema.Finite } });
+const PagesMessage = UiSchema.TaggedEnum({
+  Paged: { page: Schema.Finite },
+  Clicked: { page: Schema.Finite },
+});
+
+let pageChangeCalls: number[] = [];
 
 const Pages = Html.component({
   name: "Pages",
   props: PagesProps,
-  model: Schema.Struct({ page: Schema.Finite, reports: Schema.Array(Schema.Finite) }),
+  model: Schema.Struct({
+    page: Schema.Finite,
+    reports: Schema.Array(Schema.Finite),
+    clicks: Schema.Array(Schema.Finite),
+  }),
   message: PagesMessage,
 }).make({
-  init: ({ props }) => ({ page: props.page, reports: [] }),
+  init: ({ props }) => ({ page: props.page, reports: [], clicks: [] }),
   update: {
     Paged: ($, { page }) => $.evolve({ page, reports: (reports) => [...reports, page] }),
+    Clicked: ($, { page }) => $.evolve({ clicks: (clicks) => [...clicks, page] }),
   },
   view: (h, model) => {
     const p = h.props;
     const pages = Pagination(h, {
       props: { page: model.page },
       label: p.label ?? undefined,
-      onPageChange: ({ page }) => PagesMessage.Paged({ page }),
+      onPageChange: ({ page }) => {
+        pageChangeCalls.push(page);
+        return page === p.declined ? undefined : PagesMessage.Paged({ page });
+      },
       view: (pagination) =>
         pagination.root(p.ariaLabel === null ? h.nav : h.nav.attr("aria-label", p.ariaLabel)).children(
           pagination.content(h.ul).children(
@@ -93,13 +116,17 @@ const Pages = Html.component({
                 : pagination.previous({ element: h.a.attr("href", "#previous") })
             ),
             [1, 2, 3].map((number) =>
-              pagination
-                .item(h.li.key(String(number)))
-                .children(
-                  pagination
-                    .link({ element: h.a.attr("href", `#page-${String(number)}`), page: number })
-                    .children(String(number))
-                )
+              pagination.item(h.li.key(String(number))).children(
+                pagination
+                  .pageLink({
+                    // The consumer's own click handler, beside `onPageChange`.
+                    element: h.a
+                      .attr("href", `#page-${String(number)}`)
+                      .on("click", PagesMessage.Clicked({ page: number })),
+                    page: number,
+                  })
+                  .children(String(number))
+              )
             ),
             pagination
               .item(h.li)
@@ -117,13 +144,18 @@ const Pages = Html.component({
     });
     return h.div.children(
       p.provider === null ? pages : LocaleProvider(h, { props: { locale: p.provider }, view: () => pages }),
-      h.output.attr("aria-label", "Reports").children(JSON.stringify(model.reports))
+      h.output.attr("aria-label", "Reports").children(JSON.stringify(model.reports)),
+      h.output.attr("aria-label", "Clicks").children(JSON.stringify(model.clicks))
     );
   },
 });
 
-const mount = (options: Partial<PagesOptions> = {}) =>
-  mountEffect((container, key) => BrowserHost.mount(Pages, { ...DEFAULTS, ...options }, container, { key }));
+const mount = (options: Partial<PagesOptions> = {}) => {
+  pageChangeCalls = [];
+  return mountEffect((container, key) =>
+    BrowserHost.mount(Pages, { ...DEFAULTS, ...options }, container, { key })
+  );
+};
 
 const named = (role: "link" | "navigation", name: string): HTMLElement => {
   const element = page.getByRole(role, { name, exact: true }).element();
@@ -218,6 +250,48 @@ describe("Pagination", () => {
     await expect.element(reports()).toHaveTextContent("[3,1,0]");
     // The press sent a message, so the browser did not follow the link.
     expect(location.hash).toBe("");
+  });
+
+  it("runs a click handler on the link beside onPageChange, once each per press", async () => {
+    mount();
+    await expect.element(page.getByRole("link", { name: "3" })).toBeInTheDocument();
+    await userEvent.click(named("link", "3"));
+    await expect.element(reports()).toHaveTextContent("[3]");
+    await expect.element(page.getByRole("status", { name: "Clicks" })).toHaveTextContent("[3]");
+    expect(location.hash).toBe("");
+  });
+
+  it("cancels the navigation of a press onPageChange takes, and leaves one it declines to the browser", async () => {
+    mount({ declined: 1 });
+    await expect.element(page.getByRole("link", { name: "3" })).toBeInTheDocument();
+    // Runs after the host's handler, records whether it canceled the press, and keeps the test page.
+    const canceled: boolean[] = [];
+    const record = (event: Event): void => {
+      canceled.push(event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener("click", record);
+    try {
+      await userEvent.click(named("link", "3"));
+      await expect.element(reports()).toHaveTextContent("[3]");
+      await userEvent.click(named("link", "1"));
+      await expect.element(page.getByRole("status", { name: "Clicks" })).toHaveTextContent("[3,1]");
+    } finally {
+      window.removeEventListener("click", record);
+    }
+    expect(canceled).toEqual([true, false]);
+    expect(pageChangeCalls).toEqual([3, 1]);
+    await expect.element(reports()).toHaveTextContent("[3]");
+  });
+
+  it("sends the message onPageChange returned for each of two presses made before a redraw", async () => {
+    mount();
+    await expect.element(page.getByRole("link", { name: "3" })).toBeInTheDocument();
+    // Both clicks land before the host draws again, so the second runs against the first's links.
+    named("link", "3").click();
+    named("link", "1").click();
+    await expect.element(reports()).toHaveTextContent("[3,1]");
+    expect(pageChangeCalls).toEqual([3, 1]);
   });
 
   it("leaves a press with a modifier key to the browser", async () => {

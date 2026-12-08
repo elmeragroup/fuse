@@ -3,9 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -20,17 +18,9 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { Dialog } from "../src/dialog";
 import { LocaleProvider } from "../src/locale-provider";
-import {
-  addToast,
-  Toast,
-  ToastData,
-  Toaster,
-  ToasterRelay,
-  ToastProvider,
-  updateToast,
-  withToast,
-} from "../src/toast";
+import { addToast, Toast, ToastData, Toaster, ToastProvider, updateToast, withToast } from "../src/toast";
 import { mountEffect } from "./mount";
+import { mountRelayed } from "./toast-relayed-fixture";
 
 // Expectations come from React Fuse's toast.browser.test.tsx and toast.tsx: the viewport is a region
 // named "Notifications" in each locale unless an aria-label wins; a toast's type picks its
@@ -505,113 +495,6 @@ describe("Toast", () => {
   });
 });
 
-const RelayedMessage = UiSchema.TaggedEnum({
-  PressedRetry: { id: Schema.String },
-  Dismissed: { id: Schema.String },
-});
-
-/**
- * Fuse's toasts fed by a `Toaster` through a `ToasterRelay` in the view: the built-in toast with a
- * Retry action, or the toast drawn from the parts with a labelled close button.
- */
-const Relayed = Html.component({
-  name: "Relayed",
-  props: Schema.Struct({
-    builtIn: Schema.Boolean,
-    /** Whether the drawn toast's labelled close part is disabled, with the native attribute. */
-    closeDisabled: Schema.Boolean,
-  }),
-  model: Schema.Struct({ log: Schema.Array(Schema.String) }),
-  message: RelayedMessage,
-}).make({
-  init: () => ({ log: [] }),
-  update: {
-    PressedRetry: ($, { id }) => $.evolve({ log: (all) => [...all, `retry:${id}`] }),
-    Dismissed: ($, { id }) => $.evolve({ log: (all) => [...all, `dismissed:${id}`] }),
-  },
-  view: (h, model) =>
-    h.div.children(
-      Toast(h, {
-        props: { timeout: 0, limit: 10 },
-        onEmit: { Dismissed: ({ id }) => RelayedMessage.Dismissed({ id }) },
-        view: (toasts) =>
-          h.div.children(
-            ToasterRelay(h, {}),
-            toasts.viewport(h.div).children(
-              ...toasts.toasts.map((toast) =>
-                h.props.builtIn
-                  ? toasts.toast(toast, {
-                      action: (button) =>
-                        button
-                          .on("click", () => RelayedMessage.PressedRetry({ id: toast.id }))
-                          .children("Retry"),
-                    })
-                  : toasts.root({ element: h.div, toast }).children(
-                      toasts.content({ element: h.div, toast }).children(
-                        toasts.title({ element: h.h2, toast }).children(toast.title ?? ""),
-                        toast.description === undefined
-                          ? undefined
-                          : toasts.description({ element: h.p, toast }).children(toast.description),
-                        toasts
-                          .close({
-                            element: h.props.closeDisabled ? h.button.attr("disabled", "") : h.button,
-                            toast,
-                          })
-                          .children("Dismiss")
-                      )
-                    )
-              )
-            )
-          ),
-      }),
-      h.output.attr("aria-label", "Record").children(model.log.join(","))
-    ),
-});
-
-/**
- * Mounts `Relayed` under a fresh `Toaster`, runs `early` with it while the layer builds, before the
- * relay listens, and returns the Toaster for posts after the mount.
- */
-function mountRelayed(
-  builtIn: boolean,
-  early: (toaster: Toaster["Service"]) => Effect.Effect<void> = () => Effect.void,
-  closeDisabled = false
-) {
-  // Resolves when the layer builds. The region can render before then, so every read awaits it.
-  let resolveBuilt: (toaster: Toaster["Service"]) => void = () => undefined;
-  const built = new Promise<Toaster["Service"]>((resolve) => {
-    resolveBuilt = resolve;
-  });
-  const capture = Layer.effectDiscard(
-    Effect.gen(function* () {
-      const toaster = yield* Toaster;
-      resolveBuilt(toaster);
-      yield* early(toaster);
-    })
-  );
-  const { host } = mountEffect((container, key) =>
-    BrowserHost.mount(
-      Component.provide(Relayed, Layer.provideMerge(capture, Toaster.layer)),
-      { builtIn, closeDisabled },
-      container,
-      { key }
-    )
-  );
-  const toaster = () => built;
-  const post = (posting: (toaster: Toaster["Service"]) => Effect.Effect<void>) =>
-    built.then((scene) => Effect.runPromise(posting(scene)));
-  /** Forks an effect that requires the Toaster, with the scene's. */
-  const fork = <A, E>(effect: Effect.Effect<A, E, Toaster>) =>
-    Effect.runFork(
-      Effect.provideServiceEffect(
-        effect,
-        Toaster,
-        Effect.promise(() => built)
-      )
-    );
-  return { host, post, fork, toaster };
-}
-
 describe("Toast with a Toaster", () => {
   it("replays a Toaster's posts made before the relay listens, in order", async () => {
     // React Fuse's module manager queues calls made before its provider connects and replays them in
@@ -653,6 +536,21 @@ describe("Toast with a Toaster", () => {
     await expect.element(close).toHaveAttribute("data-slot", "toast-close");
     await expect.element(close).toBeDisabled();
     await expect.element(close).toHaveAttribute("data-disabled", "");
+  });
+
+  it("draws an action on a bare element builder as a small outline Button that sends its message", async () => {
+    // A kit part takes any builder of its tag; the base builder has no `disabled` or `children`.
+    const { post } = mountRelayed(false, undefined, false, true);
+    await expect.element(page.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
+    await post((toaster) => toaster.add({ id: "failed", title: "Upload failed" }));
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect.element(retry).toHaveAttribute("data-slot", "toast-action");
+    await expect.element(retry).toHaveAttribute("data-size", "sm");
+    await expect.element(retry).toHaveAttribute("type", "button");
+    await userEvent.click(retry);
+    await vi.waitFor(() => {
+      expect(record()).toBe("retry:failed");
+    });
   });
 
   it("swaps a loading toast's status and spinning icon for its result's", async () => {

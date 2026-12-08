@@ -3,9 +3,12 @@
  *
  * **Compatibility with React Fuse**
  *
- * - Kit shape: no kit module. Built as the kit builds its parts: each part is a plain function over
- *   the consumer's builder that returns that builder styled, and the group keeps no state. The
- *   control is the kit's `Input`, whose value lives in the consumer's model, as with Fuse's `Input`.
+ * - Kit shape: no kit module. Built as the kit builds its parts: `Addon`, `Button`, `Text` and
+ *   `Control` are plain functions over the consumer's builder that return that builder styled, and
+ *   the group keeps no state in the consumer's model. `Root` and `Textarea` return a headless
+ *   component that draws the consumer's builder, for the behavior they add, as the kit draws its
+ *   own. The control is the kit's `Input`, whose value lives in the consumer's model, as with Fuse's
+ *   `Input`.
  * - Parts: `Root`, `Addon`, `Button`, `Text`, `Input` and `Textarea`, React Fuse's names, drawn from
  *   the same recipes with the same `data-slot`s. `Root` is the field box, a `group` with `data-size`
  *   and `data-skeleton-part`. `Addon` is a rail with `data-align`. `Button` is Fuse's `Button` with
@@ -24,20 +27,18 @@
  * - The parts take the consumer's builders, so the Root, the Addon, the Text and the control's
  *   element are `h.div`, `h.div`, `h.span` and `h.input` that the consumer passes, as kit parts take
  *   them. `Input` and `Textarea` are controlled by the model: no `defaultValue`.
- * - `Addon` takes a mount of Fuse's for its click, so its builder carries no mount of its own: Effect
- *   UI gives an element one mount.
+ * - `Root` takes its children as an option and returns the group's owner, which takes the addons'
+ *   click on a layer of its own, beside a mount the consumer sets on `element`. Two groups in one
+ *   view each need their own `key`. The addons' click listens on the Root and finds the addon by its
+ *   `data-align`, where React Fuse's listens on each addon.
+ * - `Textarea`, and `Input` with `filter`, `"numeric"` or `"off"`, return their owner rather than
+ *   the builder, as Fuse's `Textarea` and `Input` do, so native attributes go on `element`.
  * - An icon `Button` needs an `aria-label` on its builder. React Fuse's types require one; here the
  *   name is an attribute on the builder, which the types cannot read.
- * - `Input`'s `filter` takes the element's one mount, for the rule that counts `maxlength` in
- *   digits, so a filtered input's builder carries no mount of its own, as `Addon`'s does not.
  */
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
-import { Input as KitInput } from "effect/ui/kit";
-import type { InputElement } from "effect/ui/kit";
-import * as Mount from "effect/ui/Mount";
-import * as View from "effect/ui/View";
+import type { Input as KitInput, InputElement } from "effect/ui/kit";
+import type * as View from "effect/ui/View";
 
 import {
   inputGroupControlClass,
@@ -46,34 +47,35 @@ import {
 import {
   inputGroupAddonVariants,
   inputGroupButtonVariants,
-  inputGroupRootVariants,
 } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
+import type { inputGroupRootVariants } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 import { inputClass } from "@elmeragroup/fuse-core/components/input/input-class";
 import { textareaClass } from "@elmeragroup/fuse-core/components/textarea/textarea-class";
-import { isElement, isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
-import { OWN_CLICK_SELECTOR } from "@elmeragroup/fuse-core/dom/own-click";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { fieldReads } from "@elmeragroup/fuse-core/styles/field-size";
 
 import { Button as FuseButton } from "./button";
 import type { ButtonOptions } from "./button";
-import { numericInput } from "./internal/numeric-filter";
-import { attributed, styled } from "./internal/styled";
+import { AddonFocus, drawInputGroupRoot, INPUT_GROUP_CONTROL_ATTRIBUTE } from "./internal/input-group-root";
+import { filterableInput, makeNumericFilter } from "./internal/numeric-filter";
+import type { FilterOptions, InputFilter, NumericInput } from "./internal/numeric-filter";
+import { attributed, ownerKey, styled, withDefaults } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
+import { drawTextarea, makeTextareaOwner } from "./internal/textarea-owner";
+
+/** The filter's owner of InputGroup's Input. */
+const NumericFilterOwner = makeNumericFilter("InputGroupInput");
+
+/** The textarea's owner of InputGroup's Textarea. */
+const TextareaOwner = makeTextareaOwner("InputGroupTextarea");
 
 /**
- * The empty attribute on the group's own control. An addon finds the control by it rather than by
- * `data-slot`, which a consumer may give the control as a styling hook.
- */
-const CONTROL_ATTRIBUTE = "data-input-group-control";
-
-/**
- * The attributes that mark the group's own control: the addon's click finds it by
+ * The attributes that mark the group's own control: the addons' click finds it by
  * `data-input-group-control`, and the Root's classes read `data-focus-ring-control` for the focus
  * ring, the disabled and read-only fills, and the invalid look.
  */
 const INPUT_GROUP_CONTROL_ATTRIBUTES = {
-  [CONTROL_ATTRIBUTE]: "",
+  [INPUT_GROUP_CONTROL_ATTRIBUTE]: "",
   "data-focus-ring-control": "",
 } as const;
 
@@ -85,15 +87,10 @@ const INPUT_GROUP_CONTROL_ATTRIBUTES = {
  * @param recipe - The control's classes.
  * @returns The builder, styled.
  */
-const controlled = <B extends View.PartTarget<string>>(element: B, recipe: string): ReturnType<B["attr"]> => {
-  const out: unknown = styled(element, recipe, INPUT_GROUP_CONTROL_ATTRIBUTES);
-  if (!(out instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.input");
-  // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return out.forward((node) =>
-    node.elementAttrs["data-slot"] === undefined ? node.attr("data-slot", "input-group-control") : node
-  ) as ReturnType<B["attr"]>;
-};
+const controlled = <B extends View.PartTarget<string>>(element: B, recipe: string): ReturnType<B["attr"]> =>
+  withDefaults(styled(element, recipe, INPUT_GROUP_CONTROL_ATTRIBUTES), {
+    "data-slot": "input-group-control",
+  });
 
 /** The field box's control size: `default` is the md control size, and `sm` the sm one. */
 export type InputGroupSize = NonNullable<NonNullable<Parameters<typeof inputGroupRootVariants>[0]>["size"]>;
@@ -112,10 +109,28 @@ export type InputGroupButtonSize = NonNullable<
   NonNullable<Parameters<typeof inputGroupButtonVariants>[0]>["size"]
 >;
 
-/** Options for `InputGroup.Root`. */
-export type InputGroupRootOptions = {
+/**
+ * Options for `InputGroup.Root`.
+ *
+ * @template Msg - The message the group's children send.
+ * @template R - The element's requirements.
+ * @template C - The children.
+ */
+export type InputGroupRootOptions<Msg, R, C extends View.Children<Msg> = []> = {
+  /**
+   * The key of the group among its siblings, as a kit component's. Two groups in one view each need
+   * one. The key set on `element` when left out.
+   */
+  readonly key?: string | undefined;
   /** The control size, written as `data-size`. The control, the addon text and `icon-sm` buttons follow it. `default` when left out. */
   readonly size?: InputGroupSize | undefined;
+  /** The consumer's `h.div`, the field box. `h.div` when left out. */
+  readonly element?: TagBuilder<Msg, R, "div"> | undefined;
+  /**
+   * The field box's children: one control, from `Input`, `Control` or `Textarea`, and its addons.
+   * Keep the control a direct child: the Root paints its look from that child alone.
+   */
+  readonly children?: C | undefined;
 };
 
 /** Options for `InputGroup.Addon`. */
@@ -143,7 +158,12 @@ export type InputGroupButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "size"
  * @template R - The element's requirements.
  */
 export type InputGroupTextareaOptions<Msg, R> = {
-  /** The consumer's `h.textarea`. `h.textarea` when left out. */
+  /**
+   * The key of the textarea among its siblings, as a kit component's. Two textareas in one view each
+   * need one. The key set on `element` when left out.
+   */
+  readonly key?: string | undefined;
+  /** The consumer's `h.textarea`, with its native attributes and its own handlers. `h.textarea` when left out. */
   readonly element?: VoidTagBuilder<Msg, R, "textarea"> | undefined;
   readonly props: { readonly value: string; readonly disabled?: boolean | undefined };
   /** The message an edit sends, from the value the user left in the textarea. */
@@ -151,64 +171,41 @@ export type InputGroupTextareaOptions<Msg, R> = {
 };
 
 /**
- * Focuses the group's own control from a click on the addon's chrome. A click inside an element of
- * the addon that keeps its own click, such as a button, a label or a nested field, is left alone.
- */
-const FocusControlFromAddon = Mount.makeStream(
-  "Fuse.InputGroup.FocusControlFromAddon",
-  {},
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a builder's mount has no node type, so the mount narrows the host node itself
-  (addon: unknown) =>
-    isHTMLElement(addon)
-      ? Stream.callback<never>(() =>
-          Effect.acquireRelease(
-            Effect.sync(() => {
-              const focus = (event: MouseEvent) => {
-                const target = event.target;
-                if (!isElement(target) || !addon.contains(target)) return;
-                if (addon.contains(target.closest(OWN_CLICK_SELECTOR))) return;
-                addon.parentElement?.querySelector<HTMLElement>(`:scope > [${CONTROL_ATTRIBUTE}]`)?.focus();
-              };
-              addon.addEventListener("click", focus);
-              return focus;
-            }),
-            (focus) => Effect.sync(() => addon.removeEventListener("click", focus))
-          )
-        )
-      : Stream.empty
-);
-
-/**
- * The field box. Its children are one control, from `Input`, `Control` or `Textarea`, and its
- * addons. Keep the control a direct child: the Root paints its look from that child alone.
+ * The field box, around one control and its addons. A click on an addon's chrome, such as on its
+ * icon or text, focuses the control. It returns the group's owner, a headless component that draws
+ * `element` with `children`.
  *
- * @param element - The consumer's `h.div`.
- * @param options - The size.
- * @returns The builder, styled.
+ * @template Msg - The message the group's children send.
+ * @template R - The element's requirements.
+ * @template C - The children.
+ * @param h - The consumer's view helper.
+ * @param options - The size, the element, the children and the key.
+ * @returns The group's owner, which draws the field box.
  */
-const Root = <B extends View.PartTarget<string>>(
-  element: B,
-  options: InputGroupRootOptions = {}
-): ReturnType<B["attr"]> => {
-  const size = options.size ?? "default";
-  return styled(element, inputGroupRootVariants({ size }), {
-    "data-slot": "input-group",
-    role: "group",
-    "data-size": size,
-    "data-skeleton-part": "input-group",
+const Root = <Msg, R = never, const C extends View.Children<Msg> = []>(
+  h: Html.H<Msg>,
+  options: InputGroupRootOptions<Msg, R, C> = {}
+) => {
+  const { key, size, element, children } = options;
+  const base = element ?? h.div;
+  const root = drawInputGroupRoot(base, size);
+  return AddonFocus(h, {
+    key: ownerKey(key, element),
+    view: (focus) => focus.root(children === undefined ? root : root.children(...children)),
   });
 };
 
 /**
  * A rail inside the field box for an icon, `Text`, a `kbd` or a few `Button`s. It publishes
  * `--inner-corner` for its buttons and kbd. It has no role; give it `role="group"` and an
- * `aria-label` when its buttons need a shared name.
+ * `aria-label` when its buttons need a shared name. The Root focuses the control from a click on
+ * it, by its `data-align`.
  *
  * @template Msg - The message the element's handlers send.
  * @template R - The element's requirements.
- * @param element - The consumer's `h.div`, with no mount of its own.
+ * @param element - The consumer's `h.div`.
  * @param options - The alignment.
- * @returns The builder, styled, with the click that focuses the control.
+ * @returns The builder, styled.
  */
 const Addon = <Msg, R = never>(
   element: TagBuilder<Msg, R, "div">,
@@ -218,7 +215,7 @@ const Addon = <Msg, R = never>(
   return styled(element, inputGroupAddonVariants({ align }), {
     "data-slot": "input-group-addon",
     "data-align": align,
-  }).onMount(FocusControlFromAddon());
+  });
 };
 
 /**
@@ -232,9 +229,10 @@ const Addon = <Msg, R = never>(
  */
 const Button = <Msg, R = never>(h: Html.H<Msg>, options: InputGroupButtonOptions<Msg, R> = {}) => {
   const { size = "xs", variant = "ghost", ...button } = options;
-  // A forward set on the result runs before Button's own, so Button's recipe merges over the addon
-  // size's classes, and the consumer's class over both, as React Fuse's `cn` orders them. Button
-  // writes its own `data-size`, which the addon size replaces.
+  // A forward set on the result runs before Button's own, so it merges the addon size's classes
+  // with the consumer's class first, and Button's recipe merges under that result: the addon size
+  // wins over Button's recipe, and the consumer's class over both, as React Fuse's `cn` orders them.
+  // Button writes its own `data-size`, which the addon size replaces.
   return FuseButton<Msg, R>(h, { ...button, variant })
     .attr("data-size", size)
     .forward((node) => node.attr("class", cn(inputGroupButtonVariants({ size }), node.elementAttrs.class)));
@@ -267,73 +265,74 @@ const Text = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr
 const Control = <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> =>
   controlled(element, cn(inputClass, inputGroupInputControlClass));
 
-/** Options for `InputGroup.Input`: the kit Input's options and Input's `filter`. */
+/** Options for `InputGroup.Input`: the kit Input's options. */
 export type InputGroupInputOptions<Msg, R> = Parameters<typeof KitInput<Msg, R>>[1] & {
-  /**
-   * Keeps digits only, as Fuse's `Input` does: `onUpdate` reports the digits, and `maxlength`
-   * counts the digits of an insertion that mixes in other characters. It writes
-   * `inputmode="numeric"` unless `element` has an `inputmode`, and takes the element's one mount.
-   */
-  readonly filter?: "numeric" | undefined;
+  /** Leave it out, or pass `undefined`, for an unfiltered input; see `InputGroupNumericInputOptions` to filter. */
+  readonly filter?: undefined;
+};
+
+/** Options for a filtered `InputGroup.Input`: the kit Input's options, the `filter` and the key of its owner. */
+export type InputGroupNumericInputOptions<Msg, R> = FilterOptions<InputGroupInputOptions<Msg, R>>;
+
+/** Options for an `InputGroup.Input` whose `filter` may be left out, such as options built ahead of the call. */
+type InputGroupMaybeFilteredInputOptions<Msg, R> = Omit<InputGroupNumericInputOptions<Msg, R>, "filter"> & {
+  readonly filter?: InputFilter | undefined;
 };
 
 /**
  * The group's single-line input: the kit's `Input` on `Control`, with Input's `data-skeleton-part`,
- * as React Fuse's renders Fuse's Input. It returns the kit call's own result, the `<input>` builder.
+ * as React Fuse's renders Fuse's Input. With `filter` left out or `undefined`, it returns the kit
+ * call's own result, the `<input>` builder. With `filter`, `"numeric"` or `"off"`, it returns the
+ * filter's owner, a headless component that draws the kit's input.
  *
  * @template Msg - The message an edit sends.
  * @template R - The element's requirements.
- * @param h - The consumer's view helper.
- * @param options - The kit Input's options and `filter`.
- * @returns The `<input>` builder.
+ * @param h - The consumer's view helper, or the kit's `{ input }` helper for an unfiltered input.
+ * @param options - The kit Input's options, and `filter` with its `key`.
+ * @returns The `<input>` builder, or the filter's owner.
  */
-const Input = <Msg, R = never>(
+function Input<Msg, R = never>(
   h: { readonly input: InputElement<Msg> },
   options: InputGroupInputOptions<Msg, R>
-): InputElement<Msg, R> => {
-  const { filter, ...kit } = options;
-  const base: InputElement<Msg, R> = Control(
-    attributed(kit.element ?? h.input, { "data-skeleton-part": "input" })
-  );
-  return KitInput<Msg, R>(
+): InputElement<Msg, R>;
+function Input<Msg, R = never>(
+  h: Html.H<Msg>,
+  options: InputGroupNumericInputOptions<Msg, R>
+): NumericInput<Msg, R>;
+function Input<Msg, R = never>(
+  h: Html.H<Msg>,
+  options: InputGroupMaybeFilteredInputOptions<Msg, R>
+): InputElement<Msg, R> | NumericInput<Msg, R>;
+function Input<Msg, R = never>(
+  h: Html.H<Msg> | { readonly input: InputElement<Msg> },
+  options: InputGroupMaybeFilteredInputOptions<Msg, R>
+): InputElement<Msg, R> | NumericInput<Msg, R> {
+  // Each option is read by name, so options that inherit a field, such as a `filter` getter, keep it.
+  const { element = h.input, props, onUpdate, key } = options;
+  return filterableInput<Msg, R>(
     h,
-    filter === "numeric" ? { ...kit, ...numericInput(base, kit.onUpdate) } : { ...kit, element: base }
+    NumericFilterOwner,
+    { key: ownerKey(key, element), filter: options.filter },
+    { element: Control(attributed(element, { "data-skeleton-part": "input" })), props, onUpdate }
   );
-};
+}
 
 /**
- * A textarea with Textarea's look and no size of its own, so it reads the Root's. Like the kit's
- * Input it writes the value and the disabled state when the element is built, so they win over the
- * consumer's, and given `onUpdate`, an `input` handler of the consumer's throws at render.
+ * A textarea with Textarea's look and no size of its own, so it reads the Root's. Like Fuse's
+ * `Textarea` it writes the value and the disabled state over the consumer's, and keeps an `input`
+ * handler of the consumer's beside `onUpdate`. It returns the textarea's owner, a headless component
+ * that draws `element`.
  *
  * @template Msg - The message an edit sends.
  * @template R - The element's requirements.
  * @param h - The consumer's view helper.
- * @param options - The value, `onUpdate` and `element`.
- * @returns The `<textarea>` builder.
+ * @param options - The value, `onUpdate`, `element` and `key`.
+ * @returns The textarea's owner, which draws the `<textarea>`.
  */
-const Textarea = <Msg, R = never>(
-  h: { readonly textarea: VoidTagBuilder<Msg, never, "textarea"> },
-  options: InputGroupTextareaOptions<Msg, R>
-): VoidTagBuilder<Msg, R, "textarea"> => {
-  const { element, props, onUpdate } = options;
-  const base: VoidTagBuilder<Msg, R, "textarea"> = element ?? h.textarea;
-  const disabled = props.disabled === true;
-  return controlled(base, cn(textareaClass, inputGroupControlClass, "resize-none py-2")).forward((node) => {
-    if (onUpdate !== undefined && node.handlers.input !== undefined) {
-      throw new Error(
-        "InputGroup.Textarea: the element already handles input, which onUpdate would replace. Send the message from onUpdate"
-      );
-    }
-    const textarea = node
-      .value(props.value)
-      .attrs({ "aria-disabled": undefined, "data-disabled": disabled ? "" : undefined })
-      .disabled(disabled);
-    return !disabled && onUpdate !== undefined
-      ? textarea.on("input", ({ value }) => onUpdate({ value }))
-      : textarea;
-  });
-};
+const Textarea = <Msg, R = never>(h: Html.H<Msg>, options: InputGroupTextareaOptions<Msg, R>) =>
+  drawTextarea<Msg, R>(h, TextareaOwner, options, (base) =>
+    controlled(base, cn(textareaClass, inputGroupControlClass, "resize-none py-2"))
+  );
 
 /** Fuse's InputGroup parts. */
 export const InputGroup = { Root, Addon, Button, Text, Control, Input, Textarea };

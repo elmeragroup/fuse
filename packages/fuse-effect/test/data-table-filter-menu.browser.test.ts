@@ -38,6 +38,7 @@ import {
   STATUS_DRAFT,
   STATUS_PAID,
   STATUS_THREE,
+  switchLocaleFromCode,
   tapCenter,
   visibleOrders,
 } from "./data-table-filter-suite-fixture";
@@ -70,6 +71,23 @@ const { mountFilterDemo } = filterDemos({
 // presses and keys, except where DataTableFilter's compatibility record says otherwise.
 
 describe("DataTableFilter add menu", () => {
+  it("keeps the search input, its focus and its selection when the locale renames it", async () => {
+    mountSuiteOrders();
+    await openMenu();
+    const search = page.getByRole("searchbox", { name: "Search fields" }).element();
+    if (!(search instanceof HTMLInputElement)) throw new Error("expected the field search input");
+    await userEvent.keyboard("stat");
+    search.setSelectionRange(1, 3);
+
+    switchLocaleFromCode();
+    await expect.poll(() => search.getAttribute("aria-label")).not.toBe("Search fields");
+    expect({
+      connected: search.isConnected,
+      focused: active() === search,
+      selection: [search.selectionStart, search.selectionEnd],
+    }).toEqual({ connected: true, focused: true, selection: [1, 3] });
+  });
+
   it("opens a dialog of field rows in config order, and ticks values live with the menu open", async () => {
     mountSuiteOrders();
     await openMenu();

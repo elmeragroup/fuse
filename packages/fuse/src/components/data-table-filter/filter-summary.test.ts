@@ -10,6 +10,7 @@ import { enUS } from "@elmeragroup/fuse-core/components/data-table-filter/intl/e
 import { fiFI } from "@elmeragroup/fuse-core/components/data-table-filter/intl/fi-FI";
 import { nbNO } from "@elmeragroup/fuse-core/components/data-table-filter/intl/nb-NO";
 import { svSE } from "@elmeragroup/fuse-core/components/data-table-filter/intl/sv-SE";
+import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
 import {
   matchOptions,
   OPTION_LIMIT,
@@ -189,6 +190,13 @@ describe("dictionary", () => {
   ] as const)("%s has a row for every operator", (_locale, rows) => {
     const missing = operatorRows.filter((key) => !Object.hasOwn(rows, key));
     expect(missing).toEqual([]);
+  });
+
+  it("names an operator by its own kind's row, and not by another kind's", () => {
+    expect(operatorKey("number", "isBetween")).toBe("number.isBetween");
+    expect(operatorKey("boolean", "isNot")).toBe("boolean.isNot");
+    expect(operatorKey("text", "isBetween")).toBeUndefined();
+    expect(operatorKey("option", "includes")).toBeUndefined();
   });
 
   it("names a value list's search in each locale", () => {

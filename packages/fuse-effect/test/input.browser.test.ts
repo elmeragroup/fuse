@@ -14,33 +14,44 @@ import { mountEffect } from "./mount";
 // whose value follows typing, and that a disabled one leaves out of its form's submission. The
 // numeric filter's cases come from its input.clipboard.browser.test.tsx.
 
-const NameMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.String } });
+const NameMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.String }, ToggledFilter: {} });
 
+/** A Field with Fuse's Input named "Name". F2 in the input turns its numeric filter on or off. */
 const Profile = Html.component({
   name: "Profile",
   props: Schema.Struct({ disabled: Schema.Boolean, numeric: Schema.Boolean }),
-  model: Schema.Struct({ name: Schema.String }),
+  model: Schema.Struct({ name: Schema.String, numeric: Schema.Boolean }),
   message: NameMessage,
 }).make({
-  init: ({ props }) => ({ name: props.numeric ? "" : "Ada" }),
-  update: { Updated: ($, { value }) => $.evolve({ name: value }) },
-  view: (h, model) =>
-    h.form.attr("aria-label", "Profile").children(
+  init: ({ props }) => ({ name: props.numeric ? "" : "Ada", numeric: props.numeric }),
+  update: {
+    Updated: ($, { value }) => $.evolve({ name: value }),
+    ToggledFilter: ($) => $.evolve({ numeric: (numeric) => !numeric }),
+  },
+  view: (h, model) => {
+    return h.form.attr("aria-label", "Profile").children(
       Field(h, {
-        view: (field) =>
-          field.root(h.div).children(
+        view: (field) => {
+          const element = field.control(
+            h.input
+              .attrs({ name: "name", maxlength: h.props.numeric ? "8" : undefined })
+              .on("keydown", ({ key }) => (key === "F2" ? NameMessage.ToggledFilter() : undefined))
+          );
+          return field.root(h.div).children(
             field.label(h.label).children("Name"),
             Input(h, {
-              element: field.control(h.input.attr("maxlength", h.props.numeric ? "8" : undefined)),
+              element,
               size: "sm",
-              filter: h.props.numeric ? "numeric" : undefined,
               props: { value: model.name, disabled: h.props.disabled },
               onUpdate: ({ value }) => NameMessage.Updated({ value }),
-            }).attr("name", "name")
-          ),
+              filter: model.numeric ? "numeric" : "off",
+            })
+          );
+        },
       }),
       h.output.attr("aria-label", "Saved name").children(model.name)
-    ),
+    );
+  },
 });
 
 const mount = (disabled: boolean, numeric = false) =>
@@ -77,6 +88,25 @@ describe("Input", () => {
     await userEvent.fill(name, "912 34 567");
     await expect.element(name).toHaveValue("91234567");
     await expect.element(page.getByRole("status", { name: "Saved name" })).toHaveTextContent("91234567");
+  });
+
+  it("keeps the same input, its focus and its selection while the numeric filter turns on and off", async () => {
+    mount(false);
+    const name = page.getByRole("textbox", { name: "Name" });
+    const input = name.element();
+    if (!(input instanceof HTMLInputElement)) throw new Error("Expected the input");
+    input.focus();
+    input.setSelectionRange(1, 3);
+    await userEvent.keyboard("{F2}");
+    await expect.element(name).toHaveAttribute("inputmode", "numeric");
+    expect(name.element()).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+    await userEvent.keyboard("{F2}");
+    await expect.element(name).not.toHaveAttribute("inputmode");
+    expect(name.element()).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
   });
 
   it("is left out of its form's submission while disabled", async () => {

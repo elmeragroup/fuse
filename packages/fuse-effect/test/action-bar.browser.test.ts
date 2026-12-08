@@ -21,7 +21,7 @@ import { mountEffect } from "./mount";
 // `actionBar.*` rows of en-US and nb-NO, written out here, with the no-break space between the
 // number and the word.
 
-const BarMessage = UiSchema.TaggedEnum({ Selected: {}, Cleared: {}, Deleted: {} });
+const BarMessage = UiSchema.TaggedEnum({ Selected: {}, Cleared: {}, Deleted: {}, ClickedDelete: {} });
 
 const Bar = Html.component({
   name: "ActionBarTest",
@@ -29,25 +29,31 @@ const Bar = Html.component({
     locale: Schema.Literals(["en-US", "nb-NO"]),
     labelledBy: Schema.Boolean,
     rootSlot: Schema.optional(Schema.String),
+    /** Whether Delete is a bare `Html.VoidElement`, named by `aria-label` since it takes no children. */
+    voidDelete: Schema.optional(Schema.Boolean),
+    /** Whether the Delete item's entry disables it. */
+    deleteDisabled: Schema.optional(Schema.Boolean),
   }),
-  model: Schema.Struct({ count: Schema.Finite, deleted: Schema.Finite }),
+  model: Schema.Struct({ count: Schema.Finite, deleted: Schema.Finite, deleteClicks: Schema.Finite }),
   message: BarMessage,
 }).make({
-  init: () => ({ count: 0, deleted: 0 }),
+  init: () => ({ count: 0, deleted: 0, deleteClicks: 0 }),
   update: {
     Selected: ($) => $.evolve({ count: (count) => count + 1 }),
     Cleared: ($) => $.evolve({ count: 0 }),
     Deleted: ($) => $.evolve({ deleted: (deleted) => deleted + 1 }),
+    ClickedDelete: ($) => $.evolve({ deleteClicks: (clicks) => clicks + 1 }),
   },
   view: (h, model) =>
     h.div.children(
       h.h2.attr("id", "bar-heading").children("Selection"),
       h.button.attr("type", "button").on("click", BarMessage.Selected()).children("Select"),
       h.output.attr("aria-label", "Deleted").children(String(model.deleted)),
+      h.output.attr("aria-label", "Delete clicks").children(String(model.deleteClicks)),
       h.div.class("relative h-60 w-[36rem]").children(
         ActionBar(h, {
           count: model.count,
-          items: [{ value: "clear" }, { value: "delete" }],
+          items: [{ value: "clear" }, { value: "delete", disabled: h.props.deleteDisabled === true }],
           locale: h.props.locale,
           "aria-labelledby": h.props.labelledBy ? "bar-heading" : undefined,
           view: (bar) =>
@@ -58,12 +64,29 @@ const Bar = Html.component({
                 bar.count(h.span),
                 bar.clear({ value: "clear", onPress: BarMessage.Cleared() }),
                 bar.separator(h.div),
-                bar
-                  .button({ value: "delete", onPress: BarMessage.Deleted() })
-                  .children(
-                    Trash(h, { element: h.svg.attr("data-icon", "inline-start") }),
-                    bar.buttonLabel(h.span).children("Delete")
-                  )
+                h.props.voidDelete === true
+                  ? bar.button({
+                      element: new Html.VoidElement<
+                        typeof BarMessage.Type,
+                        never,
+                        Html.EventsOf<"button">,
+                        HTMLButtonElement,
+                        "button"
+                      >("button").attr("aria-label", "Delete"),
+                      value: "delete",
+                      onPress: BarMessage.Deleted(),
+                    })
+                  : bar
+                      .button({
+                        // The consumer's own click handler, beside `onPress`.
+                        element: h.button.on("click", BarMessage.ClickedDelete()),
+                        value: "delete",
+                        onPress: BarMessage.Deleted(),
+                      })
+                      .children(
+                        Trash(h, { element: h.svg.attr("data-icon", "inline-start") }),
+                        bar.buttonLabel(h.span).children("Delete")
+                      )
               ),
         })
       )
@@ -95,7 +118,9 @@ const NestedBars = Html.component({
                 locale: "en-US",
                 "aria-label": "Review actions",
                 view: (review) =>
-                  review.root(h.div).children(review.button({ value: "review" }).children("Review")),
+                  review
+                    .root(h.div)
+                    .children(review.button({ element: h.button, value: "review" }).children("Review")),
               }),
               orders.root(h.div).children(orders.clear({ value: "clear", onPress: "cleared" }))
             ),
@@ -137,8 +162,15 @@ const SwitchedBar = Html.component({
     ),
 });
 
-const mount = (locale: "en-US" | "nb-NO" = "en-US", labelledBy = false) =>
-  mountEffect((container, key) => BrowserHost.mount(Bar, { locale, labelledBy }, container, { key }));
+const mount = (
+  locale: "en-US" | "nb-NO" = "en-US",
+  labelledBy = false,
+  voidDelete = false,
+  deleteDisabled = false
+) =>
+  mountEffect((container, key) =>
+    BrowserHost.mount(Bar, { locale, labelledBy, voidDelete, deleteDisabled }, container, { key })
+  );
 
 function button(name: string): HTMLElement {
   const found = page.getByRole("button", { name, exact: true }).element();
@@ -163,6 +195,40 @@ describe("ActionBar", () => {
     expect(document.querySelector('[data-slot="action-bar-count"]')?.textContent).toBe("3\u00a0selected");
     expect(button("Clear selection").getAttribute("data-slot")).toBe("action-bar-clear");
     await assertNoAxeViolations(host);
+  });
+
+  it("draws a button on a bare void builder as its ghost button, and sends its press", async () => {
+    // A kit part takes any builder of its tag; a void builder takes no children.
+    mount("en-US", false, true);
+    await selectThree();
+    const remove = button("Delete");
+    expect(remove.getAttribute("data-slot")).toBe("action-bar-button");
+    expect(remove.getAttribute("data-size")).toBe("xs");
+    await userEvent.click(remove);
+    await expect.element(page.getByRole("status", { name: "Deleted" })).toHaveTextContent("1");
+  });
+
+  it("runs a click handler on a button beside its press, once each per click", async () => {
+    mount();
+    await selectThree();
+    await userEvent.click(button("Delete"));
+    await expect.element(page.getByRole("status", { name: "Deleted" })).toHaveTextContent("1");
+    await expect.element(page.getByRole("status", { name: "Delete clicks" })).toHaveTextContent("1");
+  });
+
+  it("sends neither the press nor the click handler of a disabled button", async () => {
+    mount("en-US", false, false, true);
+    await selectThree();
+    // The disabled button stays focusable with `aria-disabled`, which Playwright refuses to click.
+    button("Delete").click();
+    // A later message lands after anything the click sent.
+    await userEvent.click(button("Select"));
+    await expect.element(page.getByRole("status", { name: "Deleted" })).toHaveTextContent("0");
+    await expect
+      .poll(() => document.querySelector('[data-slot="action-bar-count"]')?.textContent)
+      .toBe("4\u00a0selected");
+    expect(page.getByRole("status", { name: "Delete clicks" }).element().textContent).toBe("0");
+    expect(page.getByRole("status", { name: "Deleted" }).element().textContent).toBe("0");
   });
 
   it("takes one tab stop and moves along its items with the arrow keys", async () => {

@@ -90,11 +90,10 @@ import {
   namedByDefault,
   presentational,
   withListPlacement,
+  withListOwners,
 } from "./internal/combobox-field-box";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { Positioner } from "./internal/positioner";
-import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder, VoidTagBuilder } from "./internal/styled";
 
@@ -215,7 +214,7 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
   options: AutocompleteOptions<Msg, RV, RF>
 ) => {
   const { view, size = "default", ...kit } = options;
-  const draw = (locale: string) => {
+  const draw = (locale: string, excluded: boolean) => {
     const strings = new LocalizedStringFormatter(locale, autocompleteStrings);
     const props: KitAutocompleteProps = { ...withListPlacement(kit.props), locale };
     const labels = new Map<string, string>(
@@ -224,177 +223,151 @@ export const Autocomplete = <Msg, RV = never, RF = never>(
     return KitAutocomplete<Msg, RV, RF>(h, {
       ...kit,
       props,
-      // Inside a SkeletonReveal's ghost or leaving content the autocomplete draws no popup: its
-      // positioner would lock the page's scroll and hide the content outside it.
       view: (autocomplete) =>
-        OverlayExclusionReader(h, {
-          view: ({ excluded }) =>
-            Positioner(h, {
-              view: (adapter) =>
-                StillPointerGuard(h, {
-                  view: (still) => {
-                    const inputGroup: KitParts["inputGroup"] = (element) =>
-                      autocomplete.inputGroup(fieldBoxGroup(element, size));
-                    const input: KitParts["input"] = (element) =>
-                      autocomplete.input(InputGroup.Control(element));
-                    const trigger: KitParts["trigger"] = (element) =>
-                      autocomplete.trigger(
-                        styled(element, slots.trigger(), { "data-slot": "autocomplete-trigger" })
-                      );
-                    const icon: KitParts["icon"] = (element) =>
-                      autocomplete.icon(styled(element, slots.caret()));
-                    const clear: KitParts["clear"] = View.wrapPart(autocomplete.clear, (clearOptions) =>
-                      autocomplete.clear({
-                        ...clearOptions,
-                        element: namedByDefault(
-                          fieldBoxButton(
-                            h,
-                            attributed(clearOptions.element, { "data-slot": "autocomplete-clear" }),
-                            autocomplete.disabled
-                          ),
-                          strings.format("clear")
-                        ),
-                      })
-                    );
-                    const backdrop: KitParts["backdrop"] = excluded
-                      ? excludedLayer
-                      : (element) => autocomplete.backdrop(adapter.popoverBox(element));
-                    const positioner: KitParts["positioner"] = excluded
-                      ? excludedLayer
-                      : (element) =>
-                          autocomplete.positioner(
-                            styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass)
-                          );
-                    const popup: KitParts["popup"] = (element) =>
-                      autocomplete.popup(
-                        styled(still.root(element), slots.content(), { "data-slot": "autocomplete-content" })
-                      );
-                    const list: KitParts["list"] = (element) =>
-                      autocomplete.list(styled(element, slots.list(), { "data-slot": "autocomplete-list" }));
-                    const item: KitParts["item"] = View.wrapPart(autocomplete.item, (itemOptions) =>
-                      autocomplete.item({
-                        ...itemOptions,
-                        element: styled(itemOptions.element, slots.item(), {
-                          "data-slot": "autocomplete-item",
-                        }),
-                      })
-                    );
-                    const group: KitParts["group"] = View.wrapPart(autocomplete.group, (groupOptions) =>
-                      autocomplete.group({
-                        ...groupOptions,
-                        element: attributed(groupOptions.element, { "data-slot": "autocomplete-group" }),
-                      })
-                    );
-                    const groupLabel: KitParts["groupLabel"] = View.wrapPart(
-                      autocomplete.groupLabel,
-                      (labelOptions) =>
-                        autocomplete.groupLabel({
-                          ...labelOptions,
-                          element: styled(labelOptions.element, slots.label(), {
-                            "data-slot": "autocomplete-label",
-                          }),
-                        })
-                    );
-                    const separator: KitParts["separator"] = (element) =>
-                      presentational(
-                        autocomplete.separator(
-                          styled(element, slots.separator(), { "data-slot": "autocomplete-separator" })
-                        )
-                      );
-                    const empty: KitParts["empty"] = (element) =>
-                      autocomplete.empty(
-                        styled(element, slots.empty(), { "data-slot": "autocomplete-empty" })
-                      );
-                    const status: KitParts["status"] = (element) =>
-                      autocomplete.status(
-                        styled(element, slots.status(), { "data-slot": "autocomplete-status" })
-                      );
-                    const caret = CaretDown(h, { element: h.svg.class(slots.caret()) });
-                    return view({
-                      ...autocomplete,
-                      inputGroup,
-                      input,
-                      trigger,
-                      icon,
-                      clear,
-                      backdrop,
-                      positioner,
-                      popup,
-                      list,
-                      item,
-                      group,
-                      groupLabel,
-                      separator,
-                      empty,
-                      status,
-                      inputWithButtons: (element, inputOptions = {}) => {
-                        const {
-                          showTrigger = false,
-                          showClear = false,
-                          clearLabel,
-                          triggerLabel,
-                        } = inputOptions;
-                        const field = inputGroup(h.div.class(inputOptions.class)).children(input(element));
-                        return showTrigger || showClear
-                          ? field.children(
-                              InputGroup.Addon(h.div, { align: "inline-end" }).children(
-                                showTrigger
-                                  ? autocomplete
-                                      .trigger(
-                                        fieldBoxButton(
-                                          h,
-                                          h.button
-                                            .attrs({
-                                              "data-slot": "input-group-button",
-                                              "data-invalid": inputOptions.invalid === true ? "" : undefined,
-                                              "aria-label": triggerLabel ?? strings.format("toggle"),
-                                            })
-                                            .class(cn(slots.inputTrigger(), slots.trigger())),
-                                          autocomplete.disabled
-                                        )
-                                      )
-                                      .children(caret)
-                                  : null,
-                                showClear
-                                  ? clear({
-                                      element: h.button.attr(
-                                        "aria-label",
-                                        clearLabel ?? strings.format("clear")
-                                      ),
-                                    })?.children(X(h, { element: h.svg.class("pointer-events-none") }))
-                                  : null
+        withListOwners(h, ({ focus, adapter, still }) => {
+          const inputGroup: KitParts["inputGroup"] = (element) =>
+            autocomplete.inputGroup(focus.root(fieldBoxGroup(element, size)));
+          const input: KitParts["input"] = (element) => autocomplete.input(InputGroup.Control(element));
+          const trigger: KitParts["trigger"] = (element) =>
+            autocomplete.trigger(styled(element, slots.trigger(), { "data-slot": "autocomplete-trigger" }));
+          const icon: KitParts["icon"] = (element) => autocomplete.icon(styled(element, slots.caret()));
+          const clear: KitParts["clear"] = View.wrapPart(autocomplete.clear, (clearOptions) =>
+            autocomplete.clear({
+              ...clearOptions,
+              element: namedByDefault(
+                fieldBoxButton(
+                  attributed(clearOptions.element, { "data-slot": "autocomplete-clear" }),
+                  autocomplete.disabled
+                ),
+                strings.format("clear")
+              ),
+            })
+          );
+          const backdrop: KitParts["backdrop"] = excluded
+            ? excludedLayer
+            : (element) => autocomplete.backdrop(adapter.popoverBox(element));
+          const positioner: KitParts["positioner"] = excluded
+            ? excludedLayer
+            : (element) =>
+                autocomplete.positioner(
+                  styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass)
+                );
+          const popup: KitParts["popup"] = (element) =>
+            autocomplete.popup(
+              styled(still.root(element), slots.content(), {
+                "data-slot": "autocomplete-content",
+              })
+            );
+          const list: KitParts["list"] = (element) =>
+            autocomplete.list(styled(element, slots.list(), { "data-slot": "autocomplete-list" }));
+          const item: KitParts["item"] = View.wrapPart(autocomplete.item, (itemOptions) =>
+            autocomplete.item({
+              ...itemOptions,
+              element: styled(itemOptions.element, slots.item(), {
+                "data-slot": "autocomplete-item",
+              }),
+            })
+          );
+          const group: KitParts["group"] = View.wrapPart(autocomplete.group, (groupOptions) =>
+            autocomplete.group({
+              ...groupOptions,
+              element: attributed(groupOptions.element, { "data-slot": "autocomplete-group" }),
+            })
+          );
+          const groupLabel: KitParts["groupLabel"] = View.wrapPart(autocomplete.groupLabel, (labelOptions) =>
+            autocomplete.groupLabel({
+              ...labelOptions,
+              element: styled(labelOptions.element, slots.label(), {
+                "data-slot": "autocomplete-label",
+              }),
+            })
+          );
+          const separator: KitParts["separator"] = (element) =>
+            presentational(
+              autocomplete.separator(
+                styled(element, slots.separator(), { "data-slot": "autocomplete-separator" })
+              )
+            );
+          const empty: KitParts["empty"] = (element) =>
+            autocomplete.empty(styled(element, slots.empty(), { "data-slot": "autocomplete-empty" }));
+          const status: KitParts["status"] = (element) =>
+            autocomplete.status(styled(element, slots.status(), { "data-slot": "autocomplete-status" }));
+          const caret = CaretDown(h, { element: h.svg.class(slots.caret()) });
+          return view({
+            ...autocomplete,
+            inputGroup,
+            input,
+            trigger,
+            icon,
+            clear,
+            backdrop,
+            positioner,
+            popup,
+            list,
+            item,
+            group,
+            groupLabel,
+            separator,
+            empty,
+            status,
+            inputWithButtons: (element, inputOptions = {}) => {
+              const { showTrigger = false, showClear = false, clearLabel, triggerLabel } = inputOptions;
+              const field = inputGroup(h.div.class(inputOptions.class)).children(input(element));
+              return showTrigger || showClear
+                ? field.children(
+                    InputGroup.Addon(h.div, { align: "inline-end" }).children(
+                      showTrigger
+                        ? autocomplete
+                            .trigger(
+                              fieldBoxButton(
+                                h.button
+                                  .attrs({
+                                    "data-slot": "input-group-button",
+                                    "data-invalid": inputOptions.invalid === true ? "" : undefined,
+                                    "aria-label": triggerLabel ?? strings.format("toggle"),
+                                  })
+                                  .class(cn(slots.inputTrigger(), slots.trigger())),
+                                autocomplete.disabled
                               )
                             )
-                          : field;
-                      },
-                      triggerWithCaret: (element) =>
-                        trigger(element).forward((node) =>
-                          // The caret follows the consumer's children, as React Fuse's `Autocomplete.Trigger` draws it.
-                          node.children(caret)
-                        ),
-                      content: (contentOptions, ...body) =>
-                        positioner(h.div).children(
-                          popup(h.div.class(contentOptions.class)).children(...body)
-                        ),
-                      itemRow: ({ element, value }, ...label) =>
-                        item({ element, value }).children(
-                          ...(label.length === 0 ? [labels.get(value) ?? value] : label)
-                        ),
-                      emptyRow: (element, ...message) =>
-                        empty(element).children(
-                          ...(message.length === 0 ? [strings.format("empty")] : message)
-                        ),
-                    });
-                  },
-                }),
-            }),
+                            .children(caret)
+                        : null,
+                      showClear
+                        ? clear({
+                            element: h.button.attr("aria-label", clearLabel ?? strings.format("clear")),
+                          })?.children(X(h, { element: h.svg.class("pointer-events-none") }))
+                        : null
+                    )
+                  )
+                : field;
+            },
+            triggerWithCaret: (element) =>
+              trigger(element).forward((node) =>
+                // The caret follows the consumer's children, as React Fuse's `Autocomplete.Trigger` draws it.
+                node.children(caret)
+              ),
+            content: (contentOptions, ...body) =>
+              positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
+            itemRow: ({ element, value }, ...label) =>
+              item({ element, value }).children(
+                ...(label.length === 0 ? [labels.get(value) ?? value] : label)
+              ),
+            emptyRow: (element, ...message) =>
+              empty(element).children(...(message.length === 0 ? [strings.format("empty")] : message)),
+          });
         }),
     });
   };
   // The strings and the filter need the locale before the kit's call. The reader stays outside
   // whether or not `props.locale` is set, so adding or dropping the override keeps the input.
+  // Inside a SkeletonReveal's ghost or leaving content the autocomplete draws no popup: its
+  // positioner would lock the page's scroll and hide the content outside it. The exclusion reader
+  // sits around the kit's call too, so the kit's parts belong to one render of its view.
   return LocaleReader(h, {
     key: kit.key,
-    view: (reader) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE),
+    view: (reader) =>
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) => draw(kit.props.locale ?? reader.locale ?? DEFAULT_LOCALE, excluded),
+      }),
   });
 };

@@ -1,14 +1,20 @@
-import * as Html from "effect/ui/html/Html";
+import type * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
 import type * as Positioning from "effect/ui/kit/Positioning";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
+import { inputGroupButtonVariants } from "@elmeragroup/fuse-core/components/input-group/input-group-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { InputGroup } from "../input-group";
 import type { InputGroupSize } from "../input-group";
+import { ENABLED, drawButton, nativeButtonAttributes } from "./button-surface";
+import type { ButtonStatus } from "./button-surface";
+import { AddonFocus, drawInputGroupRoot } from "./input-group-root";
+import { Positioner } from "./positioner";
 import type { PositionerSettings } from "./positioner";
-import { styled } from "./styled";
-import type { TagBuilder } from "./styled";
+import { StillPointerGuard } from "./still-pointer-guard";
+import { attributed, removeAttrs, styled, withDefaults, withForward } from "./styled";
 
 // React Fuse's Combobox.Input and Autocomplete.Input draw their field box from InputGroup's parts:
 // the group, its plain input, the inline-end addon and the `icon-sm` ghost buttons in it. The
@@ -59,7 +65,8 @@ export const ADDON_PADDING_THROUGH_FORM_SPAN = [
 
 /**
  * Draws the builder as React Fuse's `InputGroup.Root`, `w-auto` as Combobox.Input and
- * Autocomplete.Input draw it, and reading its control through the kit's form span.
+ * Autocomplete.Input draw it, and reading its control through the kit's form span. It adds no
+ * behavior: the caller's `AddonFocus` part adds the addons' click.
  *
  * @param element - The builder of the kit's `inputGroup` part.
  * @param size - The field box's size.
@@ -68,43 +75,33 @@ export const ADDON_PADDING_THROUGH_FORM_SPAN = [
 export const fieldBoxGroup = <B extends View.PartTarget<"div">>(element: B, size: InputGroupSize) =>
   // The class set last merges first, so these merge after Root's recipe and `w-auto` wins over its width.
   styled(
-    InputGroup.Root(element, { size }),
+    drawInputGroupRoot(element, size),
     cn("w-auto", STATES_THROUGH_FORM_SPAN, ADDON_PADDING_THROUGH_FORM_SPAN)
   );
 
 /**
- * Whether a part's builder is an HTML element builder, which the kit's `button` parts take as a
- * `<button>` one.
- *
- * @template Msg - The message the view sends.
- * @param element - The builder the kit's part takes.
- * @returns Whether it is an `Html.Element`.
- */
-const isButtonBuilder = <Msg>(
-  element: View.PartTarget<"button">
-): element is TagBuilder<Msg, never, "button"> => element instanceof Html.Element;
-
-/**
  * Draws a kit part's button as React Fuse's `icon-sm` ghost `InputGroup.Button`, disabled with the
- * combobox: Fuse's Button writes its own `disabled`, which would clear the part's.
+ * combobox, on whatever builder the part takes. The addon size's classes merge over Button's
+ * recipe, and the consumer's over both, as `InputGroup.Button` merges them.
  *
- * @template Msg - The message the view sends.
  * @template B - The part's builder.
- * @param h - The consumer's view helper.
  * @param element - The builder the kit's part takes.
  * @param disabled - Whether the combobox is disabled.
  * @returns The builder, drawn as InputGroup's button.
  */
-export const fieldBoxButton = <Msg, B extends View.PartTarget<"button">>(
-  h: Html.H<Msg>,
+export const fieldBoxButton = <B extends View.PartTarget<"button">>(
   element: B,
   disabled: boolean
 ): ReturnType<B["attr"]> => {
-  if (!isButtonBuilder<Msg>(element)) throw new Error("A part takes an element builder, such as h.button");
-  const drawn = InputGroup.Button<Msg>(h, { size: "icon-sm", element, props: { disabled } });
-  // SAFETY: Button stacks its writes through `attrs` and `forward`, which return a copy of the same
-  // builder class and tag, the type its `attr` returns.
-  return drawn as ReturnType<B["attr"]>;
+  const status: ButtonStatus<never> = disabled ? { _tag: "Disabled", focusable: false } : ENABLED;
+  return withForward(
+    drawButton(element, {
+      recipe: cn(buttonVariants({ variant: "ghost" }), inputGroupButtonVariants({ size: "icon-sm" })),
+      size: "icon-sm",
+      status,
+    }),
+    () => ({ attrs: nativeButtonAttributes(status, "button") })
+  );
 };
 
 /**
@@ -118,15 +115,7 @@ export const fieldBoxButton = <Msg, B extends View.PartTarget<"button">>(
 export const namedByDefault = <B extends View.PartTarget<"button">>(
   element: B,
   label: string
-): ReturnType<B["attr"]> => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.button");
-  const out = element.forward((node) =>
-    node.elementAttrs["aria-label"] === undefined ? node.attr("aria-label", label) : node
-  );
-  // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return out as ReturnType<B["attr"]>;
-};
+): ReturnType<B["attr"]> => withDefaults(element, { "aria-label": label });
 
 /**
  * Makes a separator in a listbox presentational, as Base UI's is. A listbox owns options and
@@ -134,14 +123,10 @@ export const namedByDefault = <B extends View.PartTarget<"button">>(
  * its role when the part is applied, so these attributes go after the part.
  *
  * @param element - The builder the kit's `separator` part returned.
- * @returns The builder without the separator role, typed as it came in.
+ * @returns The builder without the separator role, typed as its `attr` returns it.
  */
-export const presentational = <T>(element: T): T => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
-  // SAFETY: `attrs` returns a copy of the same builder class and tag, the type that came in.
-  return element.attrs({ role: "presentation", "aria-orientation": undefined }) as T;
-};
+export const presentational = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  removeAttrs(attributed(element, { role: "presentation" }), ["aria-orientation"]);
 
 /** The list's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
 export const LIST_POSITIONER: PositionerSettings = {
@@ -164,3 +149,32 @@ export const withListPlacement = <P extends Positioning.PositionerOptions>(props
   sideOffset: props.sideOffset ?? 6,
   alignOffset: props.alignOffset ?? 0,
 });
+
+/** The owners a combobox's or an autocomplete's parts are drawn in, which `withListOwners` hands over. */
+export type ListOwners = {
+  /** The field box's addon click: its `root` takes the field box, as InputGroup's Root does. */
+  readonly focus: Component.Headless.Parts<typeof AddonFocus>;
+  /** The list's positioner, `LIST_POSITIONER` on the kit's manual popover. */
+  readonly adapter: Component.Headless.Parts<typeof Positioner>;
+  /** The guard that holds back the highlight under a resting pointer: its `root` takes the popup. */
+  readonly still: Component.Headless.Parts<typeof StillPointerGuard>;
+};
+
+/**
+ * Draws a combobox's or an autocomplete's parts inside the owners both share, the field box's addon
+ * click, the list's positioner and the still-pointer guard, so each component's view stays one
+ * level deep. None of them re-renders on its own, so they sit inside the kit's view.
+ *
+ * @template Msg - The message the view sends.
+ * @template R - What the view requires.
+ * @param h - The consumer's view helper.
+ * @param view - Draws the parts with the owners.
+ * @returns The owners around the view.
+ */
+export const withListOwners = <Msg, R>(h: Html.H<Msg>, view: (owners: ListOwners) => View.Content<Msg, R>) =>
+  AddonFocus(h, {
+    view: (focus) =>
+      Positioner(h, {
+        view: (adapter) => StillPointerGuard(h, { view: (still) => view({ focus, adapter, still }) }),
+      }),
+  });

@@ -88,10 +88,11 @@ export const DemoProps = Schema.Struct({
   autoStartCooldownMs: Schema.optional(Schema.Finite),
   initialRecords: Schema.optional(Schema.Record(Schema.String, TourRecordSchema)),
   /**
-   * What the popup's body adds: a "Note" text input, a part that throws while a step shows, or a
-   * second close button named "Dismiss", as a view that draws one per breakpoint.
+   * What the popup's body adds: a "Note" text input, a part that throws while a step shows, a
+   * second close button named "Dismiss", as a view that draws one per breakpoint, or a description
+   * whose own `forward` hook fills it.
    */
-  extras: Schema.Literals(["none", "note", "throwing", "twoCloses"]),
+  extras: Schema.Literals(["none", "note", "throwing", "twoCloses", "forwardedDescription"]),
   /** The checklist controls of React Fuse's `Checklist`. */
   checklist: Schema.Boolean,
   /** A hidden "Shift" button that moves the usage card 120px down without changing the page height. */
@@ -135,7 +136,7 @@ const popupBody = (
   const words = popup.step === null ? undefined : wordsOf(popup.step.stepId);
   return minimal
     ? [
-        popup.title(h.h2, words?.title),
+        popup.title(h.h2.children(words?.title)),
         extras === "note" ? h.input.attr("aria-label", "Note") : null,
         popup.next(h.button),
       ]
@@ -144,11 +145,15 @@ const popupBody = (
           .header(h.div)
           .children(
             popup.progress(h.div),
-            popup.close(),
-            extras === "twoCloses" ? popup.close({ label: "Dismiss" }) : null
+            popup.closeButton(),
+            extras === "twoCloses" ? popup.closeButton({ label: "Dismiss" }) : null
           ),
-        popup.title(h.h2, words?.title),
-        popup.description(h.p, words?.description),
+        popup.title(h.h2.children(words?.title)),
+        popup.description(
+          extras === "forwardedDescription"
+            ? h.p.forward((p) => p.children("Filled by a hook"))
+            : h.p.children(words?.description)
+        ),
         popup.footer(h.div).children(popup.skip(h.button), popup.prev(h.button), popup.next(h.button)),
       ];
 };

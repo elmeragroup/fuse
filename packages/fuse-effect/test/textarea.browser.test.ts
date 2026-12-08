@@ -13,18 +13,22 @@ import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's textarea.browser.test.tsx: a bare Textarea in a Field root
 // gets no name, one drawn on the Field's control is named and described, and the box is at least
-// 64px tall. The value and form expectations are the kit Input's, as for Fuse's Input.
+// 64px tall. The value and form expectations are the kit Input's, as for Fuse's Input. An `input`
+// handler on the element runs beside `onUpdate`, as React Fuse's `onChange` runs beside the caller's.
 
-const NotesMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.String } });
+const NotesMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.String }, Typed: {} });
 
 const Notes = Html.component({
   name: "Notes",
   props: Schema.Struct({ disabled: Schema.Boolean }),
-  model: Schema.Struct({ notes: Schema.String }),
+  model: Schema.Struct({ notes: Schema.String, typed: Schema.Finite }),
   message: NotesMessage,
 }).make({
-  init: () => ({ notes: "Ring first" }),
-  update: { Updated: ($, { value }) => $.evolve({ notes: value }) },
+  init: () => ({ notes: "Ring first", typed: 0 }),
+  update: {
+    Updated: ($, { value }) => $.evolve({ notes: value }),
+    Typed: ($) => $.evolve({ typed: (count) => count + 1 }),
+  },
   view: (h, model) =>
     h.form.attr("aria-label", "Delivery").children(
       Field(h, {
@@ -35,7 +39,7 @@ const Notes = Html.component({
             .root(h.div)
             .children(
               field.label(h.label).children("Bare"),
-              Textarea(h, { props: { value: "" } }).attr("name", "bare")
+              Textarea(h, { key: "bare", element: h.textarea.attr("name", "bare"), props: { value: "" } })
             ),
       }),
       Field(h, {
@@ -45,15 +49,18 @@ const Notes = Html.component({
           field.root(h.div).children(
             field.label(h.label).children("Notes"),
             Textarea(h, {
-              element: field.control(h.textarea),
+              key: "notes",
+              // The consumer's own `input` handler, beside `onUpdate`.
+              element: field.control(h.textarea.attr("name", "notes").on("input", NotesMessage.Typed())),
               size: "sm",
               props: { value: model.notes, disabled: h.props.disabled },
               onUpdate: ({ value }) => NotesMessage.Updated({ value }),
-            }).attr("name", "notes"),
+            }),
             field.description(h.p).children("Optional")
           ),
       }),
-      h.output.attr("aria-label", "Saved notes").children(model.notes)
+      h.output.attr("aria-label", "Saved notes").children(model.notes),
+      h.output.attr("aria-label", "Typed").children(String(model.typed))
     ),
 });
 
@@ -89,6 +96,14 @@ describe("Textarea", () => {
     ]);
     // The bare textarea has no name by design, which axe reports, so only the named one is checked.
     await assertNoAxeViolations(notes().element());
+  });
+
+  it("runs an input handler on its element beside onUpdate, once each per edit", async () => {
+    mount(false);
+    await userEvent.type(notes(), "!");
+    await expect.element(page.getByRole("status", { name: "Saved notes" })).toHaveTextContent("Ring first!");
+    await expect.element(page.getByRole("status", { name: "Typed" })).toHaveTextContent("1");
+    await expect.element(notes()).toHaveValue("Ring first!");
   });
 
   it("is at least 64px tall and grows with its text", async () => {

@@ -7,8 +7,8 @@
  * - Kit shape: no kit module. Built as the kit builds its `Input`: a view function whose value lives
  *   in the consumer's model. `onUpdate` reports each edit, `onSubmit` a plain Enter, and `onClear`
  *   the clear button or Escape. It returns a headless component that holds the value the field
- *   mounted with, around the `LocaleReader` that draws its Fuse Field, so a `locale` that arrives
- *   later keeps the input and the Field's touched and dirty state.
+ *   mounted with and takes the input's keys, around the `LocaleReader` that draws its Fuse Field,
+ *   so a `locale` that arrives later keeps the input and the Field's touched and dirty state.
  * - Parts: React Fuse's markup, drawn from `InputGroup`: the Root at `size`, an inline-start addon
  *   with the `MagnifyingGlass`, the input with the native cancel button hidden, and an inline-end
  *   addon with an `icon-sm` clear button and the `X`. The Field's root writes `data-empty` while the
@@ -41,8 +41,8 @@
  *   update, else `onUpdate` with `""`. React Fuse calls `onChange("")` and then `onClear`; an Effect
  *   UI event sends one message.
  * - Native attributes, such as `name`, `placeholder`, `autocomplete`, `maxlength` and `aria-label`,
- *   go on `element`, the consumer's `h.input`, as kit parts take them. The input takes a mount of
- *   Fuse's for its keys, so `element` carries no mount of its own.
+ *   go on `element`, the consumer's `h.input`, as kit parts take them. The field takes the input's
+ *   keys on a layer of its own, so a mount the consumer sets on `element` runs as well.
  * - No Form error by `name`, and no `isErrorMessageAlwaysShown`, as Fuse's FieldFrame records.
  * - No `filter`, as React Fuse's SearchField types none: its numeric filter belongs to `Input` and
  *   `InputGroup.Input`.
@@ -54,10 +54,11 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Component from "effect/ui/Component";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import type { InputElement } from "effect/ui/kit";
 import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 
 import { searchFieldStrings } from "@elmeragroup/fuse-core/components/search-field/intl/index";
 import { isHTMLElement, isHTMLElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
@@ -227,30 +228,62 @@ const FocusInputOnClear = Mount.makeStream("Fuse.SearchField.FocusInputOnClear",
     : Stream.empty
 );
 
+const SearchFieldMessage = UiSchema.TaggedEnum({
+  /** A plain Enter in an editable field with `onSubmit`, with the value. */
+  PressedSubmit: { value: Schema.String },
+  /** Escape on a field holding text. */
+  PressedClear: {},
+});
+
+/** What the input's keys ask the consumer for: a submit of the value, or a clear. */
+const SearchFieldEvents = UiSchema.TaggedEnum({
+  RequestedSubmit: { value: Schema.String },
+  RequestedClear: {},
+});
+
 /**
- * Holds the value the field mounted with, as Base UI's Field keeps its initial value, so the Field
- * writes `data-dirty` while the model's value differs from it.
+ * The field's owner, a headless component. It holds the value the field mounted with, as Base UI's
+ * Field keeps its initial value, so the Field writes `data-dirty` while the model's value differs
+ * from it. Its `input` part takes the input's Enter and Escape on a layer of its own, so a mount
+ * the consumer sets on `element` keeps its slot and both run, and it emits what the keys ask for.
  */
-const MountedValue = Html.component({
-  name: "FuseSearchFieldMountedValue",
-  props: Schema.Struct({ value: Schema.String }),
+const SearchFieldOwner = Html.component({
+  name: "FuseSearchField",
+  props: KeysArgs,
   model: Schema.Struct({ initial: Schema.String }),
-  message: Schema.Never,
+  message: SearchFieldMessage,
+  events: SearchFieldEvents,
 }).make({
   init: ({ props }) => ({ initial: props.value }),
-  update: ($) => $.model,
-  parts: (_, model) => ({ initial: model.initial }),
+  update: {
+    PressedSubmit: ($, { value }) => $.emit(SearchFieldEvents.RequestedSubmit({ value })),
+    PressedClear: ($) => $.emit(SearchFieldEvents.RequestedClear()),
+  },
+  parts: (p, model) => ({
+    initial: model.initial,
+    input: p.part("input", (b) =>
+      b.onMount(
+        TakeKeys(p.props).pipe(
+          Mount.map((request) =>
+            request.kind === "submit"
+              ? SearchFieldMessage.PressedSubmit({ value: request.value })
+              : SearchFieldMessage.PressedClear()
+          )
+        )
+      )
+    ),
+  }),
 });
 
 /**
  * Fuse's SearchField, inside its own Fuse Field. It returns the component that holds the mounted
- * value, around the `LocaleReader` that draws the Field.
+ * value and takes the input's keys, around the `LocaleReader` that draws the Field.
  *
  * @template Msg - The message the field sends.
  * @template R - The input element's requirements.
  * @param h - The consumer's view helper.
  * @param options - The value, the messages, the frame's options, `size`, `invalid` and `clearLabel`.
- * @returns The component that holds the mounted value, around the `LocaleReader` and the Field.
+ * @returns The field's owner, around the `LocaleReader` and the Field.
  */
 export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchFieldOptions<Msg, R>) => {
   const {
@@ -271,7 +304,7 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
   const required = props.required === true;
   // The message a clear sends, read when the press or the key happens.
   const cleared = (): Msg | undefined => (onClear !== undefined ? onClear() : onUpdate?.({ value: "" }));
-  const draw = (resolved: string, initial: string) =>
+  const draw = (owner: Component.Headless.Parts<typeof SearchFieldOwner>, resolved: string) =>
     FieldFrame<Msg, R, "label">(h, {
       heading: "label",
       options,
@@ -283,29 +316,23 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
         invalid: invalid ? true : undefined,
         disabled: props.disabled,
         filled: props.value !== "",
-        dirty: props.value !== initial,
+        dirty: props.value !== owner.initial,
         required,
       },
       view: (frame) => {
         const disabled = frame.disabled;
-        const keys = TakeKeys({ value: props.value, submits: onSubmit !== undefined, readOnly }).pipe(
-          Mount.map((request) =>
-            request.kind === "submit"
-              ? (onSubmit?.({ value: request.value }) ?? Component.noop)
-              : (cleared() ?? Component.noop)
-          )
-        );
         const input = InputGroup.Input<Msg, R>(h, {
-          element: frame
-            .control(element ?? h.input)
-            .attrs({
-              type: "search",
-              readonly: readOnly ? "" : undefined,
-              required: required ? "" : undefined,
-            })
-            // The native cancel button would double the clear button.
-            .class("[&::-webkit-search-cancel-button]:hidden")
-            .onMount(keys),
+          element: owner.input(
+            frame
+              .control(element ?? h.input)
+              .attrs({
+                type: "search",
+                readonly: readOnly ? "" : undefined,
+                required: required ? "" : undefined,
+              })
+              // The native cancel button would double the clear button.
+              .class("[&::-webkit-search-cancel-button]:hidden")
+          ),
           props: { value: props.value, disabled },
           onUpdate,
         });
@@ -323,22 +350,29 @@ export const SearchField = <Msg, R = never>(h: Html.H<Msg>, options: SearchField
           props: { disabled: inert },
         }).children(X(h, { element: h.svg }));
         return frame.draw(
-          InputGroup.Root(h.div, { size }).children(
-            InputGroup.Addon(h.div.class("text-foreground"), { align: "inline-start" }).children(
-              MagnifyingGlass(h, { element: h.svg })
-            ),
-            input,
-            InputGroup.Addon(h.div, { align: "inline-end" }).children(clear)
-          )
+          InputGroup.Root(h, {
+            size,
+            children: [
+              InputGroup.Addon(h.div.class("text-foreground"), { align: "inline-start" }).children(
+                MagnifyingGlass(h, { element: h.svg })
+              ),
+              input,
+              InputGroup.Addon(h.div, { align: "inline-end" }).children(clear),
+            ],
+          })
         );
       },
     });
   // The clear button's name needs the locale before the frame draws, so the whole field is drawn
   // inside a `LocaleReader`, whether or not `locale` is given, and adding it keeps the field.
-  return MountedValue(h, {
+  return SearchFieldOwner<Msg, R>(h, {
     key,
-    props: { value: props.value },
-    view: ({ initial }) =>
-      LocaleReader(h, { view: (reader) => draw(locale ?? reader.locale ?? DEFAULT_LOCALE, initial) }),
+    props: { value: props.value, submits: onSubmit !== undefined, readOnly },
+    onEmit: {
+      RequestedSubmit: ({ value }) => onSubmit?.({ value }),
+      RequestedClear: () => cleared(),
+    },
+    view: (owner) =>
+      LocaleReader(h, { view: (reader) => draw(owner, locale ?? reader.locale ?? DEFAULT_LOCALE) }),
   });
 };

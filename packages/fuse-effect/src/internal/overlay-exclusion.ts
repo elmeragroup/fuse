@@ -4,6 +4,8 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { attributed } from "./styled";
+
 const Scope = Schema.Struct({ excluded: Schema.Boolean, dismissing: Schema.Boolean });
 
 /**
@@ -85,12 +87,8 @@ export const excludedPortal = <B extends View.PartTarget<"div">>(_element: B): u
  * @param element - The consumer's builder.
  * @returns The builder, hidden.
  */
-export const excludedLayer = <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> => {
-  // SAFETY: a builder's `attr` returns its own chain type, which `ReturnType<B["attr"]>` names; the
-  // structural `PartTarget` types it as `any`, as the kit's own parts return it.
-  const hidden = element.attr("hidden", "") as ReturnType<B["attr"]>;
-  return hidden;
-};
+export const excludedLayer = <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+  attributed(element, { hidden: "" });
 
 const DismissalEvents = UiSchema.TaggedEnum({ Dismissed: {} });
 const DismissalMessage = UiSchema.TaggedEnum({ Dismiss: {} });

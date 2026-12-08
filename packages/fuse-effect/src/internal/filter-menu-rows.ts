@@ -39,7 +39,7 @@ export const quickItem = (fieldId: string, value: string): string =>
 
 /**
  * The search group, Fuse's InputGroup around the kit menu's input, as React Fuse's is. Enter with no
- * highlighted row submits no form around the filter.
+ * highlighted row submits no form around the filter. A new `label` keeps the input mounted.
  */
 export const drawSearch = <Msg>(
   h: Html.H<Msg>,
@@ -66,10 +66,15 @@ export const drawSearch = <Msg>(
     .onMount(KeepEnterFromForm())
     .class(slots.search())
     .children(
-      InputGroup.Root(h.div).children(
-        InputGroup.Addon(h.div, { align: "inline-start" }).children(MagnifyingGlass(h)),
-        onKeyDown === undefined ? control : control.on("keydown", onKeyDown, { preventDefault: true })
-      )
+      InputGroup.Root(h, {
+        // A key of its own, not the label, which changes with the locale and the field: a new key
+        // would remount the input and drop its focus and selection.
+        key: "search",
+        children: [
+          InputGroup.Addon(h.div, { align: "inline-start" }).children(MagnifyingGlass(h)),
+          onKeyDown === undefined ? control : control.on("keydown", onKeyDown, { preventDefault: true }),
+        ],
+      })
     );
 };
 

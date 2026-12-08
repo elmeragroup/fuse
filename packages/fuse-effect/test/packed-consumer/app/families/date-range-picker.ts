@@ -59,7 +59,7 @@ const Stay = Html.component({
                 picker.startInput(h.input),
                 picker.separator(h.span),
                 picker.endInput(h.input),
-                picker.trigger(h.button)
+                picker.trigger({ element: h.button })
               ),
             picker.portal(h.div)?.children(
               picker.positioner(h.div).children(
