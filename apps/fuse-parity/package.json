@@ -15,7 +15,7 @@
     "@elmeragroup/fuse": "workspace:*",
     "@elmeragroup/fuse-effect": "workspace:*",
     "@tanstack/react-table": "catalog:",
-    "effect": "4.2.0",
+    "effect": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

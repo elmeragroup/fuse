@@ -7,8 +7,5 @@
   // Build output is not source, and a build beside lint rewrites it mid-read. This `exclude` replaces the base's, which
   // names only `node_modules`. The default `**/*` include already skips `node_modules` and dot-directories, so only
   // `dist` needs naming.
-  // packages/fuse-effect and apps/fuse-parity compile against effect 4.2.0 beside the workspace's 4.1.7,
-  // and two effect versions in one program fail `duplicatePackage`. Each type-checks through its own
-  // tsconfigs, which lint reads for their files. Both join the program when the catalog moves to 4.2 (#1375).
-  "exclude": ["**/dist", "packages/fuse-effect", "apps/fuse-parity"]
+  "exclude": ["**/dist"]
 }
