@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { Checkbox } from "@elmeragroup/fuse/checkbox";
 import { Field } from "@elmeragroup/fuse/field";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 type SingleProps = {
   label: string;
   defaultChecked?: boolean;
@@ -28,19 +30,13 @@ function SingleCheckbox({ label, error, ...checkbox }: SingleProps): ReactElemen
 
 export function CheckboxWriteTheLabel() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <SingleCheckbox label="Email me receipts" />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <SingleCheckbox label="Don’t email me receipts" />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid>
+      <DoDontCard tone="do">
+        <SingleCheckbox label="Email me receipts" />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <SingleCheckbox label="Don’t email me receipts" />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { Field } from "@elmeragroup/fuse/field";
 import { Switch } from "@elmeragroup/fuse/switch";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 type LabeledSwitchProps = {
   /** The setting's name, which Field renders above the switch. */
   label: string;
@@ -29,19 +31,13 @@ function LabeledSwitch({ label, error, ...props }: LabeledSwitchProps): ReactEle
 
 export function SwitchWriteTheLabel() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <LabeledSwitch label="Notifications" defaultChecked />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <LabeledSwitch label="Turn on notifications" defaultChecked />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid>
+      <DoDontCard tone="do">
+        <LabeledSwitch label="Notifications" defaultChecked />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <LabeledSwitch label="Turn on notifications" defaultChecked />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

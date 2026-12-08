@@ -6,6 +6,8 @@ import { useRef } from "react";
 import { Button } from "@elmeragroup/fuse/button";
 import { Toast } from "@elmeragroup/fuse/toast";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 type ToastButtonProps = {
   /** The button's label. */
   label: string;
@@ -49,30 +51,24 @@ export function ToastWriteTheMessage() {
     // viewport, fixed to the window.
     <div ref={viewportRef} className="relative min-h-[28rem] w-full">
       <Toast.Provider>
-        <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-          <figure className="flex flex-col gap-3">
-            <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-              <ToastButton
-                label="Send invoice"
-                type="error"
-                title="Could not send the invoice"
-                description="Check the connection and try again."
-              />
-            </div>
-            <figcaption className="text-sm">Do</figcaption>
-          </figure>
-          <figure className="flex flex-col gap-3">
-            <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-              <ToastButton
-                label="Send invoice"
-                type="error"
-                title="Error"
-                description="Something went wrong."
-              />
-            </div>
-            <figcaption className="text-sm">Don&apos;t</figcaption>
-          </figure>
-        </div>
+        <DoDontGrid>
+          <DoDontCard tone="do">
+            <ToastButton
+              label="Send invoice"
+              type="error"
+              title="Could not send the invoice"
+              description="Check the connection and try again."
+            />
+          </DoDontCard>
+          <DoDontCard tone="dont">
+            <ToastButton
+              label="Send invoice"
+              type="error"
+              title="Error"
+              description="Something went wrong."
+            />
+          </DoDontCard>
+        </DoDontGrid>
         <Toast.Viewport
           container={viewportRef}
           className="sm:right-0 sm:bottom-0 sm:w-full absolute right-0 bottom-0 w-full"

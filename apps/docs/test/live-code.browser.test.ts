@@ -784,6 +784,8 @@ describe("Live code", () => {
     await waitForDocsShellHydration(page);
     const frame = page.locator("section[data-demo-frame]", { has: page.locator("h3#small") });
     await waitForDemoHydration(frame);
+    // The stage editor loads once its frame nears the viewport, so the frame is brought there.
+    await frame.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const stage = frame.locator("[data-demo-stage]");
     await frame.getByRole("button", { name: "Edit props" }).click();
     const menu = page.getByRole("menu", { name: "Edit props" });

@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { LocaleProvider } from "@elmeragroup/fuse/theme";
 
 import { tv } from "../lib/tv";
+import { ComponentViewCard } from "./component-view-card";
 import { DocsColumns } from "./docs-columns";
 import { DocsPalette } from "./docs-palette";
 import { Header } from "./header";
@@ -38,6 +39,7 @@ export function DocsShell({ children }: DocsShellProps): ReactElement {
               <SideNav />
               <main className={main()} id={MAIN_CONTENT_ID}>
                 {children}
+                <ComponentViewCard />
               </main>
               <QuickNav />
             </DocsColumns>

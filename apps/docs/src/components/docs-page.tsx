@@ -3,16 +3,21 @@ import type { ReactElement, ReactNode } from "react";
 import type { Metadata } from "next";
 
 import { requireComponent } from "../lib/component-page";
+import { pageFolder } from "../lib/demo-source";
+import { docsRouteFile } from "../lib/docs-route-files";
 import type { GuidanceOutline } from "../lib/guidance";
 import { guidelinesHref, patternHref } from "../lib/guidance";
 import { guidanceAt } from "../lib/nav";
 import { ogDocsPath, ogMetadata } from "../lib/og-metadata";
 import { requireStaticPage, STATIC_PAGES } from "../lib/pages";
+import { REPO_BLOB_BASE } from "../lib/repo-source";
 import { tv } from "../lib/tv";
 import { ComponentViewTabs } from "./component-view-tabs";
 import { DocsLede } from "./docs-lede";
 import { DocsPageTitle } from "./docs-page-title";
 import { DocsProse } from "./docs-prose";
+import { MetaLinks } from "./meta-links";
+import { COMPONENTS_SECTION, PageBreadcrumb, PATTERNS_SECTION } from "./page-breadcrumb";
 
 /**
  * Page metadata for an authored Overview/Handbook route.
@@ -95,6 +100,11 @@ const docsPage = tv({
       // measure. The padding keeps the 16px a first and last paragraph's margins add on a wide page.
       wide: "py-4 *:not-[.not-prose]:max-w-[39rem]",
     },
+    // A guidance page's prose starts below the rule or the view strip that closes its head.
+    guidance: {
+      true: "mt-8",
+      false: "",
+    },
   },
 });
 
@@ -105,9 +115,35 @@ type DocsPageProps = {
 };
 
 /**
+ * The meta row of a guidance page: its markdown twin, and its `page.mdx` on the repo host, in the
+ * page's real folder, which holds a route group when the page sits in one.
+ */
+function GuidanceMetaLinks({ page }: { readonly page: GuidanceOutline }): ReactElement {
+  const { repoPath } = docsRouteFile(pageFolder(page.href.slice(1)), "page.mdx");
+  return (
+    <MetaLinks
+      markdownUrl={page.markdownUrl}
+      sourceUrl={`${REPO_BLOB_BASE}/${repoPath}`}
+      sourcePath={repoPath}
+    />
+  );
+}
+
+const pageHead = tv({
+  slots: {
+    // A pattern page has no view strip, so a rule closes its head, as the strip closes a
+    // Guidelines page's.
+    rule: "mt-6 border-0 border-t border-border",
+  },
+});
+
+const { rule } = pageHead();
+
+/**
  * The head a page's prose sits under: a manifest page's label and description, or a guidance
- * page's from its frontmatter. A Guidelines page is titled with its component's name, as its Code
- * view is, and carries the "Guidelines | Code" strip.
+ * page's from its frontmatter. A guidance page also gets the trail to its section above the H1,
+ * and the markdown and source links under the lede. A Guidelines page is titled with its
+ * component's name, as its Code view is, and carries the "Guidelines | Code" strip.
  */
 function PageHead({ href }: { readonly href: string }): ReactElement {
   if (STATIC_PAGES.some((page) => page.href === href)) {
@@ -123,15 +159,21 @@ function PageHead({ href }: { readonly href: string }): ReactElement {
   if (page.kind === "pattern") {
     return (
       <>
+        <PageBreadcrumb section={PATTERNS_SECTION} page={page.title} />
         <DocsPageTitle>{page.title}</DocsPageTitle>
         <DocsLede>{page.description}</DocsLede>
+        <GuidanceMetaLinks page={page} />
+        <hr className={rule()} />
       </>
     );
   }
+  const { title } = requireComponent(page.component);
   return (
     <>
-      <DocsPageTitle>{requireComponent(page.component).title}</DocsPageTitle>
+      <PageBreadcrumb section={COMPONENTS_SECTION} page={title} />
+      <DocsPageTitle>{title}</DocsPageTitle>
       <DocsLede>{page.description}</DocsLede>
+      <GuidanceMetaLinks page={page} />
       <ComponentViewTabs slug={page.component} current="guidelines" />
     </>
   );
@@ -143,10 +185,15 @@ function PageHead({ href }: { readonly href: string }): ReactElement {
  */
 export function DocsPage({ href, children }: DocsPageProps): ReactElement {
   const layout = STATIC_PAGES.find((page) => page.href === href)?.layout ?? "page";
+  const isGuidance = guidanceAt(href) !== undefined;
+  // A guidance page's prose is marked, so its markdown tables take the guidance look.
+  const marker = isGuidance ? { "data-guidance": "" } : {};
   return (
     <>
       <PageHead href={href} />
-      <DocsProse className={docsPage({ layout })}>{children}</DocsProse>
+      <DocsProse className={docsPage({ layout, guidance: isGuidance })} {...marker}>
+        {children}
+      </DocsProse>
     </>
   );
 }

@@ -2,51 +2,41 @@
 
 import { TextField } from "@elmeragroup/fuse/text-field";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 export function TextFieldWriteTheLabelHelpAndError() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <div lang="nb" className="w-full">
-            <TextField label="Målepunkt-ID" description="18 sifre. Står på fakturaen." />
-          </div>
+    <DoDontGrid>
+      <DoDontCard tone="do">
+        <div lang="nb" className="w-full">
+          <TextField label="Målepunkt-ID" description="18 sifre. Står på fakturaen." />
         </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <div lang="nb" className="w-full">
-            <TextField aria-label="Målepunkt-ID" placeholder="Målepunkt-ID (18 sifre)" />
-          </div>
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <div lang="nb" className="w-full">
+          <TextField aria-label="Målepunkt-ID" placeholder="Målepunkt-ID (18 sifre)" />
         </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <div lang="nb" className="w-full">
-            <TextField
-              label="Målepunkt-ID"
-              defaultValue="70705750001"
-              isInvalid
-              errorMessage="Skriv inn alle 18 sifrene."
-            />
-          </div>
+      </DoDontCard>
+      <DoDontCard tone="do">
+        <div lang="nb" className="w-full">
+          <TextField
+            label="Målepunkt-ID"
+            defaultValue="70705750001"
+            isInvalid
+            errorMessage="Skriv inn alle 18 sifrene."
+          />
         </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <div lang="nb" className="w-full">
-            <TextField
-              label="Målepunkt-ID"
-              defaultValue="70705750001"
-              isInvalid
-              errorMessage="Ugyldig verdi."
-            />
-          </div>
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <div lang="nb" className="w-full">
+          <TextField
+            label="Målepunkt-ID"
+            defaultValue="70705750001"
+            isInvalid
+            errorMessage="Ugyldig verdi."
+          />
         </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

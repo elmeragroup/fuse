@@ -45,15 +45,26 @@ function routeFolders(routesDir: string, entries: readonly Dirent[]): ReadonlyMa
 }
 
 /**
- * The demo file a location names: the file in the `demos/` folder beside the page's route file,
- * which sits in a route group folder when the page does.
+ * The folder under `(docs)` that holds a page's route file. It differs from the href when the page
+ * sits in a route group, as `patterns/(library)/account-switching` does for
+ * `patterns/account-switching`. A route the inventory does not publish keeps its href.
+ *
+ * @param route - The page's href without its leading slash.
+ * @returns The folder's path under the `(docs)` route group.
+ */
+export function pageFolder(route: string): string {
+  docsFolders ??= routeFolders(DOCS_ROUTES_DIR, listTree(DOCS_ROUTES_DIR));
+  return docsFolders.get(route) ?? route;
+}
+
+/**
+ * The demo file a location names: the file in the `demos/` folder beside the page's route file.
  *
  * @param location - The demo's page and file.
  * @returns The file's absolute and repo-relative paths.
  */
 export function demoFile({ route, file }: DemoLocation): DocsRouteFile {
-  docsFolders ??= routeFolders(DOCS_ROUTES_DIR, listTree(DOCS_ROUTES_DIR));
-  return docsRouteFile(docsFolders.get(route) ?? route, DEMOS_FOLDER, file);
+  return docsRouteFile(pageFolder(route), DEMOS_FOLDER, file);
 }
 
 function listTree(root: string): readonly Dirent[] {

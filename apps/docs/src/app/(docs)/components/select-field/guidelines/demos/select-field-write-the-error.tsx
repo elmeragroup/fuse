@@ -6,6 +6,8 @@ import { Select } from "@elmeragroup/fuse/select";
 import type { SelectFieldProps } from "@elmeragroup/fuse/select-field";
 import { SelectField } from "@elmeragroup/fuse/select-field";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 const plans = { basic: "Basic", plus: "Plus", pro: "Pro" } as const;
 
 type Plan = keyof typeof plans;
@@ -38,19 +40,13 @@ function PlanField(props: PlanFieldProps): ReactElement {
 
 export function SelectFieldWriteTheError() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <PlanField placeholder="Choose a plan" isInvalid errorMessage="Choose a plan to continue." />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <PlanField placeholder="Choose a plan" isInvalid errorMessage="Invalid value." />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid>
+      <DoDontCard tone="do">
+        <PlanField placeholder="Choose a plan" isInvalid errorMessage="Choose a plan to continue." />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <PlanField placeholder="Choose a plan" isInvalid errorMessage="Invalid value." />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

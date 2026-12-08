@@ -2,13 +2,15 @@ import { Suspense } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { requireComponent } from "../lib/component-page";
-import { demoSourceHref, readDemoSource } from "../lib/demo-source";
+import { DEMOS_FOLDER, demoSourceHref, pageFolder, readDemoSource } from "../lib/demo-source";
 import type { DemoLocation } from "../lib/demo-source";
 import { hasLiveCode } from "../lib/live-code/live-code-demo";
+import { guidanceAt } from "../lib/nav";
 import { tv } from "../lib/tv";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
 import { DemoStage } from "./demo-stage";
 import { DemoTabs } from "./demo-tabs";
+import { GuidanceDemo } from "./guidance-demo";
 import { LiveCodeBoundary } from "./live-code/live-code-boundary";
 import { RetryBoundary } from "./retry-boundary";
 
@@ -52,6 +54,15 @@ const demoFrame = tv({
     heading: "scroll-mt-[calc(var(--spacing-docs-header)_+_1.5rem)]",
     hidden: "sr-only",
   },
+  variants: {
+    // A guidance demo's title sits above its box in the prose. At level 2 it is a section of the
+    // page, such as Anatomy, and keeps the prose's section heading. At level 3 it names one demo
+    // inside a section, so it is a small label over the box.
+    guidance: {
+      2: { heading: "mb-4" },
+      3: { heading: "text-sm font-medium mt-0 mb-2 text-muted-foreground" },
+    },
+  },
 });
 
 const { root, heading, hidden } = demoFrame();
@@ -87,6 +98,13 @@ export function DemoFrame({
 }: DemoFrameProps): ReactElement {
   const Heading = level === 3 ? "h3" : "h2";
   const route = slug === undefined ? page.slice(1) : `components/${slug}`;
+  if (page !== undefined && guidanceAt(page) !== undefined) {
+    return (
+      <GuidanceDemoFrame location={{ route, file }} id={id} title={title} level={level}>
+        {children}
+      </GuidanceDemoFrame>
+    );
+  }
   return (
     <section className={root()} data-demo-frame aria-labelledby={id}>
       <DemoFrameTabs
@@ -137,6 +155,50 @@ function DemoFrameTabs({ location, title, labelId, heading, children }: DemoFram
       sourceText={demo.source}
       sourceHref={demoSourceHref(location)}
     />
+  );
+}
+
+type GuidanceDemoFrameProps = {
+  location: DemoLocation;
+  /** Anchor id of the title, which the on-page TOC links to. */
+  id: string;
+  title: string;
+  level: 2 | 3;
+  children: ReactNode;
+};
+
+/**
+ * The frame of a demo on a guidance page, a component's Guidelines or a pattern. Its title is a
+ * heading in the prose, at the level the page gives it, so the TOC and the markdown twin keep it.
+ * Under it sits one box: the theme-tinted stage, with no title bar and no Demo or Code switch, then
+ * a footer that names the preview theme, the density and the demo file, with a Show code toggle
+ * that opens the source in place (`GuidanceDemo`). The source comes from the same read of the demo
+ * file and the same `/demo-source` route as a component demo's Code view.
+ */
+function GuidanceDemoFrame({ location, id, title, level, children }: GuidanceDemoFrameProps): ReactElement {
+  const Heading = level === 3 ? "h3" : "h2";
+  const demo = readDemoSource(location);
+  return (
+    <section className={root()} data-demo-frame aria-labelledby={id}>
+      <Heading id={id} className={heading({ guidance: level })}>
+        {title}
+      </Heading>
+      <GuidanceDemo
+        path={[pageFolder(location.route), DEMOS_FOLDER, location.file].join("/")}
+        sourceText={demo.source}
+        sourceHref={demoSourceHref(location)}
+        stage={
+          <DemoStage>
+            <RetryBoundary subject="This demo">
+              <Suspense fallback={null}>
+                {children}
+                <DemoHydrationMarker headingId={id} />
+              </Suspense>
+            </RetryBoundary>
+          </DemoStage>
+        }
+      />
+    </section>
   );
 }
 

@@ -6,6 +6,8 @@ import { rowSelectionFeature, tableFeatures } from "@tanstack/react-table";
 
 import { createFuseTableHook } from "@elmeragroup/fuse/data-table";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 type Invoice = {
   readonly id: string;
   readonly customer: string;
@@ -49,19 +51,13 @@ function DataTableEmptyExample({ empty, label }: EmptyProps): ReactElement {
 
 export function DataTableWriteTheContent() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <DataTableEmptyExample label="Invoices, a good empty row" empty="No invoices this month." />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <DataTableEmptyExample label="Invoices, a vague empty row" empty="No data" />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid caseWidth="wide">
+      <DoDontCard tone="do">
+        <DataTableEmptyExample label="Invoices, a good empty row" empty="No invoices this month." />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <DataTableEmptyExample label="Invoices, a vague empty row" empty="No data" />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }
