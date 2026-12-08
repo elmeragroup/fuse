@@ -569,3 +569,232 @@ describe("the DataTable engine", () => {
     expect(queued).not.toHaveBeenCalled();
   });
 });
+
+// Row selection, column visibility and the row-actions menu. Oracle: TanStack's own rules, written
+// out by hand from `rowSelectionFeature.utils.ts` and `columnVisibilityFeature.utils.ts`, which React
+// Fuse's DataTable runs. A row toggle sets its id or deletes it, and an ineligible row's toggle does
+// nothing, as React Fuse's disabled checkbox allows none. Select-all acts on the page shown, selects
+// only eligible rows, and on a deselect keeps an ineligible row that is selected. The page reads
+// "all" when every eligible row on it is selected, and "some" when some eligible row is. The selected
+// rows are the data's rows in data order whose id is selected. Without multi-row selection a
+// selection replaces the one before. A column that cannot hide keeps its visibility.
+
+/** Five orders, paged two to a page on the client, whose second order cannot be selected. */
+const Selectable = DataTable.define<Order>()({
+  getRowId: (order) => order.id,
+  columns: [
+    { id: "customer", name: "Customer", hideable: false },
+    { id: "amount", name: "Amount" },
+  ],
+  sorting: {},
+  pagination: {},
+  rowSelection: { canSelect: (order) => order.id !== "2" },
+});
+
+const FIVE: DataTable.Source<Order> = { data: ordersOf(5) };
+
+const selecting = (
+  rowSelection: DataTable.State["rowSelection"],
+  pageIndex = 0,
+  pageSize = 2
+): DataTable.State => ({ ...at(pageIndex, pageSize), rowSelection });
+
+describe("DataTable state saved before selection", () => {
+  it("decodes a model without the selection, visibility and menu keys to their defaults", () => {
+    const decoded = Schema.decodeSync(DataTable.State)({
+      sorting: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+      pageSizeOpen: null,
+    });
+    expect(decoded).toEqual({
+      sorting: [],
+      pagination: { pageIndex: 0, pageSize: 10 },
+      pageSizeOpen: null,
+      rowSelection: {},
+      columnVisibility: {},
+      columnToggleOpen: null,
+      rowActionsOpen: null,
+    });
+  });
+});
+
+describe("DataTable row toggles", () => {
+  const toggled = (state: DataTable.State, rowId: string, selected: boolean) =>
+    DataTable.update(Selectable, FIVE, state, DataTable.Intent.RowToggled({ rowId, selected })).rowSelection;
+
+  it("selects rows one by one and deletes a row's id when it is deselected", () => {
+    expect(toggled(selecting({}), "1", true)).toEqual({ "1": true });
+    expect(toggled(selecting({ "1": true }), "3", true)).toEqual({ "1": true, "3": true });
+    expect(toggled(selecting({ "1": true, "3": true }), "1", false)).toEqual({ "3": true });
+  });
+
+  it("ignores an ineligible row and a row the data does not hold", () => {
+    expect(toggled(selecting({}), "2", true)).toEqual({});
+    expect(toggled(selecting({ "2": true }), "2", false)).toEqual({ "2": true });
+    expect(toggled(selecting({}), "99", true)).toEqual({});
+  });
+
+  it("replaces the selection when rows select one at a time", () => {
+    const Single = DataTable.define<Order>()({
+      getRowId: (order) => order.id,
+      columns: COLUMNS,
+      rowSelection: { multi: false },
+    });
+    const next = DataTable.update(
+      Single,
+      FIVE,
+      { ...DataTable.makeState(), rowSelection: { "1": true } },
+      DataTable.Intent.RowToggled({ rowId: "3", selected: true })
+    );
+    expect(next.rowSelection).toEqual({ "3": true });
+  });
+});
+
+describe("DataTable page selection", () => {
+  const toggledPage = (state: DataTable.State, selected: boolean) =>
+    DataTable.update(Selectable, FIVE, state, DataTable.Intent.PageRowsToggled({ selected })).rowSelection;
+
+  it("selects the eligible rows of the page shown and keeps the other pages' selection", () => {
+    expect(toggledPage(selecting({ "1": true }, 1), true)).toEqual({ "1": true, "3": true, "4": true });
+    expect(toggledPage(selecting({}, 0), true)).toEqual({ "1": true });
+    // Page index 9 shows the last page, which holds order 5 alone.
+    expect(toggledPage(selecting({}, 9), true)).toEqual({ "5": true });
+  });
+
+  it("deselects the page's eligible rows and keeps an ineligible row that is selected", () => {
+    expect(toggledPage(selecting({ "1": true, "3": true, "4": true }, 1), false)).toEqual({ "1": true });
+    expect(toggledPage(selecting({ "1": true, "2": true }, 0), false)).toEqual({ "2": true });
+  });
+
+  it("selects nothing while a server-paged table waits for its last page", () => {
+    const Paged = DataTable.define<Order>()({
+      getRowId: (order) => order.id,
+      columns: COLUMNS,
+      pagination: { manual: true },
+    });
+    const state = at(8);
+    const shrunk: DataTable.Source<Order> = { data: ordersOf(10), total: { kind: "known", pageCount: 2 } };
+    expect(DataTable.update(Paged, shrunk, state, DataTable.Intent.PageRowsToggled({ selected: true }))).toBe(
+      state
+    );
+  });
+
+  it.each([
+    [{ "1": true }, 0, "all"],
+    [{}, 0, "none"],
+    [{ "2": true }, 0, "none"],
+    [{ "3": true }, 1, "some"],
+    [{ "3": true, "4": true }, 1, "all"],
+  ] as const)("reads selection %j on page index %i as %s", (rowSelection, pageIndex, page) => {
+    expect(DataTable.derive(Selectable, FIVE, selecting(rowSelection, pageIndex)).pageSelection).toBe(page);
+  });
+
+  it("lists the selected rows the data holds, in data order, with each page row's own state", () => {
+    const snapshot = DataTable.derive(Selectable, FIVE, selecting({ "4": true, "99": true, "1": true }));
+    expect(snapshot.selectedRowIds).toEqual(["1", "4"]);
+    expect(snapshot.rows.map(({ id, selected, canSelect }) => ({ id, selected, canSelect }))).toEqual([
+      { id: "1", selected: true, canSelect: true },
+      { id: "2", selected: false, canSelect: false },
+    ]);
+  });
+
+  it("keeps the selection through a sort", () => {
+    const next = DataTable.update(
+      Selectable,
+      FIVE,
+      selecting({ "3": true }, 1),
+      DataTable.Intent.SortToggled({ columnId: "amount", multi: false })
+    );
+    expect(next.rowSelection).toEqual({ "3": true });
+  });
+});
+
+describe("DataTable column visibility", () => {
+  const toggled = (
+    columnVisibility: DataTable.State["columnVisibility"],
+    columnId: string,
+    visible: boolean
+  ) =>
+    DataTable.update(
+      Selectable,
+      FIVE,
+      { ...at(0, 2), columnVisibility },
+      DataTable.Intent.VisibilityToggled({ columnId, visible })
+    ).columnVisibility;
+
+  it("hides and shows a column by its id", () => {
+    expect(toggled({}, "amount", false)).toEqual({ amount: false });
+    expect(toggled({ amount: false }, "amount", true)).toEqual({ amount: true });
+  });
+
+  it("keeps a column that cannot hide, and an id no column has", () => {
+    expect(toggled({}, "customer", false)).toEqual({});
+    expect(toggled({}, "missing", false)).toEqual({});
+  });
+
+  it("reads each column's visibility and whether it can hide", () => {
+    const snapshot = DataTable.derive(Selectable, FIVE, { ...at(0, 2), columnVisibility: { amount: false } });
+    expect(snapshot.columns.map(({ id, visible, canHide }) => ({ id, visible, canHide }))).toEqual([
+      { id: "customer", visible: true, canHide: false },
+      { id: "amount", visible: false, canHide: true },
+    ]);
+  });
+});
+
+describe("DataTable menus", () => {
+  const opened = (overlay: typeof DataTable.Overlay.Type, open: boolean, state = at(0, 2)) =>
+    DataTable.update(Selectable, FIVE, state, DataTable.Intent.OverlayOpenChanged({ overlay, open }));
+
+  it("opens and closes a column toggle and a row's actions menu", () => {
+    const toggle = opened({ kind: "columnToggle", toggle: "columns" }, true);
+    expect(toggle.columnToggleOpen).toBe("columns");
+    expect(opened({ kind: "columnToggle", toggle: "columns" }, false, toggle).columnToggleOpen).toBeNull();
+    const menu = opened({ kind: "rowActions", rowId: "1" }, true);
+    expect(menu.rowActionsOpen).toBe("1");
+    expect(opened({ kind: "rowActions", rowId: "1" }, false, menu).rowActionsOpen).toBeNull();
+  });
+
+  it("keeps a row's actions menu open through a table intent, as React Fuse's menu of its own row", () => {
+    const menu = { ...at(0, 2), rowActionsOpen: "1" };
+    const next = DataTable.update(
+      Selectable,
+      FIVE,
+      menu,
+      DataTable.Intent.RowToggled({ rowId: "3", selected: true })
+    );
+    expect(next).toEqual({ ...menu, rowSelection: { "3": true } });
+  });
+
+  it("returns the same state for a visibility intent a column ignores while a menu is open", () => {
+    const menu = { ...at(0, 2), rowActionsOpen: "1" };
+    const ignored = DataTable.Intent.VisibilityToggled({ columnId: "customer", visible: false });
+    expect(DataTable.update(Selectable, FIVE, menu, ignored)).toBe(menu);
+  });
+
+  it("shows a stored menu only while its row is on the page, and names it lost otherwise", () => {
+    const menu = { ...at(0, 2), rowActionsOpen: "1" };
+    const shown = DataTable.derive(Selectable, FIVE, menu);
+    expect(shown.state.rowActionsOpen).toBe("1");
+    expect(shown.lostRowActions).toBeUndefined();
+    // Order 4 is on the second page of two rows.
+    const away = DataTable.derive(Selectable, FIVE, { ...menu, rowActionsOpen: "4" });
+    expect(away.state.rowActionsOpen).toBeNull();
+    expect(away.lostRowActions).toBe("4");
+    // A saved menu whose row the source has not sent yet.
+    const early = DataTable.derive(Selectable, { data: [] }, { ...menu, rowActionsOpen: "1" });
+    expect(early.lostRowActions).toBe("1");
+    expect(DataTable.derive(Selectable, FIVE, at(0, 2)).lostRowActions).toBeUndefined();
+  });
+
+  it("keeps a row's actions menu open when another overlay's close arrives after its open", () => {
+    // Opening one overlay and closing another may arrive in either order, as for two pagers.
+    const menu = { ...at(0, 2), rowActionsOpen: "1" };
+    const next = DataTable.update(
+      Selectable,
+      FIVE,
+      menu,
+      DataTable.Intent.OverlayOpenChanged({ overlay: { kind: "pageSize", pager: "pagination" }, open: false })
+    );
+    expect(next.rowActionsOpen).toBe("1");
+  });
+});

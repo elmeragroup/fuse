@@ -25,7 +25,7 @@
  *   its own `tabindex` handles its own focus: the viewport writes `tabindex="-1"` and nothing else,
  *   and its caption gets no id, as in React Fuse.
  * - Selection: the table never marks a row selected. Write `data-state="selected"` on the row from
- *   the consumer's model, as in React Fuse.
+ *   the consumer's model, as in React Fuse. DataTable's rows write it from their selection.
  * - Column header: `TableHead` writes `scope="col"` unless the element sets its own `scope`.
  * - VerticalTable: `VerticalTableBody` takes its rows as `data` and the inner table as `table`, where
  *   React Fuse takes `tableProps`. Its children land in the inner `<tbody>` after the data rows.

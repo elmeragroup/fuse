@@ -61,6 +61,24 @@ function isElementNode(node: Node): node is Element {
 }
 
 /**
+ * Whether a press on `target` falls to the region itself: it sits inside the region's DOM and
+ * outside every {@link INTERACTIVE_DESCENDANT} in it, which owns its own press. It reads no text
+ * selection, so it also judges where a press began, before the press ends a selection.
+ *
+ * @param target - Where the press landed or began.
+ * @param region - The pressable region.
+ * @returns `true` when the target sits inside the region and outside every interactive element in it.
+ */
+export function landsOnRegion(target: EventTarget | null, region: Element): boolean {
+  if (!isNode(target) || !region.contains(target)) {
+    return false;
+  }
+  const element = isElementNode(target) ? target : target.parentElement;
+  const interactive = element?.closest(INTERACTIVE_DESCENDANT) ?? null;
+  return interactive === null || interactive === region || !region.contains(interactive);
+}
+
+/**
  * Whether a click on a pressable region, such as a table row or a drop zone, presses it. React
  * bubbles a click from portaled content, such as an open menu or a dialog, to the region that
  * owns it in the React tree, though its DOM sits outside the region; such a click never presses
@@ -74,13 +92,5 @@ function isElementNode(node: Node): node is Element {
  * element in it, and no text selection reaches into the region.
  */
 export function pressesRegion(target: EventTarget | null, region: Element): boolean {
-  if (!isNode(target) || !region.contains(target)) {
-    return false;
-  }
-  const element = isElementNode(target) ? target : target.parentElement;
-  const interactive = element?.closest(INTERACTIVE_DESCENDANT) ?? null;
-  if (interactive !== null && interactive !== region && region.contains(interactive)) {
-    return false;
-  }
-  return !selectionReaches(region);
+  return landsOnRegion(target, region) && !selectionReaches(region);
 }
