@@ -26,8 +26,17 @@ const browserCommands = {
   ...firstPaintCommands,
 };
 
-/** The browser project's commands, and the screenshot and pixel-difference commands of the captures. */
-const looksCommands = { ...browserCommands, ...captureCommands };
+/**
+ * The browser project's commands, the screenshot and pixel-difference commands of the captures, and
+ * the pointer's press, release and move, which hold a drag for a shot.
+ */
+const looksCommands = {
+  ...browserCommands,
+  ...captureCommands,
+  pointerDown: pointerCommands.pointerDown,
+  pointerUp: pointerCommands.pointerUp,
+  movePointerTo: pointerCommands.movePointerTo,
+};
 
 const optimizeDeps = {
   include: [

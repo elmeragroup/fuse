@@ -22,6 +22,16 @@ import type {
   DateTimeFormatOptions,
   NumberFormatOptions,
 } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import {
+  columnBoundsOf,
+  DEFAULT_MAX_SIZE,
+  hasResizeRange,
+  resolveTableLayout,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+import type {
+  ColumnWeights,
+  TableLayout,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
 import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
@@ -34,6 +44,7 @@ import type {
   Column,
   ColumnView,
   ContentOptions,
+  Definition,
   HeaderContext,
   HeaderRenderer,
   Parts,
@@ -53,6 +64,9 @@ import { Event, Intent } from "./data-table-model";
 import { RowMenuReader, RowMenuReport } from "./data-table-owner";
 import type { DataTableOwner } from "./data-table-owner";
 import { drawPager } from "./data-table-pager";
+import { ResizeHandle } from "./data-table-resize";
+import { boundedColumn } from "./data-table-resize-layout";
+import type { Bounds as HandleBounds, Layout as HandleLayout } from "./data-table-resize-layout";
 import type { TagBuilder } from "./styled";
 
 const slots = dataTableVariants();
@@ -180,6 +194,92 @@ const SELF_NAMING_HEADERS: ReadonlySet<HeaderRenderer> = new Set([
   actionsHeader,
 ]);
 
+/** The selection column's width in a sized table, React Fuse's `SELECT_COLUMN_SIZE`. */
+const SELECT_COLUMN_SIZE = 48;
+
+/** The actions column's width in a sized table, React Fuse's `ACTIONS_COLUMN_SIZE`. */
+const ACTIONS_COLUMN_SIZE = 76;
+
+/** The definition's column weights, by column id, as core's resolver reads them. */
+const weightsOf = <Row>(definition: Definition<Row>): ColumnWeights =>
+  Object.fromEntries(
+    definition.columns.flatMap((column) => (column.weight === undefined ? [] : [[column.id, column.weight]]))
+  );
+
+/**
+ * The layout of a sized table's shown columns, in order, or `undefined` for a table without
+ * `sizing` or with no column shown, which keeps the normal layout. Core's resolver reads each
+ * column's width as TanStack's `getSize` reads it, and its bounds as the resize handle keeps them.
+ */
+const layoutOf = <Row>(
+  definition: Definition<Row>,
+  weights: ColumnWeights,
+  columns: ReadonlyArray<ColumnView>,
+  sizing: Readonly<Record<string, number>>
+): TableLayout | undefined => {
+  const shown = columns.filter((column) => column.visible);
+  if (definition.sizing === undefined || shown.length === 0) return undefined;
+  return resolveTableLayout(
+    shown.map((column) => {
+      const { min, max } = columnBoundsOf(boundedColumn(column));
+      return {
+        id: column.id,
+        size: column.size,
+        stored: Object.hasOwn(sizing, column.id),
+        minSize: min,
+        maxSize: max,
+      };
+    }),
+    weights
+  );
+};
+
+/**
+ * A column's bounds as the resize handle takes them. TanStack reads a `maxSize` that is not finite,
+ * such as `Infinity`, as its own maximum.
+ */
+const handleBounds = (column: ColumnView): HandleBounds => ({
+  minSize: column.minSize,
+  maxSize: Number.isFinite(column.maxSize) ? column.maxSize : DEFAULT_MAX_SIZE,
+  canResize: column.canResize,
+});
+
+/**
+ * A sized table's layout as the resize handle reads it, with each column's bounds. A pixel track
+ * reweighs when its column has a positive finite weight, the one core's resolver gives a share once
+ * the saved width goes.
+ */
+const handleLayout = (
+  layout: TableLayout,
+  weights: ColumnWeights,
+  views: ReadonlyMap<string, ColumnView>
+): HandleLayout => ({
+  kind: layout._tag,
+  tracks: layout.tracks.flatMap((track) => {
+    const view = views.get(track.id);
+    if (view === undefined) return [];
+    const column = handleBounds(view);
+    if (track._tag === "share") {
+      return {
+        _tag: "share",
+        id: track.id,
+        base: track.base,
+        maxSize: track.maxSize,
+        weight: track.weight,
+        column,
+      };
+    }
+    const weight = ownValue(weights, track.id);
+    return {
+      _tag: "pixels",
+      id: track.id,
+      px: track.px,
+      reweighs: weight !== undefined && Number.isFinite(weight) && weight > 0,
+      column,
+    };
+  }),
+});
+
 /** A record's own value for `key`, so a key such as `constructor` reads nothing an object inherits. */
 const ownValue = <V>(record: { readonly [key: string]: V | undefined }, key: string): V | undefined =>
   Object.hasOwn(record, key) ? record[key] : undefined;
@@ -187,7 +287,7 @@ const ownValue = <V>(record: { readonly [key: string]: V | undefined }, key: str
 /**
  * The selection column, with id `select`: the select-all checkbox in its header, which covers only
  * the page shown, and each row's checkbox in its cells. It does not sort, and a column toggle does
- * not list it.
+ * not list it. In a sized table it is 48px wide and does not resize.
  *
  * @template Row - The table's row type.
  * @param options - The rows' checkbox names.
@@ -200,6 +300,8 @@ export const selectColumn = <Row>({ getRowLabel }: SelectColumnOptions<Row>) =>
     accessor: () => undefined,
     sortable: false,
     hideable: false,
+    size: SELECT_COLUMN_SIZE,
+    resizable: false,
     header: selectAllHeader,
     headerName: "selectAllOnPage",
     cell: (_h, { row, selectRow }) => selectRow({ label: getRowLabel(row) }),
@@ -208,8 +310,9 @@ export const selectColumn = <Row>({ getRowLabel }: SelectColumnOptions<Row>) =>
 /**
  * The row-actions column, with id `actions`: each row's actions menu, at the cell's end, and a
  * header whose name is the dictionary's "Actions", visually hidden. The header cell shrinks to the
- * trigger. It does not sort, and a column toggle does not list it. A pick sends `RowActionChosen`
- * through the view's `onEvent`, and a press in the open menu does not press a pressable row.
+ * trigger. It does not sort, and a column toggle does not list it. In a sized table it is 76px wide
+ * and does not resize. A pick sends `RowActionChosen` through the view's `onEvent`, and a press in
+ * the open menu does not press a pressable row.
  *
  * @template Row - The table's row type.
  * @param options - The row's name and the menu's items.
@@ -222,6 +325,8 @@ export const actionsColumn = <Row>({ getRowName, items }: ActionsColumnOptions<R
     accessor: () => undefined,
     sortable: false,
     hideable: false,
+    size: ACTIONS_COLUMN_SIZE,
+    resizable: false,
     header: actionsHeader,
     headerName: "actions",
     cell: (h, { row, rowActions }) =>
@@ -296,6 +401,38 @@ export const drawParts = <Row, Msg, Id extends string, RH, RC>(
     selectRow: (select) => selectRow(row, select),
     rowActions: (actions) => rowActions(row, actions),
   });
+  const weights = weightsOf(definition);
+  const layout = layoutOf(definition, weights, snapshot.columns, state.columnSizing);
+  const tracks = new Map(layout?.tracks.map((track) => [track.id, track]));
+  const resizeLayout = layout === undefined ? undefined : handleLayout(layout, weights, views);
+  /**
+   * A shown column's resize handle in a sized table, named after the header's name. A column that
+   * may not resize, or whose bounds leave it one width, has none.
+   */
+  const handleOf = (column: ColumnView, name: string) => {
+    const track = tracks.get(column.id);
+    if (track === undefined || resizeLayout === undefined || !column.canResize) return undefined;
+    if (!hasResizeRange(boundedColumn(column), track._tag)) return undefined;
+    return ResizeHandle(h, {
+      key: `resize:${column.id}`,
+      props: {
+        columnId: column.id,
+        label: strings.format("resizeColumn", { name }),
+        locale,
+        size: column.size,
+        ...handleBounds(column),
+        weighted: track._tag === "share",
+        layout: resizeLayout,
+        sizing: state.columnSizing,
+      },
+      onEmit: {
+        Committed: ({ sizing, saved }) =>
+          toMsg(Intent.ColumnSizingCommitted(saved === null ? { sizing } : { sizing, saved })),
+        Reset: () => toMsg(Intent.ColumnSizeReset({ columnId: column.id })),
+      },
+      view: (handle) => handle.root(h.div),
+    });
+  };
   const cells: Partial<Record<string, ViewCellRenderer<Row, Msg, RC>>> = options.cells ?? {};
   const headers: Partial<Record<string, ViewHeaderRenderer<Msg, RH>>> = options.headers ?? {};
   const columns: ReadonlyArray<ResolvedColumn<Row, Msg, RH, RC>> = definition.columns.flatMap((defined) => {
@@ -323,6 +460,7 @@ export const drawParts = <Row, Msg, Id extends string, RH, RC>(
             : header === undefined
               ? name
               : header(h, headerContext(column)),
+        handle: handleOf(column, name),
         cell: (row) =>
           ownCell !== undefined
             ? ownCell(h, cellContext(column, row))
@@ -334,6 +472,7 @@ export const drawParts = <Row, Msg, Id extends string, RH, RC>(
   });
   const input: TableInput<Row, Msg, RH, RC> = {
     columns,
+    layout,
     rows: snapshot.rows,
     pageSize: snapshot.pageStatus === undefined ? undefined : state.pagination.pageSize,
     noResults: strings.format("noResults"),

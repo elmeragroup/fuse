@@ -7,9 +7,14 @@ import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
+import { ownEntry } from "@elmeragroup/fuse-core/components/data-table/column-resize";
+import {
+  DEFAULT_MAX_SIZE,
+  TANSTACK_MIN_SIZE,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
 import type { PaginationTotal } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 
-import type { Definition, Snapshot, Source } from "../data-table";
+import type { ColumnView, Definition, Snapshot, Source } from "../data-table";
 import { facetsOf, filterOnlyColumns, readKey } from "./data-table-columns";
 import { apply, derive as deriveEngine, filteredRowCount } from "./data-table-engine";
 import type { EngineChange, EngineColumn, EngineInput, EngineState } from "./data-table-engine";
@@ -33,6 +38,18 @@ const RowSelection = Schema.Record(Schema.String, Schema.Literal(true));
 /** Each column's visibility, by column id. */
 const Visibility = Schema.Record(Schema.String, Schema.Boolean);
 
+/**
+ * Column widths in px, by column id, as TanStack's `ColumnSizingState`. A width keeps its fraction,
+ * as a weighted table's first resize saves its columns' rendered widths.
+ */
+export const ColumnSizing = Schema.Record(Schema.String, Schema.Finite);
+
+/**
+ * The saved widths a resize measured against, by column id, `null` for a column with none. A
+ * commit that carries them saves nothing when the State's widths differ.
+ */
+export const SavedSizing = Schema.Record(Schema.String, Schema.NullOr(Schema.Finite));
+
 /** A key a model saved before the key existed leaves out, which decodes to `value`. */
 const withDefault = <S extends Schema.Top>(schema: S, value: S["Encoded"]) =>
   schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)));
@@ -46,6 +63,8 @@ const withDefault = <S extends Schema.Top>(schema: S, value: S["Encoded"]) =>
  * - `columnVisibility`: each column's visibility by column id. A column the map leaves out shows.
  * - `columnToggleOpen`: the `key` of the column toggle whose menu is open, or `null`.
  * - `rowActionsOpen`: the id of the row whose actions menu is open, or `null`.
+ * - `columnSizing`: each saved column width in px by column id. A column the map leaves out takes
+ *   its `size`, or its share of the width when it has a `weight`.
  *
  * The fields after `pageSizeOpen` are optional keys that decode to their default, so a model saved
  * before they existed still decodes. A later release adds its fields the same way.
@@ -58,6 +77,7 @@ export const State = Schema.Struct({
   columnVisibility: withDefault(Visibility, {}),
   columnToggleOpen: withDefault(Schema.NullOr(Schema.String), null),
   rowActionsOpen: withDefault(Schema.NullOr(Schema.String), null),
+  columnSizing: withDefault(ColumnSizing, {}),
 });
 
 /** The table's state. */
@@ -68,8 +88,8 @@ export type State = typeof State.Type;
  *
  * @param options - The sorting and the page size the table starts with: none, and 10, when left out.
  * A page size that is not a whole number above zero counts as left out.
- * @returns The state, on the first page with no row selected, every column shown and every menu
- * closed.
+ * @returns The state, on the first page with no row selected, every column shown at its default
+ * width and every menu closed.
  */
 export const makeState = (
   options: {
@@ -88,6 +108,7 @@ export const makeState = (
   columnVisibility: {},
   columnToggleOpen: null,
   rowActionsOpen: null,
+  columnSizing: {},
 });
 
 /**
@@ -116,6 +137,12 @@ export const PageMove = Schema.Literals(["first", "previous", "next", "last"]);
  * - `VisibilityToggled`: a pick in a column toggle, with the column's next visibility.
  * - `OverlayOpenChanged`: a pager's rows-per-page list, a column toggle's menu or a row's actions
  *   menu opens or closes.
+ * - `ColumnSizingCommitted`: a resize handle's release or key, with the widths in px to save by
+ *   column id. On a weighted table the first resize saves every shown column's width, and a drag
+ *   adds `saved`, the saved widths at its press: `update` saves nothing when one of them has
+ *   changed since, as when the app saved a width of its own during the drag.
+ * - `ColumnSizeReset`: Enter or a double-click on a resize handle, which drops the column's saved
+ *   width, so it takes its `size` or its weight again.
  * - `FiltersApplied`: the consumer's own, after a filter's `update` reports `applied`.
  */
 export const Intent = UiSchema.TaggedEnum({
@@ -126,6 +153,8 @@ export const Intent = UiSchema.TaggedEnum({
   PageRowsToggled: { selected: Schema.Boolean },
   VisibilityToggled: { columnId: Schema.String, visible: Schema.Boolean },
   OverlayOpenChanged: { overlay: Overlay, open: Schema.Boolean },
+  ColumnSizingCommitted: { sizing: ColumnSizing, saved: Schema.optionalKey(SavedSizing) },
+  ColumnSizeReset: { columnId: Schema.String },
   FiltersApplied: {},
 });
 
@@ -159,6 +188,10 @@ const engineInput = <Row>(
     read: column.accessor ?? readKey(column.id),
     sortable: column.sortable ?? true,
     hideable: column.hideable ?? true,
+    size: column.size,
+    minSize: column.minSize,
+    maxSize: column.maxSize,
+    resizable: column.resizable,
     filter: Object.hasOwn(fields, column.id) ? {} : undefined,
   }));
   const engineState: EngineState = {
@@ -167,6 +200,7 @@ const engineInput = <Row>(
     columnFilters: source.filter === undefined ? [] : parseColumnFilters(source.filter.filters, fields),
     rowSelection: state.rowSelection,
     columnVisibility: state.columnVisibility,
+    columnSizing: state.columnSizing,
   };
   return {
     getRowId: definition.getRowId,
@@ -190,6 +224,7 @@ const engineInput = <Row>(
         : definition.pagination.manual === true
           ? "manual"
           : "client",
+    resizing: definition.sizing === undefined ? false : (definition.sizing.resizing ?? true),
     data: source.data,
     state: engineState,
   };
@@ -248,7 +283,7 @@ export const derive = <Row>(
   const input = engineInput(definition, source, state);
   const { pageIndex } = state.pagination;
   const read = deriveEngine(input, shownIndexAt(input, source));
-  const names = new Map(definition.columns.map((column) => [column.id, column.name]));
+  const defined = new Map(definition.columns.map((column) => [column.id, column]));
   const page =
     input.paging === "none"
       ? undefined
@@ -265,13 +300,23 @@ export const derive = <Row>(
     shown.rowActionsOpen === null || rows.some((row) => row.id === shown.rowActionsOpen)
       ? undefined
       : shown.rowActionsOpen;
+  const columns = read.columns.flatMap((column): ReadonlyArray<ColumnView> => {
+    const own = defined.get(column.id);
+    return own === undefined
+      ? []
+      : [
+          {
+            ...column,
+            name: own.name,
+            minSize: own.minSize ?? TANSTACK_MIN_SIZE,
+            maxSize: own.maxSize ?? DEFAULT_MAX_SIZE,
+          },
+        ];
+  });
   return {
     state: lost === undefined ? shown : { ...shown, rowActionsOpen: null },
     lostRowActions: lost,
-    columns: read.columns.flatMap((column) => {
-      const name = names.get(column.id);
-      return name === undefined ? [] : [{ ...column, name }];
-    }),
+    columns,
     rows,
     rowCount: read.rowCount,
     pageSelection: page?.refetch === undefined ? read.pageSelection : "none",
@@ -367,9 +412,49 @@ export const update = <Row>(
       );
     case "OverlayOpenChanged":
       return opened(state, intent.overlay, intent.open);
+    case "ColumnSizingCommitted":
+      return definition.sizing === undefined ? state : committed(definition, state, intent);
+    case "ColumnSizeReset":
+      return definition.sizing === undefined ? state : withoutWidth(state, intent.columnId);
     case "FiltersApplied":
       return input.paging === "manual" ? state : atPage(state, 0);
   }
+};
+
+/**
+ * The state with the widths a resize saves merged over the saved ones, as React Fuse's handle
+ * writes `{ ...old, ...widths }`. A width for a column the definition does not hold is left out,
+ * and a commit that changes no width keeps the state. So does a commit whose `saved` widths differ
+ * from the State's, as React Fuse's drag keeps `old` when a saved entry changed since its press.
+ */
+const committed = <Row>(
+  definition: Definition<Row>,
+  state: State,
+  { sizing, saved }: { readonly sizing: State["columnSizing"]; readonly saved?: typeof SavedSizing.Type }
+): State => {
+  if (
+    saved !== undefined &&
+    Object.entries(saved).some(([id, entry]) => ownEntry(state.columnSizing, id) !== (entry ?? undefined))
+  )
+    return state;
+  const ids = new Set(definition.columns.map((column) => column.id));
+  const entries = Object.entries(sizing).filter(([id]) => ids.has(id));
+  const same = entries.every(
+    ([id, size]) => Object.hasOwn(state.columnSizing, id) && state.columnSizing[id] === size
+  );
+  return same ? state : { ...state, columnSizing: { ...state.columnSizing, ...Object.fromEntries(entries) } };
+};
+
+/**
+ * The state without the column's saved width, so it takes its `size` or its weight again, as
+ * TanStack's `resetSize` drops the entry. A column with no saved width keeps the state.
+ */
+const withoutWidth = (state: State, columnId: string): State => {
+  if (!Object.hasOwn(state.columnSizing, columnId)) return state;
+  const columnSizing = Object.fromEntries(
+    Object.entries(state.columnSizing).filter(([id]) => id !== columnId)
+  );
+  return { ...state, columnSizing };
 };
 
 /** The open key of one overlay slice: `key` while it opens, and `null` when that one closes. */

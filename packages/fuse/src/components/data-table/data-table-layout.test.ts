@@ -4,8 +4,9 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import type { ShareTrack, TableLayout } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+
 import { createLayoutCache, tableLayoutOf } from "./data-table-layout";
-import type { ShareTrack, TableLayout } from "./data-table-layout";
 
 /** One leaf column as a TanStack header carries it. */
 type ColumnSpec = {

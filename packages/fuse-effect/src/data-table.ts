@@ -1,16 +1,16 @@
 /**
- * Fuse's DataTable for Effect UI: a table of the consumer's rows that sorts, pages and selects them
- * and shows and hides its columns, drawn on Fuse's Table, Button, Checkbox, DropdownMenu, Field and
- * Select, over TanStack Table's core.
+ * Fuse's DataTable for Effect UI: a table of the consumer's rows that sorts, pages and selects them,
+ * shows and hides its columns and sizes them, drawn on Fuse's Table, Button, Checkbox, DropdownMenu,
+ * Field and Select, over TanStack Table's core.
  *
  * **Compatibility with React Fuse**
  *
  * - Kit shape: no kit module, so the table is built as the kit builds its components. The consumer's
  *   model holds `DataTable.State`, a fixed Schema of the sorting, the page, the selected rows, the
- *   columns' visibility and which menu or list is open, made with `makeState`. `define<Row>()`
+ *   columns' visibility and widths and which menu or list is open, made with `makeState`. `define<Row>()`
  *   fixes the columns and features once, at module scope. Each render, `derive` reads the rows of
  *   one `Source` at that state into plain data, and `view` draws it. A user's sort, page move,
- *   page-size pick, checkbox press or column toggle sends an `Intent` through `toMsg`, and `update`,
+ *   page-size pick, checkbox press, column toggle or resize sends an `Intent` through `toMsg`, and `update`,
  *   with the same `Source`, applies it. A row press and a row action's pick send an `Event` through
  *   `onEvent`, which `update` does not take. TanStack's core runs inside, at the version React
  *   Fuse's peer takes, in a private engine that hands out plain data only.
@@ -77,6 +77,35 @@
  *   theirs is named "Select all rows on this page" or "Actions" in that locale too. A column the
  *   consumer writes by hand around the built-in header names it by its own `name`, unless it sets
  *   `headerName`.
+ * - Sizing: a definition with `sizing` lays its table out from a `<colgroup>` of its shown columns'
+ *   widths under `table-layout: fixed`, as React Fuse's table with `columnSizingFeature` does, with
+ *   React Fuse's layout from core's `resolveTableLayout`. A column takes TanStack's `size`,
+ *   `minSize` and `maxSize`, 150, 20 and `Number.MAX_SAFE_INTEGER` when left out, and a saved
+ *   `columnSizing` width wins. A pixel table is exactly as wide as its columns. A column with a
+ *   `weight`, React Fuse's `columnWeights`, shares the width the px columns leave by weight within its
+ *   bounds: the table fills its viewport between its minimum and maximum widths and hands its
+ *   container that minimum, which `TableRoot` draws, so a host that sizes to its content takes it.
+ *   The server's HTML lays it out with nothing measured. A sized header cell holds its content in
+ *   `data-table-head-content` and `data-table-head-label`, which clip it with an ellipsis, carries
+ *   `data-column-id`, and in its `<colgroup>` each `<col>` carries the same.
+ * - Resize handle: each shown column that may resize draws React Fuse's `DataTable.ResizeHandle`,
+ *   `data-table-resize-handle`, at its header's end: a focusable vertical `separator` named "Resize
+ *   Subject column", with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and "160 pixels" as
+ *   `aria-valuetext`, whose cell carries the column's name as `aria-label`. The lower bound is the
+ *   larger of `minSize` and 32px, or the width or `maxSize` when either is smaller. A column whose
+ *   bounds leave it one width draws none. A pointer drag previews the width on the column's `<col>`
+ *   and announces it, draws no row, and on release sends one `ColumnSizingCommitted` with the widths
+ *   to save. When the consumer declines it, the column shows the width the State holds again. A
+ *   canceled pointer or a lost capture commits nothing. Left Arrow and Right Arrow move 10px,
+ *   mirrored right to left, Home moves to the lower bound and End to a `maxSize` the column sets,
+ *   each committing at once. Enter and a double-click send `ColumnSizeReset`, which drops the saved
+ *   width. A chord with Alt, Control or Meta, or a key an input method composes, is left to the
+ *   browser. On a weighted table each input starts from the header cells' rendered widths, and the
+ *   first resize that changes a width saves every shown column's px width, held to its bounds. A
+ *   weighted drag moves nothing until the pointer has moved 1px, holds the table against its other
+ *   handles' input until it ends, and ends without a commit when a bound or the layout changes. Its
+ *   commit carries the saved widths at its press as `saved`, and `update` saves nothing when one has
+ *   changed, even through a message of the consumer's ahead of the release.
  * - Cells: `text`, `number`, `currency`, `date` and `dateTime` draw React Fuse's
  *   `data-table-text`, `data-table-number`, `data-table-currency`, `data-table-date` and
  *   `data-table-date-time` spans through core's formatting, whose style defaults hold for a style
@@ -134,8 +163,41 @@
  *     update even a microtask later does not draw the menu open again.
  *   - No other intent closes the menu, as no table intent closes React Fuse's.
  * - The selection and actions columns have a `name`, "Select" and "Actions", as every column does;
- *   neither shows it. A sized table, which React Fuse gives them 48px and 76px, comes in a later
- *   release.
+ *   neither shows it. In a sized table they are 48px and 76px and do not resize, as in React Fuse.
+ * - The view draws a column's resize handle at its header's end whenever the column may resize, and
+ *   names the header cell from the first paint. React Fuse draws the handle where a header renderer
+ *   places `DataTable.ResizeHandle`, and names the cell once the handle has mounted, after
+ *   hydration. A column's `weight` sits in the definition, where React Fuse takes `columnWeights` on
+ *   `DataTable.Root` and `DataTable.Content`.
+ * - `root` draws a sized table's `<colgroup>`, so `header` stays one `<thead>`; React Fuse's
+ *   `DataTable.Header` draws it before its `<thead>`. Here it goes before the table's first section,
+ *   so a `<caption>` the view puts first stays first, whether an element or a child component draws
+ *   it, and a table composed without `header` still has its `<colgroup>`. It goes into the table a `forward` on the table's element
+ *   resolves to, with the layout's style under that table's own `style`, so a forward that wraps the
+ *   table, passes it to another component's slot or sets its `style` keeps both. A forward that puts
+ *   the table in a headless child's `view` hides it from the sizing, which then draws no
+ *   `<colgroup>`.
+ * - `ColumnSizingCommitted` carries the widths a resize saves, and a weighted drag's `saved` widths
+ *   at its press, as data, where React Fuse hands TanStack an updater it resolves against the latest
+ *   widths. `update` merges the widths over the saved ones, and saves nothing when `saved` differs
+ *   from the State, as React Fuse's updater keeps the latest widths then.
+ * - A drag, a key and a reset hold their widths in the table they are drawn in. React Fuse's weighted
+ *   drag holds the TanStack table, so every view of it ignores input until the drag ends. Here a
+ *   second view's handle still commits, which changes the layout and ends the drag without a commit.
+ * - A key's resize, as any change to the State, runs the view and its cell renderers again. React
+ *   Fuse's rows read their widths from the `<colgroup>`, so a row the app memoizes skips its cells.
+ * - A drag's end that moved, a key's commit and a reset hold their widths until the render they
+ *   cause: on a pixel table their column's, on a weighted table every column's. A reset that gives
+ *   its column back a weight holds every column's, as it lays the table out anew. A key, a
+ *   double-click or a press on those widths waits for that render, so it starts from the widths the
+ *   State holds then, as React Fuse's input does with a render each. It names the widths it changes
+ *   and measures them when it starts, from that render's layout. A drag's preview stays until then.
+ *   A press that waits starts its drag from where it pressed, and moves it to where its pointer has
+ *   moved since. Other columns of a pixel table resize at the same time.
+ * - Effect UI gives an event to the innermost element with a handler for it, so the handle keeps
+ *   every key, click and double-click from the Effect UI handlers around it, as the kit's Slider input
+ *   does. A native listener around it hears the keys the handle leaves alone, as a React Fuse
+ *   handler does.
  * - The page the table shows is the state's held to the last page of a known total, the client's
  *   count or the server's `total`, and the status and every move read that page. React Fuse reads
  *   the state's own index, so a server total that shrinks under a later page shows "Page 9 of 2"
@@ -163,8 +225,9 @@
  *   `<label>`. Its name is the same.
  * - An enabled page button carries no `aria-disabled`, where Base UI's focusable-when-disabled
  *   Button writes `aria-disabled="false"`; the kit's Button writes it only while disabled.
- * - `State`'s `rowSelection`, `columnVisibility`, `columnToggleOpen` and `rowActionsOpen` are
- *   optional keys that decode to their default, so a model saved before they existed still decodes.
+ * - `State`'s `rowSelection`, `columnVisibility`, `columnToggleOpen`, `rowActionsOpen` and
+ *   `columnSizing` are optional keys that decode to their default, so a model saved before they
+ *   existed still decodes.
  *   A later release adds its fields the same way.
  * - Give two tables in one view their own `key`, as two kit components need.
  */
@@ -248,6 +311,19 @@ export type PaginationFeature = {
    * nothing resets the page, and the consumer fetches on each change.
    */
   readonly manual?: boolean | undefined;
+};
+
+/**
+ * How the table sizes its columns. Its presence turns sizing on: the table lays out from a
+ * `<colgroup>` of the columns' widths under `table-layout: fixed`, each header cell clips its
+ * content, and each column that may resize draws a resize handle at its header's end.
+ */
+export type SizingFeature = {
+  /**
+   * Whether the columns may resize, as TanStack's `enableColumnResizing`. `true` when left out. A
+   * column with `resizable: false` never does.
+   */
+  readonly resizing?: boolean | undefined;
 };
 
 /** How rows are selected. Every row may be selected, one or many, when left out. */
@@ -423,6 +499,39 @@ type ColumnBase<Row> = {
    * `enableHiding`. `true` when left out.
    */
   readonly hideable?: boolean | undefined;
+  /**
+   * The column's width in px in a table with `sizing`, unless `columnSizing` saves another or
+   * `weight` shares the width. TanStack's 150 when left out.
+   */
+  readonly size?: number | undefined;
+  /**
+   * The narrowest the column may be, in px. TanStack's 20 when left out. A column that may resize
+   * stops at the greater of it and 32px, which its handle's 24px target needs.
+   */
+  readonly minSize?: number | undefined;
+  /**
+   * The widest the column may be, in px. TanStack's `Number.MAX_SAFE_INTEGER` when left out. A
+   * `maxSize` below `minSize` wins, as TanStack reads a width.
+   */
+  readonly maxSize?: number | undefined;
+  /**
+   * Whether the column may resize in a table with `sizing`, as TanStack's `enableResizing`. `true`
+   * when left out. A column that may resize draws a handle at its header's end, unless its bounds
+   * leave it one width.
+   */
+  readonly resizable?: boolean | undefined;
+  /**
+   * The column's weight in proportional units in a table with `sizing`, as React Fuse's
+   * `columnWeights`, such as `12` and `3` for CSS `12fr` and `3fr`. The shown columns with a weight
+   * and no `columnSizing` entry share the width the px columns leave by weight, each within its
+   * own `minSize` and `maxSize`. The table is never narrower than its px columns and the weighted
+   * columns' lower bounds together, and a narrower container scrolls sideways. It fills its
+   * container up to its px columns and the weighted maximums together. A weight that is not a
+   * positive finite number counts as none. The first resize that changes a width saves px widths
+   * for every shown column, and Enter or a double-click on a column's handle gives it back its
+   * weight.
+   */
+  readonly weight?: number | undefined;
 };
 
 /**
@@ -455,6 +564,7 @@ export type Definition<Row, Id extends string = string> = {
   readonly sorting?: SortingFeature | undefined;
   readonly pagination?: PaginationFeature | undefined;
   readonly rowSelection?: RowSelectionFeature<Row> | undefined;
+  readonly sizing?: SizingFeature | undefined;
 };
 
 /**
@@ -504,6 +614,13 @@ export type ColumnView = {
   readonly visible: boolean;
   /** Whether a column toggle lists it. */
   readonly canHide: boolean;
+  /** Its width in px, as TanStack reads it: the saved width, else its `size`, within its bounds. */
+  readonly size: number;
+  /** Its `minSize` and `maxSize`, TanStack's 20 and `Number.MAX_SAFE_INTEGER` when unset. */
+  readonly minSize: number;
+  readonly maxSize: number;
+  /** Whether it may resize, which needs the definition's `sizing`. */
+  readonly canResize: boolean;
 };
 
 /**
@@ -649,9 +766,12 @@ export type Parts<Row, Msg, RH = never, RC = never> = {
   readonly content: <R = never>(
     options?: ContentOptions<Row, Msg, R>
   ) => TagBuilder<Msg, R | RH | RC, "table">;
-  /** The table, named and busy while loading, for `header` and `body` to go in. */
+  /**
+   * The table, named and busy while loading, for `header` and `body` to go in. A sized table draws
+   * its `<colgroup>` before the first section the view puts in the table, so a caption stays first.
+   */
   readonly root: <R = never>(options?: RootOptions<Msg, R>) => TagBuilder<Msg, R, "table">;
-  /** The `<thead>` with a header cell per shown column. */
+  /** The `<thead>` with a header cell per shown column, and each resize handle in a sized table. */
   readonly header: <R = never>(options?: {
     /** The consumer's `h.thead`. `h.thead` when left out. */
     readonly element?: TagBuilder<Msg, R, "thead"> | undefined;
