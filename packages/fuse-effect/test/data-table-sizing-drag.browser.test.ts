@@ -187,9 +187,12 @@ describe("DataTable column resizing", () => {
     const startWidth = widthOf("Subject");
     const seen: number[] = [];
     let sampling = true;
+    // The frame already queued when sampling stops can fire after the table unmounts, so the
+    // check comes before the measurement.
     const sample = () => {
+      if (!sampling) return;
       seen.push(widthOf("Subject"));
-      if (sampling) requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     };
     await dragHandle("Subject", -30, () => {
       requestAnimationFrame(sample);
