@@ -136,10 +136,11 @@ it.each([
 );
 
 // Unit under test: the comparison grid's column switch, with the Tabs Do case at the Branded
-// preview's comfortable density. Oracle: the card's own box, measured in the page. At the docs
-// layout's narrowest two-column width and at a wide desktop, the three tabs Do sets beside each
-// other show whole, with nothing in the card scrolled or able to scroll.
-it.each([1094, 1440])(
+// preview's comfortable density. Oracle: the card's own box, measured in the page. Just below the
+// width where a wide grid goes two-up, at that width (a 736px column) and at a wide desktop, the
+// three tabs Do sets beside each other show whole, with nothing in the card scrolled or able to
+// scroll.
+it.each([1094, 1252, 1440])(
   "shows every tab of the Tabs Do case at once in the Branded preview at %ipx",
   async (width) => {
     const page = await browser().newPage({ viewport: { width, height: 900 } });

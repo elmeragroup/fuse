@@ -17,7 +17,7 @@ const FILE = "app/(docs)/handbook/widgets/page.mdx";
 const LABEL = `apps/docs/src/${FILE}`;
 const CONTEXT: MdxContext = {
   fuseEntries: new Set(["@elmeragroup/fuse", "@elmeragroup/fuse/card", "@elmeragroup/fuse/sidebar"]),
-  registered: new Set(["Demo", "DefaultDemo", "ComponentIntro"]),
+  registered: new Set(["Demo", "DefaultDemo", "ComponentIntro", "DoAndDont"]),
 };
 
 /**
@@ -343,6 +343,29 @@ describe("mdxFileProblems", () => {
       `apps/docs/src/${pattern}:1 [metadata] exports no metadata; a guidance page writes export const metadata = patternMetadata("loading"), imported from src/components/docs-page, which gives it its title, card and markdown alternate`,
     ]);
     expect(problems(body)).toEqual([]);
+  });
+
+  it("fails a <DoAndDont> outside a guidance page, and one that holds a list but no <Demo>", () => {
+    // Oracle: the element's two rules, written out by hand. Only a guidance page draws a paired demo
+    // as captioned cards, and the cards take their captions from the one list beside the one demo.
+    // The pair rule itself belongs to `pairContents`, which generation applies too.
+    const body = ["<DoAndDont>", "", "- Do name the action.", "- Don't write OK.", "", "</DoAndDont>"];
+    const guidelines = "app/(docs)/components/button/guidelines/page.mdx";
+    const guidelinesPage = [
+      'import { guidelineMetadata } from "../../../../../components/docs-page";',
+      "",
+      'export const metadata = guidelineMetadata("button");',
+      "",
+      ...body,
+      "",
+    ].join("\n");
+    const children =
+      "[do-and-dont] wraps other content in <DoAndDont>, which takes no attributes and holds one <Demo> and one list of its cases, in either order";
+    expect(problems(prosePage([], body))).toEqual([
+      `${LABEL}:7 [do-and-dont] writes <DoAndDont> on a page that is no guidance page; only a Guidelines or pattern page pairs a comparison demo with its list`,
+      `${LABEL}:7 ${children}`,
+    ]);
+    expect(problems(guidelinesPage, guidelines)).toEqual([`apps/docs/src/${guidelines}:5 ${children}`]);
   });
 
   it("asks a pattern inside a route group for its metadata, and a private draft and a slot's page for none", () => {

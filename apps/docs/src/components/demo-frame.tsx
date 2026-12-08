@@ -9,7 +9,9 @@ import { guidanceAt } from "../lib/nav";
 import { tv } from "../lib/tv";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
 import { DemoStage } from "./demo-stage";
+import type { DemoLayout } from "./demo-stage";
 import { DemoTabs } from "./demo-tabs";
+import { DoDontCaptions } from "./do-dont-card";
 import { GuidanceDemo } from "./guidance-demo";
 import { LiveCodeBoundary } from "./live-code/live-code-boundary";
 import { RetryBoundary } from "./retry-boundary";
@@ -44,6 +46,11 @@ type DemoFrameProps = DemoOwner & {
   file: string;
   /** The rendered demo, imported by the page as an ordinary ESM module. */
   children: ReactNode;
+  /**
+   * The caption of each card of a guidance page's comparison demo, in card order. `<DoAndDont>`
+   * sets it from the list it pairs with the demo, and the demo then draws as a comparison.
+   */
+  captions?: readonly ReactNode[];
 };
 
 const demoFrame = tv({
@@ -61,6 +68,12 @@ const demoFrame = tv({
     guidance: {
       2: { heading: "mb-4" },
       3: { heading: "text-sm font-medium mt-0 mb-2 text-muted-foreground" },
+    },
+    // A comparison's cards say what each case is, so its heading names the demo for the anchor,
+    // the markdown and screen readers alone.
+    layout: {
+      framed: {},
+      comparison: { root: "mt-6", heading: "sr-only" },
     },
   },
 });
@@ -95,12 +108,13 @@ export function DemoFrame({
   level = 2,
   file,
   children,
+  captions,
 }: DemoFrameProps): ReactElement {
   const Heading = level === 3 ? "h3" : "h2";
   const route = slug === undefined ? page.slice(1) : `components/${slug}`;
   if (page !== undefined && guidanceAt(page) !== undefined) {
     return (
-      <GuidanceDemoFrame location={{ route, file }} id={id} title={title} level={level}>
+      <GuidanceDemoFrame location={{ route, file }} id={id} title={title} level={level} captions={captions}>
         {children}
       </GuidanceDemoFrame>
     );
@@ -164,6 +178,8 @@ type GuidanceDemoFrameProps = {
   id: string;
   title: string;
   level: 2 | 3;
+  /** The captions of a comparison's cards, which draw the demo as a comparison. */
+  captions: readonly ReactNode[] | undefined;
   children: ReactNode;
 };
 
@@ -174,25 +190,49 @@ type GuidanceDemoFrameProps = {
  * a footer that names the preview theme, the density and the demo file, with a Show code toggle
  * that opens the source in place (`GuidanceDemo`). The source comes from the same read of the demo
  * file and the same `/demo-source` route as a component demo's Code view.
+ *
+ * A comparison, which `<DoAndDont>` gives its captions, has no box: its cards stand on the page
+ * under the preview theme, each with its caption, and the file and the toggle sit on a line under
+ * them. Its heading stays in the page, visually hidden, so its anchor and the markdown's heading
+ * still match.
  */
-function GuidanceDemoFrame({ location, id, title, level, children }: GuidanceDemoFrameProps): ReactElement {
+function GuidanceDemoFrame({
+  location,
+  id,
+  title,
+  level,
+  captions,
+  children,
+}: GuidanceDemoFrameProps): ReactElement {
   const Heading = level === 3 ? "h3" : "h2";
   const demo = readDemoSource(location);
+  const layout: DemoLayout = captions === undefined ? "framed" : "comparison";
+  const frame = demoFrame({ guidance: level, layout });
+  const content = (
+    <>
+      {children}
+      <DemoHydrationMarker headingId={id} />
+    </>
+  );
   return (
-    <section className={root()} data-demo-frame aria-labelledby={id}>
-      <Heading id={id} className={heading({ guidance: level })}>
+    <section className={frame.root()} data-demo-frame aria-labelledby={id}>
+      <Heading id={id} className={frame.heading()}>
         {title}
       </Heading>
       <GuidanceDemo
         path={[pageFolder(location.route), DEMOS_FOLDER, location.file].join("/")}
         sourceText={demo.source}
         sourceHref={demoSourceHref(location)}
+        layout={layout}
         stage={
-          <DemoStage>
+          <DemoStage layout={layout}>
             <RetryBoundary subject="This demo">
               <Suspense fallback={null}>
-                {children}
-                <DemoHydrationMarker headingId={id} />
+                {captions === undefined ? (
+                  content
+                ) : (
+                  <DoDontCaptions captions={captions}>{content}</DoDontCaptions>
+                )}
               </Suspense>
             </RetryBoundary>
           </DemoStage>

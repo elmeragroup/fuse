@@ -8,7 +8,7 @@ import { DoDontCard, DoDontGrid } from "../../../../../components/do-dont-card";
 export function FormsDoAndDont() {
   return (
     <DoDontGrid>
-      <DoDontCard tone="do" caption="Put the error under its control and say what to do.">
+      <DoDontCard tone="do">
         <TextField
           label="Meter point ID"
           isInvalid
@@ -16,22 +16,22 @@ export function FormsDoAndDont() {
           className="w-full"
         />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Rely on a red border or a message far from the field.">
+      <DoDontCard tone="dont">
         <div className="flex w-full flex-col gap-1.5">
           <span className="text-xs text-error">Invalid input</span>
           <TextField label="Meter point ID" isInvalid className="w-full" />
         </div>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Keep submit enabled.">
+      <DoDontCard tone="do">
         <Button>Confirm move</Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Disable submit until the form is valid.">
+      <DoDontCard tone="dont">
         <Button disabled>Confirm move</Button>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Keep the label above the control.">
+      <DoDontCard tone="do">
         <TextField label="Email" defaultValue="kari@example.no" className="w-full" />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Use a placeholder as the label.">
+      <DoDontCard tone="dont">
         <TextField aria-label="Email" placeholder="Email" className="w-full" />
       </DoDontCard>
     </DoDontGrid>

@@ -1,26 +1,52 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Children, createContext, isValidElement, use, useEffect, useRef, useState } from "react";
 import type { ComponentProps, FocusEvent, ReactElement, ReactNode, RefObject } from "react";
 
 import { CheckCircle, XCircle } from "@elmeragroup/fuse/icons";
 
+import { TONE_WORDS } from "../lib/do-and-dont";
+import type { CaseTone } from "../lib/do-and-dont";
 import { tv } from "../lib/tv";
 import { SCROLLER_FOCUS_RING } from "./scroller-focus-ring";
 
+/** The caption of each case of the comparison, in card order: the items of the page's list. */
+const CaptionsContext = createContext<readonly ReactNode[]>([]);
+
+/** The position of a card among the comparison's cards. */
+const CardIndexContext = createContext(0);
+
+type DoDontCaptionsProps = {
+  /** One caption per card, in card order, each the matching item of the page's list. */
+  captions: readonly ReactNode[];
+  /** The comparison demo. */
+  children: ReactNode;
+};
+
+/**
+ * Hands each card of a comparison demo its caption. A guidance page's `<DoAndDont>` reads the list
+ * it pairs with the demo and passes its items here, so the list the markdown prints is the one the
+ * cards show.
+ */
+export function DoDontCaptions({ captions, children }: DoDontCaptionsProps): ReactElement {
+  return <CaptionsContext value={captions}>{children}</CaptionsContext>;
+}
+
 const doDontGrid = tv({
   slots: {
-    // The grid sizes from the stage's width, not the viewport's, so the docs sidebar and TOC never
-    // squeeze two columns into a narrow stage.
+    // The grid sizes from the width it has, not the viewport's, so the docs sidebar and TOC never
+    // squeeze two columns into a narrow content column.
     container: "@container w-full",
+    // Each card spans three rows, header, stage and caption, and shares them with the card beside
+    // it, so the stages and the dividers line up across a pair.
     grid: "grid grid-cols-1 gap-4 text-start",
   },
   variants: {
     caseWidth: {
-      // Two columns from a 32rem stage, where each card is at least 15.5rem wide.
+      // Two columns from a 32rem grid, where each card is at least 15.5rem wide.
       narrow: { grid: "@lg:grid-cols-2" },
-      // Two columns from a 48rem stage, where each card is at least 23.5rem wide.
-      wide: { grid: "@3xl:grid-cols-2" },
+      // Two columns from a 46rem grid, where each card is at least 22.5rem wide.
+      wide: { grid: "@[46rem]:grid-cols-2" },
     },
   },
   defaultVariants: {
@@ -31,44 +57,57 @@ const doDontGrid = tv({
 type DoDontGridProps = {
   /**
    * How wide a card must be for every case to show whole. `narrow`, the default, sets two cards
-   * side by side once each can be 15.5rem wide. `wide` waits until each can be 23.5rem wide, for a
+   * side by side once each can be 15.5rem wide. `wide` waits until each can be 22.5rem wide, for a
    * case that cannot shrink, such as a tab strip, a breadcrumb trail or a table, at the comfortable
    * density of the Branded preview too.
    */
   caseWidth?: "narrow" | "wide";
-  /** The cases, each a `DoDontCard`, in reading order. */
+  /** The cases, each a `DoDontCard`, a Do then its Don't, pair after pair. */
   children: ReactNode;
 };
 
 /**
- * The layout of a guidance page's comparison demo: one column, or two once the stage is wide enough
- * for the cards' cases, so a Do and its Don't sit side by side.
+ * The layout of a guidance page's comparison demo: one column, or two once the grid is wide enough
+ * for the cards' cases, so each Do sits beside its Don't and the left column holds every Do.
  */
 export function DoDontGrid({ caseWidth, children }: DoDontGridProps): ReactElement {
   const { container, grid } = doDontGrid({ caseWidth });
   return (
     <div className={container()}>
-      <div className={grid()}>{children}</div>
+      <div className={grid()}>
+        {Children.toArray(children)
+          // A card's position among the elements is its identity: it picks the caption at the same
+          // position. The text between cards, such as the `{" "}` oxfmt writes, is no case, and
+          // generation reads the demo file by the same rule.
+          .filter(isValidElement)
+          .map((card, index) => (
+            <CardIndexContext key={index} value={index}>
+              {card}
+            </CardIndexContext>
+          ))}
+      </div>
     </div>
   );
 }
 
 const doDontCard = tv({
   slots: {
-    // `overflow-clip` rounds the corners without making the card a scroll container, so focus
-    // inside a wide case scrolls the stage alone and the header stays in view.
-    root: "m-0 flex flex-col overflow-clip rounded-md border border-border bg-card text-start",
-    header: "text-xs font-medium flex items-center gap-1.5 px-3.5 py-2 [&>svg]:size-4",
-    // The case itself, centered on the page's background, which differs from `muted` in both
-    // schemes, so a muted part such as a Skeleton shows. Several parts, such as two badges, share
-    // a row; a case that should take the stage's width, such as a field, sets `w-full` itself. A
-    // case wider than the stage, such as a long tab list, starts at the start edge and scrolls.
-    // Its 12px sides let a three-tab list fit a two-column card at the default desktop width.
+    // The card takes three rows of the grid and lays its parts on them. `overflow-clip` rounds the
+    // corners without making the card a scroll container, so focus inside a wide case scrolls the
+    // stage alone and the header stays in view.
+    root: "row-span-3 m-0 grid grid-rows-subgrid gap-0 overflow-clip rounded-md border border-border bg-card text-start",
+    header: "text-sm font-medium flex items-center gap-1.5 px-3.5 py-2 [&>svg]:size-4",
+    // The case, centered on the muted surface. A case that paints `muted` itself, such as a
+    // Skeleton, sets itself on a surface of its own in its demo. Several parts, such as two badges,
+    // share a row; a case that should take the stage's width, such as a field, sets `w-full`
+    // itself. A case wider than the stage, such as a long tab list, starts at the start edge and
+    // scrolls. Its 20px sides match the design's.
     stage: [
-      "flex min-h-24 flex-1 flex-wrap items-center justify-center-safe gap-3 overflow-x-auto bg-background px-3 py-5",
+      "flex min-h-32 flex-wrap items-center justify-center-safe gap-3 overflow-x-auto bg-muted p-5",
       SCROLLER_FOCUS_RING,
     ],
-    caption: "text-sm border-t border-border px-3.5 py-3",
+    // The caption is an item of the page's list, so a link in it looks as the prose's links do.
+    caption: "text-sm [&_a]:font-medium border-t border-border px-3.5 py-3 [&_a]:underline",
   },
   variants: {
     tone: {
@@ -80,9 +119,9 @@ const doDontCard = tv({
 
 /** The header of each tone: its icon and its word. */
 const TONES = {
-  do: { icon: <CheckCircle aria-hidden="true" />, label: "Do" },
-  dont: { icon: <XCircle aria-hidden="true" />, label: "Don't" },
-} as const;
+  do: { icon: <CheckCircle aria-hidden="true" />, label: TONE_WORDS.do },
+  dont: { icon: <XCircle aria-hidden="true" />, label: TONE_WORDS.dont },
+} as const satisfies Record<CaseTone, { icon: ReactElement; label: string }>;
 
 /**
  * Whether a stage's case is wider than the stage. It measures once a frame after any change that
@@ -136,24 +175,23 @@ function revealFocused(event: FocusEvent<HTMLDivElement>): void {
 
 type DoDontCardProps = {
   /** Whether the card shows what to do or what to avoid. */
-  tone: "do" | "dont";
-  /** What the case shows, under the stage. Unset, the header alone names the case. */
-  caption?: ReactNode;
+  tone: CaseTone;
   /** The case: the Fuse setup it shows. */
   children: ReactNode;
 };
 
 /**
  * One case of a guidance page's comparison demo: a tinted header that says Do or Don't, the case on
- * a stage, and its caption. The demo file holds the Fuse setup of each case and puts the cards in a
- * `DoDontGrid`, so its printed source shows the setup and this frame alone comes from the docs. A
- * stage too narrow for its case scrolls sideways, by pointer, touch or keyboard: it takes a tab stop
- * while it overflows, and scrolls a control that takes focus fully into view, as a roving tab does
- * on an arrow key.
+ * a stage, and its caption, the item of the page's list at the card's position. The demo file holds
+ * the Fuse setup of each case and puts the cards in a `DoDontGrid`, so its printed source shows the
+ * setup and this frame alone comes from the docs. A stage too narrow for its case scrolls sideways,
+ * by pointer, touch or keyboard: it takes a tab stop while it overflows, and scrolls a control that
+ * takes focus fully into view, as a roving tab does on an arrow key.
  */
-export function DoDontCard({ tone, caption, children }: DoDontCardProps): ReactElement {
+export function DoDontCard({ tone, children }: DoDontCardProps): ReactElement {
   const { root, header, stage, caption: captionSlot } = doDontCard({ tone });
   const { icon, label } = TONES[tone];
+  const caption = use(CaptionsContext)[use(CardIndexContext)];
   const stageRef = useRef<HTMLDivElement>(null);
   // While it overflows, the stage takes a tab stop and reveals what takes focus inside it. Unlike
   // a docs table's wrap, which the server renders, the card measures, so only a stage with
@@ -175,7 +213,7 @@ export function DoDontCard({ tone, caption, children }: DoDontCardProps): ReactE
       <div ref={stageRef} className={stage()} {...scrolling}>
         {children}
       </div>
-      {caption === undefined ? null : <figcaption className={captionSlot()}>{caption}</figcaption>}
+      <figcaption className={captionSlot()}>{caption}</figcaption>
     </figure>
   );
 }

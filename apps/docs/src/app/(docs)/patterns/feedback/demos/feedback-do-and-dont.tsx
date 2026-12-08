@@ -13,7 +13,7 @@ function Pairs() {
   const toastManager = Toast.useToastManager();
   return (
     <DoDontGrid>
-      <DoDontCard tone="do" caption="Confirm good news quietly, with Undo.">
+      <DoDontCard tone="do">
         <Button
           variant="outline"
           onClick={() =>
@@ -22,7 +22,7 @@ function Pairs() {
           Save address
         </Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Interrupt with a dialog to say it went well.">
+      <DoDontCard tone="dont">
         <AlertDialog.Root>
           <AlertDialog.Trigger render={<Button variant="outline" />}>Save address</AlertDialog.Trigger>
           <AlertDialog.Content title="Success!" actionLabel="OK">
@@ -30,7 +30,7 @@ function Pairs() {
           </AlertDialog.Content>
         </AlertDialog.Root>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Keep a problem in an Alert, with an action that says what it does.">
+      <DoDontCard tone="do">
         <Alert.Root
           variant="destructive"
           role="status"
@@ -40,7 +40,7 @@ function Pairs() {
           <Alert.Title level={4}>Invoice 1042 is overdue</Alert.Title>
         </Alert.Root>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Put a problem in a toast that disappears.">
+      <DoDontCard tone="dont">
         <Button
           variant="outline"
           onClick={() =>

@@ -135,10 +135,15 @@ no row for. Each comparison is one demo in the page's `demos` folder, rendered a
 `<Demo page="/route">` with the `file` its children are imported from, staging real Fuse
 components, several instances where it compares them. The demo file holds the Fuse setup it shows, because Code view and
 the markdown twin print that file alone; only fixture data may sit in a module beside it. A
-comparison demo frames each case in `DoDontCard` inside one `DoDontGrid`, both from
-`src/components/do-dont-card.tsx`, and the Fuse setup of each case stays in the demo file. Its grid
-takes `caseWidth="wide"` when a case cannot shrink to 15.5rem in the Branded preview, such as a tab
-strip, a breadcrumb trail or a table. A pattern lists its `covers` with `<ComponentsUsed />`.
+comparison demo frames each case in a `DoDontCard`, each a direct child of one `DoDontGrid`, both
+from `src/components/do-dont-card.tsx`, and the Fuse setup of each case stays in the demo file. Its
+grid takes `caseWidth="wide"` when a case cannot shrink to 15.5rem in the Branded preview, such as a
+tab strip, a breadcrumb trail or a table. The page wraps that `<Demo level={3}>` and a tight bullet
+list of its cases in one `<DoAndDont>`, one item per card in the cards' order, Do then Don't, pair
+after pair. Each item is its card's caption: it may open with `Do`, `Don't` or a bold `**Do.**`,
+which the caption drops, and must read as a sentence without that word. The markdown twin prints
+the list as written.
+A pattern lists its `covers` with `<ComponentsUsed />`.
 Generate API artifacts and exports through their scripts, including after rebase.
 Put implementation rationale beside its owner. Track unresolved work as GitHub
 issues, never in a `TODO.md` or other backlog file, and cite the issue number

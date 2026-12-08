@@ -8,7 +8,7 @@ import { DoDontCard, DoDontGrid } from "../../../../../components/do-dont-card";
 export function EmptyDoAndDont() {
   return (
     <DoDontGrid>
-      <DoDontCard tone="do" caption="Repeat what people searched for, and say what to try next.">
+      <DoDontCard tone="do">
         <Empty.Root>
           <Empty.Header>
             <Empty.Title>No invoices match “2025”</Empty.Title>
@@ -16,14 +16,14 @@ export function EmptyDoAndDont() {
           </Empty.Header>
         </Empty.Root>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Write a generic “No data” with no way out.">
+      <DoDontCard tone="dont">
         <Empty.Root>
           <Empty.Header>
             <Empty.Title>No data</Empty.Title>
           </Empty.Header>
         </Empty.Root>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Say a load failed, and offer Try again.">
+      <DoDontCard tone="do">
         <Alert.Root
           variant="destructive"
           role="status"
@@ -33,7 +33,7 @@ export function EmptyDoAndDont() {
           <Alert.Title level={4}>We couldn&apos;t load your invoices</Alert.Title>
         </Alert.Root>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Show an empty state when the load failed.">
+      <DoDontCard tone="dont">
         <Empty.Root>
           <Empty.Header>
             <Empty.Title>No invoices yet</Empty.Title>

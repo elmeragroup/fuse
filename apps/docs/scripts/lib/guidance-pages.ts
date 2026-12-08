@@ -30,6 +30,7 @@ import { guidelinesHref, patternHref } from "../../src/lib/guidance.ts";
 import type { GuidanceRoute } from "../../src/lib/page-routes.ts";
 
 export type { GuidanceRoute };
+import { pairedDemoIds } from "./do-and-dont-pairs.ts";
 import { readText } from "./file-reads.ts";
 import { splitFrontmatter } from "./page-frontmatter.ts";
 import { repoRelative } from "./paths.ts";
@@ -273,12 +274,17 @@ function headingText(section: CatalogSection): string {
  * The TOC of a page's sections: each second-level section after the lead, with its subsections.
  *
  * @param sections - The sections the prose reader read off the page.
+ * @param unlisted - The ids of sections the page shows no heading for, such as a comparison demo
+ *   whose cards name its cases; none by default.
  * @returns The On this page entries, in page order.
  */
-export function tocOf(sections: readonly CatalogSection[]): readonly TocItem[] {
+export function tocOf(
+  sections: readonly CatalogSection[],
+  unlisted: ReadonlySet<string> = new Set()
+): readonly TocItem[] {
   const items: { entry: TocItem; children: TocItem[] }[] = [];
   for (const section of sections) {
-    if (section.id === OVERVIEW_SECTION_ID) continue;
+    if (section.id === OVERVIEW_SECTION_ID || unlisted.has(section.id)) continue;
     const entry = { id: section.id, title: headingText(section) };
     if (section.depth === 2) items.push({ entry, children: [] });
     else items.at(-1)?.children.push(entry);
@@ -300,7 +306,9 @@ export function guidanceOutline(page: GuidancePage, sections: readonly CatalogSe
     title,
     description,
     markdownUrl: `${page.href}.md`,
-    sections: tocOf(sections),
+    // A comparison's heading is visually hidden, so the column lists the section around it. The pair
+    // reader reads the body, as the prose reader does: the frontmatter is not MDX.
+    sections: tocOf(sections, pairedDemoIds(splitFrontmatter(page.source, page.label).body)),
   };
   return page.route.kind === "guidelines"
     ? { ...common, kind: "guidelines", component: page.route.component }

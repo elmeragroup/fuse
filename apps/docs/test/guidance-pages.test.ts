@@ -1,8 +1,12 @@
 import * as Result from "effect/Result";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { parseGuidanceFrontmatter } from "../scripts/lib/guidance-pages.ts";
-import type { GuidanceRoute } from "../scripts/lib/guidance-pages.ts";
+import { guidanceOutline, parseGuidanceFrontmatter } from "../scripts/lib/guidance-pages.ts";
+import type { GuidancePage, GuidanceRoute } from "../scripts/lib/guidance-pages.ts";
+import { GUIDANCE_OUTLINES } from "../src/generated/guidance-outlines";
 import type { GuidanceOutline } from "../src/lib/guidance.ts";
 import { patternsInOrder } from "../src/lib/guidance.ts";
 
@@ -196,4 +200,74 @@ describe("pattern order", () => {
       "zeta",
     ]);
   });
+});
+
+// Unit under test: guidanceOutline. Oracle: the On this page entries below, written by hand. A
+// comparison's heading is visually hidden, so its paired demo leaves the column.
+describe("a guidance page's On this page entries", () => {
+  it("leave out a paired demo when the description holds braces MDX cannot read", () => {
+    const source = [
+      "---",
+      "title: Button",
+      "description: When to use a {Button label}.",
+      "---",
+      "",
+      '<DocsPage href="/components/button/guidelines">',
+      "",
+      '<h2 id="write-the-label">Write the label</h2>',
+      "",
+      "<DoAndDont>",
+      "",
+      '<Demo page="/components/button/guidelines" id="label-do-and-dont" title="Write the label" level={3} file="label.tsx">',
+      "  <Label />",
+      "</Demo>",
+      "",
+      "- Do name the action.",
+      "- Don't write OK.",
+      "",
+      "</DoAndDont>",
+      "",
+      '<h2 id="after">After</h2>',
+      "",
+      "</DocsPage>",
+      "",
+    ].join("\n");
+    const page: GuidancePage = {
+      route: GUIDELINES,
+      href: "/components/button/guidelines",
+      file: "/docs/components/button/guidelines/page.mdx",
+      label: "components/button/guidelines/page.mdx",
+      source,
+      frontmatter: { title: "Button", description: "When to use a {Button label}.", covers: [], order: null },
+    };
+    const section = (id: string, depth: 2 | 3, heading: string) => ({ id, depth, markdown: heading });
+    const outline = guidanceOutline(page, [
+      section("overview", 2, "## Overview"),
+      section("write-the-label", 2, "## Write the label"),
+      section("label-do-and-dont", 3, "### Write the label"),
+      section("after", 2, "## After"),
+    ]);
+    expect(outline.sections).toEqual([
+      { id: "write-the-label", title: "Write the label" },
+      { id: "after", title: "After" },
+    ]);
+  });
+});
+
+// Unit under test: the outlines generation writes to `src/generated/guidance-outlines.ts`. Oracle:
+// the `id` of each `<Demo>` between a page's `<DoAndDont>` tags, read off its `page.mdx` with a
+// regular expression. No entry, and no entry's child, names one.
+it("leaves every paired demo of every guidance page out of its On this page entries", () => {
+  const appRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/app/(docs)");
+  const listed = (outline: GuidanceOutline) =>
+    outline.sections.flatMap((entry) => [entry.id, ...(entry.children ?? []).map(({ id }) => id)]);
+  const pairedIds = GUIDANCE_OUTLINES.flatMap((outline) => {
+    const source = readFileSync(join(appRoot, outline.href, "page.mdx"), "utf8");
+    const pairs = [...source.matchAll(/<DoAndDont>([\s\S]*?)<\/DoAndDont>/gu)].map(([, pair = ""]) => pair);
+    return pairs.flatMap((pair) =>
+      [...pair.matchAll(/<Demo\b[^>]*?\bid="([^"]+)"/gu)].map(([, id = ""]) => ({ outline, id }))
+    );
+  });
+  expect(pairedIds.length).toBeGreaterThan(0);
+  expect(pairedIds.filter(({ outline, id }) => listed(outline).includes(id)).map(({ id }) => id)).toEqual([]);
 });

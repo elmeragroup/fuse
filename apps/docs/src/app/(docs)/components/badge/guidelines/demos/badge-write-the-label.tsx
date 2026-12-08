@@ -9,11 +9,11 @@ export function BadgeWriteTheLabel() {
     <DoDontGrid>
       <DoDontCard tone="do">
         <Badge variant="destructive">Overdue</Badge>
-        <Badge variant="secondary">3 meters</Badge>
+        <Badge variant="outline">3 meters</Badge>
       </DoDontCard>
       <DoDontCard tone="dont">
         <Badge variant="destructive">Pay now</Badge>
-        <Badge variant="secondary">3</Badge>
+        <Badge variant="outline">3</Badge>
       </DoDontCard>
     </DoDontGrid>
   );

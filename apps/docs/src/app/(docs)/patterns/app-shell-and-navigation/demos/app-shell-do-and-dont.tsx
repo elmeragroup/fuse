@@ -41,7 +41,7 @@ function Menu({ label, sections }: { label: string; sections: readonly string[] 
 function ViewTabs({ tabs }: { tabs: readonly string[] }) {
   return (
     <Tabs.Root defaultValue={tabs[0]}>
-      <Tabs.List>
+      <Tabs.List variant="line">
         {tabs.map((tab) => (
           <Tabs.Trigger key={tab} value={tab}>
             {tab}
@@ -83,24 +83,22 @@ function Wayfinding({ link, crumb, title }: { link: string; crumb: string; title
 export function AppShellDoAndDont() {
   return (
     <DoDontGrid caseWidth="wide">
-      <DoDontCard tone="do" caption="Use NavigationMenu for places people go.">
+      <DoDontCard tone="do">
         <Menu label="Site" sections={["Electricity", "Mobile", "Help"]} />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Put actions in it. A menu of actions is a DropdownMenu.">
+      <DoDontCard tone="dont">
         <Menu label="Actions" sections={["Export", "Delete"]} />
       </DoDontCard>
-      <DoDontCard tone="do" caption="Use Tabs to switch between views of one customer.">
+      <DoDontCard tone="do">
         <ViewTabs tabs={["Overview", "Invoices", "Meters"]} />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Use Tabs as the main navigation between unrelated pages.">
+      <DoDontCard tone="dont">
         <ViewTabs tabs={["Customers", "Orders", "Settings"]} />
       </DoDontCard>
-      <DoDontCard
-        tone="do"
-        caption="Derive the marked link, the breadcrumb and the title from one list of pages.">
+      <DoDontCard tone="do">
         <Wayfinding link="Invoices" crumb="Invoices" title="Invoices" />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Write each by hand, so they drift apart.">
+      <DoDontCard tone="dont">
         <Wayfinding link="Invoices" crumb="Billing" title="Payments" />
       </DoDontCard>
     </DoDontGrid>

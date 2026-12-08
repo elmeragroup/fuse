@@ -7,10 +7,10 @@ import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-car
 export function ButtonLabelDoAndDont() {
   return (
     <DoDontGrid>
-      <DoDontCard tone="do" caption="Name the action with a verb and its object.">
+      <DoDontCard tone="do">
         <Button>Confirm move</Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Write OK, Yes or Submit.">
+      <DoDontCard tone="dont">
         <Button>OK</Button>
       </DoDontCard>
     </DoDontGrid>

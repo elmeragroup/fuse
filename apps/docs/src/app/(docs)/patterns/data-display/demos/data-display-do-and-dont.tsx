@@ -40,30 +40,30 @@ function InvoiceRow() {
 export function DataDisplayDoAndDont() {
   return (
     <DoDontGrid caseWidth="wide">
-      <DoDontCard tone="do" caption="Right-align amounts in one format with tabular figures.">
+      <DoDontCard tone="do">
         <div className="text-sm flex flex-col items-end tabular-nums">
           <span>NOK 1,787.00</span>
           <span>NOK 412.00</span>
           <span>NOK 737.00</span>
         </div>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Left-align amounts, or mix formats in one column.">
+      <DoDontCard tone="dont">
         <div className="text-sm flex flex-col items-start">
           <span>1787 kr</span>
           <span>NOK 412</span>
           <span>737,0</span>
         </div>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Put a link in the row, so a row click has a keyboard twin.">
+      <DoDontCard tone="do">
         <InvoiceRow />
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Make the row click the only way to open the record.">
+      <DoDontCard tone="dont">
         <p className="text-sm">
           <span>Invoice 1042</span>
           <span className="text-muted-foreground"> · Oct 20, 2026 · NOK 412.00</span>
         </p>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Use a DescriptionList for the fields of one record.">
+      <DoDontCard tone="do">
         <DescriptionList.Root className="w-full">
           <DescriptionList.Content>
             {RECORD.map(([term, details]) => (
@@ -75,7 +75,7 @@ export function DataDisplayDoAndDont() {
           </DescriptionList.Content>
         </DescriptionList.Root>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Lay out one record as a table with one row.">
+      <DoDontCard tone="dont">
         <Table.Root className="w-full">
           <Table.Header>
             <Table.Row>

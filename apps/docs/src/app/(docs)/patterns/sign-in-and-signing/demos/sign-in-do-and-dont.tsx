@@ -9,18 +9,18 @@ import { DoDontCard, DoDontGrid } from "../../../../../components/do-dont-card";
 export function SignInDoAndDont() {
   return (
     <DoDontGrid caseWidth="wide">
-      <DoDontCard tone="do" caption="Pair the mark with a verb and the method's name.">
+      <DoDontCard tone="do">
         <Button>
           <BankIdDna data-icon="inline-start" />
           Log in with BankID
         </Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Use the mark alone as the button.">
+      <DoDontCard tone="dont">
         <Button aria-label="BankID">
           <BankIdDna />
         </Button>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Show what people sign before the bank app asks them.">
+      <DoDontCard tone="do">
         <div className="text-sm flex flex-col gap-0.5">
           <span className="font-medium">You are signing</span>
           <span className="text-muted-foreground">
@@ -28,10 +28,10 @@ export function SignInDoAndDont() {
           </span>
         </div>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Ask for a signature with no summary of what it covers.">
+      <DoDontCard tone="dont">
         <Button>Sign</Button>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Keep a Cancel button while people wait.">
+      <DoDontCard tone="do">
         <div className="flex flex-col items-center gap-2">
           <Loader size="medium" />
           <Button size="xs" variant="outline">
@@ -39,7 +39,7 @@ export function SignInDoAndDont() {
           </Button>
         </div>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Leave people waiting with no way out.">
+      <DoDontCard tone="dont">
         <div className="text-sm flex flex-col items-center gap-2 text-muted-foreground">
           <Loader size="medium" />
           <span>Waiting…</span>

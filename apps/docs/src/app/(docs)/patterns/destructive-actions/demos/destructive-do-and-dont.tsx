@@ -12,7 +12,7 @@ function Pairs() {
   const toastManager = Toast.useToastManager();
   return (
     <DoDontGrid>
-      <DoDontCard tone="do" caption="Label the action with its verb and object.">
+      <DoDontCard tone="do">
         <Button size="sm" variant="outline">
           Cancel
         </Button>
@@ -20,20 +20,20 @@ function Pairs() {
           End agreement
         </Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Write Yes and No.">
+      <DoDontCard tone="dont">
         <Button size="sm" variant="outline">
           No
         </Button>
         <Button size="sm">Yes</Button>
       </DoDontCard>
-      <DoDontCard tone="do" caption="Remove at once and offer Undo.">
+      <DoDontCard tone="do">
         <Button
           variant="outline"
           onClick={() => toastManager.add({ title: "Reading removed", actionProps: { children: "Undo" } })}>
           Remove reading
         </Button>
       </DoDontCard>
-      <DoDontCard tone="dont" caption="Ask “Are you sure?” for every removal.">
+      <DoDontCard tone="dont">
         <AlertDialog.Root>
           <AlertDialog.Trigger render={<Button variant="outline" />}>Remove reading</AlertDialog.Trigger>
           <AlertDialog.Content title="Are you sure?" actionLabel="OK">

@@ -12,7 +12,7 @@ export function TabsWriteTheLabels() {
     <DoDontGrid caseWidth="wide">
       <DoDontCard tone="do">
         <Tabs.Root defaultValue="account" className="max-w-full">
-          <Tabs.List className="relative max-w-full justify-start overflow-x-auto">
+          <Tabs.List variant="line" className="relative max-w-full justify-start overflow-x-auto">
             <Tabs.Trigger value="account">Account</Tabs.Trigger>
             <Tabs.Trigger value="password">Password</Tabs.Trigger>
             <Tabs.Trigger value="billing">Billing</Tabs.Trigger>
@@ -24,7 +24,7 @@ export function TabsWriteTheLabels() {
       </DoDontCard>
       <DoDontCard tone="dont">
         <Tabs.Root defaultValue="account" className="max-w-full">
-          <Tabs.List className="relative max-w-full justify-start overflow-x-auto">
+          <Tabs.List variant="line" className="relative max-w-full justify-start overflow-x-auto">
             <Tabs.Trigger value="account">Your account details</Tabs.Trigger>
             <Tabs.Trigger value="password">Change password</Tabs.Trigger>
           </Tabs.List>

@@ -2,6 +2,7 @@ import { ApiReference } from "./src/components/api-reference";
 import { ComponentIntro } from "./src/components/component-intro";
 import { ComponentTokens } from "./src/components/component-tokens";
 import { DefaultDemo, DemoFrame } from "./src/components/demo-frame";
+import { DoAndDont } from "./src/components/do-and-dont";
 import {
   MDX_HEADINGS,
   MdxCode,
@@ -38,6 +39,8 @@ export function useMDXComponents() {
     /** `<Demo …>` is the page-facing name of the frame. */
     Demo: DemoFrame,
     DefaultDemo,
+    /** Pairs a guidance page's comparison demo with the list of its cases. */
+    DoAndDont,
     Prose,
   };
 }
