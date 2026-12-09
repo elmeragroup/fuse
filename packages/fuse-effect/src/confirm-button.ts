@@ -4,22 +4,23 @@
  *
  * **Compatibility with React Fuse**
  *
- * - Kit shape: no kit module, built on Fuse's `Button` for Effect UI, as React Fuse builds it on its
- *   Button. The consumer's model owns `armed`. A press sends `onArm` while disarmed and `onConfirm`
- *   while armed, and Escape and focus leaving the button send `onDisarm` while armed. Each sends one
- *   message, so the consumer's `update` sets `armed` for `onArm` and clears it for `onConfirm` and
- *   `onDisarm`. It returns the `Button` call's own result, the `<button>` builder.
- * - Parts: `button`, with `data-armed="true"` while armed, and the confirm recipe's armed fill for
- *   the `destructive` and `success` variants, as in React Fuse. No overlay: the confirmation is the
- *   button's own second state.
+ * - Kit shape: no kit module, so this is a headless component in the kit's style, drawn from Fuse's
+ *   button recipe as React Fuse draws its Button. The consumer's model owns `armed`. A press sends
+ *   `onArm` while disarmed and `onConfirm` while armed, and Escape and focus leaving the button send
+ *   `onDisarm` while armed. Each sends one message, so the consumer's `update` sets `armed` for
+ *   `onArm` and clears it for `onConfirm` and `onDisarm`. The button's behavior is the component's
+ *   own layer on the consumer's `element`, so a handler or a mount the consumer chains on
+ *   `element` runs beside it.
+ * - Parts: `button`, with `data-size`, `data-skeleton-part`, `data-armed="true"` while armed, and
+ *   the confirm recipe's armed fill for the `destructive` and `success` variants, as in React Fuse.
+ *   No overlay: the confirmation is the button's own second state.
  * - Label: `children` is the label at rest and `armedChildren` the label while armed. Each run of
  *   text in them is drawn in a `<span>`, keyed by the state, so arming replaces the span. Page
  *   translation replaces a bare text node with its own nodes, and an update to the old text node
  *   would leave the old label showing. An element in a label stays as given, so give the rest and
- *   armed labels' elements different keys. Chain no `.children(...)` on the result: it would add
- *   to the label.
+ *   armed labels' elements different keys.
  * - Names: while armed, `aria-label` is `armedAriaLabel`, else a text `armedChildren`, else the
- *   button's own `aria-label`, and a polite live region in the button announces it, as in React
+ *   `aria-label` of `element`, and a polite live region in the button announces it, as in React
  *   Fuse.
  * - Escape: while armed the button cancels Escape's default, so the kit's Dialog, Popover and the
  *   other overlays, which ignore an Escape something already canceled, stay open. The first Escape
@@ -27,7 +28,8 @@
  * - Forms and focus: Button's. `type` is `"button"` unless `props.type` says otherwise. The arming
  *   press cancels the button's native activation, so a `"submit"` or `"reset"` button submits or
  *   resets its form only on the confirming press. `disabled` and `pending` draw the button disarmed
- *   and ignore presses.
+ *   and ignore presses. A pending button, and a disabled one with `focusableWhenDisabled`, keeps
+ *   focus with `aria-disabled` and cancels its clicks, as Button's does.
  * - Held Enter: the button cancels each auto-repeat of a held Enter and sends nothing for it, so
  *   holding Enter arms the button once and never confirms it.
  *
@@ -39,33 +41,49 @@
  *   consumer clears `armed` when it disables the button or starts the action, or the button shows
  *   armed again once it is enabled.
  * - No `isVisuallyDisabled`: Fuse's Button for Effect UI has none, as its record says.
- * - The button handles `keydown`, `blur` and `click` itself, so it throws at render when the
- *   element already handles any of them, as the kit's Button does for `click`. React Fuse calls the
+ * - It returns a child component, a `View.Child`, where React Fuse returns its Button element.
+ *   Chain attributes, classes, handlers and a mount on `element`, such as
+ *   `element: h.button.attr("aria-label", "Delete row")`. Two buttons in one view each need their
+ *   own `key`, or a key on `element`, rows of a list included. A `keydown`, `blur` or `click`
+ *   handler and a mount on `element` run beside the button's own, as React Fuse calls the
  *   consumer's `onKeyDown` and `onBlur` after its own.
- * - The held Enter guard is the element's mount, and Effect UI gives an element one mount of the
- *   consumer's, so the button throws at render when the element already has one. Put that mount on
- *   an element around the button.
  */
 import * as Predicate from "effect/Predicate";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
 import type { ButtonElement } from "effect/ui/kit";
-import * as View from "effect/ui/View";
+import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { confirmButtonVariants } from "@elmeragroup/fuse-core/components/confirm-button/confirm-button-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { Button } from "./button";
 import type { ButtonOptions } from "./button";
+import {
+  buttonStatus,
+  drawButton,
+  isFocusableWhenInert,
+  nativeButtonAttributes,
+  pendingIndicatorOf,
+} from "./internal/button-surface";
+import { labelNodes } from "./internal/confirm-button-label";
 import { GuardRepeatedEnter } from "./internal/enter-repeat-guard";
+import { builderAttribute, ownerKey, withForward } from "./internal/styled";
 
 /**
  * Options for `ConfirmButton`: Button's options without `onPress`, the consumer's `armed`, the
- * messages, and the labels.
+ * messages, the labels and the key.
  *
  * @template Msg - The message the button sends.
  * @template R - The element's requirements.
  */
 export type ConfirmButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "onPress"> & {
+  /**
+   * The button's key. Two buttons in one view each need their own `key`, or a key on `element`,
+   * rows of a list included. The key set on `element` when left out.
+   */
+  readonly key?: string | undefined;
   /**
    * Whether the button is armed, from the consumer's model. A disabled or pending button draws
    * disarmed whatever this says, so clear it when the button is disabled or its action starts.
@@ -88,102 +106,140 @@ export type ConfirmButtonOptions<Msg, R> = Omit<ButtonOptions<Msg, R>, "onPress"
   readonly armedChildren?: View.Input<Msg> | undefined;
   /**
    * The `aria-label` while armed, and the text a live region announces when the button arms. When
-   * left out, a text `armedChildren` is announced, then the button's own `aria-label`.
+   * left out, a text `armedChildren` is announced, then the `aria-label` of `element`.
    */
   readonly armedAriaLabel?: string | undefined;
 };
 
 /**
- * Each run of text in `label` drawn in a `<span>` keyed by `state`, and each element as it is. The
- * kit's `View.build` joins adjacent text into one run first, so `["Delete ", count, " items"]` is
- * one span and one flex item. A run of only whitespace stays bare, so it adds no flex item and no
- * gap.
+ * What a press does, the one thing the button's own layer decides: arm the button, confirm it, or
+ * nothing while it is disabled or pending. Button's state, drawn from the shared button surface,
+ * writes the rest.
  */
-const labelNodes = <Msg>(
-  h: Html.H<Msg>,
-  label: View.Input<Msg>,
-  state: "rest" | "armed"
-): ReadonlyArray<View.Input<Msg>> =>
-  View.build(h.span, [label]).children.map((node, index) =>
-    node._tag === "Text" && node.text.trim() !== ""
-      ? h.span.key(`${state}-${String(index)}`).children(node.text)
-      : node
-  );
+type Press =
+  | { readonly _tag: "Resting" }
+  /** `label` is the `aria-label` while armed. */
+  | { readonly _tag: "Armed"; readonly label: string | undefined }
+  /** `cancels` cancels the clicks a focusable disabled button still receives. */
+  | { readonly _tag: "Inert"; readonly cancels: boolean };
+
+const ConfirmButtonMessage = UiSchema.TaggedEnum({ Arm: {}, Confirm: {}, Disarm: {} });
+
+const ConfirmButtonEvents = UiSchema.TaggedEnum({ Armed: {}, Confirmed: {}, Disarmed: {} });
 
 /**
- * Fuse's ConfirmButton: a Button that sends `onArm` on the first press and `onConfirm` on the
- * second. It returns the `Button` call's own result, the `<button>` builder.
+ * The button's behavior as a headless component: its `button` part writes the state and handles
+ * the presses, Escape, leaving and the held Enter on its own layer, so the consumer's handlers and
+ * mount on the same builder keep their slot.
+ */
+const ConfirmButtonOwner = Html.component({
+  name: "FuseConfirmButton",
+  model: Schema.Struct({}),
+  message: ConfirmButtonMessage,
+  events: ConfirmButtonEvents,
+}).make({
+  init: () => ({}),
+  update: {
+    Arm: ($) => $.emit(ConfirmButtonEvents.Armed()),
+    Confirm: ($) => $.emit(ConfirmButtonEvents.Confirmed()),
+    Disarm: ($) => $.emit(ConfirmButtonEvents.Disarmed()),
+  },
+  parts: (p) => ({
+    button: p.part("button", (b, press: Press) => {
+      const armed = press._tag === "Armed";
+      const marked = b.attr("data-armed", armed ? "true" : undefined);
+      const written = (armed && press.label !== undefined ? marked.attr("aria-label", press.label) : marked)
+        // A native button presses itself on each auto-repeated Enter, so a held Enter would arm the
+        // button and then confirm it. The guard cancels each repeat and sends nothing, so only a
+        // fresh press acts.
+        .onMount(GuardRepeatedEnter())
+        // While armed the button cancels Escape, so an overlay around it, which ignores an Escape
+        // something already canceled, stays open.
+        .on("keydown", ({ key }) => (key === "Escape" && armed ? ConfirmButtonMessage.Disarm() : undefined), {
+          preventDefault: true,
+        });
+      switch (press._tag) {
+        case "Armed":
+          return written
+            .on("blur", ConfirmButtonMessage.Disarm())
+            .on("click", ConfirmButtonMessage.Confirm());
+        // The arming press cancels the native activation, so a submit or reset button leaves its
+        // form alone until it is confirmed.
+        case "Resting":
+          return written.on("click", ConfirmButtonMessage.Arm(), { preventDefault: true });
+        // A focusable disabled button still receives clicks, so it cancels them, and a submit
+        // button does not submit. A natively disabled one receives none.
+        case "Inert":
+          return press.cancels ? written.on("click", () => undefined, { preventDefault: "always" }) : written;
+      }
+    }),
+  }),
+});
+
+/**
+ * Fuse's ConfirmButton: a button that sends `onArm` on the first press and `onConfirm` on the
+ * second.
  *
  * @template Msg - The message the button sends.
  * @template R - The element's requirements.
  * @param h - The consumer's view helper.
- * @param options - Button's options, `armed`, the messages and the labels.
- * @returns The `<button>` builder.
+ * @param options - Button's options, `armed`, the messages, the labels and the key.
+ * @returns The button, a child component.
  */
-export const ConfirmButton = <Msg, R = never>(
-  h: Html.H<Msg>,
-  options: ConfirmButtonOptions<Msg, R>
-): ButtonElement<Msg, R> => {
-  const { armed, onArm, onConfirm, onDisarm, children, armedChildren, armedAriaLabel, ...button } = options;
-  const inert = button.pending === true || button.props?.disabled === true;
-  const isArmed = armed && !inert;
+export const ConfirmButton = <Msg, R = never>(h: Html.H<Msg>, options: ConfirmButtonOptions<Msg, R>) => {
+  const {
+    key,
+    armed,
+    onArm,
+    onConfirm,
+    onDisarm,
+    children,
+    armedChildren,
+    armedAriaLabel,
+    element,
+    variant = "default",
+    size = "default",
+    pending = false,
+    pendingIndicator,
+    props = {},
+  } = options;
+  const status = buttonStatus({ ...props, pending, pendingIndicator });
+  const isArmed = armed && status._tag === "Enabled";
   const swapsLabel = isArmed && armedChildren !== undefined;
   const label = labelNodes(h, swapsLabel ? armedChildren : children, swapsLabel ? "armed" : "rest");
-  // Only the confirming press goes through Button's `onPress`. The arming press is the button's own
-  // click, which cancels the native activation, so a submit or reset button leaves its form alone
-  // until it is confirmed. The kit's Button throws on a click handler of the element's own when
-  // `focusableWhenDisabled` is set, so the enabled, disarmed button, which that option leaves
-  // unchanged, goes without it.
-  const arming = !isArmed && !inert;
-  const props =
-    arming && button.props !== undefined
-      ? { ...button.props, focusableWhenDisabled: undefined }
-      : button.props;
-  return Button<Msg, R>(h, { ...button, props, onPress: isArmed ? onConfirm : undefined }).forward((node) => {
-    if (
-      node.handlers.keydown !== undefined ||
-      node.handlers.blur !== undefined ||
-      node.handlers.click !== undefined
-    ) {
-      throw new Error(
-        "ConfirmButton: the element already handles keydown, blur or click, which ConfirmButton handles itself. Send your message from onArm, onConfirm or onDisarm, or handle the event on an element around the button."
-      );
-    }
-    // `onMount` throws on a second mount of the consumer's, and only a component's part adds a mount
-    // of its own beside it, which a plain function such as this one cannot make.
-    if (node.mount !== undefined) {
-      throw new Error(
-        `ConfirmButton: the element already has the mount ${node.mount.name}, and an element takes one. ConfirmButton's held Enter guard is that mount, so put yours on an element around the button.`
-      );
-    }
-    const restLabel = node.elementAttrs["aria-label"];
-    const announcement = armedAriaLabel ?? (Predicate.isString(armedChildren) ? armedChildren : restLabel);
-    const drawn = node
-      .attrs({
-        "data-armed": isArmed ? "true" : undefined,
-        "aria-label": isArmed ? announcement : restLabel,
-        // Before Button's recipe merges in, so the order is Button's recipe, this one, then the
-        // consumer's classes, as React Fuse merges them.
-        class: cn(confirmButtonVariants({ variant: button.variant ?? "default" }), node.elementAttrs.class),
-      })
-      .children(
-        ...label,
-        isArmed && announcement
-          ? h.span.attr("aria-live", "polite").class("sr-only").children(announcement)
-          : null
-      );
-    // A native button presses itself on each auto-repeated Enter, so a held Enter would arm the
-    // button and then confirm it. The guard cancels each repeat and sends nothing, so only a fresh
-    // press acts.
-    const keyed = drawn
-      .onMount(GuardRepeatedEnter())
-      .on("keydown", ({ key }) => (key === "Escape" && isArmed ? onDisarm : undefined), {
-        preventDefault: true,
-      });
-    return isArmed
-      ? keyed.on("blur", onDisarm)
-      : arming
-        ? keyed.on("click", onArm, { preventDefault: true })
-        : keyed;
+  const base: ButtonElement<Msg, R> = element ?? h.button;
+  const announcement =
+    armedAriaLabel ??
+    (Predicate.isString(armedChildren) ? armedChildren : builderAttribute(base, "aria-label"));
+  const press: Press = isArmed
+    ? { _tag: "Armed", label: announcement }
+    : status._tag === "Enabled"
+      ? { _tag: "Resting" }
+      : { _tag: "Inert", cancels: isFocusableWhenInert(status) };
+  return ConfirmButtonOwner<Msg, R>(h, {
+    key: ownerKey(key, element),
+    onEmit: { Armed: () => onArm, Confirmed: () => onConfirm, Disarmed: () => onDisarm },
+    view: (owner) =>
+      owner
+        .button(
+          // Button's recipe, then the confirm recipe, then the consumer's classes, as React Fuse
+          // merges them, and Button's native state.
+          withForward(
+            drawButton(base, {
+              recipe: cn(buttonVariants({ variant, size }), confirmButtonVariants({ variant })),
+              size,
+              status,
+            }),
+            () => ({ attrs: nativeButtonAttributes(status, props.type ?? "button") })
+          ),
+          press
+        )
+        .children(
+          ...label,
+          pendingIndicatorOf(h, status),
+          isArmed && announcement
+            ? h.span.attr("aria-live", "polite").class("sr-only").children(announcement)
+            : null
+        ),
   });
 };

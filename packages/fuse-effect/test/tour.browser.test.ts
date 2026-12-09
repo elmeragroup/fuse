@@ -150,6 +150,18 @@ describe("Tour run", () => {
     expect((await recordsOf(storage)).welcome?.status).toBe("dismissed");
   });
 
+  it("shows a description its own forward hook fills, alone and not hidden", async () => {
+    // The popup reads the description as the consumer's hooks leave it, so a hook's children stand
+    // in for the step's words.
+    mountTour({ extras: "forwardedDescription" });
+    await userEvent.click(roleNamed("button", "Start welcome"));
+    const dialog = await dialogNamed("Welcome");
+    expect(dialog).toHaveAccessibleDescription("Filled by a hook");
+    const description = dialog.querySelector('[data-slot="tour-description"]');
+    expect(description?.textContent).toBe("Filled by a hook");
+    expect(description?.hasAttribute("hidden")).toBe(false);
+  });
+
   it("moves focus into the popup by default, and returns it to the control that started the run", async () => {
     mountTour();
     const starter = roleNamed("button", "Start welcome");

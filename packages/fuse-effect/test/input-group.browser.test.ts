@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -11,13 +13,17 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { expectTargetBoxes } from "../../fuse/test/target-size.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
+import { Input } from "../src/input";
 import { InputGroup } from "../src/input-group";
+import { Textarea } from "../src/textarea";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's input-group.browser.test.tsx: the Root as the one group
 // around a marked control, the parts' slots, the addon's click that focuses the group's own control
 // but not through a nested button, label or field, the addon button's `type="button"`, and an
 // enabled field beside a disabled addon button, and the numeric filter beside a text addon. The compact sizes come from its input-group.test.ts.
+// The Root's element and the filtered input's element each carry a mount of the consumer's, as
+// React Fuse's `ref` on them would, which runs beside the group's click and the filter's rule.
 
 const Fields = Schema.Struct({
   account: Schema.String,
@@ -38,22 +44,42 @@ const GroupMessage = UiSchema.TaggedEnum({
   },
   Pressed: { name: Schema.String },
   Submitted: {},
+  Mounted: { name: Schema.String },
+  ToggledPhoneFilter: {},
 });
+
+/** The consumer's own mounts, on the Query group's root and on the filtered Phone input. */
+const MarkRootMounted = Mount.make("Test.MarkRootMounted", {}, () =>
+  Effect.succeed(GroupMessage.Mounted({ name: "root" }))
+);
+const MarkPhoneMounted = Mount.make("Test.MarkPhoneMounted", {}, () =>
+  Effect.succeed(GroupMessage.Mounted({ name: "phone" }))
+);
 
 /** One InputGroup per React Fuse case, whose values and presses live in the model. */
 const Groups = Html.component({
   name: "InputGroupFixture",
-  model: Schema.Struct({ fields: Fields, events: Schema.Array(Schema.String) }),
+  model: Schema.Struct({
+    fields: Fields,
+    events: Schema.Array(Schema.String),
+    mounted: Schema.Array(Schema.String),
+    /** Whether the Phone input keeps digits only. F2 in the input turns it on or off. */
+    phoneNumeric: Schema.Boolean,
+  }),
   message: GroupMessage,
 }).make({
   init: () => ({
     fields: { account: "", query: "", message: "", total: "", nested: "", address: "", meter: "", phone: "" },
     events: [],
+    mounted: [],
+    phoneNumeric: true,
   }),
   update: {
     Updated: ($, { field, value }) => $.evolve({ fields: (fields) => ({ ...fields, [field]: value }) }),
     Pressed: ($, { name }) => $.evolve({ events: (events) => [...events, name] }),
     Submitted: ($) => $.evolve({ events: (events) => [...events, "submit"] }),
+    Mounted: ($, { name }) => $.evolve({ mounted: (mounted) => [...mounted, name].toSorted() }),
+    ToggledPhoneFilter: ($) => $.evolve({ phoneNumeric: (numeric) => !numeric }),
   },
   view: (h, model) => {
     const input = (field: Field, name: string, element = h.input) =>
@@ -63,74 +89,186 @@ const Groups = Html.component({
         onUpdate: ({ value }) => GroupMessage.Updated({ field, value }),
       });
     return h.div.children(
-      InputGroup.Root(h.div).children(
-        InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("NO")),
-        input("account", "Account")
-      ),
-      InputGroup.Root(h.div).children(
-        InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("Search")),
-        input("query", "Query", h.input.attr("data-slot", "search-query")),
-        InputGroup.Addon(h.div, { align: "inline-end" }).children(
-          InputGroup.Button(h, { onPress: GroupMessage.Pressed({ name: "clear" }) }).children("Clear"),
-          InputGroup.Button(h, {
-            size: "icon-sm",
-            element: h.button.attr("aria-label", "Paste"),
-          }).children("P")
-        )
-      ),
-      InputGroup.Root(h.div).children(
-        InputGroup.Textarea(h, {
-          element: h.textarea.attrs({ "aria-label": "Message", "data-slot": "message-body" }),
-          props: { value: model.fields.message },
-          onUpdate: ({ value }) => GroupMessage.Updated({ field: "message", value }),
-        }),
-        InputGroup.Addon(h.div, { align: "block-end" }).children(InputGroup.Text(h.span).children("0/200"))
-      ),
-      InputGroup.Root(h.div).children(
-        InputGroup.Addon(h.div).children(
-          InputGroup.Text(h.span).children("Amount"),
-          h.label.attr("for", "addon-quantity").children("Quantity"),
-          h.input
-            .attrs({ id: "addon-quantity" })
-            .value(model.fields.nested)
-            .on("input", ({ value }) => GroupMessage.Updated({ field: "nested", value }))
-        ),
-        input("total", "Total"),
-        InputGroup.Addon(h.div, { align: "inline-end" }).children(InputGroup.Text(h.span).children("kr"))
-      ),
+      InputGroup.Root(h, {
+        key: "account",
+        children: [
+          InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("NO")),
+          input("account", "Account"),
+        ],
+      }),
+      InputGroup.Root(h, {
+        key: "query",
+        element: h.div.onMount(MarkRootMounted()),
+        children: [
+          InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("Search")),
+          input("query", "Query", h.input.attr("data-slot", "search-query")),
+          InputGroup.Addon(h.div, { align: "inline-end" }).children(
+            InputGroup.Button(h, { onPress: GroupMessage.Pressed({ name: "clear" }) }).children("Clear"),
+            InputGroup.Button(h, {
+              size: "icon-sm",
+              element: h.button.attr("aria-label", "Paste"),
+            }).children("P")
+          ),
+        ],
+      }),
+      InputGroup.Root(h, {
+        key: "message",
+        children: [
+          InputGroup.Textarea(h, {
+            element: h.textarea.attrs({ "aria-label": "Message", "data-slot": "message-body" }),
+            props: { value: model.fields.message },
+            onUpdate: ({ value }) => GroupMessage.Updated({ field: "message", value }),
+          }),
+          InputGroup.Addon(h.div, { align: "block-end" }).children(InputGroup.Text(h.span).children("0/200")),
+        ],
+      }),
+      InputGroup.Root(h, {
+        key: "total",
+        children: [
+          InputGroup.Addon(h.div).children(
+            InputGroup.Text(h.span).children("Amount"),
+            h.label.attr("for", "addon-quantity").children("Quantity"),
+            h.input
+              .attrs({ id: "addon-quantity" })
+              .value(model.fields.nested)
+              .on("input", ({ value }) => GroupMessage.Updated({ field: "nested", value }))
+          ),
+          input("total", "Total"),
+          InputGroup.Addon(h.div, { align: "inline-end" }).children(InputGroup.Text(h.span).children("kr")),
+        ],
+      }),
       h.form
         .attr("aria-label", "Address form")
         .on("submit", GroupMessage.Submitted())
         .children(
-          InputGroup.Root(h.div).children(
-            input("address", "Address"),
-            InputGroup.Addon(h.div, { align: "inline-end" }).children(
-              InputGroup.Button(h, { onPress: GroupMessage.Pressed({ name: "look-up" }) }).children("Look up")
-            )
-          )
+          InputGroup.Root(h, {
+            key: "address",
+            children: [
+              input("address", "Address"),
+              InputGroup.Addon(h.div, { align: "inline-end" }).children(
+                InputGroup.Button(h, { onPress: GroupMessage.Pressed({ name: "look-up" }) }).children(
+                  "Look up"
+                )
+              ),
+            ],
+          })
         ),
-      InputGroup.Root(h.div, { size: "sm" }).children(
-        input("meter", "Editable meter"),
-        InputGroup.Addon(h.div, { align: "inline-end" }).children(
-          InputGroup.Button(h, { props: { disabled: true } }).children("Copy meter")
-        )
-      ),
-      InputGroup.Root(h.div).children(
-        InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("+47")),
-        InputGroup.Input(h, {
-          element: h.input.attrs({ "aria-label": "Phone", maxlength: "8" }),
-          props: { value: model.fields.phone },
-          onUpdate: ({ value }) => GroupMessage.Updated({ field: "phone", value }),
-          filter: "numeric",
-        })
-      ),
+      InputGroup.Root(h, {
+        key: "meter",
+        size: "sm",
+        children: [
+          input("meter", "Editable meter"),
+          InputGroup.Addon(h.div, { align: "inline-end" }).children(
+            InputGroup.Button(h, { props: { disabled: true } }).children("Copy meter")
+          ),
+        ],
+      }),
+      InputGroup.Root(h, {
+        key: "phone",
+        children: [
+          InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("+47")),
+          InputGroup.Input(h, {
+            element: h.input
+              .attrs({ "aria-label": "Phone", maxlength: "8" })
+              .on("keydown", ({ key }) => (key === "F2" ? GroupMessage.ToggledPhoneFilter() : undefined))
+              .onMount(MarkPhoneMounted()),
+            props: { value: model.fields.phone },
+            onUpdate: ({ value }) => GroupMessage.Updated({ field: "phone", value }),
+            filter: model.phoneNumeric ? "numeric" : "off",
+          }),
+        ],
+      }),
       h.output.attr("aria-label", "Phone digits").children(model.fields.phone),
-      h.output.attr("aria-label", "Events").children(model.events.join(","))
+      h.output.attr("aria-label", "Events").children(model.events.join(",")),
+      h.output.attr("aria-label", "Mounts").children(model.mounted.join(","))
     );
   },
 });
 
 const mount = () => mountEffect((container, key) => BrowserHost.mount(Groups, {}, container, { key }));
+
+const SiblingValues = Schema.Struct({
+  notes: Schema.String,
+  body: Schema.String,
+  count: Schema.String,
+  units: Schema.String,
+  first: Schema.String,
+  second: Schema.String,
+});
+type SiblingField = keyof typeof SiblingValues.Type;
+
+const SiblingMessage = UiSchema.TaggedEnum({
+  Updated: {
+    field: Schema.Literals(["notes", "body", "count", "units", "first", "second"]),
+    value: Schema.String,
+  },
+  Swapped: {},
+});
+
+/**
+ * Side by side with no `key` option: a Textarea and an `InputGroup.Textarea`, a numeric Input and a
+ * numeric `InputGroup.Input`, and two `InputGroup.Root`s keyed only through their own `h.div.key`,
+ * which Swap reorders.
+ */
+const Siblings = Html.component({
+  name: "InputGroupSiblings",
+  model: Schema.Struct({ values: SiblingValues, swapped: Schema.Boolean }),
+  message: SiblingMessage,
+}).make({
+  init: () => ({
+    values: { notes: "", body: "", count: "", units: "", first: "", second: "" },
+    swapped: false,
+  }),
+  update: {
+    Updated: ($, { field, value }) => $.evolve({ values: (values) => ({ ...values, [field]: value }) }),
+    Swapped: ($) => $.evolve({ swapped: (swapped) => !swapped }),
+  },
+  view: (h, model) => {
+    const edit =
+      (field: SiblingField) =>
+      ({ value }: { readonly value: string }) =>
+        SiblingMessage.Updated({ field, value });
+    const root = (key: string, field: SiblingField, name: string) =>
+      InputGroup.Root(h, {
+        element: h.div.key(key),
+        children: [
+          InputGroup.Input(h, {
+            element: h.input.attr("aria-label", name),
+            props: { value: model.values[field] },
+            onUpdate: edit(field),
+          }),
+        ],
+      });
+    const roots = [root("first", "first", "First"), root("second", "second", "Second")];
+    return h.div.children(
+      Textarea(h, {
+        element: h.textarea.attr("aria-label", "Notes"),
+        props: { value: model.values.notes },
+        onUpdate: edit("notes"),
+      }),
+      InputGroup.Textarea(h, {
+        element: h.textarea.attr("aria-label", "Body"),
+        props: { value: model.values.body },
+        onUpdate: edit("body"),
+      }),
+      Input(h, {
+        element: h.input.attr("aria-label", "Count"),
+        props: { value: model.values.count },
+        onUpdate: edit("count"),
+        filter: "numeric",
+      }),
+      InputGroup.Input(h, {
+        element: h.input.attr("aria-label", "Units"),
+        props: { value: model.values.units },
+        onUpdate: edit("units"),
+        filter: "numeric",
+      }),
+      ...(model.swapped ? roots.toReversed() : roots),
+      h.button.attr("type", "button").on("click", SiblingMessage.Swapped()).children("Swap"),
+      h.output.attr("aria-label", "Values").children(JSON.stringify(model.values))
+    );
+  },
+});
 
 const textbox = (name: string) => page.getByRole("textbox", { name, exact: true }).element();
 const button = (name: string) => page.getByRole("button", { name, exact: true }).element();
@@ -161,6 +299,8 @@ describe("InputGroup", () => {
 
   it("focuses the control from the addon's chrome, finding it without its slot, but not through a nested button", async () => {
     mount();
+    // The consumer's mount on the Root's element ran, beside the group's own click.
+    await expect.element(page.getByRole("status", { name: "Mounts" })).toHaveTextContent("phone,root");
     const control = textbox("Query");
     expect(control.getAttribute("data-slot")).toBe("search-query");
     await userEvent.click(page.getByText("Search", { exact: true }));
@@ -230,6 +370,29 @@ describe("InputGroup", () => {
     await expect.element(page.getByRole("status", { name: "Phone digits" })).toHaveTextContent("91234567");
   });
 
+  it("keeps the same input, its focus and its selection while the numeric filter turns off and on", async () => {
+    mount();
+    await userEvent.type(page.getByRole("textbox", { name: "Phone", exact: true }), "9123");
+    const phone = textbox("Phone");
+    if (!(phone instanceof HTMLInputElement)) throw new Error("expected an <input> named Phone");
+    phone.setSelectionRange(1, 3);
+    await userEvent.keyboard("{F2}");
+    await expect
+      .element(page.getByRole("textbox", { name: "Phone", exact: true }))
+      .not.toHaveAttribute("inputmode");
+    await userEvent.keyboard("a");
+    await expect.element(page.getByRole("status", { name: "Phone digits" })).toHaveTextContent("9a3");
+    expect(textbox("Phone")).toBe(phone);
+    expect(document.activeElement).toBe(phone);
+    await userEvent.keyboard("{F2}");
+    await expect
+      .element(page.getByRole("textbox", { name: "Phone", exact: true }))
+      .toHaveAttribute("inputmode", "numeric");
+    expect(textbox("Phone")).toBe(phone);
+    expect(document.activeElement).toBe(phone);
+    expect([phone.selectionStart, phone.selectionEnd]).toEqual([2, 2]);
+  });
+
   it("sizes the addon buttons from the addon axis over Button's own size, at both densities", () => {
     mount();
     // Unit under test: the addon button's box. Oracle: the addon axis of React Fuse's recipe, where
@@ -247,5 +410,34 @@ describe("InputGroup", () => {
       expectTargetBoxes([button("Paste"), button("Clear")], density);
     }
     document.documentElement.removeAttribute("data-density");
+  });
+});
+
+describe("InputGroup beside its siblings", () => {
+  it("keeps each sibling family's owner apart, and a Root keyed through its element in place as it moves", async () => {
+    // Each family's owner has its own name, and a Root takes its element's key, so two owners with
+    // no `key` option side by side neither collide nor trade state.
+    mountEffect((container, key) => BrowserHost.mount(Siblings, {}, container, { key }));
+    await userEvent.type(page.getByRole("textbox", { name: "Notes", exact: true }), "n");
+    await userEvent.type(page.getByRole("textbox", { name: "Body", exact: true }), "b");
+    await userEvent.type(page.getByRole("textbox", { name: "Count", exact: true }), "a1");
+    await userEvent.type(page.getByRole("textbox", { name: "Units", exact: true }), "u2");
+    await userEvent.type(page.getByRole("textbox", { name: "First", exact: true }), "f");
+    await userEvent.type(page.getByRole("textbox", { name: "Second", exact: true }), "s");
+    await expect
+      .element(page.getByRole("status", { name: "Values" }))
+      .toHaveTextContent(
+        JSON.stringify({ notes: "n", body: "b", count: "1", units: "2", first: "f", second: "s" })
+      );
+    const first = textbox("First");
+    const second = textbox("Second");
+    await userEvent.click(button("Swap"));
+    await expect
+      .poll(() =>
+        [...document.querySelectorAll("input[aria-label]")].map((input) => input.getAttribute("aria-label"))
+      )
+      .toEqual(["Count", "Units", "Second", "First"]);
+    expect(textbox("First")).toBe(first);
+    expect(textbox("Second")).toBe(second);
   });
 });

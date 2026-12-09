@@ -9,11 +9,12 @@ import type { Exactly } from "./same-signature";
 declare const h: Html.H<"edited">;
 
 // The kit has no Textarea, so Textarea takes the kit Input's options for a `<textarea>`, and adds
-// Fuse's `size`. Oracle: the kit Input's own option and prop types.
+// Fuse's `size` and the `key` of the component it returns. Oracle: the kit Input's own option and
+// prop types.
 type KitInputOptions = Parameters<typeof KitInput<"edited">>[1];
 
 export const sameOptionNames: Exactly<
-  Exclude<keyof TextareaOptions<"edited", never>, "size">,
+  Exclude<keyof TextareaOptions<"edited", never>, "size" | "key">,
   keyof KitInputOptions
 > = true;
 export const sameProps: Exactly<TextareaProps, InputProps> = true;

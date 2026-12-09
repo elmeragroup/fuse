@@ -20,11 +20,11 @@ const AttachmentPart = Html.component({
     h.div.children(
       AttachmentGroup(h, {
         "aria-label": "Packed files",
-        children: [
+        view: (group) => [
           Attachment(h, {
             view: (file) =>
-              file
-                .root(h.div)
+              group
+                .item(file.root(h.div))
                 .children(
                   file.content(h.div).children(file.title(h.span).children("packed.pdf")),
                   file

@@ -22,17 +22,13 @@ import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { phosphorIcon } from "./phosphor-icon";
-import { styled } from "./styled";
+import { decorativeIcon } from "./phosphor-icon";
+import { styled, withFinished } from "./styled";
+import type { Keyed } from "./styled";
 
 const styles = calendarVariants();
-const caretLeft = phosphorIcon(CaretLeftGlyph);
-const caretRight = phosphorIcon(CaretRightGlyph);
-
-/** A builder the kit's keyed parts take: one tag, with `key`. */
-export type Keyed<Tag extends string> = View.PartTarget<Tag> & {
-  readonly key: (key: string) => View.PartTarget<Tag>;
-};
+const caretLeft = decorativeIcon(CaretLeftGlyph);
+const caretRight = decorativeIcon(CaretRightGlyph);
 
 /** The flags React Fuse's calendar writes on a day and its cell, each a bare `data-*` attribute. */
 export type DayFlags = {
@@ -153,7 +149,11 @@ export const dayNameFormat = (locale: string): Intl.DateTimeFormat =>
 
 /**
  * Edits the element a kit part's builder builds, after the part's own attributes. It runs as the
- * builder's outermost hook, so it sees what the kit and the consumer wrote.
+ * builder's outermost hook, so it sees what the kit and the consumer wrote. It builds the element
+ * for two changes `effect/ui` gives no part for, which are upstream debt. The day and its cell read
+ * the kit's day state, which the day's part does not expose (#1433). The range calendar's root puts
+ * its prompt before the consumer's children, and a `forward` hook adds children only after them
+ * (#1434).
  *
  * @param part - What the kit's part returned.
  * @param edit - The change to the built element.
@@ -341,27 +341,20 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     });
 
   /** The caret a month button shows unless the builder has children, pointing along the writing direction. */
-  const withCaret = <T>(part: T, caret: typeof caretLeft): T =>
-    editBuilt(part, (built) => {
-      // React Fuse's month button stays focusable when disabled, so focus that paged to the last
-      // month stays on it. The kit's step refuses a press past the bound, so the native `disabled`
-      // goes and `aria-disabled` carries the state.
-      const button = withAttrs(built, {
+  const withCaret = <B extends View.PartTarget<"button">>(
+    part: B,
+    caret: typeof caretLeft
+  ): ReturnType<B["attr"]> =>
+    // React Fuse's month button stays focusable when disabled, so focus that paged to the last
+    // month stays on it. The kit's step refuses a press past the bound, so the native `disabled`
+    // goes and `aria-disabled` carries the state.
+    withFinished(part, (button) => ({
+      attrs: {
+        "aria-disabled": isPresent(button.elementAttrs, "data-disabled") ? "true" : "false",
         disabled: undefined,
-        "aria-disabled": isPresent(built.attrs, "data-disabled") ? "true" : "false",
-      });
-      return button.children.length > 0
-        ? button
-        : {
-            ...button,
-            children: [
-              View.build(
-                caret(h, { element: h.svg.class("rtl:-scale-x-100").attr("aria-hidden", "true") }),
-                []
-              ),
-            ],
-          };
-    });
+      },
+      append: button.hasChildren ? [] : [caret("rtl:-scale-x-100")],
+    }));
 
   const dayName_ = (day: KitDay, flags: DayFlags): string => {
     let name = DateTime.formatIntl(day.date, dayFormat);
@@ -407,7 +400,10 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
       <B extends View.PartTarget<"table">>(element: B): ReturnType<B["attr"]> =>
         month.grid(styled(element, styles.dayGrid(), { "data-slot": "calendar-day-grid" }))
     );
-    /** What the kit's day for `date` says, built and dropped, for a cell drawn without its day. */
+    /**
+     * What the kit's day for `date` says, built and dropped, for a cell drawn without its day. The
+     * kit's day exposes no state on its part, which is upstream debt (#1433).
+     */
     const probedDay = (date: DateTime.Utc): DrawnDay => {
       const unavailable = context.isDateUnavailable?.(date) ?? false;
       const probe = View.build(month.day({ element: h.button, date, unavailable }), []);
@@ -514,21 +510,20 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     <B extends Keyed<"th">>(options: {
       readonly element: B;
       readonly index: number;
-    }): ReturnType<B["attr"]> =>
-      editBuilt(
+    }): ReturnType<B["attr"]> => {
+      const date = firstWeek[options.index];
+      return withFinished(
         kit.weekday({
           ...options,
           element: styled(options.element, styles.dayGridHeaderCell(), {
             "data-slot": "calendar-day-grid-header-cell",
           }),
         }),
-        (th) => {
-          const date = firstWeek[options.index];
-          return th.children.length > 0 || date === undefined
-            ? th
-            : { ...th, children: [View.text(DateTime.formatIntl(date, weekdayFormat))] };
-        }
-      )
+        (th) => ({
+          append: th.hasChildren || date === undefined ? [] : [DateTime.formatIntl(date, weekdayFormat)],
+        })
+      );
+    }
   );
 
   const previous: KitParts["previous"] = View.wrapPart(
@@ -556,15 +551,12 @@ export const fuseCalendarParts = <Msg>(h: Html.H<Msg>, kit: KitParts, context: G
     next,
     /** The visible months as one heading, `calendar-visible-range-heading`, named unless the builder has children. */
     visibleRangeHeading: <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-      editBuilt(
+      withFinished(
         styled(element, styles.visibleRangeHeading(), {
           "data-slot": "calendar-visible-range-heading",
           "aria-atomic": "true",
         }),
-        (heading) =>
-          heading.children.length > 0
-            ? heading
-            : { ...heading, children: [View.text(monthRangeName(locale, first, last))] }
+        (heading) => ({ append: heading.hasChildren ? [] : [monthRangeName(locale, first, last)] })
       ),
     /** The visible months' row, `calendar-months`. */
     monthList: slotted(styles.months(), { "data-slot": "calendar-months" }),

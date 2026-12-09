@@ -59,13 +59,13 @@ const ActionBarFixture = Html.component({
                 bar.clear({ value: "clear", onPress: ActionBarMessage.Cleared() }),
                 bar.separator(h.div),
                 bar
-                  .button({ value: "delete", onPress: ActionBarMessage.Deleted() })
+                  .button({ element: h.button, value: "delete", onPress: ActionBarMessage.Deleted() })
                   .children(
                     Trash(h, { element: h.svg.attr("data-icon", "inline-start") }),
                     bar.buttonLabel(h.span).children("Delete")
                   ),
                 bar
-                  .button({ value: "export", onPress: ActionBarMessage.Exported() })
+                  .button({ element: h.button, value: "export", onPress: ActionBarMessage.Exported() })
                   .children(
                     Download(h, { element: h.svg.attr("data-icon", "inline-start") }),
                     bar.buttonLabel(h.span).children("Export")

@@ -5,9 +5,13 @@
  * **Compatibility with React Fuse**
  *
  * - Kit shape: a headless component. Its `content` part draws the portal, the scrim, the popup and
- *   the corner close button at once, as React Fuse's `Dialog.Content` does.
+ *   the corner close button at once, as React Fuse's `Dialog.Content` does, from the same `portal`,
+ *   `backdrop`, `popup` and `close` parts the view gets, so a dialog the view composes from them
+ *   draws the same markup.
  * - Parts: `dialog-trigger`, `dialog-portal`, `dialog-overlay`, `dialog-content`, `dialog-header`,
- *   `dialog-title`, `dialog-description` and `dialog-close`, as React Fuse writes them.
+ *   `dialog-title`, `dialog-description` and `dialog-close`, as React Fuse writes them. The kit's
+ *   parts keep their names and signatures. `backdrop` also takes `backdropBlur` and `popup` takes
+ *   `size`, which React Fuse's `Dialog.Content` takes. React Fuse has no popup part of its own.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup. That needs the Popover API, which sets this package's
  *   browser floor at Chrome 114, Safari 17 and Firefox 128. Without it the kit draws the popup in
@@ -32,68 +36,88 @@
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import { DialogEvents, Dialog as KitDialog } from "effect/ui/kit";
+import type { Dialog as KitDialog } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
-import {
-  dialogContentVariants,
-  dialogVariants,
-} from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
+import type { dialogContentVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
+import { DialogFrame } from "./internal/dialog-parts";
 import { cornerCloseButton } from "./internal/overlay-close";
-import {
-  dismissedOverlay,
-  excludedPortal,
-  makeOverlayExclusionReader,
-  OverlayDismissal,
-} from "./internal/overlay-exclusion";
-import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
-
-const OverlayExclusionReader = makeOverlayExclusionReader("Dialog");
-
-type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 
 type KitDialogParts = Component.Headless.Parts<typeof KitDialog>;
 
 /** The popup width Fuse's Dialog takes, `sm` to `10xl`. */
 export type DialogSize = NonNullable<Parameters<typeof dialogContentVariants>[0]>["size"];
 
-/** What `content` draws around the children: the popup's classes, width, scrim and close button. */
-export type DialogContentOptions = {
-  /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
-  readonly class?: string | undefined;
-  /** The popup's maximum width, `md` when left out. */
-  readonly size?: DialogSize | undefined;
+/** What the `backdrop` part draws besides the kit's scrim. */
+export type DialogBackdropOptions = {
   /** Whether the scrim blurs what it covers. `true` when left out. */
   readonly backdropBlur?: boolean | undefined;
-  /** Whether the popup draws its corner close button. `true` when left out. */
-  readonly showCloseButton?: boolean | undefined;
-  /** The close button's accessible name, which wins over every locale's. */
-  readonly closeLabel?: string | undefined;
 };
 
+/** What the `popup` part draws besides the kit's popup. */
+export type DialogPopupOptions = {
+  /** The popup's maximum width, `md` when left out. */
+  readonly size?: DialogSize | undefined;
+};
+
+/** What `content` draws around the children: the popup's classes, width, scrim and close button. */
+export type DialogContentOptions = DialogBackdropOptions &
+  DialogPopupOptions & {
+    /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
+    readonly class?: string | undefined;
+    /** Whether the popup draws its corner close button. `true` when left out. */
+    readonly showCloseButton?: boolean | undefined;
+    /** The close button's accessible name, which wins over every locale's. */
+    readonly closeLabel?: string | undefined;
+  };
+
 /**
- * The parts a Fuse dialog gives its `view`: the kit dialog's state and its parts drawn from Fuse's
- * dialog recipes, and `content`, which draws the portal, scrim, popup and close button at once.
+ * The parts a Fuse dialog gives its `view`: the kit dialog's state and its parts, under the kit's
+ * names and signatures, drawn from Fuse's dialog recipes, `header`, and `content`, which draws the
+ * portal, scrim, popup and close button at once from those same parts.
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type DialogParts<Msg> = Omit<KitDialogParts, "trigger" | "title" | "description" | "close"> & {
+export type DialogParts<Msg> = Omit<
+  KitDialogParts,
+  "trigger" | "portal" | "backdrop" | "popup" | "title" | "description" | "close"
+> & {
   /** The consumer's `h.button`, drawn as the trigger with Fuse's focus ring. */
-  readonly trigger: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+  readonly trigger: KitDialogParts["trigger"];
+  /**
+   * The consumer's `h.div`, drawn as the portal, or `undefined` while the dialog is closed. Inside a
+   * SkeletonReveal's ghost or leaving content it is always `undefined`.
+   */
+  readonly portal: KitDialogParts["portal"];
+  /**
+   * The consumer's `h.div`, drawn as the scrim on the overlay layer, or `undefined` while the kit
+   * draws none. Draw it only for a modal dialog in the top layer, as `content` does.
+   */
+  readonly backdrop: (<B extends View.PartTarget<"div">>(
+    element: B,
+    options?: DialogBackdropOptions
+  ) => ReturnType<B["attr"]> | undefined) &
+    Pick<KitDialogParts["backdrop"], "~R">;
+  /** The consumer's `h.div`, drawn as the popup at the width `size` names. */
+  readonly popup: (<B extends View.PartTarget<"div">>(
+    element: B,
+    options?: DialogPopupOptions
+  ) => ReturnType<B["attr"]>) &
+    Pick<KitDialogParts["popup"], "~R">;
   /** The consumer's heading, drawn as the title that names the popup. */
-  readonly title: <R = never, T extends Heading = Heading>(
-    element: TagBuilder<Msg, R, T>
-  ) => TagBuilder<Msg, R, T>;
+  readonly title: KitDialogParts["title"];
   /** The consumer's `h.p`, drawn as the description. */
-  readonly description: <R = never>(element: TagBuilder<Msg, R, "p">) => TagBuilder<Msg, R, "p">;
-  /** The consumer's `h.button`, drawn as a close button with Fuse's focus ring. */
-  readonly close: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+  readonly description: KitDialogParts["description"];
+  /**
+   * The consumer's `h.button`, drawn as a close button with Fuse's focus ring. It writes
+   * `data-slot="dialog-close"` only when the element names no slot of its own.
+   */
+  readonly close: KitDialogParts["close"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
-  readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly header: <B extends View.PartTarget<"div">>(element: B) => ReturnType<B["attr"]>;
   /**
    * The portal, the scrim and the popup around `body`, with the corner close button after it, or
    * `undefined` while the dialog is closed. The kit's portal stays where the dialog is drawn, so a
@@ -106,7 +130,8 @@ export type DialogParts<Msg> = Omit<KitDialogParts, "trigger" | "title" | "descr
 };
 
 /**
- * Fuse's Dialog drawn on the kit's dialog. It returns the kit call's own result.
+ * Fuse's Dialog drawn on the kit's dialog. It returns the kit call inside the overlay exclusion
+ * reader, which redraws the dialog whole when the scope it is drawn in starts or stops excluding.
  *
  * @template Msg - The message the dialog's view sends.
  * @template RV - What the view requires.
@@ -114,7 +139,7 @@ export type DialogParts<Msg> = Omit<KitDialogParts, "trigger" | "title" | "descr
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the locale the close button is named in, and a `view` over
  *   the styled parts.
- * @returns The kit dialog.
+ * @returns The exclusion reader around the kit dialog.
  */
 export const Dialog = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -125,78 +150,30 @@ export const Dialog = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { locale, view, ...kit } = options;
-  const slots = dialogVariants();
-  return KitDialog<Msg, RV, RF>(h, {
+  // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a dialog in
+  // place (`topLayer: false`, never modal) leave it clickable, so they draw no scrim over it. The
+  // condition is the kit's own (`internal/modal.ts`, `modalOf`).
+  const scrim = kit.props.topLayer !== false && (kit.props.modal ?? true) === true;
+  return DialogFrame<Msg, RV, RF>(h, {
     ...kit,
-    // Inside a SkeletonReveal's ghost or leaving content the dialog draws no portal, so it opens no
-    // popup, moves no focus and leaves the page as it is.
-    view: (dialog) =>
-      OverlayExclusionReader(h, {
-        view: (scope) => {
-          // A dialog open where its content moves asks to close through `OverlayDismissal`, in the
-          // same loop as every other overlay in that content, a dialog nested in it included.
-          const excluded = scope.excluded;
-          return OverlayDismissal(h, {
-            key: "dialog-dismissal",
-            props: { open: kit.props.open },
-            onEmit: {
-              Dismissed: () =>
-                dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
-            },
-            view: () =>
-              view({
-                ...dialog,
-                portal: excluded ? excludedPortal : dialog.portal,
-                trigger: (element) =>
-                  dialog.trigger(
-                    styled(element.attrs({ "data-slot": "dialog-trigger" }), selfFocusRingClass)
-                  ),
-                title: (element) =>
-                  dialog.title(styled(element.attrs({ "data-slot": "dialog-title" }), slots.title())),
-                description: (element) =>
-                  dialog.description(
-                    styled(element.attrs({ "data-slot": "dialog-description" }), slots.description())
-                  ),
-                close: (element) =>
-                  dialog.close(styled(element.attrs({ "data-slot": "dialog-close" }), selfFocusRingClass)),
-                header: (element) => styled(element.attrs({ "data-slot": "dialog-header" }), slots.header()),
-                content: (contentOptions, ...body) => {
-                  if (excluded) return undefined;
-                  const backdropBlur = contentOptions.backdropBlur ?? true;
-                  const closeButton =
-                    contentOptions.showCloseButton === false
-                      ? undefined
-                      : cornerCloseButton(h, dialog.close, {
-                          slot: "dialog-close",
-                          key: "dialog-close-label",
-                          closeLabel: contentOptions.closeLabel,
-                          locale,
-                        });
-                  return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
-                    // Only a modal dialog makes the page inert; `modal: "trap-focus"`, `modal: false` and a
-                    // dialog in place (`topLayer: false`, never modal) leave it clickable, so they draw no
-                    // scrim over it. The condition is the kit's own (`internal/modal.ts`, `modalOf`).
-                    kit.props.topLayer === false || (kit.props.modal ?? true) !== true
-                      ? undefined
-                      : dialog.backdrop(
-                          styled(
-                            h.div.attrs({ "data-slot": "dialog-overlay" }),
-                            dialogVariants({ backdropBlur }).overlay()
-                          )
-                        ),
-                    dialog
-                      .popup(
-                        styled(
-                          h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                          dialogContentVariants({ size: contentOptions.size ?? "md" })
-                        )
-                      )
-                      .children(...body, closeButton)
-                  );
-                },
-              }),
-          });
-        },
+    view: (parts) =>
+      view({
+        ...parts,
+        content: (contentOptions, ...body) =>
+          parts.portal(h.div)?.children(
+            scrim ? parts.backdrop(h.div, contentOptions) : undefined,
+            parts.popup(h.div.class(contentOptions.class), contentOptions).children(
+              ...body,
+              contentOptions.showCloseButton === false
+                ? undefined
+                : cornerCloseButton(h, parts.close, {
+                    slot: "dialog-close",
+                    key: "dialog-close-label",
+                    closeLabel: contentOptions.closeLabel,
+                    locale,
+                  })
+            )
+          ),
       }),
   });
 };

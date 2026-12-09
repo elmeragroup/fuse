@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -18,7 +20,8 @@ import { mountEffect } from "./mount";
 // row, toggled from that row and not from a SubSection unless the SubSection is selectable, a
 // selectable SubSection that focuses the control and leaves a link its own click, the disabled
 // row's fill, hatch, text role and cursor, the checked row's tint, the list and listitem roles of
-// an item group, and a hidden SubSection that is inert.
+// an item group, and a hidden SubSection that is inert. A mount on a row's element runs beside the
+// SubSection's click routing, as React Fuse's `ref` on the row would.
 
 const PlansProps = Schema.Struct({
   orientation: Schema.Literals(["vertical", "horizontal"]),
@@ -29,7 +32,10 @@ const PlansProps = Schema.Struct({
 
 type PlansOptions = typeof PlansProps.Type;
 
-const PlansMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) } });
+const PlansMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema.String) }, Mounted: {} });
+
+/** The consumer's own mount on the "Fixed price" row's element, which reports that it ran. */
+const MarkMounted = Mount.make("Test.MarkMounted", {}, () => Effect.succeed(PlansMessage.Mounted()));
 
 /**
  * A CheckboxItemGroup named "Plans" in a form named "Order", under the name `plans`: "Fixed price"
@@ -39,11 +45,14 @@ const PlansMessage = UiSchema.TaggedEnum({ Updated: { value: Schema.Array(Schema
 const Plans = Html.component({
   name: "Plans",
   props: PlansProps,
-  model: Schema.Struct({ value: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ value: Schema.Array(Schema.String), mounted: Schema.Boolean }),
   message: PlansMessage,
 }).make({
-  init: () => ({ value: [] }),
-  update: { Updated: ($, { value }) => $.evolve({ value }) },
+  init: () => ({ value: [], mounted: false }),
+  update: {
+    Updated: ($, { value }) => $.evolve({ value }),
+    Mounted: ($) => $.evolve({ mounted: true }),
+  },
   view: (h, model) =>
     h.form.attr("aria-label", "Order").children(
       CheckboxItemGroup(h, {
@@ -56,6 +65,7 @@ const Plans = Html.component({
               CheckboxItem(h, {
                 key: "fixed",
                 props: { value: "fixed" },
+                element: h.div.onMount(MarkMounted()),
                 controlPosition: h.props.controlPosition,
                 subSectionSelectable: h.props.selectable,
                 children: SelectionItem.Content(h.div).children(
@@ -91,7 +101,8 @@ const Plans = Html.component({
               })
             )
           ),
-      })
+      }),
+      h.output.attr("aria-label", "Row mount").children(model.mounted ? "Ran" : "Waiting")
     ),
 });
 
@@ -160,6 +171,8 @@ describe("SelectionItem", () => {
 
   it("toggles and focuses the control from a selectable SubSection's text, and leaves a link its own click", async () => {
     mountPlans({ selectable: true });
+    // The consumer's mount on the row's element ran, beside the SubSection's click routing.
+    await expect.element(page.getByRole("status", { name: "Row mount" })).toHaveTextContent("Ran");
     const fixed = plan("Fixed price Twelve months");
     await userEvent.click(page.getByText("Locked for twelve months.", { exact: true }));
     await expect.element(fixed).toHaveAttribute("aria-checked", "true");

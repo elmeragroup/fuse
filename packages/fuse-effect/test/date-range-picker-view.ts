@@ -30,7 +30,7 @@ export const dateRangePickerView = <Msg>(
           picker.startInput(h.input),
           picker.separator(h.span),
           picker.endInput(h.input),
-          picker.trigger(h.button.class("ms-auto"))
+          picker.trigger({ element: h.button.class("ms-auto") })
         ),
       picker
         .portal(h.div)

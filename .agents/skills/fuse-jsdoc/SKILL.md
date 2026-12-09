@@ -1,6 +1,6 @@
 ---
 name: fuse-jsdoc
-description: "Fuse JSDoc voice: openers, terms, defaults, spelling and plain-language rules. Use when writing, rewriting or reviewing a JSDoc or TSDoc block in packages/fuse."
+description: "Fuse JSDoc voice: openers, terms, defaults, spelling and plain-language rules. Use when writing, rewriting or reviewing a JSDoc or TSDoc block in packages/fuse or packages/fuse-effect."
 ---
 
 # Fuse JSDoc
@@ -27,6 +27,15 @@ Open with one plain sentence that names the thing. Pick the form by kind:
 - A note that a module is package-private goes in its own sentence after the opener.
 
 After the opener, give the rules a consumer must follow as instructions: "Pass `aria-label` when …", "Render it inside `Dialog.Content`." Give each fact once, on the symbol it concerns.
+
+## Effect UI module blocks
+
+Each component module in `packages/fuse-effect/src` opens with one block. It names what the component draws, then keeps the component's compatibility record with React Fuse under two bold headings, in this order:
+
+- `**Compatibility with React Fuse**` lists each fact that matches React Fuse. Cover the kit shape, which is the kit module the component wraps, or "no kit module" and the shape it is built in. Then cover its parts and their `data-slot` values, its state, focus and form wiring, and its classes. Add any other fact a consumer relies on, such as its strings or its locale.
+- `**Decided differences from React Fuse**` lists each intentional difference in API or behavior. Name React Fuse's form beside the Effect one and give the reason. Leave the heading out when there is none.
+
+Write each item as a bullet led by its topic, such as "- Focus: only the action button takes focus." Update the record in the same commit as the code it describes, so every bullet stays true of the module.
 
 ## Terms
 

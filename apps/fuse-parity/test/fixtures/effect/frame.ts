@@ -3,14 +3,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 
-import {
-  FrameDescription,
-  FrameFooter,
-  FrameHeader,
-  FramePanel,
-  FrameRoot,
-  FrameTitle,
-} from "@elmeragroup/fuse-effect/frame";
+import { Frame } from "@elmeragroup/fuse-effect/frame";
 import {
   TableBody,
   TableCell,
@@ -46,13 +39,13 @@ const FrameFixture = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
-    FrameRoot(h, { layout: h.props.layout, element: h.div.class("w-96") }).children(
-      FrameHeader(h).children(
-        FrameTitle(h).children("Billing"),
-        FrameDescription(h).children("Your plan and invoices")
+    Frame.Root(h, { layout: h.props.layout, element: h.div.class("w-96") }).children(
+      Frame.Header(h).children(
+        Frame.Title(h).children("Billing"),
+        Frame.Description(h).children("Your plan and invoices")
       ),
-      FramePanel(h).children("Pro plan, renews on 1 March."),
-      FramePanel(h).children(
+      Frame.Panel(h).children("Pro plan, renews on 1 March."),
+      Frame.Panel(h).children(
         TableRoot(h, { element: h.table.attr("aria-label", "Invoices") }).children(
           TableHeader(h).children(
             TableRow(h).children(TableHead(h).children("Invoice"), TableHead(h).children("Amount"))
@@ -66,7 +59,7 @@ const FrameFixture = Html.component({
           )
         )
       ),
-      FrameFooter(h).children("Billed yearly")
+      Frame.Footer(h).children("Billed yearly")
     ),
 });
 

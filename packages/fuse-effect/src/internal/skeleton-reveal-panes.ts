@@ -410,7 +410,9 @@ const holdContent = <C>(pane: Pane, held: boolean, content: C): C => {
     return content;
   }
   // SAFETY: one reveal's panes are drawn by one `SkeletonReveal` call, whose content type is fixed,
-  // and the entry for `pane` was stored by that call from the same type.
+  // and the entry for `pane` was stored by that call from the same type. A module-wide map keyed by
+  // panes cannot carry each reveal's content type, so TypeScript cannot check the read.
+  // oxlint-disable-next-line fuse/no-effect-type-assertion -- the entry was stored from `C`, as SAFETY above states.
   const kept = heldContent.get(pane) as C;
   return kept;
 };

@@ -96,7 +96,7 @@ import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { skeletonRevealStrings } from "@elmeragroup/fuse-core/components/skeleton/intl/index";
 import { skeletonClass } from "@elmeragroup/fuse-core/components/skeleton/skeleton-class";
@@ -110,7 +110,7 @@ import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { OverlayExclusion } from "./internal/overlay-exclusion";
 import { SkeletonRevealPanes } from "./internal/skeleton-reveal-panes";
 import type { DrawnPane } from "./internal/skeleton-reveal-panes";
-import { styled } from "./internal/styled";
+import { builderKey, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("Skeleton");
@@ -181,7 +181,7 @@ const SKELETON_PANE_CLASS = cn("pointer-events-none relative select-none [overfl
 
 /** A reveal's key: the one given, else the root element's own. */
 const revealKey = <Msg, R>(key: string | undefined, element: TagBuilder<Msg, R, "div">): string | undefined =>
-  key ?? (element instanceof View.ElementBuilder ? element.elementKey : undefined);
+  key ?? builderKey(element);
 
 /**
  * Fuse's SkeletonReveal.

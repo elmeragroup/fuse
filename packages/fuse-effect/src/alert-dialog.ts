@@ -8,7 +8,10 @@
  *   and always in the top layer. A press outside the popup does not close it, as in Base UI's alert
  *   dialog. The consumer owns `open`. The `content` part draws what React Fuse's
  *   `AlertDialog.Content` draws: the portal, the scrim, the popup, the title with its icon, the
- *   description, Cancel and the action. The view also gets the kit's own parts.
+ *   description, Cancel and the action. It composes the same `portal`, `backdrop`, `popup`,
+ *   `title`, `description` and `close` parts the view gets, which keep the kit's names and
+ *   signatures, drawn as Fuse's Dialog draws them; `backdrop` also takes `backdropBlur` and `popup`
+ *   takes `size`.
  * - Parts: `alert-dialog-trigger`, then `dialog-portal`, `dialog-overlay`, `dialog-content`,
  *   `dialog-header`, `dialog-title`, `dialog-description` and `dialog-footer`, with Cancel and the
  *   action as `button` parts marked `data-dialog-action-type` `secondary` and `primary`, as React
@@ -55,34 +58,24 @@
 import * as Predicate from "effect/Predicate";
 import type * as Html from "effect/ui/html/Html";
 import { DialogEvents, AlertDialog as KitAlertDialog } from "effect/ui/kit";
-import type { AlertDialogParts as KitAlertDialogParts } from "effect/ui/kit";
 import * as View from "effect/ui/View";
 
 import { alertDialogVariants } from "@elmeragroup/fuse-core/components/alert-dialog/alert-dialog-variants";
 import { alertDialogStrings } from "@elmeragroup/fuse-core/components/alert-dialog/intl/index";
-import {
-  dialogContentVariants,
-  dialogVariants,
-} from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
+import { dialogVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
 import { Info } from "@elmeragroup/fuse-core/icons/phosphor/info";
 import { WarningOctagon } from "@elmeragroup/fuse-core/icons/phosphor/warning-octagon";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { Button } from "./button";
-import type { DialogSize } from "./dialog";
+import type { DialogBackdropOptions, DialogParts, DialogPopupOptions } from "./dialog";
+import { decoratedDialogParts } from "./internal/dialog-parts";
 import { EnterRepeatGuard } from "./internal/enter-repeat-guard";
 import { makeLocaleReader } from "./internal/locale-reader";
 import { localizedLabel } from "./internal/overlay-close";
-import {
-  dismissedOverlay,
-  excludedPortal,
-  makeOverlayExclusionReader,
-  OverlayDismissal,
-} from "./internal/overlay-exclusion";
+import { dismissedOverlay, makeOverlayExclusionReader, OverlayDismissal } from "./internal/overlay-exclusion";
 import { phosphorIcon } from "./internal/phosphor-icon";
-import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("AlertDialog");
@@ -100,51 +93,48 @@ export type AlertDialogVariant = "destructive" | "neutral";
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type AlertDialogContentOptions<Msg> = {
-  /** The question the dialog asks, drawn as the title that names the popup. */
-  readonly title: string;
-  /**
-   * The icon at the end of the title's first line. `WarningOctagon` for a `destructive` dialog and
-   * `Info` for a `neutral` one when left out.
-   */
-  readonly icon?: View.Input<Msg> | undefined;
-  /**
-   * The kind of confirmation, `destructive` when left out. A `destructive` dialog opens with focus
-   * on Cancel and draws a destructive action. A `neutral` one opens with focus on the action, or on
-   * Cancel while `isActionDisabled` is set.
-   */
-  readonly variant?: AlertDialogVariant | undefined;
-  /** The action button's label. */
-  readonly actionLabel: string;
-  /**
-   * The message the action button sends. The dialog stays open, so the consumer's `update` sets
-   * `open` to `false` once the action is done.
-   */
-  readonly onAction?: Msg | undefined;
-  /**
-   * Whether the action button is disabled. Cancel stays enabled, unless the dialog's
-   * `isPerformingAction` is also set.
-   */
-  readonly isActionDisabled?: boolean | undefined;
-  /** Cancel's text, which wins over every locale's. */
-  readonly cancelLabel?: string | undefined;
-  /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
-  readonly class?: string | undefined;
-  /** The popup's maximum width, `md` when left out. */
-  readonly size?: DialogSize | undefined;
-  /** Whether the scrim blurs what it covers. `true` when left out. */
-  readonly backdropBlur?: boolean | undefined;
-};
+export type AlertDialogContentOptions<Msg> = DialogBackdropOptions &
+  DialogPopupOptions & {
+    /** The question the dialog asks, drawn as the title that names the popup. */
+    readonly title: string;
+    /**
+     * The icon at the end of the title's first line. `WarningOctagon` for a `destructive` dialog and
+     * `Info` for a `neutral` one when left out.
+     */
+    readonly icon?: View.Input<Msg> | undefined;
+    /**
+     * The kind of confirmation, `destructive` when left out. A `destructive` dialog opens with focus
+     * on Cancel and draws a destructive action. A `neutral` one opens with focus on the action, or on
+     * Cancel while `isActionDisabled` is set.
+     */
+    readonly variant?: AlertDialogVariant | undefined;
+    /** The action button's label. */
+    readonly actionLabel: string;
+    /**
+     * The message the action button sends. The dialog stays open, so the consumer's `update` sets
+     * `open` to `false` once the action is done.
+     */
+    readonly onAction?: Msg | undefined;
+    /**
+     * Whether the action button is disabled. Cancel stays enabled, unless the dialog's
+     * `isPerformingAction` is also set.
+     */
+    readonly isActionDisabled?: boolean | undefined;
+    /** Cancel's text, which wins over every locale's. */
+    readonly cancelLabel?: string | undefined;
+    /** Classes for the popup, merged after its recipe, so a conflicting one wins. */
+    readonly class?: string | undefined;
+  };
 
 /**
- * The parts a Fuse alert dialog gives its `view`: the kit alert dialog's state and parts, the
- * trigger drawn with Fuse's focus ring, and `content`, which draws the whole confirmation.
+ * The parts a Fuse alert dialog gives its `view`: the kit alert dialog's state and its parts, drawn
+ * as Fuse's Dialog draws them with the trigger marked `alert-dialog-trigger` and the popup
+ * guarding against a held Enter, and `content`, which draws the whole confirmation from those
+ * same parts.
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type AlertDialogParts<Msg> = Omit<KitAlertDialogParts, "trigger"> & {
-  /** The consumer's `h.button`, drawn as the trigger with Fuse's focus ring. */
-  readonly trigger: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+export type AlertDialogParts<Msg> = Omit<DialogParts<Msg>, "header" | "content"> & {
   /**
    * The portal, the scrim and the popup with the title, the icon, `body` as the description, Cancel
    * and the action, or `undefined` while the dialog is closed.
@@ -176,14 +166,16 @@ const holdingClose =
   };
 
 /**
- * Fuse's AlertDialog drawn on the kit's alert dialog. It returns the kit call's own result.
+ * Fuse's AlertDialog drawn on the kit's alert dialog. It returns the kit call inside the overlay
+ * exclusion reader, which redraws the dialog whole when the scope it is drawn in starts or stops
+ * excluding.
  *
  * @template Msg - The message the dialog's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The consumer's view helper.
  * @param options - The kit's options, the locale Cancel is named in, and a `view` over the parts.
- * @returns The kit alert dialog.
+ * @returns The exclusion reader around the kit alert dialog.
  */
 export const AlertDialog = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -204,42 +196,43 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
   const { locale, view, isPerformingAction, ...kit } = options;
   const performing = isPerformingAction ?? false;
   const slots = dialogVariants();
-  return KitAlertDialog<Msg, RV, RF>(h, {
-    ...kit,
-    onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
-    // Inside a SkeletonReveal's ghost or leaving content the dialog draws no portal, as Dialog.
-    view: (dialog) =>
-      OverlayExclusionReader(h, {
-        view: (scope) => {
-          // An alert open where its content moves asks to close, even while its action runs, as a
-          // React alert that unmounts with its old place closes. It asks through `OverlayDismissal`,
-          // in the same loop as every other overlay in that content.
-          const excluded = scope.excluded;
-          return OverlayDismissal(h, {
-            key: "alert-dialog-dismissal",
-            props: { open: kit.props.open },
-            onEmit: {
-              Dismissed: () =>
-                dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
-            },
-            view: () =>
+  // Inside a SkeletonReveal's ghost or leaving content the dialog draws no portal, as Dialog. The
+  // reader and the dismissal sit around the kit's call, so the kit's parts belong to one render of
+  // its view.
+  return OverlayExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      // An alert open where its content moves asks to close, even while its action runs, as a React
+      // alert that unmounts with its old place closes. It asks through `OverlayDismissal`, in the
+      // same loop as every other overlay in that content.
+      OverlayDismissal(h, {
+        key: "alert-dialog-dismissal",
+        props: { open: kit.props.open },
+        onEmit: {
+          Dismissed: () => dismissedOverlay(kit.onEmit, DialogEvents.RequestedClose({ reason: "focus-out" })),
+        },
+        view: () =>
+          KitAlertDialog<Msg, RV, RF>(h, {
+            ...kit,
+            onEmit: performing ? holdingClose<Msg>(kit.onEmit) : kit.onEmit,
+            view: (dialog) =>
               EnterRepeatGuard(h, {
                 view: (guard) => {
                   // The popup carries the guard, so a dialog composed from `portal` and `popup`
                   // ignores the held Enter too.
-                  const popup: KitAlertDialogParts["popup"] = View.wrapPart(
-                    dialog.popup,
-                    <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-                      guard.root(dialog.popup(element))
+                  const parts = decoratedDialogParts(
+                    {
+                      ...dialog,
+                      popup: View.wrapPart(
+                        dialog.popup,
+                        <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
+                          guard.root(dialog.popup(element))
+                      ),
+                    },
+                    { excluded, triggerSlot: "alert-dialog-trigger" }
                   );
                   return view({
-                    ...dialog,
-                    popup,
-                    portal: excluded ? excludedPortal : dialog.portal,
-                    trigger: (element) =>
-                      dialog.trigger(
-                        styled(element.attrs({ "data-slot": "alert-dialog-trigger" }), selfFocusRingClass)
-                      ),
+                    ...parts,
                     content: (contentOptions, ...body) => {
                       if (excluded) return undefined;
                       const variant = contentOptions.variant ?? "destructive";
@@ -259,7 +252,10 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                           keepReader: true,
                         },
                         (label) => {
-                          const close = dialog.close(h.button.attr("data-dialog-action-type", "secondary"));
+                          // Cancel is a `button` part, as React Fuse's Cancel is a Button.
+                          const close = parts.close(
+                            h.button.attrs({ "data-slot": "button", "data-dialog-action-type": "secondary" })
+                          );
                           return Button(h, {
                             element: focusesCancel ? dialog.initialFocus(close) : close,
                             variant: "ghost",
@@ -282,46 +278,32 @@ export const AlertDialog = <Msg, RV = never, RF = never>(
                         (variant === "destructive" ? warningIcon : infoIcon)(h, {
                           element: h.svg.class(alert.icon()),
                         });
-                      return dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
-                        dialog.backdrop(
-                          styled(
-                            h.div.attrs({ "data-slot": "dialog-overlay" }),
-                            dialogVariants({ backdropBlur: contentOptions.backdropBlur ?? true }).overlay()
-                          )
-                        ),
-                        popup(
-                          styled(
-                            h.div.attrs({ "data-slot": "dialog-content" }).class(contentOptions.class),
-                            dialogContentVariants({ size: contentOptions.size ?? "md" })
-                          )
-                        ).children(
-                          h.div
-                            .attrs({ "data-slot": "dialog-header" })
-                            .class(cn(slots.header(), alert.header()))
+                      return parts
+                        .portal(h.div)
+                        ?.children(
+                          parts.backdrop(h.div, contentOptions),
+                          parts
+                            .popup(h.div.class(contentOptions.class), contentOptions)
                             .children(
-                              dialog
-                                .title(styled(h.h2.attrs({ "data-slot": "dialog-title" }), slots.title()))
-                                .class(alert.title())
-                                .children(contentOptions.title),
-                              h.div.class(alert.titleLine()).children(icon)
-                            ),
-                          dialog
-                            .description(
-                              styled(h.p.attrs({ "data-slot": "dialog-description" }), slots.description())
+                              h.div
+                                .attrs({ "data-slot": "dialog-header" })
+                                .class(cn(slots.header(), alert.header()))
+                                .children(
+                                  parts.title(h.h2).class(alert.title()).children(contentOptions.title),
+                                  h.div.class(alert.titleLine()).children(icon)
+                                ),
+                              parts.description(h.p).children(...body),
+                              h.div
+                                .attrs({ "data-slot": "dialog-footer" })
+                                .class(slots.footer())
+                                .children(cancel, action)
                             )
-                            .children(...body),
-                          h.div
-                            .attrs({ "data-slot": "dialog-footer" })
-                            .class(slots.footer())
-                            .children(cancel, action)
-                        )
-                      );
+                        );
                     },
                   });
                 },
               }),
-          });
-        },
+          }),
       }),
   });
 };

@@ -7,7 +7,8 @@
  *
  * - Kit shape: no kit module for the bar. Its bar is the kit's `Toolbar`, which keeps the tab stop
  *   and moves focus with the arrow keys, so the consumer lists every item's `value` in `items`, as
- *   the kit does, and draws one `clear` or `button` part for each. The selection's size, `count`,
+ *   the kit does, and draws one `clear` or `button` part for each. `root`, `separator` and `button`
+ *   keep the kit toolbar's signatures, so `button` takes the consumer's `h.button`. The selection's size, `count`,
  *   lives in the consumer's model, and each button reports its press as the consumer's message.
  * - Parts: `action-bar-status`, `action-bar-positioner`, `action-bar`, `action-bar-count`,
  *   `action-bar-clear`, `action-bar-button`, `action-bar-button-label` and `action-bar-separator`,
@@ -36,32 +37,64 @@ import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
 import { Toolbar } from "effect/ui/kit";
 import type { ToolbarItem } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { actionBarVariants } from "@elmeragroup/fuse-core/components/action-bar/action-bar-variants";
 import { actionBarStrings } from "@elmeragroup/fuse-core/components/action-bar/intl/index";
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { X } from "@elmeragroup/fuse-core/icons/phosphor/x";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { Button } from "./button";
 import type { ButtonOptions } from "./button";
 import { ActionBarPresence } from "./internal/action-bar-presence";
+import { ENABLED, drawButton } from "./internal/button-surface";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { phosphorIcon } from "./internal/phosphor-icon";
-import { styled } from "./internal/styled";
-import type { TagBuilder } from "./internal/styled";
+import { makePressRelay, relayPresses } from "./internal/press-relay";
+import { attributed, styled, withFinished, withForward } from "./internal/styled";
+import type { Keyed, TagBuilder } from "./internal/styled";
+import type { ToolbarParts } from "./toolbar";
 
 const LocaleReader = makeLocaleReader("ActionBar");
+
+/**
+ * The buttons' presses, on a layer of Fuse's own, so a `click` handler the consumer sets on a
+ * button runs as well.
+ */
+const ActionPresses = makePressRelay("ActionBar", { preventDefault: false });
 
 const slots = actionBarVariants();
 const xIcon = phosphorIcon(X);
 
 /**
- * What `clear` and `button` take: the kit item's `value`, the consumer's `h.button` and the press.
- * The kit's `Toolbar` writes each item's `type` and disabled state from `items` and the bar's
- * `disabled`, so Button's `props` and `pending` are not taken.
+ * What `clear` takes: the kit item's `value`, the consumer's `h.button` and the press. The kit's
+ * `Toolbar` writes each item's `type` and disabled state from `items` and the bar's `disabled`, so
+ * Button's `props` and `pending` are not taken, here or by `button`.
  */
 export type ActionBarButtonOptions<Msg, R> = Pick<ButtonOptions<Msg, R>, "element" | "onPress"> & {
+  /** The value of this button's entry in `items`. */
+  readonly value: string;
+};
+
+/**
+ * The builder `button` takes: a keyed `<button>` builder with `disabled`, such as `h.button` or an
+ * `Html.VoidElement`. The kit toolbar's `button` types a bare `View.ElementBuilder` too, but Effect
+ * UI 4.2.0 calls `disabled` on it when the part is applied, which a bare builder lacks.
+ */
+export type ActionBarButtonElement = Keyed<"button"> & {
+  readonly disabled: (disabled: boolean) => View.PartTarget<"button">;
+};
+
+/**
+ * What `button` takes: the kit toolbar button's options and the press.
+ *
+ * @template Msg - The message the press sends.
+ * @template B - The consumer's builder.
+ */
+export type ActionBarActionOptions<Msg, B> = Pick<ButtonOptions<Msg, never>, "onPress"> & {
+  /** The consumer's `h.button`. */
+  readonly element: B;
   /** The value of this button's entry in `items`. */
   readonly value: string;
 };
@@ -73,7 +106,7 @@ export type ActionBarButtonOptions<Msg, R> = Pick<ButtonOptions<Msg, R>, "elemen
  */
 export type ActionBarParts<Msg> = {
   /** The consumer's `h.div`, drawn as the bar, the kit toolbar's root. */
-  readonly root: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly root: ToolbarParts["root"];
   /** The consumer's `h.span`, drawn as the count. Without children it reads "3 selected" in the locale. */
   readonly count: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
   /**
@@ -85,14 +118,19 @@ export type ActionBarParts<Msg> = {
     options: ActionBarButtonOptions<Msg, R> & { readonly label?: string | undefined }
   ) => ReturnType<typeof Button<Msg, R>>;
   /**
-   * An action on the selection, an extra-small ghost Button. Give it an icon marked
-   * `data-icon="inline-start"`, then its words in a `buttonLabel`.
+   * The consumer's `h.button`, drawn as an action on the selection, an extra-small ghost Button,
+   * the kit toolbar's `button`. Give it an icon marked `data-icon="inline-start"`, then its words
+   * in a `buttonLabel`. `onPress` is sent from a layer of the bar's own, so a `click` handler on
+   * the builder runs as well, and neither runs while the item is disabled.
    */
-  readonly button: <R = never>(options: ActionBarButtonOptions<Msg, R>) => ReturnType<typeof Button<Msg, R>>;
+  readonly button: (<B extends ActionBarButtonElement>(
+    options: ActionBarActionOptions<Msg, B>
+  ) => ReturnType<B["attr"]>) &
+    Pick<ToolbarParts["button"], "~R">;
   /** The consumer's `h.span`, drawn as a button's words, visually hidden while the bar's container is narrower than 28rem. */
   readonly buttonLabel: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
   /** The consumer's `h.div`, drawn as the toolbar's hairline between items. */
-  readonly separator: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly separator: ToolbarParts["separator"];
   /** Whether an item is disabled by its entry or by the bar. */
   readonly isDisabled: (value: string) => boolean;
 };
@@ -129,62 +167,90 @@ const draw = <Msg, RV>(h: Html.H<Msg>, options: ActionBarOptions<Msg, RV>, local
     key: options.key,
     props: { count: options.count },
     view: (presence) => {
-      const bar = Toolbar(h, {
-        props: { items: options.items, disabled: options.disabled, orientation: "horizontal" },
-        view: (toolbar) =>
-          options.view({
-            root: (element) =>
-              toolbar.root(
-                presence.bar(styled(element, slots.root(), { "data-slot": "action-bar" })).forward((node) =>
-                  node.attrs({
-                    "aria-label":
-                      options["aria-labelledby"] === undefined
-                        ? (options["aria-label"] ?? strings.format("label"))
-                        : options["aria-label"],
-                    "aria-labelledby": options["aria-labelledby"],
-                    "data-starting-style": presence.status === "starting" ? "" : undefined,
-                    "data-ending-style": presence.status === "ending" ? "" : undefined,
-                  })
-                )
-              ),
-            count: (element) =>
-              styled(element, slots.count(), { "data-slot": "action-bar-count" }).forward((node) =>
-                (node.content ?? []).length === 0 ? node.children(selected(presence.shown)) : node
-              ),
-            clear: ({ value, label, element, onPress }) =>
-              Button(h, {
-                onPress,
-                variant: "ghost",
-                size: "icon-xs",
-                element: toolbar.button({
-                  element: (element ?? h.button)
-                    .attrs({
-                      "data-slot": "action-bar-clear",
-                      "aria-label": label ?? strings.format("clear"),
+      const bar = relayPresses<Msg, RV>(h, ActionPresses, {
+        view: (press) =>
+          Toolbar(h, {
+            props: { items: options.items, disabled: options.disabled, orientation: "horizontal" },
+            view: (toolbar) =>
+              options.view({
+                root: (element) =>
+                  toolbar.root(
+                    withForward(
+                      presence.bar(styled(element, slots.root(), { "data-slot": "action-bar" })),
+                      () => ({
+                        attrs: {
+                          "aria-label":
+                            options["aria-labelledby"] === undefined
+                              ? (options["aria-label"] ?? strings.format("label"))
+                              : options["aria-label"],
+                          "aria-labelledby": options["aria-labelledby"],
+                          "data-starting-style": presence.status === "starting" ? "" : undefined,
+                          "data-ending-style": presence.status === "ending" ? "" : undefined,
+                        },
+                      })
+                    )
+                  ),
+                count: (element) =>
+                  withFinished(
+                    styled(element, slots.count(), { "data-slot": "action-bar-count" }),
+                    (node) => ({
+                      append: node.hasChildren ? [] : [selected(presence.shown)],
                     })
-                    .forward((node) =>
-                      (node.content ?? []).length === 0
-                        ? node.children(xIcon(h, { element: h.svg.attr("aria-hidden", "true") }))
-                        : node
-                    ),
-                  value,
-                }),
+                  ),
+                clear: ({ value, label, element, onPress }) =>
+                  Button(h, {
+                    onPress,
+                    variant: "ghost",
+                    size: "icon-xs",
+                    element: toolbar.button({
+                      element: (element ?? h.button)
+                        .attrs({
+                          "data-slot": "action-bar-clear",
+                          "aria-label": label ?? strings.format("clear"),
+                        })
+                        .forward((node) =>
+                          (node.content ?? []).length === 0
+                            ? node.children(xIcon(h, { element: h.svg.attr("aria-hidden", "true") }))
+                            : node
+                        ),
+                      value,
+                    }),
+                  }),
+                button: View.wrapPart(
+                  toolbar.button,
+                  <B extends ActionBarButtonElement>({
+                    value,
+                    element,
+                    onPress,
+                  }: ActionBarActionOptions<Msg, B>) => {
+                    // Button's ghost look on whatever builder the toolbar's item takes. The toolbar writes
+                    // the item's type and disabled state, and cancels the press of a disabled item.
+                    const drawn = drawButton(
+                      toolbar.button({
+                        element: attributed(element, { "data-slot": "action-bar-button" }),
+                        value,
+                      }),
+                      {
+                        recipe: buttonVariants({ variant: "ghost", size: "xs" }),
+                        size: "xs",
+                        status: ENABLED,
+                      }
+                    );
+                    // A disabled item sends no press. The kit cancels the click of a disabled, focusable
+                    // button only on the consumer's layer, so this layer checks the item itself.
+                    return onPress === undefined
+                      ? drawn
+                      : press(drawn, () => (toolbar.isDisabled(value) ? undefined : onPress));
+                  }
+                ),
+                buttonLabel: (element) =>
+                  styled(element, slots.buttonLabel(), { "data-slot": "action-bar-button-label" }),
+                separator: (element) =>
+                  toolbar.separator(
+                    styled(element, slots.separator(), { "data-slot": "action-bar-separator" })
+                  ),
+                isDisabled: toolbar.isDisabled,
               }),
-            button: ({ value, element, onPress }) =>
-              Button(h, {
-                onPress,
-                variant: "ghost",
-                size: "xs",
-                element: toolbar.button({
-                  element: (element ?? h.button).attr("data-slot", "action-bar-button"),
-                  value,
-                }),
-              }),
-            buttonLabel: (element) =>
-              styled(element, slots.buttonLabel(), { "data-slot": "action-bar-button-label" }),
-            separator: (element) =>
-              toolbar.separator(styled(element, slots.separator(), { "data-slot": "action-bar-separator" })),
-            isDisabled: toolbar.isDisabled,
           }),
       });
       return presence.region(h.div.attr("data-slot", "action-bar-region").class("contents")).children(

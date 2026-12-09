@@ -44,29 +44,39 @@ const InputGroupFixture = Html.component({
     const p = h.props;
     const onUpdate = ({ value }: { readonly value: string }) => GroupMessage.Updated({ value });
     return p.textarea
-      ? InputGroup.Root(h.div, { size: p.size }).children(
-          InputGroup.Textarea(h, {
-            element: h.textarea.attr("aria-label", "Message"),
-            props: { value: model.value, disabled: p.disabled },
-            onUpdate,
-          }),
-          InputGroup.Addon(h.div, { align: "block-end" }).children(InputGroup.Text(h.span).children("0/200"))
-        )
-      : InputGroup.Root(h.div, { size: p.size }).children(
-          InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("NO")),
-          InputGroup.Input(h, {
-            element: h.input.attr("aria-label", "Account"),
-            props: { value: model.value, disabled: p.disabled },
-            onUpdate,
-          }),
-          InputGroup.Addon(h.div, { align: "inline-end" }).children(
-            InputGroup.Button(h, {
-              size: "icon-sm",
-              element: h.button.attr("aria-label", "Clear"),
-              props: { disabled: p.disabled },
-            }).children(X(h, { element: h.svg }))
-          )
-        );
+      ? InputGroup.Root(h, {
+          key: "textarea",
+          size: p.size,
+          children: [
+            InputGroup.Textarea(h, {
+              element: h.textarea.attr("aria-label", "Message"),
+              props: { value: model.value, disabled: p.disabled },
+              onUpdate,
+            }),
+            InputGroup.Addon(h.div, { align: "block-end" }).children(
+              InputGroup.Text(h.span).children("0/200")
+            ),
+          ],
+        })
+      : InputGroup.Root(h, {
+          key: "input",
+          size: p.size,
+          children: [
+            InputGroup.Addon(h.div).children(InputGroup.Text(h.span).children("NO")),
+            InputGroup.Input(h, {
+              element: h.input.attr("aria-label", "Account"),
+              props: { value: model.value, disabled: p.disabled },
+              onUpdate,
+            }),
+            InputGroup.Addon(h.div, { align: "inline-end" }).children(
+              InputGroup.Button(h, {
+                size: "icon-sm",
+                element: h.button.attr("aria-label", "Clear"),
+                props: { disabled: p.disabled },
+              }).children(X(h, { element: h.svg }))
+            ),
+          ],
+        });
   },
 });
 

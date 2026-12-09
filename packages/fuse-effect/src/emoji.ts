@@ -38,11 +38,10 @@ const face =
       ? { focusable: "false", role: "img", "aria-label": label }
       : { "aria-hidden": "true", focusable: "false" };
     return drawOn(
-      h,
       element,
       { ...svgText(art.root, instanceIds(undefined)), "data-slot": "emoji", ...naming },
       undefined,
-      artChildren(h, art, undefined)
+      artChildren(art, undefined)
     );
   };
 

@@ -4,9 +4,10 @@
  *
  * **Compatibility with React Fuse**
  *
- * - Kit shape: no kit module. Each part is a view function, as the kit's `Separator` is: it takes
- *   the consumer's `h` and an optional `element`, and returns the builder, so the consumer chains
- *   classes, attributes and children on it. The Frame keeps no state.
+ * - Kit shape: no kit module. `Frame` holds one view function per part, as the kit's `Separator`
+ *   is one: each takes the consumer's `h` and an optional `element` of the part's tag, and returns
+ *   the builder, so the consumer chains classes, attributes and children on it. The Frame keeps no
+ *   state.
  * - Parts: `frame` with `data-layout`, `frame-panel` with `data-sole-table`, `frame-panel-header`,
  *   `frame-panel-title`, `frame-panel-description` and `frame-panel-footer`, as React Fuse writes
  *   them.
@@ -57,8 +58,8 @@ const holdsOnlyTable = (content: ReadonlyArray<View.Node<unknown, unknown>> | un
 };
 
 /**
- * The Frame surface: an optional `FrameHeader`, then panels and Tables, then an optional
- * `FrameFooter`. Each item takes the Frame's corner, the layout's gutter, seams and flush edges, and
+ * The Frame surface: an optional `Frame.Header`, then panels and Tables, then an optional
+ * `Frame.Footer`. Each item takes the Frame's corner, the layout's gutter, seams and flush edges, and
  * the Frame's text inset. A panel inside any other wrapper, such as a `div`, is a plain panel that
  * rounds with `rounded-xl`.
  *
@@ -68,7 +69,7 @@ const holdsOnlyTable = (content: ReadonlyArray<View.Node<unknown, unknown>> | un
  * @param options - `element`, the consumer's `h.div`, and `layout`, `gutter` when left out.
  * @returns The `<div>` builder.
  */
-export const FrameRoot = <Msg, R = never>(
+const Root = <Msg, R = never>(
   h: Html.H<Msg>,
   options: {
     readonly element?: TagBuilder<Msg, R, "div"> | undefined;
@@ -92,21 +93,22 @@ export const FrameRoot = <Msg, R = never>(
  * @param options - `element`, the consumer's `h.div`.
  * @returns The `<div>` builder.
  */
-export const FramePanel = <Msg, R = never>(
+const Panel = <Msg, R = never>(
   h: Html.H<Msg>,
   options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
 ): TagBuilder<Msg, R, "div"> =>
   styled(
-    (options.element ?? h.div)
-      .attr("data-slot", "frame-panel")
-      // Set before the class hook, so it runs last and reads every child the consumer chained.
-      .forward((node) => node.attr("data-sole-table", String(holdsOnlyTable(node.content)))),
-    framePanelClass
+    // Set before the class hook, so it runs last and reads every child the consumer chained.
+    (options.element ?? h.div).forward((node) =>
+      node.attr("data-sole-table", String(holdsOnlyTable(node.content)))
+    ),
+    framePanelClass,
+    { "data-slot": "frame-panel" }
   );
 
 /**
- * A header band in the Frame's muted surface, usually holding a `FrameTitle` and a
- * `FrameDescription`. A Collapsible trigger as its direct child takes the whole band and turns a
+ * A header band in the Frame's muted surface, usually holding a `Frame.Title` and a
+ * `Frame.Description`. A Collapsible trigger as its direct child takes the whole band and turns a
  * trailing icon half a turn while its panel is open.
  *
  * @template Msg - The message the header's children send.
@@ -115,7 +117,7 @@ export const FramePanel = <Msg, R = never>(
  * @param options - `element`, the consumer's `h.header`.
  * @returns The `<header>` builder.
  */
-export const FrameHeader = <Msg, R = never>(
+const Header = <Msg, R = never>(
   h: Html.H<Msg>,
   options: { readonly element?: TagBuilder<Msg, R, "header"> | undefined } = {}
 ): TagBuilder<Msg, R, "header"> =>
@@ -130,7 +132,7 @@ export const FrameHeader = <Msg, R = never>(
  * @param options - `element`, the consumer's `h.div`.
  * @returns The `<div>` builder.
  */
-export const FrameTitle = <Msg, R = never>(
+const Title = <Msg, R = never>(
   h: Html.H<Msg>,
   options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
 ): TagBuilder<Msg, R, "div"> =>
@@ -145,7 +147,7 @@ export const FrameTitle = <Msg, R = never>(
  * @param options - `element`, the consumer's `h.div`.
  * @returns The `<div>` builder.
  */
-export const FrameDescription = <Msg, R = never>(
+const Description = <Msg, R = never>(
   h: Html.H<Msg>,
   options: { readonly element?: TagBuilder<Msg, R, "div"> | undefined } = {}
 ): TagBuilder<Msg, R, "div"> =>
@@ -160,8 +162,11 @@ export const FrameDescription = <Msg, R = never>(
  * @param options - `element`, the consumer's `h.footer`.
  * @returns The `<footer>` builder.
  */
-export const FrameFooter = <Msg, R = never>(
+const Footer = <Msg, R = never>(
   h: Html.H<Msg>,
   options: { readonly element?: TagBuilder<Msg, R, "footer"> | undefined } = {}
 ): TagBuilder<Msg, R, "footer"> =>
   styled(options.element ?? h.footer, frameFooterClass, { "data-slot": "frame-panel-footer" });
+
+/** The Frame and its parts. */
+export const Frame = { Root, Panel, Header, Title, Description, Footer };

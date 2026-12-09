@@ -56,7 +56,7 @@ import type {
   ToggleGroupEvents as KitToggleGroupEvents,
   ToggleGroupProps as KitToggleGroupProps,
 } from "effect/ui/kit";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import {
   segmentedItemInset,
@@ -65,7 +65,7 @@ import {
 import { toggleVariants } from "@elmeragroup/fuse-core/components/toggle/toggle-variants";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { styled } from "./internal/styled";
+import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import type { ToggleSize, ToggleVariant } from "./toggle";
 
@@ -145,15 +145,13 @@ export type ToggleGroupOptions<V extends string, Msg, RV, RF> = View.Child.Optio
  * @returns The builder with the hook, typed as its `attr` returns it.
  */
 const withGap = <B extends View.PartTarget<"div">>(element: B, spacing: number): ReturnType<B["attr"]> => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
   const own = `--gap:${String(spacing)}`;
-  const out = element.forward((node) => {
+  return withForward(element, (node) => {
     const consumer = node.elementAttrs.style;
-    return node.attr("style", consumer === undefined || consumer.trim() === "" ? own : `${own};${consumer}`);
+    return {
+      attrs: { style: consumer === undefined || consumer.trim() === "" ? own : `${own};${consumer}` },
+    };
   });
-  // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return out as ReturnType<B["attr"]>;
 };
 
 /**

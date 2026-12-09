@@ -127,7 +127,7 @@ import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-ex
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
-import { styled } from "./internal/styled";
+import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Select");
@@ -168,6 +168,9 @@ export type SelectSize = "sm" | "default";
 /** The kit select for values of type `V`. */
 type KitSelectOf<V extends string> = ReturnType<typeof makeKitSelect<V>>;
 
+/** The parts the kit's select for the values `V` hands its view. */
+type KitSelectParts<V extends string> = Component.Headless.Parts<KitSelectOf<V>>;
+
 /** What `triggerWithCaret` takes besides the consumer's builder. */
 export type SelectTriggerOptions = {
   /** The trigger's control size, written as `data-size`. `default` when left out. */
@@ -183,17 +186,13 @@ export type SelectContentOptions = {
 /**
  * The parts a Fuse select gives its `view`: the kit select's state and its parts drawn from Fuse's
  * recipe, with `triggerWithCaret`, `itemRow` and `content`, which draw several parts at once, as
- * React Fuse's `Select.Trigger`, `Select.Item` and `Select.Content` do. The `trigger`, `icon`,
- * `item`, `itemText`, `itemIndicator`, `backdrop`, `positioner`, `popup`, `list`, `arrow`,
- * `scrollUpArrow` and `scrollDownArrow` keep the kit's names and signatures.
+ * React Fuse's `Select.Trigger`, `Select.Item` and `Select.Content` do. Every part named after the
+ * kit's keeps the kit's signature.
  *
  * @template Msg - The message the select's view sends.
  * @template V - The values the select holds.
  */
-export type SelectParts<Msg, V extends string = string> = Omit<
-  Component.Headless.Parts<KitSelectOf<V>>,
-  "value" | "group" | "groupLabel" | "separator"
-> & {
+export type SelectParts<Msg, V extends string = string> = KitSelectParts<V> & {
   /**
    * The consumer's `h.button`, drawn as the trigger with the caret after the consumer's children,
    * at the trigger's `size`, as React Fuse's `Select.Trigger` draws it. It draws the `trigger` part
@@ -204,7 +203,7 @@ export type SelectParts<Msg, V extends string = string> = Omit<
     options?: SelectTriggerOptions
   ) => TagBuilder<Msg, R, "button">;
   /** The consumer's `h.span`, drawn as the selected option's label, or the placeholder. */
-  readonly value: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
+  readonly value: KitSelectParts<V>["value"];
   /**
    * The consumer's `h.div`, drawn as an option with its label and its check while it is selected,
    * as React Fuse's `Select.Item` draws it. The label is `label`, or the option's label in `items`
@@ -215,17 +214,11 @@ export type SelectParts<Msg, V extends string = string> = Omit<
     ...label: C
   ) => TagBuilder<Msg, R | View.Requirements<C[number]>, "div">;
   /** The consumer's `h.div`, drawn around related options. `group` names the group for its label. */
-  readonly group: <R = never>(options: {
-    readonly element: TagBuilder<Msg, R, "div">;
-    readonly group: string;
-  }) => TagBuilder<Msg, R, "div">;
+  readonly group: KitSelectParts<V>["group"];
   /** The consumer's `h.div`, drawn as the label that names the options of the `group` it sits in. */
-  readonly groupLabel: <R = never>(options: {
-    readonly element: TagBuilder<Msg, R, "div">;
-    readonly group: string;
-  }) => TagBuilder<Msg, R, "div">;
+  readonly groupLabel: KitSelectParts<V>["groupLabel"];
   /** The consumer's `h.div`, drawn as a line between groups of options. */
-  readonly separator: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly separator: KitSelectParts<V>["separator"];
   /**
    * The positioner, the popup and the list around `body`, with a scroll arrow at each end of the
    * list. It draws the `positioner`, `popup`, `list`, `scrollUpArrow` and `scrollDownArrow` parts.
@@ -285,7 +278,7 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                   view: (pages) =>
                     StillPointerGuard(h, {
                       view: (still) => {
-                        type Parts = Component.Headless.Parts<KitSelectOf<V>>;
+                        type Parts = KitSelectParts<V>;
                         const positioner: Parts["positioner"] = excluded
                           ? excludedLayer
                           : (element) =>
@@ -412,14 +405,15 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                               element: styled(element, contentSlots.label(), { "data-slot": "select-label" }),
                               group,
                             }),
+                          // A listbox owns options and groups only, so the line is presentational, as Base
+                          // UI's is; the kit's `role="separator"` fails axe's aria-required-children.
                           separator: (element) =>
-                            select
-                              .separator(
+                            attributed(
+                              select.separator(
                                 styled(element, contentSlots.separator(), { "data-slot": "select-separator" })
-                              )
-                              // A listbox owns options and groups only, so the line is presentational, as Base
-                              // UI's is; the kit's `role="separator"` fails axe's aria-required-children.
-                              .attrs({ role: "presentation", "aria-orientation": undefined }),
+                              ),
+                              { role: "presentation", "aria-orientation": undefined }
+                            ),
                           content: (contentOptions, ...body) =>
                             positioner(h.div).children(
                               popup(h.div.class(contentOptions.class)).children(

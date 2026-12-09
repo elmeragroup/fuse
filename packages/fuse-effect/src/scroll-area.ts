@@ -98,9 +98,10 @@ export type ScrollAreaParts<Msg> = Omit<KitParts, "scrollbar"> & {
    * `type` when left out, and sets `keepMounted` unless that is given. `orientation` is the area's
    * when left out.
    */
-  readonly scrollbar: <B extends View.PartTarget<"div">, T extends View.PartTarget<"div">>(
+  readonly scrollbar: (<B extends View.PartTarget<"div">, T extends View.PartTarget<"div">>(
     options: KitScrollbarOptions<B, T> & { readonly type?: ScrollAreaType | undefined }
-  ) => ScrollbarOf<B, T> | undefined;
+  ) => ScrollbarOf<B, T> | undefined) &
+    Pick<KitParts["scrollbar"], "~R">;
   /**
    * The consumer's `h.span`, drawn as the empty sibling that paints the viewport's focus outline.
    * Draw it after the scrollbars and the corner, as the root's last child.
@@ -148,15 +149,7 @@ const slotted = <B extends View.PartTarget<string>>(
   element: B,
   recipe: string,
   slot: string
-): ReturnType<B["attr"]> => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
-  return styled(
-    element,
-    recipe,
-    element.elementAttrs["data-slot"] === undefined ? { "data-slot": slot } : {}
-  );
-};
+): ReturnType<B["attr"]> => styled(element, recipe, {}, { defaultSlot: slot });
 
 const ROOT_CLASS = cn("relative flex flex-col overflow-hidden");
 // The flex column hands the viewport the root's resolved height, so a max height caps and scrolls

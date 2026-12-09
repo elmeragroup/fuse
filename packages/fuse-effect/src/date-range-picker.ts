@@ -34,8 +34,8 @@
  *   attributes; `startInput` and `endInput`, `date-picker-input`, the kit inputs, named "Start
  *   Date" and "End Date" and the label in the locale's words, and described as the box is;
  *   `separator`, `date-range-picker-separator`, the en dash between them, hidden from assistive
- *   technology; `trigger`, `date-picker-trigger`, the kit popover's trigger, a ghost `icon-sm`
- *   button named "Calendar" and the label, with the `CalendarBlank` glyph unless it has children;
+ *   technology; `trigger`, `date-picker-trigger`, the kit popover's trigger with the kit's options,
+ *   a ghost `icon-sm` button named "Calendar" and the label, with the `CalendarBlank` glyph unless it has children;
  *   `portal`, `positioner` and `popup`, `date-picker-popup`, the kit popover's, drawn as React
  *   Fuse's popover popup and named as the trigger; `calendar`, which takes a view of the
  *   calendar's parts, as Fuse's RangeCalendar draws them, with `root` padded as React Fuse's
@@ -131,7 +131,7 @@ import { LocalizedStringFormatter } from "@internationalized/string";
 import * as DateTime from "effect/DateTime";
 import type * as Html from "effect/ui/html/Html";
 import type * as Positioning from "effect/ui/kit/Positioning";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { dateInputVariants } from "@elmeragroup/fuse-core/components/date-field/date-input-variants";
 import { datePickerVariants } from "@elmeragroup/fuse-core/components/date-picker/date-picker-variants";
@@ -169,7 +169,7 @@ import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
 import { ordered, rangeCalendarView } from "./internal/range-calendar-grid";
 import type { RangeCalendarParts } from "./internal/range-calendar-grid";
-import { styled } from "./internal/styled";
+import { decorativeVoidElement, styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("DateRangePicker");
@@ -233,7 +233,7 @@ export type DateRangePickerEvents =
   | { readonly _tag: "RequestedClose"; readonly reason: DateRangePickerChangeReason }
   | { readonly _tag: "RequestedMonth"; readonly month: DateTime.Utc };
 
-type PopoverParts = Pick<RangeCoreParts, "portal" | "positioner" | "popup">;
+type PopoverParts = Pick<RangeCoreParts, "portal" | "positioner" | "popup" | "trigger">;
 
 /**
  * The parts a Fuse date range picker gives its `view`.
@@ -260,8 +260,11 @@ export type DateRangePickerParts<Msg> = PresetParts<Msg, { readonly range: DateR
     readonly separator: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
     /** The end's kit input, named "End Date" and the label. */
     readonly endInput: <B extends View.PartTarget<"input">>(element: B) => ReturnType<B["attr"]>;
-    /** The kit popover's trigger, `date-picker-trigger`. */
-    readonly trigger: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+    /**
+     * The kit popover's trigger, `date-picker-trigger`, which takes the kit's options. It is
+     * disabled while the picker is disabled or read-only, whatever its own `disabled`.
+     */
+    readonly trigger: RangeCoreParts["trigger"];
     /** The start's time input under the calendar, for `startTime`, or `null` without it. */
     readonly startTimeField: <R = never>(element: TimeInputBuilder<Msg, R>) => View.Content<Msg, R> | null;
     /** The end's time input under the calendar, for `endTime`, or `null` without it. */
@@ -530,24 +533,21 @@ export const DateRangePicker = <Msg, RV = never>(
             message: string,
             focusTo: string
           ) =>
-            View.build(
-              core.validity(
-                h.input
-                  .attrs(
-                    present({
-                      type: "text",
-                      tabindex: "-1",
-                      "aria-hidden": "true",
-                      class: dateInputVariants().hiddenInput(),
-                      form: props.form,
-                      ...attrs,
-                    })
-                  )
-                  .disabled(disabled),
-                message,
-                focusTo
-              ),
-              []
+            core.validity(
+              decorativeVoidElement("input")
+                .attrs(
+                  present({
+                    type: "text",
+                    tabindex: "-1",
+                    "aria-hidden": "true",
+                    class: dateInputVariants().hiddenInput(),
+                    form: props.form,
+                    ...attrs,
+                  })
+                )
+                .disabled(disabled),
+              message,
+              focusTo
             );
           // The popup and the time inputs in it leave the page while it is closed, so the field box
           // keeps each named time's form value, as the kit's DateFields keep the ends'. While the
@@ -648,7 +648,7 @@ export const DateRangePicker = <Msg, RV = never>(
                           })
                         ),
                       group: (element) =>
-                        editBuilt(
+                        withForward(
                           core.keys.group(
                             styled(
                               element,
@@ -666,10 +666,7 @@ export const DateRangePicker = <Msg, RV = never>(
                               })
                             )
                           ),
-                          (built) =>
-                            boxInputs.length === 0
-                              ? built
-                              : { ...built, children: [...built.children, ...boxInputs] }
+                          () => ({ append: boxInputs })
                         ),
                       startInput: endInput("start"),
                       endInput: endInput("end"),
@@ -678,16 +675,16 @@ export const DateRangePicker = <Msg, RV = never>(
                           "data-slot": "date-range-picker-separator",
                           "aria-hidden": "true",
                         }),
-                      trigger: (element) =>
+                      trigger: ({ element, disabled: triggerDisabled, ...hover }) =>
                         drawTrigger(
-                          h,
                           core.trigger({
+                            ...hover,
                             element: triggerBuilder(element, {
                               triggerId,
                               name,
                               description: describedBy,
                             }),
-                            disabled: disabled || readOnly,
+                            disabled: disabled || readOnly || triggerDisabled === true,
                           }),
                           readOnly
                         ),

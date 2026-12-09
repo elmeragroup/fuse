@@ -27,6 +27,64 @@ import type {
  *   patched build of the installed one.
  */
 
+/**
+ * The Effect UI renderer's internal modules that build nodes by hand, for `fuse/no-effect-vnode-build`.
+ * Each draws or walks nodes Fuse made itself, or builds an element only to draw it. Upstream debt
+ * goes in `EFFECT_UI_BASELINE` instead.
+ */
+const EFFECT_NODE_BUILDERS: ReadonlyArray<string> = [
+  // Walk nodes Fuse made: DataTable's and DataTableFilter's walks over their own composition.
+  "packages/fuse-effect/src/internal/view-tree.ts",
+  "packages/fuse-effect/src/internal/data-table-content.ts",
+  "packages/fuse-effect/src/internal/filter-bar.ts",
+  // Builds ConfirmButton's label to find its runs of text, which it draws whole as the children.
+  "packages/fuse-effect/src/internal/confirm-button-label.ts",
+];
+
+/** The Effect UI contract rules a baseline entry turns off. */
+type EffectUiRule =
+  | "fuse/no-effect-type-assertion"
+  | "fuse/no-effect-owned-access"
+  | "fuse/no-effect-element-builder-check"
+  | "fuse/no-effect-vnode-build"
+  | "fuse/no-effect-vnode-weak-channel"
+  | "fuse/no-consumer-layer-behavior";
+
+/**
+ * The modules that still break an Effect UI contract rule, by rule, each a path relative to the
+ * repo root. Every entry is upstream debt, which a later `effect/ui` release lets Fuse pay.
+ */
+type EffectUiBaseline = Readonly<Record<EffectUiRule, ReadonlyArray<string>>>;
+
+const EFFECT_UI_BASELINE: EffectUiBaseline = {
+  // Upstream debt (#1433): `effect/ui`'s calendar day exposes no state on its part, so
+  // `calendar-grid.ts` reads a built kit day back through a cast and an element-builder check.
+  "fuse/no-effect-type-assertion": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
+  "fuse/no-effect-owned-access": [],
+  "fuse/no-effect-element-builder-check": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
+  "fuse/no-effect-vnode-build": [
+    // Upstream debt (#1434): an `effect/ui` `forward` hook adds children only after the consumer's,
+    // so `timeline-status.ts` builds a timeline item to put its hidden status text before its
+    // children, for a screen reader to read the status before the title, and
+    // `range-calendar-grid.ts` builds its root to put its prompt before the root's children.
+    "packages/fuse-effect/src/internal/timeline-status.ts",
+    "packages/fuse-effect/src/internal/range-calendar-grid.ts",
+    // Upstream debt (#1433): `effect/ui`'s calendar day exposes no state on its part, so
+    // `calendar-grid.ts` edits the day and the cell `editBuilt` built and builds a kit day to read
+    // its state back.
+    "packages/fuse-effect/src/internal/calendar-grid.ts",
+  ],
+  "fuse/no-effect-vnode-weak-channel": [],
+  "fuse/no-consumer-layer-behavior": [],
+};
+
+/** One override per baselined rule, which turns the rule off in its baseline's modules. */
+function effectUiBaseline(baseline: EffectUiBaseline) {
+  return Object.entries(baseline).flatMap(([rule, files]) =>
+    files.length === 0 ? [] : [{ files: [...files], rules: { [rule]: "off" as const } }]
+  );
+}
+
 /** One `no-restricted-imports` path entry. */
 type RestrictedPath = {
   readonly name: string;
@@ -659,6 +717,41 @@ export default defineConfig({
         "fuse/owned-class-tokens": ["error", OVERLAY_AND_MENU_OWNED_TOKENS],
       },
     },
+    {
+      // The Effect UI renderer's contracts with the kit, in AGENTS.md: typed parts with no casts, no
+      // reads of the kit's layers or built nodes, no facts passed past the view, and behavior on a
+      // consumer's builder only in a `p.part` layer of Fuse's own.
+      files: ["packages/fuse-effect/src/**/*.ts"],
+      rules: {
+        "fuse/no-effect-type-assertion": "error",
+        "fuse/no-effect-owned-access": "error",
+        "fuse/no-effect-element-builder-check": "error",
+        "fuse/no-effect-vnode-build": "error",
+        "fuse/no-effect-vnode-weak-channel": "error",
+        "fuse/no-consumer-layer-behavior": "error",
+      },
+    },
+    {
+      // The internal modules that build nodes by hand, each with its reason in `EFFECT_NODE_BUILDERS`.
+      files: [...EFFECT_NODE_BUILDERS],
+      rules: { "fuse/no-effect-vnode-build": "off" },
+    },
+    {
+      // The one bridge between a part's `View.PartTarget` and the builder it is at run time.
+      files: ["packages/fuse-effect/src/internal/styled.ts"],
+      rules: {
+        "fuse/no-effect-type-assertion": "off",
+        "fuse/no-effect-element-builder-check": "off",
+      },
+    },
+    {
+      // Every cast left in the Effect UI renderer, its tests and scripts states why it holds.
+      files: ["packages/fuse-effect/**/*.ts"],
+      rules: {
+        "anti-slop/require-safety-comment-for-type-assertion": "error",
+      },
+    },
+    ...effectUiBaseline(EFFECT_UI_BASELINE),
     {
       // Core's DOM modules run in both renderers' mounts and listeners, which also serve nodes from a
       // same-origin frame.

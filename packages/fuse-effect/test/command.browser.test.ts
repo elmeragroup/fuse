@@ -503,7 +503,7 @@ describe("Command grouped", () => {
           h.div.children(
             command.searchInput(),
             command.list(h.div).children(
-              command.groups.map(({ group, items }) =>
+              command.itemGroups.map(({ group, items }) =>
                 command.group({ element: h.div.key(group), group }).children(
                   command.groupLabel({ element: h.div, group }).children(group),
                   items.map((item) =>

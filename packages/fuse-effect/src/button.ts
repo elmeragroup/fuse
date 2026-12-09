@@ -37,12 +37,8 @@ import type { ButtonElement } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
 import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
-import { SpinnerGap } from "@elmeragroup/fuse-core/icons/phosphor/spinner-gap";
 
-import { phosphorIcon } from "./internal/phosphor-icon";
-import { styled } from "./internal/styled";
-
-const spinner = phosphorIcon(SpinnerGap);
+import { buttonStatus, drawButton, pendingIndicatorOf } from "./internal/button-surface";
 
 type ButtonRecipe = NonNullable<Parameters<typeof buttonVariants>[0]>;
 
@@ -93,48 +89,26 @@ export const Button = <Msg, R = never>(
 ): ButtonElement<Msg, R> => {
   const { variant, size, pending, pendingIndicator, element, props, ...kit } = options;
   const resolvedSize = size ?? "default";
-  const isPending = pending ?? false;
-  // `null` and `false` opt out of the indicator and of the recipe's icon swap; `undefined` is the
-  // spinner.
-  const showsIndicator = isPending && pendingIndicator !== null && pendingIndicator !== false;
+  const status = buttonStatus({ ...props, pending, pendingIndicator });
+  const indicator = pendingIndicatorOf(h, status);
   const base: ButtonElement<Msg, R> = element ?? h.button;
   return KitButton<Msg, R>(h, {
     ...kit,
-    // The kit's pending pattern: disabled, and focusable unless the consumer says otherwise.
-    props: isPending
-      ? { ...props, disabled: true, focusableWhenDisabled: props?.focusableWhenDisabled ?? true }
-      : props,
-    element: styled(
-      base
-        .attrs({
-          "data-size": resolvedSize,
-          "data-skeleton-part": "button",
-          "data-pending": isPending ? "true" : undefined,
-          "data-pending-indicator": showsIndicator ? "true" : undefined,
-        })
-        // Written only while pending, so a consumer's own `aria-busy` stays otherwise.
-        .forward((node) => (isPending ? node.attr("aria-busy", "true") : node))
-        // A part the button is composed on keeps its own slot, as `dialog-trigger` does under React
-        // Fuse's `render={<Button />}`. The indicator comes after the consumer's children, and
-        // `order-first` draws it at the leading edge, as React Fuse's does. It is decorative: the
-        // label and `aria-busy` carry the state.
-        .forward((node) => {
-          const slotted =
-            node.elementAttrs["data-slot"] === undefined ? node.attr("data-slot", "button") : node;
-          return showsIndicator
-            ? slotted.children(
-                h.span
-                  .attrs({
-                    "data-slot": "button-pending-indicator",
-                    "data-icon": "inline-start",
-                    "aria-hidden": "true",
-                  })
-                  .class("pointer-events-none order-first inline-flex shrink-0 items-center justify-center")
-                  .children(pendingIndicator ?? spinner(h, { element: h.svg.class("animate-spin") }))
-              )
-            : slotted;
-        }),
-      buttonVariants({ variant: variant ?? "default", size: resolvedSize })
+    // A pending button is the kit's disabled button, focusable unless `focusableWhenDisabled` is
+    // `false`. Otherwise the kit gets the consumer's props as they are.
+    props:
+      status._tag === "Pending"
+        ? { ...props, disabled: true, focusableWhenDisabled: status.focusable }
+        : props,
+    element: drawButton(
+      // The indicator comes after the consumer's children, and `order-first` draws it at the leading
+      // edge, as React Fuse's does.
+      indicator === null ? base : base.forward((node) => node.children(indicator)),
+      {
+        recipe: buttonVariants({ variant: variant ?? "default", size: resolvedSize }),
+        size: resolvedSize,
+        status,
+      }
     ),
   });
 };

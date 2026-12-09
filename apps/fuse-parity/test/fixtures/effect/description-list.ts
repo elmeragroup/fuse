@@ -32,23 +32,17 @@ const DescriptionListFixture = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) =>
-    DescriptionList(h, {
-      view: (list) =>
-        list
-          .root(h.div)
-          .children(
-            list.heading(h.h2).children("Customer"),
-            list
-              .content(h.dl, { layout: h.props.layout, dividers: h.props.dividers })
-              .children(
-                DESCRIPTION_LIST_ROWS.map(([term, details]) =>
-                  list
-                    .item(h.div.key(term))
-                    .children(list.term(h.dt).children(term), list.details(h.dd).children(details))
-                )
-              )
-          ),
-    }),
+    DescriptionList.Root(h).children(
+      DescriptionList.Heading(h).children("Customer"),
+      DescriptionList.Content(h, { layout: h.props.layout, dividers: h.props.dividers }).children(
+        DESCRIPTION_LIST_ROWS.map(([term, details]) =>
+          DescriptionList.Item(h, { element: h.div.key(term) }).children(
+            DescriptionList.Term(h).children(term),
+            DescriptionList.Details(h).children(details)
+          )
+        )
+      )
+    ),
 });
 
 /**

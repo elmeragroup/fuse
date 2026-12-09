@@ -53,7 +53,10 @@ import { Input } from "./input";
 import type { InputSize } from "./input";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { NumericFilter, stripNonDigits } from "./internal/numeric-filter";
+import { makeNumericFilter, stripNonDigits } from "./internal/numeric-filter";
+
+/** The numeric filter's owner of TextField. */
+const TextFieldFilter = makeNumericFilter("TextField");
 
 /** The look: a card around the field, or an input that shows its box on hover and focus only. */
 export type TextFieldVariant = "card" | "inline";
@@ -198,7 +201,9 @@ export const TextField = <Msg, R = never>(h: Html.H<Msg>, options: TextFieldOpti
           hasIcon ? h.div.class(slots.iconContainer()).children(icon) : null
         );
       return frame.draw(
-        numeric ? NumericFilter(h, { view: (rule) => box(rule.input(control)) }) : box(control)
+        numeric
+          ? TextFieldFilter(h, { props: { numeric }, view: (rule) => box(rule.input(control)) })
+          : box(control)
       );
     },
   });

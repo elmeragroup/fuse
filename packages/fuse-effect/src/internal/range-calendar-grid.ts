@@ -25,9 +25,10 @@ import {
   toDay,
   withPresent,
 } from "./calendar-grid";
-import type { GridMonth, GridParts, Keyed, KitDay } from "./calendar-grid";
+import type { GridMonth, GridParts, KitDay } from "./calendar-grid";
 import { EnterRepeatGuard } from "./enter-repeat-guard";
 import { styled } from "./styled";
+import type { Keyed } from "./styled";
 
 type KitParts = Component.Headless.Parts<typeof KitRangeCalendar>;
 
@@ -214,7 +215,9 @@ export const rangeCalendarView = <Msg, RV>(
             ),
           });
           const [first, ...rest] = parts.months;
-          // The prompt goes first, so the consumer's last child stays the root's last.
+          // The prompt goes first, so the consumer's last child stays the root's last. A `forward`
+          // hook adds children only after the consumer's, which is upstream debt (#1434), so the
+          // root is built to put the prompt in front.
           const root: KitParts["root"] = View.wrapPart(
             calendar.root,
             <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>

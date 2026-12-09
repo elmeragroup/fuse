@@ -77,7 +77,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selectionItemShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/item";
 import { labelTypeClass } from "@elmeragroup/fuse-core/styles/label-type";
 
-import { elementMount } from "./internal/element-mount";
+import { elementMount, mountPart } from "./internal/element-mount";
 import { SelectionLayoutReader } from "./internal/selection-layout";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -88,6 +88,13 @@ const RouteSubSectionClicks = elementMount("Fuse.SelectionItem.RouteSubSectionCl
   row.addEventListener("click", route);
   return () => row.removeEventListener("click", route);
 });
+
+/**
+ * The selectable SubSection's click routing as a headless part, as the kit draws its own behavior:
+ * `root` adds the routing's mount in a layer of its own, so a consumer's `onMount` on the row's
+ * `element` keeps its slot and both run.
+ */
+const SubSectionClicks = mountPart("FuseSelectionItemSubSectionClicks", RouteSubSectionClicks);
 
 /** The elements a `<label>` can name, the first of which an unpointed label names. */
 const LABELABLE = "button, input:not([type='hidden']), meter, output, progress, select, textarea";
@@ -227,7 +234,7 @@ const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptio
         ),
         attributes
       );
-      return (selectable ? root.onMount(RouteSubSectionClicks()) : root).children(
+      const row = root.children(
         h.label
           .class(cn(labelClass, selectable ? null : labelRowTargetClass))
           .children(position === "end" ? [rowCluster, controlSlot] : [controlSlot, rowCluster]),
@@ -238,6 +245,9 @@ const Shell = <Msg, RV = never>(h: Html.H<Msg>, options: SelectionItemShellOptio
               .children(position === "end" ? [subCluster, spacer] : [spacer, subCluster])
           : null
       );
+      // The routing's owner stays whether or not the row is selectable, so turning the option on or
+      // off keeps the row's nodes.
+      return SubSectionClicks(h, { view: (clicks) => (selectable ? clicks.root(row) : row) });
     },
   });
 };

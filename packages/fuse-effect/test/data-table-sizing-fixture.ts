@@ -12,7 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import { whilePointerPressed } from "../../fuse/test/pointer-press.ts";
 import { roleNamed } from "../../fuse/test/role-named.ts";
 import * as DataTable from "../src/data-table";
-import { FrameRoot } from "../src/frame";
+import { Frame } from "../src/frame";
 import { mountEffect } from "./mount";
 
 /** One support ticket, as React Fuse's ticket tables list them. */
@@ -457,7 +457,7 @@ const Sizing = Html.component({
         }
         case "framed": {
           const compact = DataTable.derive(CompactTickets, TICKETS, model.table);
-          return FrameRoot(h).children(
+          return Frame.Root(h).children(
             DataTable.view(h, { key: "tickets", definition, snapshot, toMsg: toTable }, (parts) =>
               parts.content({ label })
             ),

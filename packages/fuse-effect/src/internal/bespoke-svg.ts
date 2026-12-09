@@ -44,7 +44,7 @@ export const bespokeSvg =
     const naming = namingAttributes(options.title);
     if (art.firstId === undefined) {
       const defaults = { ...svgText(art.root, instanceIds(undefined)), ...naming };
-      return drawOn(h, element, defaults, options.title, artChildren(h, art, undefined));
+      return drawOn(element, defaults, options.title, artChildren(art, undefined));
     }
     // The instance's child key is scoped to the drawing, so two different drawings in one view
     // need no key, and two of one drawing take the caller's: the option, else the builder's own
@@ -56,11 +56,10 @@ export const bespokeSvg =
       view: ({ key }) => {
         const ids = instanceIds(callerId ?? key);
         return drawOn(
-          h,
           element,
           { ...svgText(art.root, ids), ...naming },
           options.title,
-          artChildren(h, art, callerId ?? key)
+          artChildren(art, callerId ?? key)
         );
       },
     });

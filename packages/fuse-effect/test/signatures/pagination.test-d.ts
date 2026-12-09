@@ -27,7 +27,7 @@ parts.content(h.ul.class("x")) satisfies El<"ul">;
 kit.item(h.li.class("x")) satisfies El<"li">;
 parts.item(h.li.class("x")) satisfies El<"li">;
 kit.link({ element: h.a.class("x"), active: true }) satisfies El<"a">;
-parts.link({ element: h.a.class("x"), page: 1 }) satisfies El<"a">;
+parts.pageLink({ element: h.a.class("x"), page: 1 }) satisfies El<"a">;
 
 export const sameOrientation: Exactly<
   PaginationOptions<"paged", never>["props"]["orientation"],
@@ -35,6 +35,6 @@ export const sameOrientation: Exactly<
 > = true;
 
 // @ts-expect-error -- a page link is the consumer's `<a>`, as the kit's link is.
-parts.link({ element: h.button, page: 1 });
+parts.pageLink({ element: h.button, page: 1 });
 // @ts-expect-error -- the row is a `<ul>`, as the kit's list is.
 parts.content(h.ol);

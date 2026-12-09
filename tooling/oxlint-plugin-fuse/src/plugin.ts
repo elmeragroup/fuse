@@ -13,9 +13,15 @@ import { noAllAnimationsFinished } from "./rules/no-all-animations-finished.ts";
 import { noBaseUiPreviewMenu } from "./rules/no-base-ui-preview-menu.ts";
 import { noClockMovingInput } from "./rules/no-clock-moving-input.ts";
 import { noColorLiteral } from "./rules/no-color-literal.ts";
+import { noConsumerLayerBehavior } from "./rules/no-consumer-layer-behavior.ts";
 import { noDataSlotSelector } from "./rules/no-data-slot-selector.ts";
 import { noDateOnlyFakeTimers } from "./rules/no-date-only-fake-timers.ts";
 import { noDisplayNameAssignment } from "./rules/no-display-name-assignment.ts";
+import { noEffectElementBuilderCheck } from "./rules/no-effect-element-builder-check.ts";
+import { noEffectOwnedAccess } from "./rules/no-effect-owned-access.ts";
+import { noEffectTypeAssertion } from "./rules/no-effect-type-assertion.ts";
+import { noEffectVnodeBuild } from "./rules/no-effect-vnode-build.ts";
+import { noEffectVnodeWeakChannel } from "./rules/no-effect-vnode-weak-channel.ts";
 import { noHookCalls } from "./rules/no-hook-calls.ts";
 import { noHostInCheck } from "./rules/no-host-in-check.ts";
 import { noKeptWindowCleanup } from "./rules/no-kept-window-cleanup.ts";
@@ -57,10 +63,16 @@ const plugin: Plugin = {
     "no-base-ui-preview-menu": noBaseUiPreviewMenu,
     "no-clock-moving-input": noClockMovingInput,
     "no-color-literal": noColorLiteral,
+    "no-consumer-layer-behavior": noConsumerLayerBehavior,
     "no-data-slot-selector": noDataSlotSelector,
     "no-all-animations-finished": noAllAnimationsFinished,
     "no-date-only-fake-timers": noDateOnlyFakeTimers,
     "no-display-name-assignment": noDisplayNameAssignment,
+    "no-effect-element-builder-check": noEffectElementBuilderCheck,
+    "no-effect-owned-access": noEffectOwnedAccess,
+    "no-effect-type-assertion": noEffectTypeAssertion,
+    "no-effect-vnode-build": noEffectVnodeBuild,
+    "no-effect-vnode-weak-channel": noEffectVnodeWeakChannel,
     "no-hook-calls": noHookCalls,
     "no-host-in-check": noHostInCheck,
     "no-kept-window-cleanup": noKeptWindowCleanup,

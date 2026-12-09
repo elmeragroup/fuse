@@ -121,40 +121,46 @@ export const CheckboxCard = <Msg, RV = never, RF = never>(
       const surface = checkboxCardStyles({ variant: variant ?? "default", isDisabled: checkbox.disabled });
       const glyphs = checkboxCardGlyphClasses(checkbox.checked);
       return h.div.children(
-        Card.Root(h.div.class(surface)).children(
-          Card.Content(h.div.class(cn(checkboxCardContentShellClass, checkboxCardContentClass))).children(
-            h.label
-              .class(checkboxCardLabelClass)
+        Card.Root(h)
+          .class(surface)
+          .children(
+            Card.Content(h)
+              .class(cn(checkboxCardContentShellClass, checkboxCardContentClass))
               .children(
-                checkbox
-                  .root(
-                    styled(
-                      control ?? h.button,
-                      cn(checkboxCardControlClass, checkboxCardControlBoxClass, buttonResetClass)
-                    )
-                  )
+                h.label
+                  .class(checkboxCardLabelClass)
                   .children(
-                    circle(h, { element: h.svg.class(glyphs.circle) }),
-                    checkCircle(h, { weight: "fill", element: h.svg.class(glyphs.check) })
+                    checkbox
+                      .root(
+                        styled(
+                          control ?? h.button,
+                          cn(checkboxCardControlClass, checkboxCardControlBoxClass, buttonResetClass)
+                        )
+                      )
+                      .children(
+                        circle(h, { element: h.svg.class(glyphs.circle) }),
+                        checkCircle(h, { weight: "fill", element: h.svg.class(glyphs.check) })
+                      ),
+                    h.div.children(
+                      h.div
+                        .class(checkboxCardHeadingClass)
+                        .children(
+                          tags !== undefined && tags.length > 0
+                            ? h.div
+                                .class(checkboxCardTagsClass)
+                                .children(
+                                  tags.map((tag) => Badge(h, { element: h.span.key(tag) }).children(tag))
+                                )
+                            : null,
+                          h.div.class(checkboxCardTitleClass).children(title)
+                        ),
+                      h.div.class(checkboxCardDescriptionClass).children(description),
+                      children
+                    )
                   ),
-                h.div.children(
-                  h.div
-                    .class(checkboxCardHeadingClass)
-                    .children(
-                      tags !== undefined && tags.length > 0
-                        ? h.div
-                            .class(checkboxCardTagsClass)
-                            .children(tags.map((tag) => Badge(h, { element: h.span.key(tag) }).children(tag)))
-                        : null,
-                      h.div.class(checkboxCardTitleClass).children(title)
-                    ),
-                  h.div.class(checkboxCardDescriptionClass).children(description),
-                  children
-                )
-              ),
-            rightContent
+                rightContent
+              )
           )
-        )
       );
     },
   });

@@ -53,6 +53,7 @@ import { drawValuesFooter } from "./filter-footer";
 import { Intent, shownDraft } from "./filter-state";
 import type { Session } from "./filter-state";
 import { drawCount, drawOperatorSelect, takeListOrder, valueListOf } from "./filter-value-list";
+import { drawInputGroupRoot } from "./input-group-root";
 import { isList } from "./readonly-array";
 import type { TagBuilder } from "./styled";
 
@@ -542,7 +543,7 @@ const drawTextEditor = <Row, Msg>(
     .attrs({ "data-slot": "data-table-filter-text", "data-dirty": text.trim() !== applied ? "" : undefined })
     .class(slots.body())
     .children(
-      InputGroup.Root(h.div).children(
+      drawInputGroupRoot(h.div).children(
         InputGroup.Input(h, {
           element: h.input
             .attrs({

@@ -120,8 +120,6 @@ export type SheetProviderProps = DrawerProviderProps;
  */
 export const SheetProvider: typeof KitDrawerProvider = KitDrawerProvider;
 
-type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-
 /**
  * A top panel's resting transform, over the recipe's. The recipe adds `--drawer-snap-point-offset`
  * to the swipe's movement, as Base UI's Drawer docs do, because Base UI writes the offset negative
@@ -164,19 +162,17 @@ export type SheetPanelOptions = {
  *
  * @template Msg - The message the sheet's view sends.
  */
-export type SheetParts<Msg> = Omit<KitDrawerParts, "trigger" | "title" | "description" | "close"> & {
+export type SheetParts<Msg> = KitDrawerParts & {
   /** The edge the panel slides in from. */
   readonly side: SheetSide;
   /** The consumer's `h.button`, drawn as the trigger with Fuse's focus ring. */
-  readonly trigger: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+  readonly trigger: KitDrawerParts["trigger"];
   /** The consumer's heading, drawn as the title that names the panel. */
-  readonly title: <R = never, T extends Heading = Heading>(
-    element: TagBuilder<Msg, R, T>
-  ) => TagBuilder<Msg, R, T>;
+  readonly title: KitDrawerParts["title"];
   /** The consumer's `h.p`, drawn as the description. */
-  readonly description: <R = never>(element: TagBuilder<Msg, R, "p">) => TagBuilder<Msg, R, "p">;
+  readonly description: KitDrawerParts["description"];
   /** The consumer's `h.button`, drawn as a close button with Fuse's focus ring. */
-  readonly close: <R = never>(element: TagBuilder<Msg, R, "button">) => TagBuilder<Msg, R, "button">;
+  readonly close: KitDrawerParts["close"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn as the body that scrolls between the header and footer. */
@@ -275,15 +271,15 @@ export const Sheet = <Msg, RV = never, RF = never>(
                 content,
                 side,
                 trigger: (element) =>
-                  drawer.trigger(styled(element.attrs({ "data-slot": "sheet-trigger" }), selfFocusRingClass)),
+                  drawer.trigger(styled(element, selfFocusRingClass, { "data-slot": "sheet-trigger" })),
                 title: (element) =>
-                  drawer.title(styled(element.attrs({ "data-slot": "sheet-title" }), overlayTitleClass)),
+                  drawer.title(styled(element, overlayTitleClass, { "data-slot": "sheet-title" })),
                 description: (element) =>
                   drawer.description(
-                    styled(element.attrs({ "data-slot": "sheet-description" }), sheetDescriptionClass)
+                    styled(element, sheetDescriptionClass, { "data-slot": "sheet-description" })
                   ),
                 close: (element) =>
-                  drawer.close(styled(element.attrs({ "data-slot": "sheet-close" }), selfFocusRingClass)),
+                  drawer.close(styled(element, selfFocusRingClass, { "data-slot": "sheet-close" })),
                 header: (element) => styled(element.attrs({ "data-slot": "sheet-header" }), sheetHeaderClass),
                 body: (element) => styled(element.attrs({ "data-slot": "sheet-body" }), sheetBodyClass),
                 footer: (element) => styled(element.attrs({ "data-slot": "sheet-footer" }), sheetFooterClass),

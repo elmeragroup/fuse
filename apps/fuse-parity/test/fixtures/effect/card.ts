@@ -22,35 +22,35 @@ const CardFixture = Html.component({
   update: ($) => $.model,
   view: (h) =>
     h.div.attr("style", "display: grid; gap: 16px; width: 360px").children(
-      Card.Root(h.div).children(
-        Card.Header(h.div).children(
-          Card.Tag(h.div).children("Usage"),
-          Card.Title(h.h3).children("March usage"),
-          Card.Description(h.p).children("Estimated consumption."),
-          Card.Action(h.div).children("Live")
+      Card.Root(h).children(
+        Card.Header(h).children(
+          Card.Tag(h).children("Usage"),
+          Card.Title(h).children("March usage"),
+          Card.Description(h).children("Estimated consumption."),
+          Card.Action(h).children("Live")
         ),
-        Card.Content(h.div).children(h.p.children("412 kWh this month.")),
-        Card.Footer(h.div).children("Updated today")
+        Card.Content(h).children(h.p.children("412 kWh this month.")),
+        Card.Footer(h).children("Updated today")
       ),
-      Card.Root(h.div, { size: "lg" }).children(
-        Card.Section(h.div).children(
-          Card.SectionMedia(h.span).children("€"),
-          Card.Content(h.div).children("Billing address")
+      Card.Root(h, { size: "lg" }).children(
+        Card.Section(h).children(
+          Card.SectionMedia(h).children("€"),
+          Card.Content(h).children("Billing address")
         ),
-        Card.SectionButton(h.button).children("Change plan"),
-        Card.SectionButton(h.a.attr("href", "#terms")).children("Read the terms")
+        Card.SectionButton(h).children("Change plan"),
+        Card.SectionButton(h, { element: h.a.attr("href", "#terms") }).children("Read the terms")
       ),
-      Card.Root(h.div, { direction: "horizontal" }).children(
-        Card.Header(h.div, { direction: "horizontal" }).children(
-          Card.Title(h.h3, {
+      Card.Root(h, { direction: "horizontal" }).children(
+        Card.Header(h, { direction: "horizontal" }).children(
+          Card.Title(h, {
             direction: "horizontal",
             size: "lg",
             icon: h.span.attr("aria-hidden", "true").children("★"),
           }).children("Contract"),
-          Card.Description(h.p, { direction: "horizontal", size: "xs" }).children("Fixed price.")
+          Card.Description(h, { direction: "horizontal", size: "xs" }).children("Fixed price.")
         ),
-        Card.Content(h.div, { direction: "horizontal" }).children("Ends in March."),
-        Card.Footer(h.div, { direction: "horizontal" }).children("Renew")
+        Card.Content(h, { direction: "horizontal" }).children("Ends in March."),
+        Card.Footer(h, { direction: "horizontal" }).children("Renew")
       )
     ),
 });

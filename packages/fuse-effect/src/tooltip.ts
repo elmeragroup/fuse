@@ -90,7 +90,7 @@ import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
-import { styled } from "./internal/styled";
+import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Tooltip");
@@ -139,11 +139,9 @@ export type TooltipContentOptions = {
  *
  * @template Msg - The message the tooltip's view sends.
  */
-export type TooltipParts<Msg> = Omit<KitTooltipParts, "trigger"> & {
+export type TooltipParts<Msg> = KitTooltipParts & {
   /** The consumer's `h.button`, or `h.a` with an `href`, drawn as the trigger the tooltip describes. */
-  readonly trigger: <R = never, T extends "button" | "a" = "button">(
-    element: TagBuilder<Msg, R, T>
-  ) => TagBuilder<Msg, R, T>;
+  readonly trigger: KitTooltipParts["trigger"];
   /**
    * The positioner and the popup around `body`, with the arrow after it. Keep it in the view while
    * the tooltip is closed: the positioner hides itself, and the description stays available. It
@@ -234,12 +232,11 @@ const styledParts = <Msg>(
     arrow,
     trigger: (element) =>
       tooltip.trigger(
-        styled(element.attrs({ "data-slot": "tooltip-trigger" }), selfFocusRingClass).forward(
-          // A button without a `type` would submit its form. A link trigger has an `href`.
-          (node) =>
-            node.elementAttrs.type === undefined && node.elementAttrs.href === undefined
-              ? node.attr("type", "button")
-              : node
+        // A button without a `type` would submit its form. A link trigger has an `href`.
+        withForward(styled(element, selfFocusRingClass, { "data-slot": "tooltip-trigger" }), (node) =>
+          node.elementAttrs.type === undefined && node.elementAttrs.href === undefined
+            ? { attrs: { type: "button" } }
+            : {}
         )
       ),
     content: (contentOptions, ...body) =>

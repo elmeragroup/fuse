@@ -7,7 +7,7 @@ import { page } from "vitest/browser";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
-import { FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameRoot, FrameTitle } from "../src/frame";
+import { Frame } from "../src/frame";
 import { TableBody, TableCell, TableRoot, TableRow, VerticalTableBody } from "../src/table";
 import { mountEffect } from "./mount";
 
@@ -30,25 +30,25 @@ const Frames = Html.component({
       );
     return h.main.children(
       h.section.attr("aria-label", "Invoice frame").children(
-        FrameRoot(h, { layout: h.props.layout }).children(
-          FrameHeader(h).children(
-            FrameTitle(h).children("Invoices"),
-            FrameDescription(h).children("Last 30 days")
+        Frame.Root(h, { layout: h.props.layout }).children(
+          Frame.Header(h).children(
+            Frame.Title(h).children("Invoices"),
+            Frame.Description(h).children("Last 30 days")
           ),
-          FramePanel(h, { element: h.div.attrs({ role: "group", "aria-label": "Text panel" }) }).children(
+          Frame.Panel(h, { element: h.div.attrs({ role: "group", "aria-label": "Text panel" }) }).children(
             "Meter readings",
             readings("Captioned by text")
           ),
-          FramePanel(h, {
+          Frame.Panel(h, {
             element: h.div.attrs({ role: "group", "aria-label": "Blank text panel" }),
           }).children(" ", readings("Beside blank text")),
-          FramePanel(h, { element: h.div.attrs({ role: "group", "aria-label": "Facts panel" }) }).children(
+          Frame.Panel(h, { element: h.div.attrs({ role: "group", "aria-label": "Facts panel" }) }).children(
             VerticalTableBody(h, {
               table: h.table.attr("aria-label", "Facts"),
               data: [{ label: "Year", value: "2026" }],
             })
           ),
-          FrameFooter(h).children("Export")
+          Frame.Footer(h).children("Export")
         )
       )
     );
@@ -90,7 +90,7 @@ describe("Frame", () => {
         Html.component({ name: "FrameDefaultTest", model: Schema.Struct({}), message: Schema.Never }).make({
           init: () => ({}),
           update: ($) => $.model,
-          view: (h) => FrameRoot(h).children(FramePanel(h).children("Only")),
+          view: (h) => Frame.Root(h).children(Frame.Panel(h).children("Only")),
         }),
         {},
         container,

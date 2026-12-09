@@ -43,11 +43,11 @@ const TextareaFixture = Html.component({
         field.root(h.div).children(
           field.label(h.label).children("Notes"),
           Textarea(h, {
-            element: field.control(h.textarea),
+            element: field.control(h.textarea.attr("name", "notes")),
             size: h.props.size,
             props: { value: model.notes, disabled: h.props.disabled },
             onUpdate: ({ value }) => NotesMessage.Updated({ value }),
-          }).attr("name", "notes"),
+          }),
           field.description(h.p).children("For the driver.")
         ),
     }),

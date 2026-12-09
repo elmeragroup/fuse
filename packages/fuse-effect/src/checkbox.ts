@@ -89,15 +89,15 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import type { FieldParts } from "./field";
 import { FieldFrame } from "./internal/field-frame";
 import type { FieldFrameOptions } from "./internal/field-frame";
-import { phosphorIcon } from "./internal/phosphor-icon";
+import { decorativeIcon } from "./internal/phosphor-icon";
 import { SelectionGroupLayout, selectionListPart } from "./internal/selection-layout";
-import { styled } from "./internal/styled";
+import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { SelectionItem } from "./selection-item";
 import type { SelectionItemShellOptions } from "./selection-item";
 
-const check = phosphorIcon(CheckGlyph);
-const minus = phosphorIcon(MinusGlyph);
+const check = decorativeIcon(CheckGlyph);
+const minus = decorativeIcon(MinusGlyph);
 
 const slots = checkboxVariants();
 
@@ -143,18 +143,13 @@ export const Checkbox = <Msg, RV = never, RF = never>(
         indicator: View.wrapPart(
           checkbox.indicator,
           <B extends View.PartTarget<"span">>(element: B): ReturnType<B["attr"]> => {
-            const styledIndicator: unknown = styled(element, slots.indicator(), {
-              "data-slot": "checkbox-indicator",
-            });
-            if (!(styledIndicator instanceof View.ElementBuilder))
-              throw new Error("A part takes an element builder, such as h.span");
-            const marked =
-              checkbox.checked || checkbox.indeterminate
-                ? View.withContent(styledIndicator, [(checkbox.indeterminate ? minus : check)(h)])
-                : styledIndicator;
-            // SAFETY: styled and View.withContent each return a copy of the builder given, of the
-            // same class and tag, which is the builder's own type, as its attr method returns it.
-            return checkbox.indicator(marked as ReturnType<B["attr"]>);
+            const styledIndicator = styled(element, slots.indicator(), { "data-slot": "checkbox-indicator" });
+            const mark = checkbox.indeterminate ? minus : checkbox.checked ? check : undefined;
+            return checkbox.indicator(
+              mark === undefined
+                ? styledIndicator
+                : withForward(styledIndicator, () => ({ append: [mark()] }))
+            );
           }
         ),
       }),

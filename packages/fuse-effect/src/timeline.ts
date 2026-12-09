@@ -18,15 +18,15 @@
  *   `upcoming` and `error` add visually hidden text as the item's first child, "Completed",
  *   "Upcoming" or "Error", in `locale`, else in the nearest `LocaleProvider`'s locale, else in
  *   `en-US`. `statusLabel` replaces it, for `current` too, and an empty one adds none.
- * - Indicator: an indicator given no children shows the default mark, one given children shows
+ * - Indicator: an indicator given no `children` shows the default mark, one given `children` shows
  *   them in the lane, and one given `empty` shows no mark, as React Fuse's `undefined`, node and
  *   `null` children do. It is hidden from assistive technology unless the element sets its own
  *   `aria-hidden`.
  * - Badges: `badges` draws a wrapping row and `badge` a Fuse `Badge` inside a `timeline-badge-line`
  *   box at least the row's line tall, so a leading row centers on the mark. `size` takes Badge's
  *   three sizes, as React Fuse's does, and the box writes it as `data-size`, which an `lg` badge's
- *   row reads to grow to 30px, and its item to raise its leading line. A badge's `hidden` goes to
- *   its box too, so a hidden badge takes no room, and a row with no shown badge takes none. The
+ *   row reads to grow to 30px, and its item to raise its leading line. A badge given `hidden` hides
+ *   its box too, so it takes no room, and a row with no shown badge takes none. The
  *   recipe counts a `template` child as no badge and no leading part, for the placeholder React's
  *   streamed shell leaves; an Effect UI view draws no such placeholder, so the rule applies only to
  *   a `template` the consumer draws.
@@ -41,13 +41,17 @@
  *   the part's result replaces it and one set on the builder before the call does not. React Fuse
  *   takes the consumer's either way. The `data-timeline-part` markers, which the recipe's layout
  *   reads, are written last on both sides.
- * - `badge` takes the consumer's `h.span` and returns it as the badge, so `.children(...)` and
- *   `.attr("hidden", "")` chained on the result land on the badge; the line box around it is
- *   drawn when the badge is built. React Fuse's `Timeline.Badge` renders both from one element.
+ * - `badge` takes the consumer's `h.span` and returns it as the badge, so `.children(...)` chained
+ *   on the result lands on the badge; the line box around it is drawn when the badge is built.
+ *   Its `hidden` option hides the badge with its box, where React Fuse's `Timeline.Badge` renders
+ *   both from one element and takes `hidden` on it.
+ * - `indicator` takes the lane's content as a `children` option, where React Fuse takes its
+ *   children, so the rail draws its connectors around the lane without moving children chained on
+ *   the builder.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Html from "effect/ui/html/Html";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { headingClass } from "@elmeragroup/fuse-core/components/heading/heading-class";
 import type {
@@ -66,8 +70,9 @@ import { Badge } from "./badge";
 import type { BadgeSize, BadgeVariant } from "./badge";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { phosphorIcon } from "./internal/phosphor-icon";
-import { styled } from "./internal/styled";
+import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
+import { withStatusFirst } from "./internal/timeline-status";
 
 const LocaleReader = makeLocaleReader("Timeline");
 
@@ -99,8 +104,13 @@ export type TimelineTitleOptions = {
   readonly font?: HeadingClassOptions["font"];
 };
 
-/** What a badge takes: Badge's `variant`, and its `size` limited to the sizes that fit the line. */
+/** What a badge takes: Badge's `variant` and `size`, and whether it is hidden. */
 export type TimelineBadgeOptions = {
+  /**
+   * Whether the badge and its line box are hidden, so the badge takes no room in the row. A
+   * `hidden` chained on the badge's builder hides the badge alone and keeps its line.
+   */
+  readonly hidden?: boolean | undefined;
   /** The fill and text color, as Badge's `variant`. `default` when left out. */
   readonly variant?: BadgeVariant | undefined;
   /**
@@ -112,6 +122,25 @@ export type TimelineBadgeOptions = {
    */
   readonly size?: BadgeSize | undefined;
 };
+
+/**
+ * What an indicator takes: what its lane shows. Without `children` it shows the default mark, with
+ * `children` it shows them, and with `empty` it shows no mark, so the line runs on to the text.
+ *
+ * @template Msg - The message the lane's children send.
+ * @template R - What the lane's children require.
+ */
+export type TimelineIndicatorOptions<Msg, R = never> =
+  | {
+      /** The lane's content, such as a `mark` with an icon. The default mark when left out. */
+      readonly children?: View.Input<Msg, R> | undefined;
+      readonly empty?: false | undefined;
+    }
+  | {
+      /** Whether the lane shows no mark. */
+      readonly empty: true;
+      readonly children?: undefined;
+    };
 
 /** What an item takes: its status and the hidden text that names it. */
 export type TimelineItemOptions =
@@ -139,12 +168,14 @@ export type TimelineParts<Msg> = {
   /** The consumer's `h.div`, drawn as the cell across the rail from the content. */
   readonly opposite: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
-   * The consumer's `h.div`, drawn as the rail. Its children show in the lane; without children it
-   * shows the default mark, and with `empty` it shows no mark and the line runs on to the text.
+   * The consumer's `h.div`, drawn as the rail: a connector, the lane and a connector. The lane shows
+   * `children`, else the default mark, and with `empty` no mark, so the line runs on to the text.
+   * Pass the lane's content as `children`; children chained on the result land after the rail's
+   * last connector.
    */
   readonly indicator: <R = never>(
     element: TagBuilder<Msg, R, "div">,
-    options?: { readonly empty?: boolean | undefined }
+    options?: TimelineIndicatorOptions<Msg, R>
   ) => TagBuilder<Msg, R, "div">;
   /**
    * The consumer's `h.span`, drawn as the mark in the lane. Without children it draws the item's
@@ -162,7 +193,7 @@ export type TimelineParts<Msg> = {
   readonly badges: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
    * The consumer's `h.span`, drawn as a `Badge` in the badges row, inside a box at least the row's
-   * line tall that centers it. Chain the label on the result. A badge with `hidden` takes no room;
+   * line tall that centers it. Chain the label on the result. A badge given `hidden` takes no room;
    * a class that hides it, such as `hidden md:inline-flex`, keeps its line.
    */
   readonly badge: <R = never>(
@@ -202,6 +233,16 @@ export type TimelineOptions<Msg, RV> = {
   /** Draws the list with the parts. */
   readonly view: (parts: TimelineParts<Msg>) => View.Content<Msg, RV>;
 };
+
+/** Each heading tag's level, which sets the title's default size. */
+const HEADING_LEVELS: ReadonlyMap<string, HeadingLevel> = new Map<HeadingTag, HeadingLevel>([
+  ["h1", 1],
+  ["h2", 2],
+  ["h3", 3],
+  ["h4", 4],
+  ["h5", 5],
+  ["h6", 6],
+]);
 
 /** The size Heading gave each level before the theme roles: `2xl` at level 1, `lg` at level 2, `default` below. */
 const levelSize = (level: HeadingLevel): NonNullable<HeadingClassOptions["size"]> =>
@@ -278,65 +319,50 @@ const parts = <Msg>(
           item.status === undefined
             ? undefined
             : statusText(item.status, item.statusLabel, (status) => formatter.format(status));
-        if (text === undefined) return own;
-        const built = View.build(own, []);
-        return {
-          ...built,
-          children: [View.build(h.span.class("sr-only").children(`${text} `), []), ...built.children],
-        };
+        return text === undefined ? own : withStatusFirst(own, text);
       }),
     opposite: part("opposite", slots.opposite()),
-    indicator: (element, { empty = false } = {}) =>
-      styled(element, slots.indicator(), { "data-slot": "timeline-indicator" }).forward((node) => {
-        const built = View.build(
-          (node.elementAttrs["aria-hidden"] === undefined ? node.attr("aria-hidden", "true") : node).attr(
-            "data-timeline-part",
-            "indicator"
-          ),
-          []
-        );
-        const connector = (recipe: string) =>
-          View.build(
-            h.span
-              .attrs({ "data-slot": "timeline-connector", "data-timeline-part": "connector" })
-              .class(recipe),
-            []
-          );
-        const lane = h.div
-          .attrs({ "data-slot": "timeline-lane", "data-timeline-part": "lane" })
-          .class(slots.lane())
-          .children(built.children.length === 0 && !empty ? mark(h.span) : built.children);
-        return {
-          ...built,
-          children: [connector(slots.incoming()), View.build(lane, []), connector(slots.outgoing())],
-        };
-      }),
+    indicator: (element, indicator = {}) => {
+      const connector = (recipe: string) =>
+        h.span.attrs({ "data-slot": "timeline-connector", "data-timeline-part": "connector" }).class(recipe);
+      const lane = h.div
+        .attrs({ "data-slot": "timeline-lane", "data-timeline-part": "lane" })
+        .class(slots.lane())
+        .children(indicator.empty === true ? null : (indicator.children ?? mark(h.span)));
+      return withForward(
+        styled(element, slots.indicator(), { "data-slot": "timeline-indicator" }),
+        (node) => ({
+          attrs: {
+            "aria-hidden": node.elementAttrs["aria-hidden"] ?? "true",
+            "data-timeline-part": "indicator",
+          },
+        })
+      ).children(connector(slots.incoming()), lane, connector(slots.outgoing()));
+    },
     mark,
     content: part("content", slots.content()),
     badges: part("badges", slots.badges()),
     badge: (element, options: TimelineBadgeOptions = {}) => {
       const size = options.size ?? "default";
-      return Badge(h, { element, variant: options.variant, size })
-        .attr("data-slot", "timeline-badge")
-        .forward((node) => {
-          const hidden = node.elementAttrs.hidden;
-          const line = h.span
-            .attrs({
-              "data-slot": "timeline-badge-line",
-              "data-timeline-part": "badge-line",
-              "data-size": size,
-            })
-            .class(slots.badgeLine());
-          return (hidden === undefined ? line : line.attr("hidden", hidden)).children(
-            node.attr("data-timeline-part", "badge")
-          );
-        });
+      const hidden = options.hidden === true ? "" : undefined;
+      const line = h.span
+        .attrs({
+          "data-slot": "timeline-badge-line",
+          "data-timeline-part": "badge-line",
+          "data-size": size,
+          hidden,
+        })
+        .class(slots.badgeLine());
+      const badge = Badge(h, { element, variant: options.variant, size }).attr("data-slot", "timeline-badge");
+      // The option writes `hidden` only when set, so a consumer's own `hidden` on the badge stays.
+      return (hidden === undefined ? badge : badge.attr("hidden", hidden)).forward((node) =>
+        line.children(node.attr("data-timeline-part", "badge"))
+      );
     },
     title: (element, title = {}) => {
-      if (!(element instanceof View.ElementBuilder))
+      const level = HEADING_LEVELS.get(element.tag);
+      if (level === undefined)
         throw new Error("Timeline: the title part takes a heading builder, such as h.h3");
-      // SAFETY: the part takes only `h1` to `h6`, so the digit after the `h` is a level from 1 to 6.
-      const level = Number(element.tag.slice(1)) as HeadingLevel;
       return styled(
         element,
         cn(

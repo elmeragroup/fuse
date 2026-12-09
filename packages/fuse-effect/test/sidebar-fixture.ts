@@ -4,8 +4,9 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
-import type { TagBuilder as Builder } from "../src/internal/styled";
+import { attributed } from "../src/internal/styled";
 import { LocaleProvider } from "../src/locale-provider";
 import { Sidebar } from "../src/sidebar";
 import type { TooltipParts } from "../src/tooltip";
@@ -84,10 +85,9 @@ export const SIDEBAR_DEFAULTS: SidebarFixtureOptions = {
 
 type Msg = typeof SidebarMessage.Type;
 
-/** A row drawn without a tooltip: its element unchanged. */
-const asIs = <R = never, T extends "button" | "a" = "button">(
-  element: Builder<Msg, R, T>
-): Builder<Msg, R, T> => element;
+/** A row drawn without a tooltip: its element with nothing added. */
+const asIs = <B extends View.PartTarget<"button" | "a">>(element: B): ReturnType<B["attr"]> =>
+  attributed(element, {});
 
 const SidebarMessage = UiSchema.TaggedEnum({
   Toggled: { open: Schema.Boolean, reason: Schema.String },

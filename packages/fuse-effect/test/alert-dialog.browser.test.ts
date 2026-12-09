@@ -125,13 +125,15 @@ const Confirm = Html.component({
           props.inForm ? null : alert.trigger(h.button).children("Delete order"),
           props.composed
             ? alert.portal(h.div)?.children(
+                alert.backdrop(h.div, { backdropBlur: false }),
                 alert.popup(h.div).children(
                   alert.title(h.h2).children(TITLE),
                   alert.description(h.p).children(BODY),
                   Button(h, {
                     element: alert.initialFocus(h.button),
                     onPress: ConfirmMessage.Acted(),
-                  }).children(ACTION)
+                  }).children(ACTION),
+                  alert.close(h.button).children("Not now")
                 )
               )
             : alert.content(
@@ -417,6 +419,23 @@ describe("AlertDialog", () => {
     const kept = page.getByRole("button", { name: "Keep order", exact: true });
     await expect.element(kept).toHaveFocus();
     expect(kept.element()).toBe(button);
+  });
+
+  // React Fuse's `AlertDialog.Content` writes these slots on the portal, scrim, popup, title and
+  // description, centers its popup in the viewport, and its `backdropBlur={false}` drops the
+  // scrim's blur. React Fuse's `Dialog.Close` writes `dialog-close`.
+  it("draws the slots of content on an alert dialog composed from its parts, with an unblurred scrim", async () => {
+    mount({ composed: true });
+    const dialog = await open();
+    expect(dialog.getAttribute("data-slot")).toBe("dialog-content");
+    expect(getComputedStyle(dialog).position).toBe("fixed");
+    expect(dialog.closest('[data-slot="dialog-portal"]')?.matches(":popover-open")).toBe(true);
+    expect(named("Not now").element().getAttribute("data-slot")).toBe("dialog-close");
+    expect(dialog.querySelector("h2")?.getAttribute("data-slot")).toBe("dialog-title");
+    expect(dialog.querySelector("p")?.getAttribute("data-slot")).toBe("dialog-description");
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+    if (overlay === null) throw new Error("Expected the scrim");
+    expect(getComputedStyle(overlay).backdropFilter).toBe("none");
   });
 
   it("ignores the Enter repeat that opened a composed alert dialog", async () => {

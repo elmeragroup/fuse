@@ -350,16 +350,17 @@ const Facts = Html.component({
           { id: "number", label: "Meter number", value: "707057500012345678" },
           { id: "next", label: "Next reading", value: "Soon", loading: true },
         ],
-      }).children(
-        VerticalTableRow(h).children(
-          VerticalTableKey(h, { element: h.th.attr("scope", "row") }).children("Address"),
-          VerticalTableValue(h).children("Storgata 1")
-        ),
-        VerticalTableRow(h, { hidden: true }).children(
-          VerticalTableKey(h, { element: h.td }).children("Hidden"),
-          VerticalTableValue(h).children("Not shown")
-        )
-      )
+        children: [
+          VerticalTableRow(h).children(
+            VerticalTableKey(h, { element: h.th.attr("scope", "row"), children: "Address" }),
+            VerticalTableValue(h, { children: "Storgata 1" })
+          ),
+          VerticalTableRow(h, { hidden: true }).children(
+            VerticalTableKey(h, { element: h.td, children: "Hidden" }),
+            VerticalTableValue(h, { children: "Not shown" })
+          ),
+        ],
+      })
     ),
 });
 

@@ -28,14 +28,14 @@ const AlertFixture = Html.component({
         variant: "warning",
         action: { label: "Retry", onAction: AlertMessage.Retried() },
         children: [
-          Alert.Title(h.h3).children("Sync delayed"),
-          Alert.Description(h.div).children("Facility data is more than an hour old."),
+          Alert.Title(h).children("Sync delayed"),
+          Alert.Description(h).children("Facility data is more than an hour old."),
         ],
       }),
-      Alert.Root(h, { role: "status", children: Alert.Title(h.h2).children("Report ready") }),
-      Alert.Root(h, { variant: "destructive", children: Alert.Title(h.h3).children("Payment failed") }),
-      Alert.Root(h, { variant: "success", children: Alert.Title(h.h3).children("Saved") }),
-      Alert.Root(h, { variant: "info", children: Alert.Title(h.h3).children("New invoice") })
+      Alert.Root(h, { role: "status", children: Alert.Title(h, { element: h.h2 }).children("Report ready") }),
+      Alert.Root(h, { variant: "destructive", children: Alert.Title(h).children("Payment failed") }),
+      Alert.Root(h, { variant: "success", children: Alert.Title(h).children("Saved") }),
+      Alert.Root(h, { variant: "info", children: Alert.Title(h).children("New invoice") })
     ),
 });
 
