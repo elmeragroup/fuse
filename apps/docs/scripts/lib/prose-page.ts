@@ -26,27 +26,28 @@
  * section holds. Last, each section's markdown, read as CommonMark and GitHub's extensions, must
  * parse to the same tree as the page shows, apart from a demo's source and a library-data element's
  * markdown, which the reader prints itself.
+ *
+ * A `<DoAndDont>` pairs a comparison demo with the list of its cases, and the markdown prints the
+ * page as if it were not there. `do-and-dont-pairs.ts` checks each pair and cuts its tag lines from
+ * the text before this reader reads it, and a failure still names the line of the page's own file.
  */
 
 import * as Result from "effect/Result";
 import type { Nodes, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFromMarkdown } from "mdast-util-gfm";
-import { mdxFromMarkdown } from "mdast-util-mdx";
 import type {
   MdxFlowExpression,
   MdxJsxAttribute,
   MdxJsxFlowElement,
   MdxJsxTextElement,
 } from "mdast-util-mdx";
-import { gfm } from "micromark-extension-gfm";
-import { mdxjs } from "micromark-extension-mdxjs";
 
 import type { CatalogSection } from "@elmeragroup/docs-catalog";
 
 import { OVERVIEW_SECTION_ID } from "../../src/lib/anchors.ts";
 import type { StaticPage } from "../../src/lib/pages.ts";
-import { MARKDOWN_GRAMMAR } from "./markdown-grammar.ts";
+import { readPairs } from "./do-and-dont-pairs.ts";
+import { MARKDOWN_GRAMMAR, MDX_GRAMMAR } from "./markdown-grammar.ts";
 import { renderDemo } from "./markdown.ts";
 import { normalizedPageText, splitFrontmatter } from "./page-frontmatter.ts";
 import { readDemoDeclaration } from "./page-source.ts";
@@ -137,12 +138,6 @@ export type SectionAddition = {
   readonly subsections: readonly CatalogSection[];
 };
 
-/** The parser options `@next/mdx` compiles a page with: MDX, and GitHub's extensions from `remark-gfm`. */
-export const MDX_GRAMMAR = {
-  extensions: [mdxjs(), gfm()],
-  mdastExtensions: [mdxFromMarkdown(), gfmFromMarkdown()],
-};
-
 const HEADING_ELEMENTS: ReadonlyMap<string, CatalogSection["depth"]> = new Map([
   ["h2", 2],
   ["h3", 3],
@@ -229,11 +224,16 @@ type Reader = {
 export function proseSections(
   input: ProsePageInput
 ): Result.Result<readonly CatalogSection[], ProsePageProblem> {
+  const at = (line: number | undefined, reason: string): ProsePageProblem =>
+    new ProsePageProblem(input.label, line === undefined ? reason : `line ${String(line)} ${reason}`);
+  const paired = readPairs(withoutFrontmatter(input.source), input.readDemo);
+  if (Result.isFailure(paired)) return Result.fail(at(paired.failure.line, paired.failure.reason));
+  const { text, pageLine } = paired.success;
   const reader: Reader = {
-    input: { ...input, source: withoutFrontmatter(input.source) },
+    input: { ...input, source: text },
     fail: (node, reason) => {
       const line = node?.position?.start.line;
-      throw new ProsePageProblem(input.label, line === undefined ? reason : `line ${String(line)} ${reason}`);
+      throw at(line === undefined ? undefined : pageLine(line), reason);
     },
   };
   try {

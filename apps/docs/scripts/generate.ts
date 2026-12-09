@@ -71,6 +71,7 @@ import { patternsInOrder } from "../src/lib/guidance.ts";
 import { navGroups } from "../src/lib/nav-groups.ts";
 import { PATTERNS_HREF } from "../src/lib/page-routes.ts";
 import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
+import { REPO_BLOB_BASE } from "../src/lib/repo-source.ts";
 import { studioGeneratedFiles, studioTwinSections } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
 import { APP_SHELL_ROUTE_SOURCES, readBlockRoutes } from "./lib/block-routes.ts";
@@ -121,7 +122,6 @@ import {
   llmsTxtFile,
   markdownEndpointFile,
   publicDir,
-  REPO_BLOB_BASE,
   repoRelative,
   coreSrc,
   librarySources,

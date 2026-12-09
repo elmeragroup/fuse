@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { AlertDialog } from "@elmeragroup/fuse/alert-dialog";
 import { Button } from "@elmeragroup/fuse/button";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 /** Clear wording: the question, its consequence, and labels that repeat the outcome. */
 function AlertDialogWritingDo(): ReactElement {
   return (
@@ -39,19 +41,13 @@ function AlertDialogWritingDont(): ReactElement {
 
 export function AlertDialogWriteTheContent() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <AlertDialogWritingDo />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <AlertDialogWritingDont />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid>
+      <DoDontCard tone="do">
+        <AlertDialogWritingDo />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <AlertDialogWritingDont />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

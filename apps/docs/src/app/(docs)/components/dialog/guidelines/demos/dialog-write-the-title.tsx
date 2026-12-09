@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { Button } from "@elmeragroup/fuse/button";
 import { Dialog } from "@elmeragroup/fuse/dialog";
 
+import { DoDontCard, DoDontGrid } from "../../../../../../components/do-dont-card";
+
 type DialogTitleExampleProps = {
   /** The dialog's title. */
   title: string;
@@ -33,19 +35,13 @@ function DialogTitleExample({ title }: DialogTitleExampleProps): ReactElement {
 
 export function DialogWriteTheTitle() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <DialogTitleExample title="Move the meter reading" />
-        </div>
-        <figcaption className="text-sm">Do</figcaption>
-      </figure>
-      <figure className="flex flex-col gap-3">
-        <div className="flex min-h-20 flex-wrap items-center justify-center gap-3 rounded-lg border p-3">
-          <DialogTitleExample title="Please note" />
-        </div>
-        <figcaption className="text-sm">Don&apos;t</figcaption>
-      </figure>
-    </div>
+    <DoDontGrid caseWidth="wide">
+      <DoDontCard tone="do">
+        <DialogTitleExample title="Move the meter reading" />
+      </DoDontCard>
+      <DoDontCard tone="dont">
+        <DialogTitleExample title="Please note" />
+      </DoDontCard>
+    </DoDontGrid>
   );
 }

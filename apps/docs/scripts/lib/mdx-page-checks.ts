@@ -12,18 +12,21 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import type { Nodes, Root } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
 
 import { DEMOS_FOLDER } from "../../src/lib/demo-source.ts";
+import { DO_AND_DONT_ELEMENT } from "../../src/lib/do-and-dont.ts";
 import { guidanceAt, routeFile } from "../../src/lib/page-routes.ts";
 import type { RouteFile } from "../../src/lib/page-routes.ts";
 import { COMPONENTS_PREFIX } from "../../src/lib/pages.ts";
+import { pairContents } from "./do-and-dont-pairs.ts";
 import { listFolder, readText } from "./file-reads.ts";
+import { MDX_GRAMMAR } from "./markdown-grammar.ts";
 import { normalizedPageText, splitFrontmatter } from "./page-frontmatter.ts";
-import { MDX_GRAMMAR } from "./prose-page.ts";
 
 /** How a diagnostic names a file: its path from the repo root. */
 const DOCS_SRC = "apps/docs/src";
@@ -401,6 +404,7 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
     if (problem !== null) facts.problems.push({ line: demo.line, rule: "demo-file", text: problem });
   }
   const route = appRoute(page.file);
+  facts.problems.push(...pairingProblems(parsed.root, (route?.guidance ?? null) !== null));
   for (const { callee, argument, line } of facts.metadataCalls) {
     const binding = facts.imports.get(callee);
     if (binding === undefined || METADATA_FUNCTIONS.get(binding.imported) !== binding.module) {
@@ -426,6 +430,31 @@ export function mdxFileProblems(page: MdxFile, context: MdxContext): readonly st
   return facts.problems
     .toSorted((left, right) => left.line - right.line)
     .map((problem) => `${label}:${String(problem.line)} [${problem.rule}] ${problem.text}`);
+}
+
+/**
+ * The problems of each `<DoAndDont>` in a file. It pairs a comparison demo with its list, so it stands
+ * on a guidance page only, and holds what `pairContents` reads.
+ */
+function pairingProblems(root: Root, guidance: boolean): readonly Problem[] {
+  const problems: Problem[] = [];
+  const visit = (node: Nodes): void => {
+    if (node.type === "mdxJsxFlowElement" && node.name === DO_AND_DONT_ELEMENT) {
+      const line = node.position?.start.line ?? 0;
+      if (!guidance) {
+        problems.push({
+          line,
+          rule: "do-and-dont",
+          text: `writes <${DO_AND_DONT_ELEMENT}> on a page that is no guidance page; only a Guidelines or pattern page pairs a comparison demo with its list`,
+        });
+      }
+      const contents = pairContents(node);
+      if (Result.isFailure(contents)) problems.push({ line, rule: "do-and-dont", text: contents.failure });
+    }
+    if ("children" in node) for (const child of node.children) visit(child);
+  };
+  visit(root);
+  return problems;
 }
 
 /** The route folder of every app page: `app/` at the top of `apps/docs/src`. */

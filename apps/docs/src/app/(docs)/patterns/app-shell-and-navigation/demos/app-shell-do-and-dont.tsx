@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 
 import { Breadcrumb } from "@elmeragroup/fuse/breadcrumb";
 import { NavigationMenu } from "@elmeragroup/fuse/navigation-menu";
 import { Tabs } from "@elmeragroup/fuse/tabs";
+
+import { DoDontCard, DoDontGrid } from "../../../../../components/do-dont-card";
 
 /** Keeps a demo link on this page: the place it names exists only in the demo. */
 function stayOnPage(event: MouseEvent): void {
@@ -39,7 +41,7 @@ function Menu({ label, sections }: { label: string; sections: readonly string[] 
 function ViewTabs({ tabs }: { tabs: readonly string[] }) {
   return (
     <Tabs.Root defaultValue={tabs[0]}>
-      <Tabs.List>
+      <Tabs.List variant="line">
         {tabs.map((tab) => (
           <Tabs.Trigger key={tab} value={tab}>
             {tab}
@@ -59,7 +61,8 @@ function Wayfinding({ link, crumb, title }: { link: string; crumb: string; title
   return (
     <div className="flex flex-col items-center gap-1 text-center">
       <span className="text-xs font-medium">Marked link: {link}</span>
-      <Breadcrumb.Root>
+      {/* Several trails on one page each need their own landmark name. */}
+      <Breadcrumb.Root label={`${title} breadcrumb`}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
             <Breadcrumb.Link href="#back-office" onClick={stayOnPage}>
@@ -77,36 +80,27 @@ function Wayfinding({ link, crumb, title }: { link: string; crumb: string; title
   );
 }
 
-function Figure({ caption, children }: { caption: string; children: ReactNode }) {
-  return (
-    <figure className="flex flex-col gap-3">
-      <div className="flex min-h-24 items-center justify-center rounded-lg border p-3">{children}</div>
-      <figcaption className="text-sm">{caption}</figcaption>
-    </figure>
-  );
-}
-
 export function AppShellDoAndDont() {
   return (
-    <div className="max-w-xl sm:grid-cols-2 grid w-full gap-6 text-start">
-      <Figure caption="Do: use NavigationMenu for places people go.">
+    <DoDontGrid caseWidth="wide">
+      <DoDontCard tone="do">
         <Menu label="Site" sections={["Electricity", "Mobile", "Help"]} />
-      </Figure>
-      <Figure caption="Don't: put actions in it. A menu of actions is a DropdownMenu.">
+      </DoDontCard>
+      <DoDontCard tone="dont">
         <Menu label="Actions" sections={["Export", "Delete"]} />
-      </Figure>
-      <Figure caption="Do: use Tabs to switch between views of one customer.">
+      </DoDontCard>
+      <DoDontCard tone="do">
         <ViewTabs tabs={["Overview", "Invoices", "Meters"]} />
-      </Figure>
-      <Figure caption="Don't: use Tabs as the main navigation between unrelated pages.">
+      </DoDontCard>
+      <DoDontCard tone="dont">
         <ViewTabs tabs={["Customers", "Orders", "Settings"]} />
-      </Figure>
-      <Figure caption="Do: derive the marked link, the breadcrumb and the title from one list of pages.">
+      </DoDontCard>
+      <DoDontCard tone="do">
         <Wayfinding link="Invoices" crumb="Invoices" title="Invoices" />
-      </Figure>
-      <Figure caption="Don't: write each by hand, so they drift apart.">
+      </DoDontCard>
+      <DoDontCard tone="dont">
         <Wayfinding link="Invoices" crumb="Billing" title="Payments" />
-      </Figure>
-    </div>
+      </DoDontCard>
+    </DoDontGrid>
   );
 }
