@@ -1,7 +1,5 @@
 {
   "extends": "@elmeragroup/typescript-config/base.json",
-  // The root tsconfig leaves this package out: it compiles against effect 4.2.0 beside the
-  // workspace's 4.1.7, and two effect versions in one program fail `duplicatePackage`.
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"],
     "target": "es2022",

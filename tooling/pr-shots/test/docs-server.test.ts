@@ -394,13 +394,15 @@ function stubSpawner(events: Event[]) {
           });
         }
         let exited = false;
+        const exitCode = Effect.sync(() => {
+          exited = true;
+          events.push({ _tag: "TurboExited" });
+          return ChildProcessSpawner.ExitCode(0);
+        });
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(-1),
-          exitCode: Effect.sync(() => {
-            exited = true;
-            events.push({ _tag: "TurboExited" });
-            return ChildProcessSpawner.ExitCode(0);
-          }),
+          exitCode,
+          exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited" as const, code })),
           isRunning: Effect.sync(() => !exited),
           kill: () => Effect.void,
           stdin: Sink.drain,

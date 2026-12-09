@@ -25,17 +25,17 @@ catalogs:
       specifier: 1.1.0
       version: 1.1.0
     '@effect/platform-node':
-      specifier: 4.1.7
-      version: 4.1.7
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/tsgo':
       specifier: 0.74.1
       version: 0.74.1
     '@effect/vitest':
-      specifier: 4.1.7
-      version: 4.1.7
+      specifier: 4.2.0
+      version: 4.2.0
     '@elmeragroup/internal':
-      specifier: 0.2.0-canary.25
-      version: 0.2.0-canary.25
+      specifier: 0.2.0-canary.28
+      version: 0.2.0-canary.28
     '@figma/plugin-typings':
       specifier: 1.143.0
       version: 1.143.0
@@ -163,8 +163,8 @@ catalogs:
       specifier: 3.2.1
       version: 3.2.1
     effect:
-      specifier: 4.1.7
-      version: 4.1.7
+      specifier: 4.2.0
+      version: 4.2.0
     eslint-plugin-turbo:
       specifier: 2.11.13
       version: 2.11.13
@@ -311,7 +311,7 @@ overrides:
   vite-node@3.2.4>vite: 8.4.0
 
 patchedDependencies:
-  effect@4.1.7: abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563
+  effect@4.2.0: d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85
   rolldown-plugin-dts@0.30.2: 09db8da80fccb649807343030003736016c48b999494bb1a28c7faa3fab62a31
 
 importers:
@@ -329,7 +329,7 @@ importers:
         version: 0.74.1
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.25
+        version: 0.2.0-canary.28
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:tooling/typescript
@@ -347,7 +347,7 @@ importers:
         version: 7.8.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.13(eslint@10.8.1(jiti@2.7.0)(supports-color@8.1.1))(turbo@2.11.13)
@@ -447,7 +447,7 @@ importers:
         version: link:../../packages/fuse-core
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.25
+        version: 0.2.0-canary.28
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -477,7 +477,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -683,8 +683,8 @@ importers:
         specifier: 'catalog:'
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       effect:
-        specifier: 4.2.0
-        version: 4.2.0
+        specifier: 'catalog:'
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -748,17 +748,17 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/docs-catalog':
         specifier: workspace:*
         version: link:../../packages/docs-catalog
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -840,7 +840,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
     devDependencies:
       '@elmeragroup/typescript-config':
         specifier: workspace:*
@@ -902,7 +902,7 @@ importers:
         version: link:../fuse-core
       '@elmeragroup/internal':
         specifier: 'catalog:'
-        version: 0.2.0-canary.25
+        version: 0.2.0-canary.28
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -1036,7 +1036,7 @@ importers:
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/color':
         specifier: workspace:*
         version: link:../color
@@ -1051,7 +1051,7 @@ importers:
         version: 26.6.11
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       fast-check:
         specifier: 'catalog:'
         version: 4.11.0
@@ -1109,7 +1109,7 @@ importers:
         version: 0.18.5
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.2.0)(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/fuse-core':
         specifier: workspace:*
         version: link:../fuse-core
@@ -1135,8 +1135,8 @@ importers:
         specifier: 'catalog:'
         version: 4.14.1
       effect:
-        specifier: 4.2.0
-        version: 4.2.0
+        specifier: 'catalog:'
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
@@ -1169,7 +1169,7 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/color':
         specifier: workspace:*
         version: link:../color
@@ -1178,7 +1178,7 @@ importers:
         version: link:../fuse
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1188,7 +1188,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../../tooling/typescript
@@ -1251,14 +1251,14 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -1279,17 +1279,17 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/infra':
         specifier: workspace:*
         version: link:../infra
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -1310,7 +1310,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
     devDependencies:
       '@elmeragroup/typescript-config':
         specifier: workspace:*
@@ -1360,13 +1360,13 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       '@elmeragroup/fuse':
         specifier: workspace:*
         version: link:../../packages/fuse
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       pixelmatch:
         specifier: 'catalog:'
         version: 8.0.0
@@ -1379,7 +1379,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -1415,10 +1415,10 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       mdast-util-from-markdown:
         specifier: 'catalog:'
         version: 2.0.3(supports-color@8.1.1)
@@ -1431,7 +1431,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)
       '@elmeragroup/typescript-config':
         specifier: workspace:*
         version: link:../typescript
@@ -1455,10 +1455,10 @@ importers:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)
+        version: 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+        version: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
@@ -1805,17 +1805,17 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@effect/platform-node-shared@4.1.7':
-    resolution: {integrity: sha512-EDnlB5zL6EW0ahVAeQAUtpuMHc/0yruMLKBsX3nC4Zn3PuG4McWv2A6Rvdk2OUSFM/OFTCclt3sKWNCvk3pEUw==}
+  '@effect/platform-node-shared@4.2.0':
+    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.0
 
-  '@effect/platform-node@4.1.7':
-    resolution: {integrity: sha512-+hWmfkd5QtfeDKdCnyf+Vs/XK6lnNCfwXWMXWb6YOAyhAQC6qBvHNR5Tx6Lkk8l33eL8xAalHexXF64jL8ABiQ==}
+  '@effect/platform-node@4.2.0':
+    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.0
       redis: '>=5.1.0 <7.0.0'
 
   '@effect/tsgo-darwin-arm64@0.74.1':
@@ -1857,14 +1857,14 @@ packages:
     resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
 
-  '@effect/vitest@4.1.7':
-    resolution: {integrity: sha512-4Rj7db3Zol7HtCkuQ2KZ26KrbIWIKAS2rpvH5s3drB1sMZh93nSaK6zXZ6EOtMtWl2CM/flz7tJ8ADaMCRHUWw==}
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.0
       vitest: '>=5.0.0 <6.0.0'
 
-  '@elmeragroup/internal@0.2.0-canary.25':
-    resolution: {integrity: sha512-m+JWZVDPOWNWVsBi3B2k+zZFJzKkeF4NTS1bmMRkykOkN8XfBKWu8nvIipGCRKPUOWuBotiaqscP0slsyGIZsw==}
+  '@elmeragroup/internal@0.2.0-canary.28':
+    resolution: {integrity: sha512-RLXXZIDbsEWXsKae0tjVaKKtnX+spQDBnDjAl0SUA4PrU3+PZUCImdYfVE2J7LQQL+e0acZ+iPl65emMhmMuFQ==}
     engines: {node: '>=24.13.0 <25'}
 
   '@emnapi/runtime@1.11.3':
@@ -4378,9 +4378,6 @@ packages:
       oxc-resolver:
         optional: true
 
-  effect@4.1.7:
-    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
-
   effect@4.2.0:
     resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
@@ -6341,8 +6338,8 @@ packages:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -6863,38 +6860,19 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@effect/platform-node-shared@4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))':
+  '@effect/platform-node-shared@4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
-      ws: 8.23.0
+      effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node-shared@4.1.7(effect@4.2.0)':
+  '@effect/platform-node@4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(redis@6.2.1)':
     dependencies:
-      '@types/ws': 8.18.2
-      effect: 4.2.0
-      ws: 8.23.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@effect/platform-node@4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(redis@6.2.1)':
-    dependencies:
-      '@effect/platform-node-shared': 4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))
-      effect: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
-      redis: 6.2.1
-      undici: 8.14.0
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@effect/platform-node@4.1.7(effect@4.2.0)(redis@6.2.1)':
-    dependencies:
-      '@effect/platform-node-shared': 4.1.7(effect@4.2.0)
-      effect: 4.2.0
+      '@effect/platform-node-shared': 4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))
+      effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       redis: 6.2.1
       undici: 8.14.0
     transitivePeerDependencies:
@@ -6932,15 +6910,15 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.1
       '@effect/tsgo-win32-x64': 0.74.1
 
-  '@effect/vitest@4.1.7(effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563))(vitest@5.1.2)':
+  '@effect/vitest@4.2.0(effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85))(vitest@5.1.2)':
     dependencies:
-      effect: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+      effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@elmeragroup/internal@0.2.0-canary.25':
+  '@elmeragroup/internal@0.2.0-canary.28':
     dependencies:
       '@oxlint/plugins': 1.95.0
-      effect: 4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563)
+      effect: 4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85)
       tsrs: 7.1.0-beta.tsrs5
       undici: 8.14.0
 
@@ -8569,7 +8547,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -8917,9 +8895,7 @@ snapshots:
 
   dts-resolver@3.0.0: {}
 
-  effect@4.1.7(patch_hash=abd869fff5e10e78a1ee873a0d1a7df89ca6debbb028727d1a9c81fa7f5b6563): {}
-
-  effect@4.2.0: {}
+  effect@4.2.0(patch_hash=d942953e374beddece85952427a29510355dbd52605bcd5ccbe9b0816f05ee85): {}
 
   electron-to-chromium@1.5.464: {}
 
@@ -11071,7 +11047,7 @@ snapshots:
       string-width: 4.2.3
       strip-ansi: 6.0.1
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   xmlbuilder2@4.0.3:
     dependencies:

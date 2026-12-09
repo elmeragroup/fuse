@@ -221,8 +221,7 @@ can do, and what the install does and does not contain:
   workspace, and read those channels' history. It could not read other channels or anyone's
   direct messages, or administer the workspace.
 - The packages come from the frozen lockfile, so every version is one a reviewed PR pinned, and
-  the frozen install holds each to the workspace's `minimumReleaseAge` (`effect@4.0.6`, which the
-  workspace already runs, is its listed exception). The production-only, filtered install with
+  the frozen install holds each to the workspace's `minimumReleaseAge`. The production-only, filtered install with
   `--ignore-scripts` cuts the code in the job to the announcement's own dependencies and runs none
   of their install scripts. That reduces exposure; it does not confine the code that does run,
   which can read the step's environment, the token included, while the step runs.

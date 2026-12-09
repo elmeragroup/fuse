@@ -1,9 +1,9 @@
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 // The packed gate's runner. It installs the packed tarball into a fresh pnpm consumer outside the
-// workspace for each CSS path, beside effect 4.2.0 and nothing from React, builds the consumer's
-// page, serves the pages, and runs every family's check on them in Chromium and WebKit, in order, on
-// one page per engine and sheet. The standalone consumer installs no Tailwind and builds with no
+// workspace for each CSS path, beside the lowest effect its peer range allows and nothing from
+// React, builds the consumer's page, serves the pages, and runs every family's check on them in
+// Chromium and WebKit, in order, on one page per engine and sheet. The standalone consumer installs no Tailwind and builds with no
 // Tailwind plugin, so its page shows the shipped stylesheet as a host without Tailwind gets it. The
 // page imports the root entry too, and type-checks against the packed declarations. `package-check.ts` checks the tarball's own layout: its manifest, exports, core
 // inlining and notices. Each check is a module in `packed-checks/` and each part of the page a
@@ -23,7 +23,7 @@ import { runCommand, runCommandAsync } from "@elmeragroup/fuse-core/scripts/run-
 import { findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
 import { openFileChooser } from "./file-upload-chooser.ts";
-import { packageRoot } from "./manifest.ts";
+import { manifest, packageRoot } from "./manifest.ts";
 import { ENGINES, SHEETS, familyRoot } from "./packed-check.ts";
 import type { PackedCheck, PackedPageCheck } from "./packed-check.ts";
 
@@ -73,6 +73,25 @@ async function loadChecks(): Promise<
 /** The checks of the whole page, the only ones that may mark themselves `scope: "page"` for `familyRoot`. */
 const PAGE_CHECKS = new Set(["theme"]);
 
+/**
+ * The lowest version a tilde peer range (`~x.y.z`) allows, which is `x.y.z`.
+ *
+ * @param range - The published peer range.
+ * @returns Its lowest version.
+ * @throws When the range is not `~x.y.z`, so a new range form gets its own floor here.
+ */
+function tildeFloor(range: string): string {
+  const floor = /^~(\d+\.\d+\.\d+)$/u.exec(range)?.[1];
+  if (floor === undefined) throw new Error(`The effect peer range ${range} is not ~x.y.z`);
+  return floor;
+}
+
+/**
+ * The effect each consumer installs: the lowest version the published peer range allows, so the
+ * gate proves the oldest effect a consumer may pair with the tarball, whatever the catalog holds.
+ */
+const EFFECT_FLOOR = tildeFloor(manifest.peerDependencies.effect ?? "");
+
 /** Mirrors `minimumReleaseAge` in pnpm-workspace.yaml. */
 const RELEASE_AGE_MINUTES = 4320;
 
@@ -121,7 +140,7 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
       type: "module",
       dependencies: {
         "@elmeragroup/fuse-effect": `file:${packed}`,
-        effect: "4.2.0",
+        effect: EFFECT_FLOOR,
         ...Object.fromEntries(build.packages.map((name) => [name, tailwind])),
         typescript: catalogVersion(catalog, "typescript"),
         vite: catalogVersion(catalog, "vite"),
@@ -129,11 +148,8 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
     })
   );
   // Its own workspace root, so the install resolves from the registry and never from this repo, with
-  // this repo's release-age rule and its one exception.
-  writeFileSync(
-    join(consumer, "pnpm-workspace.yaml"),
-    `minimumReleaseAge: ${String(RELEASE_AGE_MINUTES)}\nminimumReleaseAgeExclude:\n  - "effect@4.2.0"\n`
-  );
+  // this repo's release-age rule.
+  writeFileSync(join(consumer, "pnpm-workspace.yaml"), `minimumReleaseAge: ${String(RELEASE_AGE_MINUTES)}\n`);
   writeFileSync(
     join(consumer, "tsconfig.json"),
     JSON.stringify({
