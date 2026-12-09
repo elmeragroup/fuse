@@ -1,0 +1,111 @@
+import type * as Html from "effect/ui/html/Html";
+
+import { Chart } from "../../src/chart";
+import type { ChartConfig, ChartPanel } from "../../src/chart";
+
+type Msg = "selected";
+
+declare const h: Html.H<Msg>;
+
+const rows = [{ month: "Jan", day: 1531, night: 881, note: "cold" }];
+
+const config = {
+  day: { label: "Day", color: "chart-1" },
+  night: { label: "Night", color: "chart-2" },
+} as const satisfies ChartConfig;
+
+const props = { data: rows, config, xKey: "month", selectedKey: null } as const;
+
+// A mark, the legend's keys and the selected key name the config's series.
+Chart(h, {
+  label: "Consumption",
+  props: { ...props, selectedKey: "night" },
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.bar({ dataKey: "day" }),
+      chart.line({ dataKey: "night" }),
+      chart.activeDot({ dataKey: "night" })
+    ),
+});
+
+Chart(h, {
+  label: "Consumption",
+  props,
+  // @ts-expect-error -- "note" is a row key, not one of the config's series.
+  view: (chart) => chart.root(h.figure, chart.bar({ dataKey: "note" })),
+});
+
+Chart(h, {
+  label: "Consumption",
+  // @ts-expect-error -- "evening" is not one of the config's series.
+  props: { ...props, selectedKey: "evening" },
+  view: (chart) => chart.root(h.figure),
+});
+
+Chart(h, {
+  label: "Consumption",
+  // @ts-expect-error -- "year" is not a key of the rows.
+  props: { ...props, xKey: "year" },
+  view: (chart) => chart.root(h.figure),
+});
+
+// A BarGroup's body draws only the series it lists.
+Chart(h, {
+  label: "Consumption",
+  props,
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.barGroup({ series: ["day"] }, (group) => [
+        group.bar({ dataKey: "day" }),
+        // @ts-expect-error -- "night" is a series the group does not list.
+        group.bar({ dataKey: "night" }),
+      ])
+    ),
+});
+
+// A Panel is named by a declared key, and its body draws only that Panel's series.
+Chart(h, {
+  label: "Consumption",
+  props: {
+    ...props,
+    panels: [
+      { key: "top", series: ["day"] },
+      { key: "bottom", series: ["night"] },
+    ],
+  },
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.panel("top", h.div, (panel) => [
+        panel.bar({ dataKey: "day" }),
+        // @ts-expect-error -- "night" draws in the bottom Panel, not this one.
+        panel.bar({ dataKey: "night" }),
+      ]),
+      // @ts-expect-error -- "middle" is not a declared Panel.
+      chart.panel("middle", h.div, () => [])
+    ),
+});
+
+// The chart takes a name: its label, or the id of an element that names it.
+Chart(h, { labelledBy: "heading", props, view: (chart) => chart.root(h.figure) });
+
+// @ts-expect-error -- a chart with neither `label` nor `labelledBy` has no name.
+Chart(h, { props, view: (chart) => chart.root(h.figure) });
+
+// Panels listed at run time take any declared key, and each body draws the list's series.
+declare const listedPanels: readonly ChartPanel<"day">[];
+Chart(h, {
+  label: "Consumption",
+  props: { ...props, panels: listedPanels },
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.panel("top", h.div, (panel) => [
+        panel.bar({ dataKey: "day" }),
+        // @ts-expect-error -- "night" is a series no listed Panel draws.
+        panel.bar({ dataKey: "night" }),
+      ])
+    ),
+});

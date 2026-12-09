@@ -15,9 +15,11 @@ import type { Statement } from "oxc-parser";
 
 /**
  * The entries the root barrel leaves out, which a consumer imports by subpath only: the artwork
- * entries, the flag assets, and the DataTable entries, which load TanStack Table's core.
+ * entries, the flag assets, the DataTable entries, which load TanStack Table's core, and the chart
+ * entry, which stays out until Fuse's first stable release, as React Fuse's preview entries do.
  */
 const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
+  "chart",
   "data-table",
   "data-table-filter",
   "emoji",
@@ -29,6 +31,7 @@ const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
 /** The exports that follow the JS entries: the stylesheets and the flag files. */
 const FILE_EXPORTS = {
   "./css": "./src/styles/fuse.css",
+  "./chart.css": "./dist/chart.css",
   "./styles.css": "./dist/styles.css",
   "./themes.css": "./dist/themes.css",
   "./flags/*.svg": "./dist/core/flags/*.svg",
@@ -207,7 +210,8 @@ const barrelSource = (entries: ReadonlyArray<EntryExports>): string =>
   [
     "/**",
     " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `scripts/exports.ts` writes it from the entries in",
-    " * `src`. Icons, illustrations, emoji, flags and the DataTable entries stay subpath-only.",
+    " * `src`. Icons, illustrations, emoji, flags, the DataTable entries and the chart entry stay",
+    " * subpath-only.",
     " */",
     ...entries.flatMap(({ name, values, types }) => [
       ...(values.length > 0 ? [reExport("export", values, name)] : []),
