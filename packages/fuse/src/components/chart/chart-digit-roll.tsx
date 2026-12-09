@@ -15,10 +15,10 @@
 import { useInsertionEffect, useLayoutEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute } from "./chart-dom";
-import type { ActiveSource } from "./chart-store";
-import { CHART_SPRINGS } from "./layout/motion";
-import { springEasing } from "./layout/spring";
+import type { ActiveSource } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 

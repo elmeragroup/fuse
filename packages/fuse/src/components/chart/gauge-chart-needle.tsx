@@ -7,16 +7,17 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute } from "./chart-dom";
+import { GAUGE_RADII, gaugeAngle } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
 import type { GaugeDrawing } from "./gauge-chart-painter";
-import { GAUGE_RADII, gaugeAngle } from "./layout/gauge";
-import { viewBoxOf } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { pathNumber } from "./layout/rounding";
 
 /**
  * Props for `GaugeChart.Needle`, a closed part.

@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { createTooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, pollFrames, recordFrames } from "../../../test/animation-frames";
@@ -36,7 +38,6 @@ import { cssVarColor, renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Chart } from "./chart-namespace";
-import { createTooltipGlider } from "./chart-tooltip-glide";
 import type { ChartConfig } from "./chart-types";
 import "./chart.css";
 import { useChartPoint } from "./use-chart-point";

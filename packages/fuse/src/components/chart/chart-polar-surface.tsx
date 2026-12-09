@@ -11,17 +11,19 @@
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import type { OptionOrder } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import type { ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+
 import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
-import { partSelector } from "./chart-part-marker";
 import { PolarContext } from "./chart-polar-context";
 import type { PolarModel } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
-import type { ClientPoint, PointerSlot } from "./chart-readout-port";
 import { defaultApplies, useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
-import type { OptionOrder } from "./chart-text";
 import { corridorOf } from "./chart-tooltip-corridor";
-import { sweepBox } from "./layout/polar-angle";
 
 /** What one option names: the active option and the series focus. */
 type OptionState = {

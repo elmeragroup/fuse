@@ -1,22 +1,22 @@
 "use client";
 
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText, LabelRole } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { POINT_WORDS } from "@elmeragroup/fuse-core/components/chart/format/point-words";
+import { SCATTER_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/scatter-strings";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
-
 /**
  * The words a scatter chart prints and speaks: a series' label, a point's x and y in their formats,
  * the option's name and the generated description. The module calls no hook, so the server reads
  * it too.
  */
-import type { SupportedLocale } from "../../intl/locale-context";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { ChartConfig, ValueFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText, LabelRole } from "./format/formatted-text";
-import { POINT_WORDS } from "./format/point-words";
-import { SCATTER_STRINGS } from "./format/scatter-strings";
-import { seriesLabel } from "./format/series-label";
-import { formatValue } from "./format/value-format";
-import { pointOf } from "./layout/scatter-model";
-import type { ScatterModel } from "./layout/scatter-model";
 
 /** What the scatter words read from Root. */
 export type ScatterText = {

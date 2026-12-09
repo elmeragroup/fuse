@@ -10,19 +10,27 @@
 import { useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute } from "./chart-dom";
+import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import {
+  bandPath,
+  GAUGE_RADII,
+  NOMINAL_PIXELS,
+  notchCenter,
+  notchLayout,
+  rimBand,
+} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { DialPixels, NotchLayout } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { DIAL_MARKS, litMarks } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
 import type { GaugeDrawing } from "./gauge-chart-painter";
-import { arcPath } from "./layout/arc-path";
-import { bandPath, GAUGE_RADII, NOMINAL_PIXELS, notchCenter, notchLayout, rimBand } from "./layout/gauge";
-import type { DialPixels, NotchLayout } from "./layout/gauge";
-import { viewBoxOf } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { DIAL_MARKS, litMarks } from "./layout/rings";
-import { pathNumber } from "./layout/rounding";
 
 /** The solid band, from its inner radius to the rim. */
 const SOLID = rimBand(GAUGE_RADII.solidInner);

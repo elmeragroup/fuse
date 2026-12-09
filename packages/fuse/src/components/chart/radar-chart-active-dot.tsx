@@ -7,18 +7,19 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute } from "./chart-dom";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { dotsPath, edgePoint } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+
 import { useChartFollower } from "./chart-followers";
-import type { ActiveSlot } from "./chart-followers";
-import type { MarkValues } from "./chart-motion";
 import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
 import { STRETCH_SPAN } from "./chart-polar-follow";
 import type { PolarFollow } from "./chart-polar-follow";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useChartReadout } from "./chart-readout";
 import type { ChartLayerProps } from "./chart-types";
-import { viewBoxOf } from "./layout/polar-angle";
-import { dotsPath, edgePoint } from "./layout/radar";
 import { radiiOf, spokeStatesOf, verticesAt } from "./radar-chart-part";
 import type { SpokeStates } from "./radar-chart-part";
 

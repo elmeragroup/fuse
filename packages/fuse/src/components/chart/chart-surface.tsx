@@ -3,23 +3,29 @@
 import { use, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import { optionName } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { OptionOrder } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { optionBand } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import {
+  keepSlot,
+  seriesStepOf,
+  slotStepOf,
+  stepSlot,
+} from "@elmeragroup/fuse-core/components/chart/layout/slot-window";
+import type { SlotWindow } from "@elmeragroup/fuse-core/components/chart/layout/slot-window";
+import { slotX } from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
+import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { pointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+
 import { useChartRoot } from "./chart-context";
 import type { ChartRootContextValue } from "./chart-context";
 import { listboxProps, StatusRegion, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
-import { partSelector } from "./chart-part-marker";
-import { pointerSlot } from "./chart-pick";
 import { useRootFrame } from "./chart-plot";
 import { ChartSelectionContext } from "./chart-readout-port";
-import type { PointerSlot } from "./chart-readout-port";
 import { defaultApplies, useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
-import { optionName } from "./chart-text";
-import type { OptionOrder } from "./chart-text";
 import type { ChartX } from "./chart-types";
-import { optionBand } from "./layout/plot-frame";
-import { keepSlot, stepSlot } from "./layout/slot-window";
-import type { SlotStep, SlotWindow } from "./layout/slot-window";
-import { slotX } from "./layout/x-domain";
 
 /**
  * The cartesian plot surface: the listbox of `chart-listbox.tsx` over a cartesian Root, whose
@@ -40,39 +46,6 @@ type OptionState = {
   readonly focus: number;
   readonly order: OptionOrder;
 };
-
-/**
- * The slot move a key makes. Arrow directions are physical, so time runs left to right under
- * `dir="rtl"` too, and horizontal bars list their categories top to bottom.
- */
-function slotStepOf(orientation: "vertical" | "horizontal", key: string): SlotStep | undefined {
-  switch (key) {
-    case "ArrowRight":
-      return orientation === "vertical" ? "next" : undefined;
-    case "ArrowLeft":
-      return orientation === "vertical" ? "previous" : undefined;
-    case "ArrowDown":
-      return orientation === "horizontal" ? "next" : undefined;
-    case "ArrowUp":
-      return orientation === "horizontal" ? "previous" : undefined;
-    case "PageDown":
-      return "page-next";
-    case "PageUp":
-      return "page-previous";
-    case "Home":
-      return "first";
-    case "End":
-      return "last";
-    default:
-      return undefined;
-  }
-}
-
-/** The series-focus move a key makes, across the axis the slots run along. */
-function seriesStepOf(orientation: "vertical" | "horizontal", key: string): 1 | -1 | undefined {
-  if (orientation === "vertical") return key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : undefined;
-  return key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : undefined;
-}
 
 /** Whether two slot x values name the same slot. */
 function sameX(a: ChartX, b: ChartX): boolean {

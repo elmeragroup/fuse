@@ -1,7 +1,29 @@
 "use client";
 
-import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+import type { ReactElement } from "react";
 
+import { extremesSentence, optionName, slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { SlotReading, TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
+import type { CartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  isRoleList,
+  seriesPaint,
+  singleRole,
+} from "@elmeragroup/fuse-core/components/chart/layout/color-key";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { nearestHeld } from "@elmeragroup/fuse-core/components/chart/layout/near-series";
+import { pointerAngle } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import {
+  radarDomain,
+  radarRadius,
+  radarVertices,
+  spokeAngle,
+  spokeAt,
+} from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
 /**
  * The series adapter, which Radar and ClockChart read their Roots through. It builds a
  * `CartesianModel` over the family's own domain, a category per spoke here, and reuses the
@@ -9,22 +31,12 @@ import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
  * tooltip lists every series at the active spoke, and the option names every series or the focused
  * one, in the cartesian grammar. It reads no plot geometry.
  */
-import type { SupportedLocale } from "../../intl/locale-context";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { PolarKernel, PolarModel } from "./chart-polar-context";
 import type { ChartReadout } from "./chart-readout-port";
 import { seriesReadoutOf } from "./chart-series-readout";
-import { extremesSentence, optionName, slotLabel } from "./chart-text";
-import type { SlotReading, TextContext } from "./chart-text";
 import type { ChartConfig, ChartRow } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { POLAR_STRINGS } from "./format/polar-strings";
-import type { CartesianModel } from "./layout/cartesian-model";
-import { isRoleList, seriesPaint, singleRole } from "./layout/color-key";
-import type { IssueRecord } from "./layout/errors";
-import { nearestHeld } from "./layout/near-series";
-import { pointerAngle } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { radarDomain, radarRadius, radarVertices, spokeAngle, spokeAt } from "./layout/radar";
 
 /** The most series a radar compares. */
 export const RADAR_SERIES_CAP = 4;
@@ -50,7 +62,7 @@ export type RadarInput = {
 };
 
 /** The spoken extremes of each series, the radar description's sentences after its opening. */
-function seriesSentences(context: TextContext): string[] {
+function seriesSentences(context: TextContext<ReactElement>): string[] {
   return context.model.series.flatMap(({ key, readings }) => {
     let low: SlotReading | null = null;
     let high: SlotReading | null = null;
@@ -73,7 +85,7 @@ function seriesSentences(context: TextContext): string[] {
  */
 export function radarModel(input: RadarInput): PolarModel {
   const { model, config, locale, sweep } = input;
-  const context: TextContext = { config, locale, model, xFormat: undefined, now: undefined };
+  const context: TextContext<ReactElement> = { config, locale, model, xFormat: undefined, now: undefined };
   const strings = CHART_STRINGS[locale];
   const polarStrings = POLAR_STRINGS[locale];
   const count = model.domain.kind === "category" ? model.domain.names.length : 0;
@@ -175,7 +187,7 @@ export function radarModel(input: RadarInput): PolarModel {
  * @returns The readout.
  */
 export function seriesReadout(
-  context: TextContext,
+  context: TextContext<ReactElement>,
   kernel: PolarKernel,
   known: ChartConfig = context.config
 ): ChartReadout {

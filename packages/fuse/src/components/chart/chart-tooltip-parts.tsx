@@ -12,9 +12,11 @@ import { unwrapLazyRenderProp } from "@base-ui/react/internals/useRenderElement"
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { shareDigits, shareText } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { chartPart, defaultLabelMarker } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useActiveIndex } from "./chart-active-point";
-import { chartPart, defaultLabelMarker } from "./chart-part-marker";
-import { shareDigits, shareText, useActiveItem, useChartReadout, useReadoutKey } from "./chart-readout";
+import { useActiveItem, useChartReadout, useReadoutKey } from "./chart-readout";
 import { ChartSelectionContext } from "./chart-readout-port";
 import { ChartRowContext } from "./chart-scope-contexts";
 import type { ChartDomProps, ChartFractionDigits, ValueFormat, XFormat } from "./chart-types";

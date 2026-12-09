@@ -10,12 +10,16 @@
 import { createContext, Fragment, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import type {
+  ChartTableCell,
+  ChartTableModel,
+} from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+
 import { Table } from "../table/table";
 import { useChartReadout } from "./chart-readout";
-import type { ChartTableCell, ChartTableModel } from "./chart-readout-port";
 import { ChartTableShell, Twin, useTableDisclosure } from "./chart-table-shell";
 import type { ChartLayerProps } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
 
 /**
  * Props for `Chart.Table`, a closed part.

@@ -8,16 +8,20 @@
 import { use, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { plotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { BarMetrics, PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { ValueDomain } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { PanelEntry } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import { readBarMetrics, sameMetrics } from "@elmeragroup/fuse-core/dom/chart/chart-plot-measure";
+
 import { useChartRoot } from "./chart-context";
-import type { ChartLayoutContextValue, PanelEntry } from "./chart-context";
-import { writeStyle } from "./chart-dom";
+import type { ChartLayoutContextValue } from "./chart-context";
 import { useDrawGateOpen } from "./chart-draw-gate";
-import { readBarMetrics, sameMetrics, useMeasuredPlot, usePlotRead } from "./chart-plot-measure";
-import type { ChartPlot, MeasuredPlot, PlotReads } from "./chart-plot-measure";
+import { useMeasuredPlot, usePlotRead } from "./chart-plot-measure";
+import type { MeasuredPlot, PlotReads } from "./chart-plot-measure";
 import { ChartPlotContext, ChartRootPlotContext, PlotReadsContext } from "./chart-scope-contexts";
-import { plotFrame } from "./layout/plot-frame";
-import type { BarMetrics, PlotFrame } from "./layout/plot-frame";
-import type { ValueDomain } from "./layout/value-domain";
 
 /** How Root keeps the span of its Panels' plots on its frame. */
 export type PanelSpan = {

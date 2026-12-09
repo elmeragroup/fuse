@@ -7,9 +7,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { barRect } from "../../../../test/chart/bar-rect";
-import { columnsDrawing, layoutColumns } from "../chart-bar-columns";
-import year from "../format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 import {
   barCells,
   barForm,
@@ -20,12 +17,25 @@ import {
   isNegative,
   isStackTop,
   rectsPath,
-} from "./bar-geometry";
-import { buildCartesianModel } from "./cartesian-model";
-import type { CartesianModel, SeriesModel } from "./cartesian-model";
-import { WHOLE_BAND, optionBand, plotFrame } from "./plot-frame";
-import type { BarMetrics, PlotBox, PlotFrame, PlotRect, SubBand } from "./plot-frame";
-import { linearSlots } from "./slot-scale";
+} from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import type {
+  CartesianModel,
+  SeriesModel,
+} from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import { WHOLE_BAND, optionBand, plotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type {
+  BarMetrics,
+  PlotBox,
+  PlotFrame,
+  PlotRect,
+  SubBand,
+} from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { linearSlots } from "@elmeragroup/fuse-core/components/chart/layout/slot-scale";
+import { columnsDrawing, layoutColumns } from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
+
+import year from "../../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
+import { barRect } from "../../../../test/chart/bar-rect";
 
 /** A plot of whole pixels, at 1x unless a ratio is given. */
 function box(width: number, height: number, dpr = 1): PlotBox {

@@ -7,18 +7,23 @@
  */
 import { useLayoutEffect, useRef } from "react";
 
-import { writeAttribute } from "./chart-dom";
-import type { PATH_GLOW } from "./chart-glow-filter";
-import type { ChartMotion, MarkValues, Placement } from "./chart-motion";
-import { seriesPaintOf } from "./chart-paint";
+import type { PATH_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type {
+  ChartMotion,
+  MarkValues,
+  Placement,
+} from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { ownerSlot, revealPath, slotAt } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { keywordSlots, listedSlots } from "@elmeragroup/fuse-core/components/chart/layout/datum";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ClockDrawing, ClockSeries, PolarContextValue } from "./chart-polar-context";
 import type { usePolarCommit } from "./chart-polar-motion";
 import { useChartReadout } from "./chart-readout";
 import type { ChartCurve, ChartDatum, ChartX } from "./chart-types";
-import { ownerSlot, revealPath, slotAt } from "./layout/clock-path";
-import { keywordSlots, listedSlots } from "./layout/datum";
-import { ChartCompositionError } from "./layout/errors";
 
 /** The dial's nominal radius in CSS pixels, half of the 12.5rem cell, which a value glow's blur reads. */
 export const NOMINAL_RADIUS = 100;

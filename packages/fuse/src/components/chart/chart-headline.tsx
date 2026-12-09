@@ -5,7 +5,8 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { chartPart } from "./chart-part-marker";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { ChartHeadlineContext } from "./chart-scope-contexts";
 import type { ChartDomProps } from "./chart-types";
 

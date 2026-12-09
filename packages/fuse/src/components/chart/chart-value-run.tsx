@@ -7,7 +7,7 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
-import type { ValueRun } from "./format/value-format";
+import type { ValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 
 /** A unit's text as a center prints it, and whether a space parts it from the number. */
 type UnitText = { readonly text: string; readonly apart: boolean };

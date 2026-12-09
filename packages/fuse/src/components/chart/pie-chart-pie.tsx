@@ -11,18 +11,19 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { useSvgIdPrefix } from "./chart-dom";
-import type { MarkValues } from "./chart-motion";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { OTHER_KEY } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { pieFrameOf, POP_DURATION, POP_EASING } from "./chart-pie-frame";
 import type { PieFrame, PieLook } from "./chart-pie-frame";
 import { pieDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { PieDrawing, PieSlice, PolarContextValue } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { placeExit, usePolarCommit, usePolarMark } from "./chart-polar-motion";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
-import { arcPath } from "./layout/arc-path";
-import { OTHER_KEY } from "./layout/pie";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `PieChart.Pie`, a closed part.

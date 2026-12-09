@@ -15,16 +15,26 @@
 import { use, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode, Ref, RefObject } from "react";
 
+import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { entranceSpan, TRACK_GROW } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import type { EntranceItems } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { createChartFollowers, stepCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import { leapSpring, stepSpring } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+import { paintStep } from "@elmeragroup/fuse-core/dom/chart/chart-step-snap";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import { definedProps } from "../../internal/defined-props";
-import type { SupportedLocale } from "../../intl/locale-context";
-import { writeAttribute, writeStyle } from "./chart-dom";
+import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useOpenDrawing } from "./chart-draw-gate";
-import { createChartFollowers, stepCause } from "./chart-followers";
-import type { ActiveSlot } from "./chart-followers";
 import { useIssueWarnings } from "./chart-issue-warnings";
 import { StatusRegion } from "./chart-listbox";
-import { BROWSER_FRAMES } from "./chart-motion";
-import type { ChartMotion } from "./chart-motion";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { PolarContext } from "./chart-polar-context";
 import type { PolarContextValue, PolarKernel, PolarModel, PolarPickAt } from "./chart-polar-context";
@@ -34,18 +44,9 @@ import type { PolarCommitSource } from "./chart-polar-motion";
 import { paintedOf } from "./chart-polar-painted";
 import { PolarSurface } from "./chart-polar-surface";
 import { ChartReadoutContext, ChartSelectionContext } from "./chart-readout-port";
-import { leapSpring, stepSpring } from "./chart-spring";
-import { paintStep } from "./chart-step-snap";
 import { applyDefault, useChartStore } from "./chart-store";
 import type { ChartSnapshot, ChartStore, PaintedStep } from "./chart-store";
 import type { ChartChangeEventDetails, ChartFigureProps, ChartSelectionChangeReason } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { POLAR_STRINGS } from "./format/polar-strings";
-import { CHART_SPRINGS } from "./layout/motion";
-import { sweepBox } from "./layout/polar-angle";
-import { entranceSpan, TRACK_GROW } from "./layout/polar-motion";
-import type { EntranceItems } from "./layout/polar-motion";
-import { springEasing } from "./layout/spring";
 
 /** The figure's slot per family, which the stylesheet and the density roles read. */
 const SLOTS = {

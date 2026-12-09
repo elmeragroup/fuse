@@ -10,11 +10,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { writeAttribute } from "./chart-dom";
+import { reached } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { DialPixels } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import type { GaugeContextValue } from "./chart-gauge-context";
-import { reached } from "./layout/gauge";
-import type { DialPixels } from "./layout/gauge";
-import type { Sweep } from "./layout/polar-angle";
 
 /** A part's drawing on the frame: its layout for a measured dial, its paint for an offset, or both. */
 export type GaugeDrawing = {

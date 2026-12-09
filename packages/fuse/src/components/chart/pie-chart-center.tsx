@@ -11,12 +11,13 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
+import type { ActiveSource } from "@elmeragroup/fuse-core/components/chart/chart-store";
+
 import { useActiveIndex } from "./chart-active-point";
 import { useCenterFit } from "./chart-center-fit";
 import { centerOf, pieDrawingOf, radialDrawingOf, usePolarContext } from "./chart-polar-context";
 import type { CenterModel } from "./chart-polar-context";
 import { useChartStore } from "./chart-store";
-import type { ActiveSource } from "./chart-store";
 import type { ChartLayerProps } from "./chart-types";
 
 /**

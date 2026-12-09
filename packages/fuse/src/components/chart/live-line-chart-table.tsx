@@ -3,14 +3,14 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { POINT_WORDS } from "@elmeragroup/fuse-core/components/chart/format/point-words";
 import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
 
 import { Table } from "../table/table";
 import { ChartTableShell, Twin, useRowPages, useTableDisclosure } from "./chart-table-shell";
 import type { ChartLayerProps } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { POINT_WORDS } from "./format/point-words";
 import { useLiveRoot, useShownFeed } from "./live-line-chart-context";
 import { latestWindow, liveName, liveTimeText, liveValueText } from "./live-line-chart-text";
 

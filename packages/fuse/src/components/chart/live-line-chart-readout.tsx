@@ -3,11 +3,13 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
-import { chartPart } from "./chart-part-marker";
-import { tooltipPopupClass, useTooltipOpenedBy } from "./chart-tooltip-popup";
+import { tooltipPopupClass } from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
+import { indexAt, livePixel } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
+import { useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartLayerProps } from "./chart-types";
-import { indexAt, livePixel } from "./layout/live-window";
 import {
   useLiveActive,
   useLiveFrame,

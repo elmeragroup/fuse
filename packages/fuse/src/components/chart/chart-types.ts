@@ -1,19 +1,35 @@
 /**
  * The shared public types of `@elmeragroup/fuse/chart`. This module exports types only and carries
- * no directive, so server and client modules import it alike.
+ * no directive, so server and client modules import it alike. Core's `chart-types` holds the types
+ * Fuse for Effect UI shares. This module adds the props React's parts take, and declares the config
+ * whose `icon` is a React element, which `chart-series-config.test-d.tsx` holds equal to core's.
  */
 import type { ComponentProps, CSSProperties, JSX, ReactElement } from "react";
 
 import type { useRender } from "@base-ui/react/use-render";
 
-import type { FormattedText } from "./format/formatted-text";
-import type { Interval, TimePreset } from "./format/time-format";
-import type { ValueFormat } from "./format/value-format";
+import type {
+  ChartBarVariant,
+  ChartClockCycle,
+  ChartColor,
+  ChartX,
+  FormattedText,
+  Interval,
+  ValueFormat,
+  ChartClockInterval,
+  ChartPolarColor,
+  ChartQualityKey,
+  ChartRole,
+  ChartSelectionChangeReason,
+  ChartSeriesKey,
+} from "@elmeragroup/fuse-core/components/chart/chart-types";
 
-export type { FormattedText } from "./format/formatted-text";
-export type { Interval, TimePreset } from "./format/time-format";
-export type { ChartFractionDigits, ValueFormat } from "./format/value-format";
 export type {
+  FormattedText,
+  Interval,
+  TimePreset,
+  ChartFractionDigits,
+  ValueFormat,
   ChartLinearScaleProps,
   ChartSlotScaleProps,
   ChartTimeAxisProps,
@@ -22,275 +38,44 @@ export type {
   ChartXRange,
   ChartXScaleProps,
   ChartXValue,
-} from "./chart-x-axis-types";
-
-/**
- * Every value a data cell may hold. Flight serializes each of these, and none is a function.
- *
- * @beta
- */
-export type ChartScalar = string | number | boolean | Date | null | undefined;
-
-/**
- * An x value. A string is a category, and a `Date` or epoch milliseconds is an instant.
- *
- * @beta
- */
-export type ChartX = string | number | Date;
-
-/**
- * An instant, as a `Date` or epoch milliseconds.
- *
- * @beta
- */
-export type ChartInstant = Date | number;
-
-/**
- * The default row type for wrappers that name no row type of their own.
- *
- * @beta
- */
-export type ChartRow = { readonly [key: string]: ChartScalar };
-
-/**
- * The row constraint of every Root. It maps the row's own keys, so an interface passes as well as a
- * type alias. An index-signature constraint would reject interfaces.
- *
- * @template TRow - The row type the chart reads.
- * @beta
- */
-export type ChartRowOf<TRow> = { readonly [K in keyof TRow]: ChartScalar };
-
-/**
- * The keys of `TRow` whose values are assignable to `TValue`. A row type with a string index, such
- * as the default `ChartRow` a wrapper uses, cannot be narrowed, so every key is a `string`.
- *
- * @template TRow - The row type the chart reads.
- * @template TValue - The value type a matching column holds.
- * @beta
- */
-export type ChartKeyOf<TRow, TValue> = string extends keyof TRow
-  ? string
-  : {
-      [K in keyof TRow]-?: TRow[K] extends TValue ? K : never;
-    }[keyof TRow] &
-      string;
-
-/**
- * Columns that can be the x axis. A nullable column is not one.
- *
- * @template TRow - The row type the chart reads.
- * @beta
- */
-export type ChartXKey<TRow> = ChartKeyOf<TRow, ChartX>;
-
-/**
- * Columns of numbers, which series values and polar values read.
- *
- * @template TRow - The row type the chart reads.
- * @beta
- */
-export type ChartSeriesKey<TRow> = ChartKeyOf<TRow, number | null | undefined>;
-
-/**
- * Columns of strings, which polar categories read.
- *
- * @template TRow - The row type the chart reads.
- * @beta
- */
-export type ChartCategoryKey<TRow> = ChartKeyOf<TRow, string>;
-
-/**
- * Columns of reading qualities.
- *
- * @template TRow - The row type the chart reads.
- * @beta
- */
-export type ChartQualityKey<TRow> = ChartKeyOf<TRow, ChartQuality | null | undefined>;
-
-/**
- * The quality of one reading. A number with no quality counts as measured. `"missing"` marks a
- * reading that should exist and does not, whatever its value cell holds.
- *
- * @beta
- */
-export type ChartQuality = "measured" | "estimated" | "corrected" | "missing";
-
-/**
- * A half-open time window that holds `start` and ends just before `end`, such as one calendar month.
- *
- * @beta
- */
-export type ChartPeriod = readonly [start: ChartInstant, end: ChartInstant];
-
-/**
- * One of the eight shared categorical roles. Theme layers own the values.
- *
- * @beta
- */
-export type ChartCategoricalRole = `chart-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
-
-/**
- * One step of the sequential ramp, light to dark.
- *
- * @beta
- */
-export type ChartSequentialRole = `chart-seq-${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
-
-/**
- * One step of the diverging scale, whose middle step sits at 0.
- *
- * @beta
- */
-export type ChartDivergingRole = `chart-diverging-${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
-
-/**
- * A role that says a value is favorable or unfavorable. A layout never mixes it with a
- * categorical role.
- *
- * @beta
- */
-export type ChartSentimentRole = "chart-sentiment-positive" | "chart-sentiment-negative";
-
-/**
- * Every chart color role, plus `chart-other` for the folded Other slice and its kin.
- *
- * @beta
- */
-export type ChartRole =
-  | ChartCategoricalRole
-  | ChartSequentialRole
-  | ChartDivergingRole
-  | ChartSentimentRole
-  | "chart-other";
-
-/**
- * A scale, whose color follows the value. Root bins each value into the scale's 7 steps. A bar
- * paints its step, and a line or area paints a gradient along the value axis, so a line or area
- * takes a scale only where it draws its own values. On a stacked series, or under
- * `stackOffset="expand"`, `Chart.Line` and `Chart.Area` throw `scale-color-on-stack`.
- *
- * @beta
- */
-export type ChartScale = "chart-seq" | "chart-diverging";
-
-/**
- * One side of a `ChartThresholdColor`: the role its values paint, and the label of its legend
- * entry.
- *
- * @beta
- */
-export type ChartThresholdSide = {
-  /** The role every value on this side paints. */
-  color: ChartRole;
-  /** The visible text of this side's legend entry, such as "Above average". */
-  label: string;
-};
-
-/**
- * A color that splits a series at one value, such as a spot price in one color above the
- * period's average and in another below it. A value above `threshold` paints `above.color`, and a
- * value at or below it paints `below.color`. A bar paints its side, and a line or an area paints a
- * gradient along the value axis with one hard stop at the threshold, so a riser changes color
- * where it crosses it. A threshold outside the drawn values paints the whole series in one side.
- *
- * The legend shows one entry per side, above first, each with the side's label and swatch, and a
- * legend toggle stays one per series. The tooltip row, the table header and the spoken text keep
- * the series' own `label`. Draw the same number as a `ReferenceLine` so the split reads.
- *
- * Like a scale, it follows the series' own values, so `Chart.Line` and `Chart.Area` throw
- * `scale-color-on-stack` on a stacked series or under `stackOffset="expand"`. A threshold that
- * is not a finite number throws `non-finite-threshold` in development, and production paints every
- * value in `below.color`. A `--chart-color-<key>` on Root paints both sides, as it paints every
- * step of a scale. Cartesian config only.
- *
- * @example
- * ```ts
- * const config = {
- *   price: {
- *     label: "Spot price",
- *     color: {
- *       threshold: average,
- *       below: { color: "chart-sentiment-positive", label: "Below average" },
- *       above: { color: "chart-sentiment-negative", label: "Above average" },
- *     },
- *   },
- * } as const satisfies ChartConfig;
- * ```
- *
- * @beta
- */
-export type ChartThresholdColor = {
-  /** The value that splits the series, a finite number such as the period's average. */
-  threshold: number;
-  /** The paint and legend entry of the values at or below `threshold`. */
-  below: ChartThresholdSide;
-  /** The paint and legend entry of the values above `threshold`. */
-  above: ChartThresholdSide;
-};
-
-/**
- * One role, a list of two or more roles, a scale or a threshold. A role list is a decorative
- * gradient that never follows the value. It runs along the category axis on lines and areas, from
- * the baseline to the tip on bars, along the bisector on slices and along the sweep on rings. Use a
- * scale when the color must follow the value in steps, or a threshold when it must change at one
- * value. No CSS string passes, so set `--chart-color-<key>` on Root for a color outside the
- * roles.
- *
- * @beta
- */
-export type ChartColor =
-  | ChartRole
-  | ChartScale
-  | ChartThresholdColor
-  | readonly [ChartRole, ChartRole, ...ChartRole[]];
-
-/**
- * The roles a pie or radial category takes. A category is never favorable and has no sign.
- *
- * @beta
- */
-export type ChartPolarRole = ChartCategoricalRole | ChartSequentialRole | "chart-other";
-
-/**
- * The color roles a gauge's fill, its zones and its other reading layers take: a categorical role,
- * or a sentiment role for a reading that is good or bad. Each reads against the surface at 3:1 or
- * more in every theme, which the dimmer track beneath the fill relies on.
- *
- * @beta
- */
-export type ChartGaugeRole = ChartCategoricalRole | ChartSentimentRole;
-
-/**
- * One polar role or a list of two or more, which paints a gradient along the slice or the sweep.
- *
- * @beta
- */
-export type ChartPolarColor = ChartPolarRole | readonly [ChartPolarRole, ChartPolarRole, ...ChartPolarRole[]];
-
-/**
- * A time label format, a preset or Intl date options. The zone has one owner, Root's `timeZone`
- * over the provider's, so this omits it.
- *
- * @beta
- */
-export type XFormat = TimePreset | Omit<Intl.DateTimeFormatOptions, "timeZone" | "timeZoneName">;
-
-/**
- * The looks of a series' bars, which its config's `barVariant` names.
- *
- * @beta
- */
-export type ChartBarVariant =
-  | "default"
-  | "hatched"
-  | "duotone"
-  | "duotone-reverse"
-  | "gradient"
-  | "striped"
-  | "blocks"
-  | "expandable"
-  | "isometric";
+  ChartScalar,
+  ChartX,
+  ChartInstant,
+  ChartRow,
+  ChartRowOf,
+  ChartKeyOf,
+  ChartXKey,
+  ChartSeriesKey,
+  ChartCategoryKey,
+  ChartQualityKey,
+  ChartQuality,
+  ChartPeriod,
+  ChartCategoricalRole,
+  ChartSequentialRole,
+  ChartDivergingRole,
+  ChartSentimentRole,
+  ChartRole,
+  ChartScale,
+  ChartThresholdSide,
+  ChartThresholdColor,
+  ChartColor,
+  ChartPolarRole,
+  ChartGaugeRole,
+  ChartPolarColor,
+  XFormat,
+  ChartBarVariant,
+  ChartSelectionChangeReason,
+  ChartAccessibleName,
+  ChartPoint,
+  ChartIntro,
+  ChartClockCycle,
+  ChartClockInterval,
+  ChartCurve,
+  ChartFallback,
+  ChartDatum,
+  ChartBackgroundPattern,
+  ChartTone,
+} from "@elmeragroup/fuse-core/components/chart/chart-types";
 
 /**
  * What a chart knows about one series, or about one category in pie and radial charts.
@@ -396,62 +181,6 @@ export type ChartChangeEventDetails<TReason extends string> = {
 };
 
 /**
- * The gestures that change the selected series. A data update never reports one.
- *
- * @beta
- */
-export type ChartSelectionChangeReason = "legend" | "plot" | "keyboard";
-
-/**
- * Every chart needs a name. Exactly one of the two is required, because with both the label would
- * be dead text.
- *
- * @beta
- */
-export type ChartAccessibleName =
-  | {
-      /** The chart's name. Pass this or `aria-labelledby`, never both. */
-      "aria-label": string;
-      /** The id of the element that names the chart. Pass this or `aria-label`, never both. */
-      "aria-labelledby"?: never;
-    }
-  | {
-      /** The id of the element that names the chart. Pass this or `aria-label`, never both. */
-      "aria-labelledby": string;
-      /** The chart's name. Pass this or `aria-labelledby`, never both. */
-      "aria-label"?: never;
-    };
-
-/**
- * The active point that `useChartPoint` returns.
- *
- * @beta
- */
-export type ChartPoint = {
-  /** The slot or slice index. */
-  readonly index: number;
-  /** A category string, the slot start as a `Date` on a time axis, or the number on a linear axis. */
-  readonly x: string | number | Date;
-  /** The slot's or category's label. */
-  readonly label: FormattedText;
-  /**
-   * The focused or nearest series in cartesian and radar charts, or the active slice or ring in pie
-   * and radial charts. It is null under "all series" focus and on the Other slice.
-   */
-  readonly key: string | null;
-  /**
-   * Each config key's reading at the point. A key that is pending or missing there reports null. A
-   * pie's folded category keeps its own reading, and Other, which names no config key, has none.
-   */
-  readonly values: Readonly<Record<string, number | null>>;
-  /**
-   * Each config key's quality at the point, decided per series. A missing reading reports
-   * "missing", and a key that is pending there has no entry.
-   */
-  readonly quality: Readonly<Record<string, ChartQuality>>;
-};
-
-/**
  * The figure's own props, which every Root takes. `hidden` goes, because it reads as "hide a series"
  * and would hide the whole chart and its status region. Render nothing instead. A wrapper uses
  * this helper to type its props.
@@ -492,15 +221,6 @@ export type ChartDomProps<E extends keyof JSX.IntrinsicElements> = Omit<
   /** Inline styles, with every public chart custom property typed. */
   style?: ChartStyle;
 };
-
-/**
- * The entrance wipe origins a consumer writes as `data-intro` on `Chart.Root`. They are physical,
- * because time runs left to right under `dir="rtl"` too. The entrance plays once, when the plot
- * first comes into view. "none" turns it off.
- *
- * @beta
- */
-export type ChartIntro = "left" | "right" | "center" | "edges" | "none";
 
 /**
  * The public chart custom properties. React's `CSSProperties` declares no custom property, so
@@ -732,27 +452,6 @@ export type ChartScatterFieldCheck<TConfig> = string extends keyof TConfig
     };
 
 /**
- * The cycle a clock dial runs once around: a day from midnight, an ISO week from Monday 00:00, or a
- * year from January 1, in Root's zone.
- *
- * @beta
- */
-export type ChartClockCycle = "day" | "week" | "year";
-
-/**
- * The intervals that nest in a clock cycle: quarter-hours or hours around a day, hours or days
- * around a week, and hours, days or months around a year. A week never nests in a year.
- *
- * @template TCycle - The dial's cycle.
- * @beta
- */
-export type ChartClockInterval<TCycle extends ChartClockCycle> = TCycle extends "day"
-  ? "quarter-hour" | "hour"
-  : TCycle extends "week"
-    ? "hour" | "day"
-    : "hour" | "day" | "month";
-
-/**
  * Clock config takes the cartesian fields, with two limits: a series' `interval` must nest in the
  * cycle, and its `barVariant` is "default" or "gradient", the looks a wedge draws. A widened config
  * skips the check.
@@ -856,63 +555,3 @@ export type ChartLayerProps = {
   /** Inline styles, with every public chart custom property typed. */
   style?: ChartStyle;
 };
-
-/**
- * d3-shape curves. "monotone" stays monotone along the category axis, so it is monotoneX when time
- * runs along x and monotoneY under `orientation="horizontal"`. "monotone-y" is d3's monotoneY,
- * monotone along screen y in either orientation.
- *
- * @beta
- */
-export type ChartCurve =
-  | "linear"
-  | "monotone"
-  | "monotone-y"
-  | "natural"
-  | "step"
-  | "step-before"
-  | "step-after"
-  | "bump"
-  | "basis";
-
-/**
- * The datum a part draws when nothing is active, which is the first or last reading of its series,
- * the lowest or highest, or the slot that contains Root's `now`.
- *
- * @beta
- */
-export type ChartFallback = "first" | "last" | "min" | "max" | "now";
-
-/**
- * The slots a part draws, picked by a `ChartFallback` keyword or by the slots containing these x
- * values. An x string on a time axis throws `x-type-mismatch`. Ties for "min" and "max" select every
- * tied slot.
- *
- * @beta
- */
-export type ChartDatum = ChartFallback | { readonly x: ChartX | readonly ChartX[] };
-
-/**
- * The plot background patterns.
- *
- * @beta
- */
-export type ChartBackgroundPattern =
-  | "dots"
-  | "grid"
-  | "cross-hatch"
-  | "diagonal-lines"
-  | "plus"
-  | "falling-triangles"
-  | "4-pointed-star"
-  | "tiny-checkers"
-  | "overlapping-circles"
-  | "wiggle-lines"
-  | "bubbles";
-
-/**
- * The tone of a reference line or area.
- *
- * @beta
- */
-export type ChartTone = "default" | "muted" | "error";

@@ -7,19 +7,25 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { useSvgIdPrefix, writeAttribute } from "./chart-dom";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import {
+  clockDots,
+  entranceFrame,
+  slotVertex,
+} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import type { EntranceFrame } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { ClockMarkerContext } from "./chart-marker-context";
 import type { MarkerLabels } from "./chart-marker-context";
-import type { MarkValues } from "./chart-motion";
 import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useSteady } from "./chart-steady";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartDatum, ChartLayerProps } from "./chart-types";
 import { clockDatumSlots, useClockSeries, useClockPlacement, writeReveal, groupOf } from "./clock-chart-part";
-import { clockDots, entranceFrame, slotVertex } from "./layout/clock-path";
-import type { EntranceFrame } from "./layout/clock-path";
-import { viewBoxOf } from "./layout/polar-angle";
-import { sameItems } from "./layout/same-items";
 
 /**
  * Props for `ClockChart.Dots`, a closed part.

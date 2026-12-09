@@ -9,13 +9,19 @@
  */
 import { use, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type {
+  LiveClock,
+  LiveFeed,
+  LiveFrame,
+  LiveMode,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
+import type { LiveGeometry } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+
 import { useDrawGateOpen } from "./chart-draw-gate";
 import type { DrawGate } from "./chart-draw-gate";
-import type { ChartPlot } from "./chart-plot-measure";
 import { LiveLinePlotContext, LiveLineRootContext } from "./chart-scope-contexts";
-import { ChartCompositionError } from "./layout/errors";
-import type { LiveClock, LiveFeed, LiveFrame, LiveMode } from "./layout/live-clock";
-import type { LiveGeometry } from "./layout/live-window";
 import type { LiveText } from "./live-line-chart-text";
 
 /** The plot's client box along x, as `getBoundingClientRect` reads it. */

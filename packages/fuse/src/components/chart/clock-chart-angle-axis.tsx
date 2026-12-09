@@ -6,13 +6,14 @@
  */
 import type { ReactElement } from "react";
 
+import { formatSlot } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+
 import { useLabelWidths } from "./chart-label-widths";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, XFormat } from "./chart-types";
 import { minOf, rayPlace } from "./clock-chart-dial";
 import { PlacedLabel } from "./clock-chart-placed-label";
-import { formatSlot } from "./format/time-format";
-import { labelWidth } from "./layout/label-width";
 
 /**
  * Props for `ClockChart.AngleAxis`, a closed part.

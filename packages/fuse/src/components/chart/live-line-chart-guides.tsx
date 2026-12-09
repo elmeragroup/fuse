@@ -3,17 +3,16 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
-import { createTickList, writeAttribute, writeStyle } from "./chart-dom";
-import type { TickList } from "./chart-dom";
-import { sameShallow, useSteady } from "./chart-steady";
-import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { offsetAt } from "./format/time-format";
-import { formatValue } from "./format/value-format";
-import { labelBound } from "./layout/label-bound";
-import { labelWidth } from "./layout/label-width";
-import { linearScale, scaleTicks } from "./layout/linear-scale";
-import type { LiveFeed, LiveFrame, LiveMode } from "./layout/live-clock";
+import { offsetAt } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import { linearScale, scaleTicks } from "@elmeragroup/fuse-core/components/chart/layout/linear-scale";
+import type {
+  LiveFeed,
+  LiveFrame,
+  LiveMode,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import {
   edgeFade,
   finerTickSteps,
@@ -25,10 +24,16 @@ import {
   tickStep,
   timeShare,
   timeTicks,
-} from "./layout/live-window";
-import type { LiveGeometry, LiveWindow } from "./layout/live-window";
-import { hairline } from "./layout/plot-frame";
-import { domainShare } from "./layout/tick-fit";
+} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import type { LiveGeometry, LiveWindow } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import { hairline } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { domainShare } from "@elmeragroup/fuse-core/components/chart/layout/tick-fit";
+import { createTickList, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { TickList } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
+import { sameShallow, useSteady } from "./chart-steady";
+import type { ChartLayerProps, ValueFormat } from "./chart-types";
 import { useLiveFrame, useLivePlot, useLiveRoot, useShownFeed } from "./live-line-chart-context";
 import { WidestSizer } from "./live-line-chart-sizer";
 import { latestWindow, liveTimeText } from "./live-line-chart-text";

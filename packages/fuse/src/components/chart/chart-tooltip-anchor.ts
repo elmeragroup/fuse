@@ -1,69 +1,33 @@
 "use client";
 
 /**
- * Where a cartesian tooltip rests. On a vertical chart the popup centers on the active slot, held
- * inside the chart Root's box, and rests 8 px above the highest mark under its own width: bars,
- * stack tops, line and area strokes between readings, and dots. A step that raises it raises it over
- * the whole span it travels, and a step that would lower it by 16 px or less keeps its height. Under
- * `anchor="top"` and with Panels it keeps the plot's top lane, and on a horizontal chart it sits
- * above or below the active row. A step's glide follows the roof, so it clears every mark on the way.
+ * Where a cartesian tooltip rests, as Base UI places it: the hook shell around core's measure,
+ * `measureCartesianAnchor`, which holds the rules.
  */
 import { useCallback, useMemo, useState } from "react";
 
+import { tooltipSideOffset } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
+import { clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import {
+  createRestMemory,
+  entersToward,
+  measureCartesianAnchor,
+  watchRoof,
+} from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+import type { AnchorMeasure, ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+import { viewportSize } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
+import { createChartRoof } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-roof";
+
 import { useChartRoot } from "./chart-context";
-import { clientScale, writeStyle } from "./chart-dom";
 import { useCartesianPick } from "./chart-pick";
 import { useRootFrame } from "./chart-plot";
-import type {
-  AnchorInput,
-  AnchorMeasure,
-  ClientPoint,
-  TooltipAnchor,
-  TooltipPlacer,
-  TooltipVirtualAnchor,
-} from "./chart-readout-port";
-import type { GlideRoute } from "./chart-tooltip-glide";
-import { viewportSize } from "./chart-tooltip-popup";
-import { createChartRoof } from "./chart-tooltip-roof";
-import { WHOLE_BAND, barSpan, centerOf, optionBand } from "./layout/plot-frame";
-import { TOOLTIP_EDGE, glidePath, roofRest, tooltipSideOffset } from "./layout/tooltip-place";
-import type { PopupPlace } from "./layout/tooltip-place";
-import { roofOver } from "./layout/tooltip-roof";
+import type { AnchorInput, TooltipAnchor, TooltipPlacer, TooltipVirtualAnchor } from "./chart-readout-port";
 
-const STRAIGHT: GlideRoute = { kind: "straight" };
-
-/**
- * Where a mounted tooltip's popup rested. Every measure at one slot starts from the place the popup
- * rested before the step to that slot, and the step to the next slot starts from the place last
- * measured.
- */
-type RestMemory = {
-  /** Computes the popup's resting place at a slot and keeps it as the next step's start. */
-  readonly rest: (slot: number, place: (from: PopupPlace | null) => PopupPlace) => PopupPlace;
-  /** Forgets every place, as the popup closes, so the next opening starts afresh. */
-  readonly clear: () => void;
+/** The browser's frames, which the landing check after a tween counts. */
+const FRAMES = {
+  requestFrame: (callback: (time: number) => void) => requestAnimationFrame(callback),
+  cancelFrame: (handle: number) => cancelAnimationFrame(handle),
 };
-
-function createRestMemory(): RestMemory {
-  let shown: number | null = null;
-  let from: PopupPlace | null = null;
-  let last: PopupPlace | null = null;
-  return {
-    rest: (slot, place) => {
-      if (shown !== slot) {
-        from = last;
-        shown = slot;
-      }
-      last = place(from);
-      return last;
-    },
-    clear: () => {
-      shown = null;
-      from = null;
-      last = null;
-    },
-  };
-}
 
 /**
  * Base UI's anchor for the active slot. Each bounding-box read measures the slot afresh and
@@ -110,96 +74,22 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
   const roofed = placement === "point" && orientation === "vertical" && context.panels.length === 0;
   const virtual = useMemo(() => {
     if (slot === null || window === null || drawn === null) return null;
-    const { frame, metrics } = drawn;
-    const position = slot - window.first;
     const surfaceOf = () => document.getElementById(`${id}-surface`);
-    const measure = (): AnchorMeasure => {
-      const surface = surfaceOf()?.getBoundingClientRect();
-      if (surface === undefined) return { box: new DOMRect(), shift: 0, route: STRAIGHT };
-      const { box } = frame;
-      // Plot coordinates are layout pixels, and the surface's client box carries every transform
-      // above the plot, so a coordinate scales by the client box's share of the layout box.
-      const scaleX = box.width === 0 ? 1 : surface.width / box.width;
-      const scaleY = box.height === 0 ? 1 : surface.height / box.height;
-      const client = (x: number, y: number, width: number, height: number) =>
-        new DOMRect(surface.left + x * scaleX, surface.top + y * scaleY, width * scaleX, height * scaleY);
-      // The anchor's span along the slot axis, resolved before the orientation: the point itself
-      // under a point or a linear scale, the drawn bar row on a horizontal band chart, so the popup's edge
-      // meets the bars, and the focused option's and the crosshair's columns on a vertical one.
-      const along = (): readonly [number, number] => {
-        if (frame.scale !== "band") {
-          const center = centerOf(frame, position);
-          return [center, center];
-        }
-        if (orientation === "vertical") return optionBand(frame, position);
-        return barSpan(frame, position, metrics, WHOLE_BAND);
-      };
-      const [start, end] = along();
-      // A horizontal anchor spans the plot's width. The popup sits beside it, so it never covers it.
-      if (orientation === "horizontal") {
-        return { box: client(0, start, box.width, end - start), shift: 0, route: STRAIGHT };
-      }
-      // Under anchor="top" and with Panels, a vertical anchor runs the plot's whole height.
-      // Otherwise it runs from the popup's resting edge down to the plot's bottom, so the popup
-      // touches it there.
-      const root = roofed ? rootOf() : null;
-      if (root === null) return { box: client(start, 0, end - start, box.height), shift: 0, route: STRAIGHT };
-      const outer = root.getBoundingClientRect();
-      const popup = positioner.current?.getBoundingClientRect() ?? new DOMRect();
-      const width = popup.width / scaleX;
-      const center = (start + end) / 2;
-      const plotX = (x: number) => (x - surface.left) / scaleX;
-      const within = [plotX(outer.left), plotX(outer.right)] as const;
-      const viewport = viewportSize();
-      const profile = roofs.read({
-        root,
-        surface,
-        scale: { x: scaleX, y: scaleY },
-        // The Root's box holds the popup, and no series mark draws outside it.
-        stretch: [Math.min(0, within[0]), Math.max(box.width, within[1])],
-        frame,
+    const measure = (): AnchorMeasure =>
+      measureCartesianAnchor({
+        slot,
+        position: slot - window.first,
+        frame: drawn.frame,
+        metrics: drawn.metrics,
+        orientation,
+        surface: surfaceOf(),
+        roofed: roofed ? rootOf() : null,
+        positioner: positioner.current,
+        memory,
+        roofs,
         motion,
         riders,
       });
-      const roof = (spanStart: number, spanEnd: number) => roofOver(profile, spanStart, spanEnd);
-      const rest = memory.rest(slot, (from) =>
-        roofRest({
-          center,
-          width,
-          within,
-          viewport: [plotX(TOOLTIP_EDGE), plotX(viewport.width - TOOLTIP_EDGE)],
-          roof,
-          floor: box.height,
-          from,
-        })
-      );
-      const column = client(start, rest.bottom, end - start, box.height - rest.bottom);
-      // The bridge under a popup that rests above the plot reaches down to the plot's top, past the
-      // gap over the roof, so a pointer moving straight up never leaves both the surface and the
-      // popup. Over the plot the surface already holds the slot, and keeps its clicks.
-      const node = positioner.current;
-      if (node !== null) {
-        const bridge = (Math.max(0, -rest.bottom) * scaleY) / clientScale(node).x;
-        writeStyle(node, "--_bridge", `${String(bridge)}px`);
-      }
-      // A popup on the top side rests on the roof and glides over it, and on any other side it
-      // glides straight. When no side of the column holds the popup, it overlays the plot at the
-      // viewport's top gap, under the roof, so any path over the roof leaves the viewport and the
-      // step jumps.
-      const clientRoof = (left: number, right: number) => {
-        const top = roof(plotX(left), plotX(right));
-        return top === null ? null : surface.top + top * scaleY;
-      };
-      return {
-        box: column,
-        shift: (rest.left + width / 2 - center) * scaleX,
-        route: {
-          kind: "path",
-          turns: (from, to, size, side) =>
-            side === "top" ? glidePath(from, to, size, clientRoof, TOOLTIP_EDGE) : [from, to],
-        },
-      };
-    };
     return createVirtualAnchor(measure, surfaceOf);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new `measures` count asks Base UI to place the popup again over marks that drew something new
   }, [slot, window, model, roofed, id, orientation, drawn, rootOf, motion, roofs, measures]);
@@ -220,22 +110,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
     (again: () => void) => {
       const root = rootOf();
       if (!roofed || root === null) return undefined;
-      const measureAgain = () => {
-        roofs.forget();
-        again();
-      };
-      const unwatch = roofs.watch(root, measureAgain, () => motion.running());
-      let frame = 0;
-      if (motion.running()) {
-        frame = requestAnimationFrame(function landing() {
-          if (motion.running()) frame = requestAnimationFrame(landing);
-          else measureAgain();
-        });
-      }
-      return () => {
-        unwatch();
-        cancelAnimationFrame(frame);
-      };
+      return watchRoof(root, roofs, motion, FRAMES, again);
     },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new model or plot is a new revision, which the tooltip watches again
     [roofed, motion, model, drawn, roofs, rootOf]
@@ -243,15 +118,8 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
   // Whether the pointer entered the popup by moving straight toward it from the active slot. Only
   // that entry freezes the slot, so a scrub that crosses the popup keeps following x. The surface
   // records the last plot position.
-  const freezes = (from: ClientPoint, to: ClientPoint, side: string | null): boolean => {
-    // The pointer must come from the active slot and move along the axis that leads to the popup,
-    // up or down to a popup above or below and across to one beside a row.
-    const start = pick(from.x, from.y);
-    const dx = Math.abs(to.x - from.x);
-    const dy = Math.abs(to.y - from.y);
-    const toward = side === "top" || side === "bottom" ? dy > dx : dx > dy;
-    return start !== null && start.slot === store.get().active && toward;
-  };
+  const freezes = (from: ClientPoint, to: ClientPoint, side: string | null): boolean =>
+    entersToward(pick(from.x, from.y)?.slot ?? null, store.get().active, from, to, side);
   // The popup touches its anchor, so a pointer that crosses to it never leaves both. Its height
   // stops at the viewport's, where it scrolls.
   const sideOffset = (placed: string, size: { readonly width: number; readonly height: number }) =>

@@ -3,12 +3,19 @@
 import { useRef } from "react";
 import type { ReactElement, RefObject } from "react";
 
+import {
+  liveAreaPath,
+  liveLinePath,
+  livePixel,
+  liveY,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import type { LiveLineChartCurve } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { ChartDigitRoll } from "./chart-digit-roll";
-import { useSvgIdPrefix, writeAttribute, writeStyle } from "./chart-dom";
-import type { ChartPlot } from "./chart-plot-measure";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
-import { liveAreaPath, liveLinePath, livePixel, liveY } from "./layout/live-window";
-import type { LiveLineChartCurve } from "./layout/live-window";
 import { useLiveFrame, useLivePlot, useLiveRoot, useShownFeed } from "./live-line-chart-context";
 import { WidestSizer } from "./live-line-chart-sizer";
 import { liveValueText } from "./live-line-chart-text";

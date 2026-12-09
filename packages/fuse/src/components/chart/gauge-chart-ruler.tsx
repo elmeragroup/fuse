@@ -8,16 +8,23 @@
 import { useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { formatUnitless } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import {
+  GAUGE_RADII,
+  gaugeAngle,
+  reached,
+  rulerSpacing,
+  rulerTicks,
+} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { RulerTick } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { formatUnitless } from "./format/value-format";
 import { lightReached, useGaugePainter } from "./gauge-chart-painter";
 import type { GaugeDrawing } from "./gauge-chart-painter";
-import { GAUGE_RADII, gaugeAngle, reached, rulerSpacing, rulerTicks } from "./layout/gauge";
-import type { RulerTick } from "./layout/gauge";
-import { polarPoint, viewBoxOf } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { pathNumber } from "./layout/rounding";
 
 /**
  * Props for `GaugeChart.Ruler`, a closed part.

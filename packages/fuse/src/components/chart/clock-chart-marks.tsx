@@ -14,14 +14,22 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { useSvgIdPrefix } from "./chart-dom";
-import { PATH_GLOW, valueGlow } from "./chart-glow-filter";
-import type { MarkValues } from "./chart-motion";
-import { stackedScaleError } from "./chart-paint";
+import { PATH_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { stackedScaleError } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import {
+  clockArea,
+  clockLine,
+  entranceFrame,
+} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
+import { valueGlow } from "./chart-glow-filter";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartCurve, ChartLayerProps } from "./chart-types";
 import {
   NOMINAL_RADIUS,
@@ -35,8 +43,6 @@ import {
   useSeriesCurve,
   assertClockBaseline,
 } from "./clock-chart-part";
-import { clockArea, clockLine, entranceFrame } from "./layout/clock-path";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `ClockChart.Line`, a closed part.

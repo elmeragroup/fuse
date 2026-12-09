@@ -6,12 +6,13 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
+import { formatValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+
 import { useCenterFit } from "./chart-center-fit";
 import { ChartDigitRoll } from "./chart-digit-roll";
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
 import { ChartValueRun } from "./chart-value-run";
-import { formatValueRun } from "./format/value-format";
 
 /**
  * Props for `GaugeChart.Center`, a closed part.

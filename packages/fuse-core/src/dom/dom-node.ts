@@ -48,6 +48,38 @@ export function isHTMLElementNamed<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
+ * Whether an event target is an SVG element, from any realm. It reads the element's own window, as
+ * `isHTMLElement` does.
+ *
+ * @param target - The event target, such as a node.
+ * @returns `true` for an SVG element.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+export function isSVGElement(target: unknown): target is SVGElement {
+  if (!isNode(target) || target.nodeType !== Node.ELEMENT_NODE) return false;
+  const view = target.ownerDocument?.defaultView;
+  return view !== null && view !== undefined && target instanceof view.SVGElement;
+}
+
+/**
+ * Whether an event target is an SVG element with the given tag, such as a `<g>`, from any realm. It
+ * reads the element's own window, as `isHTMLElement` does, then its local name.
+ *
+ * @param target - The event target, such as a node.
+ * @param tag - The element's tag.
+ * @returns `true` for an SVG element with that tag.
+ */
+export function isSVGElementNamed<K extends keyof SVGElementTagNameMap>(
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the realm checks are the parse boundary for an Effect UI mount's host, which `Mount.make` types as `unknown`
+  target: unknown,
+  tag: K
+): target is SVGElementTagNameMap[K] {
+  if (!isNode(target) || target.nodeType !== Node.ELEMENT_NODE) return false;
+  const view = target.ownerDocument?.defaultView;
+  return view !== null && view !== undefined && target instanceof view.SVGElement && target.localName === tag;
+}
+
+/**
  * Whether a node is a document or a shadow root, the two roots that report `activeElement`.
  *
  * @param node - A node, such as the result of `getRootNode()`.

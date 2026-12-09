@@ -2,6 +2,7 @@
 // of a year of hours and the seconds of a ten-second axis.
 import { describe, expect, it } from "vitest";
 
+import year from "../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import type { HourRow } from "../../../test/chart/elhub-rows";
@@ -9,7 +10,6 @@ import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import "./chart.css";
-import year from "./format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 
 describe("a year of hours", () => {
   // The committed hourly year, from 1 October 2025 in Oslo. Its labels fall back to month starts,

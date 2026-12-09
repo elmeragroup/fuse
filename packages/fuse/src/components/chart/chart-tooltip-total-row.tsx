@@ -10,18 +10,19 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { stackTotal } from "./chart-series-readout";
-import type { TextContext } from "./chart-text";
+import { stackTotal } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import type { TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+
 import type { ChartDomProps, ValueFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { formatValue } from "./format/value-format";
-import { ChartCompositionError } from "./layout/errors";
 
 /** What a stack total row renders: its part's props, its family's series model and the active slot. */
 export type TooltipTotalRowProps = ChartDomProps<"div"> & {
   /** The part's display name, which an unknown stack names. */
   readonly part: string;
-  readonly context: TextContext;
+  readonly context: TextContext<ReactElement>;
   /** The active slot, or null while nothing is active. */
   readonly at: number | null;
   /** A config stack id. Defaults to the first stack id in config order. */

@@ -6,16 +6,17 @@
 import { use } from "react";
 import type { ReactElement } from "react";
 
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { slotVertex } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { angleLabel } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useLocale } from "../../intl/locale-context";
-import { writeAttribute } from "./chart-dom";
 import { ClockMarkerContext } from "./chart-marker-context";
-import { chartPart } from "./chart-part-marker";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { slotVertex } from "./layout/clock-path";
-import { ChartCompositionError } from "./layout/errors";
-import { angleLabel } from "./layout/polar-labels";
 
 /**
  * Props for `ClockChart.ValueLabel`, a closed part.

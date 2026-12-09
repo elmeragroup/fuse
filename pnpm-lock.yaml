@@ -1021,6 +1021,12 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
+      d3-array:
+        specifier: 'catalog:'
+        version: 3.2.5
+      d3-shape:
+        specifier: 'catalog:'
+        version: 3.2.1
       libphonenumber-js:
         specifier: 'catalog:'
         version: 1.13.17
@@ -1049,6 +1055,12 @@ importers:
       '@phosphor-icons/react':
         specifier: 'catalog:'
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/d3-array':
+        specifier: 'catalog:'
+        version: 3.2.2
+      '@types/d3-shape':
+        specifier: 'catalog:'
+        version: 3.2.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1058,6 +1070,9 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.11.0
+      lightningcss:
+        specifier: 'catalog:'
+        version: 1.33.0
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0

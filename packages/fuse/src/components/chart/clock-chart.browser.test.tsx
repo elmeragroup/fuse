@@ -27,6 +27,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import slots from "../../../../fuse-core/src/components/chart/format/fixtures/slots.json" with { type: "json" };
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, recordFrames } from "../../../test/animation-frames";
@@ -51,7 +52,6 @@ import { ThemeScope } from "../../theme/theme-scope";
 import type { ChartConfig } from "./chart-types";
 import "./chart.css";
 import { ClockChart } from "./clock-chart-namespace";
-import slots from "./format/fixtures/slots.json" with { type: "json" };
 
 const HOUR = 3_600_000;
 

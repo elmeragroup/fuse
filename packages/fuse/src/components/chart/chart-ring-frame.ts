@@ -1,5 +1,8 @@
 "use client";
 
+import type { ChartMotion, MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { DIAL_MARKS, litMarks, ringStroke } from "@elmeragroup/fuse-core/components/chart/layout/rings";
 /**
  * One radial chart's frame: every ring, track and halo its loop paints, with the measured scale,
  * device pixel ratio and `--chart-ring-fill` they all share. A ring is a stroked center line over
@@ -11,10 +14,7 @@
  * the frame paints it in the next microtask outside a batch, or once the batch ends, as the pie's
  * does. One loop holds one radial frame, which Bar, Track and Glow reach through `ringFrameOf`.
  */
-import { writeAttribute } from "./chart-dom";
-import type { ChartMotion, MarkValues } from "./chart-motion";
-import type { Sweep } from "./layout/polar-angle";
-import { DIAL_MARKS, litMarks, ringStroke } from "./layout/rings";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 /** A dash long enough to cover any sweep, in the sweep's degrees. */
 const GAP = 1e4;

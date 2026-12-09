@@ -18,21 +18,22 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { useSvgIdPrefix } from "./chart-dom";
-import type { MarkValues } from "./chart-motion";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { ringTrack } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { sweepOf, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { DIAL_MARKS } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+
 import { radialDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { PolarContextValue, RadialRing } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { ringDash, ringFrameOf } from "./chart-ring-frame";
 import type { RingFrame, RingPlace } from "./chart-ring-frame";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
-import { ringTrack } from "./layout/arc-path";
-import { CHART_SPRINGS } from "./layout/motion";
-import { sweepOf, viewBoxOf } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { DIAL_MARKS } from "./layout/rings";
-import { springEasing } from "./layout/spring";
 
 /**
  * Props for `RadialChart.Bar`, a closed part.

@@ -15,22 +15,23 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { arcCentroid } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import type { SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import { boxPercent, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { insideLabel, outsideLabels } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import type { LabelSize } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart, partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useLocale } from "../../intl/locale-context";
-import { writeAttribute, writeStyle } from "./chart-dom";
 import { ChartLegendShare } from "./chart-legend";
-import { chartPart, partSelector } from "./chart-part-marker";
 import { pieFrameOf } from "./chart-pie-frame";
 import { pieDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { PieDrawing } from "./chart-polar-context";
 import { ChartRowContext } from "./chart-scope-contexts";
 import { ChartSeriesLabel } from "./chart-series";
 import type { ChartLayerProps } from "./chart-types";
-import { arcCentroid } from "./layout/arc-path";
-import { labelWidth } from "./layout/label-width";
-import type { SliceAngles } from "./layout/pie";
-import { boxPercent, viewBoxOf } from "./layout/polar-angle";
-import { insideLabel, outsideLabels } from "./layout/polar-labels";
-import type { LabelSize } from "./layout/polar-labels";
 
 /**
  * Props for `PieChart.Labels`, a closed part.

@@ -3,14 +3,15 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { pointAlong, slotCenterAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { glideLength, snapGlide, stepSpring } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+
 import { useChartRoot, usePlotLayout } from "./chart-context";
-import { writeStyle } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
-import { partSelector } from "./chart-part-marker";
 import { useChartFrame } from "./chart-plot";
-import { glideLength, snapGlide, stepSpring } from "./chart-spring";
 import type { ChartLayerProps } from "./chart-types";
-import { pointAlong, slotCenterAt } from "./layout/plot-frame";
 
 /**
  * Props for `Chart.Glow`, a closed part.

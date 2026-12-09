@@ -3,8 +3,9 @@
 // row order, as main's per-record append gave.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { sweepOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { pieModel } from "./chart-polar-item";
-import { sweepOf } from "./layout/polar-angle";
 
 afterEach(() => {
   vi.unstubAllEnvs();

@@ -3,33 +3,76 @@
 import { useCallback, useId, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { keyDomains } from "@elmeragroup/fuse-core/components/chart/chart-commit";
+import { createChartMotion, createFrameOwner } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { ChartMotion, FrameOwner } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { colorFamilyError, nonFiniteThresholds } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { createChartPaths } from "@elmeragroup/fuse-core/components/chart/chart-paths";
+import type { EmphasisEntry } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import { chartDescription } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { LinearXText, TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import type { CartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  ChartCompositionError,
+  ChartDataError,
+  DATA_MESSAGES,
+  dataMessage,
+  isChartDevelopment,
+  issueRecords,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  assertConfigAxis,
+  assertConfigFits,
+  assertLinearAxis,
+  sameRange,
+} from "@elmeragroup/fuse-core/components/chart/layout/root-rules";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import {
+  linearSlots,
+  sameSlotScale,
+  windowLinearSlots,
+} from "@elmeragroup/fuse-core/components/chart/layout/slot-scale";
+import type { SlotScale } from "@elmeragroup/fuse-core/components/chart/layout/slot-scale";
+import { keepSlot } from "@elmeragroup/fuse-core/components/chart/layout/slot-window";
+import { EMPTY_DOMAIN } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
+import {
+  createRowPlacer,
+  instantOf,
+  slotOf,
+  slotX,
+} from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { createChartFollowers, stepCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { ActiveSlot, ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import { createChartLabels } from "@elmeragroup/fuse-core/dom/chart/chart-labels";
+import { chartPart, partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import type { PanelEntry } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import { createChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
+import { discardStackFloors, flushStackFloors } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
+import { paintStep } from "@elmeragroup/fuse-core/dom/chart/chart-step-snap";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
 import { createAxisRecord } from "./chart-axis-format";
-import { keyDomains, useChartCommit } from "./chart-commit";
+import { BROWSER_FRAMES } from "./chart-browser-frames";
+import { useChartCommit } from "./chart-commit";
 import { partOutsidePanel, useChartRoot } from "./chart-context";
-import type { ChartLayoutContextValue, ChartRootContextValue, PanelEntry } from "./chart-context";
-import { writeAttribute, writeStyle } from "./chart-dom";
+import type { ChartLayoutContextValue, ChartRootContextValue } from "./chart-context";
 import { useOpenDrawing } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
-import { createChartFollowers, stepCause } from "./chart-followers";
-import type { ActiveSlot, ChartFollowers } from "./chart-followers";
 import { useIssueWarnings } from "./chart-issue-warnings";
-import { createChartLabels } from "./chart-labels";
-import { BROWSER_FRAMES, createChartMotion, createFrameOwner } from "./chart-motion";
-import type { ChartMotion, FrameOwner } from "./chart-motion";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
-import { colorFamilyError, nonFiniteThresholds } from "./chart-paint";
-import { chartPart, partSelector } from "./chart-part-marker";
-import { createChartPaths } from "./chart-paths";
 import { usePanelSpan } from "./chart-plot";
 import { useMeasuredPlot } from "./chart-plot-measure";
 import { cartesianReadout } from "./chart-readout-cartesian";
 import { ChartReadoutContext, ChartSelectionContext } from "./chart-readout-port";
-import { createChartRiders } from "./chart-riders";
 import {
   ChartLayoutContext,
   ChartPlotContext,
@@ -38,14 +81,10 @@ import {
   PlotReadsContext,
 } from "./chart-scope-contexts";
 import { PlotLoader } from "./chart-skeleton";
-import { discardStackFloors, flushStackFloors } from "./chart-stack-floors";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
-import { paintStep } from "./chart-step-snap";
 import { applyDefault, createChartStore } from "./chart-store";
-import type { ChartSnapshot, EmphasisEntry, PaintedStep } from "./chart-store";
+import type { ChartSnapshot, PaintedStep } from "./chart-store";
 import { ChartStatus, ChartSurface } from "./chart-surface";
-import { chartDescription } from "./chart-text";
-import type { LinearXText, TextContext } from "./chart-text";
 import type {
   ChartAccessibleName,
   ChartConfig,
@@ -63,27 +102,6 @@ import type {
   ValueFormat,
   XFormat,
 } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { seriesLabel } from "./format/series-label";
-import { buildCartesianModel } from "./layout/cartesian-model";
-import type { CartesianModel } from "./layout/cartesian-model";
-import { intervalNests } from "./layout/coarse-slots";
-import {
-  ChartCompositionError,
-  ChartDataError,
-  DATA_MESSAGES,
-  dataMessage,
-  isChartDevelopment,
-  issueRecords,
-} from "./layout/errors";
-import type { IssueRecord } from "./layout/errors";
-import { sameItems } from "./layout/same-items";
-import { numberOf, stringOf } from "./layout/scalar";
-import { linearSlots, sameSlotScale, windowLinearSlots } from "./layout/slot-scale";
-import type { SlotScale } from "./layout/slot-scale";
-import { keepSlot } from "./layout/slot-window";
-import { EMPTY_DOMAIN } from "./layout/value-domain";
-import { createRowPlacer, instantOf, slotOf, slotX } from "./layout/x-domain";
 
 /**
  * Props for `Chart.Root`, the root of every cartesian chart. `Chart.Root` takes every kind of x
@@ -201,33 +219,6 @@ export type ChartRootProps<
  * @throws {ChartCompositionError} `x-type-mismatch` for a time-axis prop, and
  *   `horizontal-linear-axis` under `orientation="horizontal"`.
  */
-function assertLinearAxis(props: {
-  readonly interval: unknown;
-  readonly period: unknown;
-  readonly now: unknown;
-  readonly timeZone: unknown;
-  readonly orientation: "vertical" | "horizontal";
-}): void {
-  const timeProp = (["interval", "period", "now", "timeZone"] as const).find(
-    (name) => props[name] !== undefined
-  );
-  if (timeProp !== undefined) {
-    throw new ChartCompositionError(
-      "Chart.Root",
-      "x-type-mismatch",
-      `received ${timeProp} under xScale="linear", which places numbers and has no time axis. Leave ${timeProp} out, or pass xScale="band" or "point" for a time axis.`
-    );
-  }
-  if (props.orientation === "horizontal") {
-    // A horizontal linear axis is open work, tracked in #704.
-    throw new ChartCompositionError(
-      "Chart.Root",
-      "horizontal-linear-axis",
-      'draws xScale="linear" under orientation="horizontal", which gives each row a row of its own and has no numeric axis down the side. Pass orientation="vertical", or xScale="band" for horizontal bars.'
-    );
-  }
-}
-
 /** Orders two Panels as their plots sit on the page. */
 function inPageOrder(a: PanelEntry, b: PanelEntry): number {
   const [first, second] = [a.plot(), b.plot()];
@@ -266,39 +257,9 @@ function panelsError(config: ChartConfig, panels: readonly PanelEntry[]): ChartC
       );
 }
 
-/** One end of an x range as a comparable string. */
-function rangePart(value: ChartScalar): string {
-  if (value instanceof Date) return `t${String(value.getTime())}`;
-  return stringOf(value) === undefined ? `n${String(numberOf(value))}` : `s${stringOf(value) ?? ""}`;
-}
-
-/** Whether two ranges name the same two values, compared as tuples. */
-function sameRange(
-  a: readonly [ChartScalar, ChartScalar] | undefined,
-  b: readonly [ChartScalar, ChartScalar] | undefined
-): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  return rangePart(a[0]) === rangePart(b[0]) && rangePart(a[1]) === rangePart(b[1]);
-}
-
 /** What `non-finite-threshold` says after the part, naming the series. */
 function thresholdMessage(key: string): string {
   return `${DATA_MESSAGES["non-finite-threshold"]} Series ${JSON.stringify(key)}.`;
-}
-
-/** Throws for config that cannot draw: a key that names no column of any row. */
-function assertConfigFits(config: ChartConfig, data: readonly ChartRow[]): void {
-  const keys = Object.keys(config);
-  if (data.length > 0) {
-    const absent = keys.find((key) => data.every((row) => !Object.hasOwn(row, key)));
-    if (absent !== undefined) {
-      throw new ChartCompositionError(
-        "Chart.Root",
-        "unknown-key",
-        `has config key ${JSON.stringify(absent)}, which names no column of any row. Name a number column of the rows.`
-      );
-    }
-  }
 }
 
 /** Whether an animation ends, so `finish()` can jump it to its end. */
@@ -403,7 +364,7 @@ export function ChartRoot<
 }: ChartRootProps<TRow, TConfig, TXKey, ChartXAxisKind>): ReactElement {
   const { locale, timeZone: providerZone } = useLocale();
   const linear = xScale === "linear";
-  if (linear) assertLinearAxis({ interval, period, now, timeZone: ownZone, orientation });
+  if (linear) assertLinearAxis({ interval, period, now, timeZone: ownZone }, orientation);
   // A linear axis reads no zone, so the provider's never makes it a time axis.
   const timeZone = linear ? undefined : (ownZone ?? providerZone);
   if (interval !== undefined && timeZone === undefined) {
@@ -414,34 +375,7 @@ export function ChartRoot<
     );
   }
   assertConfigFits(config, data);
-  for (const [key, entry] of Object.entries(config)) {
-    if (
-      entry.interval !== undefined &&
-      (interval === undefined || !intervalNests(interval, entry.interval))
-    ) {
-      throw new ChartCompositionError(
-        "Chart.Root",
-        "interval-not-nested",
-        interval === undefined
-          ? `has config ${JSON.stringify(key)} interval ${JSON.stringify(entry.interval)} on a ${linear ? "linear" : "category"} axis. A series interval needs Root's time axis, so pass interval on Chart.Root.`
-          : `has config ${JSON.stringify(key)} interval ${JSON.stringify(entry.interval)}, which does not nest Root's ${JSON.stringify(interval)}. Root's interval is the finest in the chart, so give Root the finest one, and give a series an interval that holds whole Root slots.`
-      );
-    }
-    if (entry.projectedFrom === undefined) continue;
-    const named = linear
-      ? numberOf(entry.projectedFrom) !== undefined
-      : (interval !== undefined) !== (stringOf(entry.projectedFrom) !== undefined);
-    if (named) continue;
-    throw new ChartCompositionError(
-      "Chart.Root",
-      "x-type-mismatch",
-      linear
-        ? `received a ${stringOf(entry.projectedFrom) === undefined ? "Date" : "string"} as config ${JSON.stringify(key)} projectedFrom on a linear axis. Pass the x number.`
-        : interval === undefined
-          ? `received a Date or number as config ${JSON.stringify(key)} projectedFrom on a category axis. Pass the category string.`
-          : `received a string as config ${JSON.stringify(key)} projectedFrom on a time axis. Pass a Date or epoch milliseconds, because a date-only string parses as UTC midnight and lands on the wrong day.`
-    );
-  }
+  assertConfigAxis(config, interval, linear);
   const nowInstant = now === undefined ? undefined : instantOf(now);
   const range = xRange ?? defaultXRange;
   // A range compares by value, part by part, so an inline xRange array that names the same slots
@@ -695,7 +629,7 @@ export function ChartRoot<
     [linear, steadyFormat, xLabel]
   );
   const text = useMemo(
-    (): TextContext => ({
+    (): TextContext<ReactElement> => ({
       config: modelConfig,
       locale,
       model,

@@ -19,20 +19,6 @@
  */
 import { use, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { writeStyle } from "./chart-dom";
-import { useChartFollower } from "./chart-followers";
-import { defaultLabelText, partSelector } from "./chart-part-marker";
-import { PolarContext } from "./chart-polar-context";
-import { useChartReadout } from "./chart-readout";
-import type {
-  AnchorInput,
-  AnchorMeasure,
-  ChartReadout,
-  ClientPoint,
-  TooltipAnchor,
-} from "./chart-readout-port";
-import { useChartStore } from "./chart-store";
-import type { GlideRoute } from "./chart-tooltip-glide";
 import {
   inTriangle,
   LANE_PAD,
@@ -43,8 +29,18 @@ import {
   laneWidth,
   laneY,
   nearEdge,
-} from "./layout/polar-lane";
-import type { LaneBox, LaneDial, LaneSide } from "./layout/polar-lane";
+} from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
+import type { LaneBox, LaneDial, LaneSide } from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { defaultLabelText, partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import type { AnchorMeasure, ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+import type { GlideRoute } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
+
+import { useChartFollower } from "./chart-followers";
+import { PolarContext } from "./chart-polar-context";
+import { useChartReadout } from "./chart-readout";
+import type { AnchorInput, ChartReadout, TooltipAnchor } from "./chart-readout-port";
+import { useChartStore } from "./chart-store";
 
 const STRAIGHT: GlideRoute = { kind: "straight" };
 

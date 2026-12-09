@@ -1,45 +1,15 @@
 "use client";
 
 /**
- * The glow of a series that a scale or a threshold paints by value. `Chart.Glow`'s CSS drop-shadow
- * casts one color per series, so a series of several colors glows through this filter instead.
- * It blurs the marks' own pixels, so each halo takes the color of the mark it surrounds. For a
- * mark of one color it draws what `drop-shadow(0 0 <deviation> <color at alpha>)` draws, the
- * function's length being the Gaussian's standard deviation.
+ * The glow of a series that a scale or a threshold paints by value, as React draws it: the filter
+ * core's `glowFilter` lays out, blurring the marks' own pixels so each halo takes the color of the
+ * mark it surrounds.
  */
 import type { ReactElement } from "react";
 
-import type { SeriesPaint } from "./chart-paint";
-
-/** A halo: the blur's standard deviation in CSS pixels and the halo's alpha. */
-type Halo = { readonly deviation: number; readonly alpha: number };
-
-/**
- * The user space a series' marks draw in: the box they cover, and how many CSS pixels one unit of
- * it spans, 1 for a plot drawn in pixels and the dial's scale for a dial drawn in its own units.
- */
-export type GlowRegion = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly unit: number;
-};
-
-/**
- * The halo of a Line or an Area. It matches the 9.5 px full-alpha shadow that `chart.css` gives
- * `chart-line-series` and `chart-area-series` inside `Chart.Glow`, so change both together.
- */
-export const PATH_GLOW: Halo = { deviation: 9.5, alpha: 1 };
-
-/**
- * The halo of a Bar. It matches the 8 px half-alpha shadow that `chart.css` gives
- * `chart-bar-series` inside `Chart.Glow`, so change both together.
- */
-export const BAR_GLOW: Halo = { deviation: 8, alpha: 0.5 };
-
-/** How far a halo reaches, in standard deviations, before it fades below a 1 % alpha. */
-const REACH = 3;
+import { glowFilter, valueGlowWiring } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { GlowRegion, Halo } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 
 /** The filter a value-painted series' marks glow through. */
 function ValueGlowFilter({
@@ -51,18 +21,16 @@ function ValueGlowFilter({
   readonly region: GlowRegion;
   readonly halo: Halo;
 }): ReactElement {
-  const { alpha } = halo;
-  const deviation = halo.deviation / region.unit;
-  const margin = deviation * REACH;
+  const { x, y, width, height, deviation, alpha } = glowFilter(region, halo);
   // The region sits in the marks' user space, so a flat line, whose box has no height, still glows.
   return (
     <filter
       id={id}
       filterUnits="userSpaceOnUse"
-      x={region.x - margin}
-      y={region.y - margin}
-      width={region.width + 2 * margin}
-      height={region.height + 2 * margin}
+      x={x}
+      y={y}
+      width={width}
+      height={height}
       colorInterpolationFilters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation={deviation} result="blur" />
       <feComponentTransfer in="blur" result="halo">
@@ -98,21 +66,11 @@ export type ValueGlow = {
  *   through the CSS shadow.
  */
 export function valueGlow(paint: SeriesPaint, prefix: string, halo: Halo): ValueGlow | null {
-  if (paint.bins === undefined) return null;
-  const id = `${prefix}-glow`;
+  const wiring = valueGlowWiring(paint, prefix);
+  if (wiring === null) return null;
   return {
-    paint: "value",
-    url: `url(#${id})`,
-    filter: (region) => <ValueGlowFilter id={id} region={region} halo={halo} />,
+    paint: wiring.paint,
+    url: wiring.url,
+    filter: (region) => <ValueGlowFilter id={wiring.id} region={region} halo={halo} />,
   };
-}
-
-/**
- * A plot's glow region: its box, drawn in CSS pixels.
- *
- * @param box - The plot's width and height.
- * @returns The region.
- */
-export function plotGlowRegion(box: { readonly width: number; readonly height: number }): GlowRegion {
-  return { x: 0, y: 0, width: box.width, height: box.height, unit: 1 };
 }

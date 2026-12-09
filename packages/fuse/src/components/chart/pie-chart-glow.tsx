@@ -9,14 +9,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import { arcPath, ringTrack } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { pieFrameOf, POP_DURATION, POP_EASING } from "./chart-pie-frame";
 import { pieDrawingOf, radialDrawingOf, usePolarContext } from "./chart-polar-context";
 import type { PieDrawing, PolarContextValue, RadialDrawing } from "./chart-polar-context";
 import { useChartReadout } from "./chart-readout";
 import { ringDash, ringFrameOf } from "./chart-ring-frame";
 import type { ChartLayerProps } from "./chart-types";
-import { arcPath, ringTrack } from "./layout/arc-path";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `PieChart.Glow`, a closed part.

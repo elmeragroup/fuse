@@ -8,150 +8,30 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { pastSpanEnd } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
+import { placementOf } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
+import { snapY, tickWidth, valueAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import {
   COLUMN_AXES,
-  COLUMN_STRIDE,
-  columnBody,
-  columnEnds,
   columnKind,
   columnsDrawing,
-  emphasisSpan,
   layoutColumns,
-} from "./chart-bar-columns";
-import type { ColumnEntry, ColumnPart, ColumnsDrawing, ColumnTopology } from "./chart-bar-columns";
-import { pastSpanEnd } from "./chart-bar-draw";
+} from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
+import type {
+  ColumnPart,
+  ColumnsDrawing,
+  ColumnTopology,
+} from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
+import { drawColumns, drawGrow, PART_QUALITY } from "@elmeragroup/fuse-core/dom/chart/chart-bar-paths";
+import type { ColumnsLook } from "@elmeragroup/fuse-core/dom/chart/chart-bar-paths";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { ListFills } from "./chart-bar-fills";
 import type { SeriesDraw } from "./chart-bar-series";
-import { partsCache, writeAttribute, writeAttributes } from "./chart-dom";
-import type { MarkValues } from "./chart-motion";
-import { placementOf, useCommitMotion, useFirstDraw, useMotionMark } from "./chart-motion-mark";
-import { chartPart, partSelector } from "./chart-part-marker";
-import { topologyAt } from "./chart-path-draw";
+import { useCommitMotion, useFirstDraw, useMotionMark } from "./chart-motion-mark";
 import { usePathMark } from "./chart-series-path";
 import { useStackSeat } from "./chart-stack-floors";
-import type { StackSeat } from "./chart-stack-floors";
 import type { ChartBarVariant } from "./chart-types";
-import { floorSpanOf } from "./layout/floor-settle";
-import type { FloorSpan } from "./layout/floor-settle";
-import { floorAxisOf, frameRect, snapY, tickWidth, valueAt } from "./layout/plot-frame";
-import type { PlotFrame, PlotRect, StackPlace } from "./layout/plot-frame";
-
-/**
- * Scales the path form's marks from the zero line by the loop's number. The paths draw the latest
- * frame at once, so the zero line they grow from is that frame's, snapped as the paths snap it.
- */
-function drawGrow(node: SVGGElement, look: { readonly frame: PlotFrame }, values: MarkValues): void {
-  const [scale = 1] = values;
-  const { frame } = look;
-  const zero = snapY(frame.box, valueAt(frame, 0));
-  writeAttribute(
-    node,
-    "transform",
-    scale === 1
-      ? null
-      : `translate(0 ${String(zero)}) scale(1 ${String(scale)}) translate(0 ${String(-zero)})`
-  );
-}
-
-/**
- * What the columns' writer reads besides the numbers: the frame, the topology and, for a stacked
- * series, its seat among the stack floors.
- */
-type ColumnsLook = {
-  readonly frame: PlotFrame;
-  readonly topology: ColumnTopology;
-  /** The topology of the route a data update tweens, while it runs. */
-  readonly moving: { current: ColumnTopology | null };
-  readonly seat: StackSeat | null;
-};
-
-/** The parts a paint step's paths take, which a path's `data-part` names. */
-const STEP_PARTS: readonly ColumnPart[] = ["fill", "projected", "estimated"];
-
-/** The columns' paths, each with what it draws, and the emphasis boxes, in order. */
-const columnParts = partsCache((group) => ({
-  paths: [...group.querySelectorAll(partSelector("bar-path"))].map((path) => ({
-    path,
-    // The missing ticks' path names no step part.
-    part: STEP_PARTS.find((part) => part === path.getAttribute("data-part")),
-    fill: Number(path.getAttribute("data-fill") ?? "-1"),
-  })),
-  boxes: [...group.querySelectorAll(partSelector("bar-emphasis"))],
-}));
-
-/**
- * Draws the columns, their quality paths, the missing ticks and the emphasis boxes from the loop's
- * numbers.
- */
-function drawColumns(group: SVGGElement, look: ColumnsLook | null, values: MarkValues): void {
-  if (look === null) return;
-  const topology = topologyAt(look.moving.current, look.topology, values.length / COLUMN_STRIDE);
-  const { seat } = look;
-  // A copy that leaves with an old form draws its resting owners and records nothing.
-  if (seat === null || group.closest("[data-outgoing]") !== null) {
-    paintColumns(group, columnsDrawing(look.frame, topology, values));
-    return;
-  }
-  // A stacked series records each drawn column's span, and the stack floors paint it with the
-  // floors they settle. The loop draws a tween's frames into lists it reuses, so the paint keeps
-  // its own copy.
-  const own = [...values];
-  const { frame } = look;
-  const spans: FloorSpan[] = [];
-  /** Each entry's column with no floor, which the batch's own paint reuses and then lets go. */
-  let bodies: (PlotRect | undefined)[] | undefined = [];
-  /** Each entry's span's position in `spans`, -1 for an entry with no column. */
-  const spanAt = new Int32Array(topology.entries.length).fill(-1);
-  /** Each column-less emphasis box's span, which reads the place of its series' spans under it. */
-  const boxes: (FloorSpan | undefined)[] = [];
-  topology.entries.forEach((entry, index) => {
-    const ends = columnEnds(own, index, entry);
-    if (entry.fill < 0) {
-      if (!entry.emphasis) return;
-      const box = frameRect(frame, emphasisSpan(frame, own, index), ends);
-      boxes[index] = floorSpanOf(frame, box, seat.series, ends);
-      return;
-    }
-    const plain = columnBody(frame, own, index, entry);
-    if (bodies !== undefined) bodies[index] = plain;
-    spanAt[index] = spans.length;
-    spans.push(floorSpanOf(frame, plain, seat.series, ends));
-  });
-  seat.floors.draw(seat.mark, seat.stack, spans, floorAxisOf(frame), (kept) => {
-    // A column takes its own span's place, and an emphasis box with no column of its own the place
-    // of its series' spans under it, or its resting place where they draw none.
-    const placeOf = (entry: ColumnEntry, index: number): StackPlace => {
-      const at = spanAt[index] ?? -1;
-      if (at !== -1) return kept[at] === 1 ? "outer" : "inner";
-      const box = boxes[index];
-      return (
-        (box === undefined ? undefined : seat.floors.placeOver(seat.stack, box, floorAxisOf(frame))) ??
-        entry.place
-      );
-    };
-    paintColumns(group, columnsDrawing(frame, topology, own, placeOf, bodies));
-    bodies = undefined;
-  });
-}
-
-/** Writes a drawing onto the columns' paths and emphasis boxes. */
-function paintColumns(group: SVGGElement, drawing: ColumnsDrawing): void {
-  const { paths, boxes } = columnParts(group);
-  for (const { path, part, fill } of paths) {
-    writeAttribute(path, "d", (part === undefined ? drawing.missing : drawing[part][fill]) ?? "");
-  }
-  boxes.forEach((rect, index) => {
-    const box = drawing.emphasis[index];
-    if (box !== undefined) writeAttributes(rect, box);
-  });
-}
-
-/** The attribute chart.css draws each quality path by: projected lighter, estimated dashed. */
-const PART_QUALITY = {
-  fill: {},
-  projected: { "data-projected": "" },
-  estimated: { "data-quality": "estimated" },
-} satisfies Record<ColumnPart, Record<string, string>>;
 
 /**
  * One path per paint step for one part. A step's position is its identity, since a threshold's two

@@ -6,16 +6,17 @@
  */
 import type { ReactElement } from "react";
 
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { fitHandLabel } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useLabelWidths } from "./chart-label-widths";
-import { chartPart } from "./chart-part-marker";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ChartTone } from "./chart-types";
 import { rayPlace, spokePath } from "./clock-chart-dial";
 import { PlacedLabel } from "./clock-chart-placed-label";
-import { labelWidth } from "./layout/label-width";
-import { polarPoint, viewBoxOf } from "./layout/polar-angle";
-import { fitHandLabel } from "./layout/ring-labels";
-import { pathNumber } from "./layout/rounding";
 
 /** The padding either side of Now's label on its chip, in CSS pixels. */
 const NOW_CHIP = 4;

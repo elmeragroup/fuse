@@ -15,6 +15,9 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 
+import { CHART_UPDATE_MS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, pollFrames, recordFrames, useFakeFrames } from "../../../test/animation-frames";
@@ -29,11 +32,9 @@ import {
   stampDocumentTheme,
 } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
-import type { SupportedLocale } from "../../intl/locale-context";
 import type { ValueFormat } from "./chart-types";
 import "./chart.css";
 import { GaugeChart } from "./gauge-chart-namespace";
-import { CHART_UPDATE_MS } from "./layout/motion";
 
 const energy = { preset: "energy", unit: "kWh", maximumFractionDigits: 1 } as const;
 

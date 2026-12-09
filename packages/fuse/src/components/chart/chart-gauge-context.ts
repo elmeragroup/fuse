@@ -7,12 +7,13 @@
  */
 import { createContext, use } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { GaugeDomain, GaugePlace } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { Sweep, SweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { GaugeFrame } from "./chart-gauge-frame";
 import type { ValueFormat } from "./chart-types";
-import { ChartCompositionError } from "./layout/errors";
-import type { GaugeDomain, GaugePlace } from "./layout/gauge";
-import type { Sweep, SweepBox } from "./layout/polar-angle";
 
 /** A gauge's reading: none, which Empty shows, or a value with its place against the domain. */
 export type GaugeReading =

@@ -5,11 +5,12 @@
  * spoke at rest, and each spoke's vertex at the radii a frame draws. Each part keeps its own
  * module, so a route ships only the parts it names.
  */
-import type { MarkValues } from "./chart-motion";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { PolarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+
 import type { RadarDrawing, RadarSeries } from "./chart-polar-context";
-import { polarPoint } from "./layout/polar-angle";
-import type { PolarPoint } from "./layout/polar-angle";
-import { spokeAngle } from "./layout/radar";
 
 /** What a series' spokes hold beside their radii: which are missing or estimated, and the radius of 0. */
 export type SpokeStates = {

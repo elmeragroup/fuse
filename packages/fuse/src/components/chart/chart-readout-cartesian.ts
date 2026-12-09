@@ -1,5 +1,7 @@
 "use client";
 
+import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+
 /**
  * A cartesian Root's readout: the shared series readout over Root's series model and its pick, its
  * swatches in the look the series' bars draw in.
@@ -8,7 +10,6 @@ import type { ChartRootContextValue } from "./chart-context";
 import { useCartesianPick } from "./chart-pick";
 import type { ChartReadout } from "./chart-readout-port";
 import { seriesReadoutOf } from "./chart-series-readout";
-import { barForm, drawnBarVariant } from "./layout/bar-geometry";
 
 /**
  * Builds a cartesian Root's readout. Root memoizes it on its context, so it changes with data,

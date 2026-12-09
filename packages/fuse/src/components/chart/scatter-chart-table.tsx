@@ -3,17 +3,17 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { POINT_WORDS } from "@elmeragroup/fuse-core/components/chart/format/point-words";
+import { SCATTER_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/scatter-strings";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
 
 import { Table } from "../table/table";
 import { ChartTableShell, Twin, useRowPages, useTableDisclosure } from "./chart-table-shell";
 import type { ChartLayerProps } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { POINT_WORDS } from "./format/point-words";
-import { SCATTER_STRINGS } from "./format/scatter-strings";
-import { seriesLabel } from "./format/series-label";
-import { pointOf } from "./layout/scatter-model";
 import { useScatterRoot } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { axisNames, xValueText, yValueText } from "./scatter-chart-text";

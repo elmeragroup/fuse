@@ -1,7 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 
+import {
+  sparklineLayout,
+  sparklineSentence,
+} from "@elmeragroup/fuse-core/components/chart/layout/sparkline-layout";
+import type {
+  SparklineBarReading,
+  SparklinePoint,
+  SparklineReading,
+} from "@elmeragroup/fuse-core/components/chart/layout/sparkline-layout";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import { definedProps } from "../../internal/defined-props";
-import type { SupportedLocale } from "../../intl/locale-context";
 import type {
   ChartCurve,
   ChartFallback,
@@ -11,8 +21,6 @@ import type {
   Interval,
   ValueFormat,
 } from "./chart-types";
-import { sparklineLayout, sparklineSentence } from "./layout/sparkline-layout";
-import type { SparklineBarReading, SparklinePoint, SparklineReading } from "./layout/sparkline-layout";
 import { SPARKLINE_PART, SPARKLINE_SLOT } from "./sparkline-marks";
 import type { SparklineMarkPlace } from "./sparkline-marks";
 

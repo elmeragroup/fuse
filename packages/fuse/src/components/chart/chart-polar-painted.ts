@@ -5,8 +5,8 @@
  * picks the geometry the reader sees: floored, unpopped and with its seams. The pie's frame
  * shares its angles here as it paints, and a Root whose loop holds no frame picks its model's own.
  */
-import type { ChartMotion } from "./chart-motion";
-import type { SliceAngles } from "./layout/pie";
+import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
 
 /** A slice's painted angles by its key: null where it draws no arc, undefined where none painted. */
 export type PaintedAngles = (key: string) => SliceAngles | null | undefined;

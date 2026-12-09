@@ -2786,7 +2786,7 @@
     {
       "name": "formatChartValue",
       "rsc": "server",
-      "sourcePath": "packages/fuse/src/components/chart/chart-format.ts",
+      "sourcePath": "packages/fuse-core/src/components/chart/chart-format.ts",
       "forwardedFrom": [
         "typescript"
       ],
@@ -2796,7 +2796,7 @@
     {
       "name": "formatChartSlot",
       "rsc": "server",
-      "sourcePath": "packages/fuse/src/components/chart/chart-format.ts",
+      "sourcePath": "packages/fuse-core/src/components/chart/chart-format.ts",
       "forwardedFrom": [
         "typescript"
       ],

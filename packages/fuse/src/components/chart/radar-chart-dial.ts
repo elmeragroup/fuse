@@ -1,5 +1,9 @@
 "use client";
 
+import { fitStridedLabels } from "@elmeragroup/fuse-core/components/chart/layout/clock-labels";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import { spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+
 /**
  * What the radar's AngleAxis and RadiusAxis share: where a spoke label sits past the rim, and the
  * widths each spoke label shows at, made once per drawing so the RadiusAxis clears the labels the
@@ -8,9 +12,6 @@
  * parts it names.
  */
 import type { RadarDrawing } from "./chart-polar-context";
-import { fitStridedLabels } from "./layout/clock-labels";
-import { labelWidth } from "./layout/label-width";
-import { spokeAngle } from "./layout/radar";
 
 /** How far past the rim a spoke label's point sits, as a share of the radius. */
 const LABEL_REACH = 1.1;

@@ -3,15 +3,29 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { LIVE_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/live-strings";
+import { ChartCompositionError, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { createLiveClock } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
+import type {
+  LiveClockHost,
+  LiveFeed,
+  LiveMode,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
+import {
+  liveMessage,
+  parseLiveLatest,
+  parseLiveSeries,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
+import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { createDrawGate, useOpenDrawing } from "./chart-draw-gate";
 import { useIssueWarnings } from "./chart-issue-warnings";
 import { StatusRegion } from "./chart-listbox";
-import { BROWSER_FRAMES } from "./chart-motion";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { useMeasuredPlot } from "./chart-plot-measure";
 import { LiveLinePlotContext, LiveLineRootContext, PlotReadsContext } from "./chart-scope-contexts";
@@ -24,11 +38,6 @@ import type {
   ChartInstant,
   ValueFormat,
 } from "./chart-types";
-import { LIVE_STRINGS } from "./format/live-strings";
-import { ChartCompositionError, issueRecords } from "./layout/errors";
-import { createLiveClock } from "./layout/live-clock";
-import type { LiveClockHost, LiveFeed, LiveMode } from "./layout/live-clock";
-import { liveMessage, parseLiveLatest, parseLiveSeries } from "./layout/live-window";
 import { createLiveStore, useShownFeed } from "./live-line-chart-context";
 import type { LiveLineRootContextValue } from "./live-line-chart-context";
 import { LiveSurface, useActiveFollowsFrame } from "./live-line-chart-surface";

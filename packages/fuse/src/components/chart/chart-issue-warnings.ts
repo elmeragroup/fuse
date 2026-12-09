@@ -7,8 +7,8 @@
  */
 import { useCallback, useEffect, useRef } from "react";
 
-import { issueKey } from "./layout/errors";
-import type { IssueRecord, WarnOnce } from "./layout/errors";
+import { issueKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord, WarnOnce } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 
 /**
  * The Root's `warnOnce`, a stable function for its parts and readout, which warns once per rule and

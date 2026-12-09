@@ -8,15 +8,16 @@
  */
 import type { ReactElement } from "react";
 
+import { shareDigits, shareText } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import type { ActiveSource } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { formatValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import type { ValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+
 import { useLocale } from "../../intl/locale-context";
 import { ChartDigitRoll } from "./chart-digit-roll";
-import { shareDigits, shareText } from "./chart-readout";
-import type { ActiveSource } from "./chart-store";
 import type { ChartFractionDigits, ChartLayerProps, ValueFormat } from "./chart-types";
 import { ChartValueRun } from "./chart-value-run";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { formatValueRun } from "./format/value-format";
-import type { ValueRun } from "./format/value-format";
 import { useCenterItem } from "./pie-chart-center";
 
 /**

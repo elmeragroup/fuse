@@ -2,20 +2,27 @@
 
 import type { ReactElement } from "react";
 
+import { PATH_GLOW, plotGlowRegion } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { hasPathPaint } from "@elmeragroup/fuse-core/components/chart/chart-path-paint";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  AREA_STRIDE,
+  areaPaths,
+  areaTopPath,
+} from "@elmeragroup/fuse-core/components/chart/layout/line-path";
+import { runMargins } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { placeOf, topologyAt, writePath } from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
+import type { PathLook } from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
+
 import { useSeriesPart } from "./chart-context";
-import { PATH_GLOW, plotGlowRegion, valueGlow } from "./chart-glow-filter";
-import type { MarkValues } from "./chart-motion";
+import { valueGlow } from "./chart-glow-filter";
 import { useFirstDraw } from "./chart-motion-mark";
-import { chartPart } from "./chart-part-marker";
-import { placeOf, topologyAt, writePath } from "./chart-path-draw";
-import type { PathLook } from "./chart-path-draw";
-import { PathPaint, hasPathPaint } from "./chart-path-paint";
+import { PathPaint } from "./chart-path-paint";
 import { useRestingLine, useSeriesPath } from "./chart-series-path";
 import type { ChartCurve, ChartLayerProps } from "./chart-types";
-import { ChartCompositionError } from "./layout/errors";
-import { AREA_STRIDE, areaPaths, areaTopPath } from "./layout/line-path";
-import { runMargins } from "./layout/plot-frame";
-import type { PlotFrame } from "./layout/plot-frame";
 
 /**
  * Props for `Chart.Area`, a closed part.

@@ -6,13 +6,14 @@
  */
 import type { ReactElement } from "react";
 
+import { GAUGE_RADII, GAUGE_SWEEP } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { boxPercent, parseSweep, sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { Skeleton } from "../skeleton/skeleton";
 import { ChartEmptyBody } from "./chart-empty-body";
 import { useGaugeContext } from "./chart-gauge-context";
 import { ChartSkeletonBody } from "./chart-skeleton-body";
 import type { ChartDomProps } from "./chart-types";
-import { GAUGE_RADII, GAUGE_SWEEP } from "./layout/gauge";
-import { boxPercent, parseSweep, sweepBox } from "./layout/polar-angle";
 
 /**
  * Props for `GaugeChart.Skeleton`, a `div` without `render` or children.

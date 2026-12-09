@@ -11,17 +11,18 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { TRACK_GROW, TRACK_GROW_DURATION } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useChartFollower } from "./chart-followers";
 import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { RadarDrawing } from "./chart-polar-context";
 import type { ChartLayerProps } from "./chart-types";
-import { CHART_SPRINGS } from "./layout/motion";
-import { polarPoint, viewBoxOf } from "./layout/polar-angle";
-import { TRACK_GROW, TRACK_GROW_DURATION } from "./layout/polar-motion";
-import { radarRadius, spokeAngle } from "./layout/radar";
-import { pathNumber } from "./layout/rounding";
-import { springEasing } from "./layout/spring";
 
 /**
  * Props for `RadarChart.Grid`, a closed part.

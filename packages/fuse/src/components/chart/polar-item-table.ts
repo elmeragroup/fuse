@@ -1,18 +1,26 @@
 "use client";
 
+import type {
+  ChartTableCell,
+  ChartTableModel,
+} from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import {
+  formatUnitLabel,
+  formatUnitless,
+  formatValue,
+} from "@elmeragroup/fuse-core/components/chart/format/value-format";
+
 /**
  * The item table a pie's and a radial chart's Table part builds, in a module of the Table's own, so a
  * Root with no Table never loads it.
  */
 import type { ItemSource } from "./chart-polar-item";
 import { qualityOf, sharedFormat, shareWords, valueOf } from "./chart-polar-item";
-import type { ChartTableCell, ChartTableModel } from "./chart-readout-port";
 import type { ValueFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { POLAR_STRINGS } from "./format/polar-strings";
-import { seriesLabel } from "./format/series-label";
-import { formatUnitLabel, formatUnitless, formatValue } from "./format/value-format";
 
 /**
  * The rows of an item table: every original row unfolded, with its value and its share or maximum.

@@ -6,10 +6,11 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import { chartPart } from "./chart-part-marker";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import type { ChartDomProps } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { assertKnownKey } from "./layout/errors";
 import { scatterPaint, useScatterRoot } from "./scatter-chart-context";
 import type { ScatterMark } from "./scatter-chart-context";
 

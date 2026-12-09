@@ -8,19 +8,20 @@
 import { use } from "react";
 import type { ReactElement } from "react";
 
+import { tableColumnText } from "@elmeragroup/fuse-core/components/chart/chart-table-column";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import {
+  ChartDataError,
+  DATA_MESSAGES,
+  isChartDevelopment,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+
 import { Table } from "../table/table";
 import { useChartReadout } from "./chart-readout";
 import type { ChartReadout } from "./chart-readout-port";
 import { ChartTableRowContext } from "./chart-table-body";
 import { Twin } from "./chart-table-shell";
 import type { ChartLayerProps, ChartScalar, ValueFormat, XFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { formatSlot, PRESET_INTERVAL } from "./format/time-format";
-import type { TimePreset } from "./format/time-format";
-import { formatValue } from "./format/value-format";
-import { ChartDataError, DATA_MESSAGES, isChartDevelopment } from "./layout/errors";
-import { numberOf, stringOf } from "./layout/scalar";
 
 /**
  * Props for `Chart.TableColumn`, a closed part.
@@ -36,35 +37,6 @@ export type ChartTableColumnProps = ChartLayerProps & {
   format?: ValueFormat | XFormat;
 };
 
-/** The Intl date-time option names, which tell an `XFormat` object from Intl number options. */
-const DATE_FIELDS = new Set([
-  "dateStyle",
-  "timeStyle",
-  "weekday",
-  "era",
-  "year",
-  "month",
-  "day",
-  "dayPeriod",
-  "hour",
-  "minute",
-  "second",
-  "fractionalSecondDigits",
-  "hour12",
-  "hourCycle",
-]);
-
-/** Whether a format names a time preset. Every ValueFormat is an object, so a string is a preset. */
-function isPreset(format: ValueFormat | XFormat): format is TimePreset {
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- consumer-owned union: a TableColumn format is a preset string or an options object
-  return typeof format === "string";
-}
-
-/** Whether a TableColumn format is an `XFormat`, a time preset or Intl date-time options. */
-function isTimeFormat(format: ValueFormat | XFormat): format is XFormat {
-  return isPreset(format) || Object.keys(format).some((field) => DATE_FIELDS.has(field));
-}
-
 /** The development throw or production warning of `table-column-format`, once per Root and column. */
 function formatMismatch(readout: ChartReadout, dataKey: string): void {
   const message = DATA_MESSAGES["table-column-format"];
@@ -72,7 +44,7 @@ function formatMismatch(readout: ChartReadout, dataKey: string): void {
   readout.warnOnce("table-column-format", dataKey, `Chart.TableColumn ${message}`);
 }
 
-/** A TableColumn cell's text. */
+/** A TableColumn cell's text, reporting a format that does not fit the cell. */
 function columnCell(
   readout: ChartReadout,
   timeZone: string,
@@ -80,22 +52,9 @@ function columnCell(
   cell: ChartScalar,
   format: ValueFormat | XFormat | undefined
 ): FormattedText {
-  const time = format !== undefined && isTimeFormat(format);
-  if (cell instanceof Date) {
-    if (format !== undefined && !time) formatMismatch(readout, dataKey);
-    const preset: XFormat = format !== undefined && time ? format : "date";
-    const interval = isPreset(preset) ? PRESET_INTERVAL[preset] : "second";
-    return formatSlot(readout.locale, timeZone, cell.getTime(), interval, preset, "full");
-  }
-  const number = numberOf(cell);
-  if (number !== undefined && Number.isFinite(number)) {
-    if (time) formatMismatch(readout, dataKey);
-    const value = format !== undefined && !time ? format : {};
-    return formatValue(readout.locale, number, value, "full");
-  }
-  const text = stringOf(cell);
-  if (text !== undefined) return { text, spoken: text };
-  return { text: "–", spoken: CHART_STRINGS[readout.locale].missing };
+  const { text, mismatch } = tableColumnText(readout.locale, timeZone, cell, format);
+  if (mismatch) formatMismatch(readout, dataKey);
+  return text;
 }
 
 /**

@@ -49,7 +49,7 @@ function groupHours(): {
   tertiary: number;
 }[] {
   const file = new URL(
-    "../../../../packages/fuse/src/components/chart/format/fixtures/elhub/no1-groups-2026-10-16.json",
+    "../../../../packages/fuse-core/src/components/chart/format/fixtures/elhub/no1-groups-2026-10-16.json",
     import.meta.url
   );
   // SAFETY: the trim script writes this one shape, and the Flight test compares the bar count with
@@ -120,7 +120,7 @@ type HouseholdDay = { date: string; kwh: number };
  */
 export function ComposedPage(): ReactElement {
   const file = new URL(
-    "../../../../packages/fuse/src/components/chart/format/fixtures/elhub/no1-household-daily-2025-09.json",
+    "../../../../packages/fuse-core/src/components/chart/format/fixtures/elhub/no1-household-daily-2025-09.json",
     import.meta.url
   );
   // SAFETY: the trim script writes this one shape, and the Flight test compares the tick counts with

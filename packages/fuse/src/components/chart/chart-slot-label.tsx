@@ -3,22 +3,28 @@
 import { use, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { afterNextPaint } from "./chart-after-paint";
-import { slotTickLabel } from "./chart-axis";
+import { slotTickLabel } from "@elmeragroup/fuse-core/components/chart/chart-axis-ticks";
+import { ROLLING_LABELS, rollingOf } from "@elmeragroup/fuse-core/components/chart/chart-slot-label-roll";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { afterNextPaint } from "@elmeragroup/fuse-core/dom/chart/chart-after-paint";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import {
+  measureLabel,
+  placeLabel,
+  STACK_VALUES,
+  writeParts,
+} from "@elmeragroup/fuse-core/dom/chart/chart-slot-label";
+import type { MeasuredLabel } from "@elmeragroup/fuse-core/dom/chart/chart-slot-label";
+import { springTiming } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+import { paintStep } from "@elmeragroup/fuse-core/dom/chart/chart-step-snap";
+
 import { useAxisFormat, useAxisTicks } from "./chart-axis-format";
 import { useChartRoot, usePlotLayout } from "./chart-context";
-import { clientScale, writeAttribute, writeStyle } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
-import { partSelector } from "./chart-part-marker";
 import { useChartFrame } from "./chart-plot";
 import { ChartCrosshairContext } from "./chart-scope-contexts";
-import { springTiming } from "./chart-spring";
 import { sameShallow, useSteady } from "./chart-steady";
-import { paintStep } from "./chart-step-snap";
 import type { ChartLayerProps, XFormat } from "./chart-types";
-import { CHART_SPRINGS } from "./layout/motion";
-import { alongLength, centerOf } from "./layout/plot-frame";
-import type { PlotFrame } from "./layout/plot-frame";
 
 /**
  * Props for `Chart.SlotLabel`, a closed part.
@@ -34,51 +40,6 @@ export type ChartSlotLabelProps = ChartLayerProps & {
    * the month, stays still. A horizontal chart renders no pill.
    */
   format?: XFormat;
-};
-
-/** Above this many labels the pill prints one label, written at once, as a compact ticker. */
-const ROLLING_LABELS = 60;
-
-/** A run of letters or digits, or a run of anything else, so `30. sep.` rolls `30` and `sep` apart. */
-const PART = /[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu;
-
-/**
- * The rolling form of a run of labels. Each part of a label keeps a stack of the part's
- * consecutive distinct values, and `at[label][part]` is the value's place in its stack, so a part
- * that keeps its value from one label to the next keeps its place.
- */
-type Rolling = {
-  readonly stacks: readonly (readonly string[])[];
-  readonly at: readonly (readonly number[])[];
-};
-
-function rollingOf(labels: readonly string[]): Rolling {
-  const split = labels.map((label) => label.match(PART) ?? []);
-  const count = Math.max(0, ...split.map((parts) => parts.length));
-  const stacks = Array.from({ length: count }, (): string[] => []);
-  const at = split.map((parts) =>
-    stacks.map((stack, part) => {
-      const value = parts[part] ?? "";
-      if (stack.at(-1) !== value) stack.push(value);
-      return stack.length - 1;
-    })
-  );
-  return { stacks, at };
-}
-
-/**
- * What a paint reads once per layout and font load: the width of each stack value and of the
- * widest label, the pill's padding and its box across the axis, and the tick labels it can cover,
- * each with its box. Boxes are in CSS pixels from the part's top left corner, which is the plot's
- * left edge.
- */
-type Measured = {
-  readonly widths: readonly (readonly number[])[];
-  readonly full: number;
-  readonly padding: number;
-  readonly top: number;
-  readonly bottom: number;
-  readonly ticks: readonly { readonly node: Element; readonly box: DOMRect }[];
 };
 
 /**
@@ -132,7 +93,7 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     null
   );
   const root = useRef<HTMLDivElement>(null);
-  const measured = useRef<Measured | null>(null);
+  const measured = useRef<MeasuredLabel | null>(null);
   // The compact pill's text width in layout pixels, which its resize observer reports.
   const compactWidth = useRef(0);
   // Where the pill shows, so a compact pill that resizes places itself again; null while hidden.
@@ -153,28 +114,6 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
   const retry = useRef<() => void>(() => undefined);
   const deferred = useRef<() => void>(() => undefined);
   const retrying = useRef(false);
-  const place = (
-    node: HTMLElement,
-    known: Measured,
-    frame: PlotFrame,
-    position: number,
-    width: number
-  ): void => {
-    // The pill keeps inside the plot's length, as the tick labels keep inside the axis.
-    const half = width / 2 + known.padding;
-    const length = alongLength(frame);
-    const center = Math.min(Math.max(centerOf(frame, position), half), Math.max(half, length - half));
-    const rider = node.firstElementChild;
-    if (rider instanceof HTMLElement) writeStyle(rider, "translate", `${String(center)}px 0`);
-    for (const { node: tick, box } of known.ticks) {
-      const covered =
-        box.left < center + half &&
-        center - half < box.right &&
-        box.top < known.bottom &&
-        known.top < box.bottom;
-      writeAttribute(tick, "data-covered", covered ? "" : null);
-    }
-  };
   // Repaints the label as a commit, after a font load or a deferred measurement.
   const repaint = useChartFollower("Chart.SlotLabel", (active, cause) => {
     const node = root.current;
@@ -195,7 +134,7 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
     if (compact) {
       // The pill's text changes here, and its resize observer reports the new width before the
       // frame paints, so this paint places it at the width it had.
-      const item = node.querySelector('[data-part="stack"] > span');
+      const item = node.querySelector(STACK_VALUES);
       const cached = lastLabel.current;
       const label =
         cached?.inputs === labelInputs && cached.slot === active.slot
@@ -214,10 +153,10 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
           });
         item.textContent = label;
       }
-      place(node, known, drawn.frame, position, compactWidth.current);
+      placeLabel(node, known, drawn.frame, position, compactWidth.current);
       return;
     }
-    place(node, known, drawn.frame, position, writeParts(node, rolling, known, position));
+    placeLabel(node, known, drawn.frame, position, writeParts(node, rolling, known, position));
   });
   // Reading boxes in the task after a frame renders forces no layout, so a deferred measurement
   // waits for it. It runs the measurement of the latest render when it comes, so a format or
@@ -257,7 +196,7 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
       if (confirmed) remeasure();
       confirmed = true;
     });
-    for (const item of node.querySelectorAll('[data-part="stack"] > span')) resized.observe(item);
+    for (const item of node.querySelectorAll(STACK_VALUES)) resized.observe(item);
     for (const { node: tick } of measured.current?.ticks ?? []) resized.observe(tick);
     return () => {
       resized.disconnect();
@@ -287,7 +226,7 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
       const snap = snapStep.current === null ? "glide" : "snap";
       clearSnap();
       paintStep(context.root(), snap, () => {
-        place(node, known, drawn.frame, position, width);
+        placeLabel(node, known, drawn.frame, position, width);
       });
     });
     observer.observe(pill);
@@ -318,77 +257,6 @@ export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps
       </span>
     </div>
   );
-}
-
-/**
- * Writes each part's place and its stack's offset for a label, and the pill's width, and returns the
- * label's width.
- */
-function writeParts(node: HTMLElement, rolling: Rolling | null, known: Measured, position: number): number {
-  const at = rolling?.at[position] ?? [];
-  const widths = at.map((place, part) => known.widths[part]?.[place] ?? 0);
-  const width = widths.reduce((sum, part) => sum + part, 0);
-  let offset = -width / 2;
-  node.querySelectorAll<HTMLElement>('[data-part="part"]').forEach((part, index) => {
-    writeStyle(part, "translate", `${String(offset)}px 0`);
-    offset += widths[index] ?? 0;
-    const stack = part.firstElementChild;
-    const count = rolling?.stacks[index]?.length ?? 1;
-    if (stack instanceof HTMLElement)
-      writeStyle(stack, "translate", `0 ${String((-100 * (at[index] ?? 0)) / count)}%`);
-  });
-  const pill = node.querySelector<HTMLElement>('[data-part="pill"]');
-  if (pill !== null)
-    writeStyle(pill, "clip-path", `inset(0 ${String((known.full - width) / 2)}px round 9999px)`);
-  return width;
-}
-
-/**
- * Reads the widths, the pill's padding and box and the tick boxes once, for every paint until the
- * next layout, all in the layout pixels of the label's own box, whose left edge is the plot's.
- */
-function measureLabel(node: HTMLElement, rolling: Rolling | null): Measured | null {
-  const origin = node.getBoundingClientRect();
-  // The label's box spans the plot's width, so its scale along x is the plot's. The scale along y
-  // comes from the pill, which spans one line.
-  const pill =
-    node.querySelector<HTMLElement>('[data-part="pill"]') ??
-    node.querySelector<HTMLElement>('[data-part="part"]');
-  const scale = { x: clientScale(node).x, y: pill === null ? 1 : clientScale(pill).y };
-  // A box drawn at no size, as under `scale(0)`, says nothing about layout pixels, so nothing is kept
-  // and a later paint measures again.
-  if (!(scale.x > 0 && Number.isFinite(scale.x) && scale.y > 0 && Number.isFinite(scale.y))) return null;
-  const parts = [...node.querySelectorAll('[data-part="part"]')];
-  const widths = parts.map((part) =>
-    [...part.querySelectorAll('[data-part="stack"] > span')].map(
-      (item) => item.getBoundingClientRect().width / scale.x
-    )
-  );
-  // The pill spans the widest label, which the paints clip to the active one.
-  const full = Math.max(
-    0,
-    ...(rolling?.at ?? []).map((places) =>
-      places.reduce((sum, place, part) => sum + (widths[part]?.[place] ?? 0), 0)
-    )
-  );
-  writeStyle(node, "--_full", `${String(full)}px`);
-  // The pill, or the one part that is the compact pill, pads the label on both sides.
-  const box = pill?.getBoundingClientRect() ?? origin;
-  const padding = pill === null ? 0 : Number.parseFloat(getComputedStyle(pill).paddingLeft) || 0;
-  const local = (at: DOMRect): DOMRect =>
-    new DOMRect(
-      (at.left - origin.left) / scale.x,
-      (at.top - origin.top) / scale.y,
-      at.width / scale.x,
-      at.height / scale.y
-    );
-  const frame = node.closest(partSelector("frame"));
-  const ticks = [...(frame?.querySelectorAll(partSelector("x-tick")) ?? [])].flatMap((tick) => {
-    const at = tick.getBoundingClientRect();
-    return at.width === 0 ? [] : [{ node: tick, box: local(at) }];
-  });
-  const pillBox = local(box);
-  return { widths, full, padding, top: pillBox.top, bottom: pillBox.bottom, ticks };
 }
 
 Object.assign(ChartSlotLabel, { displayName: "Chart.SlotLabel" });

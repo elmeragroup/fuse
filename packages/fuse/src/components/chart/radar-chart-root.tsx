@@ -3,6 +3,18 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  ChartDataError,
+  DATA_MESSAGES,
+  dataMessage,
+  isChartDevelopment,
+  issueRecords,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { sweepOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { useLocale } from "../../intl/locale-context";
 import { PolarRoot } from "./chart-polar-root";
 import { radarModel, RADAR_SERIES_CAP } from "./chart-polar-series";
@@ -19,17 +31,6 @@ import type {
   ChartSelectionProps,
   ChartSeriesConfigCheck,
 } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { buildCartesianModel } from "./layout/cartesian-model";
-import {
-  ChartDataError,
-  DATA_MESSAGES,
-  dataMessage,
-  isChartDevelopment,
-  issueRecords,
-} from "./layout/errors";
-import type { IssueRecord } from "./layout/errors";
-import { sweepOf } from "./layout/polar-angle";
 
 /**
  * Props for `RadarChart.Root`, the root of radar charts, one spoke per row.
