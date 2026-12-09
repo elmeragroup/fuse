@@ -4,6 +4,7 @@ import * as Announcement from "../src/announcement.ts";
 import { versionNotes } from "../src/release-notes.ts";
 import {
   changelog,
+  commit,
   delimiters,
   notesOf,
   repository,
@@ -11,7 +12,6 @@ import {
   shortenedNotice,
   shown,
   stableRelease,
-  fusePackage,
 } from "./fixtures.ts";
 
 // Unit under test: ReleaseNotes.versionNotes, which renders a version's changelog notes into Slack
@@ -35,7 +35,6 @@ function stableNotes(markdown: string): readonly string[] {
 function announcementOf(text: string, version: string): Announcement.Message {
   return Announcement.stable(
     stableRelease(version),
-    fusePackage,
     versionNotes({ _tag: "Whole", text }, version),
     repository
   );
@@ -56,7 +55,7 @@ describe("stable notes", () => {
     expect(versionNotes({ _tag: "Whole", text: changelog }, "0.3.0")).toEqual({ _tag: "Missing" });
     expect(sectionTexts(announcementOf(changelog, "0.3.0"))).toEqual([
       "The changelog has no notes for 0.3.0. " +
-        "<https://github.com/elmeragroup/fuse/blob/v0.3.0/packages/fuse/CHANGELOG.md|Open the changelog>",
+        `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md|Open the changelog>`,
     ]);
   });
 

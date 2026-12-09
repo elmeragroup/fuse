@@ -29,8 +29,9 @@
     "type-check:scripts": "tsrs --noEmit -p scripts/tsconfig.json"
   },
   "devDependencies": {
+    "@actions/expressions": "catalog:",
     "@changesets/cli": "catalog:",
-    "@changesets/parse": "catalog:",
+    "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@elmeragroup/internal": "catalog:",
     "@elmeragroup/typescript-config": "workspace:*",

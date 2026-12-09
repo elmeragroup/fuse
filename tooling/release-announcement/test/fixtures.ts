@@ -1,5 +1,5 @@
 /**
- * Shared test data: releases parsed through the record schema, the changelog Changesets writes,
+ * Shared test data: releases parsed through the release schema, the changelog Changesets writes,
  * and readers of a message's blocks. Expected texts are written out by hand in the suites.
  */
 
@@ -32,22 +32,26 @@ export const repository = new URL("https://github.com/elmeragroup/fuse");
 /** A commit of elmeragroup/fuse. */
 export const commit = "699f103fc1dabe48cd1bdc48c85e446e68016395";
 
-/** Another commit, whose stable release a later canary commit still carries the version of. */
-export const olderCommit = "1e4f692496093af05992b7c989d853907c6ec95e";
-
 /**
- * A published stable release of `sha`.
+ * A published stable release of `sha`, recorded under its package's scoped tag.
  *
  * @param version - Its version.
  * @param sha - Its commit.
+ * @param pkg - Its package; Fuse unless given.
  * @returns The release, parsed as the notify job parses one.
  */
-export function stableRelease(version: string, sha: string = commit): Stable {
+export function stableRelease(
+  version: string,
+  sha: string = commit,
+  pkg: ReleasedPackage = fusePackage
+): Stable {
   const release = Schema.decodeSync(Release)({
     _tag: "Stable",
+    tag: `${pkg.name}@v${version}`,
+    package: pkg,
     version,
     commit: sha,
-    url: `https://github.com/elmeragroup/fuse/releases/tag/v${version}`,
+    url: `https://github.com/elmeragroup/fuse/releases/tag/%40${pkg.name.slice(1)}%40v${version}`,
     publishedAt: "2026-11-06T12:00:00Z",
   });
   if (release._tag !== "Stable") throw new Error("not a stable release");
@@ -55,18 +59,25 @@ export function stableRelease(version: string, sha: string = commit): Stable {
 }
 
 /**
- * A published canary release of `sha`.
+ * A published canary release of `sha`, recorded under its package's scoped tag.
  *
  * @param version - Its version.
  * @param sha - Its commit.
+ * @param pkg - Its package; Fuse unless given.
  * @returns The release, parsed as the notify job parses one.
  */
-export function canaryRelease(version: string, sha: string = commit): Canary {
+export function canaryRelease(
+  version: string,
+  sha: string = commit,
+  pkg: ReleasedPackage = fusePackage
+): Canary {
   const release = Schema.decodeSync(Release)({
     _tag: "Canary",
+    tag: `${pkg.name}@canary-${sha}`,
+    package: pkg,
     version,
     commit: sha,
-    url: `https://github.com/elmeragroup/fuse/releases/tag/canary-${sha}`,
+    url: `https://github.com/elmeragroup/fuse/releases/tag/%40${pkg.name.slice(1)}%40canary-${sha}`,
     publishedAt: "2026-11-05T09:15:14Z",
   });
   if (release._tag !== "Canary") throw new Error("not a canary release");
@@ -165,7 +176,7 @@ export function context(text: string): SlackBlock {
 /** The context line that links the full notes of a shortened 1.0.0 announcement. */
 export const shortenedNotice = context(
   "These notes are shortened. " +
-    "<https://github.com/elmeragroup/fuse/blob/v1.0.0/packages/fuse/CHANGELOG.md#100|Read them in full>."
+    `<https://github.com/elmeragroup/fuse/blob/${commit}/packages/fuse/CHANGELOG.md#100|Read them in full>.`
 );
 
 /**

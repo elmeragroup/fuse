@@ -21,8 +21,9 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     # GitHub's default is 360 minutes; a hung `next start` or Playwright session would hold the
-    # runner that long. 45 leaves headroom over a cold main run (publish-release.yml allows 40
-    # for build, gates and publish).
+    # runner that long. 45 leaves headroom over a cold main run (publish-release.yml gives each
+    # package's build, gates and publish 35 minutes, ATTEMPT_TIMEOUT_MINUTES in
+    # scripts/release-supervise.ts).
     timeout-minutes: 45
     env:
       # This repo's changesets bot branch. GitHub stringifies job env values, so the steps
