@@ -78,15 +78,12 @@ import { popoverVariants } from "@elmeragroup/fuse-core/components/popover/popov
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
+import { popoverFrame } from "./internal/kit-overlay-frame";
+import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("Popover");
-
-type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 
 type KitPopoverParts = Component.Headless.Parts<typeof KitPopover>;
 
@@ -130,9 +127,6 @@ export type PopoverContentOptions = {
   readonly label?: string | undefined;
 };
 
-/** How a popover's positioner is drawn: inside the kit's portal, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device-pixel", labelGuard: true };
-
 /**
  * The parts a Fuse popover gives its `view`: the kit popover's state and its parts, each with the
  * kit's name and signature, drawn from Fuse's popover recipe, and `header` and `content`, which the
@@ -140,15 +134,13 @@ const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device
  *
  * @template Msg - The message the popover's view sends.
  */
-export type PopoverParts<Msg> = Omit<KitPopoverParts, "trigger" | "title" | "description"> & {
+export type PopoverParts<Msg> = KitPopoverParts & {
   /** The consumer's `h.button`, with the kit trigger's hover options, drawn as the trigger. */
-  readonly trigger: <R = never>(options: PopoverTriggerOptions<Msg, R>) => TagBuilder<Msg, R, "button">;
+  readonly trigger: KitPopoverParts["trigger"];
   /** The consumer's heading, drawn as the title that names the popup. */
-  readonly title: <R = never, T extends Heading = Heading>(
-    element: TagBuilder<Msg, R, T>
-  ) => TagBuilder<Msg, R, T>;
+  readonly title: KitPopoverParts["title"];
   /** The consumer's `h.p`, drawn as the description. */
-  readonly description: <R = never>(element: TagBuilder<Msg, R, "p">) => TagBuilder<Msg, R, "p">;
+  readonly description: KitPopoverParts["description"];
   /** The consumer's `h.div`, drawn as the header that stacks the title and description. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /**
@@ -187,18 +179,14 @@ export const Popover = <Msg, RV = never, RF = never>(
     view: (popover) =>
       OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          Positioner(h, {
-            view: (adapter) => {
-              // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
-              // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
-              // content's widest size instead, up to the room on its side.
-              const positioner: KitPopoverParts["positioner"] = (element) =>
-                popover.positioner(
-                  styled(
-                    adapter.root(element, POSITIONER),
-                    cn(overlayPositionerClass, "w-max max-w-(--available-width)")
-                  )
-                );
+          popoverFrame(h, {
+            popover,
+            excluded,
+            // The kit's portal is an empty box, so a positioner placed in it would shrink a popup
+            // without a set width, such as PopoverInfoButton's, to its narrowest. It takes its
+            // content's widest size instead, up to the room on its side.
+            positionerClass: cn(overlayPositionerClass, "w-max max-w-(--available-width)"),
+            view: ({ positioner, portal }) => {
               // The kit writes `sideOffset` as padding on the positioner, so the arrow's offsets, which
               // the recipe measures from React Fuse's unpadded positioner, are measured from the popup
               // here. It paints no border, so its box is the same.
@@ -208,20 +196,19 @@ export const Popover = <Msg, RV = never, RF = never>(
                 );
               const arrow: KitPopoverParts["arrow"] = (element) =>
                 popover.arrow(styled(element, popoverArrowClass));
-              const portal = excluded ? excludedPortal : popover.portal;
               const parts = { ...popover, portal, positioner, popup, arrow };
               return view({
                 ...parts,
                 trigger: ({ element, ...hover }) =>
                   popover.trigger({
                     ...hover,
-                    element: styled(element.attrs({ "data-slot": "popover-trigger" }), selfFocusRingClass),
+                    element: styled(element, selfFocusRingClass, { "data-slot": "popover-trigger" }),
                   }),
                 title: (element) =>
-                  popover.title(styled(element.attrs({ "data-slot": "popover-title" }), slots.title())),
+                  popover.title(styled(element, slots.title(), { "data-slot": "popover-title" })),
                 description: (element) =>
                   popover.description(
-                    styled(element.attrs({ "data-slot": "popover-description" }), slots.description())
+                    styled(element, slots.description(), { "data-slot": "popover-description" })
                   ),
                 header: (element) => styled(element.attrs({ "data-slot": "popover-header" }), slots.header()),
                 content: (contentOptions, ...body) =>

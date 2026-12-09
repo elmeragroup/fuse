@@ -14,6 +14,7 @@ const GLOBALS = {
   Date: "readonly",
   JSON: "readonly",
   Math: "readonly",
+  Object: "readonly",
   Promise: "readonly",
   globalThis: "readonly",
   performance: "readonly",

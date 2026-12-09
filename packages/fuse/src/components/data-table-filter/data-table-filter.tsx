@@ -21,6 +21,30 @@ import type { ReactElement, ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import type {
+  DataTableFilterEntry,
+  DataTableFilterState,
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  findFilter,
+  isToggleOn,
+  moveEntry,
+  removeFilter,
+  setFilterOperator,
+  setFilterValues,
+  setOptionValues,
+  toggleBoolean,
+  toggleOption,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { viewColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
+import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
+import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
+import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import { focusEdge } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
+import type { StripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-press";
 import { containsAcrossShadowRoots } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -43,29 +67,6 @@ import type { FilterTableSource } from "./data-table-filter-source";
 import { createFacetReader } from "./filter-facets";
 import type { AnyFilterFacets, FilterFacets, FilterFieldMap } from "./filter-fields";
 import { firstOperator } from "./filter-fields";
-import { focusEdge } from "./filter-focus";
-import type {
-  DataTableFilterEntry,
-  DataTableFilterState,
-  FilterKind,
-  FilterOperator,
-  FilterValue,
-} from "./filter-model";
-import {
-  findFilter,
-  isToggleOn,
-  removeFilter,
-  setFilterOperator,
-  setFilterValues,
-  setOptionValues,
-  toggleBoolean,
-  toggleOption,
-} from "./filter-model";
-import { viewColumnFilters } from "./filter-parse";
-import { dataTableFilterStrings } from "./intl";
-import type { DataTableFilterStringKey } from "./intl";
-import { isListField } from "./option-list";
-import type { StripPress } from "./strip-press";
 
 /**
  * The field the user works with and the overlay that holds it, or will: the add menu for a drill
@@ -192,16 +193,6 @@ function neighborTarget(list: readonly { readonly id: string }[], index: number)
   }
   const previous = list[index - 1];
   return previous === undefined ? { trigger: true } : { chip: previous.id, edge: "last" };
-}
-
-function moveTo(entries: DataTableFilterEntry[], id: string, index: number): DataTableFilterEntry[] {
-  const entry = entries.find((item) => item.id === id);
-  if (entry === undefined) {
-    return entries;
-  }
-  const rest = entries.filter((item) => item.id !== id);
-  rest.splice(Math.min(index, rest.length), 0, entry);
-  return rest;
 }
 
 /**
@@ -435,9 +426,9 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
     const refill = editing !== null && ghost?.id === editing ? ghost : null;
     table.setColumnFilters((previous) => {
       const foreign = previous.filter((entry) => !Object.hasOwn(fields, entry.id));
-      let next = reducer(viewColumnFilters(previous, fields));
+      let next: readonly DataTableFilterEntry[] = reducer(viewColumnFilters(previous, fields));
       if (refill !== null && !previous.some((entry) => entry.id === refill.id)) {
-        next = moveTo(next, refill.id, refill.index);
+        next = moveEntry(next, refill.id, refill.index);
       }
       return [...foreign, ...next];
     });
@@ -648,11 +639,12 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
       fields,
       facets: facetReader,
       timeZone,
-      formatOperator: (operator, kind, fieldId) =>
-        formatOperator?.(operator, kind, fieldId) ??
-        // SAFETY: every kind and operator pair of OPERATORS has a dictionary row, which the
-        // dictionary's unit test checks.
-        strings.format(`${kind}.${operator}` as DataTableFilterStringKey),
+      formatOperator: (operator, kind, fieldId) => {
+        const key = operatorKey(kind, operator);
+        return (
+          formatOperator?.(operator, kind, fieldId) ?? (key === undefined ? operator : strings.format(key))
+        );
+      },
     },
   };
 

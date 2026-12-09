@@ -17,7 +17,7 @@ import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
-// Unit under test: the `sessions` option that `patches/effect@4.1.7.patch` adds to
+// Unit under test: the `sessions` option that `patches/effect@4.2.0.patch` adds to
 // `McpServer.layerHttp`, through raw JSON-RPC on a web handler whose clock is the test's, with a
 // tool that waits until the test releases it. Oracles: the Streamable HTTP transport of MCP
 // 2025-06-18 (a server answers 404 for a session it no longer holds, and a DELETE ends a session
@@ -40,8 +40,11 @@ const makeSlow = Effect.gen(function* () {
   return slow;
 });
 
-/** A web handler over a server with one tool, `slow`, that runs until it is interrupted. */
-const serve = Effect.fnUntraced(function* (capacity: number, slow: Slow) {
+/**
+ * A web handler over a server with one tool, `slow`, that runs until it is interrupted, and Effect's
+ * own `maxSessions` when given.
+ */
+const serve = Effect.fnUntraced(function* (capacity: number, slow: Slow, maxSessions?: number) {
   const registrations = Layer.effectDiscard(
     Effect.gen(function* () {
       const server = yield* McpServer.McpServer;
@@ -65,6 +68,7 @@ const serve = Effect.fnUntraced(function* (capacity: number, slow: Slow) {
       allowSubscriptions: false,
       allowSessionTermination: true,
       sessions: { capacity, idleTimeToLive: IDLE },
+      maxSessions,
       registrations,
     })
   );
@@ -130,24 +134,37 @@ class YieldOnceScheduler extends Scheduler.MixedScheduler {
 }
 
 describe("the session map of the patched effect", () => {
-  it.effect(
-    "is bounded: the installed effect does not bound its session map unless patches/effect@4.1.7.patch is applied",
-    () =>
-      Effect.gen(function* () {
-        const send = yield* serve(1, yield* makeSlow);
-        const first = yield* open(send);
-        yield* open(send);
-        assert.strictEqual(
-          (yield* send(post("tools/list", {}, first))).status,
-          404,
-          "The installed effect does not bound its session map: a session past `sessions.capacity` still answers. Apply patches/effect@4.1.7.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
-        );
-      }).pipe(Effect.scoped)
+  it.effect("ends the least recently used session when a new one passes sessions.capacity", () =>
+    Effect.gen(function* () {
+      const send = yield* serve(2, yield* makeSlow);
+      const used = yield* open(send);
+      const unused = yield* open(send);
+      // `used` answers a request after `unused` opened, so `unused` is the least recently used.
+      assert.strictEqual((yield* send(post("tools/list", {}, used))).status, 200);
+      yield* open(send);
+      assert.strictEqual(
+        (yield* send(post("tools/list", {}, unused))).status,
+        404,
+        "The least recently used session still answers past `sessions.capacity`, so the installed effect does not end it. Apply patches/effect@4.2.0.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
+      );
+      assert.strictEqual(
+        (yield* send(post("tools/list", {}, used))).status,
+        200,
+        "The map ended the session a request had just used instead of the least recently used one."
+      );
+    }).pipe(Effect.scoped)
   );
 
   it.effect("refuses a capacity below one when the layer is built", () =>
     Effect.gen(function* () {
       const refused = yield* Effect.flip(serve(0, yield* makeSlow));
+      assert.instanceOf(refused, Cause.IllegalArgumentError);
+    }).pipe(Effect.scoped)
+  );
+
+  it.effect("refuses Effect's own numeric maxSessions beside it when the layer is built", () =>
+    Effect.gen(function* () {
+      const refused = yield* Effect.flip(serve(10, yield* makeSlow, 10));
       assert.instanceOf(refused, Cause.IllegalArgumentError);
     }).pipe(Effect.scoped)
   );

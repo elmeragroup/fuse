@@ -38,7 +38,8 @@
  * - Parts: `tour-popup`, `tour-header`, `tour-progress`, `tour-close`, `tour-title`,
  *   `tour-description`, `tour-footer`, `tour-skip`, `tour-prev`, `tour-next`, `tour-backdrop`,
  *   `tour-cutout`, `tour-ring`, `tour-target` and `tour-beacon`, as React Fuse writes them. The
- *   popup is the kit popover's labeled `dialog`, named by its title and described by its
+ *   popup's `title`, `description` and `close` keep the kit popover's signatures, and
+ *   `closeButton` draws React Fuse's corner close button. The popup is the kit popover's labeled `dialog`, named by its title and described by its
  *   description, with React Fuse's 320px width, 12px `sideOffset`, and `bottom` and `center`
  *   placement. A centered step sits in the upper middle of the viewport.
  * - Keys: Escape ends the run, unless another layer above takes it, as in React Fuse. The Arrow keys
@@ -66,7 +67,7 @@
  *
  * **Decided differences from React Fuse**
  *
- * - A step's words come from the definition's `content`, or from the text the popup's view passes to
+ * - A step's words come from the definition's `content`, or from the children the popup's view gives
  *   `title` and `description` for the step it shows. React Fuse also takes them from `Tour.Target`'s
  *   `title` and `description` and from `useTourStep`, through a registry of mounted parts; a kit
  *   reader reports data to its owner, and a view's words are not data.
@@ -124,10 +125,11 @@ import { tourStateOf } from "@elmeragroup/fuse-core/components/tour/tour-session
 import { tourVariants } from "@elmeragroup/fuse-core/components/tour/tour-variants";
 import { TOUR_STEP_ATTRIBUTE } from "@elmeragroup/fuse-core/dom/tour/tour-target-dom";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { DEFAULT_LOCALE } from "./internal/locale-reader";
 import { cornerCloseLeaf } from "./internal/overlay-close";
-import { styled } from "./internal/styled";
+import { styled, withFinished } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 import { Tour, TourRequest, requestTour, tourReaderReport, tourTargetId } from "./internal/tour-owner";
 import { TourPopupReader } from "./internal/tour-popup";
@@ -192,8 +194,6 @@ export type {
 
 const slots = tourVariants();
 
-type Heading = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-
 type RawPopupParts = Component.Headless.Parts<typeof TourPopupReader>;
 
 type StringName = "next" | "back" | "done" | "beacon" | "skip" | "count" | "announcement";
@@ -247,16 +247,16 @@ export type TourPopupParts<Msg> = {
   readonly initialFocus: RawPopupParts["initialFocus"];
   /** The kit's `finalFocus` part. */
   readonly finalFocus: RawPopupParts["finalFocus"];
-  /** The consumer's heading, drawn as the title that names the popup, with the step's title. */
-  readonly title: <R = never, T extends Heading = Heading>(
-    element: TagBuilder<Msg, R, T>,
-    text?: View.Input<Msg>
-  ) => TagBuilder<Msg, R, T>;
-  /** The consumer's `h.p`, drawn as the description, or `undefined` for a step with none. */
-  readonly description: <R = never>(
-    element: TagBuilder<Msg, R, "p">,
-    text?: View.Input<Msg>
-  ) => TagBuilder<Msg, R, "p"> | undefined;
+  /**
+   * The consumer's heading, drawn as the title that names the popup. It shows the step's title
+   * unless the builder has children of its own.
+   */
+  readonly title: RawPopupParts["title"];
+  /**
+   * The consumer's `h.p`, drawn as the description. It shows the step's description unless the
+   * builder has children of its own, and is `hidden` while it has neither.
+   */
+  readonly description: RawPopupParts["description"];
   /** The consumer's `h.div`, drawn as the top row, for the progress and Close. */
   readonly header: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn as the bottom row, for Skip, Back and Next. */
@@ -266,8 +266,13 @@ export type TourPopupParts<Msg> = {
    * 4", and a polite live region that announces "Step 2 of 4". `undefined` in a run of one step.
    */
   readonly progress: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div"> | undefined;
-  /** The ghost icon button that ends the run as `close-press`, named by `label` or the locale. */
-  readonly close: (options?: { readonly label?: string | undefined }) => View.Content<Msg>;
+  /** The consumer's `h.button`, drawn as a close button that ends the run as `close-press`. */
+  readonly close: RawPopupParts["close"];
+  /**
+   * The ghost icon button that ends the run as `close-press`, named by `label` or the locale. It
+   * draws the `close` part.
+   */
+  readonly closeButton: (options?: { readonly label?: string | undefined }) => View.Content<Msg>;
   /** The consumer's `h.button`, drawn as Skip, which turns the tour down for good. */
   readonly skip: <R = never>(
     element: TagBuilder<Msg, R, "button">,
@@ -296,6 +301,8 @@ export type TourPopupParts<Msg> = {
 const popupParts = <Msg>(h: Html.H<Msg>, raw: RawPopupParts): TourPopupParts<Msg> => {
   const format = formatterIn(raw.locale);
   const { step } = raw;
+  const close: RawPopupParts["close"] = (element) =>
+    raw.close(styled(element, selfFocusRingClass, {}, { defaultSlot: "tour-close" }));
   return {
     step,
     open: raw.open,
@@ -306,18 +313,19 @@ const popupParts = <Msg>(h: Html.H<Msg>, raw: RawPopupParts): TourPopupParts<Msg
     popup: raw.popup,
     initialFocus: raw.initialFocus,
     finalFocus: raw.finalFocus,
-    title: (element, text) =>
-      raw
-        .title(styled(element, slots.title(), { "data-slot": "tour-title" }))
-        .children(text ?? raw.words?.title),
-    description: (element, text) => {
-      const shown = text ?? raw.words?.description;
-      return shown === undefined
-        ? undefined
-        : raw
-            .description(styled(element, slots.description(), { "data-slot": "tour-description" }))
-            .children(shown);
-    },
+    title: (element) =>
+      withFinished(raw.title(styled(element, slots.title(), { "data-slot": "tour-title" })), (node) => ({
+        append: node.hasChildren || raw.words === null ? [] : [raw.words.title],
+      })),
+    description: (element) =>
+      withFinished(
+        raw.description(styled(element, slots.description(), { "data-slot": "tour-description" })),
+        (node) => {
+          const words = raw.words?.description;
+          if (node.hasChildren) return {};
+          return words === undefined ? { attrs: { hidden: "" } } : { append: [words] };
+        }
+      ),
     header: (element) => styled(element, slots.header(), { "data-slot": "tour-header" }),
     footer: (element) => styled(element, slots.footer(), { "data-slot": "tour-footer" }),
     progress: (element) => {
@@ -341,8 +349,10 @@ const popupParts = <Msg>(h: Html.H<Msg>, raw: RawPopupParts): TourPopupParts<Msg
     },
     // The locale is already resolved, so the button needs no `LocaleReader` and no key. A view may
     // draw two in one popup, and the button stays mounted when `label` comes or goes.
-    close: (options = {}) =>
-      cornerCloseLeaf(h, raw.close, {
+    close,
+    // The corner button draws the same decorated `close` the consumer receives.
+    closeButton: (options = {}) =>
+      cornerCloseLeaf(h, close, {
         slot: "tour-close",
         label:
           options.label ??

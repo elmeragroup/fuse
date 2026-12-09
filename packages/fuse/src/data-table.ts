@@ -40,7 +40,10 @@ export type {
 } from "./components/data-table/data-table-cells";
 export type { DataTableColumnToggleProps } from "./components/data-table/data-table-column-toggle";
 export type { DataTablePaginationProps } from "./components/data-table/data-table-pagination";
-export type { PageStatus, PaginationTotal } from "./components/data-table/data-table-pagination-status";
+export type {
+  PageStatus,
+  PaginationTotal,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 export {
   CurrencyCell,
   DateCell,

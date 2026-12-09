@@ -24,9 +24,10 @@
  * - The action is one `action` option holding its label and its message, so a label without a
  *   message, or the reverse, does not compile. React Fuse takes `onAction` and `actionLabel` and
  *   draws the button only when both are set.
- * - The heading's tag is the consumer's builder, such as `h.h2`, in place of `level`. The root is
- *   the consumer's `element`, `h.div` when left out, in place of `className` and the spread props:
- *   a class chained on it wins over the recipe's.
+ * - Every part takes the consumer's `h` and an optional `element`, in place of `className` and
+ *   the spread props: a class chained on the element wins over the recipe's. The root draws on
+ *   `h.div`, the icon on `h.svg`, the title on `h.h3` and the body on `h.div` when it is left out.
+ * - The title's tag is the consumer's heading builder, such as `h.h2`, in place of `level`.
  */
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
@@ -45,6 +46,7 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { Button } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
+import { elementPart } from "./internal/element-part";
 import { itemRoot } from "./internal/item-root";
 import { phosphorIcon } from "./internal/phosphor-icon";
 import { styled } from "./internal/styled";
@@ -164,32 +166,51 @@ const Icon = <Msg, R = never>(h: Html.H<Msg>, options: AlertIconOptions<Msg, R>)
   });
 };
 
+type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+
 /**
- * The alert's heading, on the consumer's heading builder, such as `h.h3`. Its text follows document
- * density, 14px dense and 16px comfortable, at `font-medium`.
+ * The `element` `Alert.Title` and `Alert.Description` take.
+ *
+ * @template E - The element's builder, `undefined` for none.
+ */
+export type AlertPartOptions<E = undefined> = {
+  /** The consumer's builder, to stack the part on it. The part's own tag when left out. */
+  readonly element?: E;
+};
+
+const drawTitle = <B extends View.PartTarget<HeadingTag>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(ITEM_TITLE_CLASSES, alertVariants().title()), { "data-slot": "item-title" });
+
+/**
+ * The alert's heading. Its text follows document density, 14px dense and 16px comfortable, at
+ * `font-medium`. Pass the heading builder whose level fits the alert's place in the outline, such
+ * as `h.h2`.
  *
  * @template Msg - The message the heading's handlers send.
  * @template R - The heading's requirements.
  * @template T - The heading's tag.
- * @param element - The consumer's heading builder.
- * @returns The builder, styled.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, `h.h3` when left out.
+ * @returns The heading's builder, styled.
  */
-const Title = <Msg, R, T extends "h1" | "h2" | "h3" | "h4" | "h5" | "h6">(
-  element: TagBuilder<Msg, R, T>
-): TagBuilder<Msg, R, T> =>
-  styled(element, cn(ITEM_TITLE_CLASSES, alertVariants().title()), { "data-slot": "item-title" });
+const Title = elementPart<"h3", unknown, HeadingTag>((h) => h.h3, drawTitle);
+
+const drawDescription = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  styled(element, cn(ITEM_DESCRIPTION_CLASSES, alertVariants().description()), {
+    "data-slot": "item-description",
+  });
 
 /**
  * The alert body, without Item.Description's two-line clamp, so it can hold paragraphs and lists.
  * Its text follows document density at regular weight, in the variant's text color.
  *
- * @param element - The consumer's builder, such as `h.div`.
+ * @template Msg - The message the body's children send.
+ * @template B - The consumer's builder.
+ * @param h - The consumer's view helper.
+ * @param options - `element`, any tag's builder, `h.div` when left out.
  * @returns The builder, styled.
  */
-const Description = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
-  styled(element, cn(ITEM_DESCRIPTION_CLASSES, alertVariants().description()), {
-    "data-slot": "item-description",
-  });
+const Description = elementPart((h) => h.div, drawDescription);
 
 /** The Alert and its parts. */
 export const Alert = { Root, Icon, Title, Description };

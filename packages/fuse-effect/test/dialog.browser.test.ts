@@ -55,6 +55,46 @@ const Terms = Html.component({
 
 const mount = () => mountEffect((container, key) => BrowserHost.mount(Terms, {}, container, { key }));
 
+/**
+ * The terms dialog drawn through `content` or composed from the parts `content` draws, with the
+ * scrim's blur set by `blur`.
+ */
+const Drawn = Html.component({
+  name: "DrawnTerms",
+  props: Schema.Struct({ via: Schema.Literals(["content", "parts"]), blur: Schema.Boolean }),
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: DialogMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: { Requested: ($, { open }) => $.evolve({ open }) },
+  view: (h, model) =>
+    Dialog(h, {
+      props: { open: model.open },
+      onEmit: {
+        RequestedOpen: () => DialogMessage.Requested({ open: true }),
+        RequestedClose: () => DialogMessage.Requested({ open: false }),
+        Settled: () => undefined,
+      },
+      view: (dialog) => {
+        const body = [
+          dialog.title(h.h2).children("Contract terms"),
+          dialog.description(h.p).children("Read before you sign."),
+        ];
+        return h.div.children(
+          dialog.trigger(h.button).children("Open terms"),
+          h.props.via === "content"
+            ? dialog.content({ backdropBlur: h.props.blur, showCloseButton: false }, ...body)
+            : dialog
+                .portal(h.div)
+                ?.children(
+                  dialog.backdrop(h.div, { backdropBlur: h.props.blur }),
+                  dialog.popup(h.div).children(...body, dialog.close(h.button).children("Decline"))
+                )
+        );
+      },
+    }),
+});
+
 const LockedMessage = UiSchema.TaggedEnum({ Requested: {}, Checked: {} });
 
 /**
@@ -148,6 +188,43 @@ async function open(): Promise<HTMLElement> {
 }
 
 describe("Dialog", () => {
+  it.each([
+    ["content", true, true],
+    ["content", false, false],
+    ["parts", true, true],
+    ["parts", false, false],
+  ] as const)(
+    "blurs the scrim a dialog drawn through %s draws with backdropBlur %s: %s",
+    async (via, blur, blurred) => {
+      mountEffect((container, key) => BrowserHost.mount(Drawn, { via, blur }, container, { key }));
+      await open();
+      const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+      if (overlay === null) throw new Error("Expected the scrim");
+      expect(getComputedStyle(overlay).backdropFilter.includes("blur")).toBe(blurred);
+    }
+  );
+
+  // React Fuse's `Dialog.Portal`, `Dialog.Overlay`, `Dialog.Close` and the popup of `Dialog.Content`
+  // write these slots, and its popup centers itself in the viewport.
+  it("draws the markup of content from the parts a view composes itself, and closes from its close part", async () => {
+    const { host } = mountEffect((container, key) =>
+      BrowserHost.mount(Drawn, { via: "parts", blur: true }, container, { key })
+    );
+    const dialog = await open();
+    expect(dialog.getAttribute("data-slot")).toBe("dialog-content");
+    expect(getComputedStyle(dialog).position).toBe("fixed");
+    expect(dialog.closest('[data-slot="dialog-portal"]')?.matches(":popover-open")).toBe(true);
+    await expect
+      .element(page.getByRole("dialog", { name: "Contract terms" }))
+      .toHaveAccessibleDescription("Read before you sign.");
+    const decline = page.getByRole("button", { name: "Decline" });
+    expect(decline.element().getAttribute("data-slot")).toBe("dialog-close");
+    await assertNoAxeViolations(host);
+    await userEvent.click(decline);
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Open terms" })).toHaveFocus();
+  });
+
   it("opens from the trigger, named by its title and described by its description, and passes axe", async () => {
     const { host } = mount();
     const dialog = await open();

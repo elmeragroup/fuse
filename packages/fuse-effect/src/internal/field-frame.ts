@@ -306,13 +306,10 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
         <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> => {
           // Without a legend, `focusWithin` tracks the group's focus as `group` does, and points
           // `aria-labelledby` at nothing, where `group` would point it at a legend never drawn.
-          const grouped: unknown = hasLabel ? field.group(element) : field.focusWithin(element);
-          if (!(grouped instanceof View.ElementBuilder))
-            throw new Error("A part takes an element builder, such as h.div");
+          const grouped = hasLabel ? field.group(element) : field.focusWithin(element);
           const errorId = errorElement === undefined ? undefined : String(errorElement.elementAttrs.id);
           const ids = [descriptionId, errorId].filter((id): id is string => id !== undefined);
-          // SAFETY: `describedAfter` keeps the builder's class and tag, which `attr` also keeps.
-          return describedAfter(grouped, ids) as ReturnType<B["attr"]>;
+          return describedAfter(grouped, ids);
         }
       );
       const missingMessage = (resolved: string) => missingValueMessage(resolved, missing);
@@ -406,14 +403,13 @@ export const FieldFrame = <Msg, RV = never, H extends FieldFrameHeading = FieldF
         }
         return field.root(rootElement.class(cn(slots.root(), className))).children(...framed);
       };
-      // SAFETY: TypeScript cannot narrow the conditional draw type by the heading's value. The
-      // closure covers both shapes: under the `own` heading the body and the label part arrive as
-      // functions, and under the others the body arrives as itself. A view input is never a
-      // function, so a function body is the `own` shape.
-      const draw = (<R>(
+      // The closure covers both shapes of the draw type: under the `own` heading the body and the
+      // label part arrive as functions, and under the others the body arrives as itself. A view
+      // input is never a function, so a function body is the `own` shape.
+      const draw: FieldFrameDraw<Msg, H> = <R>(
         body: View.Input<Msg, R> | (() => View.Input<Msg, R>),
         own?: () => TagBuilder<Msg, never, "div">
-      ) => layout(() => (Predicate.isFunction(body) ? body() : body), own)) as FieldFrameDraw<Msg, H>;
+      ) => layout(() => (Predicate.isFunction(body) ? body() : body), own);
       return view({ ...field, group, draw });
     },
   });

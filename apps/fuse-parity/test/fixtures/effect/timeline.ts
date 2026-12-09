@@ -72,7 +72,7 @@ const TimelineFixture = Html.component({
                     event.mark === "default"
                       ? list.indicator(h.div)
                       : event.mark === "custom"
-                        ? list.indicator(h.div).children(list.mark(h.span).children(Check(h)))
+                        ? list.indicator(h.div, { children: list.mark(h.span).children(Check(h)) })
                         : list.indicator(h.div, { empty: true }),
                     list
                       .content(h.div)

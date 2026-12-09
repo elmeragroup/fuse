@@ -3,9 +3,9 @@
  *
  * **Compatibility with React Fuse**
  *
- * - Kit shape: no kit module, built in the shape of the kit's `Separator`. `Empty` holds one view
- *   function per part, each returning the consumer's builder, so the consumer chains children on
- *   the result. It has no state.
+ * - Kit shape: no kit module, built in the shape of the kit's `Separator`. Each part is a view
+ *   function that takes the consumer's `h` and an optional `element` of the part's tag, and returns
+ *   the builder, so the consumer chains children on the result. It has no state.
  * - Parts: `empty`, `empty-header`, `empty-media` with `data-variant`, `empty-title`,
  *   `empty-description` and `empty-content`, as React Fuse's `Empty.Root` to `Empty.Content` write
  *   them, on the same tags.
@@ -47,7 +47,7 @@ const part =
     options: EmptyPartOptions<Msg, R, T> = {}
   ): TagBuilder<Msg, R, T> => {
     const base: TagBuilder<Msg, R, T> = options.element ?? h[tag];
-    return styled(base.attrs({ "data-slot": slot }), recipe);
+    return styled(base, recipe, { "data-slot": slot });
   };
 
 /**
@@ -68,10 +68,9 @@ export const Empty = {
     options: EmptyPartOptions<Msg, R, "div"> & { readonly variant?: EmptyVariant | undefined } = {}
   ): TagBuilder<Msg, R, "div"> => {
     const base: TagBuilder<Msg, R, "div"> = options.element ?? h.div;
-    return styled(
-      base.attrs({ "data-slot": "empty" }),
-      emptyVariants({ variant: options.variant ?? "default" }).root()
-    );
+    return styled(base, emptyVariants({ variant: options.variant ?? "default" }).root(), {
+      "data-slot": "empty",
+    });
   },
   Header: part("div", "empty-header", styles.header()),
   Media: <Msg, R = never>(
@@ -80,10 +79,10 @@ export const Empty = {
   ): TagBuilder<Msg, R, "div"> => {
     const variant = options.variant ?? "default";
     const base: TagBuilder<Msg, R, "div"> = options.element ?? h.div;
-    return styled(
-      base.attrs({ "data-slot": "empty-media", "data-variant": variant }),
-      emptyMediaVariants({ variant })
-    ).forward((node) => node.attr("data-skeleton-part", "empty-media"));
+    return styled(base, emptyMediaVariants({ variant }), {
+      "data-slot": "empty-media",
+      "data-variant": variant,
+    }).forward((node) => node.attr("data-skeleton-part", "empty-media"));
   },
   Title: part("div", "empty-title", styles.title()),
   Description: part("p", "empty-description", styles.description()),

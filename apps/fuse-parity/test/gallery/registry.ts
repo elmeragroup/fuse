@@ -25,6 +25,10 @@ import { mountCombobox } from "../fixtures/effect/combobox";
 import { COMBOBOX_FIELD_DEFAULTS, mountComboboxField } from "../fixtures/effect/combobox-field";
 import { mountCommand } from "../fixtures/effect/command";
 import { mountConfirmButton } from "../fixtures/effect/confirm-button";
+import { mountDataTable } from "../fixtures/effect/data-table";
+import { mountDataTableFilter } from "../fixtures/effect/data-table-filter";
+import { mountDataTableRows } from "../fixtures/effect/data-table-rows";
+import { mountDataTableSizing } from "../fixtures/effect/data-table-sizing";
 import { DATE_FIELD_DEFAULTS, mountDateField, mountDatePicker } from "../fixtures/effect/date-field";
 import { DATE_RANGE_PICKER_DEFAULTS, mountDateRangePicker } from "../fixtures/effect/date-range-picker";
 import { mountDescriptionList } from "../fixtures/effect/description-list";
@@ -108,6 +112,10 @@ import { renderComboboxOracle } from "../fixtures/react/combobox";
 import { renderComboboxFieldOracle, submitComboboxFieldOracle } from "../fixtures/react/combobox-field";
 import { renderCommandOracle } from "../fixtures/react/command";
 import { renderConfirmButtonOracle } from "../fixtures/react/confirm-button";
+import { renderDataTableOracle } from "../fixtures/react/data-table";
+import { renderDataTableFilterOracle } from "../fixtures/react/data-table-filter";
+import { renderDataTableRowsOracle } from "../fixtures/react/data-table-rows";
+import { renderDataTableSizingOracle } from "../fixtures/react/data-table-sizing";
 import { renderDateFieldOracle, renderDatePickerOracle } from "../fixtures/react/date-field";
 import { renderDateRangePickerOracle } from "../fixtures/react/date-range-picker";
 import { renderDescriptionListOracle } from "../fixtures/react/description-list";
@@ -398,6 +406,43 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
     ...each(renderCommandOracle, mountCommand, [["dialog", { palette: "dialog" }]], true)
   ),
   entry("confirm-button", "ConfirmButton", only("default", renderConfirmButtonOracle, mountConfirmButton)),
+  entry(
+    "data-table",
+    "DataTable",
+    ...each(renderDataTableOracle, mountDataTable, [
+      ["default", { demo: "default" }],
+      ["sorting", { demo: "sorting" }],
+      ["pagination", { demo: "pagination" }],
+      ["server-paged", { demo: "server" }],
+      ["loading", { demo: "loading" }],
+      ["empty", { demo: "empty" }],
+    ]),
+    ...each(renderDataTableRowsOracle, mountDataTableRows, [
+      ["row-selection", { demo: "row-selection" }],
+      ["column-visibility", { demo: "column-visibility" }],
+      ["row-press", { demo: "row-press" }],
+      ["row-actions", { demo: "row-actions" }],
+      ["cell-overrides", { demo: "cell-overrides" }],
+      ["plain-parts", { demo: "plain-parts" }],
+    ]),
+    ...each(renderDataTableSizingOracle, mountDataTableSizing, [
+      ["column-resizing", { demo: "column-resizing" }],
+      ["proportional-widths", { demo: "proportional-widths" }],
+    ])
+  ),
+  entry(
+    "data-table-filter",
+    "DataTableFilter",
+    ...each(renderDataTableFilterOracle, mountDataTableFilter, [
+      ["default", "default"],
+      ["server-facets", "server"],
+      ["3000-options", "high"],
+      ["toggle", "toggle"],
+      ["composed-bar", "composed"],
+      ["values-footer", "footer"],
+      ["date-editor", "calendar"],
+    ])
+  ),
   entry(
     "date-field",
     "DateField",

@@ -63,7 +63,7 @@ const TourFixture = Html.component({
             view: (popup) =>
               popup.content(
                 {},
-                popup.header(h.div).children(popup.progress(h.div), popup.close()),
+                popup.header(h.div).children(popup.progress(h.div), popup.closeButton()),
                 popup.title(h.h2),
                 popup.description(h.p),
                 popup.footer(h.div).children(popup.skip(h.button), popup.prev(h.button), popup.next(h.button))
@@ -119,7 +119,7 @@ const TipFixture = Html.component({
           h.div.attr("style", "padding: 120px").children(TourBeacon(h, { props: { tour: parityTip } })),
           TourPopup(h, {
             props: { tour: parityTip, modal: "trap-focus", spotlight: {}, ring: {} },
-            view: (popup) => popup.content({}, popup.close(), popup.title(h.h2), popup.next(h.button)),
+            view: (popup) => popup.content({}, popup.closeButton(), popup.title(h.h2), popup.next(h.button)),
           })
         ),
     }),

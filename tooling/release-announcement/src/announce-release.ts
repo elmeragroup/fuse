@@ -1,14 +1,18 @@
 /**
- * Announces the release a Publish Release run published in Slack: stable releases in
- * SLACK_RELEASES_CHANNEL and canaries in SLACK_CANARY_CHANNEL. It runs in the notify job, one at
- * a time per release, after the publish job found the release (`find-release.ts`).
+ * Announces one release the engine finished in Slack: stable releases in SLACK_RELEASES_CHANNEL
+ * and canaries in SLACK_CANARY_CHANNEL. It runs as one job of the notify matrix, one job per entry
+ * of the publish job's `published` output and one at a time per record tag. `RELEASE` is the
+ * entry: the engine's record tag, the package and the engine's intent.
  *
- * An unset SLACK_BOT_TOKEN or channel variable skips the announcement with a notice, so publishing
- * can go live before Slack is set up. A release the channel already announces is not posted again:
- * delete its message, then re-run the job, to post it again.
+ * It routes the release by the entry's channel first. An unset channel variable or SLACK_BOT_TOKEN
+ * skips the announcement with a notice, before GitHub is asked anything, so publishing can go live
+ * before Slack is set up. Then it asks GitHub whether the record under that exact tag is
+ * published, and takes its page and publication time. A record GitHub does not hold as published
+ * fails this job alone, which can be re-run without publishing again. A release the channel
+ * already announces is not posted again: delete its message, then re-run the job, to post it
+ * again.
  *
- * Usage: RELEASE=<release JSON> RELEASE_PACKAGE=<package JSON> SLACK_BOT_TOKEN=<token>
- * node announce-release.ts
+ * Usage: RELEASE=<entry JSON> GH_TOKEN=<token> SLACK_BOT_TOKEN=<token> node announce-release.ts
  */
 
 import { NodeHttpClient, NodeServices } from "@effect/platform-node";
@@ -23,14 +27,14 @@ import { baseUrlSetting, repositorySetting, under } from "./addresses.ts";
 import { parseChannelSetting } from "./announcement.ts";
 import * as GitChangelog from "./git-changelog.ts";
 import { annotate, runStep } from "./github-actions.ts";
+import * as GitHubReleases from "./github-releases.ts";
 import * as IsolatedNotes from "./isolated-notes.ts";
-import { announce, PostUnconfirmed } from "./release-announcement.ts";
-import { ReleaseJson, tagOf } from "./release-record.ts";
-import { ReleasedPackageJson } from "./released-package.ts";
+import { announce, findPublished, PostUnconfirmed } from "./release-announcement.ts";
+import { FinishedReleaseJson } from "./release-record.ts";
 import * as SlackWebApi from "./slack-web-api.ts";
 
 /** The variable that names each release channel's Slack channel. */
-const CHANNEL_VARIABLES = { Stable: "SLACK_RELEASES_CHANNEL", Canary: "SLACK_CANARY_CHANNEL" } as const;
+const CHANNEL_VARIABLES = { stable: "SLACK_RELEASES_CHANNEL", canary: "SLACK_CANARY_CHANNEL" } as const;
 
 /** A channel variable, parsed: a channel, or none while it is unset or empty. */
 const channelSetting = Effect.fnUntraced(function* (name: string) {
@@ -40,38 +44,37 @@ const channelSetting = Effect.fnUntraced(function* (name: string) {
 
 /** The job's settings, from its environment and the Actions defaults. */
 const settings = Effect.gen(function* () {
-  const release = yield* Config.schema(ReleaseJson, "RELEASE");
-  const pkg = yield* Config.schema(ReleasedPackageJson, "RELEASE_PACKAGE");
+  const finished = yield* Config.schema(FinishedReleaseJson, "RELEASE");
   const server = yield* baseUrlSetting("GITHUB_SERVER_URL");
   const { owner, name } = yield* repositorySetting("GITHUB_REPOSITORY");
-  const channels = {
-    Stable: yield* channelSetting(CHANNEL_VARIABLES.Stable),
-    Canary: yield* channelSetting(CHANNEL_VARIABLES.Canary),
-  };
+  const channel = yield* channelSetting(CHANNEL_VARIABLES[finished.intent.channel]);
   // An empty secret is how Actions passes one that is not set.
   const token = yield* Config.schema(Schema.Redacted(Schema.NonEmptyString), "SLACK_BOT_TOKEN").pipe(
     Config.option,
     Config.orElse(() => Config.succeed(Option.none()))
   );
-  return { release, pkg, repository: under(server, [owner, name]), channels, token };
+  return { finished, repository: under(server, [owner, name]), channel, token };
 });
 
 const main = Effect.gen(function* () {
-  const { release, pkg, repository, channels, token } = yield* settings;
-  const tag = tagOf(release);
+  const { finished, repository, channel, token } = yield* settings;
+  const { tag, intent } = finished;
+  if (Option.isNone(channel)) {
+    yield* annotate(
+      "notice",
+      `The ${CHANNEL_VARIABLES[intent.channel]} variable is not set, so the ${intent.channel} release is not announced.`
+    );
+    return;
+  }
   if (Option.isNone(token)) {
     yield* annotate("notice", "The SLACK_BOT_TOKEN secret is not set, so the release is not announced.");
     return;
   }
-  const outcome = yield* announce(release, { package: pkg, repository, channels }).pipe(
-    Effect.provide([SlackWebApi.layer(token.value), GitChangelog.layer(pkg)])
+  const release = yield* findPublished(finished).pipe(Effect.provide(GitHubReleases.layer));
+  const outcome = yield* announce(release, { repository, channel: channel.value }).pipe(
+    Effect.provide([SlackWebApi.layer(token.value), GitChangelog.layer(release.package)])
   );
   yield* Match.valueTags(outcome, {
-    Unrouted: () =>
-      annotate(
-        "notice",
-        `The ${CHANNEL_VARIABLES[release._tag]} variable is not set, so the ${release._tag === "Stable" ? "stable" : "canary"} release is not announced.`
-      ),
     AlreadyAnnounced: ({ channel, message }) =>
       annotate(
         "notice",

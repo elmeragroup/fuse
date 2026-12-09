@@ -181,7 +181,7 @@ const App = Html.component({
               const slot = h.props.submenuSlot;
               return h.div.children(
                 parts
-                  .item({
+                  .submenuItem({
                     element: slot === undefined ? trigger : trigger.attr("data-slot", slot),
                     value: "more",
                   })
@@ -716,5 +716,51 @@ describe("DropdownMenu in a label", () => {
     await expect.element(picks()).toHaveTextContent("kwh");
     expect(elementOf(picks()).textContent).toBe("kwh");
     await expect.element(trigger()).toHaveFocus();
+  });
+});
+
+const PopupItemMessage = UiSchema.TaggedEnum({ Requested: { open: Schema.Boolean } });
+
+/** A Fuse dropdown menu whose one item names a popup of its own, as an app's item may. */
+const PopupItem = Html.component({
+  name: "PopupItem",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: PopupItemMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: { Requested: ($, { open }) => $.evolve({ open: () => open }) },
+  view: (h, model) =>
+    DropdownMenu(h, {
+      props: { open: model.open, items: [{ value: "share", label: "Share" }] },
+      onEmit: {
+        RequestedOpen: () => PopupItemMessage.Requested({ open: true }),
+        RequestedClose: () => PopupItemMessage.Requested({ open: false }),
+        Picked: () => undefined,
+        Highlighted: () => undefined,
+        RequestedQuery: () => undefined,
+        Settled: () => undefined,
+      },
+      view: (parts) =>
+        h.span.children(
+          parts.trigger({ element: h.button }).children("Open"),
+          parts.content(
+            {},
+            parts.item({ element: h.div.attr("aria-haspopup", "menu"), value: "share" }).children("Share")
+          )
+        ),
+    }),
+});
+
+describe("DropdownMenu item", () => {
+  // Only `submenuItem` leaves a row's face to the submenu's trigger; `item` reads no attribute.
+  it("draws an item that names a popup of its own as an item", async () => {
+    mountEffect((container, key) => BrowserHost.mount(PopupItem, {}, container, { key }));
+    await userEvent.click(trigger());
+    await openedMenu();
+    const share = itemNamed("Share");
+    expect([share.getAttribute("data-slot"), share.getAttribute("data-variant")]).toEqual([
+      "dropdown-menu-item",
+      "default",
+    ]);
   });
 });

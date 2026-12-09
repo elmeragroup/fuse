@@ -5,11 +5,17 @@
     "build": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
     },
-    // The unit suite holds this package's floor to Fuse's, which it reads from Fuse's scripts. It
-    // reads nothing built.
+    // The unit suite holds this package's floor to Fuse's, which it reads from Fuse's scripts, and
+    // holds the built `dist/styles.css` to that floor through Fuse's gate and approvals.
     "test": {
-      "dependsOn": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/browser-floor.ts"]
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/fuse/scripts/browser-floor.ts",
+        "$TURBO_ROOT$/packages/fuse/test/browser-floor.ts",
+        "$TURBO_ROOT$/packages/fuse/test/browser-floor-approvals.ts",
+        "$TURBO_ROOT$/packages/fuse/test/forced-highlight-approvals.ts"
+      ]
     },
     // The suites mount the components from source; the dialog suite loads this package's built
     // stylesheet, so its scrim covers the page as a consumer's does. They and the Vitest config

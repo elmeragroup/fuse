@@ -191,7 +191,7 @@ export const ParityPage = Html.component({
                         .root(h.div)
                         .children(
                           item.header(h.h3).children(item.trigger(h.button).children(entry.question)),
-                          item.panel(h.div)?.children(entry.answer)
+                          item.panel(h.div)?.children(item.content(h.div).children(entry.answer))
                         ),
                   })
                 )

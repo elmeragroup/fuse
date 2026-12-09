@@ -12,8 +12,8 @@
  *   `effect` bump). A session idle past the limit is dropped, and so is the least recently used
  *   one when a new session meets the maximum. Either ends the session as a DELETE does: Effect
  *   interrupts its requests in flight, its client's next request gets 404, and the client then
- *   initializes again. The patch goes once the stateful HTTP runtime takes an idle limit and a
- *   maximum upstream.
+ *   initializes again. Effect 4.2's own `maxSessions` spares a session with a request in flight
+ *   and has no idle limit, so the patch stays until the stateful HTTP runtime takes both upstream.
  *
  * Under `legacy` the endpoint still speaks 2026-07-28, and such a request opens no session. Codex
  * drops a server that answers it with an error and tells its user nothing, so refusing 2026-07-28

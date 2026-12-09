@@ -20,7 +20,9 @@ import {
 import { functionalUpdate } from "@tanstack/react-table";
 import type { ColumnFiltersState, Updater } from "@tanstack/react-table";
 import { expect } from "vitest";
-import { cdp, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+
+import { createDataTableFilterFn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fn";
 
 import { DataTableFilter } from "../src/components/data-table-filter";
 import type { DataTableFilterRootProps } from "../src/components/data-table-filter/data-table-filter";
@@ -28,11 +30,11 @@ import { useDataTableFilter } from "../src/components/data-table-filter/data-tab
 import type { DataTableFilterContextValue } from "../src/components/data-table-filter/data-table-filter-context";
 import { defineFilterFields } from "../src/components/data-table-filter/filter-fields";
 import type { FilterFacets, FilterFieldMap } from "../src/components/data-table-filter/filter-fields";
-import { createDataTableFilterFn } from "../src/components/data-table-filter/filter-fn";
 import { definedProps } from "../src/internal/defined-props";
 import type { SupportedLocale } from "../src/intl/locale-context";
 import { nextFrames } from "./animation-frames";
 import { pointHeld } from "./clock-neutral-input";
+import { finishMotion } from "./document-motion";
 import { withLocale } from "./locale-matrix";
 import { whilePointerPressed } from "./pointer-press";
 import { renderThemed, roleNamed } from "./themed-browser-render";
@@ -418,47 +420,6 @@ export function focusIs(role: Parameters<typeof page.getByRole>[0], name: string
 }
 
 /**
- * Waits for every running animation and transition, such as an overlay's open zoom. A canceled
- * one, such as a transition a newer one replaced, counts as settled. A scroll-linked animation,
- * such as the chip strip's fades, follows its scroll position and never finishes, so only
- * animations on a document's clock count.
- */
-export async function settled(): Promise<void> {
-  await Promise.allSettled(
-    document
-      .getAnimations()
-      .filter((animation) => animation.timeline instanceof DocumentTimeline)
-      .map((animation) => animation.finished)
-  );
-}
-
-/**
- * Ends every running animation and transition on the document's clock at once, such as an
- * overlay's open zoom or a stretched exit, and repeats for any the ends start. Base UI unmounts a
- * closed popup when its animations' `finished` promises resolve, so a finished exit runs the same
- * path as one waited out. Use {@link settled} instead where a test samples the motion itself.
- */
-export async function finishMotion(): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
-    await nextFrames(2);
-    const running = document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          animation.timeline instanceof DocumentTimeline &&
-          animation.playState !== "finished" &&
-          animation.effect?.getComputedTiming().endTime !== Infinity
-      );
-    if (running.length === 0) {
-      return;
-    }
-    for (const animation of running) {
-      animation.finish();
-    }
-    await settled();
-  }
-}
-/**
  * Picks an option of an operator Select once its popup has rendered the option and finished its
  * open zoom. Base UI opens a Select on the trigger's mousedown in the next animation frame, then
  * React renders the popup, so the popup is not in the page when `userEvent.click` on the trigger
@@ -628,56 +589,4 @@ export function insideStrip(strip: Element, element: Element): boolean {
   const outer = strip.getBoundingClientRect();
   const inner = element.getBoundingClientRect();
   return inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
-}
-
-const PRESS_END_TYPES: ReadonlySet<string> = new Set([
-  "pointerup",
-  "pointercancel",
-  "mouseup",
-  "pointermove",
-  "pointerout",
-]);
-
-/**
- * The test document's live listeners for the events that end a press, as Chromium's DevTools
- * protocol lists them. Vitest renders the test document in a frame, so the frame carries a marker
- * while the top page looks it up.
- */
-async function livePressEndListeners(): Promise<number> {
-  const frame = window.frameElement;
-  if (frame === null) {
-    throw new Error("expected the test document in a frame");
-  }
-  const session = cdp();
-  frame.setAttribute("data-press-end-listeners", "");
-  try {
-    const { result } = await session.send("Runtime.evaluate", {
-      expression: 'document.querySelector("[data-press-end-listeners]").contentDocument',
-    });
-    if (result.objectId === undefined) {
-      throw new Error("expected the test document's remote object");
-    }
-    // The document belongs to another frame than the top page's context, and Chromium lists its
-    // listeners only with `pierce`. `depth: 0` leaves out its descendants' listeners.
-    const { listeners } = await session.send("DOMDebugger.getEventListeners", {
-      objectId: result.objectId,
-      depth: 0,
-      pierce: true,
-    });
-    await session.send("Runtime.releaseObject", { objectId: result.objectId });
-    return listeners.filter((listener) => PRESS_END_TYPES.has(listener.type)).length;
-  } finally {
-    frame.removeAttribute("data-press-end-listeners");
-  }
-}
-
-/**
- * Starts counting the test document's listeners for `pointerup`, `pointercancel`, `mouseup`, `pointermove` and `pointerout`
- * above the ones live now. Chromium only.
- *
- * @returns Reads how many more such listeners are live than at the call.
- */
-export async function watchPressEndListeners(): Promise<() => Promise<number>> {
-  const baseline = await livePressEndListeners();
-  return async () => (await livePressEndListeners()) - baseline;
 }

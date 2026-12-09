@@ -25,6 +25,44 @@ consumer's builders. Prefer any kit module, such as `Positioning`, `ListNavigati
 one minor (`~4.2.0`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
 Safari 17, Firefox 128). Each component's module JSDoc keeps its compatibility record with React Fuse.
 
+## Effect UI shapes and contracts
+
+Each `fuse-effect` component takes one of six shapes:
+
+1. A kit view function's wrapper, such as `Button` or `Switch`.
+2. A kit headless component's wrapper, such as `Collapsible` or `Sheet`.
+3. A kit Schema factory's wrapper, `make<Name>({ value })` with a string default, such as `Tabs`.
+4. Stateless markup with no kit module: a namespace of `(h, { element?, ... })` functions that
+   return the styled builder.
+5. A headless component of Fuse's own, `Html.component` with `p.part` layers, such as `Carousel`.
+6. A widget over a state engine, `DataTable` and `DataTableFilter`.
+
+Four contracts hold across them:
+
+- A part owns its builder and the consumer owns the rest. Wrap the consumer's element in
+  documented Fuse markup through `forward`, and append decorative children through `children`.
+  Pass facts through a part's options or a `p.part` layer, and leave the consumer's subtree as it
+  came. Build a node only to draw it, and read a kit part's state from its parts record rather
+  than from a part built and dropped.
+- A Fuse part substitutes for the kit part of its name: it takes every builder the kit's takes and
+  keeps its signature and `"~R"`, through `View.wrapPart`. `internal/styled.ts` is the one bridge
+  between `View.PartTarget` and `View.ElementBuilder`; type the rest without casts.
+  `test/signatures/parts-compat.test-d.ts` checks each kit-backed component.
+- A wrapper returns the kit call or, when it reads a locale or provider, a Fuse reader declared at
+  module scope around it, as the stateful wrappers above return their `LocaleReader`. Behavior on
+  a consumer's builder, `onMount` or `on`, goes in a `p.part` layer of an `Html.component`; a
+  builder Fuse made, `h.div`, takes it directly. A `shares` or `reads` reader that re-renders on
+  its own stays outside a kit component's `view`, whose parts belong to one render. No rule checks
+  this yet, and nine overlay modules still draw their `OverlayExclusionReader` inside the `view`
+  (#1437).
+- A shortcut that draws several parts, such as `dialog.content`, composes the same decorated parts
+  the consumer receives.
+
+The six rules, `fuse/no-effect-*` and `fuse/no-consumer-layer-behavior`, check the builder and layer
+contracts. In `oxlint.config.ts`, `EFFECT_NODE_BUILDERS` lists the four internal modules that build
+nodes by design, and `EFFECT_UI_BASELINE` lists only the modules an upstream `effect/ui` gap still
+holds back (#1433, #1434).
+
 ## Component composition
 
 Use Base UI namespace parts and `render` composition through `useRender` and
@@ -169,7 +207,7 @@ Each test lands in one project; reach for the cheapest that can go red:
 
 - `unit` (Node, Europe/Oslo): pure logic, property tests, recipe cross-checks.
 - `browser` (Chromium): one file per component for roles, names, keys, value, Field wiring and focus, through the shared role/label helpers.
-- `browser-engines` (`*.engines.browser.test.*`, Chromium and WebKit): only formatted text and hydration.
+- `browser-engines` (`*.engines.browser.test.*`, Chromium and WebKit): only formatted text, hydration, and input events whose shape differs by engine, such as Safari's IME-ending Enter.
 - `browser-clipboard` (`*.clipboard.browser.test.tsx`): real-clipboard files, one at a time.
 - `*.test-d.tsx` (`test:types`): public type constraints.
 - Docs `server` (against the production build): name a docs test that makes requests to the docs app or reads its production build `*.server.test.ts`. Docs `unit` runs without a Next.js build.
@@ -202,6 +240,7 @@ Take PR screenshots with `pnpm shots`; read [its README](tooling/pr-shots/README
 For release or changeset work, read [scripts/RELEASE.md](scripts/RELEASE.md).
 For palette changes, read the [consumer contrast exceptions](<apps/docs/src/app/(docs)/accessibility/page.mdx>).
 For a component docs page or its demos, read [the fuse-component-page skill](.agents/skills/fuse-component-page/SKILL.md).
-For JSDoc in `packages/fuse`, read [the fuse-jsdoc skill](.agents/skills/fuse-jsdoc/SKILL.md).
+For porting a React Fuse component to fuse-effect, read [the port-fuse-react-component-to-fuse-effect skill](.agents/skills/port-fuse-react-component-to-fuse-effect/SKILL.md).
+For JSDoc in `packages/fuse` or `packages/fuse-effect`, read [the fuse-jsdoc skill](.agents/skills/fuse-jsdoc/SKILL.md).
 For theme vocabulary, read [CONTEXT.md](CONTEXT.md).
 For Figma variable sync, read [the fuse-figma README](packages/fuse-figma/README.md).

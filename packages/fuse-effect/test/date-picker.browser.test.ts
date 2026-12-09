@@ -41,6 +41,11 @@ const FixtureProps = Schema.Struct({
   disableOnPick: Schema.Boolean,
   /** Whether the popup stays open when the picker asks to close on focus leaving it. */
   keepOpenOnBlur: Schema.Boolean,
+  /**
+   * The trigger's own `forward` hook, which enables it and gives it the children "Custom": `"own"`
+   * returns the trigger, and `"framed"` draws a `<div>` around it.
+   */
+  customTrigger: Schema.Literals(["none", "own", "framed"]),
 });
 
 type FixtureOptions = typeof FixtureProps.Type;
@@ -60,6 +65,7 @@ const DEFAULTS: FixtureOptions = {
   saveButton: false,
   disableOnPick: false,
   keepOpenOnBlur: false,
+  customTrigger: "none",
 };
 
 const Message = UiSchema.TaggedEnum({
@@ -172,7 +178,13 @@ const Fixture = Html.component({
                     .children(parts.presetInput({ element: h.input, date: day(iso) }), text)
                 )
               )
-            : null
+            : null,
+          p.customTrigger === "none"
+            ? h.button
+            : h.button.forward((button) => {
+                const custom = button.disabled(false).children("Custom");
+                return p.customTrigger === "own" ? custom : h.div.children(custom);
+              })
         ),
     });
     const body = h.form
@@ -293,6 +305,19 @@ describe("DatePicker opening and closing", () => {
     await userEvent.click(input());
     await expect.element(input()).toHaveFocus();
   });
+
+  it.each(["own", "framed"] as const)(
+    "keeps a read-only picker's trigger disabled over the consumer's %s hook, and its children over the glyph",
+    async (customTrigger) => {
+      // The picker's defaults read the trigger as the consumer's hooks leave it, also inside a frame
+      // the hook draws: its `disabled(false)` gives way to read-only, and its children replace the
+      // calendar glyph.
+      mount({ readOnly: true, customTrigger });
+      await expect.element(trigger()).toBeDisabled();
+      await expect.element(trigger()).toHaveTextContent("Custom");
+      expect(trigger().element().querySelector("svg")).toBeNull();
+    }
+  );
 
   it("shows the month the calendar pages to, and the value's month again on the next open", async () => {
     mount();

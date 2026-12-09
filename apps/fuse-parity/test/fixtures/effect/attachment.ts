@@ -45,29 +45,30 @@ const AttachmentFixture = Html.component({
       .children(
         AttachmentGroup(h, {
           "aria-label": "Files",
-          children: ATTACHMENT_FILES.map((file) =>
-            Attachment(h, {
-              state: h.props.state,
-              orientation: h.props.orientation,
-              view: (attachment) =>
-                attachment
-                  .root(h.div)
-                  .key(file.name)
-                  .children(
-                    attachment.media(h.div).children(Paperclip(h)),
-                    attachment
-                      .content(h.div)
-                      .children(
-                        attachment.title(h.span).children(file.name),
-                        attachment.description(h.span).children(file.detail)
-                      ),
-                    attachment.trigger(h.button.attr("aria-label", `Preview ${file.name}`)),
-                    attachment
-                      .actions(h.div)
-                      .children(attachment.action({ label: `Remove ${file.name}` }).children(Trash(h)))
-                  ),
-            })
-          ),
+          view: (group) =>
+            ATTACHMENT_FILES.map((file) =>
+              Attachment(h, {
+                state: h.props.state,
+                orientation: h.props.orientation,
+                view: (attachment) =>
+                  group
+                    .item(attachment.root(h.div))
+                    .key(file.name)
+                    .children(
+                      attachment.media(h.div).children(Paperclip(h)),
+                      attachment
+                        .content(h.div)
+                        .children(
+                          attachment.title(h.span).children(file.name),
+                          attachment.description(h.span).children(file.detail)
+                        ),
+                      attachment.trigger(h.button.attr("aria-label", `Preview ${file.name}`)),
+                      attachment
+                        .actions(h.div)
+                        .children(attachment.action({ label: `Remove ${file.name}` }).children(Trash(h)))
+                    ),
+              })
+            ),
         })
       ),
 });

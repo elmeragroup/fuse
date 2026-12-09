@@ -23,6 +23,12 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 
+import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import { isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { chipIcons, summarize } from "@elmeragroup/fuse-core/components/data-table-filter/filter-summary";
+import { createStripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-press";
+import { scrollStripOnWheel } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-wheel";
 import { isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
@@ -43,14 +49,7 @@ import {
   useFilterInternals,
 } from "./data-table-filter-context";
 import type { ChipFilter } from "./data-table-filter-context";
-import { dataTableFilterSlots as slots } from "./data-table-filter-variants";
-import { optionsOf } from "./filter-fields";
-import { isToggleOn } from "./filter-model";
-import type { FilterOperator } from "./filter-model";
-import { summarize } from "./filter-summary";
 import { OperatorOptions, useOperatorItems } from "./operator-options";
-import { createStripPress } from "./strip-press";
-import { scrollStripOnWheel } from "./strip-wheel";
 
 /**
  * Runs the consumer's handler, then the part's bookkeeping, whatever the consumer did with the
@@ -258,16 +257,16 @@ export function DataTableFilterChips({
       onPointerDownCapture={(event: PointerEvent<HTMLDivElement>) => {
         // The strip's capture runs before any handler inside it, and the consumer's capture runs
         // after the record, so a handler that focuses the segment still meets the record.
-        press.startPointer(event);
+        press.startPointer(event.nativeEvent, event.currentTarget);
         onPointerDownCapture?.(event);
       }}
       onMouseDownCapture={(event: MouseEvent<HTMLDivElement>) => {
-        press.recordMouseDown(event);
+        press.recordMouseDown(event.nativeEvent, event.currentTarget);
         onMouseDownCapture?.(event);
       }}
       onClickCapture={(event: MouseEvent<HTMLDivElement>) => {
         onClickCapture?.(event);
-        press.takeClick(event);
+        press.takeClick(event.nativeEvent);
       }}
       {...props}>
       {state.chips.map((chip) => (
@@ -484,14 +483,7 @@ export function DataTableFilterValue({
     yes: meta.format("yes"),
     no: meta.format("no"),
   });
-  const options = optionsOf(chip.field);
-  const icons =
-    value.kind !== "option" && value.kind !== "multiOption"
-      ? []
-      : value.values.slice(0, 3).flatMap((item) => {
-          const option = options.find((candidate) => candidate.value === item);
-          return option?.icon === undefined ? [] : [option];
-        });
+  const icons = chipIcons(value, chip.field);
   return (
     <ToolbarPrimitive.Button
       ref={segmentRef}

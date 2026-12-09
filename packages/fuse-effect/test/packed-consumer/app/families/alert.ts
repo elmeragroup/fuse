@@ -22,7 +22,7 @@ const Alerts = Html.component({
         variant: "warning",
         role: "status",
         action: { label: "Packed retry", onAction: AlertMessage.RetriedPacked() },
-        children: Alert.Title(h.h3).children("Packed sync delayed"),
+        children: Alert.Title(h).children("Packed sync delayed"),
       }),
       h.output.attr("aria-label", "Packed retries").children(String(model.retries))
     ),

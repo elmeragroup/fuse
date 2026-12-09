@@ -32,7 +32,7 @@ const PaginationFixture = Html.component({
                 .item(h.li.key(String(page)))
                 .children(
                   pagination
-                    .link({ element: h.a.attr("href", `#page-${String(page)}`), page })
+                    .pageLink({ element: h.a.attr("href", `#page-${String(page)}`), page })
                     .children(String(page))
                 )
             ),

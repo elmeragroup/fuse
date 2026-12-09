@@ -38,9 +38,9 @@
  *   `false` wins over it.
  * - Submenus: a submenu is another `DropdownMenu` drawn inside the parent's popup, with the
  *   parent's item value as `parentItem`. Its trigger is
- *   `menu.item({ element: submenu.submenuTrigger(h.div), value })`: the parent's `item` knows the
- *   sub-trigger and adds the item behavior only, so the row keeps the sub-trigger's face, its slot,
- *   a renamed one too, and its `CaretRight` at its end.
+ *   `menu.submenuItem({ element: submenu.submenuTrigger(h.div), value })`: the parent's
+ *   `submenuItem` adds the item behavior only, so the row keeps the sub-trigger's face, its slot, a
+ *   renamed one too, and its `CaretRight` at its end.
  * - Placement: `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding` and
  *   `collisionAvoidance` go to the kit's `Positioning` through the menu's `props`. The defaults are
  *   React Fuse's: a root menu opens `bottom`, `start`, 4px from its trigger, and a submenu opens on
@@ -84,6 +84,9 @@
  *
  * - `items` lists every item with its label, because the kit reads no items from the page. Base UI
  *   reads them from the rendered elements.
+ * - A submenu's row is the parent's `submenuItem` over the submenu's `submenuTrigger`, where React
+ *   Fuse's `DropdownMenu.SubTrigger` is one part. The kit's parent `item` and the submenu's trigger
+ *   each own half of the row, and `item` styles every row it draws as an action.
  * - Checked state lives in `items`: a checkbox or radio item is checked when its entry has
  *   `checked: true`. `Picked` reports the value, and for a checkbox item its new `checked`, where
  *   React Fuse has a `checked` and `onCheckedChange` per checkbox item and a `value` and
@@ -111,19 +114,18 @@
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { Menu as KitMenu } from "effect/ui/kit";
-import type { MenuTriggerOptions } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { dropdownMenuVariants } from "@elmeragroup/fuse-core/components/dropdown-menu/dropdown-menu-variants";
+import { CaretRight as CaretRightGlyph } from "@elmeragroup/fuse-core/icons/phosphor/caret-right";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { CaretRight, Check } from "./icons";
-import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
-import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
-import { StillPointerGuard } from "./internal/still-pointer-guard";
-import { styled } from "./internal/styled";
-import type { TagBuilder } from "./internal/styled";
+import { Check } from "./icons";
+import { menuFrame } from "./internal/kit-overlay-frame";
+import { makeOverlayExclusionReader } from "./internal/overlay-exclusion";
+import { decorativeIcon } from "./internal/phosphor-icon";
+import { attributed, styled, withForward } from "./internal/styled";
+import type { Keyed, TagBuilder } from "./internal/styled";
 
 const OverlayExclusionReader = makeOverlayExclusionReader("DropdownMenu");
 
@@ -133,20 +135,7 @@ type KitMenuOptions<Msg, RV, RF> = Parameters<typeof KitMenu<Msg, RV, RF>>[1];
 
 const slots = dropdownMenuVariants();
 
-const SUB_TRIGGER_SLOT = "dropdown-menu-sub-trigger";
-
-/**
- * The caret hooks `submenuTrigger` adds. A builder keeps its hooks through every copy, so the
- * parent's `item` finds a submenu's trigger by its hook, after the consumer renames its slot too.
- */
-const submenuCarets = new WeakSet<View.Forward>();
-
-/** Whether `element` was drawn by a `submenuTrigger`. */
-const isSubmenuTrigger = <Msg, R>(element: TagBuilder<Msg, R, "div">): boolean =>
-  element.hooks?.some((hook) => submenuCarets.has(hook)) === true;
-
-/** How a menu's positioner is drawn: it is the kit's manual popover, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: true };
+const caretRight = decorativeIcon(CaretRightGlyph);
 
 /** The defaults a menu's props take over the kit's: placement, and a submenu's Escape. */
 type Placement = Pick<
@@ -170,9 +159,9 @@ const SUBMENU_PLACEMENT: Placement = {
 export type DropdownMenuItemVariant = "default" | "destructive";
 
 /** The kit's item options. */
-type ItemOptions<Msg, R, T extends "div" | "a"> = {
+type ItemOptions<B> = {
   /** The consumer's builder, drawn as the item. */
-  readonly element: TagBuilder<Msg, R, T>;
+  readonly element: B;
   /** The value the item reports in `Picked`, one of the `items`. */
   readonly value: string;
   /** Whether picking the item closes the menu. True for `item`, false for the others, when left out. */
@@ -200,58 +189,59 @@ export type DropdownMenuContentOptions = {
  *
  * @template Msg - The message the menu's view sends.
  */
-export type DropdownMenuParts<Msg> = Omit<
-  KitMenuParts,
-  "trigger" | "submenuTrigger" | "item" | "linkItem" | "radioGroup" | "group" | "groupLabel" | "separator"
-> & {
+export type DropdownMenuParts<Msg> = Omit<KitMenuParts, "item" | "groupLabel"> & {
   /** The consumer's `h.button`, with the kit trigger's options, drawn as the trigger. */
-  readonly trigger: <R = never>(
-    options: MenuTriggerOptions & { readonly element: TagBuilder<Msg, R, "button"> }
-  ) => TagBuilder<Msg, R, "button">;
+  readonly trigger: KitMenuParts["trigger"];
   /**
    * In a submenu, the consumer's `h.div` drawn as the parent's row that opens it, with a caret at
-   * its end. Pass the result to the parent's `item`.
+   * its end. Pass the result to the parent's `submenuItem`.
    */
-  readonly submenuTrigger: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly submenuTrigger: KitMenuParts["submenuTrigger"];
   /** The consumer's `h.div`, drawn as an action. */
-  readonly item: <R = never>(
-    options: ItemOptions<Msg, R, "div"> &
+  readonly item: (<B extends Keyed<"div">>(
+    options: ItemOptions<B> &
       Inset & {
         /** The item's color. `default` when left out. */
         readonly variant?: DropdownMenuItemVariant | undefined;
       }
-  ) => TagBuilder<Msg, R, "div">;
+  ) => ReturnType<B["attr"]>) &
+    Pick<KitMenuParts["item"], "~R">;
+  /**
+   * A submenu's `submenuTrigger` result, given this menu's item behavior: the row that opens the
+   * submenu, as `submenuItem({ element: submenu.submenuTrigger(h.div), value })`. It keeps the
+   * sub-trigger's face, its slot, a renamed one too, and its caret, and writes only `inset`.
+   */
+  readonly submenuItem: (<B extends Keyed<"div">>(options: ItemOptions<B> & Inset) => ReturnType<B["attr"]>) &
+    Pick<KitMenuParts["item"], "~R">;
   /** The consumer's `h.a` with an `href`, drawn as an item that is a link. */
-  readonly linkItem: <R = never>(options: ItemOptions<Msg, R, "a">) => TagBuilder<Msg, R, "a">;
+  readonly linkItem: KitMenuParts["linkItem"];
   /**
    * The consumer's `h.div`, drawn as an item that toggles a setting, with its check at its end while
    * checked, as React Fuse's `DropdownMenu.CheckboxItem` draws it. It draws the `checkboxItem` and
    * `checkboxItemIndicator` parts.
    */
   readonly checkboxItemRow: <R = never>(
-    options: ItemOptions<Msg, R, "div"> & Inset
+    options: ItemOptions<TagBuilder<Msg, R, "div">> & Inset
   ) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn around radio items. */
-  readonly radioGroup: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly radioGroup: KitMenuParts["radioGroup"];
   /**
    * The consumer's `h.div`, drawn as an item of a radio group, with its check at its end while
    * checked, as React Fuse's `DropdownMenu.RadioItem` draws it. It draws the `radioItem` and
    * `radioItemIndicator` parts.
    */
   readonly radioItemRow: <R = never>(
-    options: ItemOptions<Msg, R, "div"> & Inset
+    options: ItemOptions<TagBuilder<Msg, R, "div">> & Inset
   ) => TagBuilder<Msg, R, "div">;
   /** The consumer's `h.div`, drawn around related items. `group` names the group for its label. */
-  readonly group: <R = never>(options: {
-    readonly element: TagBuilder<Msg, R, "div">;
-    readonly group: string;
-  }) => TagBuilder<Msg, R, "div">;
+  readonly group: KitMenuParts["group"];
   /** The consumer's `h.div`, drawn as the label that names the items of the `group` it sits in. */
-  readonly groupLabel: <R = never>(
-    options: { readonly element: TagBuilder<Msg, R, "div">; readonly group: string } & Inset
-  ) => TagBuilder<Msg, R, "div">;
+  readonly groupLabel: (<B extends View.PartTarget<"div">>(
+    options: { readonly element: B; readonly group: string } & Inset
+  ) => ReturnType<B["attr"]>) &
+    Pick<KitMenuParts["groupLabel"], "~R">;
   /** The consumer's `h.div`, drawn as a line between groups of items. */
-  readonly separator: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
+  readonly separator: KitMenuParts["separator"];
   /** The consumer's `h.span`, drawn as a keyboard shortcut at an item's end. It is text only and binds no key. */
   readonly shortcut: <R = never>(element: TagBuilder<Msg, R, "span">) => TagBuilder<Msg, R, "span">;
   /** The positioner and the popup around `body`. It draws the `positioner` and `popup` parts. */
@@ -263,6 +253,10 @@ export type DropdownMenuParts<Msg> = Omit<
 
 /** `data-inset` as React writes `data-inset={true}`, absent otherwise. */
 const insetAttr = (inset: boolean | undefined) => (inset === true ? "true" : undefined);
+
+/** The `data-inset` attribute as React writes `data-inset={true}`, or none. */
+const insetAttribute = (inset: boolean | undefined): Readonly<Record<string, string>> =>
+  inset === true ? { "data-inset": "true" } : {};
 
 /**
  * Fuse's DropdownMenu drawn on the kit's menu. It returns the kit call's own result.
@@ -330,112 +324,107 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
       // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
       return OverlayExclusionReader(h, {
         view: ({ excluded }) =>
-          Positioner(h, {
-            view: (adapter) =>
-              StillPointerGuard(h, {
-                view: (still) => {
-                  const positioner: KitMenuParts["positioner"] = excluded
-                    ? excludedLayer
-                    : (element) =>
-                        menu.positioner(styled(adapter.root(element, POSITIONER), slots.positioner()));
-                  const popup: KitMenuParts["popup"] = (element) =>
-                    menu.popup(
-                      menu.nested
-                        ? styled(still.root(element), slots.subContent(), {
-                            "data-slot": "dropdown-menu-sub-content",
-                          })
-                        : styled(still.root(element), slots.content(), {
-                            "data-slot": "dropdown-menu-content",
-                          })
-                    );
-                  // The backdrop is a manual popover too, and React Fuse draws none, so it keeps only the
-                  // reset, and an excluded menu hides it as it hides the positioner.
-                  const backdrop: KitMenuParts["backdrop"] = excluded
-                    ? excludedLayer
-                    : (element) => menu.backdrop(adapter.popoverBox(element));
-                  return view({
-                    ...menu,
-                    positioner,
-                    popup,
-                    backdrop,
-                    trigger: ({ element, ...trigger }) =>
-                      menu.trigger({
-                        ...trigger,
-                        element: styled(
-                          element.attrs({ "data-slot": "dropdown-menu-trigger" }),
-                          selfFocusRingClass
-                        ),
+          menuFrame(h, {
+            menu,
+            excluded,
+            positionerClass: slots.positioner(),
+            view: ({ positioner, backdrop, guard }) => {
+              const popup: KitMenuParts["popup"] = (element) =>
+                menu.popup(
+                  menu.nested
+                    ? styled(guard(element), slots.subContent(), {
+                        "data-slot": "dropdown-menu-sub-content",
+                      })
+                    : styled(guard(element), slots.content(), {
+                        "data-slot": "dropdown-menu-content",
+                      })
+                );
+              return view({
+                ...menu,
+                positioner,
+                popup,
+                backdrop,
+                trigger: ({ element, ...trigger }) =>
+                  menu.trigger({
+                    ...trigger,
+                    element: styled(element, selfFocusRingClass, { "data-slot": "dropdown-menu-trigger" }),
+                  }),
+                submenuTrigger: (element) =>
+                  menu.submenuTrigger(
+                    withForward(
+                      styled(element, slots.subTrigger(), { "data-slot": "dropdown-menu-sub-trigger" }),
+                      () => ({ append: [caretRight(slots.subTriggerCaret())] })
+                    )
+                  ),
+                item: View.wrapPart(
+                  menu.item,
+                  <B extends Keyed<"div">>({
+                    element,
+                    value,
+                    closeOnClick,
+                    inset,
+                    variant = "default",
+                  }: ItemOptions<B> & Inset & { readonly variant?: DropdownMenuItemVariant | undefined }) =>
+                    menu.item({
+                      element: styled(element, slots.item(), {
+                        "data-slot": "dropdown-menu-item",
+                        ...insetAttribute(inset),
+                        "data-variant": variant,
                       }),
-                    submenuTrigger: (element) => {
-                      const face = styled(
-                        element.attrs({ "data-slot": SUB_TRIGGER_SLOT }),
-                        slots.subTrigger()
-                      ).forward((node) =>
-                        node.children(CaretRight(h, { element: h.svg.class(slots.subTriggerCaret()) }))
-                      );
-                      const caret = face.hooks?.at(-1);
-                      if (caret !== undefined) submenuCarets.add(caret);
-                      return menu.submenuTrigger(face);
-                    },
-                    item: ({ element, value, closeOnClick, inset, variant = "default" }) =>
-                      menu.item({
-                        // A submenu's trigger already carries its slot and face, so it takes the item's behavior only.
-                        element: isSubmenuTrigger(element)
-                          ? element.attr("data-inset", insetAttr(inset))
-                          : styled(
-                              element.attrs({
-                                "data-slot": "dropdown-menu-item",
-                                "data-inset": insetAttr(inset),
-                                "data-variant": variant,
-                              }),
-                              slots.item()
-                            ),
-                        value,
-                        closeOnClick,
+                      value,
+                      closeOnClick,
+                    })
+                ),
+                // The submenu's trigger already carries its slot, face and caret, so the row takes the
+                // parent item's behavior only.
+                submenuItem: View.wrapPart(
+                  menu.item,
+                  <B extends Keyed<"div">>({ element, value, closeOnClick, inset }: ItemOptions<B> & Inset) =>
+                    menu.item({ element: attributed(element, insetAttribute(inset)), value, closeOnClick })
+                ),
+                linkItem: ({ element, value, closeOnClick }) =>
+                  menu.linkItem({
+                    element: styled(element, slots.item(), { "data-slot": "dropdown-menu-link-item" }),
+                    value,
+                    closeOnClick,
+                  }),
+                checkboxItem,
+                checkboxItemIndicator,
+                radioItem,
+                radioItemIndicator,
+                checkboxItemRow: checkableRow(checkboxItem, checkboxItemIndicator),
+                radioGroup: (element) =>
+                  menu.radioGroup(attributed(element, { "data-slot": "dropdown-menu-radio-group" })),
+                radioItemRow: checkableRow(radioItem, radioItemIndicator),
+                group: ({ element, group }) =>
+                  menu.group({ element: attributed(element, { "data-slot": "dropdown-menu-group" }), group }),
+                groupLabel: View.wrapPart(
+                  menu.groupLabel,
+                  <B extends View.PartTarget<"div">>({
+                    element,
+                    group,
+                    inset,
+                  }: { readonly element: B; readonly group: string } & Inset) =>
+                    menu.groupLabel({
+                      element: styled(element, slots.label(), {
+                        "data-slot": "dropdown-menu-label",
+                        ...insetAttribute(inset),
+                        // The group's `aria-labelledby` names it, so the label is hidden, as Base UI hides it.
+                        "aria-hidden": "true",
                       }),
-                    linkItem: ({ element, value, closeOnClick }) =>
-                      menu.linkItem({
-                        element: styled(
-                          element.attrs({ "data-slot": "dropdown-menu-link-item" }),
-                          slots.item()
-                        ),
-                        value,
-                        closeOnClick,
-                      }),
-                    checkboxItem,
-                    checkboxItemIndicator,
-                    radioItem,
-                    radioItemIndicator,
-                    checkboxItemRow: checkableRow(checkboxItem, checkboxItemIndicator),
-                    radioGroup: (element) =>
-                      menu.radioGroup(element.attrs({ "data-slot": "dropdown-menu-radio-group" })),
-                    radioItemRow: checkableRow(radioItem, radioItemIndicator),
-                    group: ({ element, group }) =>
-                      menu.group({ element: element.attrs({ "data-slot": "dropdown-menu-group" }), group }),
-                    groupLabel: ({ element, group, inset }) =>
-                      menu.groupLabel({
-                        element: styled(
-                          element.attrs({
-                            "data-slot": "dropdown-menu-label",
-                            "data-inset": insetAttr(inset),
-                            // The group's `aria-labelledby` names it, so the label is hidden, as Base UI hides it.
-                            "aria-hidden": "true",
-                          }),
-                          slots.label()
-                        ),
-                        group,
-                      }),
-                    separator: (element) =>
-                      menu.separator(
-                        styled(element.attrs({ "data-slot": "dropdown-menu-separator" }), slots.separator())
-                      ),
-                    shortcut: (element) =>
-                      styled(element.attrs({ "data-slot": "dropdown-menu-shortcut" }), slots.shortcut()),
-                    content: (contentOptions, ...body) =>
-                      positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
-                  });
-                },
-              }),
+                      group,
+                    })
+                ),
+                separator: (element) =>
+                  menu.separator(
+                    styled(element, slots.separator(), { "data-slot": "dropdown-menu-separator" })
+                  ),
+                shortcut: (element) =>
+                  styled(element.attrs({ "data-slot": "dropdown-menu-shortcut" }), slots.shortcut()),
+                content: (contentOptions, ...body) =>
+                  positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
+              });
+            },
           }),
       });
     },

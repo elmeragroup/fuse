@@ -4,17 +4,18 @@ packages:
   - tooling/*
 
 catalog:
+  # GitHub's own Actions expression evaluator, which merge-task-graph.test.mjs runs the notify
+  # job's condition through. Past the minimum release age.
+  "@actions/expressions": 0.3.62
   "@arethetypeswrong/cli": 0.18.5
   "@changesets/cli": 3.1.0
-  # The release CLI's changeset reader. It must match the parser @changesets/cli 3.1.0 runs.
-  "@changesets/parse": 1.1.0
-  "@effect/platform-node": 4.1.7
+  "@effect/platform-node": 4.2.0
   # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.74.1
   # supports oxlint 1.93 to 1.95 and tsrs 7.1.0-beta.tsrs2, tsrs4 and tsrs5, so oxlint stays
   # below 1.96.
   "@effect/tsgo": 0.74.1
-  "@effect/vitest": 4.1.7
-  "@elmeragroup/internal": 0.2.0-canary.25
+  "@effect/vitest": 4.2.0
+  "@elmeragroup/internal": 0.2.0-canary.30
   "@arethetypeswrong/core": 0.18.5
   # The axe pass of the docs route smoke test. 4.14.1 is past the minimum
   # release age, so it needs no exclude entry.
@@ -47,6 +48,8 @@ catalog:
   "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/typography": 0.5.20
   "@tanstack/react-table": 9.3.1
+  # fuse-effect's DataTable engine, the core of the react-table release above.
+  "@tanstack/table-core": 9.3.1
   # The TanStack Start first-paint fixture, apps/first-paint-tanstack-start. react-start 1.170.0 pins
   # this react-router exactly. Both past the minimum release age.
   "@tanstack/react-router": 1.170.46
@@ -80,8 +83,9 @@ catalog:
   d3-array: 3.2.5
   d3-shape: 3.2.1
   # The exact effect @elmeragroup/internal depends on. scripts/release.ts passes Effect values typed
-  # against the release engine's errors, so the two must resolve to one copy.
-  effect: 4.1.7
+  # against the release engine's errors, and packages/fuse-effect and apps/fuse-parity join the
+  # root type-check program, so the workspace must resolve one copy.
+  effect: 4.2.0
   eslint-plugin-turbo: 2.11.13
   fast-check: 4.11.0
   # React Router's default server entry imports it, so apps/first-paint-react-router depends on it.
@@ -161,31 +165,46 @@ allowBuilds:
 
 minimumReleaseAge: 4320
 
+# Versions installed before they pass the minimum release age, each by exact version. A bump of the
+# in-house tooling package's canary line that is younger than the three days goes here, and its
+# entry goes once the version is past them.
 minimumReleaseAgeExclude:
-  # Canary line of the in-house tooling package; each bump names the exact version.
-  - "@elmeragroup/internal@0.2.0-canary.25"
-  # The first release with effect/ui, which packages/fuse-effect and apps/fuse-parity pin. Published
-  # 2026-12-02; the entry does nothing once it passes the three days, and goes when the catalog
-  # moves to 4.2 (#1375).
-  - "effect@4.2.0"
+  # The first canary whose release outcome names the record tags it published (published
+  # 2026-12-08); the entry can go after 2026-12-11.
+  - "@elmeragroup/internal@0.2.0-canary.30"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in
-  # Effect's own map, which has no expiry and no limit, so an open endpoint is memory anyone can
-  # fill. The patch adds a `sessions` option to `McpServer.layerHttp` that bounds that map: a
+  # Effect's own map. effect 4.2's `maxSessions` on `McpServer.layerHttp` caps that map, but it
+  # evicts only sessions with no request in flight, so busy sessions can hold it past the cap, and
+  # it has no idle expiry. The patch adds a `sessions` option that bounds the map in its place: a
   # session idle past `idleTimeToLive` is dropped when the map is next touched, and a new session
-  # at `capacity`, which must be at least 1, drops the least recently used. Idle time is read from
-  # Effect's monotonic clock. A dropped session ends as a DELETE ends one: Effect interrupts its
-  # requests in flight. Without the option the map is unbounded as before, and only apps/mcp
-  # passes it. One change reaches every `McpServer.layerHttp` user, and apps/mcp is the only one
-  # in the workspace (tooling/skill-evals uses the client): a DELETE now removes the session and
-  # interrupts its requests in one uninterruptible step, so a client that hangs up mid-DELETE no
-  # longer leaves them running. It patches the compiled files and declarations that are installed,
-  # not the sources. It goes away when the stateful HTTP runtime takes an idle limit and a maximum
+  # at `capacity`, which must be at least 1, drops the least recently used, busy or not. Idle time
+  # is read from Effect's monotonic clock. A dropped session ends as a DELETE ends one: Effect
+  # interrupts its requests in flight. With `sessions` set, `maxSessions` must be omitted or
+  # `"unbounded"`, and Effect's own eviction and its in-flight holds are off. Without it the map
+  # behaves as upstream's, and only apps/mcp passes it. One change reaches every
+  # `McpServer.layerHttp` user, and apps/mcp is the only one in the workspace (tooling/skill-evals
+  # uses the client): a DELETE now removes the session and interrupts its requests in one
+  # uninterruptible step, so a client that hangs up mid-DELETE no longer leaves them running. It
+  # patches the compiled files and declarations that are installed, not the sources. It goes away
+  # when the stateful HTTP runtime takes an idle limit and a maximum that holds for busy sessions
   # upstream. Redo it on every `effect` bump: `pnpm patch effect@<version>`, then
   # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
   # says so.
-  effect@4.1.7: patches/effect@4.1.7.patch
+  effect@4.2.0: patches/effect@4.2.0.patch
+  # tsdown's declaration plugin emits a named declaration entry for a module only when Rolldown's
+  # `isEntry` is true as the module transforms. Rolldown resolves the inputs concurrently, so when
+  # another entry imports a module before Rolldown has resolved that module's own input, the module
+  # transforms as a plain import. Its `.js` keeps its entry name, but its `.d.ts` takes its source
+  # path: a renderer's build then writes `dist/fuse-core/src/<path>.d.ts` beside
+  # `dist/core/<path>.js`, and package:check fails on the packed tree. The patch also treats a
+  # module as an entry when the plugin's `buildStart` resolved it as a named input, which happens
+  # before any module loads. It patches the installed `dist/index.mjs`, and 0.30.4 still has the
+  # race. Redo it on every `rolldown-plugin-dts` bump that keeps the race (`pnpm patch`, then
+  # `pnpm patch-commit`), and drop it once upstream decides entries from the inputs.
+  # `assertDeclarationsBesideModules` in each renderer's build fails a build that hits the race.
+  rolldown-plugin-dts@0.30.2: patches/rolldown-plugin-dts@0.30.2.patch
 
 overrides:
   # @react-router/dev 7 loads react-router.config.ts through vite-node 3.2.4, whose range stops at

@@ -7,6 +7,17 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
+import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
+import {
+  allowsManyValues,
+  canAddOptionValues,
+  findFilter,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import {
+  currentOrder,
+  pickedValues,
+  unpickedMatches,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { definedProps } from "../../internal/defined-props";
@@ -15,10 +26,7 @@ import type { LabelButtonProps } from "../button/button";
 import { chain } from "./chain-handlers";
 import { useFilterInternals, useValueList } from "./data-table-filter-context";
 import { DataTableFilterCompositionError } from "./data-table-filter-error";
-import { dataTableFilterSlots as slots } from "./data-table-filter-variants";
 import { firstOperator } from "./filter-fields";
-import { allowsManyValues, canAddOptionValues, findFilter } from "./filter-model";
-import { currentOrder, pickedValues, unpickedMatches } from "./option-list";
 
 /** Props for `DataTableFilter.ValuesFooter`. */
 export type DataTableFilterValuesFooterProps = ComponentProps<"div"> & {

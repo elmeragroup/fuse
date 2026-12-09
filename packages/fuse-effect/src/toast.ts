@@ -89,6 +89,7 @@ import { ToastProvider as KitToastProvider } from "effect/ui/kit";
 import type { ToastItem } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
+import { buttonVariants } from "@elmeragroup/fuse-core/components/button/button-variants";
 import { overlayCloseStrings } from "@elmeragroup/fuse-core/components/overlay/intl/index";
 import { toastLayer } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import { toastStrings } from "@elmeragroup/fuse-core/components/toast/intl/index";
@@ -115,13 +116,13 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import { Button } from "./button";
 import type { ButtonVariant } from "./button";
 import type { SvgBuilder } from "./internal/bespoke-svg";
+import { ENABLED, drawButton, nativeButtonAttributes } from "./internal/button-surface";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 import { cornerCloseLeaf } from "./internal/overlay-close";
 import { phosphorIcon } from "./internal/phosphor-icon";
-import { styled } from "./internal/styled";
+import { attributed, builderAttribute, styled, withFinished, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 export type { ToastPlacement, ToastStatus };
@@ -190,21 +191,6 @@ type KitToastParts = Component.Headless.Parts<typeof KitToastProvider>;
 
 type KitToastOptions<Msg, RV, RF> = Parameters<typeof KitToastProvider<Msg, RV, RF>>[1];
 
-/** A part that draws one toast's element: the consumer's builder and the toast from `toasts`. */
-type ToastPart<Msg, T extends keyof HTMLElementTagNameMap> = <R = never>(options: {
-  readonly element: TagBuilder<Msg, R, T>;
-  readonly toast: ToastItem;
-}) => TagBuilder<Msg, R, T>;
-
-/** A part whose element can be any tag, such as the title. */
-type AnyTagToastPart<Msg> = <
-  R = never,
-  T extends keyof HTMLElementTagNameMap = keyof HTMLElementTagNameMap,
->(options: {
-  readonly element: TagBuilder<Msg, R, T>;
-  readonly toast: ToastItem;
-}) => TagBuilder<Msg, R, T>;
-
 /** What `closeButton` draws: the corner close button's accessible name. */
 export type ToastCloseButtonOptions = {
   /** The accessible name, which wins over every locale's `close` string. */
@@ -227,33 +213,30 @@ export type ToastBuiltInOptions<Msg> = ToastCloseButtonOptions & {
 
 /**
  * The parts a Fuse toast provider gives its `view`: the kit provider's `toasts` and `expanded`, its
- * parts drawn from Fuse's toast recipe, and the built-in toast.
+ * parts drawn from Fuse's toast recipe with the kit's signatures, and the built-in toast.
  *
  * @template Msg - The message the provider's view sends.
  */
-export type ToastParts<Msg> = Omit<
-  KitToastParts,
-  "viewport" | "root" | "content" | "title" | "description" | "action" | "close"
-> & {
+export type ToastParts<Msg> = KitToastParts & {
   /** Where the stack sits from the `sm` breakpoint up. */
   readonly placement: ToastPlacement;
   /**
    * The consumer's `h.div`, drawn as the landmark region that holds the toasts, placed by
    * `placement` and named in the active locale unless it has its own `aria-label`.
    */
-  readonly viewport: <R = never>(element: TagBuilder<Msg, R, "div">) => TagBuilder<Msg, R, "div">;
-  /** The consumer's `h.div`, drawn as one toast in its status's colors. */
-  readonly root: ToastPart<Msg, "div">;
+  readonly viewport: KitToastParts["viewport"];
+  /** The consumer's keyed `h.div`, drawn as one toast in its status's colors. */
+  readonly root: KitToastParts["root"];
   /** The consumer's `h.div`, drawn as the toast's body, which hides behind the front toast while the stack is collapsed. */
-  readonly content: ToastPart<Msg, "div">;
+  readonly content: KitToastParts["content"];
   /** The consumer's element, drawn as the title that names the toast. React Fuse's is an `h2`. */
-  readonly title: AnyTagToastPart<Msg>;
+  readonly title: KitToastParts["title"];
   /** The consumer's element, drawn as the description. React Fuse's is a `p`. */
-  readonly description: AnyTagToastPart<Msg>;
+  readonly description: KitToastParts["description"];
   /** The consumer's `h.button`, drawn as the toast's action, a small outline Button. */
-  readonly action: ToastPart<Msg, "button">;
+  readonly action: KitToastParts["action"];
   /** The consumer's `h.button`, drawn as a ghost Button with its own label that closes the toast. */
-  readonly close: ToastPart<Msg, "button">;
+  readonly close: KitToastParts["close"];
   /** The status icon, decorative, or `undefined` for a neutral toast. */
   readonly icon: (toast: ToastItem) => SvgBuilder<Msg> | undefined;
   /** The ghost icon button in the toast's top-right corner that closes it, named in the active locale. */
@@ -316,22 +299,21 @@ export const Toast = <Msg, RV = never, RF = never>(
 
 /**
  * A toast's button part drawn as a small Fuse Button that keeps the consumer's native `disabled`,
- * as React Fuse's `Toast.Action` and `Toast.Close` pass `disabled` on to their Button. The kit's
- * Button writes `disabled` from its options alone and removes one the element has, so the Button
- * is applied once the element is finished, with `disabled` read from it. The built-in toast's
- * `action` option chains on the part after this call, so its attribute is read the same way.
+ * as React Fuse's `Toast.Action` and `Toast.Close` pass `disabled` on to their Button. The state is
+ * read from the finished element, so a `disabled` chained after this call, such as the built-in
+ * toast's `action` option's, counts. It draws on any builder the kit's part takes.
  */
-const toastButton = <Msg, R>(
-  h: Html.H<Msg>,
-  part: TagBuilder<Msg, R, "button">,
+const toastButton = <B extends View.PartTarget<"button">>(
+  part: B,
   variant: ButtonVariant
-): TagBuilder<Msg, R, "button"> =>
-  part.forward((node) =>
-    Button(h, {
-      element: node,
-      variant,
-      size: "sm",
-      props: { disabled: node.elementAttrs.disabled !== undefined },
+): ReturnType<B["attr"]> =>
+  withFinished(
+    drawButton(part, { recipe: buttonVariants({ variant, size: "sm" }), size: "sm", status: ENABLED }),
+    (node) => ({
+      attrs: nativeButtonAttributes(
+        node.elementAttrs.disabled === undefined ? ENABLED : { _tag: "Disabled", focusable: false },
+        "button"
+      ),
     })
   );
 
@@ -345,25 +327,24 @@ const toastParts = <Msg>(
 ): ToastParts<Msg> => {
   const viewport: ToastParts<Msg>["viewport"] = (element) => {
     if (excluded) return excludedLayer(element);
-    const named =
-      element.elementAttrs["aria-label"] === undefined
-        ? element.attr(
-            "aria-label",
-            new LocalizedStringFormatter(locale, toastStrings).format("notifications")
-          )
-        : element;
+    const named = attributed(
+      element,
+      builderAttribute(element, "aria-label") === undefined
+        ? {
+            "aria-label": new LocalizedStringFormatter(locale, toastStrings).format("notifications"),
+            "data-slot": "toast-viewport",
+          }
+        : { "data-slot": "toast-viewport" }
+    );
     return provider.viewport(
       styled(
-        named
-          .attrs({ "data-slot": "toast-viewport" })
-          .forward((node) =>
-            node.attr(
-              "style",
-              [VIEWPORT_BOX_RESET, SWIPE_AT_REST, node.elementAttrs.style]
-                .filter((part) => part !== undefined)
-                .join(";")
-            )
-          ),
+        withForward(named, (node) => ({
+          attrs: {
+            style: [VIEWPORT_BOX_RESET, SWIPE_AT_REST, node.elementAttrs.style]
+              .filter((part) => part !== undefined)
+              .join(";"),
+          },
+        })),
         // The browser's popover sets `inset: 0`. Every placement sets `top`, `right` and `bottom`,
         // and from `sm` up a left or centered one sets `left`, so `left-auto` restores the rest.
         cn("left-auto", toastViewportVariants({ placement }), toastLayer, selfFocusRingClass)
@@ -374,7 +355,11 @@ const toastParts = <Msg>(
     const status = toastStatusOf(toast.type);
     return provider.root({
       element: styled(
-        element.attrs({ "data-slot": "toast-root", "data-status": status, "data-placement": placement }),
+        attributed(element, {
+          "data-slot": "toast-root",
+          "data-status": status,
+          "data-placement": placement,
+        }),
         STATUS_SLOTS[status].root()
       ),
       toast,
@@ -382,30 +367,28 @@ const toastParts = <Msg>(
   };
   const content: ToastParts<Msg>["content"] = ({ element, toast }) =>
     provider.content({
-      element: styled(element.attrs({ "data-slot": "toast-content" }), contentClass()),
+      element: styled(element, contentClass(), { "data-slot": "toast-content" }),
       toast,
     });
   const title: ToastParts<Msg>["title"] = ({ element, toast }) =>
-    provider.title({ element: styled(element.attrs({ "data-slot": "toast-title" }), titleClass()), toast });
+    provider.title({ element: styled(element, titleClass(), { "data-slot": "toast-title" }), toast });
   const description: ToastParts<Msg>["description"] = ({ element, toast }) =>
     provider.description({
-      element: styled(element.attrs({ "data-slot": "toast-description" }), descriptionClass()),
+      element: styled(element, descriptionClass(), { "data-slot": "toast-description" }),
       toast,
     });
   const action: ToastParts<Msg>["action"] = ({ element, toast }) =>
     toastButton(
-      h,
       provider.action({
-        element: styled(element.attrs({ "data-slot": "toast-action" }), toastActionClass),
+        element: styled(element, toastActionClass, { "data-slot": "toast-action" }),
         toast,
       }),
       "outline"
     );
   const close: ToastParts<Msg>["close"] = ({ element, toast }) =>
     toastButton(
-      h,
       provider.close({
-        element: styled(element.attrs({ "data-slot": "toast-close" }), toastCloseClass),
+        element: styled(element, toastCloseClass, { "data-slot": "toast-close" }),
         toast,
       }),
       "ghost"

@@ -1,0 +1,186 @@
+diff --git a/dist/ai/McpServer.d.ts b/dist/ai/McpServer.d.ts
+index 9c393a28c077cb189a554c9217f53164c285a239..2ee652de470f43fc7d4b98254c961a585036031e 100644
+--- a/dist/ai/McpServer.d.ts
++++ b/dist/ai/McpServer.d.ts
+@@ -861,6 +861,11 @@ export declare const layerHttp: <const Protocols extends Arr.NonEmptyReadonlyArr
+     readonly allowedOrigins?: ReadonlyArray<string> | undefined;
+     readonly allowSessionTermination?: boolean | undefined;
+     readonly maxSessions?: number | "unbounded" | undefined;
++    /** Bounds the sessions of the protocols before 2026-07-28 in place of `maxSessions`: a session idle past `idleTimeToLive` ends, and a new session past `capacity`, at least 1, ends the least recently used, busy or not. An ended session's requests are interrupted, as a DELETE does. With it, `maxSessions` must be omitted or `"unbounded"`. */
++    readonly sessions?: {
++        readonly idleTimeToLive: Duration.Input;
++        readonly capacity: number;
++    } | undefined;
+     readonly allowSubscriptions?: boolean | undefined;
+     readonly registrations?: Layer.Layer<RA, RE, RR> | undefined;
+ }) => Layer.Layer<McpServer | McpRequest.From<"Requires", ProvidedServices<Protocols, true>>, Cause.IllegalArgumentError | RE, HttpRouter.HttpRouter | RegistrationServices<RR> | HttpRouter.Request.From<"Requires", RemainingRequestServices<RR, ProvidedServices<Protocols, true>>>>;
+diff --git a/dist/ai/McpServer.js b/dist/ai/McpServer.js
+index 0af0081f662a0cb8c58d8aaa1c0c7cd5c11f0626..6d4b09fa8b1c188189e77dd248e424d338d95991 100644
+--- a/dist/ai/McpServer.js
++++ b/dist/ai/McpServer.js
+@@ -1912,7 +1912,7 @@ const mcpStdioSerialization = protocols => {
+  * @since 4.0.0
+  */
+ export const layerHttp = options => {
+-  const runtime = McpRuntime.layer(options.protocols, options.maxSessions);
++  const runtime = McpRuntime.layer(options.protocols, options.maxSessions, options.sessions);
+   return layerWithRuntime(options, "http").pipe(Layer.provide(layerMcpProtocolHttp(options)), Layer.provide(runtime), Layer.provide(RpcSerialization.layerJsonRpc()));
+ };
+ /**
+diff --git a/dist/ai/internal/mcpRuntime.js b/dist/ai/internal/mcpRuntime.js
+index dbcee296ac122ea8e5814c6bef638dd867e16a0a..f2a4da1f6e24765baadb46178051143eaa5cd14c 100644
+--- a/dist/ai/internal/mcpRuntime.js
++++ b/dist/ai/internal/mcpRuntime.js
+@@ -1,4 +1,6 @@
+ import * as Cause from "../../Cause.js";
++import * as Clock from "../../Clock.js";
++import * as Duration from "../../Duration.js";
+ import * as Context from "../../Context.js";
+ import * as SecureRandom from "../../crypto/SecureRandom.js";
+ import * as Effect from "../../Effect.js";
+@@ -85,10 +87,32 @@ export const selectStatefulProtocol = (protocols, offeredVersion) => protocols.f
+ /**
+  * @internal
+  */
+-export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, maxSessionsOption = DEFAULT_MAX_SESSIONS) {
+-  const maxSessions = maxSessionsOption === "unbounded" ? Number.POSITIVE_INFINITY : Number.isSafeInteger(maxSessionsOption) && maxSessionsOption >= 1 ? maxSessionsOption : yield* new Cause.IllegalArgumentError(`McpServer maxSessions must be a positive safe integer or "unbounded"`);
++export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, maxSessionsOption, sessions) {
++  if (sessions !== undefined) {
++    if (!(sessions.capacity >= 1)) {
++      return yield* new Cause.IllegalArgumentError("MCP sessions.capacity must be at least 1");
++    }
++    if (maxSessionsOption !== undefined && maxSessionsOption !== "unbounded") {
++      return yield* new Cause.IllegalArgumentError(`McpServer maxSessions must be omitted or "unbounded" beside sessions`);
++    }
++  }
++  // `sessions` replaces the eviction of idle sessions, so the in-flight holds it needs are off too.
++  const maxSessionsInput = sessions !== undefined ? "unbounded" : maxSessionsOption === undefined ? DEFAULT_MAX_SESSIONS : maxSessionsOption;
++  const maxSessions = maxSessionsInput === "unbounded" ? Number.POSITIVE_INFINITY : Number.isSafeInteger(maxSessionsInput) && maxSessionsInput >= 1 ? maxSessionsInput : yield* new Cause.IllegalArgumentError(`McpServer maxSessions must be a positive safe integer or "unbounded"`);
+   const statefulProtocol = protocols.find(protocol => protocol.runtime._tag === "Stateful");
+-  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make(maxSessions);
++  const sessionTerminationListeners = new Set();
++  const endSession = binding => Effect.forEach(sessionTerminationListeners, listener => listener(binding), {
++    discard: true
++  });
++  const services = yield* Effect.context();
++  const limits = sessions === undefined ? undefined : {
++    idleNanos: Duration.toMillis(sessions.idleTimeToLive) * 1_000_000,
++    capacity: sessions.capacity,
++    clock: yield* Clock.Clock,
++    // A dropped session ends as a DELETE ends it.
++    onDrop: binding => Effect.runForkWith(services)(Effect.uninterruptible(endSession(binding)))
++  };
++  const stateful = statefulProtocol === undefined ? undefined : McpStatefulRuntime.make(maxSessions, limits);
+   const protocolVersions = protocols.map(protocol => protocol.protocolVersion);
+   let statelessDescriptor;
+   let statelessProtocol;
+@@ -103,7 +127,6 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, maxSess
+     statelessProtocol = protocol;
+   }
+   const registry = yield* McpProtocolRegistry.make(protocols);
+-  const sessionTerminationListeners = new Set();
+   const initializeHolds = new WeakMap();
+   const unsupportedProtocolVersion = requested => ({
+     code: PublicMcpSchema.UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE,
+@@ -394,11 +417,12 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, maxSess
+         return Effect.succeed(jsonRpcError(selection.status, selection.error));
+       }
+       const binding = selection.binding;
+-      stateful.terminateSession(sessionId);
+-      return Effect.as(Effect.forEach(sessionTerminationListeners, listener => listener(binding), {
+-        discard: true
+-      }), HttpServerResponse.empty({
+-        status: 204
++      // Uninterruptible, so a client that hangs up cannot leave the session's requests running.
++      return Effect.uninterruptible(Effect.suspend(() => {
++        stateful.terminateSession(sessionId);
++        return Effect.as(endSession(binding), HttpServerResponse.empty({
++          status: 204
++        }));
+       }));
+     }),
+     onSessionTerminated: listener => Effect.acquireRelease(Effect.sync(() => {
+@@ -523,5 +547,5 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (protocols, maxSess
+ /**
+  * @internal
+  */
+-export const layer = (protocols, maxSessions) => Layer.effect(ServerRuntime)(make(protocols, maxSessions));
++export const layer = (protocols, maxSessions, sessions) => Layer.effect(ServerRuntime)(make(protocols, maxSessions, sessions));
+ //# sourceMappingURL=mcpRuntime.js.map
+\ No newline at end of file
+diff --git a/dist/ai/internal/mcpStatefulRuntime.js b/dist/ai/internal/mcpStatefulRuntime.js
+index 010df6554b4db228935ffc08a1df877b09e9b93f..cd6f19cf22a014d010dcd5b0122fcbd76fd2dcdc 100644
+--- a/dist/ai/internal/mcpStatefulRuntime.js
++++ b/dist/ai/internal/mcpStatefulRuntime.js
+@@ -21,9 +21,20 @@ const makeSession = registration => ({
+ /**
+  * @internal
+  */
+-export const make = maxSessions => {
+-  // Idle sessions are ordered by their last completed POST, oldest first.
++export const make = (maxSessions, limits) => {
++  // Idle sessions are ordered by their last completed POST, oldest first. Under `limits`, every
++  // session is ordered by its last use instead: a lookup moves its session to the end.
+   const bySessionId = new Map();
++  const drop = (sessionId, session) => {
++    bySessionId.delete(sessionId);
++    limits.onDrop(session);
++  };
++  const dropIdle = now => {
++    for (const [sessionId, session] of bySessionId) {
++      if (Number(now - session.usedAt) < limits.idleNanos) break;
++      drop(sessionId, session);
++    }
++  };
+   const byClientId = new Map();
+   const initializedClientIds = new Set();
+   const resolveSession = (clientId, headers) => {
+@@ -36,14 +47,24 @@ export const make = maxSessions => {
+   };
+   return {
+     registerHttp: (sessionId, registration, held = false) => {
+-      for (const [id, existing] of bySessionId) {
+-        if (bySessionId.size < maxSessions) break;
+-        if (existing.inFlight === 0) {
+-          bySessionId.delete(id);
++      const now = limits?.clock.monotonicTimeNanosUnsafe();
++      if (limits === undefined) {
++        for (const [id, existing] of bySessionId) {
++          if (bySessionId.size < maxSessions) break;
++          if (existing.inFlight === 0) {
++            bySessionId.delete(id);
++          }
++        }
++      } else {
++        dropIdle(now);
++        for (const [id, oldest] of bySessionId) {
++          if (bySessionId.size < limits.capacity) break;
++          drop(id, oldest);
+         }
+       }
+       const session = makeSession(registration);
+       if (held) session.inFlight = 1;
++      if (now !== undefined) session.usedAt = now;
+       bySessionId.set(sessionId, session);
+       return session;
+     },
+@@ -66,7 +87,18 @@ export const make = maxSessions => {
+       }
+     },
+     resolve: resolveSession,
+-    resolveSessionId: sessionId => bySessionId.get(sessionId),
++    resolveSessionId: sessionId => {
++      if (limits === undefined) return bySessionId.get(sessionId);
++      const now = limits.clock.monotonicTimeNanosUnsafe();
++      dropIdle(now);
++      const session = bySessionId.get(sessionId);
++      if (session !== undefined) {
++        session.usedAt = now;
++        bySessionId.delete(sessionId);
++        bySessionId.set(sessionId, session);
++      }
++      return session;
++    },
+     terminateSession: sessionId => bySessionId.delete(sessionId),
+     setLogLevel: (level, clientId, headers) => Effect.sync(() => {
+       const session = resolveSession(clientId, headers);

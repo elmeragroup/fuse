@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -21,7 +23,8 @@ import { mountEffect } from "./mount";
 // label, edits and clears reported as strings, Enter sent to `onSubmit` in place of the form's
 // submit, Escape that clears and keeps a Dialog open, held and modified keys left alone, the clear
 // button out of the tab order that keeps focus on the input, its locale name, the read-only,
-// disabled and invalid states, and the sizes with the clear button's 24px target.
+// disabled and invalid states, and the sizes with the clear button's 24px target. A mount on the
+// input's element runs beside the field's keys, as React Fuse's `ref` on the input would.
 
 const SearchProps = Schema.Struct({
   label: Schema.String,
@@ -67,7 +70,11 @@ const SearchMessage = UiSchema.TaggedEnum({
   Cleared: {},
   SubmittedForm: {},
   SetLocale: {},
+  Mounted: {},
 });
+
+/** The consumer's own mount on the input's element, which reports that it ran. */
+const MarkMounted = Mount.make("Test.MarkMounted", {}, () => Effect.succeed(SearchMessage.Mounted()));
 
 /**
  * A Fuse SearchField in a form named "Meters", whose value lives in the model, with a button after
@@ -80,10 +87,11 @@ const Search = Html.component({
     value: Schema.String,
     events: Schema.Array(Schema.String),
     override: Schema.Boolean,
+    mounted: Schema.Boolean,
   }),
   message: SearchMessage,
 }).make({
-  init: ({ props }) => ({ value: props.value, events: [], override: false }),
+  init: ({ props }) => ({ value: props.value, events: [], override: false, mounted: false }),
   update: {
     Updated: ($, { value }) =>
       $.evolve({
@@ -94,12 +102,13 @@ const Search = Html.component({
     Cleared: ($) => $.evolve({ value: () => "", events: (events) => [...events, "clear"] }),
     SubmittedForm: ($) => $.evolve({ events: (events) => [...events, "form"] }),
     SetLocale: ($) => $.evolve({ override: true }),
+    Mounted: ($) => $.evolve({ mounted: true }),
   },
   view: (h, model) => {
     const p = h.props;
     const field = SearchField(h, {
       props: { value: model.value, readOnly: p.readOnly, disabled: p.disabled, required: p.required },
-      element: h.input.attr("name", "q"),
+      element: h.input.attr("name", "q").onMount(MarkMounted()),
       onUpdate: ({ value }) => SearchMessage.Updated({ value }),
       onSubmit: p.submits ? ({ value }) => SearchMessage.Submitted({ value }) : undefined,
       onClear: p.clears ? () => SearchMessage.Cleared() : undefined,
@@ -126,7 +135,8 @@ const Search = Html.component({
         .attrs({ type: "button", "aria-pressed": model.override ? "true" : "false" })
         .on("click", SearchMessage.SetLocale())
         .children("Use English"),
-      h.output.attr("aria-label", "Events").children(model.events.join(","))
+      h.output.attr("aria-label", "Events").children(model.events.join(",")),
+      h.output.attr("aria-label", "Input mount").children(model.mounted ? "Ran" : "Waiting")
     );
     return p.provider === null
       ? body
@@ -247,6 +257,17 @@ describe("SearchField", () => {
     await userEvent.click(searchbox());
     await userEvent.keyboard("{Enter}");
     expect(events()).toBe("submit:735");
+  });
+
+  it("runs a mount on its element beside its keys, which submit once on Enter and clear once on Escape", async () => {
+    mount({ submits: true, clears: true });
+    await expect.element(page.getByRole("status", { name: "Input mount" })).toHaveTextContent("Ran");
+    await userEvent.click(searchbox());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(events).toBe("submit:735");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(searchbox()).toHaveValue("");
+    expect(events()).toBe("submit:735,clear");
   });
 
   it("sends onSubmit with the value the user just typed", async () => {

@@ -40,25 +40,29 @@ const Cards = Html.component({
   },
   view: (h, model) =>
     h.div.children(
-      h.form
-        .on("submit", CardMessage.Submitted(), { preventDefault: "always" })
-        .children(
-          Card.Root(h.div.attrs({ role: "group", "aria-label": "Order" })).children(
-            Card.Header(h.div.attrs({ role: "group", "aria-label": "Header" })).children(
-              Card.Title(h.h3).children("March usage"),
-              Card.Description(h.p).children("Estimated consumption.")
-            ),
-            Card.Section(h.div.attrs({ role: "group", "aria-label": "First" })).children("First"),
-            Card.SectionButton(h.button).children("Change plan"),
-            Card.SectionButton(h.button.attr("disabled", "")).children("Unavailable"),
-            Card.SectionButton(
-              h.a
+      h.form.on("submit", CardMessage.Submitted(), { preventDefault: "always" }).children(
+        Card.Root(h)
+          .attrs({ role: "group", "aria-label": "Order" })
+          .children(
+            Card.Header(h)
+              .attrs({ role: "group", "aria-label": "Header" })
+              .children(
+                Card.Title(h).children("March usage"),
+                Card.Description(h).children("Estimated consumption.")
+              ),
+            Card.Section(h).attrs({ role: "group", "aria-label": "First" }).children("First"),
+            Card.SectionButton(h).children("Change plan"),
+            Card.SectionButton(h).attr("disabled", "").children("Unavailable"),
+            Card.SectionButton(h, {
+              element: h.a
                 .attrs({ href: "#terms", "aria-disabled": h.props.termsDisabled })
-                .on("click", CardMessage.Clicked())
-            ).children("Read the terms")
+                .on("click", CardMessage.Clicked()),
+            }).children("Read the terms")
           )
-        ),
-      Card.Root(h.div).children(Card.Header(h.div).children(Card.Title(h.h2).children("April usage"))),
+      ),
+      Card.Root(h).children(
+        Card.Header(h).children(Card.Title(h, { element: h.h2 }).children("April usage"))
+      ),
       h.output.attr("aria-label", "Submits").children(String(model.submits)),
       h.output.attr("aria-label", "Clicks").children(String(model.clicks))
     ),

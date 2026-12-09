@@ -60,8 +60,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import { styled } from "./internal/styled";
-import type { TagBuilder } from "./internal/styled";
+import { attributed, styled, withDefaults, withForward } from "./internal/styled";
 
 const LocaleReader = makeLocaleReader("Slider");
 
@@ -146,28 +145,12 @@ const thumbLayout = (vertical: boolean, zIndex: number | undefined): string =>
 
 // Writes `own` after the element's `style`, as the kit adds its variables, keeping the builder's own
 // type, as `styled` does.
-const withStyle = <B extends View.PartTarget<string>>(element: B, own: string): ReturnType<B["attr"]> => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
-  const out = element.forward((node) => node.attr("style", joinStyle(node.elementAttrs.style, own)));
-  // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return out as ReturnType<B["attr"]>;
-};
-
-// The kit's value part takes only an `<output>` builder, which the HTML vocabulary builds as an
-// `Html.Element`, a builder that holds children.
-const isOutput = (
-  builder: View.PartTarget<"output">
-): builder is View.PartTarget<"output"> & TagBuilder<unknown, unknown, "output"> =>
-  builder instanceof View.ElementBuilder && builder.tag === "output" && "children" in builder;
+const withStyle = <B extends View.PartTarget<string>>(element: B, own: string): ReturnType<B["attr"]> =>
+  withForward(element, (node) => ({ attrs: { style: joinStyle(node.elementAttrs.style, own) } }));
 
 // Adds `text` after the output's children, when the element is built.
-const withText = <B extends View.PartTarget<"output">>(element: B, text: string): ReturnType<B["attr"]> => {
-  if (!isOutput(element)) throw new Error("Slider: the value takes an <output> builder, such as h.output");
-  const out = element.forward((node) => node.children(text));
-  // SAFETY: `forward` returns a copy of the same builder class and tag, the type its `attr` returns.
-  return out as ReturnType<B["attr"]>;
-};
+const withText = <B extends View.PartTarget<"output">>(element: B, text: string): ReturnType<B["attr"]> =>
+  withForward(element, () => ({ append: [text] }));
 
 // Base UI writes the Field's invalid state on every slider part; the thumb's face reads it.
 const INVALID = { "data-invalid": "" } as const;
@@ -258,25 +241,14 @@ const fuseParts = (parts: KitSliderParts, drawing: Drawing): SliderParts => {
           }),
           thumbLayout(vertical, active ? (range ? 2 : 1) : undefined)
         );
-        if (!(thumb.input instanceof View.ElementBuilder))
-          throw new Error("Slider: a thumb's input takes an element builder, such as h.input");
         const name = range ? thumbName(drawing, index, parts.values.length) : undefined;
-        const input: unknown = thumb.input
-          .attrs({
-            "data-focus-ring-control": "",
-            "aria-valuetext": value === undefined ? undefined : drawing.format(value),
-          })
-          .forward((node) =>
-            name === undefined || node.elementAttrs["aria-label"] !== undefined
-              ? node
-              : node.attr("aria-label", name)
-          );
-        // SAFETY: `attrs` and `forward` return a copy of the input's builder, the same class and
-        // `input` tag, with no requirement added, so the thumb needs what the consumer's input needs.
-        const out: unknown = parts.thumb({ element, input: input as I, index: thumb.index });
-        // SAFETY: the kit's thumb returns the element given with the input inside it. `styled` and
-        // `withStyle` kept the element's builder class and tag, so its type is the kit's `ThumbOf`.
-        return out as ThumbOf<B, I>;
+        // A thumb with no value drops any `aria-valuetext`, as the kit's input then has none.
+        const valued = attributed(thumb.input, {
+          "data-focus-ring-control": "",
+          "aria-valuetext": value === undefined ? undefined : drawing.format(value),
+        });
+        const input = name === undefined ? valued : withDefaults(valued, { "aria-label": name });
+        return parts.thumb({ element, input, index: thumb.index });
       }
     ),
   };

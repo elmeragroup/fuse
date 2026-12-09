@@ -1,13 +1,30 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `scripts/exports.ts` writes it from the entries in
- * `src`. Icons, illustrations, emoji and flags stay subpath-only.
+ * `src`. Icons, illustrations, emoji, flags and the DataTable entries stay subpath-only.
  */
 export { Accordion } from "./accordion";
-export type { AccordionItemParts, AccordionParts, AccordionVariants } from "./accordion";
+export type {
+  AccordionItemParts,
+  AccordionParts,
+  AccordionTriggerOptions,
+  AccordionVariants,
+} from "./accordion";
 export { ActionBar } from "./action-bar";
-export type { ActionBarButtonOptions, ActionBarOptions, ActionBarParts } from "./action-bar";
+export type {
+  ActionBarActionOptions,
+  ActionBarButtonElement,
+  ActionBarButtonOptions,
+  ActionBarOptions,
+  ActionBarParts,
+} from "./action-bar";
 export { Alert } from "./alert";
-export type { AlertAction, AlertIconOptions, AlertRootOptions, AlertVariant } from "./alert";
+export type {
+  AlertAction,
+  AlertIconOptions,
+  AlertPartOptions,
+  AlertRootOptions,
+  AlertVariant,
+} from "./alert";
 export { AlertDialog } from "./alert-dialog";
 export type { AlertDialogContentOptions, AlertDialogParts, AlertDialogVariant } from "./alert-dialog";
 export { AspectRatio } from "./aspect-ratio";
@@ -17,6 +34,7 @@ export type {
   AttachmentActionOptions,
   AttachmentAspectRatioValue,
   AttachmentGroupOptions,
+  AttachmentGroupParts,
   AttachmentMediaVariant,
   AttachmentOptions,
   AttachmentOrientation,
@@ -48,9 +66,12 @@ export { Calendar, todayIn } from "./calendar";
 export type { CalendarOptions, CalendarParts, CalendarProps } from "./calendar";
 export { Card } from "./card";
 export type {
+  CardDescriptionOptions,
   CardDescriptionSize,
   CardDirection,
+  CardElementOptions,
   CardPartOptions,
+  CardRootOptions,
   CardSize,
   CardTitleOptions,
   CardTitleSize,
@@ -145,9 +166,15 @@ export type {
   DateRangePickerSize,
 } from "./date-range-picker";
 export { DescriptionList } from "./description-list";
-export type { DescriptionListContentOptions, DescriptionListParts } from "./description-list";
+export type { DescriptionListContentOptions, DescriptionListPartOptions } from "./description-list";
 export { Dialog } from "./dialog";
-export type { DialogContentOptions, DialogParts, DialogSize } from "./dialog";
+export type {
+  DialogBackdropOptions,
+  DialogContentOptions,
+  DialogParts,
+  DialogPopupOptions,
+  DialogSize,
+} from "./dialog";
 export { DropdownMenu } from "./dropdown-menu";
 export type { DropdownMenuContentOptions, DropdownMenuItemVariant, DropdownMenuParts } from "./dropdown-menu";
 export { Empty } from "./empty";
@@ -167,12 +194,12 @@ export { FileUpload } from "./file-upload";
 export type { FileUploadOptions, FileUploadParts } from "./file-upload";
 export { Form } from "./form";
 export type { FormParts } from "./form";
-export { FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameRoot, FrameTitle } from "./frame";
+export { Frame } from "./frame";
 export type { FrameLayout } from "./frame";
 export { Heading } from "./heading";
 export type { HeadingElement, HeadingLevel, HeadingOptions, HeadingTag } from "./heading";
 export { Input } from "./input";
-export type { InputOptions, InputSize } from "./input";
+export type { InputFilter, InputOptions, InputSize, NumericInputOptions } from "./input";
 export { InputGroup } from "./input-group";
 export type {
   InputGroupAddonAlign,
@@ -180,6 +207,7 @@ export type {
   InputGroupButtonOptions,
   InputGroupButtonSize,
   InputGroupInputOptions,
+  InputGroupNumericInputOptions,
   InputGroupRootOptions,
   InputGroupSize,
   InputGroupTextareaOptions,
@@ -339,7 +367,12 @@ export {
   VerticalTableRow,
   VerticalTableValue,
 } from "./table";
-export type { VerticalTableFontWeight, VerticalTableItem, VerticalTableText } from "./table";
+export type {
+  VerticalTableCellOptions,
+  VerticalTableFontWeight,
+  VerticalTableItem,
+  VerticalTableText,
+} from "./table";
 export { makeTabs, Tabs } from "./tabs";
 export type { TabsOptions, TabsParts, TabsVariant } from "./tabs";
 export { Text } from "./text";
@@ -385,6 +418,7 @@ export type { TimeFieldOptions, TimeFieldProps } from "./time-field";
 export { Timeline } from "./timeline";
 export type {
   TimelineBadgeOptions,
+  TimelineIndicatorOptions,
   TimelineIndicatorSize,
   TimelineItemOptions,
   TimelineLayout,

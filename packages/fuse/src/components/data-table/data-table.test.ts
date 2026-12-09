@@ -7,13 +7,19 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
 import { describe, expect, it } from "vitest";
 
+import {
+  cellValueText,
+  formatCurrencyCell,
+  formatDateCell,
+  formatNumberCell,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+import { skeletonRowCount } from "@elmeragroup/fuse-core/components/data-table/skeleton-row-count";
+
 import { SUPPORTED_LOCALES } from "../../../test/locale-matrix";
 import { actionsColumn } from "./actions-column";
 import type { ActionsColumnDef } from "./actions-column";
-import { skeletonRowCount } from "./data-table";
-import { cellValueText, formatCurrencyCell, formatDateCell, formatNumberCell } from "./data-table-format";
-import { pageStatus } from "./data-table-pagination-status";
-import { dataTableStrings } from "./intl";
 import { selectColumn } from "./select-column";
 import type { SelectColumnDef } from "./select-column";
 

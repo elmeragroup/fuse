@@ -42,8 +42,8 @@ const Alerts = Html.component({
         role: h.props.role,
         action: h.props.action ? { label: "Retry", onAction: AlertMessage.Retried() } : undefined,
         children: [
-          Alert.Title(h.h3).children("Sync delayed"),
-          Alert.Description(h.div).children(
+          Alert.Title(h).children("Sync delayed"),
+          Alert.Description(h).children(
             h.p.children(SENTENCE),
             h.p.children(SENTENCE),
             h.ul.children(h.li.children("Meter number"), h.li.children("Moving date"))
@@ -52,7 +52,7 @@ const Alerts = Html.component({
       }),
       Alert.Root(h, {
         role: "status",
-        children: Alert.Title(h.h2).children("Facility status"),
+        children: Alert.Title(h, { element: h.h2 }).children("Facility status"),
       }),
       h.output.attr("aria-label", "Retries").children(String(model.retries))
     ),

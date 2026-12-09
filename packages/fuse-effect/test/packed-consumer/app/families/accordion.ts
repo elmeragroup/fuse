@@ -32,7 +32,7 @@ const Faq = Html.component({
                 .root(h.div)
                 .children(
                   item.header(h.h3).children(item.trigger(h.button).children("How long does shipping take?")),
-                  item.panel(h.div)?.children("Three to five working days.")
+                  item.panel(h.div)?.children(item.content(h.div).children("Three to five working days."))
                 ),
           })
         ),

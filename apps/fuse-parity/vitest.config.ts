@@ -26,8 +26,17 @@ const browserCommands = {
   ...firstPaintCommands,
 };
 
-/** The browser project's commands, and the screenshot and pixel-difference commands of the captures. */
-const looksCommands = { ...browserCommands, ...captureCommands };
+/**
+ * The browser project's commands, the screenshot and pixel-difference commands of the captures, and
+ * the pointer's press, release and move, which hold a drag for a shot.
+ */
+const looksCommands = {
+  ...browserCommands,
+  ...captureCommands,
+  pointerDown: pointerCommands.pointerDown,
+  pointerUp: pointerCommands.pointerUp,
+  movePointerTo: pointerCommands.movePointerTo,
+};
 
 const optimizeDeps = {
   include: [
@@ -50,6 +59,10 @@ const optimizeDeps = {
     "@elmeragroup/fuse-effect > clsx",
     "@elmeragroup/fuse-effect > tailwind-merge",
     "@elmeragroup/fuse-effect > tailwind-variants/lite",
+    // The DataTable engines: TanStack's React adapter for the oracles, its core for Fuse for Effect UI.
+    "@tanstack/react-table",
+    "@elmeragroup/fuse-effect > @tanstack/table-core",
+    "@elmeragroup/fuse-effect > @tanstack/table-core/store-reactivity-bindings",
     // Every `effect` module the two renderers' Effect sources, this app and its tests import, read
     // when the config loads, so a component's new import needs no edit here.
     ...effectSpecifiers(

@@ -1,4 +1,6 @@
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
+
+import { withForward } from "./styled";
 
 /**
  * Lists `ids` in the element's `aria-describedby` when it is built, after the ids the builder lists
@@ -8,22 +10,17 @@ import * as View from "effect/ui/View";
  *
  * @param element - The consumer's or the kit's builder.
  * @param ids - The ids to add, of which empty ones are skipped.
- * @returns The builder with the hook.
+ * @returns The builder with the hook, typed as its `attr` returns it.
  */
 export const describedAfter = <B extends View.PartTarget<string>>(
   element: B,
   ids: ReadonlyArray<string>
-): B => {
-  if (!(element instanceof View.ElementBuilder))
-    throw new Error("A part takes an element builder, such as h.div");
-  const out = element.forward((node) => {
+): ReturnType<B["attr"]> =>
+  withForward(element, (node) => {
     const added = [...new Set(ids)].filter((id) => id !== "");
-    if (added.length === 0) return node;
+    if (added.length === 0) return {};
     const own = (node.elementAttrs["aria-describedby"] ?? "")
       .split(/\s+/u)
       .filter((token) => token !== "" && !added.includes(token));
-    return node.attr("aria-describedby", [...own, ...added].join(" "));
+    return { attrs: { "aria-describedby": [...own, ...added].join(" ") } };
   });
-  // SAFETY: `forward` returns a copy of the same builder class and tag, which is `B`.
-  return out as B;
-};

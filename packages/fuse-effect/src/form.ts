@@ -17,19 +17,12 @@
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import { Form as KitForm } from "effect/ui/kit";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
-import type { TagBuilder } from "./internal/styled";
+import { attributed } from "./internal/styled";
 
-/**
- * The parts a Fuse form gives its `view`: the kit form's, with `root` writing `data-slot="form"`.
- *
- * @template Msg - The message the form's view sends.
- */
-export type FormParts<Msg> = Omit<Component.Headless.Parts<typeof KitForm>, "root"> & {
-  /** The consumer's `h.form`, drawn as the form around the fields and the submit button. */
-  readonly root: <R = never>(element: TagBuilder<Msg, R, "form">) => TagBuilder<Msg, R, "form">;
-};
+/** The parts a Fuse form gives its `view`: the kit form's, under its names and signatures. */
+export type FormParts = Component.Headless.Parts<typeof KitForm>;
 
 /**
  * Fuse's Form drawn on the kit's form. It returns the kit call's own result. The `view` closure
@@ -44,17 +37,18 @@ export type FormParts<Msg> = Omit<Component.Headless.Parts<typeof KitForm>, "roo
  */
 export const Form = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
-  options: Omit<Parameters<typeof KitForm<Msg, RV, RF>>[1], "view"> & {
-    readonly view: (parts: FormParts<Msg>) => View.Content<NoInfer<Msg>, RV>;
-  }
+  options: Parameters<typeof KitForm<Msg, RV, RF>>[1]
 ) => {
   const { view, ...kit } = options;
   return KitForm<Msg, RV, RF>(h, {
     ...kit,
-    view: (form) =>
-      view({
-        ...form,
-        root: (element) => form.root(element.attrs({ "data-slot": "form" })),
-      }),
+    view: (form) => {
+      const root: FormParts["root"] = View.wrapPart(
+        form.root,
+        <B extends View.PartTarget<"form">>(element: B): ReturnType<B["attr"]> =>
+          form.root(attributed(element, { "data-slot": "form" }))
+      );
+      return view({ ...form, root });
+    },
   });
 };

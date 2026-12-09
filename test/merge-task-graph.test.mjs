@@ -1,12 +1,16 @@
+import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
+import { TokenType } from "@actions/expressions/lexer";
+import { truthy } from "@actions/expressions/result";
 import * as Effect from "effect/Effect";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { expect, it } from "vitest";
 
 import { PACKED_BROWSER_INSTALL, PUBLISH_GATES } from "../packages/fuse-core/scripts/release-gates.ts";
-import { releasePackage } from "../scripts/release-package.ts";
+import { readWorkspacePackages, RELEASE_ADAPTER, releasePackages } from "../scripts/release-package.ts";
+import { ATTEMPT_GRACE_SECONDS, ATTEMPT_TIMEOUT_MINUTES } from "../scripts/release-supervise.ts";
 import { asRecord, asRecordArray, asString } from "./json-object.mjs";
 import { repoRoot } from "./repo-tree.mjs";
 import { readWorkflow, requiredJobSteps, requiredRunStep, turboTasks } from "./workflow.mjs";
@@ -155,63 +159,187 @@ it("splits the ci:checks aggregate exactly between the checks, browser, figma-co
   expect([...new Set(scheduled)].sort()).toEqual([...new Set(aggregate)].sort());
 }, 30_000);
 
-it("schedules the released package's publish gates through the ci:checks aggregate", () => {
-  // The release reruns the selected package's own gates before it publishes. A local
+it("schedules each released package's publish gates through the ci:checks aggregate", () => {
+  // The release reruns each releasing package's own gates before it publishes. A local
   // `pnpm ci:checks` fans out to them directly or through the `check` gate it includes.
   expect([...PUBLISH_GATES]).toEqual(["package:check", "test:packed-consumer"]);
-  const released = Effect.runSync(releasePackage(repoRoot, "pending-notes"));
+  const released = Effect.runSync(releasePackages(repoRoot));
   const scheduled = executableTaskIds(resolvedTasks(["run", "ci:checks"]));
-  for (const gate of PUBLISH_GATES) {
-    expect(scheduled, `${gate} must also run in the ci:checks aggregate`).toContain(
-      `${released.packageName}#${gate}`
-    );
+  for (const pkg of released) {
+    for (const gate of PUBLISH_GATES) {
+      expect(scheduled, `${gate} must also run in the ci:checks aggregate`).toContain(
+        `${pkg.packageName}#${gate}`
+      );
+    }
   }
 }, 30_000);
 
-it("installs for and announces the package the release CLI selects", () => {
-  // Unit under test: publish-release.yml's publish and notify jobs. Oracle: the CLI's `package`
-  // command, which prints the selected package, is the only source of the package the job installs
-  // for and the announcement names. A package named in the workflow would install for it, and the
-  // announcement would name it, whichever package releases. The selection runs on the publish and
-  // retry paths alike, since notify announces both.
-  const jobs = asRecord(readWorkflow("publish-release").jobs, "workflow jobs");
+/** publish-release.yml's jobs. */
+function releaseJobs() {
+  return asRecord(readWorkflow("publish-release").jobs, "workflow jobs");
+}
+
+/**
+ * The parts of a `${{ <scope>.<name>.outputs.<output> }}` reference, or undefined for any other text.
+ * @param {unknown} text
+ * @param {"steps" | "needs"} scope
+ */
+function outputReference(text, scope) {
+  const match = new RegExp(`^\\$\\{\\{\\s*${scope}\\.([\\w-]+)\\.outputs\\.([\\w-]+)\\s*\\}\\}$`).exec(
+    asString(text, `${scope} output reference`)
+  );
+  expect(match, `${String(text)} must read one ${scope} output`).not.toBeNull();
+  return { producer: match?.[1] ?? "", output: match?.[2] ?? "" };
+}
+
+it("hands the notify matrix the releases the engine finished, naming no package itself", () => {
+  // Unit under test: publish-release.yml's publish and notify jobs. Oracle: the release CLI's
+  // `published` output, the engine's tag and intent of each release with its package, is the only
+  // source of what the notify job announces, and each package's publish attempt installs its own
+  // browsers (scripts/RELEASE.md#package-selection). A package or browser named in the workflow
+  // would be installed or announced whichever package releases, and a shared install would stop
+  // every package when one package's install failed.
+  const jobs = releaseJobs();
   const publish = asRecord(jobs.publish, "publish");
   const steps = asRecordArray(publish.steps, "publish steps");
-  const select = asRecord(
-    steps.find((step) => step.id === "package"),
-    "the package selection step"
-  );
-  expect(asString(select.run, "selection run")).toContain("$(pnpm --silent release package)");
-  expect(select.if, "the selection runs on every path").toBeUndefined();
-  const selection = "${{ steps.package.outputs.package }}";
-  expect(asRecord(publish.outputs, "publish outputs").package).toBe(selection);
-  const find = asRecord(
-    steps.find((step) => step.id === "release"),
-    "the release lookup step"
-  );
-  expect(asRecord(find.env, "release lookup env").RELEASE_PACKAGE).toBe(selection);
-  const announce = asRecord(
-    asRecordArray(asRecord(jobs.notify, "notify").steps, "notify steps").find(
-      (step) => step.id === "announce"
-    ),
-    "the announce step"
-  );
-  expect(asRecord(announce.env, "announce env").RELEASE_PACKAGE).toBe("${{ needs.publish.outputs.package }}");
-  const filters = steps.flatMap((step) =>
-    step.run === undefined
-      ? []
-      : [...asString(step.run, "step run").matchAll(/--filter[= ](\S+)/g)].map((match) => ({
-          step,
-          value: match[1],
-        }))
-  );
-  expect(filters.length).toBeGreaterThan(0);
-  for (const { step, value } of filters) {
-    expect(value, "the publish job filters by the selected package only").toBe('"$PACKAGE"');
-    expect(asRecord(step.env, "filtering step env").PACKAGE).toBe(
-      "${{ fromJSON(steps.package.outputs.package).name }}"
+  // The job's `published` output reads the step that runs the release CLI, by its own id.
+  const handoff = outputReference(asRecord(publish.outputs, "publish outputs").published, "steps");
+  expect(handoff.output).toBe("published");
+  const producer = steps.find((step) => step.id === handoff.producer);
+  const command = asString(producer?.run, `the ${handoff.producer} step's run`);
+  expect(command).toContain("pnpm release publish");
+  expect(command).toContain("pnpm release retry");
+  for (const step of steps) {
+    const run = step.run === undefined ? "" : asString(step.run, "step run");
+    expect(run, "the publish job names no package").not.toContain("@elmeragroup/");
+    expect(run, "the publish job installs no browsers itself").not.toMatch(
+      /install:packed-browsers|playwright install/
     );
   }
+  const notify = asRecord(jobs.notify, "notify");
+  const include = asString(
+    asRecord(asRecord(notify.strategy, "notify strategy").matrix, "notify matrix").include,
+    "notify matrix include"
+  );
+  const fromJson = /^\$\{\{\s*fromJSON\((.+)\)\s*\}\}$/.exec(include);
+  const consumed = outputReference(`\${{ ${fromJson?.[1] ?? ""} }}`, "needs");
+  expect(consumed).toEqual({ producer: "publish", output: "published" });
+  expect([notify.needs].flat()).toContain("publish");
+  // Each matrix job gets its own entry and nothing else.
+  const announce = asRecord(
+    asRecordArray(notify.steps, "notify steps").find((step) => step.id === "announce"),
+    "the announce step"
+  );
+  expect(asRecord(announce.env, "announce env").RELEASE).toBe("${{ toJSON(matrix) }}");
+});
+
+/** The status functions of a job condition, which GitHub's expression library leaves to its host. */
+const STATUS_FUNCTIONS = ["success", "failure", "cancelled", "always"];
+
+/**
+ * Whether GitHub runs a job whose `if:` is `condition`, evaluated by GitHub's own expression
+ * library (@actions/expressions) over `contexts`, with the status functions answering as `status`
+ * says. GitHub reads a condition that calls no status function as `success() && (condition)`;
+ * rather than imitate that, this refuses such a condition.
+ * @param {string} condition
+ * @param {Record<string, unknown>} contexts
+ * @param {{ success: boolean, failure: boolean, cancelled: boolean }} status
+ */
+function jobRuns(condition, contexts, status) {
+  const { tokens } = new Lexer(condition.trim().replace(/^\$\{\{([\s\S]*)\}\}$/u, "$1")).lex();
+  const callsStatus = tokens.some(
+    (token, index) =>
+      token.type === TokenType.IDENTIFIER &&
+      STATUS_FUNCTIONS.includes(token.lexeme.toLowerCase()) &&
+      tokens[index + 1]?.type === TokenType.LEFT_PAREN
+  );
+  if (!callsStatus) throw new Error(`${condition} calls no status function`);
+  /** @type {Map<string, { name: string, minArgs: number, maxArgs: number, call: () => data.BooleanData }>} */
+  const functions = new Map(
+    STATUS_FUNCTIONS.map((name) => [
+      name,
+      {
+        name,
+        minArgs: 0,
+        maxArgs: 0,
+        call: () =>
+          new data.BooleanData(name === "always" || status[/** @type {keyof typeof status} */ (name)]),
+      },
+    ])
+  );
+  const expression = new Parser(tokens, Object.keys(contexts), [...functions.values()]).parse();
+  /** @type {unknown} */
+  const context = JSON.parse(JSON.stringify(contexts), data.reviver);
+  if (!(context instanceof data.Dictionary)) throw new Error("the contexts are not a dictionary");
+  return truthy(new Evaluator(expression, context, functions).evaluate());
+}
+
+const ENTRY = '[{"tag":"@elmeragroup/fuse@v1.0.0"}]';
+
+it.each([
+  {
+    // A dependent job's cancelled() stays false after its dependency hit `timeout-minutes`, as a
+    // hosted run showed, so a timeout after a release reaches notify as this failure does, as long
+    // as the runner delivered the output before the job ended, which the fixture supplies.
+    case: "one package failed, or the publish job timed out, after another released",
+    outputs: { published: ENTRY },
+    status: { success: false, failure: true, cancelled: false },
+    runs: true,
+  },
+  {
+    case: "a run cancelled after a release",
+    outputs: { published: ENTRY },
+    status: { success: false, failure: false, cancelled: true },
+    runs: false,
+  },
+  {
+    case: "no published output",
+    outputs: {},
+    status: { success: true, failure: false, cancelled: false },
+    runs: false,
+  },
+  {
+    case: "nothing finished",
+    outputs: { published: "[]" },
+    status: { success: true, failure: false, cancelled: false },
+    runs: false,
+  },
+])("announces only what finished, and not in a cancelled run: $case", ({ outputs, status, runs }) => {
+  // Unit under test: the notify job's condition. Oracle: the rules scripts/RELEASE.md#slack-announcements
+  // states, evaluated by GitHub's own expression library.
+  const notify = asRecord(releaseJobs().notify, "notify");
+  expect(jobRuns(asString(notify.if, "notify condition"), { needs: { publish: { outputs } } }, status)).toBe(
+    runs
+  );
+});
+
+it("runs one notify job per release and posts for one record tag at a time", () => {
+  // Unit under test: publish-release.yml's notify strategy and concurrency. Oracle:
+  // scripts/RELEASE.md#slack-announcements: a failed job stops no other, and a publication's
+  // notify and a retry's for the same record wait for each other rather than replace each other.
+  const notify = asRecord(releaseJobs().notify, "notify");
+  expect(asRecord(notify.strategy, "notify strategy")["fail-fast"]).toBe(false);
+  const concurrency = asRecord(notify.concurrency, "notify concurrency");
+  expect(asString(concurrency.group, "notify concurrency group")).toMatch(/\$\{\{\s*matrix\.tag\s*\}\}/);
+  expect(concurrency["cancel-in-progress"]).toBe(false);
+  expect(concurrency.queue).toBe("max");
+});
+
+it("gives the publish job time for every releasable package's attempt", () => {
+  // Unit under test: the publish job's `timeout-minutes`. Oracle: the workspace's releasable
+  // packages, public or with a pack adapter, each attempted for up to scripts/release-supervise.ts's
+  // ATTEMPT_TIMEOUT_MINUTES, then given ATTEMPT_GRACE_SECONDS after SIGTERM and the one second
+  // Effect's spawner waits for the group after SIGKILL, plus the 10 minutes the job's checkout and
+  // installs take.
+  const releasable = Effect.runSync(readWorkspacePackages(repoRoot)).filter(
+    (pkg) => pkg.visibility === "public" || existsSync(join(repoRoot, pkg.directory, RELEASE_ADAPTER))
+  );
+  expect(releasable.length, "the workspace releases at least one package").toBeGreaterThan(0);
+  const publish = asRecord(releaseJobs().publish, "publish");
+  const attemptSeconds = ATTEMPT_TIMEOUT_MINUTES * 60 + ATTEMPT_GRACE_SECONDS + 1;
+  expect(Number(publish["timeout-minutes"]) * 60).toBeGreaterThanOrEqual(
+    releasable.length * attemptSeconds + 10 * 60
+  );
 });
 
 it("the local check gate is ci:checks without the e2e and packed-artifact tier", () => {
@@ -245,19 +373,11 @@ it("the local check gate is ci:checks without the e2e and packed-artifact tier",
   expect([...local].sort()).toEqual(expected.sort());
 }, 60_000);
 
-it("installs only the browsers the selected package's packed gate launches", () => {
-  // Unit under test: publish-release.yml's browser install and each releasable package's
-  // `install:packed-browsers` script. Oracle: the browser types each package's own scripts import
-  // from playwright as values, which are the engines its packed gate can launch. A browser the gate
-  // never launches must not install, since a failed install of it would stop the release.
-  const steps = asRecordArray(
-    asRecord(asRecord(readWorkflow("publish-release").jobs, "workflow jobs").publish, "publish").steps,
-    "publish steps"
-  );
-  const install = steps.find((step) => String(step.name).startsWith("Install Playwright browsers"));
-  expect(asString(asRecord(install, "the browser install step").run, "install run")).toBe(
-    `pnpm --filter "$PACKAGE" run ${PACKED_BROWSER_INSTALL}`
-  );
+it("installs only the browsers each releasable package's packed gate launches", () => {
+  // Unit under test: each releasable package's `install:packed-browsers` script, which its publish
+  // attempt runs. Oracle: the browser types each package's own scripts import from playwright as
+  // values, which are the engines its packed gate can launch. A browser the gate never launches
+  // must not install, since a failed install of it would stop that package's release.
   for (const directory of ["packages/fuse", "packages/fuse-effect"]) {
     const manifest = asRecord(
       JSON.parse(readFileSync(join(repoRoot, directory, "package.json"), "utf8")),

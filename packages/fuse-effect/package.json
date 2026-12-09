@@ -134,6 +134,14 @@
       "types": "./src/confirm-button.ts",
       "import": "./src/confirm-button.ts"
     },
+    "./data-table": {
+      "types": "./src/data-table.ts",
+      "import": "./src/data-table.ts"
+    },
+    "./data-table-filter": {
+      "types": "./src/data-table-filter.ts",
+      "import": "./src/data-table-filter.ts"
+    },
     "./date-field": {
       "types": "./src/date-field.ts",
       "import": "./src/date-field.ts"
@@ -405,6 +413,7 @@
   },
   "dependencies": {
     "@internationalized/string": "catalog:",
+    "@tanstack/table-core": "catalog:",
     "clsx": "catalog:",
     "libphonenumber-js": "catalog:",
     "sugar-high": "catalog:",
@@ -423,7 +432,7 @@
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "axe-core": "catalog:",
-    "effect": "4.2.0",
+    "effect": "catalog:",
     "oxc-parser": "catalog:",
     "playwright": "catalog:",
     "publint": "catalog:",

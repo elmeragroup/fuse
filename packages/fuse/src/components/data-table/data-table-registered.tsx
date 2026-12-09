@@ -4,6 +4,9 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { AppReactTable, Column, Row, RowData, StockFeatures, TableState } from "@tanstack/react-table";
 
+import { cellValueOf, cellValueText } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import type { CellValue } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+
 import { ContentTable, RowCells } from "./data-table";
 import type { DataTableContentProps, DataTableRowProps } from "./data-table";
 import {
@@ -23,8 +26,6 @@ import type {
 import { DataTableColumnToggle } from "./data-table-column-toggle";
 import type { DataTableColumnToggleProps } from "./data-table-column-toggle";
 import { fuseTableContexts } from "./data-table-contexts";
-import { cellValueText } from "./data-table-format";
-import type { CellValue } from "./data-table-format";
 import { DataTablePagination } from "./data-table-pagination";
 import type { DataTablePaginationProps } from "./data-table-pagination";
 import { DataTableResizeHandle } from "./data-table-resize-handle";
@@ -208,23 +209,7 @@ export type DateTimeCellProps = Omit<DataTableDateTimeProps, "value">;
  * typed on every column whatever its value type, so the value is only known here, at runtime.
  */
 function useCellValue(): CellValue {
-  const value = fuseTableContexts.useCellContext().getValue();
-  if (value instanceof Date) {
-    return { kind: "date", value };
-  }
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- getValue() is untyped per column; this is the parse at that boundary
-  switch (typeof value) {
-    case "number":
-      return { kind: "number", value };
-    case "string":
-      return { kind: "text", value };
-    case "boolean":
-    case "bigint":
-      return { kind: "text", value: String(value) };
-    default:
-      // null, undefined, objects, symbols and functions have no text of their own.
-      return { kind: "text", value: "" };
-  }
+  return cellValueOf(fuseTableContexts.useCellContext().getValue());
 }
 
 /** A cell value of another kind than the cell formats, as its raw text. */

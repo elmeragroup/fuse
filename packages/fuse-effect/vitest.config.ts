@@ -30,6 +30,8 @@ const BROWSER_DEPS = {
     "effect",
     ...effectSpecifiers([join(import.meta.dirname, "src"), join(import.meta.dirname, "test")]),
     "@internationalized/string",
+    "@tanstack/table-core",
+    "@tanstack/table-core/store-reactivity-bindings",
     "clsx",
     "tailwind-merge",
     "tailwindcss",

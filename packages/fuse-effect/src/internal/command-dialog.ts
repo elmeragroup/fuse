@@ -1,19 +1,19 @@
 import { LocalizedStringFormatter } from "@internationalized/string";
+import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
+import type { Dialog as KitDialog } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
 import { commandVariants } from "@elmeragroup/fuse-core/components/command/command-variants";
 import { commandStrings } from "@elmeragroup/fuse-core/components/command/intl/index";
-import { dialogVariants } from "@elmeragroup/fuse-core/components/dialog/dialog-variants";
 import { overlayModalPopupClass } from "@elmeragroup/fuse-core/components/overlay/overlay-classes";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { commandContentShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/command";
 
-import { Dialog } from "../dialog";
-import type { DialogParts } from "../dialog";
+import type { Dialog, DialogParts } from "../dialog";
+import { DialogFrame } from "./dialog-parts";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./locale-reader";
-import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
 
 const LocaleReader = makeLocaleReader("CommandDialog");
@@ -34,7 +34,13 @@ export type CommandDialogContentOptions = {
  *
  * @template Msg - The message the dialog's view sends.
  */
-export type CommandDialogParts<Msg> = Omit<DialogParts<Msg>, "content"> & {
+export type CommandDialogParts<Msg> = Omit<DialogParts<Msg>, "popup" | "content"> & {
+  /**
+   * The consumer's `h.div`, drawn as the palette's popup near the top of the viewport. It is the
+   * kit's popup drawn from the palette's recipe, as React Fuse's is Base UI's popup and not
+   * `Dialog.Content`.
+   */
+  readonly popup: Component.Headless.Parts<typeof KitDialog>["popup"];
   /**
    * The portal, the scrim and the palette's popup around `body`, near the top of the viewport,
    * with no close button, or `undefined` while the dialog is closed. Closing unmounts `body`, so
@@ -69,37 +75,31 @@ export const CommandDialog = <Msg, RV = never, RF = never>(
   const { view, locale, ...dialogOptions } = options;
   const draw = (resolved: SupportedLocale) => {
     const strings = new LocalizedStringFormatter(resolved, commandStrings);
-    return Dialog<Msg, RV, RF>(h, {
+    return DialogFrame<Msg, RV, RF>(h, {
       ...dialogOptions,
-      locale: resolved,
+      triggerSlot: "command-trigger",
+      // The kit's popup drawn from the palette's recipe, as React Fuse's is Base UI's popup and not
+      // `Dialog.Content`.
+      popup: {
+        class: cn(overlayModalPopupClass, commandContentShellClass, slots.content()),
+        slot: "command-content",
+      },
       view: (dialog) =>
         view({
           ...dialog,
-          trigger: (element) => dialog.trigger(element).attr("data-slot", "command-trigger"),
           content: (contentOptions, ...body) =>
-            dialog.portal(h.div.attrs({ "data-slot": "dialog-portal" }))?.children(
+            dialog.portal(h.div)?.children(
               // Only a modal dialog makes the page inert, so only it draws the scrim, as Fuse's
               // Dialog does: `modal: false`, `modal: "trap-focus"` and `topLayer: false` leave the
               // page clickable.
               dialogOptions.props.topLayer === false || (dialogOptions.props.modal ?? true) !== true
                 ? undefined
-                : dialog.backdrop(
-                    styled(
-                      h.div.attrs({ "data-slot": "dialog-overlay" }),
-                      dialogVariants({ backdropBlur: true }).overlay()
-                    )
-                  ),
+                : dialog.backdrop(h.div),
               dialog
                 .popup(
-                  styled(
-                    h.div
-                      .attrs({
-                        "data-slot": "command-content",
-                        "aria-label": contentOptions.label ?? strings.format("dialogLabel"),
-                      })
-                      .class(contentOptions.class),
-                    cn(overlayModalPopupClass, commandContentShellClass, slots.content())
-                  )
+                  h.div
+                    .attr("aria-label", contentOptions.label ?? strings.format("dialogLabel"))
+                    .class(contentOptions.class)
                 )
                 .children(...body)
             ),

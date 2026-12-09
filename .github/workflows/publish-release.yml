@@ -14,10 +14,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
-      # Record tags name no package, so they hold only while one package releases. #1385 adds the
-      # package to them; update this description and its example tags when it lands.
+      # A scoped tag names its package. A legacy tag, from before records named their package,
+      # belongs to @elmeragroup/fuse, the only package that wrote them, and still retries.
       record_tag:
-        description: "Prepared release to retry: v0.1.2 or canary-<full commit SHA>"
+        description: "Prepared release to retry: @elmeragroup/fuse@v0.1.2 or @elmeragroup/fuse@canary-<full commit SHA> (legacy v0.1.2 and canary-<full commit SHA> still retry)"
         required: true
         type: string
 
@@ -38,13 +38,17 @@ jobs:
     # OIDC token from any other job cannot publish.
     environment: npm
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    # The release this run published, for the notify job: its record tag, empty when the run
-    # published none, the release as JSON, and the package the release CLI selected as JSON.
+    # Every releasable package, one attempt each: 2 packages (fuse and fuse-effect, public or with a
+    # release adapter) x (35 minutes per attempt, ATTEMPT_TIMEOUT_MINUTES in
+    # scripts/release-supervise.ts, + 30 seconds between SIGTERM and SIGKILL, ATTEMPT_GRACE_SECONDS,
+    # + 1 second for the group to go) + 10 minutes of checkout and install = 81 minutes 2 seconds,
+    # so 82.
+    # merge-task-graph.test.mjs fails below that sum.
+    timeout-minutes: 82
+    # The releases the engine finished, for the notify job: a JSON list with one `{ tag, package,
+    # intent }` entry per release (scripts/release-output.ts), empty or `[]` when it finished none.
     outputs:
-      release-tag: ${{ steps.release.outputs.tag }}
-      release: ${{ steps.release.outputs.release }}
-      package: ${{ steps.package.outputs.package }}
+      published: ${{ steps.publish.outputs.published }}
     concurrency:
       # `queue: max` keeps waiting publications instead of replacing the newest one, so a
       # stable Version Packages merge cannot be silently dropped by a later canary commit.
@@ -69,29 +73,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --no-runtime
 
-      # The release CLI chooses one public package from the workspace, reading the pending
-      # changesets only when more than one is public, and fails, naming #1385, when more than one
-      # would release (scripts/RELEASE.md#package-selection). It prints the package's name and
-      # directory as JSON. The steps below install for and gate that package, and the announcement
-      # names it. A retry selects too: `pnpm release retry` resolves its package without reading
-      # any changeset.
-      - name: Select the package to release
-        id: package
-        run: |
-          selection="$(pnpm --silent release package)"
-          echo "package=$selection" >> "$GITHUB_OUTPUT"
-
-      # The selected package's test:packed-consumer gate launches Playwright browsers, and this
-      # fresh runner has none installed. Each package's install:packed-browsers script installs the
-      # ones its gate launches: Chromium for Fuse, Chromium and WebKit for fuse-effect. A browser
-      # one package never tests then cannot stop its release. A retry dispatch carries a record tag
-      # and restores recorded bytes, so only the publishing path needs the browsers.
-      - name: Install Playwright browsers
-        if: inputs.record_tag == ''
-        env:
-          PACKAGE: ${{ fromJSON(steps.package.outputs.package).name }}
-        run: pnpm --filter "$PACKAGE" run install:packed-browsers
-
       # The engine runs the first `npm` on PATH, and both paths promote with `npm dist-tag add`,
       # which authenticates over OIDC from npm 11.21.0. The npm bundled with the pinned Node is older.
       # The OIDC exchange stores its token in npm's `cli` config layer, which outranks the placeholder
@@ -102,8 +83,16 @@ jobs:
       # GH_TOKEN authenticates the engine's GitHub API calls. npm authenticates through the job's
       # OIDC token, so this step holds no npm token. npm signs provenance for GITHUB_SHA, which on a
       # retry dispatch is main's head rather than the recorded archive's commit, so the retry
-      # publishes without provenance.
+      # publishes without provenance. `publish` attempts every public package
+      # (scripts/RELEASE.md#package-selection), each in a child process of its own: each attempt
+      # installs the Playwright browsers its packed gate launches, then calls the engine, and a
+      # failure or timeout fails that package alone. It rewrites the `published` output, the
+      # engine's tag and intent of each release finished so far, after every attempt, so the step's
+      # output holds them even when the job is stopped mid-batch.
+      # `retry` finishes the one record its tag names and restores recorded bytes, so it installs
+      # no browsers, and writes `published` once.
       - name: Publish checked commit or retry recorded archive
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_COMMIT: ${{ inputs.source_commit }}
@@ -115,41 +104,33 @@ jobs:
             pnpm release publish "$SOURCE_COMMIT"
           fi
 
-      # The lookup runs inside the npm-release group, so it sees the records as this run's engine
-      # left them; tooling/release-announcement/src/release-announcement.ts explains the candidates.
-      # An announcement must never fail a finished publication, so a failed lookup fails only this
-      # step, with an error annotation, and leaves the release unannounced.
-      - name: Find the release this run published
-        id: release
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_COMMIT: ${{ inputs.source_commit }}
-          RECORD_TAG: ${{ inputs.record_tag }}
-          RELEASE_PACKAGE: ${{ steps.package.outputs.package }}
-        run: node tooling/release-announcement/src/find-release.ts
-
-  # Announces the release this run published in Slack (scripts/RELEASE.md#slack-announcements):
-  # stable to SLACK_RELEASES_CHANNEL and canary to SLACK_CANARY_CHANNEL. It runs after both the
-  # publish and the retry path, since a retry is the real publication of its record, from the
-  # release the publish job found under the npm-release lock; another publication may run once that
-  # lock is released. It holds the Slack token and a read-only GitHub token, and installs only the
-  # announcement's runtime dependencies, without their install scripts (scripts/RELEASE.md explains
-  # why the token shares a job with them). Publication is finished by now, so a failed
-  # announcement fails only this job.
+  # Announces each release the engine finished in Slack (scripts/RELEASE.md#slack-announcements),
+  # one matrix job per entry of `published`: stable to SLACK_RELEASES_CHANNEL and canary to
+  # SLACK_CANARY_CHANNEL. A job whose channel variable or Slack token is unset skips with a notice
+  # before it asks GitHub anything. Otherwise it asks GitHub whether the record under the entry's
+  # exact tag is published, so a lookup that fails fails that job alone and is re-run without
+  # publishing again. It runs after both the publish and the retry path, since a retry is the real publication
+  # of its record, and also when the publish job failed after another package released. It holds
+  # the Slack token and a read-only GitHub token, and installs only the announcement's runtime
+  # dependencies, without their install scripts (scripts/RELEASE.md explains why the token shares
+  # a job with them). Publication is finished by now, so a failed announcement fails only its own
+  # job.
   notify:
     needs: publish
-    if: needs.publish.outputs.release-tag != ''
+    if: ${{ !cancelled() && needs.publish.outputs.published != '' && needs.publish.outputs.published != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.publish.outputs.published) }}
     # The history check and the post run one at a time per release, so a publication's notify
     # and a retry's for the same record cannot both find no announcement and both post. Waiting
-    # jobs queue rather than replace each other. A run that found no release keys on its own run
-    # ID, so it never shares a group with another run.
+    # jobs queue rather than replace each other.
     concurrency:
-      group: slack-announcement-${{ needs.publish.outputs.release-tag || github.run_id }}
+      group: slack-announcement-${{ matrix.tag }}
       cancel-in-progress: false
       queue: max
     steps:
@@ -169,15 +150,16 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --no-runtime --ignore-scripts --prod --filter @elmeragroup/release-announcement
 
-      # Slack is the delivery receipt: each post carries the release's tag as message metadata,
-      # and the announcement checks the channel for an earlier one before it posts once, without
-      # retrying. An unset token or channel variable skips the post with a notice, so publishing
-      # can go live before Slack is set up.
+      # `RELEASE` is this job's entry of `published`, the matrix context as JSON. Slack is the
+      # delivery receipt: each post carries the release's tag as message metadata, and the
+      # announcement checks the channel for an earlier one before it posts once, without retrying.
+      # An unset token or channel variable skips the post with a notice, so publishing can go live
+      # before Slack is set up.
       - name: Announce the release in Slack
         id: announce
         env:
-          RELEASE: ${{ needs.publish.outputs.release }}
-          RELEASE_PACKAGE: ${{ needs.publish.outputs.package }}
+          RELEASE: ${{ toJSON(matrix) }}
+          GH_TOKEN: ${{ github.token }}
           SLACK_RELEASES_CHANNEL: ${{ vars.SLACK_RELEASES_CHANNEL }}
           SLACK_CANARY_CHANNEL: ${{ vars.SLACK_CANARY_CHANNEL }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

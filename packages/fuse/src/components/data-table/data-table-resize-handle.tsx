@@ -4,9 +4,33 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { ComponentProps, MouseEvent, PointerEvent, ReactElement } from "react";
 
 import { mergeProps } from "@base-ui/react/merge-props";
-import type { ColumnSizingState } from "@tanstack/react-table";
 
-import { isHTMLElement, windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
+import {
+  boundedSnapshot,
+  boundsAt,
+  dragTarget,
+  keyTarget,
+  ownEntry,
+  PREVIEW_WIDTH,
+  resizeKeyOf,
+  sameEntries,
+} from "@elmeragroup/fuse-core/components/data-table/column-resize";
+import type { ColumnWidths } from "@elmeragroup/fuse-core/components/data-table/column-resize";
+import { formatNumberCell } from "@elmeragroup/fuse-core/components/data-table/data-table-format";
+import { hasResizeRange } from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+import type {
+  ColumnBounds,
+  TableLayout,
+} from "@elmeragroup/fuse-core/components/data-table/data-table-layout";
+import { dataTableVariants } from "@elmeragroup/fuse-core/components/data-table/data-table-variants";
+import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+import {
+  colsOf,
+  directionOf,
+  freezeTable,
+  measureColumns,
+} from "@elmeragroup/fuse-core/dom/data-table/column-resize";
+import { windowOf } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -14,155 +38,10 @@ import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { isComposing } from "../../internal/is-composing";
 import { useLocale } from "../../intl/locale-context";
-import { formatNumberCell } from "./data-table-format";
 import { HeadNameContext, rootLayoutOf, TableLayoutContext, tableIdentity } from "./data-table-head-name";
-import { columnBoundsOf, DEFAULT_MAX_SIZE, hasResizeRange } from "./data-table-layout";
-import type { ColumnBounds, TableLayout } from "./data-table-layout";
 import type { ResizeColumnSource, ResizeHeaderSource } from "./data-table-source";
-import { dataTableVariants } from "./data-table-variants";
-import { dataTableStrings } from "./intl";
 
 const { resizeHandle } = dataTableVariants();
-
-/**
- * The custom property a drag writes on its column's `<col>`. The `<col>` reads it ahead of the
- * width React renders, so removing it shows React's latest width, whatever changed during the drag.
- */
-const PREVIEW_WIDTH = "--_data-table-column-preview";
-
-/** The width in px that one arrow key press adds or removes. */
-const KEYBOARD_STEP = 10;
-
-/**
- * How far in px the pointer moves from the press before a drag on a weighted table changes a width.
- * Freezing the table saves every visible column in px, so a press whose pointer jitters by a
- * fraction of a pixel, as a touch contact or a zoomed or high-resolution pointer may, must not do it.
- * 1px is the smallest change a whole-pixel target makes.
- */
-const DRAG_THRESHOLD = 1;
-
-/**
- * The attribute a drag sets on a weighted table, which lays it out as a pixel table for the drag;
- * see `data-table-variants.ts` and `table-container.tsx`.
- */
-const FROZEN = "data-resizing";
-
-/**
- * The bounds of a column that is `size` px wide, from `columnBoundsOf`, with the minimum
- * never above `size`, so the range contains the width.
- */
-function boundsOf(column: ResizeColumnSource, size: number): ColumnBounds {
-  const { min, max } = columnBoundsOf(column);
-  return { min: Math.min(min, size), max };
-}
-
-/**
- * A whole-pixel width inside the bounds. TanStack clamps a width only when it reads one, so the
- * handle clamps before it writes, and the app never stores a width the table cannot show.
- */
-function clampSize(size: number, bounds: ColumnBounds): number {
-  return Math.min(Math.max(Math.round(size), bounds.min), bounds.max);
-}
-
-/** `1` when a larger clientX widens the column, and `-1` in a right-to-left layout. */
-function directionOf(element: Element): 1 | -1 {
-  return windowOf(element).getComputedStyle(element).direction === "rtl" ? -1 : 1;
-}
-
-/**
- * The `<col>` elements of the handle's table, which `DataTable.Header` renders for a sized table, by
- * column id. Column ids may hold any character, so the lookup reads the attribute in script instead
- * of building a selector from the id.
- */
-function colsOf(table: HTMLTableElement | null): ReadonlyMap<string, HTMLElement> {
-  const cols = new Map<string, HTMLElement>();
-  for (const col of table?.querySelectorAll(":scope > colgroup > col") ?? []) {
-    if (isHTMLElement(col) && col.dataset.columnId !== undefined) {
-      cols.set(col.dataset.columnId, col);
-    }
-  }
-  return cols;
-}
-
-/**
- * The border-box width of a header cell in px with its fraction, as the layout sets it. Unlike
- * `getBoundingClientRect`, it ignores a transform on an ancestor, such as `scale()`.
- */
-function borderBoxWidth(cell: HTMLElement): number {
-  const style = windowOf(cell).getComputedStyle(cell);
-  const width = Number.parseFloat(style.width);
-  if (style.boxSizing === "border-box") {
-    return width;
-  }
-  return [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce(
-    (sum, length) => sum + Number.parseFloat(length),
-    width
-  );
-}
-
-/**
- * The rendered width in px of each visible leaf column of the table, from the header cells
- * `DataTable.Header` marks with `data-column-id`. The widths keep their fractions, so together they
- * are as wide as the table.
- */
-function measureColumns(table: HTMLTableElement): ColumnWidths {
-  const widths = new Map<string, number>();
-  for (const cell of table.querySelectorAll(":scope > thead > tr > th[data-column-id]")) {
-    if (isHTMLElement(cell) && cell.dataset.columnId !== undefined) {
-      widths.set(cell.dataset.columnId, borderBoxWidth(cell));
-    }
-  }
-  return widths;
-}
-
-/** Column widths in px, by column id. */
-type ColumnWidths = ReadonlyMap<string, number>;
-
-/**
- * How far in px a measured width may sit from a bound and still count as at it. Layout draws widths
- * in 64ths of a px, so a column at a bound that is not a whole 64th renders up to 1/64px past it or
- * short of it, and a computed width prints three decimals, which adds up to 0.0005px. The extra
- * 0.0005px covers float error.
- */
-const LAYOUT_PRECISION = 1 / 64 + 0.001;
-
-/**
- * A measured width within the bounds `min` to `max`, set to a bound when it lies within
- * `LAYOUT_PRECISION` of it. The clamp applies `max` last, as the layout and TanStack do.
- */
-function boundedWidth(width: number, min: number, max: number): number {
-  const clamped = Math.min(Math.max(width, min), max);
-  if (Math.abs(clamped - max) <= LAYOUT_PRECISION) {
-    return max;
-  }
-  return Math.abs(clamped - min) <= LAYOUT_PRECISION ? min : clamped;
-}
-
-/**
- * The px widths a weighted table writes to `columnSizing` on its first resize: each visible
- * column's measured width within its own bounds, and its px width for a column the layout already
- * gives px. A measured width that a fraction of a px puts past a bound or short of it takes that
- * bound, in the drag's preview and in the commit alike. The commit moves no column the preview did
- * not, and a key toward the bound a column sits at changes nothing.
- *
- * @param layout - The table's layout now. A column it no longer shows gets no entry.
- * @param measured - The header cell widths the input measured.
- * @returns The widths to write, by column id.
- */
-function boundedSnapshot(layout: TableLayout, measured: ColumnWidths): ColumnWidths {
-  const widths = new Map<string, number>();
-  for (const track of layout.tracks) {
-    if (track._tag === "pixels") {
-      widths.set(track.id, track.px);
-      continue;
-    }
-    const width = measured.get(track.id);
-    if (width !== undefined) {
-      widths.set(track.id, boundedWidth(width, track.base, track.maxSize));
-    }
-  }
-  return widths;
-}
 
 /**
  * Where an input starts: the column's width, its bounds, and on a weighted table the px widths the
@@ -203,32 +82,9 @@ type DragSession = {
   size: number;
   /** Whether the drag has changed the width yet, which writes its previews. */
   moved: boolean;
+  /** Removes a weighted drag's freeze, once the drag has frozen the table. */
+  thaw: (() => void) | undefined;
 };
-
-/**
- * A column's own `columnSizing` entry. An inherited member, such as `constructor`, is no entry.
- *
- * @param sizing - The table's `columnSizing`, or `undefined` without one.
- * @param id - The column's id.
- * @returns The entry, or `undefined` when the column has none.
- */
-function ownEntry(sizing: ColumnSizingState | undefined, id: string): number | undefined {
-  return sizing !== undefined && Object.hasOwn(sizing, id) ? sizing[id] : undefined;
-}
-
-/**
- * Whether `columnSizing` still holds the entries a drag recorded at its press.
- *
- * @param saved - The recorded entries by column id, `undefined` for a column without one.
- * @param sizing - The table's `columnSizing` now.
- * @returns `true` when every recorded entry is unchanged.
- */
-function sameEntries(
-  saved: ReadonlyMap<string, number | undefined>,
-  sizing: ColumnSizingState | undefined
-): boolean {
-  return [...saved].every(([id, entry]) => ownEntry(sizing, id) === entry);
-}
 
 /**
  * The weighted drag in progress in each table, by `tableIdentity`, so every view of a table shares
@@ -252,7 +108,8 @@ function clearPreview(session: DragSession): void {
   for (const col of session.cols.values()) {
     col.style.removeProperty(PREVIEW_WIDTH);
   }
-  session.table?.removeAttribute(FROZEN);
+  session.thaw?.();
+  session.thaw = undefined;
   if (tableDrags.get(session.lock) === session) {
     tableDrags.delete(session.lock);
   }
@@ -266,47 +123,11 @@ function freeze(session: DragSession): void {
   if (session.snapshot === undefined) {
     return;
   }
-  session.table?.setAttribute(FROZEN, "");
+  if (session.table !== null) {
+    session.thaw = freezeTable(session.table);
+  }
   for (const [id, width] of session.snapshot) {
     session.cols.get(id)?.style.setProperty(PREVIEW_WIDTH, `${String(width)}px`);
-  }
-}
-
-/** A key the handle handles. */
-type ResizeKey = "Enter" | "ArrowRight" | "ArrowLeft" | "Home" | "End";
-
-/** The key as a `ResizeKey`, or `undefined` for a key the handle leaves alone. */
-function resizeKeyOf(key: string): ResizeKey | undefined {
-  switch (key) {
-    case "Enter":
-    case "ArrowRight":
-    case "ArrowLeft":
-    case "Home":
-    case "End":
-      return key;
-    default:
-      return undefined;
-  }
-}
-
-/**
- * The width a key moves the column to, or `"reset"` for Enter. Enter resets the column to its
- * default width, as a double-click does. End moves only to a maximum the column sets, since
- * TanStack's default is out of reach. Without one it keeps the width, and the key stays with the
- * handle instead of scrolling the page.
- */
-function keyTarget(key: ResizeKey, size: number, bounds: ColumnBounds, direction: 1 | -1): number | "reset" {
-  switch (key) {
-    case "Enter":
-      return "reset";
-    case "ArrowRight":
-      return clampSize(size + KEYBOARD_STEP * direction, bounds);
-    case "ArrowLeft":
-      return clampSize(size - KEYBOARD_STEP * direction, bounds);
-    case "Home":
-      return bounds.min;
-    case "End":
-      return bounds.max < DEFAULT_MAX_SIZE ? bounds.max : size;
   }
 }
 
@@ -443,7 +264,7 @@ function ResizeHandleControl({
   // A weighted column announces TanStack's width until its cell has been measured, as on the server.
   // The bounds and the keys use the exact width, and only the announced text rounds.
   const rendered = weighted ? (measured ?? column.getSize()) : column.getSize();
-  const bounds = boundsOf(column, rendered);
+  const bounds = boundsAt(column, rendered);
   // A measured width may pass a bound by a fraction of a px. The value stays within the bounds, and
   // the text names the width the user sees.
   const valueNow = Math.min(previewSize ?? rendered, bounds.max);
@@ -458,11 +279,11 @@ function ResizeHandleControl({
     const table = handle.closest("table");
     if (layout?._tag !== "weighted" || table === null) {
       const size = column.getSize();
-      return { size, bounds: boundsOf(column, size), snapshot: undefined };
+      return { size, bounds: boundsAt(column, size), snapshot: undefined };
     }
-    const snapshot = boundedSnapshot(layout, measureColumns(table));
+    const snapshot = boundedSnapshot(layout.tracks, measureColumns(table));
     const size = (weighted ? snapshot.get(column.id) : undefined) ?? column.getSize();
-    return { size, bounds: boundsOf(column, size), snapshot };
+    return { size, bounds: boundsAt(column, size), snapshot };
   };
 
   /**
@@ -572,6 +393,7 @@ function ResizeHandleControl({
               : new Map([...start.snapshot.keys()].map((id) => [id, ownEntry(sizing, id)])),
           size: start.size,
           moved: false,
+          thaw: undefined,
         };
         drag.current = session;
         if (session.lock !== undefined) {
@@ -584,13 +406,15 @@ function ResizeHandleControl({
         if (session === undefined || event.pointerId !== session.pointerId) {
           return;
         }
-        const delta = (event.clientX - session.startX) * session.direction;
-        // At the press the column keeps its exact start width, so a click on a fractional width
-        // writes nothing. A weighted drag stays at the press within `DRAG_THRESHOLD`, also when it
-        // comes back. Elsewhere the rounded target compares with the exact width.
-        const atPress =
-          session.snapshot === undefined ? !session.moved && delta === 0 : Math.abs(delta) < DRAG_THRESHOLD;
-        const size = atPress ? session.startSize : clampSize(session.startSize + delta, session.bounds);
+        const size = dragTarget(
+          {
+            startSize: session.startSize,
+            bounds: session.bounds,
+            weighted: session.snapshot !== undefined,
+            moved: session.moved,
+          },
+          (event.clientX - session.startX) * session.direction
+        );
         if (!session.moved) {
           if (size === session.startSize) {
             return;

@@ -4,14 +4,20 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { OPERATORS } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { summarize } from "@elmeragroup/fuse-core/components/data-table-filter/filter-summary";
+import { enUS } from "@elmeragroup/fuse-core/components/data-table-filter/intl/en-US";
+import { fiFI } from "@elmeragroup/fuse-core/components/data-table-filter/intl/fi-FI";
+import { nbNO } from "@elmeragroup/fuse-core/components/data-table-filter/intl/nb-NO";
+import { svSE } from "@elmeragroup/fuse-core/components/data-table-filter/intl/sv-SE";
+import { operatorKey } from "@elmeragroup/fuse-core/components/data-table-filter/operator-keys";
+import {
+  matchOptions,
+  OPTION_LIMIT,
+  snapshotOrder,
+} from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+
 import type { OptionFilterField } from "./filter-fields";
-import { OPERATORS } from "./filter-model";
-import { summarize } from "./filter-summary";
-import { enUS } from "./intl/en-US";
-import { fiFI } from "./intl/fi-FI";
-import { nbNO } from "./intl/nb-NO";
-import { svSE } from "./intl/sv-SE";
-import { matchOptions, OPTION_LIMIT, snapshotOrder } from "./option-list";
 
 const STATUS: OptionFilterField = {
   kind: "option",
@@ -184,6 +190,13 @@ describe("dictionary", () => {
   ] as const)("%s has a row for every operator", (_locale, rows) => {
     const missing = operatorRows.filter((key) => !Object.hasOwn(rows, key));
     expect(missing).toEqual([]);
+  });
+
+  it("names an operator by its own kind's row, and not by another kind's", () => {
+    expect(operatorKey("number", "isBetween")).toBe("number.isBetween");
+    expect(operatorKey("boolean", "isNot")).toBe("boolean.isNot");
+    expect(operatorKey("text", "isBetween")).toBeUndefined();
+    expect(operatorKey("option", "includes")).toBeUndefined();
   });
 
   it("names a value list's search in each locale", () => {

@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
+import * as View from "effect/ui/View";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -39,6 +40,8 @@ const BoxProps = Schema.Struct({
   required: Schema.Boolean,
   /** Whether the Field around the box is disabled. The box takes `field.disabled`, as the kit asks. */
   fieldDisabled: Schema.Boolean,
+  /** Whether the indicator is a bare `View.ElementBuilder`, with none of Html's chain. */
+  bareIndicator: Schema.Boolean,
   value: Schema.optional(Schema.String),
   uncheckedValue: Schema.optional(Schema.String),
 });
@@ -53,6 +56,7 @@ const BOX: BoxOptions = {
   invalid: false,
   required: false,
   fieldDisabled: false,
+  bareIndicator: false,
 };
 
 const BoxMessage = UiSchema.TaggedEnum({ Toggled: { checked: Schema.Boolean } });
@@ -94,7 +98,22 @@ const Box = Html.component({
                 uncheckedValue: h.props.uncheckedValue,
               },
               onEmit: { Toggled: ({ checked }) => BoxMessage.Toggled({ checked }) },
-              view: (checkbox) => checkbox.root(field.control(h.button)).children(checkbox.indicator(h.span)),
+              view: (checkbox) =>
+                checkbox
+                  .root(field.control(h.button))
+                  .children(
+                    checkbox.indicator(
+                      h.props.bareIndicator
+                        ? new View.ElementBuilder<
+                            never,
+                            never,
+                            Html.EventsOf<"span">,
+                            HTMLSpanElement,
+                            "span"
+                          >("span")
+                        : h.span
+                    )
+                  ),
             }),
             field.label(h.label).children("Terms"),
             field.error(h.div)?.children("Accept the terms")
@@ -170,6 +189,13 @@ describe("Checkbox", () => {
     await expect.element(terms()).toHaveAttribute("aria-checked", "false");
     expect(glyphPaths(element(terms()))).toEqual([]);
     expect(element(terms()).querySelector('[data-slot="checkbox-indicator"]')).not.toBeNull();
+  });
+
+  it("draws the glyph in a bare element builder's indicator", async () => {
+    // A kit part takes any builder of its tag; the base builder has no `children` of its own.
+    mountBox({ checked: true, bareIndicator: true });
+    await expect.element(terms()).toHaveAttribute("aria-checked", "true");
+    expect(glyphPaths(element(terms()))).toEqual(CheckGlyph.bold);
   });
 
   it("ignores presses while read-only, and stays focusable", async () => {

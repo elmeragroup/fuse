@@ -6,10 +6,21 @@
 // never imports the Root's orchestration.
 
 import { createContext, use, useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import type {
+  DataTableFilterState,
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
+import type { ListField, OptionOrder } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
+import { resolveFocusTarget } from "@elmeragroup/fuse-core/dom/data-table-filter/filter-focus";
+import type { StripPress } from "@elmeragroup/fuse-core/dom/data-table-filter/strip-press";
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
 
 import type { SupportedLocale } from "../../intl/locale-context";
@@ -17,11 +28,6 @@ import { DataTableFilterCompositionError } from "./data-table-filter-error";
 import type { DataTableFilterCompositionRule } from "./data-table-filter-error";
 import type { FacetReader } from "./filter-facets";
 import type { FilterField, FilterFieldMap } from "./filter-fields";
-import { resolveFocusTarget } from "./filter-focus";
-import type { DataTableFilterState, FilterKind, FilterOperator, FilterValue } from "./filter-model";
-import type { DataTableFilterStringKey } from "./intl";
-import type { ListField, OptionOrder } from "./option-list";
-import type { StripPress } from "./strip-press";
 
 export type { FacetReader } from "./filter-facets";
 
@@ -410,9 +416,9 @@ export type ValueList = {
   /** The listed field's column id. */
   readonly fieldId: string;
   /** The listed field. */
-  readonly field: ListField;
+  readonly field: ListField<ReactNode>;
   /** The list's order, fixed as it opened. */
-  readonly order: OptionOrder;
+  readonly order: OptionOrder<ReactNode>;
   /** The list's search. */
   readonly query: string;
   /** The locale's matcher, the one the list filters its rows with. */

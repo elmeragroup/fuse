@@ -46,37 +46,32 @@ const Customer = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const p = h.props;
-    return DescriptionList(h, {
-      view: (list) =>
-        list.root(h.div.attrs({ id: "customer", "data-track": "profile" })).children(
-          list.heading(p.level === "h2" ? h.h2 : h.h3).children("Customer"),
-          list.content(h.dl, { layout: p.layout, dividers: p.outerDividers }).children(
-            ROWS.map(([term, details]) =>
-              list
-                .item(h.div.key(term).attr("data-testid", `row-${term}`))
-                .children(list.term(h.dt).children(term), list.details(h.dd).children(details))
-            ),
-            list
-              .item(h.div)
-              .children(
-                list.term(h.dt).children("Nested"),
-                list
-                  .details(h.dd)
-                  .children(
-                    list
-                      .content(h.dl, { dividers: p.nestedDividers })
-                      .children(
-                        ["Nested first", "Nested second"].map((term) =>
-                          list
-                            .item(h.div.key(term))
-                            .children(list.term(h.dt).children(term), list.details(h.dd).children("Value"))
-                        )
-                      )
+    return DescriptionList.Root(h)
+      .attrs({ id: "customer", "data-track": "profile" })
+      .children(
+        DescriptionList.Heading(h, { element: p.level === "h2" ? h.h2 : h.h3 }).children("Customer"),
+        DescriptionList.Content(h, { layout: p.layout, dividers: p.outerDividers }).children(
+          ROWS.map(([term, details]) =>
+            DescriptionList.Item(h, { element: h.div.key(term).attr("data-testid", `row-${term}`) }).children(
+              DescriptionList.Term(h).children(term),
+              DescriptionList.Details(h).children(details)
+            )
+          ),
+          DescriptionList.Item(h).children(
+            DescriptionList.Term(h).children("Nested"),
+            DescriptionList.Details(h).children(
+              DescriptionList.Content(h, { dividers: p.nestedDividers }).children(
+                ["Nested first", "Nested second"].map((term) =>
+                  DescriptionList.Item(h, { element: h.div.key(term) }).children(
+                    DescriptionList.Term(h).children(term),
+                    DescriptionList.Details(h).children("Value")
                   )
+                )
               )
+            )
           )
-        ),
-    });
+        )
+      );
   },
 });
 

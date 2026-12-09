@@ -16,53 +16,86 @@
  *
  * **Decided differences from React Fuse**
  *
- * - The filter's rule takes the element's one mount, since `Input` returns the builder rather
- *   than a view, so a filtered input's builder carries no mount of its own. React Fuse merges its
- *   listener into the caller's `ref`.
+ * - An input given `filter`, `"numeric"` or `"off"`, returns the filter's owner, a headless
+ *   component that draws the input, since the filter's rule needs a layer of its own beside a mount
+ *   the consumer sets on `element`. Put native attributes on `element`, and give two filtered inputs
+ *   in one view each their own `key`, or a key on `element`. `"off"` keeps the owner and filters
+ *   nothing, so pass `filter: digitsOnly ? "numeric" : "off"` for a filter that turns on and off,
+ *   and the input keeps its focus and selection. An input whose `filter` is left out or `undefined`
+ *   returns the builder, as the kit's Input does, and takes the kit's `{ input }` helper in place of
+ *   `h`. React Fuse merges its listener into the caller's `ref`.
  */
-import { Input as KitInput } from "effect/ui/kit";
-import type { InputElement } from "effect/ui/kit";
+import type * as Html from "effect/ui/html/Html";
+import type { Input as KitInput, InputElement } from "effect/ui/kit";
 
 import { inputVariants } from "@elmeragroup/fuse-core/components/input/input-class";
 
-import { numericInput } from "./internal/numeric-filter";
-import { styled } from "./internal/styled";
+import { filterableInput, makeNumericFilter } from "./internal/numeric-filter";
+import type { FilterOptions, InputFilter, NumericInput } from "./internal/numeric-filter";
+import { ownerKey, styled } from "./internal/styled";
+
+export type { InputFilter };
 
 /** The control size: `default`, the md control size, or `sm`. */
 export type InputSize = NonNullable<NonNullable<Parameters<typeof inputVariants>[0]>["size"]>;
 
-/** Options for `Input`: the kit's options and Fuse's `size` and `filter`. */
+/** Options for `Input`: the kit's options and Fuse's `size`. */
 export type InputOptions<Msg, R> = Parameters<typeof KitInput<Msg, R>>[1] & {
   /** The control size. `default` when left out. */
   readonly size?: InputSize | undefined;
-  /**
-   * Keeps digits only: `onUpdate` reports the edit's digits, and `maxlength` counts the digits of
-   * an insertion that mixes in other characters. It writes `inputmode="numeric"` unless `element`
-   * has an `inputmode`, and takes the element's one mount.
-   */
-  readonly filter?: "numeric" | undefined;
+  /** Leave it out, or pass `undefined`, for an unfiltered input; see `NumericInputOptions` to filter. */
+  readonly filter?: undefined;
 };
 
+/** Options for a filtered `Input`: `Input`'s options, the `filter` and the key of its owner. */
+export type NumericInputOptions<Msg, R> = FilterOptions<InputOptions<Msg, R>>;
+
+/** Options for an `Input` whose `filter` may be left out, such as options built ahead of the call. */
+type MaybeFilteredInputOptions<Msg, R> = Omit<NumericInputOptions<Msg, R>, "filter"> & {
+  readonly filter?: InputFilter | undefined;
+};
+
+/** The filter's owner of Fuse's Input. */
+const NumericFilterOwner = makeNumericFilter("Input");
+
 /**
- * Fuse's Input drawn on the kit's input. It returns the kit call's own result, the `<input>` builder.
+ * Fuse's Input drawn on the kit's input. With `filter` left out or `undefined`, it returns the kit
+ * call's own result, the `<input>` builder. With `filter`, `"numeric"` or `"off"`, it returns the
+ * filter's owner, a headless component that draws the kit's input.
  *
  * @template Msg - The message an edit sends.
  * @template R - The element's requirements.
- * @param h - The consumer's view helper.
- * @param options - The kit's options, `size` and `filter`.
- * @returns The `<input>` builder.
+ * @param h - The consumer's view helper, or the kit's `{ input }` helper for an unfiltered input.
+ * @param options - The kit's options, `size`, and `filter` with its `key`.
+ * @returns The `<input>` builder, or the filter's owner.
  */
-export const Input = <Msg, R = never>(
+export function Input<Msg, R = never>(
   h: { readonly input: InputElement<Msg> },
   options: InputOptions<Msg, R>
-): InputElement<Msg, R> => {
-  const { size = "default", element, filter, ...kit } = options;
+): InputElement<Msg, R>;
+export function Input<Msg, R = never>(
+  h: Html.H<Msg>,
+  options: NumericInputOptions<Msg, R>
+): NumericInput<Msg, R>;
+export function Input<Msg, R = never>(
+  h: Html.H<Msg>,
+  options: MaybeFilteredInputOptions<Msg, R>
+): InputElement<Msg, R> | NumericInput<Msg, R>;
+export function Input<Msg, R = never>(
+  h: Html.H<Msg> | { readonly input: InputElement<Msg> },
+  options: MaybeFilteredInputOptions<Msg, R>
+): InputElement<Msg, R> | NumericInput<Msg, R> {
+  // Each option is read by name, so options that inherit a field, such as a `filter` getter, keep it.
+  const { element, props, onUpdate, key } = options;
+  const size = options.size ?? "default";
   const base: InputElement<Msg, R> = styled(
     (element ?? h.input).attrs({ "data-slot": "input", "data-size": size, "data-skeleton-part": "input" }),
     inputVariants({ size })
   );
-  return KitInput<Msg, R>(
+  return filterableInput<Msg, R>(
     h,
-    filter === "numeric" ? { ...kit, ...numericInput(base, kit.onUpdate) } : { ...kit, element: base }
+    NumericFilterOwner,
+    { key: ownerKey(key, element), filter: options.filter },
+    { element: base, props, onUpdate }
   );
-};
+}

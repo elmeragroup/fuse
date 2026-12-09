@@ -6,12 +6,23 @@
 import { createContext, use, useCallback, useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
-import { DataTableFilterCompositionError } from "./data-table-filter-error";
-import type { DraftValues, EditorDraft } from "./editor-draft";
-import type { FilterField, FilterFieldOfKind } from "./filter-fields";
-import type { FilterKind, FilterOperator, FilterValue } from "./filter-model";
+import type {
+  DraftValues,
+  EditorDraft,
+} from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
+import type {
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 
-export type { DraftValues, EditorDraft } from "./editor-draft";
+import { DataTableFilterCompositionError } from "./data-table-filter-error";
+import type { FilterField, FilterFieldOfKind } from "./filter-fields";
+
+export type {
+  DraftValues,
+  EditorDraft,
+} from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 
 /** The editor a kind editor renders in. */
 export type EditorContextValue = {

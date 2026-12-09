@@ -1,13 +1,13 @@
 import { dateTimeFormat } from "@elmeragroup/fuse-core/internal/intl-cache";
-import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
-
 /**
  * Time labels for chart axes, tooltips, aria text and tables.
  * A slot is a period named by its start instant and interval. Every label reads that instant in an
  * explicit IANA zone, never the runtime's zone, so a server and a browser in any zones write the
  * same text. Fuse reads the zone rules through Intl and ships no zone database of its own.
  */
-import { asksForTime, formatDateTime } from "../../../intl/date-time-join";
+import { asksForTime, formatDateTime } from "@elmeragroup/fuse-core/intl/date-time-join";
+import { rangeSeparator } from "@elmeragroup/fuse-core/intl/range-separator";
+
 import type { SupportedLocale } from "../../../intl/locale-context";
 import { makeFormattedText } from "./formatted-text";
 import type { FormattedText, LabelRole } from "./formatted-text";

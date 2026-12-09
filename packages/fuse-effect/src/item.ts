@@ -60,10 +60,9 @@ import { ITEM_TITLE_CLASSES } from "@elmeragroup/fuse-core/components/item/item-
 import { separatorClass } from "@elmeragroup/fuse-core/components/separator/separator-class";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
-import { guardAriaDisabled } from "./internal/aria-disabled-guard";
 import { itemRoot } from "./internal/item-root";
 import type { ItemSize, ItemVariant } from "./internal/item-root";
-import { styled } from "./internal/styled";
+import { guardAriaDisabled, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 export type { ItemSize, ItemVariant } from "./internal/item-root";

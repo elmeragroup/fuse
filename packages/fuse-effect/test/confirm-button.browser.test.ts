@@ -1,6 +1,8 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -72,7 +74,8 @@ const Confirm = Html.component({
   },
   view: (h, model) => {
     const props = h.props;
-    const button = ConfirmButton(h, {
+    const named = ConfirmButton(h, {
+      element: props.ariaLabel === null ? undefined : h.button.attr("aria-label", props.ariaLabel),
       armed: model.armed,
       onArm: ConfirmMessage.Armed(),
       onConfirm: ConfirmMessage.Confirmed(),
@@ -89,7 +92,6 @@ const Confirm = Html.component({
             : undefined,
       armedAriaLabel: props.armedAriaLabel ?? undefined,
     });
-    const named = props.ariaLabel === null ? button : button.attr("aria-label", props.ariaLabel);
     const record = h.output
       .attr("aria-label", "Record")
       .children(
@@ -212,6 +214,70 @@ const SubmitForm = Html.component({
         h.output
           .attr("aria-label", "Record")
           .children(`confirms=${String(model.confirms)} submits=${String(model.submits)}`)
+      ),
+});
+
+const LayeredMessage = UiSchema.TaggedEnum({
+  Armed: {},
+  Confirmed: {},
+  Disarmed: {},
+  Submitted: {},
+  Settled: {},
+  Clicked: {},
+  Mounted: {},
+});
+
+/** The consumer's own mount on the button's element, which reports each time it runs. */
+const MarkMounted = Mount.make("Test.MarkMounted", {}, () => Effect.succeed(LayeredMessage.Mounted()));
+
+/**
+ * A submit ConfirmButton whose element carries the consumer's own click handler and mount. The
+ * confirming press starts the action, which leaves the button pending until Settle. The record counts
+ * the mount's runs, so an element the button replaces counts twice.
+ */
+const Layered = Html.component({
+  name: "Layered",
+  model: Schema.Struct({
+    armed: Schema.Boolean,
+    pending: Schema.Boolean,
+    submits: Schema.Finite,
+    clicks: Schema.Finite,
+    mounts: Schema.Finite,
+  }),
+  message: LayeredMessage,
+}).make({
+  init: () => ({ armed: false, pending: false, submits: 0, clicks: 0, mounts: 0 }),
+  update: {
+    Armed: ($) => $.evolve({ armed: () => true }),
+    Confirmed: ($) => $.evolve({ armed: () => false, pending: () => true }),
+    Disarmed: ($) => $.evolve({ armed: () => false }),
+    Submitted: ($) => $.evolve({ submits: (count) => count + 1 }),
+    Settled: ($) => $.evolve({ pending: () => false }),
+    Clicked: ($) => $.evolve({ clicks: (count) => count + 1 }),
+    Mounted: ($) => $.evolve({ mounts: (count) => count + 1 }),
+  },
+  view: (h, model) =>
+    h.form
+      .attr("aria-label", "Removal")
+      .on("submit", () => LayeredMessage.Submitted(), { preventDefault: true })
+      .children(
+        ConfirmButton(h, {
+          element: h.button.on("click", LayeredMessage.Clicked()).onMount(MarkMounted()),
+          armed: model.armed,
+          pending: model.pending,
+          onArm: LayeredMessage.Armed(),
+          onConfirm: LayeredMessage.Confirmed(),
+          onDisarm: LayeredMessage.Disarmed(),
+          props: { type: "submit" },
+          children: "Delete",
+          armedChildren: "Confirm delete",
+        }),
+        h.button.attr("type", "button").on("click", LayeredMessage.Settled()).children("Settle"),
+        h.output
+          .attr("aria-label", "Record")
+          .children(
+            `armed=${String(model.armed)} pending=${String(model.pending)} submits=${String(model.submits)} clicks=${String(model.clicks)} mounts=${String(model.mounts)}`
+          )
       ),
 });
 
@@ -390,5 +456,28 @@ describe("ConfirmButton", () => {
     expect([...button.children].map((child) => [child.localName, child.textContent])).toEqual([
       ["span", "Delete 3 items"],
     ]);
+  });
+  it("keeps one element, with the consumer's click handler and mount, through arming, confirming, pending and the next submit", async () => {
+    mountEffect((container, key) => BrowserHost.mount(Layered, {}, container, { key }));
+    await expect.poll(record).toBe("armed=false pending=false submits=0 clicks=0 mounts=1");
+    await userEvent.click(await buttonNamed("Delete"));
+    const button = await buttonNamed("Confirm delete");
+    // The arming press sends the consumer's click too, and leaves the form alone.
+    await expect.poll(record).toBe("armed=true pending=false submits=0 clicks=1 mounts=1");
+    await userEvent.click(button);
+    await expect.poll(record).toBe("armed=false pending=true submits=1 clicks=2 mounts=1");
+    await expect.element(button).toHaveAttribute("aria-busy", "true");
+    expect(document.activeElement).toBe(button);
+    // While pending the press reaches the consumer's handler, and the button sends and submits
+    // nothing. The pointer cannot press an `aria-disabled` button, so the click is the DOM's.
+    button.click();
+    await expect.poll(record).toBe("armed=false pending=true submits=1 clicks=3 mounts=1");
+    expect(document.activeElement).toBe(button);
+    await userEvent.click(await buttonNamed("Settle"));
+    await expect.element(button).not.toHaveAttribute("aria-busy");
+    await userEvent.click(button);
+    await expect.poll(record).toBe("armed=true pending=false submits=1 clicks=4 mounts=1");
+    await userEvent.click(button);
+    await expect.poll(record).toBe("armed=false pending=true submits=2 clicks=5 mounts=1");
   });
 });

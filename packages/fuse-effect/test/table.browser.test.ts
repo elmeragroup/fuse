@@ -43,6 +43,7 @@ const Name = Schema.Literals([
   "forwarded-tabindex",
   "forwarded-label",
   "remounted-table",
+  "wrapped-table",
 ]);
 
 const MeterTable = Html.component({
@@ -78,7 +79,11 @@ const MeterTable = Html.component({
                       .attr("aria-label", model.renamed ? "Readings by month" : "Meter readings")
                       .attr("tabindex", model.ownsFocus ? "0" : undefined)
                       .forward((node) => node.key(model.ownsFocus ? "interactive" : "static"))
-                  : h.table;
+                  : name === "wrapped-table"
+                    ? h.table
+                        .attr("aria-label", "Meter readings")
+                        .forward((node) => h.div.attr("data-testid", "table-frame").children(node))
+                    : h.table;
     return h.div.children(
       h.h2.attr("id", "meter-heading").children("Readings in Oslo"),
       h.button.attr("type", "button").on("click", TableMessage.Widened()).children("Before"),
@@ -255,6 +260,13 @@ describe("Table", () => {
     await expect.poll(stop).toEqual(["-1", null]);
   });
 
+  it("keeps the stop for a table that a forward hook wraps in an element of its own", async () => {
+    mountTable("wrapped-table");
+    await expect.element(page.getByTestId("table-frame")).toBeInTheDocument();
+    await expect.poll(stop).toEqual(["0", "group"]);
+    expect(page.getByRole("group", { name: "Meter readings", exact: true }).element()).toBe(viewport());
+  });
+
   it('writes `scope="col"` on a column header unless it sets its own, and marks a selected row', async () => {
     mountTable("label");
     await expect.element(page.getByRole("table", { name: "Meter readings" })).toBeVisible();
@@ -338,16 +350,17 @@ const Facts = Html.component({
           { id: "number", label: "Meter number", value: "707057500012345678" },
           { id: "next", label: "Next reading", value: "Soon", loading: true },
         ],
-      }).children(
-        VerticalTableRow(h).children(
-          VerticalTableKey(h, { element: h.th.attr("scope", "row") }).children("Address"),
-          VerticalTableValue(h).children("Storgata 1")
-        ),
-        VerticalTableRow(h, { hidden: true }).children(
-          VerticalTableKey(h, { element: h.td }).children("Hidden"),
-          VerticalTableValue(h).children("Not shown")
-        )
-      )
+        children: [
+          VerticalTableRow(h).children(
+            VerticalTableKey(h, { element: h.th.attr("scope", "row"), children: "Address" }),
+            VerticalTableValue(h, { children: "Storgata 1" })
+          ),
+          VerticalTableRow(h, { hidden: true }).children(
+            VerticalTableKey(h, { element: h.td, children: "Hidden" }),
+            VerticalTableValue(h, { children: "Not shown" })
+          ),
+        ],
+      })
     ),
 });
 

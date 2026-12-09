@@ -1,0 +1,15 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index f086bb27666807ff5ebe12cc8b7d43dc516d9e5d..cbc7c2d43b478d6bee3fce634c91d3a33ded9450 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -750,7 +750,9 @@ function createGeneratePlugin(options) {
+ 					const mod = this.getModuleInfo(id);
+ 					const dtsId = filename_to_dts(id, languageContext);
+ 					const isDtsOnlyEntry = dtsOnlyEntries.get(dtsId)?.id === id;
+-					const isEntry = isDtsOnlyEntry || !!mod?.isEntry && (!entryMatcher || entryMatcher(path.relative(cwd, id)));
++					// Rolldown resolves the inputs concurrently, so an input that another module imports first
++					// transforms with `isEntry` still false. `buildStart` has resolved every named input.
++					const isEntry = isDtsOnlyEntry || (!!mod?.isEntry || inputAliasMap.has(id)) && (!entryMatcher || entryMatcher(path.relative(cwd, id)));
+ 					dtsMap.set(dtsId, {
+ 						code,
+ 						id,
