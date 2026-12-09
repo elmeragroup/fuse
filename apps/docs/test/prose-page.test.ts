@@ -41,8 +41,7 @@ const SOURCE = [
   "See [Theming](/handbook/theming#three-axes).",
   "",
   "<Demo",
-  '  section="handbook"',
-  '  slug="widgets"',
+  '  page="/handbook/widgets"',
   '  id="widget-demo"',
   '  title="A widget"',
   '  file="widget-demo.tsx">',
@@ -65,8 +64,9 @@ const input: ProsePageInput = {
   source: SOURCE,
   page: PAGE,
   label: "widgets/page.mdx",
-  readDemo: ({ section, slug, file }) =>
-    section === "handbook" && slug === "widgets" && file === "widget-demo.tsx"
+  leadLine: null,
+  readDemo: ({ route, file }) =>
+    route === "handbook/widgets" && file === "widget-demo.tsx"
       ? { sourcePath: "demos/widget-demo.tsx", source: "export const A = 1;" }
       : null,
   dataElements: new Map([
@@ -170,7 +170,7 @@ describe("prose page sections", () => {
     },
     {
       rule: "a level-3 demo before any second-level heading, whose <h3> the site renders under the title",
-      body: '<Demo section="handbook" slug="widgets" id="d" title="D" level={3} file="widget-demo.tsx" />',
+      body: '<Demo page="/handbook/widgets" id="d" title="D" level={3} file="widget-demo.tsx" />',
       problem: "line 2 opens an <h3> before any <h2>",
     },
     {
@@ -187,8 +187,13 @@ describe("prose page sections", () => {
     },
     {
       rule: 'a <Demo> whose level is the string "3", which the demo frame renders as an h2',
-      body: '<Demo section="handbook" slug="widgets" id="d" title="D" level="3" file="widget-demo.tsx" />',
+      body: '<Demo page="/handbook/widgets" id="d" title="D" level="3" file="widget-demo.tsx" />',
       problem: 'line 2 gives the <Demo> "d" a level other than level={2} or level={3}',
+    },
+    {
+      rule: "a <Demo> that names another page, whose demos folder the reader would not look in",
+      body: '<Demo page="/handbook/gadgets" id="d" title="D" file="widget-demo.tsx" />',
+      problem: 'line 2 names a <Demo> page "/handbook/gadgets" on the /handbook/widgets page',
     },
     {
       rule: "a reference-style link, whose definition another section may hold",
@@ -202,7 +207,7 @@ describe("prose page sections", () => {
     },
     {
       rule: "a section element inside a demo, which would print none of its sections",
-      body: '<Demo section="handbook" slug="widgets" id="d" title="D" file="widget-demo.tsx">\n\n<WidgetFiles />\n\n</Demo>',
+      body: '<Demo page="/handbook/widgets" id="d" title="D" file="widget-demo.tsx">\n\n<WidgetFiles />\n\n</Demo>',
       problem: "line 4 renders <WidgetFiles /> inside a <Demo>, which prints none of its sections",
     },
     {
@@ -234,6 +239,57 @@ describe("prose page sections", () => {
     expect(Result.isFailure(result) ? result.failure.message : "no problem").toContain(
       `widgets/page.mdx: ${problem}`
     );
+  });
+});
+
+describe("a guidance page's own markdown", () => {
+  it("skips the frontmatter and prints a GitHub table as written, under the line numbers of the file", () => {
+    // Unit under test: proseSections. Oracle: the page below, whose frontmatter must not reach the
+    // twin, whose table the twin prints as the author wrote it, and whose stray prose sits on line 13.
+    const frontmatter = ["---", "title: Widgets", "description: How widgets work.", "---", ""];
+    const page = (body: string): string =>
+      [...frontmatter, '<DocsPage href="/handbook/widgets">', "", body, "", "</DocsPage>", ""].join("\n");
+    const table = ["| Moment | Owner |", "| --- | --- |", "| Someone submits | `Fuse` |"].join("\n");
+    const sections = Result.getOrThrow(
+      proseSections({ ...input, source: page(`<h2 id="behavior">Behavior</h2>\n\n${table}`) })
+    );
+
+    expect(sections.map(({ markdown }) => markdown)).toEqual([
+      "# Widgets\n\nHow widgets work.",
+      `## Behavior\n\n${table}`,
+    ]);
+    const failed = proseSections({ ...input, source: page("<WidgetFiles />\n\nStray prose.") });
+    expect(Result.isFailure(failed) ? failed.failure.message : "no problem").toContain(
+      "widgets/page.mdx: line 10 follows <WidgetFiles>"
+    );
+    // An editor may save the page with a byte-order mark before its frontmatter.
+    const marked = proseSections({
+      ...input,
+      source: `﻿${page(`<h2 id="behavior">Behavior</h2>\n\n${table}`)}`,
+    });
+    expect(Result.getOrThrow(marked).map(({ markdown }) => markdown)).toEqual([
+      "# Widgets\n\nHow widgets work.",
+      `## Behavior\n\n${table}`,
+    ]);
+    // Or with CRLF line breaks, which the MDX compiler accepts.
+    const crlf = proseSections({
+      ...input,
+      source: page(`<h2 id="behavior">Behavior</h2>\n\n${table}`).replaceAll("\n", "\r\n"),
+    });
+    expect(Result.getOrThrow(crlf).map(({ markdown }) => markdown)).toEqual([
+      "# Widgets\n\nHow widgets work.",
+      `## Behavior\n\n${table}`,
+    ]);
+  });
+
+  it("prints the lead line after the lede, as a Guidelines page links its component's Code twin", () => {
+    // Oracle: the lead section written out by hand, title, lede, then the line.
+    const source =
+      '<DocsPage href="/handbook/widgets">\n\n<h2 id="behavior">Behavior</h2>\n\nText.\n\n</DocsPage>\n';
+    const [lead] = Result.getOrThrow(
+      proseSections({ ...input, source, leadLine: "Code: [Widget](/components/widget.md)" })
+    );
+    expect(lead?.markdown).toBe("# Widgets\n\nHow widgets work.\n\nCode: [Widget](/components/widget.md)");
   });
 });
 

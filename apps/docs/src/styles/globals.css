@@ -313,6 +313,63 @@
    stripes; a part that fills a band names its dark-scheme role through this variant. */
 @custom-variant landing-dark (&:where([data-theme="dark"] *));
 
+/* Inside a guidance page's prose, which `DocsPage` marks `data-guidance`. Its markdown tables take
+   the guidance look through this variant, and every other page keeps the site's tables. */
+@custom-variant guidance (&:where([data-guidance] *));
+
+/* A guidance page's Related list draws each entry as a card. The MDX list keeps its role through
+   `role="list"` (`MdxUl`), which WebKit needs once the markers go. An entry with exactly one link,
+   and no link inside its other children, is one press target: its link stretches over the card,
+   which shows the link's focus ring. An entry with more links keeps each link's own target and
+   ring. */
+[data-guidance] h2#related + ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  padding-inline-start: 0;
+
+  & > li {
+    position: relative;
+    margin: 0;
+    padding: 0.875rem 1rem;
+    border: 1px solid --theme(--color-border);
+    border-radius: --theme(--radius-md);
+    color: --theme(--color-muted-foreground);
+  }
+
+  & > li > a {
+    color: --theme(--color-foreground);
+    font-weight: 500;
+  }
+
+  & > li:has(> a:only-of-type):not(:has(> :not(a) a)) {
+    &:hover {
+      background: --theme(--color-muted);
+    }
+
+    &:has(> a:focus-visible) {
+      outline: 2px solid --theme(--color-ring);
+      outline-offset: 2px;
+    }
+
+    & > a {
+      text-decoration: none;
+    }
+
+    & > a:focus-visible {
+      outline: none;
+    }
+
+    & > a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+  }
+}
+
 /* TrøndelagKraft's hero photo starts on a diagonal, cut out of its own box. */
 @utility landing-angle {
   clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);

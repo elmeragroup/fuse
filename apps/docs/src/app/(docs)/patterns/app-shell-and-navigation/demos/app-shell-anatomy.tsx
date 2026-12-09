@@ -8,7 +8,7 @@ import { Heading } from "@elmeragroup/fuse/heading";
 import { Tabs } from "@elmeragroup/fuse/tabs";
 import { Text } from "@elmeragroup/fuse/text";
 
-import { AnatomyMarker } from "../../../../../components/patterns/anatomy-marker";
+import { AnatomyMarker } from "../../../../../components/anatomy-marker";
 
 type Section = { readonly id: string; readonly label: string; readonly description: string };
 

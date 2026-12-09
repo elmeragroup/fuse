@@ -14,9 +14,26 @@ type SplitPage = {
   body: string;
 };
 
+/** The UTF-8 byte-order mark an editor may write at the top of a file. */
+const BYTE_ORDER_MARK = "\uFEFF";
+
+/**
+ * A page's text as every reader of its `---` fence reads it: without the byte-order mark an editor
+ * may write before the frontmatter, and with each CRLF or CR line break written as LF. The MDX
+ * compiler accepts both, so the component reader, the guidance reader, the prose reader and the
+ * MDX checks accept them too. The text keeps its lines, so every line number stays the file's own.
+ *
+ * @param source - The page's text as read from disk.
+ * @returns The text, without a leading byte-order mark and with LF line breaks.
+ */
+export function normalizedPageText(source: string): string {
+  const text = source.startsWith(BYTE_ORDER_MARK) ? source.slice(BYTE_ORDER_MARK.length) : source;
+  return text.replace(/\r\n?/gu, "\n");
+}
+
 /** Splits the `---` fenced frontmatter block off the top of the file. */
 export function splitFrontmatter(source: string, file: string): SplitPage {
-  const normalised = source.startsWith("﻿") ? source.slice(1) : source;
+  const normalised = normalizedPageText(source);
   if (!normalised.startsWith(`${FRONTMATTER_FENCE}\n`)) {
     throw new Error(`${file}: a component page must open with a frontmatter block`);
   }

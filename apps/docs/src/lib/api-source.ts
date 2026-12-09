@@ -27,7 +27,7 @@ import { componentApiFileName, docsRouteFile } from "./docs-route-files";
  * rendering an API section with no rows.
  */
 export function readComponentApi(slug: string, artifactSlug: string = slug): ComponentApiArtifact {
-  const location = docsRouteFile("components", slug, componentApiFileName(slug, artifactSlug));
+  const location = docsRouteFile(`components/${slug}`, componentApiFileName(slug, artifactSlug));
   let raw: string;
   try {
     raw = readFileSync(location.absolute, "utf8");

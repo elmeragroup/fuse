@@ -1,11 +1,9 @@
 /**
- * Which demos are Live code: every demo of a component page, and nothing on handbook or block
- * pages. The loader (`next.config.ts`'s Turbopack rule), its Vite twin for the tests, the demo
- * frame and the `/demo-source` route all ask here, so they cannot disagree. Node imports this
- * module by stripping types, so it keeps to erasable syntax.
+ * Which demos are Live code: every demo of a component page, the Code view, and nothing on a
+ * Guidelines, pattern, handbook or block page. The loader (`next.config.ts`'s Turbopack rule), its
+ * Vite twin for the tests, the demo frame and the `/demo-source` route all ask here, so they cannot
+ * disagree. Node imports this module by stripping types, so it keeps to erasable syntax.
  */
-
-import type { DocsRouteSection } from "../docs-route-files";
 
 /**
  * A component demo's module path, as Turbopack and Vite name it. A Vite id with a query, such as
@@ -23,12 +21,15 @@ export function isLiveCodeDemo(path: string): boolean {
   return LIVE_CODE_DEMO_PATH.test(path);
 }
 
+/** A component page's route under the `(docs)` route group: `components/<slug>`, and nothing deeper. */
+const COMPONENT_PAGE_ROUTE = /^components\/[^/]+$/u;
+
 /**
- * Whether a section's demo frames are Live code: a stage editor, and the edited source in the Code view.
+ * Whether a page's demo frames are Live code: a stage editor, and the edited source in the Code view.
  *
- * @param section - The docs section of the page.
- * @returns Whether the section is the component pages.
+ * @param route - The page's route under the `(docs)` route group, such as `components/button`.
+ * @returns Whether the route is a component page, the Code view; a Guidelines page below it is not.
  */
-export function hasLiveCode(section: DocsRouteSection): boolean {
-  return section === "components";
+export function hasLiveCode(route: string): boolean {
+  return COMPONENT_PAGE_ROUTE.test(route);
 }

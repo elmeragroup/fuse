@@ -1,9 +1,12 @@
+import * as Effect from "effect/Effect";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { API } from "typescript/sync";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { registeredMdxComponents } from "../scripts/lib/docs-inspection.ts";
+import { readMdxFiles } from "../scripts/lib/mdx-page-checks.ts";
 import { mdxTypeCheck, mdxTypeChecks } from "../scripts/lib/mdx-type-check.ts";
 import { docsRoot } from "../scripts/lib/paths.ts";
 
@@ -74,7 +77,10 @@ function typeCheck(pages: ReadonlyMap<string, string>, root: string): ReadonlyMa
     mkdirSync(path.dirname(path.join(src, file)), { recursive: true });
     writeFileSync(path.join(src, file), source);
   }
-  const { entry, checks } = mdxTypeChecks(src, registeredMdxComponents());
+  const { entry, checks } = mdxTypeChecks(
+    Effect.runSync(readMdxFiles(src, new Map())),
+    registeredMdxComponents()
+  );
   const stale = {
     file: STALE_CHECK,
     source: 'import { Gone } from "./nowhere";\n\nexport const gone = Gone;\n',
@@ -180,6 +186,28 @@ describe("mdxTypeChecks through the docs tsconfig", () => {
 
   it("leaves a stale check the entry does not import out of the program", () => {
     expect(checked.has(STALE_CHECK)).toBe(false);
+  });
+});
+
+describe("mdxTypeChecks from the read phase", () => {
+  let src = "";
+  afterAll(() => {
+    rmSync(src, { recursive: true, force: true });
+  });
+
+  it("builds each check from the text the read phase holds, not the file on disk", () => {
+    // Oracle: the text handed to the read phase, written out by hand. Generation writes files
+    // between its read phase and the checks, so a check that read the disk again could hold text
+    // the MDX check never saw.
+    src = mkdtempSync(path.join(tmpdir(), "mdx-type-checks-"));
+    const page = path.join(src, "widgets", "page.mdx");
+    mkdirSync(path.dirname(page), { recursive: true });
+    writeFileSync(page, '<ComponentIntro slug="on-disk" />\n');
+    const read = new Map([[page, '<ComponentIntro slug="read" />\n']]);
+    const { checks } = mdxTypeChecks(Effect.runSync(readMdxFiles(src, read)), new Set(["ComponentIntro"]));
+    expect(checks.map(({ file }) => file)).toEqual([checkOf("widgets/page.mdx")]);
+    expect(checks[0]?.source).toContain('slug={"read"}');
+    expect(checks[0]?.source).not.toContain("on-disk");
   });
 });
 

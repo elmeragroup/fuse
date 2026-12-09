@@ -2,7 +2,7 @@
   "name": "@elmeragroup/docs-catalog",
   "version": "0.0.0",
   "private": true,
-  "description": "The schema of the docs catalog, which the docs generation pass writes and the Fuse MCP server reads.",
+  "description": "The schema of the docs catalog, which the docs generation pass writes and the Fuse MCP server reads, and how an href names a docs page.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -10,6 +10,10 @@
     ".": {
       "types": "./src/catalog.ts",
       "import": "./src/catalog.ts"
+    },
+    "./href": {
+      "types": "./src/href.ts",
+      "import": "./src/href.ts"
     }
   },
   "scripts": {

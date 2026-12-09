@@ -1,0 +1,110 @@
+---
+title: Sign-in and signing
+description: BankID, Vipps and document signing. The steps, the waiting and the ways out.
+covers: [button, dialog, loader, alert, description-list, heading]
+order: 8
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { SignInDoAndDont } from "./demos/sign-in-do-and-dont";
+import { SignInFlow } from "./demos/sign-in-flow";
+
+export const metadata = patternMetadata("sign-in-and-signing");
+
+<DocsPage href="/patterns/sign-in-and-signing">
+
+<h2 id="when-to-use">When to use</h2>
+
+- Use this pattern when people prove who they are, or sign an agreement, with a method their market
+  trusts, such as BankID or Vipps.
+- The method runs in another app. Your screens keep people oriented while it works, and give them a
+  way out.
+- Fuse has no sign-in component and does not talk to BankID or Vipps. Your app runs the hand-off and
+  learns the result. This pattern builds the screens around it from [Button](/components/button),
+  [Dialog](/components/dialog), [Loader](/components/loader), [Alert](/components/alert) and
+  [DescriptionList](/components/description-list).
+
+<h2 id="method-marks">Method marks</h2>
+
+`@elmeragroup/fuse/icons` exports a mark for each method: `BankIdDna` for BankID, `BankIdSweden`
+for BankID in Sweden, and `Vipps`. Show only the methods the brand's market uses.
+
+The marks are drawn in white and vanish on a light fill, so put them on a filled button, such as
+Button's default variant. Mark one with `data-icon="inline-start"` to give its side the narrower
+icon padding. Button renders an SVG at 16px. Give the wide Vipps wordmark `size-auto` to keep its
+own size. See [Icons](/handbook/icons).
+
+<Demo page="/patterns/sign-in-and-signing" id="flow" title="The flow" file="sign-in-flow.tsx">
+  <SignInFlow />
+</Demo>
+
+Choose a method, then **Cancel** or **Simulate approval**. The demo's approve button stands in for
+the other app. The steps:
+
+1. **Choose a method.** One button per method, each with its mark and a verb, such as "Log in with
+   BankID".
+2. **Wait for the other app.** A Dialog says what to do in the other app, with a Loader and a way to
+   cancel. Cancel, Escape and a click outside all cancel the hand-off.
+3. **Before signing.** A DescriptionList shows exactly what people sign, then one button hands off
+   to BankID.
+4. **Result.** Focus moves to the heading of the new step. A cancel shows an Alert with **Try
+   again**.
+
+<h2 id="behavior">Behavior</h2>
+
+| Moment             | What happens                                                                                                                                                                                                                       | Owner                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| A method is chosen | Hand off to the provider.                                                                                                                                                                                                          | Your app                                |
+| Waiting            | Open a Dialog whose title and description say what to do in the other app, with a Loader and a Cancel button. Dialog keeps focus inside while it is open.                                                                          | Your app opens it, and Fuse traps focus |
+| Canceled or failed | Close the dialog and show an Alert whose `actionLabel` is "Try again". Keep anything people typed before they started.                                                                                                             | Your app                                |
+| Before signing     | Show exactly what will be signed, then hand off.                                                                                                                                                                                   | Your app                                |
+| Back in the app    | Move focus to the new step's heading. Pass it to `Dialog.Content`'s [`finalFocus`](/components/dialog#api-dialog-content), or see [App shell and navigation](/patterns/app-shell-and-navigation) when the result loads a new page. | Your app                                |
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+<DoAndDont>
+
+- Do pair the mark with a verb and the method's name: "Log in with BankID".
+- Don't use the mark alone as the button.
+- Do show what people sign before the bank app asks them.
+- Don't ask for a signature with no summary of what it covers.
+- Do keep a Cancel button in the waiting dialog, and let Escape cancel too.
+- Don't leave people waiting with no way out.
+
+<Demo
+  page="/patterns/sign-in-and-signing"
+  id="sign-in-do-and-dont"
+  title="Method buttons, summaries and waiting"
+  level={3}
+  file="sign-in-do-and-dont.tsx">
+  <SignInDoAndDont />
+</Demo>
+
+</DoAndDont>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- Marks that are decorative without a `title`, so the button text names the button.
+- Focus kept inside the waiting Dialog while it is open.
+- A Loader in a polite status region, announcing its `label`.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Give a mark a `title` only when it stands alone and carries meaning.
+- Say in the dialog's title and description what people do in the other app.
+- Move focus to the new heading when the result arrives.
+- Warn before a session times out, and let people extend it.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [Forms](/patterns/forms): what comes before signing.
+- [Loading](/patterns/loading): waiting on another app.
+- [App shell and navigation](/patterns/app-shell-and-navigation): where people land.
+- [Icons](/handbook/icons): the method marks and their sizing rules.
+
+</DocsPage>

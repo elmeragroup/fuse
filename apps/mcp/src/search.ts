@@ -14,7 +14,10 @@
  * one more entry in a list.
  */
 
-import type { CatalogDocument } from "@elmeragroup/docs-catalog";
+import type { CatalogDocument, CatalogKind } from "@elmeragroup/docs-catalog";
+
+import type { Query } from "./query.ts";
+import { readQuery, terms } from "./query.ts";
 
 /** One ranked result, a document with the section that matched it best. */
 export type Hit = {
@@ -47,95 +50,8 @@ export type Results = {
 /** The most characters of an excerpt. */
 export const EXCERPT_LENGTH = 300;
 
-/**
- * Words too common in queries and docs to tell pages apart. The last group is common to every
- * Fuse page, because each API table has a "Prop" column and every page documents a Fuse component.
- */
-const STOP_WORDS = new Set([
-  "a",
-  "an",
-  "and",
-  "are",
-  "as",
-  "at",
-  "be",
-  "by",
-  "can",
-  "do",
-  "for",
-  "from",
-  "how",
-  "i",
-  "in",
-  "is",
-  "it",
-  "its",
-  "me",
-  "my",
-  "of",
-  "on",
-  "or",
-  "that",
-  "the",
-  "them",
-  "this",
-  "to",
-  "up",
-  "what",
-  "when",
-  "which",
-  "with",
-  "you",
-  "component",
-  "elmeragroup",
-  "fuse",
-  "prop",
-  "property",
-]);
-
-/**
- * Query words that ask for an API reference rather than for a topic. They match no text, and a
- * query that holds one lands on a page's API parts, whose ids the docs site starts with `api-`.
- */
-const API_WORDS = new Set(["api", "prop", "property"]);
-
 /** The id the docs site gives the heading over a page's API parts. */
 const API_REFERENCE_ID = "api-reference";
-
-/**
- * Strips the plural and verb endings that keep a query word from meeting the same word in the
- * docs: "buttons" and "button", "selecting" and "select". A final "e" goes too, so "theme" meets
- * "theming" and "delete" meets "deleting". "theme" then stems to "them", which is why the pronoun
- * is a stop word: stop words leave before stemming. Query and index pass through the same
- * function, so the stems only need to agree with each other.
- */
-function stem(word: string): string {
-  const base = withoutEnding(word);
-  return base.length > 4 && base.endsWith("e") ? base.slice(0, -1) : base;
-}
-
-/** A word without its plural or verb ending. */
-function withoutEnding(word: string): string {
-  if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-  if (word.length > 4 && /(?:ss|x|ch|sh)es$/u.test(word)) return word.slice(0, -2);
-  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
-  if (word.length > 5 && word.endsWith("ing")) return word.slice(0, -3);
-  if (word.length > 4 && word.endsWith("ed")) return word.slice(0, -2);
-  return word;
-}
-
-/**
- * The terms of a text, which are its words split at case changes and punctuation, lowercased,
- * without stop words, and stemmed. `onValueChange` gives `on`, `value` and `change`.
- */
-function terms(text: string): string[] {
-  return text
-    .replace(/([a-z0-9])([A-Z])/gu, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter((word) => word.length > 0 && !STOP_WORDS.has(word))
-    .map(stem);
-}
 
 /** How often each term occurs in a text. */
 function frequencies(words: readonly string[]): ReadonlyMap<string, number> {
@@ -359,40 +275,6 @@ const B = 0.75;
 /** The weights of a match in each field, relative to one BM25 body match. */
 const WEIGHTS = { wholeTitle: 4, keyword: 3, heading: 2.5 } as const;
 
-/** A query, read once. */
-type Query = {
-  /** The query's terms, without the words that ask for the API. */
-  readonly terms: readonly string[];
-  /** Whether a word of the query asks for an API reference. */
-  readonly wantsApi: boolean;
-  /** The query's words as written, for excerpts. */
-  readonly words: readonly string[];
-  /**
-   * The query's words as written, each with the terms of {@link terms} it adds. A phrase an alias
-   * rewrites is one entry, so `set up` stands for `install`, `quick` and `start`.
-   */
-  readonly written: readonly WrittenWord[];
-  /** The words written as identifiers, with a dot or an inner capital, such as `onValueChange`. */
-  readonly identifiers: readonly {
-    readonly lower: string;
-    /**
-     * The section, as `href#id`, that documents the part a re-export repeats, when the identifier
-     * is a re-export and the query's only word. Stop words and the words that ask for the API do
-     * not count as words. With other words, as in `BarChart.Marker heat pump output`, the
-     * re-exporting page's own section can hold them all, and the part's cannot.
-     */
-    readonly reexport: string | undefined;
-    readonly terms: readonly string[];
-    /** The identifier whole, case aside, so `onOpenChange` does not match inside `onOpenChangeComplete`. */
-    readonly whole: RegExp;
-    /** {@link whole}, but not as the namespace before a dot, for headings. */
-    readonly inHeading: RegExp;
-  }[];
-};
-
-/** A word of a query as written, or a phrase an alias rewrites, with the terms it adds. */
-type WrittenWord = { readonly text: string; readonly terms: readonly string[] };
-
 /** A term's inverse frequency over the sections. */
 function sectionWeight(index: SearchIndex, term: string): number {
   return inverseFrequency(index.sectionFrequency.get(term) ?? 0, index.sectionCount);
@@ -497,13 +379,18 @@ function answers(section: IndexedSection, rest: readonly string[]): boolean {
  * it, so only prose that holds them all is searched.
  */
 function literalsIn(entry: IndexedDocument, section: IndexedSection, query: Query, titled: boolean): number {
-  const { prose } = section;
   return query.identifiers.filter(
-    (identifier) =>
-      (titled && identifier.lower === entry.titleName) ||
-      identifier.inHeading.test(section.heading) ||
-      (identifier.terms.every((term) => prose.counts.has(term)) && identifier.whole.test(prose.text))
+    (identifier) => (titled && identifier.lower === entry.titleName) || spells(section, identifier)
   ).length;
+}
+
+/** Whether a section's heading or prose holds the identifier whole and as written, case aside. */
+function spells(section: IndexedSection, identifier: Query["identifiers"][number]): boolean {
+  const { prose } = section;
+  return (
+    identifier.inHeading.test(section.heading) ||
+    (identifier.terms.every((term) => prose.counts.has(term)) && identifier.whole.test(prose.text))
+  );
 }
 
 /** The scores one section earns for the query terms the page's title does not cover. */
@@ -565,8 +452,18 @@ type PageCandidate = {
   readonly rest: readonly string[];
   /** Whether a query word names one of the page's API parts, such as `Chart.Line`. */
   readonly namedPart: boolean;
+  /**
+   * Whether a reference page documents one of the query's identifiers as an export: names it as an
+   * API part, or holds it as written in an API section, whichever section the page lands on.
+   */
+  readonly documentsExport: boolean;
   /** Whether the query's terms are exactly the page's title, such as `Line chart`. */
   readonly namedTitle: boolean;
+  /**
+   * Whether the query's written words name every term of the page's title, whatever else they
+   * hold, as `button label` names Button. {@link search} and the `namedPage` rank both read it.
+   */
+  readonly wholeTitle: boolean;
   /**
    * How many of the query's identifiers, such as `ColorSchemeScript`, the section's heading or prose
    * holds as written, or the page's title spells, as "Button group" spells `ButtonGroup`.
@@ -653,10 +550,27 @@ const compareSections = byRanks(SECTION_RANKS);
 const comparePages = byRanks(PAGE_RANKS);
 
 /**
+ * Whether one of a page's API sections holds one of the query's identifiers as written, as
+ * ConfirmButton's `#api-confirmbutton` holds `onConfirm`: the page documents it as an export. The
+ * identifier the page's title spells, such as `DatePicker`, names the page itself, whose lead
+ * section answers it.
+ */
+function holdsExport(entry: IndexedDocument, section: IndexedSection, query: Query): boolean {
+  return (
+    section.id.startsWith("api-") &&
+    query.identifiers.some(
+      (identifier) => identifier.lower !== entry.titleName && spells(section, identifier)
+    )
+  );
+}
+
+/**
  * The section a page lands on. A query that asks for the API picks among the API parts, and lands
  * on `#api-reference` when no part matches. Any other query with nothing left to match lands on the
- * lead section. `titleSpells` says whether the page's title spells one of the query's identifiers,
- * so a page whose title spells none counts each section's identifiers once.
+ * lead section, unless an API section holds one of its identifiers as written: `onConfirm` leaves
+ * ConfirmButton's title no term to match, and lands on the part that documents the prop.
+ * `titleSpells` says whether the page's title spells one of the query's identifiers, so a page whose
+ * title spells none counts each section's identifiers once.
  */
 function bestSection(
   index: SearchIndex,
@@ -671,7 +585,7 @@ function bestSection(
     const namedPart = namesPart(entry, section, query);
     const prose = headingScore(index, section, rest) + bodyScore(index, section.prose, rest);
     const inCode = rest.some((term) => section.code.counts.has(term));
-    if (!namedPart && prose === 0 && !inCode) continue;
+    if (!namedPart && prose === 0 && !inCode && !holdsExport(entry, section, query)) continue;
     const spelled = literalsIn(entry, section, query, false);
     const credited = titleSpells ? literalsIn(entry, section, query, true) : spelled;
     const candidate = {
@@ -733,15 +647,20 @@ function rankPage(index: SearchIndex, entry: IndexedDocument, query: Query): Pag
     ? entry.sections.find((section) => section.id === API_REFERENCE_ID)
     : undefined;
   const section = found?.section ?? fallback ?? entry.sections[0];
+  const wholeTitle = namesWholeTitle(entry, query);
   return {
     entry,
     section,
     rest,
     namedPart,
+    documentsExport:
+      entry.document.kind === "reference" &&
+      (namedPart || entry.sections.some((candidate) => holdsExport(entry, candidate, query))),
     namedTitle: namesTitle,
+    wholeTitle,
     literals:
       found === undefined ? 0 : titleSpells ? literalsIn(entry, found.section, query, true) : found.spelled,
-    namedPage: section !== undefined && namesWholeTitle(entry, query) && answers(section, rest),
+    namedPage: section !== undefined && wholeTitle && answers(section, rest),
     described: query.terms.every((term) => entry.titleTerms.has(term) || entry.descriptionTerms.has(term)),
     entitled: section !== undefined && statesQuery(section, query.terms),
     headed: section !== undefined && headsQuery(section, rest),
@@ -851,108 +770,24 @@ function missingWords(
   return query.written.filter((word) => !word.terms.every(held)).map((word) => word.text);
 }
 
-/**
- * Phrases agents write that the docs spell another way, each with the words the docs use. "Set
- * up" alone leaves only "set", which every API table holds, and "multi-line" splits into two words
- * where the docs write "multiline". The docs never write "apply a theme": the theming handbook's
- * "The document theme" says "A page sets its brand once, on `<html>`", and "theme" names that page,
- * so its title takes the word and leaves the heading nothing to match.
- */
-const ALIASES: readonly (readonly [RegExp, string])[] = [
-  [/\b(?:set ?up|get(?:ting)? started)\b/giu, "install quick start"],
-  [/\bmulti[- ]line\b/giu, "multiline"],
-  [/\bapply(?:ing)? (?:an? |the )?((?:brand(?:ed)? |neutral )?)them(?:e|ing)\b/giu, "set $1document theme"],
-];
-
-/** Rewrites a query's phrases into the words the docs use for them. */
-function withAliases(query: string): string {
-  return ALIASES.reduce((text, [phrase, words]) => text.replace(phrase, words), query);
-}
-
-/** A written word without the punctuation around it, such as `Select.Root` from `"Select.Root",`. */
-function trimWord(word: string): string {
-  return word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/gu, "");
-}
-
-/** A written word without the punctuation around it, in any script, such as `café` from `café?`. */
-function labelOf(word: string): string {
-  return word.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "");
-}
-
-/** A stretch of a query as written: a phrase an alias rewrites, or the text between two. */
-type Stretch = { readonly text: string; readonly terms: readonly string[]; readonly alias: boolean };
-
-/** Reads a query into the phrases an alias rewrites and the text between them, in order. */
-function stretchesOf(text: string): readonly Stretch[] {
-  const phrases = ALIASES.flatMap(([phrase, words]) =>
-    [...text.matchAll(phrase)].map((match) => ({
-      start: match.index,
-      text: match[0],
-      terms: terms(match[0].replace(phrase, words)),
-    }))
-  ).toSorted((left, right) => left.start - right.start);
-  const stretches: Stretch[] = [];
-  let at = 0;
-  for (const phrase of phrases) {
-    if (phrase.start < at) continue;
-    const between = text.slice(at, phrase.start);
-    stretches.push({ text: between, terms: terms(between), alias: false }, { ...phrase, alias: true });
-    at = phrase.start + phrase.text.length;
-  }
-  const rest = text.slice(at);
-  stretches.push({ text: rest, terms: terms(rest), alias: false });
-  return stretches;
-}
+/** What narrows a search. */
+export type SearchOptions = {
+  /**
+   * The one kind of page to search: `reference` for the component pages and the handbook,
+   * `guidance` for the Guidelines and pattern pages. Every page when left out.
+   */
+  readonly kind?: CatalogKind;
+};
 
 /**
- * A query's words as written, each with the terms it adds, for the `missing` list alone. A phrase
- * an alias rewrites is one word. This is a second reading of the query: the ranking reads it
- * through {@link withAliases} and {@link trimWord}. A word keeps only the terms the ranking
- * searched for, so `missing` never names a word for a term nothing looked up. A word left with no
- * terms drops out, and of the words that add the same terms, the first written stays.
+ * How pages compare when the query names a reference page or an export: a reference page above any
+ * guidance page, then {@link PAGE_RANKS}. A guidance page restates a component's facts in a task's
+ * words, so its prose can outscore the component's own page on the component's name.
  */
-function writtenWords(text: string, searched: ReadonlySet<string>): readonly WrittenWord[] {
-  const words = stretchesOf(text).flatMap((stretch) =>
-    stretch.alias
-      ? [{ text: stretch.text, terms: stretch.terms }]
-      : stretch.text.split(/\s+/u).map((chunk) => ({ text: labelOf(chunk), terms: terms(chunk) }))
-  );
-  const byTerms = new Map<string, WrittenWord>();
-  for (const word of words) {
-    const kept = [...new Set(word.terms.filter((term) => searched.has(term)))];
-    const key = kept.toSorted().join(" ");
-    if (word.text.length > 0 && kept.length > 0 && !byTerms.has(key)) {
-      byTerms.set(key, { text: word.text, terms: kept });
-    }
-  }
-  return [...byTerms.values()];
-}
-
-/** Reads a query's terms, its API words, its words as written and the parts its identifiers name. */
-function readQuery(text: string, reexports: ReadonlyMap<string, string>): Query {
-  const written = [...new Set(text.split(/\s+/u).map(trimWord))].filter(
-    (word) => word.length > 0 && terms(word).some((term) => !API_WORDS.has(term))
-  );
-  const queryTerms = [...new Set(terms(withAliases(text)))].filter((term) => !API_WORDS.has(term));
-  return {
-    terms: queryTerms,
-    wantsApi: text
-      .toLowerCase()
-      .split(/[^a-z]+/u)
-      .some((word) => API_WORDS.has(stem(word))),
-    words: written,
-    written: writtenWords(text, new Set(queryTerms)),
-    identifiers: written
-      .filter((word) => /\.|[a-z0-9][A-Z]/u.test(word))
-      .map((word) => {
-        const lower = word.toLowerCase();
-        const whole = new RegExp(`(?<![a-z0-9])${RegExp.escape(lower)}(?![a-z0-9])`, "iu");
-        const reexport = written.length === 1 ? reexports.get(lower) : undefined;
-        const inHeading = new RegExp(`${whole.source}(?!\\.)`, "iu");
-        return { lower, reexport, terms: terms(word), whole, inHeading };
-      }),
-  };
-}
+const compareReferenceFirst = byRanks([
+  (candidate: PageCandidate) => (candidate.entry.document.kind === "reference" ? 1 : 0),
+  ...PAGE_RANKS,
+]);
 
 /**
  * Ranks the catalog against a query.
@@ -960,29 +795,71 @@ function readQuery(text: string, reexports: ReadonlyMap<string, string>): Query 
  * @param index - The index from {@link buildIndex}.
  * @param query - The query text.
  * @param limit - The most hits to return.
- * @returns Up to `limit` hits, best first, one per document, and whether any page holds every term
- *   the query's written words stand for. Equal scores keep catalog order. No hits when the query
- *   has no terms or nothing matches.
+ * @param options - The kind of page to search, when the caller wants one.
+ * @returns Up to `limit` hits, best first, one per document, and whether any page of that kind holds
+ *   every term the query's written words stand for. Equal scores keep catalog order. No hits when
+ *   the query has no terms or nothing matches.
  */
-export function search(index: SearchIndex, query: string, limit: number): Results {
+export function search(
+  index: SearchIndex,
+  query: string,
+  limit: number,
+  options: SearchOptions = {}
+): Results {
   const parsed = readQuery(query, index.reexports);
   if (parsed.terms.length === 0) return { hits: [], anyPageHoldsAll: false };
   const ranked: PageCandidate[] = [];
   const named = [...new Set(parsed.written.flatMap((word) => word.terms))];
   let anyPageHoldsAll = false;
   for (const entry of index.documents) {
+    if (options.kind !== undefined && entry.document.kind !== options.kind) continue;
     const candidate = rankPage(index, entry, parsed);
     if (candidate !== undefined) ranked.push(candidate);
     anyPageHoldsAll ||= named.every((term) => entry.allTerms.has(term));
   }
+  // A query that names a reference page's whole title, such as `button pending`, or an export, such
+  // as `isPending`, asks for the reference. A search of every kind then ranks the reference pages
+  // first, so a pattern that mentions Button cannot outrank Button. A query that names a longer
+  // guidance title whole, such as `Button guidelines`, asks for that page instead, and `form` still
+  // asks for Form rather than the Forms pattern, whose title is no longer.
+  const longestTitle = (kind: CatalogKind) =>
+    Math.max(
+      0,
+      ...ranked
+        .filter((candidate) => candidate.wholeTitle && candidate.entry.document.kind === kind)
+        .map((candidate) => candidate.entry.titleTerms.size)
+    );
+  const referenceTitle = longestTitle("reference");
+  const guidanceTitle = longestTitle("guidance");
+  // An identifier asks for the reference only when a reference page documents it: names it as an
+  // API part, or holds it in an API section, which the page decides across all its API sections
+  // before it picks the one it lands on. `log in with BankID` names no export, though the Patterns
+  // index quotes the word, so it finds the pattern that covers it.
+  const namesExport = ranked.some((candidate) => candidate.documentsExport);
+  const referenceFirst =
+    options.kind === undefined && guidanceTitle <= referenceTitle && (namesExport || referenceTitle > 0);
+  // The guidance page whose longer title the query names whole, such as `SelectField guidelines`,
+  // ranks above the component whose API part the query's identifier also names.
+  const namedGuidance = (candidate: PageCandidate) =>
+    guidanceTitle > referenceTitle &&
+    candidate.wholeTitle &&
+    candidate.entry.document.kind === "guidance" &&
+    candidate.entry.titleTerms.size === guidanceTitle;
+  const competes = (candidate: PageCandidate) =>
+    !referenceFirst || candidate.entry.document.kind === "reference";
   // A heading that is the whole query, in its order, states it better than a page the query names
   // by one word, so `Collapsible panels` lands on Frame's demo of that name rather than on
   // Collapsible. Button Group's "Horizontal separator" holds the words of `separator horizontal`
-  // in another order, so Separator keeps its lead.
-  const stated = ranked.some((candidate) => candidate.entitled);
+  // in another order, so Separator keeps its lead. While reference pages come first, only their
+  // headings count.
+  const stated = ranked.some((candidate) => candidate.entitled && competes(candidate));
   // Excerpts are built for the returned hits alone.
   const hits = (stated ? ranked.map((candidate) => ({ ...candidate, namedPage: false })) : ranked)
-    .sort(comparePages)
+    .sort(
+      (left, right) =>
+        Number(namedGuidance(right)) - Number(namedGuidance(left)) ||
+        (referenceFirst ? compareReferenceFirst : comparePages)(left, right)
+    )
     .slice(0, limit)
     .map((candidate) => hitOf(candidate, parsed));
   return { hits, anyPageHoldsAll };

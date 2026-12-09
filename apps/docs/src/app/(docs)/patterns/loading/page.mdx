@@ -1,0 +1,111 @@
+---
+title: Loading
+description: Skeleton or Loader, pending buttons and keeping layout steady while data arrives.
+covers: [skeleton, loader, button, confirm-button, toast]
+order: 3
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { LoadingChoices } from "./demos/loading-choices";
+import { LoadingDoAndDont } from "./demos/loading-do-and-dont";
+import { LoadingExample } from "./demos/loading-example";
+
+export const metadata = patternMetadata("loading");
+
+<DocsPage href="/patterns/loading">
+
+<h2 id="when-to-use-which">When to use which</h2>
+
+Show that something is happening, keep the layout steady while it happens, and leave focus where
+people left it. Choose by what is loading and who asked for it.
+
+- Content with a known shape loads for the first time, such as a list or a card. Show a
+  [Skeleton](/components/skeleton) instead of a spinner. `SkeletonReveal` draws the skeleton from
+  the content itself and swaps the content in.
+- An area of unknown shape loads, or a short wait sits next to text. Show a
+  [Loader](/components/loader). It comes in five sizes: `small`, `default`, `medium`, `large` and
+  `xl`.
+- The action someone just started is in flight. Set `isPending` on its
+  [Button](/components/button#api-button). The button blocks a second click and keeps its place in
+  the focus order.
+- A slow action runs while people move on. Show a promise [Toast](/components/toast). It settles
+  into success or error on its own.
+
+<Demo
+  page="/patterns/loading"
+  id="loading-choices"
+  title="Skeleton, Loader and a pending button"
+  level={3}
+  file="loading-choices.tsx">
+  <LoadingChoices />
+</Demo>
+
+<Demo page="/patterns/loading" id="example" title="Example" file="loading-example.tsx">
+  <LoadingExample />
+</Demo>
+
+Choose **Reload invoices** to replay the first load. The list draws Skeleton rows in the shape of the
+invoices and sets `aria-busy` on its region, so nothing moves when the rows arrive. The button keeps
+its label and stays pending and focused until the rows arrive. A status line under it says what is
+happening.
+
+<h2 id="behavior">Behavior</h2>
+
+| Moment                       | What happens                                                                                                                                                                   | Owner             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| Someone submits              | `isPending` stamps `aria-busy`, blocks activation and keeps the button focusable. A spinner takes the leading icon's place.                                                    | Fuse              |
+| A list loads the first time  | Draw Skeleton rows in the list's shape and set `aria-busy` on the region. Swap the rows in place when the data arrives. `SkeletonReveal` sets `aria-busy` on its root for you. | Your app          |
+| Data already shown refreshes | Keep showing the old data, with a small Loader beside the heading until the new data replaces it.                                                                              | Your app          |
+| A slow background action     | `toastManager.promise` shows a loading toast and settles it. Leave out `loading` to show nothing until it settles.                                                             | Fuse and your app |
+| The load fails               | Replace the skeleton with an error that offers Try again. See [Empty and error states](/patterns/empty-and-error-states).                                                      | Your app          |
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+<DoAndDont>
+
+- Do set `isPending` on the button that started the action, and keep its label. The button stays in
+  the focus order, so a keyboard user is still on it when the result arrives.
+- Don't set `disabled` and swap the label for "Please wait". A disabled button leaves the focus
+  order, so a keyboard user loses their place.
+- Do load each region in place, in the shape it will take.
+- Don't cover the whole page with a spinner while one part of it loads.
+
+<Demo
+  page="/patterns/loading"
+  id="loading-do-and-dont"
+  title="A pending button and a region in place"
+  level={3}
+  file="loading-do-and-dont.tsx">
+  <LoadingDoAndDont />
+</Demo>
+
+</DoAndDont>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- A pending Button says it is busy and stays focusable.
+- Skeleton shapes are hidden from screen readers.
+- A Loader sits in a polite status region, which announces its `label`, or "Loading" in the reader's
+  locale.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Set `aria-busy` on the region that is loading.
+- Say what is happening in a `role="status"` region, because `aria-busy` announces nothing. Keep the
+  button's label as it is.
+- Leave focus where it is when content arrives, unless people asked for it to move.
+- Use `isPending`, not `disabled`, while an action runs. ConfirmButton takes the same `isPending`.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [Feedback](/patterns/feedback): what to show when the action succeeds or fails.
+- [Empty and error states](/patterns/empty-and-error-states): what to show when the load fails or
+  finds nothing.
+- [Forms](/patterns/forms): the submit button, which goes pending while the form submits.
+
+</DocsPage>

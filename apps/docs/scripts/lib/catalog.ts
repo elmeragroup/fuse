@@ -1,17 +1,19 @@
 /**
  * The docs catalog the generation pass writes to `src/generated/catalog.json`: one document per
- * page the ⌘K search index lists, each component page with the sections its markdown endpoint
- * joins, every other page with none yet, and the `llms.txt` text as the index.
+ * page the ⌘K search index lists, each with the sections its markdown endpoint joins and whether it
+ * is reference or guidance, and the `llms.txt` text as the index.
  */
 
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 import type { Catalog, CatalogDocument, CatalogReexport, CatalogSection } from "@elmeragroup/docs-catalog";
+import { PUBLIC_DOCS_ORIGIN, parseSiteHref } from "@elmeragroup/docs-catalog/href";
 
-import { apiPartAnchor } from "../../src/lib/anchors.ts";
+import { API_SECTION_ID, apiPartAnchor } from "../../src/lib/anchors.ts";
 import type { DocsComponent, SearchEntry } from "../../src/lib/docs-model.ts";
 import { componentHref } from "../../src/lib/pages.ts";
+import { MARKDOWN_GRAMMAR } from "./markdown-grammar.ts";
 
 /**
  * The most characters one section may hold. A reader of the catalog can then always return one
@@ -27,6 +29,8 @@ type CatalogInput = {
   readonly sections: ReadonlyMap<string, readonly CatalogSection[]>;
   /** The re-exported parts of each page that has them, keyed by the page's href. */
   readonly reexports: ReadonlyMap<string, readonly CatalogReexport[]>;
+  /** The href of every guidance page. Every other page is reference. */
+  readonly guidance: ReadonlySet<string>;
   /** The `llms.txt` text. */
   readonly index: string;
 };
@@ -35,15 +39,17 @@ type CatalogInput = {
  * Builds the catalog from the search index, so it lists the pages ⌘K lists with the same titles,
  * groups, descriptions and keywords.
  *
- * @param input - The search entries, the sections of each page that has them, and the index.
+ * @param input - The search entries, the sections of each page that has them, the guidance pages
+ *   and the index.
  * @returns The catalog. {@link catalogProblems} says whether it may be written.
  */
-export function buildCatalog({ entries, sections, reexports, index }: CatalogInput): Catalog {
+export function buildCatalog({ entries, sections, reexports, guidance, index }: CatalogInput): Catalog {
   return {
     documents: entries.map(({ href, title, group, description, keywords }) => ({
       href,
       title,
       group,
+      kind: guidance.has(href) ? "guidance" : "reference",
       description,
       keywords,
       sections: sections.get(href) ?? [],
@@ -80,13 +86,34 @@ export function componentReexports(
   });
 }
 
-/** The origin a document's href is resolved against. Only links that resolve to it are checked. */
+/**
+ * The origin a document's href is resolved against. A link on it, or on the public docs origin,
+ * is checked, so a link copied from a browser is checked as a site-relative one is.
+ */
 const SITE = new URL("https://docs.invalid");
 
-/** The link destinations in a parsed section: each inline link and each reference definition. */
-function destinations(node: Nodes): readonly string[] {
-  if (node.type === "link" || node.type === "definition") return [node.url];
-  return "children" in node ? node.children.flatMap(destinations) : [];
+/** The origins whose links name a docs page. */
+const SITE_ORIGINS: ReadonlySet<string> = new Set([SITE.origin, PUBLIC_DOCS_ORIGIN]);
+
+/**
+ * One link in a section: its destination, and the prop its text names when the text is one inline
+ * code span holding a prop name, such as `` [`isPending`](/components/button#api-button) `` or
+ * `` [`filter="numeric"`](…) ``, else `null`. A reference definition has no text.
+ */
+type Link = { readonly destination: string; readonly prop: string | null };
+
+/** A prop name, as an inline code span gives it: a lower camel case name, with any `=value` after. */
+const PROP_TEXT = /^([a-z][A-Za-z0-9]*)(?:=.*)?$/su;
+
+/** The links in a parsed section: each inline link and each reference definition. */
+function links(node: Nodes): readonly Link[] {
+  if (node.type === "definition") return [{ destination: node.url, prop: null }];
+  if (node.type === "link") {
+    const [only, ...rest] = node.children;
+    const text = only?.type === "inlineCode" && rest.length === 0 ? only.value : "";
+    return [{ destination: node.url, prop: PROP_TEXT.exec(text)?.[1] ?? null }];
+  }
+  return "children" in node ? node.children.flatMap(links) : [];
 }
 
 /**
@@ -101,37 +128,52 @@ type LinkTargets = {
 };
 
 /**
- * Why one link destination points at nothing, or `null` when it resolves. The destination
- * resolves against the document's own URL, so a relative link counts, and a link to another
+ * Why one link points at nothing, or `null` when it resolves. The destination resolves against
+ * the document's own URL through the parse `read_doc` uses (`@elmeragroup/docs-catalog/href`), so
+ * a relative link and an absolute link on the public docs origin count, and a link to another
  * origin is not checked. A link resolves when its path names a site file, or names a document and
- * its fragment, if any, names a section of it or a prop row its API reference renders. A document
- * with no sections has no ids to check a fragment against, so any fragment on it resolves. A `.md`
- * path names the markdown endpoint, which only a document with sections has. The query plays no
- * part.
+ * its fragment, if any, names a section of it or a prop row its API reference renders. A guidance
+ * page may not link a prop row, because `read_doc` resolves sections only, so it links the API
+ * part's section with the prop as the link text, and that part must render a row for the prop. A
+ * document with no sections has no ids to check a fragment against, so any fragment on it
+ * resolves. A `.md` path names the markdown endpoint, which only a document with sections has.
  */
 function brokenLink(
-  destination: string,
-  from: string,
+  { destination, prop }: Link,
+  { href: from, kind }: CatalogDocument,
   { documents, siteFiles, propAnchors }: LinkTargets
 ): string | null {
-  const url = URL.parse(destination, new URL(from, SITE));
-  if (url === null) return `${destination}, which is no URL`;
-  if (url.origin !== SITE.origin || siteFiles.has(url.pathname)) return null;
-  const endpoint = url.pathname.endsWith(".md");
-  const href = endpoint ? url.pathname.slice(0, -".md".length) : url.pathname;
+  const site = parseSiteHref(destination, new URL(from, SITE), SITE_ORIGINS);
+  if (site._tag === "Invalid") return site.reason === "malformed" ? `${destination}, which is no URL` : null;
+  const { path: href, markdown, fragment } = site;
+  if (siteFiles.has(markdown ? `${href}.md` : href)) return null;
   const document = documents.get(href);
   if (document === undefined) return `${destination}, which is no document`;
-  if (endpoint && document.sections.length === 0) {
+  if (markdown && document.sections.length === 0) {
     return `${destination}, which is no markdown endpoint: ${href} has no sections`;
   }
-  const fragment = url.hash.slice(1);
-  const named =
-    document.sections.some((section) => section.id === fragment) ||
-    (propAnchors.get(href)?.has(fragment) ?? false);
-  if (fragment !== "" && document.sections.length > 0 && !named) {
-    return `${destination}, which names no section of ${href}`;
+  const rows = propAnchors.get(href);
+  const section = document.sections.some(({ id }) => id === fragment);
+  const propRow = rows?.has(fragment) ?? false;
+  if (section && kind === "guidance" && prop !== null && !namesProp(fragment, prop, rows)) {
+    return `${destination}, whose text names the prop ${prop}, which ${fragment} renders no row for`;
   }
-  return null;
+  if (fragment === "" || document.sections.length === 0 || section) return null;
+  if (propRow && kind === "guidance") {
+    return `${destination}, a prop row that read_doc cannot resolve; link its API part section and name the prop`;
+  }
+  return propRow ? null : `${destination}, which names no section of ${href}`;
+}
+
+/**
+ * Whether a section documents the prop a link's text names: an API part's section renders a row
+ * for it, or the section is the part the text names, such as a hook's own section. A section that
+ * is no API part, such as `usage` or `api-reference`, names no prop to check.
+ */
+function namesProp(fragment: string, prop: string, rows: ReadonlySet<string> | undefined): boolean {
+  const part = fragment.startsWith("api-") && fragment !== API_SECTION_ID;
+  if (!part || fragment.endsWith(`-${prop.toLowerCase()}`)) return true;
+  return rows?.has(`${fragment}-${prop}`) ?? false;
 }
 
 /** The problems of one document's sections: repeated ids, oversized sections and broken links. */
@@ -147,8 +189,8 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
         `${at} holds ${String(section.markdown.length)} characters, over the ${String(SECTION_CHARACTER_LIMIT)} a section may hold`
       );
     }
-    for (const destination of destinations(fromMarkdown(section.markdown))) {
-      const broken = brokenLink(destination, document.href, targets);
+    for (const link of links(fromMarkdown(section.markdown, MARKDOWN_GRAMMAR))) {
+      const broken = brokenLink(link, document, targets);
       if (broken !== null) problems.push(`${at} links to ${broken}`);
     }
   }
@@ -156,17 +198,45 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
 }
 
 /**
- * Every reason the catalog may not be written: a component route with no sections, two documents
+ * Every published route that the catalog does not list, and every catalog href that no route
+ * publishes. Generation runs it on the route inventory and the hrefs the catalog will hold
+ * (`searchIndexHrefs`) before the API extraction writes anything, and again inside
+ * {@link catalogProblems} on the built catalog.
+ *
+ * @param routes - The href of every route the docs site publishes as a page (`routes.ts`).
+ * @param hrefs - The href of every catalog document.
+ * @returns One line per problem, empty when the two lists hold the same hrefs.
+ */
+export function publicationProblems(routes: readonly string[], hrefs: readonly string[]): readonly string[] {
+  const listed = new Set(hrefs);
+  const published = new Set(routes);
+  return [
+    ...[...published]
+      .filter((href) => !listed.has(href))
+      .map((href) => `the route ${href} is published, but no catalog document lists it`),
+    ...[...listed]
+      .filter((href) => !published.has(href))
+      .map((href) => `the catalog lists ${href}, but no route publishes it`),
+  ];
+}
+
+/**
+ * Every reason the catalog may not be written: a published route that is no document, a document
+ * that is no published route, a document with no sections, two documents
  * with one href, a document that repeats a section id, a section over
  * {@link SECTION_CHARACTER_LIMIT} characters, and a link to the site that points at neither a
  * site file nor a document, at neither a section nor a rendered prop row of a document that
  * has sections, or at the `.md` endpoint of a document without sections, a re-export whose
  * section is in no document, and one name, case aside, that two re-exports send to different
- * sections, because the search server reads names without case and would follow catalog order. Links are read from the parsed markdown, so code holds
- * none, and a relative or reference-style link counts.
+ * sections, because the search server reads names without case and would follow catalog order.
+ * Links are read from the markdown as the twin reader parses it (`markdown-grammar.ts`), so code
+ * holds none, and a relative or reference-style link and a bare URL, in prose or a table cell,
+ * count.
  *
  * @param catalog - The catalog to check.
- * @param componentHrefs - The href of every component route, each of which must have sections.
+ * @param routes - The href of every route the docs site publishes as a page (`routes.ts`). Each must
+ *   be a document, and each document one of them, so a page cannot be served without markdown and
+ *   search cannot list a page the site does not serve.
  * @param siteFiles - The site path of every file served from `public/` that is not a document's
  *   twin, such as `/llms.txt`, which a link may name.
  * @param propAnchors - The anchor id of every prop row each page's API reference renders, keyed by
@@ -175,7 +245,7 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
  */
 export function catalogProblems(
   catalog: Catalog,
-  componentHrefs: readonly string[],
+  routes: readonly string[],
   siteFiles: ReadonlySet<string>,
   propAnchors: ReadonlyMap<string, ReadonlySet<string>>
 ): readonly string[] {
@@ -185,10 +255,9 @@ export function catalogProblems(
     if (documents.has(document.href)) problems.push(`two documents share the href ${document.href}`);
     documents.set(document.href, document);
   }
-  for (const href of componentHrefs) {
-    if ((documents.get(href)?.sections.length ?? 0) === 0) {
-      problems.push(`the component route ${href} has no sections`);
-    }
+  problems.push(...publicationProblems(routes, [...documents.keys()]));
+  for (const document of catalog.documents) {
+    if (document.sections.length === 0) problems.push(`the page ${document.href} has no sections`);
   }
   const reexported = new Map<
     string,

@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { COMPONENT_PAGES } from "../src/generated/component-pages";
+import { GUIDANCE_OUTLINES } from "../src/generated/guidance-outlines";
+import type { PatternOutline } from "../src/lib/guidance";
 import { COMPONENT_NAV, NAV_GROUPS } from "../src/lib/nav";
 import { HOME_PAGE, STATIC_PAGES } from "../src/lib/pages";
-import { USAGE_PAGES } from "../src/lib/usage-pages";
 import { STUDIO_PAGES } from "../src/studio/registration";
-import { COMPONENT_INVENTORY, USAGE_INVENTORY } from "./component-inventory";
+import { COMPONENT_INVENTORY, GUIDELINES_INVENTORY } from "./component-inventory";
 import { fetchOk, fetchText } from "./docs-server";
+
+/** Every pattern page the generated outline holds. */
+const PATTERN_OUTLINES = GUIDANCE_OUTLINES.filter((page): page is PatternOutline => page.kind === "pattern");
+
+/** A pattern's frontmatter `order`, with an unordered pattern after every ordered one. */
+function frontmatterOrder(href: string): number {
+  return PATTERN_OUTLINES.find((pattern) => pattern.href === href)?.order ?? Number.POSITIVE_INFINITY;
+}
 
 /** The chart entry's pages, reviewed by hand: the Charts group, in its alphabetical order. */
 const CHARTS = [
@@ -53,17 +62,15 @@ describe("SideNav inventory", () => {
       "Localization",
       "llms.txt",
     ]);
-    expect(NAV_GROUPS[2]?.items.map((item) => item.label)).toEqual([
-      "Patterns",
-      "Forms",
-      "Feedback",
-      "Loading",
-      "Empty and error states",
-      "Destructive actions",
-      "Data display",
-      "App shell and navigation",
-      "Sign-in and signing",
-    ]);
+    // The Patterns group opens with its index, then lists every pattern page once, in its
+    // frontmatter order. Oracle: each pattern's own `order`, which must not fall along the group.
+    const [index, ...patterns] = NAV_GROUPS[2]?.items ?? [];
+    expect(index?.label).toBe("Patterns");
+    expect(patterns.map((item) => item.label).toSorted()).toEqual(
+      PATTERN_OUTLINES.map((pattern) => pattern.title).toSorted()
+    );
+    const orders = patterns.map((item) => frontmatterOrder(item.href));
+    expect(orders).toEqual(orders.toSorted((left, right) => left - right));
   });
 
   it("generates the Components group from the reviewed titles, flat and alphabetical", () => {
@@ -109,7 +116,7 @@ function attribute(tag: string, name: string): string | undefined {
   return new RegExp(` ${name}="([^"]*)"`, "u").exec(tag)?.[1];
 }
 
-/** The "Usage | Code" strip of a page: each link's href and its aria-current, or none. */
+/** The "Guidelines | Code" strip of a page: each link's href and its aria-current, or none. */
 function viewTabs(html: string): { href?: string; current?: string }[] | undefined {
   const strip = /<nav [^>]*aria-label="Page views"[^>]*>([\s\S]*?)<\/nav>/u.exec(html)?.[1];
   return strip === undefined
@@ -117,44 +124,50 @@ function viewTabs(html: string): { href?: string; current?: string }[] | undefin
     : links(strip).map((tag) => ({ href: attribute(tag, "href"), current: attribute(tag, "aria-current") }));
 }
 
-// Units under test: the Usage manifest, the tab strip on both pages and the SideNav's marking.
-// Oracle: the reviewed inventory's `usage` flags and the route scheme `/components/<slug>/usage`.
-describe("Usage tabs", () => {
-  it("gives exactly the reviewed components a Usage page", () => {
-    expect(USAGE_PAGES.map((page) => page.slug).toSorted()).toEqual(USAGE_INVENTORY.toSorted());
+// Units under test: the generated guidance outline, the view strip on both pages and the SideNav's
+// marking. Oracle: the reviewed inventory's `guidelines` flags and the route scheme
+// `/components/<slug>/guidelines`.
+describe("Guidelines tabs", () => {
+  it("gives exactly the reviewed components a Guidelines page", () => {
+    const slugs = GUIDANCE_OUTLINES.flatMap((page) => (page.kind === "guidelines" ? [page.component] : []));
+    expect(slugs.toSorted()).toEqual(GUIDELINES_INVENTORY.toSorted());
   });
 
-  it.for(USAGE_INVENTORY)(
-    "serves %s's Usage and Code pages, each marking itself in the strip",
+  it.for(GUIDELINES_INVENTORY)(
+    "serves %s's Guidelines and Code pages, each marking itself in the strip",
     async (slug) => {
       const code = `/components/${slug}`;
-      const usage = `${code}/usage`;
-      const usageHtml = await fetchText(usage);
-      expect(viewTabs(usageHtml)).toEqual([
-        { href: usage, current: "page" },
+      const guidelines = `${code}/guidelines`;
+      const guidelinesHtml = await fetchText(guidelines);
+      expect(viewTabs(guidelinesHtml)).toEqual([
+        { href: guidelines, current: "page" },
         { href: code, current: undefined },
       ]);
       const codeHtml = await fetchText(code);
       expect(viewTabs(codeHtml)).toEqual([
-        { href: usage, current: undefined },
+        { href: guidelines, current: undefined },
         { href: code, current: "page" },
       ]);
       // The SideNav lists the component once, at its Code address, and marks it on both tabs: as
-      // the current page on Code and as the current item on Usage.
+      // the current page on Code and as the current item on Guidelines.
       const navItem = (html: string): string[] =>
         links(html).filter((tag) => attribute(tag, "href") === code && tag.includes("data-active"));
       expect(navItem(codeHtml).map((tag) => attribute(tag, "aria-current"))).toEqual(["page"]);
-      expect(navItem(usageHtml).map((tag) => attribute(tag, "aria-current"))).toEqual(["true"]);
+      expect(navItem(guidelinesHtml).map((tag) => attribute(tag, "aria-current"))).toEqual(["true"]);
       expect(
-        links(usageHtml).filter((tag) => attribute(tag, "href") === usage && tag.includes("data-active"))
+        links(guidelinesHtml).filter(
+          (tag) => attribute(tag, "href") === guidelines && tag.includes("data-active")
+        )
       ).toEqual([]);
     }
   );
 
-  it("leaves a component page with no Usage tab without a strip", async () => {
-    // Accordion is reviewed without a Usage page; every component page takes the same layout.
-    expect(USAGE_INVENTORY).not.toContain("accordion");
-    expect(viewTabs(await fetchText("/components/accordion"))).toBeUndefined();
+  it("leaves a component page with no Guidelines page without a strip", async () => {
+    // The first component the reviewed inventory lists without a Guidelines page; every component
+    // page takes the same layout, so one stands for all.
+    const [slug] = [...COMPONENT_INVENTORY].find(([, entry]) => !entry.guidelines) ?? [];
+    expect(slug).toBeDefined();
+    expect(viewTabs(await fetchText(`/components/${slug ?? ""}`))).toBeUndefined();
   });
 });
 
@@ -176,14 +189,16 @@ describe("llms.txt", () => {
       // Each component's index row links its markdown endpoint.
       expect(text).toContain(`Markdown: ${component.markdownUrl}`);
     }
-    // A reviewed component with a Usage tab links it from the same row.
-    for (const slug of USAGE_INVENTORY) {
+    // A reviewed component with a Guidelines page links it and its markdown twin from the same row.
+    for (const slug of GUIDELINES_INVENTORY) {
       const row = text
         .split("\n")
         .find((line) => line.startsWith(`- [${COMPONENT_INVENTORY.get(slug)?.title}](/components/${slug}):`));
-      expect(row, slug).toContain(`Usage: /components/${slug}/usage`);
+      expect(row, slug).toContain(
+        `Guidelines: /components/${slug}/guidelines Guidelines markdown: /components/${slug}/guidelines.md`
+      );
     }
-    expect(text.match(/ Usage: \/components\//gu)?.length).toBe(USAGE_INVENTORY.length);
+    expect(text.match(/ Guidelines: \/components\//gu)?.length).toBe(GUIDELINES_INVENTORY.length);
   });
 
   it("indexes exactly the two theme data endpoints under Data", async () => {

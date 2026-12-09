@@ -23,6 +23,7 @@ const widget: CatalogDocument = {
   href: "/components/widget",
   title: "Widget",
   group: "Components",
+  kind: "reference",
   description: "A widget.",
   keywords: ["widget"],
   sections: [
@@ -38,14 +39,16 @@ const theming: CatalogDocument = {
   href: "/handbook/theming",
   title: "Theming",
   group: "Handbook",
+  kind: "reference",
   description: "Themes.",
   keywords: ["/handbook/theming"],
-  sections: [],
+  sections: [{ id: "overview", depth: 2, markdown: "# Theming\n\nThemes." }],
   reexports: [],
 };
 
 const valid: Catalog = { documents: [widget, theming], index: "# Fuse\n" };
-const COMPONENTS = ["/components/widget"];
+/** The routes the site publishes, each of which the catalog must list. */
+const ROUTES = ["/components/widget", "/handbook/theming"];
 const SITE_FILES: ReadonlySet<string> = new Set(["/llms.txt"]);
 /** The one prop row the widget's API reference renders. */
 const PROP_ANCHORS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
@@ -62,81 +65,117 @@ function withWidgetSection(markdown: string): Catalog {
   return withWidgetSections([...widget.sections, { id: "extra", depth: 3, markdown }]);
 }
 
+/** The valid catalog with a guidance page, `/patterns/waiting`, whose lead section holds `markdown`. */
+function withGuidance(markdown: string): Catalog {
+  const waiting: CatalogDocument = {
+    ...theming,
+    href: "/patterns/waiting",
+    kind: "guidance",
+    sections: [{ id: "overview", depth: 2, markdown: `# Waiting\n\n${markdown}` }],
+  };
+  return { ...valid, documents: [...valid.documents, waiting] };
+}
+
+/** The routes with the guidance page's. */
+const GUIDANCE_ROUTES = [...ROUTES, "/patterns/waiting"];
+
 describe("docs catalog checks", () => {
   it("accepts a catalog whose links resolve to a page, its `.md` endpoint or a section", () => {
-    expect(catalogProblems(valid, COMPONENTS, SITE_FILES, PROP_ANCHORS)).toEqual([]);
+    expect(catalogProblems(valid, ROUTES, SITE_FILES, PROP_ANCHORS)).toEqual([]);
   });
 
   it.each([
     {
-      rule: "a component route with no sections",
+      rule: "a published page with no sections",
       catalog: {
         ...valid,
         documents: [...valid.documents, { ...widget, href: "/components/gadget", sections: [] }],
       },
-      components: [...COMPONENTS, "/components/gadget"],
-      problems: ["the component route /components/gadget has no sections"],
+      components: [...ROUTES, "/components/gadget"],
+      problems: ["the page /components/gadget has no sections"],
     },
     {
-      rule: "a component route with no document",
+      rule: "a published route with no document",
       catalog: valid,
-      components: [...COMPONENTS, "/components/gadget"],
-      problems: ["the component route /components/gadget has no sections"],
+      components: [...ROUTES, "/patterns/gadget"],
+      problems: ["the route /patterns/gadget is published, but no catalog document lists it"],
+    },
+    {
+      rule: "a document no route publishes",
+      catalog: {
+        ...valid,
+        documents: [...valid.documents, { ...theming, href: "/patterns/stray", kind: "guidance" as const }],
+      },
+      components: ROUTES,
+      problems: ["the catalog lists /patterns/stray, but no route publishes it"],
     },
     {
       rule: "two documents with one href",
       catalog: { ...valid, documents: [...valid.documents, theming] },
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["two documents share the href /handbook/theming"],
     },
     {
       rule: "a repeated section id",
       catalog: withWidgetSections([...widget.sections, { ...usage, depth: 3 }]),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ['/components/widget repeats the section id "usage"'],
     },
     {
       rule: "a section over 50,000 characters",
       catalog: withWidgetSection("x".repeat(50_001)),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["/components/widget#extra holds 50001 characters, over the 50000 a section may hold"],
     },
     {
       rule: "a link to no document",
       catalog: withWidgetSection("See [Gizmo](/components/gizmo.md)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["/components/widget#extra links to /components/gizmo.md, which is no document"],
     },
     {
       rule: "a relative link to no document",
       catalog: withWidgetSection("See [Gizmo](./gizmo)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["/components/widget#extra links to ./gizmo, which is no document"],
     },
     {
       rule: "a reference-style link to no document",
       catalog: withWidgetSection("See [Gizmo][gizmo].\n\n[gizmo]: /components/gizmo"),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["/components/widget#extra links to /components/gizmo, which is no document"],
     },
     {
       rule: "a link to a path that is neither a document nor a site file",
       catalog: withWidgetSection("Read [the full index](/llms-full.txt)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: ["/components/widget#extra links to /llms-full.txt, which is no document"],
     },
     {
       rule: "a `.md` link to a document without sections",
-      catalog: withWidgetSection("See [Theming](/handbook/theming.md)."),
-      components: COMPONENTS,
+      catalog: {
+        ...valid,
+        documents: [
+          {
+            ...widget,
+            sections: [
+              ...widget.sections,
+              { id: "extra", depth: 3 as const, markdown: "See [Theming](/handbook/theming.md)." },
+            ],
+          },
+          { ...theming, sections: [] },
+        ],
+      },
+      components: ROUTES,
       problems: [
+        "the page /handbook/theming has no sections",
         "/components/widget#extra links to /handbook/theming.md, which is no markdown endpoint: /handbook/theming has no sections",
       ],
     },
     {
       rule: "a link to no section of a document",
       catalog: withWidgetSection("See [the props](/components/widget#api-gizmo)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: [
         "/components/widget#extra links to /components/widget#api-gizmo, which names no section of /components/widget",
       ],
@@ -144,7 +183,7 @@ describe("docs catalog checks", () => {
     {
       rule: "a link to a misspelled prop of a part the document has",
       catalog: withWidgetSection("See [the prop](/components/widget#api-widget-isPendng)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: [
         "/components/widget#extra links to /components/widget#api-widget-isPendng, which names no section of /components/widget",
       ],
@@ -165,7 +204,7 @@ describe("docs catalog checks", () => {
           widget,
         ],
       },
-      components: COMPONENTS,
+      components: ROUTES,
       problems: [
         "/handbook/theming re-exports Theme.Gizmo as /components/widget#api-gizmo, which names no section",
         "/handbook/theming re-exports Theme.Gadget as /components/gadget#api-gadget, which names no section",
@@ -189,17 +228,87 @@ describe("docs catalog checks", () => {
           },
         ],
       },
-      components: COMPONENTS,
+      components: ROUTES,
       problems: [
         "/components/widget re-exports Theme.Widget as /components/widget#api-widget, and /handbook/theming re-exports theme.widget as /components/widget#api-reference",
       ],
     },
     {
+      rule: "a guidance page's link to a prop row, which read_doc cannot resolve",
+      catalog: {
+        ...valid,
+        documents: [
+          ...valid.documents,
+          {
+            ...theming,
+            href: "/patterns/waiting",
+            kind: "guidance" as const,
+            sections: [
+              {
+                id: "overview",
+                depth: 2 as const,
+                markdown: "# Waiting\n\nSet [`isPending`](/components/widget#api-widget-isPending).",
+              },
+            ],
+          },
+        ],
+      },
+      components: [...ROUTES, "/patterns/waiting"],
+      problems: [
+        "/patterns/waiting#overview links to /components/widget#api-widget-isPending, a prop row that read_doc cannot resolve; link its API part section and name the prop",
+      ],
+    },
+    {
       rule: "a link to a prop anchor of no part of a document",
       catalog: withWidgetSection("See [the prop](/components/widget#api-gizmo-isPending)."),
-      components: COMPONENTS,
+      components: ROUTES,
       problems: [
         "/components/widget#extra links to /components/widget#api-gizmo-isPending, which names no section of /components/widget",
+      ],
+    },
+    {
+      rule: "a link copied from the browser to no document",
+      catalog: withWidgetSection("See [Gizmo](https://fuse.elmeragroup.no/components/gizmo)."),
+      components: ROUTES,
+      problems: [
+        "/components/widget#extra links to https://fuse.elmeragroup.no/components/gizmo, which is no document",
+      ],
+    },
+    {
+      rule: "a guidance page's link copied from the browser to a prop row",
+      catalog: withGuidance(
+        "Set [`isPending`](https://fuse.elmeragroup.no/components/widget#api-widget-isPending)."
+      ),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview links to https://fuse.elmeragroup.no/components/widget#api-widget-isPending, a prop row that read_doc cannot resolve; link its API part section and name the prop",
+      ],
+    },
+    {
+      // Oracle: GitHub's autolink literal, which the markdown twin's reader turns into a link.
+      rule: "a guidance page's bare prop-row URL in prose",
+      catalog: withGuidance("Set https://fuse.elmeragroup.no/components/widget#api-widget-isPending first."),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview links to https://fuse.elmeragroup.no/components/widget#api-widget-isPending, a prop row that read_doc cannot resolve; link its API part section and name the prop",
+      ],
+    },
+    {
+      rule: "a guidance page's bare prop-row URL in a table cell",
+      catalog: withGuidance(
+        "| Prop | Where |\n| --- | --- |\n| isPending | https://fuse.elmeragroup.no/components/widget#api-widget-isPending |"
+      ),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview links to https://fuse.elmeragroup.no/components/widget#api-widget-isPending, a prop row that read_doc cannot resolve; link its API part section and name the prop",
+      ],
+    },
+    {
+      rule: "a guidance page's link to a part whose text names a prop the part does not have",
+      catalog: withGuidance("Set [`isPendng`](/components/widget#api-widget)."),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview links to /components/widget#api-widget, whose text names the prop isPendng, which api-widget renders no row for",
       ],
     },
   ])("rejects $rule", ({ catalog, components, problems }) => {
@@ -222,18 +331,27 @@ describe("docs catalog checks", () => {
       link: "a link to a prop row of a part the document has, which the API reference anchors",
       markdown: "Set [isPending](/components/widget#api-widget-isPending) while it saves.",
     },
-    {
-      link: "a fragment on a document with no sections to check it against",
-      markdown: "See [what Fuse applies](/handbook/theming#what-fuse-applies).",
-    },
   ])("accepts $link", ({ markdown }) => {
-    expect(catalogProblems(withWidgetSection(markdown), COMPONENTS, SITE_FILES, PROP_ANCHORS)).toEqual([]);
+    expect(catalogProblems(withWidgetSection(markdown), ROUTES, SITE_FILES, PROP_ANCHORS)).toEqual([]);
+  });
+
+  it.each([
+    {
+      link: "a link to a part whose text names a prop the part renders a row for",
+      markdown: "Set [`isPending`](/components/widget#api-widget) while it saves.",
+    },
+    {
+      link: "a link copied from the browser to a part",
+      markdown: "Set [`isPending`](https://fuse.elmeragroup.no/components/widget#api-widget) while it saves.",
+    },
+  ])("accepts on a guidance page $link", ({ markdown }) => {
+    expect(catalogProblems(withGuidance(markdown), GUIDANCE_ROUTES, SITE_FILES, PROP_ANCHORS)).toEqual([]);
   });
 
   it("accepts a section of exactly 50,000 characters", () => {
-    expect(
-      catalogProblems(withWidgetSection("x".repeat(50_000)), COMPONENTS, SITE_FILES, PROP_ANCHORS)
-    ).toEqual([]);
+    expect(catalogProblems(withWidgetSection("x".repeat(50_000)), ROUTES, SITE_FILES, PROP_ANCHORS)).toEqual(
+      []
+    );
   });
 });
 

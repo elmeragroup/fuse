@@ -1,0 +1,111 @@
+---
+title: Badge guidelines
+description: When to use a Badge, which of its variants and sizes to pick, how it behaves in text and how to write its label.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { BadgeBehavior } from "./demos/badge-behavior";
+import { BadgeChooseAVariant } from "./demos/badge-choose-a-variant";
+import { BadgeSize } from "./demos/badge-size";
+import { BadgeWriteTheLabel } from "./demos/badge-write-the-label";
+
+export const metadata = guidelineMetadata("badge");
+
+<DocsPage href="/components/badge/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a badge**
+
+- To show a record's status: Paid, Overdue, Scheduled.
+- To show a count with its noun: 3 meters.
+- To tag something: New, Beta.
+
+**Use something else**
+
+- Something happens on press: a [button](/components/button). A badge is not interactive.
+- Something stays on or off when pressed: a [toggle](/components/toggle).
+- The status needs a sentence or an action: an [alert](/components/alert).
+- The status is part of a sentence: plain text.
+
+<h2 id="choose-a-variant">Choose a variant</h2>
+
+Badge's [`variant`](/components/badge#api-badge) prop has 19 values. Each status color comes in three strengths: filled, soft on a tinted surface,
+and outline in the border and text. Three more sit quietly on a neutral surface.
+
+<Demo
+  page="/components/badge/guidelines"
+  id="choose-a-variant-demo"
+  title="Variants on each surface"
+  level={3}
+  file="badge-choose-a-variant.tsx">
+  <BadgeChooseAVariant />
+</Demo>
+
+- **Filled.** The strongest. A status that must stand out.
+- **Soft.** Calmer. Many statuses in a list or table.
+- **Outline.** The lightest. Color in the border and text only.
+- **Neutral surfaces.** Tags with no status meaning. card borrows the card color, shown here on a
+  tinted surface.
+
+- The word says the status, so color is never the only signal.
+- Pick one strength per list or table. Filled and soft badges side by side make one status look like
+  two.
+- Keep the same status on the same color across the product. The destructive variants draw the
+  theme's error color, for things that are overdue or failed.
+
+<h2 id="size">Size</h2>
+
+<Demo page="/components/badge/guidelines" id="size-demo" title="Three sizes" level={3} file="badge-size.tsx">
+  <BadgeSize />
+</Demo>
+
+- Use the default size almost everywhere.
+- Small fits dense table rows. Large sits beside larger text, such as a heading.
+- Size changes only the text and padding. A badge is a label, not a control, so it does not follow
+  the control sizes.
+
+<h2 id="behavior">Behavior</h2>
+
+<Demo
+  page="/components/badge/guidelines"
+  id="behavior-demo"
+  title="A badge in context"
+  level={3}
+  file="badge-behavior.tsx">
+  <BadgeBehavior />
+</Demo>
+
+- **No states.** A badge has no hover, focus or pressed look. Nothing suggests an action it does not
+  have.
+- **Sits in text.** It is an inline label, so it can sit inside a sentence, such as an item's
+  description.
+- **Fits its words.** The pill grows with its label. Leave room for longer words in other languages.
+
+<h2 id="write-the-label">Write the label</h2>
+
+<DoAndDont>
+
+<Demo
+  page="/components/badge/guidelines"
+  id="write-the-label-demo"
+  title="Do and don't"
+  level={3}
+  file="badge-write-the-label.tsx">
+  <BadgeWriteTheLabel />
+</Demo>
+
+- **Do.** One or two words in sentence case. The status itself, and a count with its noun.
+- **Don't.** A verb reads like a button people cannot press. A bare number is read out without its
+  meaning.
+
+</DoAndDont>
+
+<h2 id="accessibility">Accessibility</h2>
+
+- Screen readers read the label as plain text, where it sits.
+- A badge is not in the tab order and has no role, so keyboard users never stop on it.
+- The label is the whole message. Color only repeats it.
+- Don't make a badge clickable. If it should do something, use a button.
+
+</DocsPage>

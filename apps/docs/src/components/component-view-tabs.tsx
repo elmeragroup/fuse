@@ -2,12 +2,12 @@ import type { ReactElement } from "react";
 
 import Link from "next/link";
 
+import { guidelinesHref } from "../lib/guidance";
 import { componentHref } from "../lib/pages";
 import { tv } from "../lib/tv";
-import { usageHref } from "../lib/usage-pages";
 
 /** Which of a component's two pages is on screen. */
-export type ComponentView = "usage" | "code";
+export type ComponentView = "guidelines" | "code";
 
 type ComponentViewTabsProps = {
   /** The component page's slug. */
@@ -25,13 +25,13 @@ const componentViewTabs = tv({
 const { root, link } = componentViewTabs();
 
 /**
- * The "Usage | Code" strip under the intro of a component that has a Usage page. Each view is its
- * own address, so the strip is a pair of links rather than a tab widget, and the one on screen is
- * the current page.
+ * The "Guidelines | Code" strip under the intro of a component that has a Guidelines page. Each
+ * view is its own address, so the strip is a pair of links rather than a tab widget, and the one on
+ * screen is the current page.
  */
 export function ComponentViewTabs({ slug, current }: ComponentViewTabsProps): ReactElement {
   const views = [
-    { view: "usage", label: "Usage", href: usageHref(slug) },
+    { view: "guidelines", label: "Guidelines", href: guidelinesHref(slug) },
     { view: "code", label: "Code", href: componentHref(slug) },
   ] as const;
   return (

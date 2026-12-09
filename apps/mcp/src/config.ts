@@ -10,6 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { PUBLIC_DOCS_ORIGIN } from "@elmeragroup/docs-catalog/href";
+
 import type * as TokenBucket from "./token-bucket.ts";
 
 /**
@@ -46,7 +48,7 @@ const settings = Config.all({
   catalogFile: Config.NonEmptyString("FUSE_CATALOG_FILE").pipe(Config.withDefault("catalog.json")),
   skillsDirectory: Config.NonEmptyString("FUSE_SKILLS_DIR").pipe(Config.withDefault("skills")),
   commit: Config.NonEmptyString("FUSE_COMMIT").pipe(Config.withDefault("development")),
-  docsOrigin: Config.URL("FUSE_DOCS_ORIGIN").pipe(Config.withDefault(new URL("https://fuse.elmeragroup.no"))),
+  docsOrigin: Config.URL("FUSE_DOCS_ORIGIN").pipe(Config.withDefault(new URL(PUBLIC_DOCS_ORIGIN))),
   // Off until the deploy decides where the lines are kept, for how long and who reads them, since a
   // line holds a query that a caller of an open endpoint wrote.
   usageLog: Config.Boolean("FUSE_USAGE_LOG").pipe(Config.withDefault(false)),

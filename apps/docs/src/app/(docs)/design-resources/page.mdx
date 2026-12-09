@@ -1,0 +1,74 @@
+import { DocsPage, pageMetadata } from "../../../components/docs-page";
+
+export const metadata = pageMetadata("/design-resources");
+
+<DocsPage href="/design-resources">
+
+Everything a designer works with in Fuse comes from the same source as the code. The repository is
+the master: tokens, themes and component recipes live there, and the Figma side is generated from
+them.
+
+<h2 id="resources">Resources</h2>
+
+| Resource                                                | What it gives you                                                                                                                                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Figma library variables                                 | The Fuse tokens, theme axes, primitives and density metrics as Figma variables, written into the library file by the token sync.                                                   |
+| Figma components plugin                                 | A proof of concept that draws component sets, such as Button, Badge, Checkbox and Dialog, from their recipes, bound to the same variables, plus an icon library from Fuse's icons. |
+| [Theme data endpoints](/handbook/tokens#tokens-as-data) | Every theme's token values as JSON, including one DTCG file per theme for Figma's native variable import.                                                                          |
+| [Theme studio](/studio)                                 | Live Fuse components in every theme, scheme and density, to compare brands before you draw.                                                                                        |
+| [Icons](/handbook/icons) and [fonts](/handbook/fonts)   | The icon roster with its sizing rules, and which fonts each brand loads.                                                                                                           |
+
+<h2 id="preview-a-theme">Preview a theme in Figma</h2>
+
+Each theme axis is its own variable collection, so you preview a theme by picking one mode per
+collection in a frame's Appearance panel, the same choices the docs theme picker offers. A child
+frame inherits the modes and can change one axis while keeping the others.
+
+| Collection    | Pick                          |
+| ------------- | ----------------------------- |
+| Fuse tokens   | Light or Dark                 |
+| Fuse identity | Neutral or Branded            |
+| Fuse segment  | Private or Company            |
+| Fuse brand    | The brand, such as Fjordkraft |
+| Fuse density  | Dense or Comfortable          |
+
+- A frame that sets no mode gets each collection's first one: neutral Fjordkraft private, light, at
+  dense density.
+- Density does not follow the identity. Pin Comfortable yourself on a frame for a branded promo
+  page.
+- Telinet is private only and Fjordkraft Företag company only. Figma cannot disable a mode, so under
+  the other segment they show their only segment's values.
+
+<h2 id="whats-in-the-library">What's in the library</h2>
+
+| Collection                              | Holds                                                                                           | Bind to it?                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Fuse tokens                             | One variable per role token, such as `primary` and `radius`, per radius rung and per role tint. | Yes                                               |
+| Fuse density                            | One variable per density metric, such as `control-h-md` and `surface-pad-lg`.                   | Yes                                               |
+| Fuse primitives                         | The neutral ramp and the brand accents, the same in every theme.                                | The brand accents, for brand marks                |
+| Fuse identity, Fuse segment, Fuse brand | The per-theme values behind Fuse tokens.                                                        | No: set their modes, they are hidden from pickers |
+
+The values match the [tokens](/handbook/tokens) the code reads, and the
+[theme matrix](/handbook/theme-matrix) shows all twenty-four themes side by side.
+
+<h2 id="how-changes-reach-figma">How changes reach Figma</h2>
+
+1. A token changes in code, through a reviewed pull request.
+2. The library owner runs `figma:sync`, which updates the variables in the library file.
+3. Someone publishes the library by hand. Figma's API cannot publish.
+4. Your files accept the library update.
+
+- The sync writes into Figma and never reads back. A value edited inside a Fuse collection is reset
+  by the next sync.
+- Bindings survive a sync, because variables are updated in place. Renaming a token in code is a
+  delete and a create, so layers bound to the old name need binding again.
+- Your own collections are never touched.
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+| Do                                                                                        | Don't                                                                               |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Bind fills to a role in Fuse tokens, such as `primary`, so the frame follows every theme. | Paste a brand hex. It looks right in one theme and wrong in the other twenty-three. |
+| Ask for a token change in the repository, and let the sync bring it to Figma.             | Edit a value inside a Fuse collection. The next sync resets it.                     |
+
+</DocsPage>

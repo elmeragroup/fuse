@@ -21,13 +21,16 @@
  *   • `/components/<slug>.md` — the markdown endpoint each page links to;
  *   • `<href>.md`, the markdown endpoint of each authored page written as `page.mdx`, which
  *     `prose-page.ts` reads;
+ *   • the guidance outline: each Guidelines and pattern page `guidance-pages.ts` globbed off its
+ *     route, with its frontmatter and TOC, which the nav, the view strip and the metadata read;
  *   • `llms.txt`, the site-root AI index;
  *   • the ⌘K search index;
  *   • `src/generated/mdx-type-checks/`, a typed TSX copy of each `page.mdx`'s elements, and the
  *     `mdx-type-checks.ts` entry that imports them, so `tsrs` checks the props each page passes;
- *   • `catalog.json`, the docs catalog: every page the search index lists, each component page as
- *     the sections its markdown endpoint joins, and the `llms.txt` text;
- *   • and it verifies that every authored nav destination is a real route.
+ *   • `catalog.json`, the docs catalog: every page the search index lists, each as the sections its
+ *     markdown endpoint joins, and the `llms.txt` text;
+ *   • and it verifies that every authored nav destination is a real route, and that every route
+ *     the site publishes is a catalog document with sections.
  *
  * Demos are not copied or compiled here. A page imports each demo from its source file, and this
  * pass reads that file for the markdown it embeds. Any
@@ -35,6 +38,7 @@
  * build.
  */
 
+import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -48,6 +52,7 @@ import type { ApiArtifactDiagnostic, GeneratedApiComponent } from "@elmeragroup/
 
 import { pageAliases, sameAsLinks } from "../src/lib/api-same-as.ts";
 import type { ApiAlias, ApiSameAs } from "../src/lib/api-same-as.ts";
+import { demoFile } from "../src/lib/demo-source.ts";
 import type {
   ApiEntry,
   ApiFunction,
@@ -61,13 +66,16 @@ import type {
   TocItem,
 } from "../src/lib/docs-model.ts";
 import { API_REGEN_COMMAND, normalizeDemoSource } from "../src/lib/docs-model.ts";
-import { docsRouteFile } from "../src/lib/docs-route-files.ts";
+import type { GuidanceOutline } from "../src/lib/guidance.ts";
+import { patternsInOrder } from "../src/lib/guidance.ts";
 import { navGroups } from "../src/lib/nav-groups.ts";
+import { PATTERNS_HREF } from "../src/lib/page-routes.ts";
 import { componentHref, HOME_PAGE, STATIC_PAGES } from "../src/lib/pages.ts";
+import { REPO_BLOB_BASE } from "../src/lib/repo-source.ts";
 import { studioGeneratedFiles, studioTwinSections } from "../src/studio/registration.ts";
 import { generateDocsApiArtifacts } from "./lib/api-artifact.ts";
 import { APP_SHELL_ROUTE_SOURCES, readBlockRoutes } from "./lib/block-routes.ts";
-import { buildCatalog, catalogProblems, componentReexports } from "./lib/catalog.ts";
+import { buildCatalog, catalogProblems, componentReexports, publicationProblems } from "./lib/catalog.ts";
 import { resolveComponentPaths, SHARED_ENTRY_PAGES } from "./lib/components.ts";
 import type { ApiEntryPaths } from "./lib/components.ts";
 import { buildDensityCatalog, renderDensityCatalog } from "./lib/density-catalog.ts";
@@ -85,17 +93,23 @@ import { DocsGenerationError, ProblemLog } from "./lib/errors.ts";
 import { functionReferences } from "./lib/function-reference.ts";
 import { openFuseProgram } from "./lib/fuse-program.ts";
 import type { FuseProgram } from "./lib/fuse-program.ts";
+import { discoverGuidancePages, guidanceOutline, tocOf } from "./lib/guidance-pages.ts";
+import type { GuidancePage } from "./lib/guidance-pages.ts";
 import { renderLandingFacts } from "./lib/landing-facts.ts";
 import { LIVE_CODE_IDENTITY_PARTS } from "./lib/live-code-schemas.ts";
 import { renderLlmsTxt } from "./lib/llms.ts";
 import { markdownTwinFiles, pruneUnwrittenMarkdown } from "./lib/markdown-pruning.ts";
-import { componentPropAnchors, componentSections, joinSections } from "./lib/markdown.ts";
+import type { ViewLink } from "./lib/markdown.ts";
+import { componentPropAnchors, componentSections, joinSections, viewLinkLine } from "./lib/markdown.ts";
+import { readMdxFiles } from "./lib/mdx-page-checks.ts";
 import { mdxTypeChecks } from "./lib/mdx-type-check.ts";
+import type { MdxTypeChecks } from "./lib/mdx-type-check.ts";
 import { renderOgCardColors } from "./lib/og-card-colors.ts";
 import type { CatalogPageData } from "./lib/page-data-markdown.ts";
 import {
   catalogPageDataMarkdown,
   catalogSectionElements,
+  componentsUsedPrint,
   PAGE_DATA_MARKDOWN,
   PAGE_DATA_SECTIONS,
 } from "./lib/page-data-markdown.ts";
@@ -108,7 +122,6 @@ import {
   llmsTxtFile,
   markdownEndpointFile,
   publicDir,
-  REPO_BLOB_BASE,
   repoRelative,
   coreSrc,
   librarySources,
@@ -117,8 +130,8 @@ import {
 import { proseSections } from "./lib/prose-page.ts";
 import type { ProseDemo, ProseDemoLocation } from "./lib/prose-page.ts";
 import { loadModule } from "./lib/recipe-values.ts";
-import { proseRouteFile } from "./lib/routes.ts";
-import { buildSearchIndex, renderSearchIndex } from "./lib/search.ts";
+import { proseRouteFile, publishedRoutes, routeInventory } from "./lib/routes.ts";
+import { buildSearchIndex, renderSearchIndex, searchIndexHrefs } from "./lib/search.ts";
 import { collectRecipeTokenSources } from "./lib/sources.ts";
 import { renderFigmaThemeCatalog } from "./lib/theme-catalog-figma.ts";
 import { buildThemeCatalog, renderThemeCatalog } from "./lib/theme-catalog.ts";
@@ -489,8 +502,8 @@ function emitMarkdownEndpoints(catalog: Catalog): void {
 }
 
 /** Reads one demo a prose page renders, as the demo frame reads it, or `null` when it is missing. */
-function readProseDemo({ section, slug, file }: ProseDemoLocation): ProseDemo | null {
-  const location = docsRouteFile(section, slug, "demos", file);
+function readProseDemo({ route, file }: ProseDemoLocation): ProseDemo | null {
+  const location = demoFile({ route, file });
   if (!existsSync(location.absolute)) return null;
   return {
     sourcePath: location.repoPath,
@@ -499,31 +512,83 @@ function readProseDemo({ section, slug, file }: ProseDemoLocation): ProseDemo | 
 }
 
 /**
- * The sections of each authored page written as `page.mdx`, keyed by href. A page that breaks the
- * prose page shape adds its problem and has no sections.
+ * The sections of each authored page written as `page.mdx`, keyed by href: the manifest's pages and
+ * every guidance page. A page that breaks the prose page shape adds its problem and has no sections.
+ * `mdxSources` holds the text the read phase read for each MDX file, by absolute path.
  */
 function proseDocuments(
   problems: ProblemLog,
-  pageData: CatalogPageData
+  pageData: CatalogPageData,
+  guidance: readonly GuidancePage[],
+  componentTitles: ReadonlyMap<string, string>,
+  mdxSources: ReadonlyMap<string, string>
 ): ReadonlyMap<string, readonly CatalogSection[]> {
   const dataElements = new Map([...PAGE_DATA_MARKDOWN, ...catalogPageDataMarkdown(pageData)]);
   const sectionElements = new Map([...PAGE_DATA_SECTIONS, ...catalogSectionElements(pageData)]);
+  const pages = [
+    ...STATIC_PAGES.flatMap((page) => {
+      const file = proseRouteFile(page.href);
+      const source = mdxSources.get(file);
+      return source === undefined ? [] : [{ page, file, source, sectionElements, leadLine: null }];
+    }),
+    ...guidance.map(({ href, route, frontmatter, file, source }) => ({
+      page: { href, label: frontmatter.title, description: frontmatter.description },
+      file,
+      source,
+      // A Guidelines page links its component's Code twin from its lead, as its view strip does.
+      leadLine:
+        route.kind === "guidelines"
+          ? viewLinkLine({
+              view: "Code",
+              title: componentTitles.get(route.component) ?? route.component,
+              markdownUrl: `${componentHref(route.component)}.md`,
+            })
+          : null,
+      // Only a pattern names the components it uses, so only a pattern page may render the list.
+      sectionElements:
+        route.kind === "pattern"
+          ? new Map([
+              ...sectionElements,
+              ["ComponentsUsed", () => componentsUsedPrint(frontmatter.covers, componentTitles)],
+            ])
+          : sectionElements,
+    })),
+  ];
   const documents = new Map<string, readonly CatalogSection[]>();
-  for (const page of STATIC_PAGES) {
-    const file = proseRouteFile(page.href);
-    if (!existsSync(file)) continue;
+  for (const { page, file, source, sectionElements: elements, leadLine } of pages) {
     const sections = proseSections({
-      source: readFileSync(file, "utf8"),
+      source,
       page,
       label: repoRelative(file),
+      leadLine,
       readDemo: readProseDemo,
       dataElements,
-      sectionElements,
+      sectionElements: elements,
     });
     if (Result.isFailure(sections)) problems.add(sections.failure.message);
     else documents.set(page.href, sections.success);
   }
   return documents;
+}
+
+/**
+ * The guidance outline: each Guidelines and pattern page's route, frontmatter and TOC, which the
+ * nav, the TOC column, the view strip, the metadata and the Open Graph cards read, and the Patterns
+ * index's TOC. Client code imports it, so it holds no prose.
+ */
+function emitGuidanceOutlines(outlines: readonly GuidanceOutline[], patternsIndex: readonly TocItem[]): void {
+  writeFile(
+    path.join(generatedDir, "guidance-outlines.ts"),
+    `${BANNER}import type { TocItem } from "../lib/docs-model";
+import type { GuidanceOutline } from "../lib/guidance";
+
+/** Every guidance page the site serves: the Guidelines pages, then the patterns, each in route order. */
+export const GUIDANCE_OUTLINES: readonly GuidanceOutline[] = ${JSON.stringify(outlines, null, 2)};
+
+/** The Patterns index's second-level sections, in page order, for its On this page column. */
+export const PATTERNS_INDEX_TOC: readonly TocItem[] = ${JSON.stringify(patternsIndex, null, 2)};
+`
+  );
 }
 
 /** The docs catalog, already encoded as JSON through the schema's own codec. */
@@ -620,9 +685,8 @@ function emitLiveCodeIdentityParts(parts: readonly string[]): void {
  * them, which the docs `type-check` reads to check the props each page passes. Pruning removes the
  * check of a deleted page.
  */
-function emitMdxTypeChecks(): void {
+function emitMdxTypeChecks({ entry, checks }: MdxTypeChecks): void {
   const src = path.join(docsRoot, "src");
-  const { entry, checks } = mdxTypeChecks(src, registeredMdxComponents());
   for (const generated of [...checks, entry]) {
     writeFile(path.join(src, generated.file), generated.source);
   }
@@ -683,17 +747,80 @@ async function main(): Promise<void> {
   // `"use client"` validation all belong to `docs-inspection`, the one owner of the docs
   // input checks.
   const problems = new ProblemLog();
-  inspectGlobalDocs(problems);
   const fuseCss = path.join(coreSrc, "styles/fuse.css");
   const colors = readColorTokenMapFromFile(fuseCss);
   const utilities = readUtilityTokenMapFromFiles(fuseCss, tailwindThemeCss());
   const inspections = inspectComponentsOrReport(problems);
+  const slugs = inspections.map(({ slug }) => slug);
+  // The read phase: the route inventory, the guidance pages it holds and every MDX file, each
+  // file read once, before any file is written. A guidance page that breaks a rule, or a folder or
+  // file that cannot be read, fails the run with the committed api.json files untouched.
+  const scanned = Effect.runSync(
+    Effect.result(
+      Effect.gen(function* () {
+        const inventory = yield* routeInventory();
+        const guidance = yield* discoverGuidancePages(new Set(slugs), inventory);
+        const mdxFiles = yield* readMdxFiles(
+          path.join(docsRoot, "src"),
+          new Map(guidance.pages.map(({ file, source }) => [file, source]))
+        );
+        return { routes: publishedRoutes(inventory), guidance, mdxFiles };
+      })
+    )
+  );
+  if (Result.isFailure(scanned)) {
+    // The later checks compare against the routes and files the scan reads, so without them they
+    // would only restate this one problem.
+    problems.add(scanned.failure.message);
+    problems.throwIfFailed();
+  }
+  const { routes, guidance, mdxFiles } = Result.getOrThrow(scanned);
+  for (const problem of guidance.problems) problems.add(problem);
+  inspectGlobalDocs(problems, mdxFiles);
+  // Every published route needs a catalog document, and the catalog lists the manifests' pages,
+  // the component pages and the guidance pages, so the two are held to each other here, before the
+  // API extraction runs. The built catalog is checked again below.
+  for (const problem of publicationProblems(
+    routes,
+    searchIndexHrefs(
+      slugs,
+      guidance.pages.map((page) => guidanceOutline(page, []))
+    )
+  )) {
+    problems.add(problem);
+  }
+  // Every authored page's prose, guidance pages included, is read here too, before any file is
+  // written, so a page that breaks the prose shape also leaves the committed files untouched. The
+  // tokens and palettes pages render the page data from `src/generated/`, and their markdown
+  // endpoints print the same values, so each is built once and handed to both.
+  const catalog = resolveThemeCatalog();
+  const appShellRoutes = readBlockRoutes(APP_SHELL_ROUTE_SOURCES);
+  if (Result.isFailure(appShellRoutes)) problems.add(appShellRoutes.failure.message);
+  const pageData: CatalogPageData = {
+    colorTokens: buildTokenReference(colors, catalog),
+    otherRoles: buildOtherRoleReference(catalog),
+    density: buildDensityCatalog(catalog),
+    palettes: buildPaletteCatalog(catalog),
+    appShellRoutes: Result.getOrElse(appShellRoutes, () => []),
+    patterns: patternsInOrder(guidance.pages.map((page) => guidanceOutline(page, []))),
+  };
+  const prose = proseDocuments(
+    problems,
+    pageData,
+    guidance.pages,
+    new Map(inspections.map(({ slug, paths }) => [slug, paths.title])),
+    new Map(mdxFiles.map(({ file, source }) => [path.join(docsRoot, "src", file), source]))
+  );
+  const guidanceOutlines = guidance.pages.map((page) => guidanceOutline(page, prose.get(page.href) ?? []));
   const demosByInspection = inspections.map(
     (inspection) => [inspection, inspectComponentDemos(inspection, problems)] as const
   );
   // Token collection reads each component folder, so a folder the inspection found missing fails
   // the run with that problem, not with the read's error.
   problems.throwIfFailed();
+  // The MDX prop checks, built from the text the read phase read, now that the MDX check has
+  // passed and before the API extraction writes anything.
+  const mdxChecks = mdxTypeChecks(mdxFiles, registeredMdxComponents());
   const inspected: {
     inspection: ComponentInspection;
     demos: readonly DocsDemo[];
@@ -723,29 +850,28 @@ async function main(): Promise<void> {
     const component = buildComponent(inspection, demos, api.parts, api.functions, tokens);
     return linkSharedParts(component, shared);
   });
+  // A component with a Guidelines page links its twin from the lead of its own.
+  const guidelinesLinks: ReadonlyMap<string, ViewLink> = new Map(
+    guidanceOutlines.flatMap((page): (readonly [string, ViewLink])[] =>
+      page.kind === "guidelines"
+        ? [[page.component, { view: "Guidelines", title: page.title, markdownUrl: page.markdownUrl }]]
+        : []
+    )
+  );
   // The markdown endpoints, the search index, `llms.txt` and the catalog all come from the
   // checked catalog, so it is checked and encoded before any of them is written.
-  const entries = buildSearchIndex(components);
-  // The tokens and palettes pages render these from `src/generated/`, and their markdown endpoints
-  // print the same values, so each is built once and handed to both.
-  const catalog = resolveThemeCatalog();
-  const appShellRoutes = readBlockRoutes(APP_SHELL_ROUTE_SOURCES);
-  if (Result.isFailure(appShellRoutes)) problems.add(appShellRoutes.failure.message);
-  const pageData: CatalogPageData = {
-    colorTokens: buildTokenReference(colors, catalog),
-    otherRoles: buildOtherRoleReference(catalog),
-    density: buildDensityCatalog(catalog),
-    palettes: buildPaletteCatalog(catalog),
-    appShellRoutes: Result.getOrElse(appShellRoutes, () => []),
-  };
-  const prose = proseDocuments(problems, pageData);
-  const home = homeSections(navGroups(components.map(toOutline)));
+  const entries = buildSearchIndex(components, guidanceOutlines);
+  const home = homeSections(navGroups(components.map(toOutline), guidanceOutlines));
   const studio = await studioTwinSections();
   const docsCatalog = buildCatalog({
     entries,
     sections: new Map([
       ...components.map(
-        (component) => [componentHref(component.slug), componentSections(component)] as const
+        (component) =>
+          [
+            componentHref(component.slug),
+            componentSections(component, guidelinesLinks.get(component.slug) ?? null),
+          ] as const
       ),
       ...prose,
       ...studio,
@@ -756,11 +882,16 @@ async function main(): Promise<void> {
         (component) => [componentHref(component.slug), componentReexports(component, components)] as const
       )
     ),
-    index: renderLlmsTxt(components, new Set([...prose.keys(), ...studio.keys(), HOME_PAGE.href])),
+    guidance: new Set(guidanceOutlines.map(({ href }) => href)),
+    index: renderLlmsTxt(
+      components,
+      guidanceOutlines,
+      new Set([...prose.keys(), ...studio.keys(), HOME_PAGE.href])
+    ),
   });
   for (const problem of catalogProblems(
     docsCatalog,
-    components.map((component) => componentHref(component.slug)),
+    routes,
     publicSiteFiles(),
     new Map(
       components.map((component) => [componentHref(component.slug), componentPropAnchors(component)] as const)
@@ -779,6 +910,7 @@ async function main(): Promise<void> {
   try {
     emitComponentPages(components);
     emitComponentOutlines(components);
+    emitGuidanceOutlines(guidanceOutlines, tocOf(prose.get(PATTERNS_HREF) ?? []));
     emitApiDrift(generated.artifacts.values());
     emitApiReferenceExtras(components);
     emitTokenReference(pageData);
@@ -792,7 +924,7 @@ async function main(): Promise<void> {
     await emitStudio(catalog, inspections, components);
     emitMarkdownEndpoints(docsCatalog);
     emitSearchIndex(entries);
-    emitMdxTypeChecks();
+    emitMdxTypeChecks(mdxChecks);
     emitLlmsTxt(docsCatalog.index);
     emitCatalog(encoded.success);
     pruneStale(generatedDir);
@@ -800,6 +932,7 @@ async function main(): Promise<void> {
   } catch (error) {
     rmSync(path.join(generatedDir, "component-pages.ts"), { force: true });
     rmSync(path.join(generatedDir, "component-outlines.ts"), { force: true });
+    rmSync(path.join(generatedDir, "guidance-outlines.ts"), { force: true });
     rmSync(path.join(generatedDir, "api-reference-extras.ts"), { force: true });
     throw error;
   }
