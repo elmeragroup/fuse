@@ -77,9 +77,6 @@ export const componentRoutesDir = path.join(docsRouteGroup, "components");
 /** The generated site-root `llms.txt` index. */
 export const llmsTxtFile = path.join(docsRoot, "public/llms.txt");
 
-/** Repo host base for **View source** links. */
-export const REPO_BLOB_BASE = "https://github.com/elmeragroup/fuse/blob/main";
-
 export function repoRelative(absolutePath: string): string {
   return path.relative(repoRoot, absolutePath).split(path.sep).join("/");
 }

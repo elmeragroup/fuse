@@ -890,6 +890,20 @@ describe("markdown endpoint rendering", () => {
     });
   });
 
+  it("links a component's Guidelines twin from `overview`, after the lede", () => {
+    // Oracle: the lead section written out by hand, with the link line between lede and imports.
+    const [overview] = componentSections(
+      {
+        ...component,
+        apis: [...component.apis, { slug: "widget-extra", entry: "@elmeragroup/fuse/widget-extra" }],
+      },
+      { view: "Guidelines", title: "Widget guidelines", markdownUrl: "/components/widget/guidelines.md" }
+    );
+    expect(overview?.markdown).toBe(
+      '# Widget\n\nA widget.\n\nGuidelines: [Widget guidelines](/components/widget/guidelines.md)\n\n- Import: `import { ... } from "@elmeragroup/fuse/widget-extra";`'
+    );
+  });
+
   it("fences a demo source holding a three-backtick line so the whole source stays code", () => {
     // Unit under test: componentSections. Oracle: CommonMark, which must read the demo's section
     // as its heading, its file line and one code block holding the source byte for byte.

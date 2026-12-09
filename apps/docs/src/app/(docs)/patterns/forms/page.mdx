@@ -1,0 +1,109 @@
+---
+title: Forms
+description: Labeled fields, optional markers, when Form validates and where each error goes.
+covers:
+  [
+    form,
+    field,
+    text-field,
+    textarea-field,
+    select-field,
+    phone-number-field,
+    radio-group,
+    checkbox,
+    button,
+    alert,
+  ]
+order: 1
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { FormsAnatomy } from "./demos/forms-anatomy";
+import { FormsDoAndDont } from "./demos/forms-do-and-dont";
+
+export const metadata = patternMetadata("forms");
+
+<DocsPage href="/patterns/forms">
+
+<h2 id="when-to-use">When to use</h2>
+
+- Use [Form](/components/form) with Field-based controls whenever people fill in several values and
+  submit them together.
+- For a single search box, use [SearchField](/components/search-field) on its own. It needs no
+  submit button.
+- For a setting that applies the moment it changes, use a [Switch](/components/switch) without a
+  form, and confirm the change with a [Toast](/components/toast).
+
+<Demo page="/patterns/forms" id="anatomy" title="Anatomy" file="forms-anatomy.tsx">
+  <FormsAnatomy />
+</Demo>
+
+Submit the form. The meter point ID has 14 digits, so its error appears under it, and editing the
+field clears the error. The parts, top to bottom:
+
+1. **Label.** Always visible, above its control. A placeholder is not a label.
+2. **Description.** Explains a format, or why you ask. TextField's
+   [`description`](/components/text-field#api-textfield) renders it as
+   `Field.Description`.
+3. **Error.** Directly under its control, saying how to fix the problem.
+4. **Optional marker.** Mark the few optional fields in the label, not the many required ones.
+5. **Actions.** One main action after the last field, then the secondary one.
+
+<h2 id="behavior">Behavior</h2>
+
+Form validates on submit by default. This is what happens at each step, and who owns it.
+
+| Moment                  | What happens                                                                                                                                  | Owner    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Submit                  | Form checks every enabled Field. While any is invalid, it skips `onFormSubmit` and focuses the first invalid field.                           | Fuse     |
+| Editing after a submit  | Fields check their native constraints again on every change, so such an error clears as soon as the value is fixed.                           | Fuse     |
+| Schema or server errors | Pass them to [`errors`](/components/form#api-form), keyed by control name. Each shows under its control and clears when that field is edited. | Your app |
+| Errors with no field    | Show them in an [Alert](/components/alert) above the actions, such as a payment the bank declined.                                            | Your app |
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+<DoAndDont>
+
+- Do put the error under its control and say what to do.
+- Don't rely on a red border, or a generic message far from the field.
+- Do keep submit enabled. On submit, Form focuses the first field that needs attention.
+- Don't disable submit until the form is valid. People can't tell what is missing.
+- Do keep the label above the control, visible while people type.
+- Don't use a placeholder as the label. It disappears as soon as people type.
+
+<Demo
+  page="/patterns/forms"
+  id="forms-do-and-dont"
+  title="Errors, submit and labels"
+  level={3}
+  file="forms-do-and-dont.tsx">
+  <FormsDoAndDont />
+</Demo>
+
+</DoAndDont>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- Linking each label, description and error to its control.
+- Focusing the first invalid Field on submit.
+- An error color that always comes with a message.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Write a visible label for every control.
+- Group related choices with `Field.Set` and `Field.Legend`.
+- Validate and focus date fields yourself.
+- Write error messages that say how to fix the problem.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [Feedback](/patterns/feedback): what to show after the form submits.
+- [Loading](/patterns/loading): the submit button, which goes pending while the form submits.
+- [Theme studio screens](/studio/screens): this pattern in a whole checkout form.
+
+</DocsPage>

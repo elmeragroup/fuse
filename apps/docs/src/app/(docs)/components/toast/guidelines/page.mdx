@@ -1,0 +1,111 @@
+---
+title: Toast guidelines
+description: When to use a Toast rather than an Alert, which status to pick, how toasts behave and how to write the message.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { ToastBehavior } from "./demos/toast-behavior";
+import { ToastChooseAStatus } from "./demos/toast-choose-a-status";
+import { ToastWriteTheMessage } from "./demos/toast-write-the-message";
+
+export const metadata = guidelineMetadata("toast");
+
+<DocsPage href="/components/toast/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a toast**
+
+- To confirm something people just did: Draft saved.
+- To report work that finished in the background: Readings synced.
+- To offer a quick undo after a delete.
+
+**Use something else**
+
+- The message must stay until it is dealt with: an [alert](/components/alert) in the page.
+- People must answer before they go on: an [alert dialog](/components/alert-dialog).
+- A field has a problem: the field's own error text.
+
+<h2 id="choose-a-status">Choose a status</h2>
+
+The status, the `type` you pass to
+[`useToastManager`](/components/toast#api-toast-usetoastmanager), sets the color and the icon. Leave it out for a plain, neutral toast.
+
+<Demo
+  page="/components/toast/guidelines"
+  id="choose-a-status-demo"
+  title="Six statuses"
+  level={3}
+  file="toast-choose-a-status.tsx">
+  <ToastChooseAStatus />
+</Demo>
+
+- **Neutral.** No status. Routine confirmations.
+- **Success.** Something finished as planned.
+- **Info.** Something worth knowing, nothing to fix.
+- **Warning.** Something may go wrong soon.
+- **Error.** Something failed. Screen readers announce it at once.
+- **Loading.** Work in progress. It can turn into the result.
+
+- Keep error for real failures. It interrupts screen readers, so a routine message marked as an
+  error talks over people.
+- Use a loading toast only for work people started and are waiting for. Turn it into the result when
+  the work ends.
+
+<h2 id="behavior">Behavior</h2>
+
+<Demo
+  page="/components/toast/guidelines"
+  id="behavior-demo"
+  title="A stack of toasts"
+  level={3}
+  file="toast-behavior.tsx">
+  <ToastBehavior />
+</Demo>
+
+- **Leaves on its own.** After 5 seconds by default. The timer pauses while a pointer rests on the
+  stack, while focus is inside it, and while the window is in the background.
+- **Stacks.** Three toasts show at once by default. When a new one arrives past the limit, the
+  oldest fades out.
+- **Dismisses.** Press the close button, or swipe the toast toward its edge or its side.
+- **Sits in a corner.** Bottom right by default, with six placements on wider screens. On a phone it
+  always sits at the bottom, across the screen.
+- **Offers one action.** A toast can carry one small action, such as Undo.
+- **Shows progress.** A loading toast can change into the success or error toast when the work ends.
+
+<h2 id="write-the-message">Write the message</h2>
+
+<DoAndDont>
+
+<Demo
+  page="/components/toast/guidelines"
+  id="write-the-message-demo"
+  title="Do and don't"
+  level={3}
+  file="toast-write-the-message.tsx">
+  <ToastWriteTheMessage />
+</Demo>
+
+- **Do.** The title says what happened. The sentence says what to do next.
+- **Don't.** An error toast that says “Something went wrong.” People learn nothing they can act on,
+  and the toast is gone before they can ask.
+
+</DoAndDont>
+
+- Keep it to a short title and at most one short sentence. People may only glance at it.
+- Never put the only way to do something in a toast. It leaves on its own, so an action in it is a
+  shortcut, not the only path.
+- Name the thing that changed: Reading saved, not Saved.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- Toasts appear in a region named Notifications, in the user's language.
+- Screen readers read a new toast once they finish what they are saying. Errors are read at once.
+- Press F6 to jump to the notifications. The timers pause while you are there. Escape closes the
+  toast in focus.
+- The timer also pauses while a pointer rests on a toast, so there is time to read it.
+- The close button is named Close, in the user's language.
+- Don't use a toast for something people must read or answer to go on. Use an [alert
+  dialog](/components/alert-dialog).
+
+</DocsPage>

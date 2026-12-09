@@ -1,0 +1,142 @@
+---
+title: AlertDialog guidelines
+description: When to use an AlertDialog, its anatomy and variants, how it behaves while the action runs and how to write the question.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { AlertDialogAnatomy } from "./demos/alert-dialog-anatomy";
+import { AlertDialogChooseAVariant } from "./demos/alert-dialog-choose-a-variant";
+import { AlertDialogStatesAndBehavior } from "./demos/alert-dialog-states-and-behavior";
+import { AlertDialogWriteTheContent } from "./demos/alert-dialog-write-the-content";
+
+export const metadata = guidelineMetadata("alert-dialog");
+
+<DocsPage href="/components/alert-dialog/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use an alert dialog**
+
+- To confirm an action whose consequences people need to read first, such as deleting an order.
+- When people must answer before they go on. A stray click outside does not dismiss it.
+
+**Use something else**
+
+- A form, details or other modal content that people may close by clicking outside: a
+  [dialog](/components/dialog).
+- A quick confirmation that needs no explanation: a [confirm button](/components/confirm-button),
+  which asks for a second press.
+- A status message that should not block the page: an [alert](/components/alert).
+
+<h2 id="anatomy">Anatomy</h2>
+
+Every alert dialog has the same four parts: a title that asks the question, an icon, a sentence on
+what happens, and two buttons. There is no close button in the corner.
+
+<Demo
+  page="/components/alert-dialog/guidelines"
+  id="anatomy-demo"
+  title="The parts of an alert dialog"
+  level={3}
+  file="alert-dialog-anatomy.tsx">
+  <AlertDialogAnatomy />
+</Demo>
+
+1. **Title:** the question the dialog asks.
+1. **Icon** at the end of the title's first line. It follows the variant unless you choose another.
+1. **Description:** what happens if people confirm.
+1. **Cancel, then the action.** A destructive dialog opens with focus on Cancel.
+
+<h2 id="choose-a-variant">Choose a variant</h2>
+
+The variant sets the action button's color, the icon and where focus starts.
+
+<Demo
+  page="/components/alert-dialog/guidelines"
+  id="choose-a-variant-demo"
+  title="Destructive and neutral"
+  level={3}
+  file="alert-dialog-choose-a-variant.tsx">
+  <AlertDialogChooseAVariant />
+</Demo>
+
+- **Destructive.** The default. For deleting and anything that cannot be undone. Focus starts on
+  Cancel.
+- **Neutral.** For a decision that is safe to take, such as archiving a meter. Focus starts on the
+  action.
+
+Keep the destructive variant for anything that deletes or cannot be undone, so focus starts on the
+safe answer.
+
+<h2 id="size">Size</h2>
+
+- The default width fits a title, a sentence and two buttons. Use it almost everywhere.
+- Widths go from small up to 10XL. The dialog never grows past 90% of the screen's width.
+- If the content needs a wide dialog, it is probably not a confirmation. Use a
+  [dialog](/components/dialog).
+
+<h2 id="states-and-behavior">States and behavior</h2>
+
+<Demo
+  page="/components/alert-dialog/guidelines"
+  id="states-and-behavior-demo"
+  title="Working, unavailable and required"
+  level={3}
+  file="alert-dialog-states-and-behavior.tsx">
+  <AlertDialogStatesAndBehavior />
+</Demo>
+
+- **Working.** Press Delete: the action shows a spinner while it runs, and Cancel and Escape wait
+  until it settles. Set
+  [`isPerformingAction`](/components/alert-dialog#api-alertdialog-content) back to false on failure
+  as well as on success, so people can always leave.
+- **Action unavailable.** The action can be turned off while Cancel stays on. Say in the description
+  what people must do first.
+- **Must be answered.** Always modal. Clicking outside does nothing. Cancel and Escape close it,
+  except while the action runs.
+
+- By default the action does not close the dialog. It closes when the work succeeds, so a failure
+  can be shown in place.
+- For an action that cannot fail, the dialog can close as soon as people press it.
+
+<h2 id="write-the-content">Write the content</h2>
+
+<DoAndDont>
+
+<Demo
+  page="/components/alert-dialog/guidelines"
+  id="write-the-content-demo"
+  title="Do and don't"
+  level={3}
+  file="alert-dialog-write-the-content.tsx">
+  <AlertDialogWriteTheContent />
+</Demo>
+
+- **Do.** “Remove this contract?” The title asks the question. The action repeats its verb. The body
+  says what happens next.
+- **Don't.** “Are you sure?” People must read the page behind to know what they agree to. Yes and No
+  hide the outcome.
+
+</DoAndDont>
+
+- Every alert dialog has a title and an action label.
+  [AlertDialog.Content](/components/alert-dialog#api-alertdialog-content) requires both.
+- Write the title as a question, and the description as what happens if people confirm.
+- Keep the translated Cancel unless a clearer label helps, such as Keep the contract.
+
+More in [Destructive actions](/patterns/destructive-actions).
+
+<h2 id="accessibility">Accessibility</h2>
+
+- Screen readers announce an alert dialog, named by its title and described by its body text.
+- Focus stays inside the dialog while it is open. Tab and Shift+Tab move between its two buttons.
+- Escape closes it and returns focus to the button that opened it. While the action runs, with
+  [`isPerformingAction`](/components/alert-dialog#api-alertdialog-content) set, Escape and Cancel
+  leave it open.
+- A destructive dialog opens on Cancel, so pressing Enter right away does not delete anything.
+- Cancel comes translated in English, Norwegian, Swedish and Finnish.
+- It stays modal. [AlertDialog.Root](/components/alert-dialog#api-alertdialog-root) takes no `modal`
+  prop.
+- A backdrop click does not close it.
+
+</DocsPage>

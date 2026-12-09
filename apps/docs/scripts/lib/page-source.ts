@@ -88,7 +88,7 @@ const DEFAULT_DEMO_TAG = /<DefaultDemo\s([^>]*?)\/?>/g;
 const ATTRIBUTE = /([A-Za-z][\w-]*)="([^"]*)"/g;
 const LEVEL_ATTRIBUTE = /(?<![\w-])level=\{(\d+)\}/;
 const FENCED_BLOCK = /^\s*(?:```|~~~)[^\n]*\n([\s\S]*?)^\s*(?:```|~~~)\s*$/gmu;
-const DEMO_ATTRIBUTES = ["slug", "id", "title", "file"] as const;
+const DEMO_ATTRIBUTES = ["id", "title", "file"] as const;
 
 /**
  * The body with fenced code blocks blanked out, so a leading `#` or a `<Demo …>` shown
@@ -128,10 +128,16 @@ function readAttributes(tag: string): ReadonlyMap<string, string> {
   return attributes;
 }
 
+/**
+ * The attribute that names the page a `<Demo>` belongs to: `slug` on a component page, and `page`,
+ * the page's href, on a prose page.
+ */
+export type DemoOwnerAttribute = "slug" | "page";
+
 /** What one `<Demo>` element declares, read off its attributes. */
 export type DemoDeclaration = {
-  /** The slug of the page the demo belongs to. */
-  readonly slug: string;
+  /** The page the demo belongs to, as its owner attribute names it. */
+  readonly owner: string;
   /** The demo's anchor id. */
   readonly id: string;
   /** The demo's heading. */
@@ -142,20 +148,22 @@ export type DemoDeclaration = {
 
 /**
  * Reads what a `<Demo>` element declares. Component pages and prose pages both declare a demo's
- * slug, id, title and file on the element, and each page shape then checks the slug against its
+ * page, id, title and file on the element, and each page shape then checks the page against its
  * own rules. The level stays out: `DemoFrame` reads only a number, so each page shape reads the
  * `level={…}` expression itself.
  *
  * @param attributes - The element's string attributes.
+ * @param owner - The attribute that names the demo's page on this page shape.
  * @returns The declaration, or the reason the element breaks the rule.
  */
 export function readDemoDeclaration(
-  attributes: ReadonlyMap<string, string>
+  attributes: ReadonlyMap<string, string>,
+  owner: DemoOwnerAttribute
 ): Result.Result<DemoDeclaration, string> {
-  const missing = DEMO_ATTRIBUTES.find((name) => (attributes.get(name) ?? "") === "");
+  const missing = [owner, ...DEMO_ATTRIBUTES].find((name) => (attributes.get(name) ?? "") === "");
   if (missing !== undefined) return Result.fail(`a <Demo> element is missing its "${missing}" attribute`);
   return Result.succeed({
-    slug: attributes.get("slug") ?? "",
+    owner: attributes.get(owner) ?? "",
     id: attributes.get("id") ?? "",
     title: attributes.get("title") ?? "",
     file: attributes.get("file") ?? "",
@@ -171,11 +179,11 @@ function readDemo(tag: string, slug: string, file: string): PageDemo {
   const level = attributes.has("level")
     ? `level="${attributes.get("level") ?? ""}"`
     : (LEVEL_ATTRIBUTE.exec(tag)?.[0] ?? "level unset");
-  const declaration = readDemoDeclaration(attributes);
+  const declaration = readDemoDeclaration(attributes, "slug");
   if (Result.isFailure(declaration)) throw new Error(`${file}: ${declaration.failure}`);
   const { id, title, file: demoFile } = declaration.success;
-  if (declaration.success.slug !== slug) {
-    throw new Error(`${file}: a <Demo> names slug "${declaration.success.slug}" on the "${slug}" page`);
+  if (declaration.success.owner !== slug) {
+    throw new Error(`${file}: a <Demo> names slug "${declaration.success.owner}" on the "${slug}" page`);
   }
   if (level !== "level={3}") {
     throw new Error(`${file}: a <Demo> must be a level={3} example, not ${level}`);

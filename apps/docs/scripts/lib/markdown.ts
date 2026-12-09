@@ -268,20 +268,48 @@ function importLine({ entry }: { readonly entry: string }): string {
   return `- Import: \`import { ... } from "${entry}";\``;
 }
 
+/** The other view of a component, a Code page's Guidelines or a Guidelines page's Code, by its twin. */
+export type ViewLink = {
+  /** Which view the link opens. */
+  readonly view: "Guidelines" | "Code";
+  /** The page's title, as the link's text. */
+  readonly title: string;
+  /** The page's markdown twin. */
+  readonly markdownUrl: string;
+};
+
 /**
- * One component's page as ordered catalog sections: the lead section with the H1, the lede and
- * the import of each extra entry, the page's sections in page order, the API reference and its
- * parts, and the tokens. The Usage code imports only the page's own entry, so the lead section
- * lists the import of each extra entry, such as `@elmeragroup/fuse/command-virtual` on the
- * Command page.
+ * The lead line that links a component's other view, so a reader of one twin can follow it to the
+ * other: `Guidelines: [Button guidelines](/components/button/guidelines.md)`.
+ *
+ * @param link - The other view.
+ * @returns The line, which the lead section prints after the lede.
  */
-export function componentSections(component: DocsComponent): readonly CatalogSection[] {
+export function viewLinkLine({ view, title, markdownUrl }: ViewLink): string {
+  return `${view}: [${title}](${markdownUrl})`;
+}
+
+/**
+ * One component's page as ordered catalog sections: the lead section with the H1, the lede, the
+ * link to its Guidelines when it has them, and the import of each extra entry, then the page's
+ * sections in page order, the API reference and its parts, and the tokens. The Usage code imports
+ * only the page's own entry, so the lead section lists the import of each extra entry, such as
+ * `@elmeragroup/fuse/command-virtual` on the Command page.
+ *
+ * @param component - The component page.
+ * @param guidelines - Its Guidelines page, or `null` when it has none.
+ */
+export function componentSections(
+  component: DocsComponent,
+  guidelines: ViewLink | null = null
+): readonly CatalogSection[] {
   return [
     catalogSection(OVERVIEW_SECTION_ID, 2, [
       `# ${component.title}`,
       "",
       component.lede,
       "",
+      ...(guidelines === null ? [] : [viewLinkLine(guidelines), ""]),
       ...component.apis.slice(1).map(importLine),
     ]),
     ...pageSections(component),

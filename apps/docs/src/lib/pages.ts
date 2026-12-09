@@ -1,15 +1,19 @@
 /**
  * The non-component half of the site inventory.
  *
- * Component pages are generated from the library and never listed here. These are the
- * hand-authored groups — Overview, Handbook and Blocks — and each entry carries the
+ * Component pages are generated from the library, and guidance pages are globbed off their routes
+ * (`src/lib/guidance.ts`), so neither is listed here. These are the hand-authored groups —
+ * Overview, Handbook, the Patterns index and Blocks — and each entry carries the
  * one-line description that the generated `llms.txt` index publishes and the page
  * itself uses as its metadata description. The description lives next to the route so
  * the index has exactly one source and cannot drift from the nav.
  */
 
-/** The authored SideNav groups. Components and Charts are generated, so they are not members. */
-export type StaticNavGroup = "overview" | "handbook" | "blocks";
+/**
+ * The authored SideNav groups. Components and Charts are generated, so they are not members, and the
+ * Patterns group holds only its index here: its pattern pages come from the guidance outline.
+ */
+export type StaticNavGroup = "overview" | "handbook" | "patterns" | "blocks";
 
 export type StaticPage = {
   /** Site-relative route. The app directory layout is derived from this. */
@@ -63,6 +67,13 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     href: "/about",
     label: "About",
     description: "What Fuse is, who it is for, and the decisions that shape it.",
+    group: "overview",
+  },
+  {
+    href: "/design-resources",
+    label: "Design resources",
+    description:
+      "The Figma library and its variables, the theme files, the theme studio and how a change in code reaches Figma.",
     group: "overview",
   },
   {
@@ -133,6 +144,13 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     description:
       "The AI-docs surface: the generated llms.txt index and the markdown twin of each page that has one.",
     group: "handbook",
+  },
+  {
+    href: "/patterns",
+    label: "Patterns",
+    description:
+      "How Fuse components combine to solve problems every product meets, and which parts your app still owns.",
+    group: "patterns",
   },
   {
     href: "/blocks/app-shell",

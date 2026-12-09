@@ -32,6 +32,12 @@ const SearchDocsInput = Schema.Struct({
       description: "The most results to return, 1 to 20. Defaults to 8.",
     })
   ),
+  kind: Schema.optionalKey(
+    Schema.Literals(["reference", "guidance"]).annotate({
+      description:
+        "The kind of page to search: reference for component pages and the handbook, guidance for design guidelines and patterns. Searches both when left out.",
+    })
+  ),
 });
 
 /** The `read_doc` arguments. */
@@ -146,8 +152,13 @@ function searchText(query: string, results: Search.Results): string {
 }
 
 /** The `search_docs` answer, with the results it came from. */
-function searchAnswer(index: Search.SearchIndex, query: string, limit: number): Answer {
-  const results = Search.search(index, query, limit);
+function searchAnswer(
+  index: Search.SearchIndex,
+  query: string,
+  limit: number,
+  options: Search.SearchOptions
+): Answer {
+  const results = Search.search(index, query, limit, options);
   return { blocks: [searchText(query, results)], outcome: { _tag: "Search", query, results } };
 }
 
@@ -174,13 +185,13 @@ export const ToolsLive = Layer.effectDiscard(
         name: "search_docs",
         title: "Search the Fuse docs",
         description:
-          "Searches the Fuse docs, which hold a page per component with its API reference and examples, and the handbook. Each result is a page title, an href to the best-matching section, and an excerpt. A result matches on the page's title, keywords and description and on the section's text and example code. A Missing line names the query words a result lacks. Pass the href to read_doc.",
+          "Searches the Fuse docs, which hold a page per component with its API reference and examples, the handbook, and guidance: design guidelines for components and patterns that combine them. Each result is a page title, an href to the best-matching section, and an excerpt. A result matches on the page's title, keywords and description and on the section's text and example code. A Missing line names the query words a result lacks. Pass the href to read_doc.",
         inputSchema: inputSchemaOf(SearchDocsInput),
         annotations: READ_ONLY,
       }),
       annotations: Context.empty(),
-      handle: handler("search_docs", SearchDocsInput, usage, ({ query, limit }) =>
-        searchAnswer(search, query, limit ?? 8)
+      handle: handler("search_docs", SearchDocsInput, usage, ({ query, limit, kind }) =>
+        searchAnswer(search, query, limit ?? 8, kind === undefined ? {} : { kind })
       ),
     });
     yield* server.addTool({

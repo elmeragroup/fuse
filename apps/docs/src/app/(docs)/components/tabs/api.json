@@ -25,13 +25,11 @@
         },
         {
           "name": "defaultValue",
-          "origin": {
-            "packageName": "@base-ui/react"
-          },
+          "origin": "declared",
           "type": "any",
           "shortType": null,
-          "defaultValue": "0",
-          "description": "The default value. Use when the component is not controlled. When the value is `null`, no Tab will be active.",
+          "defaultValue": null,
+          "description": "The value of the tab that opens first, when the tabs are not controlled. Defaults to `0`. `null` opens no tab. When the first tab is disabled, pass the value of the tab to open first. Base UI moves the selection off a disabled tab only in the browser after hydration, so the server HTML does not show the right tab open.",
           "required": false
         },
         {

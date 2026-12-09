@@ -57,7 +57,7 @@ export type BlockDirectory = {
 /** The app shell block's directory and its files. */
 export const APP_SHELL_BLOCK: BlockDirectory = {
   slug: "app-shell",
-  demos: docsRouteFile("blocks", "app-shell", "demos"),
+  demos: docsRouteFile("blocks/app-shell", "demos"),
   files: BLOCK_FILES,
 };
 
@@ -94,7 +94,7 @@ export function readBlockFiles(block: BlockDirectory): readonly BlockSourceFile[
       file,
       folder,
       sourceText: normalizeDemoSource(raw),
-      sourceHref: demoSourceHref({ section: "blocks", slug: block.slug, file }),
+      sourceHref: demoSourceHref({ route: `blocks/${block.slug}`, file }),
       sourcePath,
     };
   });

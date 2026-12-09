@@ -24,11 +24,8 @@ const DOCS_PACKAGE = "apps/docs";
 /** Where the docs routes — and therefore their co-located files — live. */
 const DOCS_ROUTES = "src/app/(docs)";
 
-/** The docs sections whose pages keep co-located files: component, handbook and block pages. */
-export const DOCS_ROUTE_SECTIONS = ["components", "handbook", "blocks"] as const;
-
-/** A docs section whose pages keep co-located files. */
-export type DocsRouteSection = (typeof DOCS_ROUTE_SECTIONS)[number];
+/** The absolute path of the `(docs)` route group, which every docs page's route folder sits under. */
+export const DOCS_ROUTES_DIR = path.join(DOCS_ROOT, DOCS_ROUTES);
 
 export type DocsRouteFile = {
   /** Absolute path, for the read. */
@@ -38,17 +35,17 @@ export type DocsRouteFile = {
 };
 
 /**
- * One file inside a docs page's route directory, e.g. `("components", "button", "api.json")`.
+ * One file inside a docs page's route directory, e.g. `("components/button", "api.json")`.
  *
- * @param section - The docs section the page belongs to.
- * @param slug - The page's route segment inside its section.
+ * @param route - The page's route under the `(docs)` route group, without a leading slash, such as
+ *   `components/button` or `components/button/guidelines`.
  * @param segments - The path of the file inside the page's route directory.
  * @returns The file's absolute and repo-relative paths.
  */
-export function docsRouteFile(section: DocsRouteSection, slug: string, ...segments: string[]): DocsRouteFile {
+export function docsRouteFile(route: string, ...segments: string[]): DocsRouteFile {
   return {
-    absolute: path.join(DOCS_ROOT, DOCS_ROUTES, section, slug, ...segments),
-    repoPath: [DOCS_PACKAGE, DOCS_ROUTES, section, slug, ...segments].join("/"),
+    absolute: path.join(DOCS_ROUTES_DIR, route, ...segments),
+    repoPath: [DOCS_PACKAGE, DOCS_ROUTES, route, ...segments].filter((part) => part !== "").join("/"),
   };
 }
 

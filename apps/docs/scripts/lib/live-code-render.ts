@@ -12,8 +12,7 @@ import { renderToString } from "react-dom/server";
 import { LocaleProvider, ThemeScope } from "@elmeragroup/fuse/theme";
 
 import { LiveCodeContext } from "../../src/components/live-code/lens.tsx";
-import { demoLocations } from "../../src/lib/demo-source.ts";
-import { docsRouteFile } from "../../src/lib/docs-route-files.ts";
+import { demoFile, demoLocations } from "../../src/lib/demo-source.ts";
 import { hasLiveCode } from "../../src/lib/live-code/live-code-demo.ts";
 import type { LiveCodeStore } from "../../src/lib/live-code/store.ts";
 import { DEFAULT_THEME } from "../../src/lib/theme.ts";
@@ -28,10 +27,11 @@ type LiveCodeDemoFile = { readonly path: string; readonly name: string };
  */
 export function liveCodeDemoFiles(): readonly LiveCodeDemoFile[] {
   return demoLocations()
-    .filter(({ section, file }) => hasLiveCode(section) && file.endsWith(".tsx"))
-    .map(({ section, slug, file }) => ({
-      path: docsRouteFile(section, slug, "demos", file).absolute,
-      name: `${slug}/demos/${file}`,
+    .filter(({ route, file }) => hasLiveCode(route) && file.endsWith(".tsx"))
+    .map(({ route, file }) => ({
+      path: demoFile({ route, file }).absolute,
+      // A Live code demo's route is `components/<slug>`, so its name starts at the slug.
+      name: `${route.slice(route.indexOf("/") + 1)}/demos/${file}`,
     }));
 }
 

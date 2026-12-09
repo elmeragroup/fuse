@@ -15,6 +15,8 @@
  */
 
 import type { CatalogDocument } from "@elmeragroup/docs-catalog";
+import { parseSiteHref } from "@elmeragroup/docs-catalog/href";
+import type { SiteHrefInvalid } from "@elmeragroup/docs-catalog/href";
 
 /** The most characters one `read_doc` call returns, every block counted. */
 export const CALL_BUDGET = 100_000;
@@ -196,10 +198,10 @@ export function buildLibrary(documents: readonly CatalogDocument[], index: strin
 }
 
 /**
- * The site path of an href, without the docs origin, a trailing slash or the `.md` suffix, and its
- * decoded fragment. An href over another scheme than http or https, such as `blob:`, `data:` or
- * `javascript:`, or on another origin, or that does not parse, gets a reason and the text that
- * answers it.
+ * The site path and decoded fragment of an href, through the parse that generation checks catalog
+ * links with (`@elmeragroup/docs-catalog/href`). An href over another scheme than http or https,
+ * such as `blob:`, `data:` or `javascript:`, or on another origin, or that does not parse, gets a
+ * reason and the text that answers it.
  */
 function parseHref(
   href: string,
@@ -207,33 +209,21 @@ function parseHref(
 ):
   | { readonly _tag: "Path"; readonly path: string; readonly fragment: string }
   | { readonly _tag: "Invalid"; readonly reason: NoPageReason; readonly text: string } {
-  const url = URL.parse(href.trim(), origin);
+  const parsed = parseSiteHref(href, origin, new Set([origin.origin]));
+  if (parsed._tag === "Path") return { _tag: "Path", path: parsed.path, fragment: parsed.fragment };
+  return { _tag: "Invalid", reason: parsed.reason, text: invalidHrefText(href, parsed.reason, origin) };
+}
+
+function invalidHrefText(href: string, reason: SiteHrefInvalid, origin: URL): string {
   const example = "Pass a docs path such as /components/button.";
-  if (url === null)
-    return { _tag: "Invalid", reason: "malformed", text: `${href} is not an href. ${example}` };
-  // A blob: URL's origin is the origin of the URL inside it, so the scheme is checked first.
-  if (url.protocol !== "https:" && url.protocol !== "http:")
-    return {
-      _tag: "Invalid",
-      reason: "unsupported-scheme",
-      text: `${href} is not an http or https URL. ${example}`,
-    };
-  if (url.origin !== origin.origin)
-    return {
-      _tag: "Invalid",
-      reason: "other-origin",
-      text: `${href} is not on ${origin.origin}. ${example}`,
-    };
-  let path = url.pathname;
-  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
-  if (path.endsWith(".md")) path = path.slice(0, -".md".length);
-  let fragment = url.hash.slice(1);
-  try {
-    fragment = decodeURIComponent(fragment);
-  } catch {
-    // A malformed escape stays as written, and the section lookup names the nearest ids.
+  switch (reason) {
+    case "malformed":
+      return `${href} is not an href. ${example}`;
+    case "unsupported-scheme":
+      return `${href} is not an http or https URL. ${example}`;
+    case "other-origin":
+      return `${href} is not on ${origin.origin}. ${example}`;
   }
-  return { _tag: "Path", path, fragment };
 }
 
 /**
@@ -290,7 +280,7 @@ export type HrefOutcome = "resolved" | "no-markdown" | "not-found";
  * Why an href names no page the catalog holds: no page has its path, it is over another scheme
  * than http or https, it is on another origin, or it does not parse as a URL.
  */
-export type NoPageReason = "unknown-path" | "unsupported-scheme" | "other-origin" | "malformed";
+export type NoPageReason = "unknown-path" | SiteHrefInvalid;
 
 /**
  * What an href names, in names the server holds and never in the href's own text: a page by its

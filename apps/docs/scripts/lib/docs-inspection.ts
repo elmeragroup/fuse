@@ -18,6 +18,7 @@ import { componentSlugs, resolveComponentPaths } from "./components.ts";
 import type { ApiEntryPaths, ComponentPaths } from "./components.ts";
 import type { ProblemLog } from "./errors.ts";
 import { mdxProviderComponents, mdxSourceProblems } from "./mdx-page-checks.ts";
+import type { MdxFile } from "./mdx-page-checks.ts";
 import { readComponentPage } from "./page-source.ts";
 import type { ComponentPageSource } from "./page-source.ts";
 import { docsRoot, repoRelative, fuseRoot } from "./paths.ts";
@@ -176,8 +177,13 @@ function readRenderedDemo(
   return { relative, raw };
 }
 
-/** Validates global read-only inputs, every MDX file under `src` among them. */
-export function inspectGlobalDocs(problems: ProblemLog): void {
+/**
+ * Validates global read-only inputs, every MDX file under `src` among them.
+ *
+ * @param problems - The log each problem joins.
+ * @param mdxFiles - Every MDX file under `src`, read by the generation pass's read phase.
+ */
+export function inspectGlobalDocs(problems: ProblemLog, mdxFiles: readonly MdxFile[]): void {
   assertDocsFuseCssExports(fuseRoot);
   for (const href of missingNavRoutes()) {
     problems.add(
@@ -191,7 +197,7 @@ export function inspectGlobalDocs(problems: ProblemLog): void {
     fuseEntries: fuseEntrySpecifiers(),
     registered: registeredMdxComponents(),
   };
-  for (const problem of mdxSourceProblems(path.join(docsRoot, "src"), context)) {
+  for (const problem of mdxSourceProblems(mdxFiles, context)) {
     problems.add(problem);
   }
 }

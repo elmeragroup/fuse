@@ -48,10 +48,15 @@ const Document = Schema.Struct({
   title: Schema.String,
   /** The search group the page belongs to, such as `Components` or `Handbook`. */
   group: Schema.String,
+  /**
+   * `guidance` for a page of design guidance: a component's Guidelines page or a pattern.
+   * `reference` for every other page, such as a component page, a handbook page or the studio.
+   */
+  kind: Schema.Literals(["reference", "guidance"]),
   description: Schema.String,
   /** Extra match text: slug, import specifiers, API part names and demo titles. */
   keywords: Schema.Array(Schema.String),
-  /** The page's sections in page order. Empty for a page that has no markdown yet. */
+  /** The page's sections in page order. Every page the docs site publishes has at least one. */
   sections: Schema.Array(Section),
   /** The parts among `keywords` that another document's section documents. Empty on most pages. */
   reexports: Schema.Array(Reexport),
@@ -69,6 +74,9 @@ export type Catalog = typeof Catalog.Type;
 
 /** One page of the docs catalog. */
 export type CatalogDocument = Catalog["documents"][number];
+
+/** Whether a catalog document is reference or design guidance. */
+export type CatalogKind = CatalogDocument["kind"];
 
 /** One anchored section of a catalog document. */
 export type CatalogSection = CatalogDocument["sections"][number];

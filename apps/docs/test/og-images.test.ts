@@ -1,6 +1,6 @@
 import { createElement } from "react";
 
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -27,6 +27,12 @@ function authoredDocsRoutes(dir: string, prefix = ""): string[] {
     const absolute = path.join(dir, entry);
     if (statSync(absolute).isDirectory()) {
       if (prefix === "" && entry === "components") {
+        // A component page has its own image; its Guidelines page is a docs route.
+        for (const slug of readdirSync(absolute)) {
+          if (existsSync(path.join(absolute, slug, "guidelines", "page.mdx"))) {
+            routes.push(`/components/${slug}/guidelines`);
+          }
+        }
         continue;
       }
       routes.push(...authoredDocsRoutes(absolute, `${prefix}/${entry}`));

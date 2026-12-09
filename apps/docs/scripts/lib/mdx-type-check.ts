@@ -25,10 +25,10 @@
 
 import type { Nodes, Parents, RootContent } from "mdast";
 import type { MdxJsxAttributeValueExpression } from "mdast-util-mdx";
-import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { parseFile } from "./mdx-page-checks.ts";
+import type { MdxFile } from "./mdx-page-checks.ts";
 
 /** Where the checks live, relative to `apps/docs/src`. */
 const CHECK_DIR = "generated/mdx-type-checks";
@@ -54,6 +54,10 @@ const MARKDOWN_ELEMENTS = new Map([
   ["link", "a"],
   ["listItem", "li"],
   ["blockquote", "blockquote"],
+  // A GitHub table checks as plain table markup: its cells hold the same text and inline nodes.
+  ["table", "table"],
+  ["tableRow", "tr"],
+  ["tableCell", "td"],
 ]);
 
 /** One generated file: its path relative to `apps/docs/src` and its module text. */
@@ -73,20 +77,16 @@ export type MdxTypeChecks = {
 };
 
 /**
- * The check of every MDX file under a docs source tree, skipping the generated tree, and their entry.
+ * The check of every MDX file the read phase read, and their entry. Generation builds them before
+ * it writes any file, from the text the MDX check read, so a check never reads a file again.
  *
- * @param srcDir - The docs app's `src` folder.
+ * @param files - Every MDX file under the docs source tree, from `readMdxFiles`, in path order.
  * @param registered - The component names `apps/docs/mdx-components.tsx` registers.
  * @returns The entry module and one check per MDX file.
  * @throws When a file does not parse, which the MDX check has already reported.
  */
-export function mdxTypeChecks(srcDir: string, registered: ReadonlySet<string>): MdxTypeChecks {
-  const checks = readdirSync(srcDir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".mdx"))
-    .map((entry) => path.relative(srcDir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
-    .filter((file) => !file.split("/").includes("generated"))
-    .toSorted()
-    .map((file) => mdxTypeCheck({ source: readFileSync(path.join(srcDir, file), "utf8"), file }, registered));
+export function mdxTypeChecks(files: readonly MdxFile[], registered: ReadonlySet<string>): MdxTypeChecks {
+  const checks = files.map((file) => mdxTypeCheck(file, registered));
   const imports = checks.map(
     ({ file }) => `import "./${path.posix.relative(path.posix.dirname(ENTRY_FILE), file)}";`
   );

@@ -1,0 +1,106 @@
+---
+title: App shell and navigation
+description: Sidebar, top navigation, breadcrumbs and page titles that agree with each other.
+covers: [sidebar, navigation-menu, breadcrumb, heading, tabs, button, dropdown-menu]
+order: 7
+---
+
+import { ComponentsUsed } from "../../../../components/components-used";
+import { DocsPage, patternMetadata } from "../../../../components/docs-page";
+import { AppShellAnatomy } from "./demos/app-shell-anatomy";
+import { AppShellDoAndDont } from "./demos/app-shell-do-and-dont";
+
+export const metadata = patternMetadata("app-shell-and-navigation");
+
+<DocsPage href="/patterns/app-shell-and-navigation">
+
+<h2 id="when-to-use">When to use</h2>
+
+Give every screen the same frame, so people always know where they are, where they can go and what
+the page is. Each kind of navigation has one job.
+
+| What people move between  | Use                                           | For                                                                                                                   |
+| ------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The sections of an app    | [Sidebar](/components/sidebar)                | A staff tool or self-service app with many sections. It collapses to icons on desktop and becomes a Sheet on a phone. |
+| The sections of a website | [NavigationMenu](/components/navigation-menu) | A website's top-level sections, with panels of links in one shared popup. Not for actions.                            |
+| Levels                    | [Breadcrumb](/components/breadcrumb)          | A page more than one level down. It shows where the page sits, and the way back up.                                   |
+| Views of one thing        | [Tabs](/components/tabs)                      | Different views of the same customer or agreement, inside one page.                                                   |
+
+<Demo page="/patterns/app-shell-and-navigation" id="anatomy" title="Anatomy" file="app-shell-anatomy.tsx">
+  <AppShellAnatomy />
+</Demo>
+
+Choose a section. The marked link, the breadcrumb and the title change together, and focus moves to
+the title. The demo keeps to the parts that must agree. The [app shell block](/blocks/app-shell)
+shows the whole shell, with a real Sidebar, a skip link and client-side routing. The parts of a staff
+app, in reading order:
+
+1. **Skip link.** The first focusable element, pointing at `<main>`.
+2. **Navigation.** A labeled `<nav>`, usually a Sidebar, with the current section marked
+   `aria-current="page"`.
+3. **Breadcrumb.** The path to the page. `Breadcrumb.Page` marks the current page, which is not a
+   link.
+4. **Page title.** One `h1` in `<main>`, which takes focus after a route change. It names the same
+   page as the marked link and the breadcrumb.
+5. **Tabs.** Views of this page, not other pages.
+
+<h2 id="behavior">Behavior</h2>
+
+| Moment            | What happens                                                                                                                                                                                | Owner             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| First paint       | `Sidebar.Provider` writes its open state to the `sidebar:state` cookie (`SIDEBAR_COOKIE_NAME`). Read it in the server layout and pass `defaultOpen`, so the sidebar does not jump.          | Fuse and your app |
+| On a phone        | Below 768px the Sidebar shows in a Sheet, with a visible close button above its content.                                                                                                    | Fuse              |
+| A site menu opens | A `NavigationMenu.Trigger` opens its panel on hover, click, Enter or ArrowDown. Escape closes it and returns focus to the trigger.                                                          | Fuse              |
+| The current page  | `NavigationMenu.Link`'s `active` sets `aria-current="page"`. `Sidebar.MenuButton`'s `isActive` only styles the row, so pass `aria-current` on its link. Pass router links through `render`. | Fuse and your app |
+| A route changes   | Move focus to the new page's title or `<main>`, and update the document title.                                                                                                              | Your app          |
+
+<h2 id="do-and-dont">Do and don't</h2>
+
+<DoAndDont>
+
+- Do use NavigationMenu for places people go.
+- Don't put actions in it, such as Export or Delete. A menu of actions is a
+  [DropdownMenu](/components/dropdown-menu).
+- Do use Tabs to switch between views of one customer.
+- Don't use Tabs as the app's main navigation between unrelated pages.
+- Do derive the marked link, the breadcrumb and the title from one list of pages.
+- Don't write each by hand, so they drift apart.
+
+<Demo
+  page="/patterns/app-shell-and-navigation"
+  id="app-shell-do-and-dont"
+  title="Menus, tabs and wayfinding"
+  level={3}
+  file="app-shell-do-and-dont.tsx">
+  <AppShellDoAndDont />
+</Demo>
+
+</DoAndDont>
+
+<h2 id="accessibility">Accessibility</h2>
+
+<h3 id="what-fuse-handles">What Fuse handles</h3>
+
+- A `<nav>` landmark from `NavigationMenu.Root` and from `Breadcrumb.Root`, which has a localized
+  name by default.
+- Escape closing a menu panel and returning focus to its trigger.
+- A visible close button on the Sidebar's Sheet on a phone.
+- `aria-current="page"` on `Breadcrumb.Page` and on an active `NavigationMenu.Link`.
+
+<h3 id="what-your-app-handles">What your app handles</h3>
+
+- Add the skip link, one `<main>` and `lang`, as the [quick start](/quick-start) shows.
+- Name every `<nav>` with `aria-label`.
+- Mark the current Sidebar link with `aria-current="page"`.
+- Move focus after each client-side route change.
+
+<ComponentsUsed />
+
+<h2 id="related">Related</h2>
+
+- [App shell](/blocks/app-shell): the whole shell to copy into your app.
+- [Data display](/patterns/data-display): the table inside the shell.
+- [Sign-in and signing](/patterns/sign-in-and-signing): what comes before the shell.
+- [Theme studio screens](/studio/screens): this pattern in a whole admin screen.
+
+</DocsPage>

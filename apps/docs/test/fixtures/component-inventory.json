@@ -38,7 +38,8 @@
       "alert-status.tsx",
       "alert-icon-fill.tsx",
       "alert-icon-regular.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "alert-dialog": {
     "title": "Alert Dialog",
@@ -61,7 +62,8 @@
       "alert-dialog-close-after-action.tsx",
       "alert-dialog-custom-icon.tsx",
       "alert-dialog-cancel-label.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "area-chart": {
     "title": "Area Chart",
@@ -187,7 +189,8 @@
       "badge-card.tsx",
       "badge-small.tsx",
       "badge-large.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "bar-chart": {
     "title": "Bar Chart",
@@ -255,7 +258,8 @@
       "button-visually-disabled.tsx",
       "button-predictive-intent.tsx",
       "button-as-link.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "button-group": {
     "title": "Button Group",
@@ -430,7 +434,8 @@
       "checkbox-item-disabled.tsx",
       "checkbox-description.tsx",
       "checkbox-description-link.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "checkbox-card": {
     "title": "Checkbox Card",
@@ -624,7 +629,8 @@
       "data-table-loading.tsx",
       "data-table-empty.tsx",
       "data-table-plain-parts.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "data-table-filter": {
     "title": "Data Table Filter",
@@ -751,7 +757,8 @@
       "dialog-no-close-button.tsx",
       "dialog-form.tsx",
       "dialog-scrolling.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "dropdown-menu": {
     "title": "Dropdown Menu",
@@ -1407,7 +1414,8 @@
       "select-field-disabled.tsx",
       "select-field-read-only.tsx",
       "select-field-form-error.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "selection-item": {
     "title": "Selection Item",
@@ -1583,7 +1591,8 @@
       "switch-read-only.tsx",
       "switch-invalid.tsx",
       "switch-form.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "table": {
     "title": "Table",
@@ -1603,7 +1612,8 @@
   },
   "tabs": {
     "title": "Tabs",
-    "demos": ["tabs-demo.tsx", "tabs-line.tsx", "tabs-vertical.tsx", "tabs-icons.tsx", "tabs-disabled.tsx"]
+    "demos": ["tabs-demo.tsx", "tabs-line.tsx", "tabs-vertical.tsx", "tabs-icons.tsx", "tabs-disabled.tsx"],
+    "guidelines": true
   },
   "text": {
     "title": "Text",
@@ -1649,7 +1659,8 @@
       "text-field-success.tsx",
       "text-field-icon.tsx",
       "text-field-numeric.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "textarea": {
     "title": "Textarea",
@@ -1710,7 +1721,8 @@
       "toast-bottom-left.tsx",
       "toast-bottom-center.tsx",
       "toast-module-manager.tsx"
-    ]
+    ],
+    "guidelines": true
   },
   "toggle": {
     "title": "Toggle",

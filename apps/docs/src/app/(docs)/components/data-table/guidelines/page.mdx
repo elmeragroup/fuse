@@ -1,0 +1,189 @@
+---
+title: DataTable guidelines
+description: When to use a DataTable, its anatomy, sorting, columns, pages, states, row actions and how to write its content.
+---
+
+import { DocsPage, guidelineMetadata } from "../../../../../components/docs-page";
+import { DataTableAnatomy } from "./demos/data-table-anatomy";
+import { DataTableHideAndResizeColumns } from "./demos/data-table-hide-and-resize-columns";
+import { DataTableOpenARowActOnARow } from "./demos/data-table-open-a-row-act-on-a-row";
+import { DataTablePages } from "./demos/data-table-pages";
+import { DataTableSorting } from "./demos/data-table-sorting";
+import { DataTableStates } from "./demos/data-table-states";
+import { DataTableWriteTheContent } from "./demos/data-table-write-the-content";
+
+export const metadata = guidelineMetadata("data-table");
+
+<DocsPage href="/components/data-table/guidelines">
+
+<h2 id="when-to-use-it">When to use it</h2>
+
+**Use a data table**
+
+- For records people scan, sort and page through, such as invoices, tickets or meter readings.
+- When people pick rows, act on one row, or hide and widen columns.
+
+**Use something else**
+
+- A short table nobody sorts or pages: a [table](/components/table). A data table is built on it.
+- Facts about one thing, each label beside its value: a [description
+  list](/components/description-list).
+- Narrowing the rows: a [data table filter](/components/data-table-filter),
+  placed above the data table.
+
+<h2 id="anatomy">Anatomy</h2>
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="anatomy-demo"
+  title="The parts of a data table"
+  level={3}
+  file="data-table-anatomy.tsx">
+  <DataTableAnatomy />
+</Demo>
+
+1. **Columns menu.** Shows and hides columns. A column that must stay, such as the invoice number,
+   is left out of it.
+1. **Sortable header.** A quiet button with the column name and an arrow for the direction.
+1. **Resize handle.** Sits at the end of a header cell. Drag it, or focus it and use the arrow keys.
+1. **Selection.** A checkbox per row, and one in the header for the rows on this page.
+1. **Cells.** Text, numbers, amounts and dates, formatted for the reader's language. Numbers line up
+   in tabular figures.
+1. **Row actions.** A menu of what people can do with this one row.
+1. **Pagination.** Rows per page, which page you are on, and first, previous, next and last.
+
+<h2 id="sorting">Sorting</h2>
+
+People sort by pressing a column's header. The arrow shows the direction.
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="sorting-demo"
+  title="A sortable column"
+  level={3}
+  file="data-table-sorting.tsx">
+  <DataTableSorting />
+</Demo>
+
+- A column that cannot sort shows its plain name, with no button.
+- A long column name is cut short with an ellipsis rather than widening the column.
+- The header tells screen readers whether the column is sorted ascending, descending or not at all.
+- Make a column sortable when people compare or look things up by it, such as amount or due date.
+  Its header's [DataTable.SortButton](/components/data-table#api-datatable-sortbutton) then shows
+  the arrow.
+
+<h2 id="hide-and-resize-columns">Hide and resize columns</h2>
+
+People hide columns from the Columns menu, and drag a column's edge to make it wider or narrower.
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="hide-and-resize-columns-demo"
+  title="Columns to hide and resize"
+  level={3}
+  file="data-table-hide-and-resize-columns.tsx">
+  <DataTableHideAndResizeColumns />
+</Demo>
+
+- The selection and actions columns have a fixed width. They cannot be hidden or resized.
+- A column never gets narrower than its own minimum, and never narrower than 32 pixels.
+- Double-click a handle to put the column back to its default width.
+- Text wider than its column is cut short with an ellipsis. A table wider than its space scrolls
+  sideways.
+- Keep the column that names the row, such as the invoice or ticket number, out of the Columns menu.
+- Remember the widths people set when they come back to the table.
+
+<h2 id="pages">Pages</h2>
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="pages-demo"
+  title="Known and unknown totals"
+  level={3}
+  file="data-table-pages.tsx">
+  <DataTablePages />
+</Demo>
+
+- **The total is known.** The status reads Page 2 of 5.
+- **The server only says whether more follow.** The status reads Page 2, and Last stays unavailable.
+
+- With a known total the status reads “Page 2 of 5”. When the server cannot count its
+  rows, it reads “Page 2” and Last stays unavailable.
+- Rows per page offers 10, 25, 50 and 100 unless you choose other sizes.
+- A move that is not possible stays focusable but does nothing, so focus never drops.
+- The header checkbox selects the rows on the current page only.
+- Go back to the first page when people change the rows per page.
+
+<h2 id="states">States</h2>
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="states-demo"
+  title="Loading, empty and selected"
+  level={3}
+  file="data-table-states.tsx">
+  <DataTableStates />
+</Demo>
+
+- **Loading.** Placeholder rows show while the first rows load, as many as one page and at most ten.
+  Screen readers hear that the table is busy.
+- **Empty.** One row across every column. It says “No results.” until you give it words of your own.
+- **Selected.** A selected row takes a muted fill, and its checkbox is checked.
+
+<h2 id="open-a-row-act-on-a-row">Open a row, act on a row</h2>
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="open-a-row-act-on-a-row-demo"
+  title="Row links and row actions"
+  level={3}
+  file="data-table-open-a-row-act-on-a-row.tsx">
+  <DataTableOpenARowActOnARow />
+</Demo>
+
+- A whole row can open its record on click. Clicks on links, buttons, checkboxes and other controls
+  in the row do their own thing, and selecting text does not open the row.
+- Give keyboard users the same way in, such as a link on the name in the first cell. A row itself
+  takes no focus.
+- Each row's actions button has its own name, such as “Actions for Wireless Headphones”.
+  TypeScript requires `getRowName` on `actionsColumn`.
+- Show an action a row cannot take as unavailable rather than hiding it, so the menu keeps its
+  shape.
+- Put a destructive action last, after a separator.
+
+<h2 id="write-the-content">Write the content</h2>
+
+<DoAndDont>
+
+<Demo
+  page="/components/data-table/guidelines"
+  id="write-the-content-demo"
+  title="Do and don't"
+  level={3}
+  file="data-table-write-the-content.tsx">
+  <DataTableWriteTheContent />
+</Demo>
+
+- **Do.** The empty row says what is missing, in the words of the page.
+- **Don't.** A generic message leaves people unsure whether something broke.
+
+</DoAndDont>
+
+- Name columns with short nouns: Invoice, Customer, Due.
+- Put the unit in the header, such as “Price per kWh (øre)”, not in every cell.
+- Let the cells format numbers, amounts and dates. They follow the reader's language.
+
+<h2 id="accessibility">Accessibility</h2>
+
+- It is a real table, so screen readers read the column header with each cell.
+- Sorting is announced from the header: ascending, descending or none.
+- Every page change is announced.
+- Each resize handle is named after its column, such as “Resize Status column”, and says
+  its width in pixels.
+- Every checkbox, actions button and resize handle has a name of its own.
+- Its buttons and checkboxes keep the 24 by 24 pixel target at both densities.
+- Each row checkbox names its row, such as “Select order 4711”. TypeScript requires `getRowLabel`
+  on `selectColumn`.
+- Give the table a name that says what it lists, such as “Invoices”.
+
+</DocsPage>

@@ -2,22 +2,38 @@ import { Suspense } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { requireComponent } from "../lib/component-page";
-import { demoSourceHref, readDemoSource } from "../lib/demo-source";
+import { DEMOS_FOLDER, demoSourceHref, pageFolder, readDemoSource } from "../lib/demo-source";
 import type { DemoLocation } from "../lib/demo-source";
-import type { DocsRouteSection } from "../lib/docs-route-files";
 import { hasLiveCode } from "../lib/live-code/live-code-demo";
+import { guidanceAt } from "../lib/nav";
 import { tv } from "../lib/tv";
 import { DemoHydrationMarker } from "./demo-hydration-marker";
 import { DemoStage } from "./demo-stage";
+import type { DemoLayout } from "./demo-stage";
 import { DemoTabs } from "./demo-tabs";
+import { DoDontCaptions } from "./do-dont-card";
+import { GuidanceDemo } from "./guidance-demo";
 import { LiveCodeBoundary } from "./live-code/live-code-boundary";
 import { RetryBoundary } from "./retry-boundary";
 
-type DemoFrameProps = {
-  /** Docs section of the page this demo belongs to. Component pages, the MDX default, omit it. */
-  section?: DocsRouteSection;
-  /** Slug of the page this demo belongs to inside its section; locates the `demos/` directory. */
-  slug: string;
+/**
+ * The page a demo belongs to, which locates its `demos/` directory beside the page's route file. A
+ * component page names its slug. Any other page, such as a Guidelines, pattern or handbook page,
+ * names its own href, which the prose reader checks against the page.
+ */
+type DemoOwner =
+  | {
+      /** The slug of the component page this demo belongs to. */
+      slug: string;
+      page?: never;
+    }
+  | {
+      /** The href of the page this demo belongs to, such as `/components/button/guidelines`. */
+      page: string;
+      slug?: never;
+    };
+
+type DemoFrameProps = DemoOwner & {
   /** Anchor id, unique inside the page; the on-page TOC links to it. */
   id: string;
   title: string;
@@ -30,6 +46,11 @@ type DemoFrameProps = {
   file: string;
   /** The rendered demo, imported by the page as an ordinary ESM module. */
   children: ReactNode;
+  /**
+   * The caption of each card of a guidance page's comparison demo, in card order. `<DoAndDont>`
+   * sets it from the list it pairs with the demo, and the demo then draws as a comparison.
+   */
+  captions?: readonly ReactNode[];
 };
 
 const demoFrame = tv({
@@ -39,6 +60,21 @@ const demoFrame = tv({
     // header with the frame's top edge in view.
     heading: "scroll-mt-[calc(var(--spacing-docs-header)_+_1.5rem)]",
     hidden: "sr-only",
+  },
+  variants: {
+    // A guidance demo's title sits above its box in the prose. At level 2 it is a section of the
+    // page, such as Anatomy, and keeps the prose's section heading. At level 3 it names one demo
+    // inside a section, so it is a small label over the box.
+    guidance: {
+      2: { heading: "mb-4" },
+      3: { heading: "text-sm font-medium mt-0 mb-2 text-muted-foreground" },
+    },
+    // A comparison's cards say what each case is, so its heading names the demo for the anchor,
+    // the markdown and screen readers alone.
+    layout: {
+      framed: {},
+      comparison: { root: "mt-6", heading: "sr-only" },
+    },
   },
 });
 
@@ -65,19 +101,28 @@ const { root, heading, hidden } = demoFrame();
  * to render shows a reload prompt in its stage, and the page around it keeps working.
  */
 export function DemoFrame({
-  section = "components",
   slug,
+  page,
   id,
   title,
   level = 2,
   file,
   children,
+  captions,
 }: DemoFrameProps): ReactElement {
   const Heading = level === 3 ? "h3" : "h2";
+  const route = slug === undefined ? page.slice(1) : `components/${slug}`;
+  if (page !== undefined && guidanceAt(page) !== undefined) {
+    return (
+      <GuidanceDemoFrame location={{ route, file }} id={id} title={title} level={level} captions={captions}>
+        {children}
+      </GuidanceDemoFrame>
+    );
+  }
   return (
     <section className={root()} data-demo-frame aria-labelledby={id}>
       <DemoFrameTabs
-        location={{ section, slug, file }}
+        location={{ route, file }}
         title={title}
         labelId={id}
         heading={
@@ -107,7 +152,7 @@ function DemoFrameTabs({ location, title, labelId, heading, children }: DemoFram
     <DemoTabs
       title={title}
       heading={heading}
-      codeView={hasLiveCode(location.section) ? "live" : "static"}
+      codeView={hasLiveCode(location.route) ? "live" : "static"}
       file={location.file}
       stage={
         <DemoStage>
@@ -124,6 +169,76 @@ function DemoFrameTabs({ location, title, labelId, heading, children }: DemoFram
       sourceText={demo.source}
       sourceHref={demoSourceHref(location)}
     />
+  );
+}
+
+type GuidanceDemoFrameProps = {
+  location: DemoLocation;
+  /** Anchor id of the title, which the on-page TOC links to. */
+  id: string;
+  title: string;
+  level: 2 | 3;
+  /** The captions of a comparison's cards, which draw the demo as a comparison. */
+  captions: readonly ReactNode[] | undefined;
+  children: ReactNode;
+};
+
+/**
+ * The frame of a demo on a guidance page, a component's Guidelines or a pattern. Its title is a
+ * heading in the prose, at the level the page gives it, so the TOC and the markdown twin keep it.
+ * Under it sits one box: the theme-tinted stage, with no title bar and no Demo or Code switch, then
+ * a footer that names the preview theme, the density and the demo file, with a Show code toggle
+ * that opens the source in place (`GuidanceDemo`). The source comes from the same read of the demo
+ * file and the same `/demo-source` route as a component demo's Code view.
+ *
+ * A comparison, which `<DoAndDont>` gives its captions, has no box: its cards stand on the page
+ * under the preview theme, each with its caption, and the file and the toggle sit on a line under
+ * them. Its heading stays in the page, visually hidden, so its anchor and the markdown's heading
+ * still match.
+ */
+function GuidanceDemoFrame({
+  location,
+  id,
+  title,
+  level,
+  captions,
+  children,
+}: GuidanceDemoFrameProps): ReactElement {
+  const Heading = level === 3 ? "h3" : "h2";
+  const demo = readDemoSource(location);
+  const layout: DemoLayout = captions === undefined ? "framed" : "comparison";
+  const frame = demoFrame({ guidance: level, layout });
+  const content = (
+    <>
+      {children}
+      <DemoHydrationMarker headingId={id} />
+    </>
+  );
+  return (
+    <section className={frame.root()} data-demo-frame aria-labelledby={id}>
+      <Heading id={id} className={frame.heading()}>
+        {title}
+      </Heading>
+      <GuidanceDemo
+        path={[pageFolder(location.route), DEMOS_FOLDER, location.file].join("/")}
+        sourceText={demo.source}
+        sourceHref={demoSourceHref(location)}
+        layout={layout}
+        stage={
+          <DemoStage layout={layout}>
+            <RetryBoundary subject="This demo">
+              <Suspense fallback={null}>
+                {captions === undefined ? (
+                  content
+                ) : (
+                  <DoDontCaptions captions={captions}>{content}</DoDontCaptions>
+                )}
+              </Suspense>
+            </RetryBoundary>
+          </DemoStage>
+        }
+      />
+    </section>
   );
 }
 
@@ -153,7 +268,7 @@ export function DefaultDemo({ slug, file, children }: DefaultDemoProps): ReactEl
         {label}
       </span>
       <DemoFrameTabs
-        location={{ section: "components", slug, file }}
+        location={{ route: `components/${slug}`, file }}
         title={label}
         labelId={DEFAULT_DEMO_LABEL}>
         {children}
