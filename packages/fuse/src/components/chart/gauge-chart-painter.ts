@@ -10,20 +10,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { reached } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
-import type { DialPixels } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import type { GaugeContextValue } from "./chart-gauge-context";
-
-/** A part's drawing on the frame: its layout for a measured dial, its paint for an offset, or both. */
-export type GaugeDrawing = {
-  /** Lays the part out again for a new measurement, before it paints. */
-  readonly layout?: (pixels: DialPixels) => void;
-  /** Draws the reading at an offset in degrees from the sweep's start, as the loop shows it now. */
-  readonly paint?: (offset: number) => void;
-};
 
 /**
  * Registers a part's drawing with its Root's frame for as long as the part shows the same layout.
@@ -65,23 +55,4 @@ export function useGaugePainter<T extends Element, L extends { readonly sweep: S
   // commit never puts a sweep back to its rest.
   const [rest] = useState(() => gauge.model.rest * source.sweep.width);
   return rest;
-}
-
-/** A mark the reading lights once it reaches it: its node and its offset along the sweep. */
-export type ReachedMark = { readonly node: Element; readonly offset: number };
-
-/**
- * Sets an attribute on every mark the reading has reached, and clears it from the rest, as the
- * ruler's ticks and the dots light.
- *
- * @param marks - The marks.
- * @param attribute - The attribute a reached mark carries.
- * @param offset - The offset the dial shows.
- */
-export function lightReached(
-  marks: readonly ReachedMark[],
-  attribute: `data-${string}`,
-  offset: number
-): void {
-  for (const mark of marks) writeAttribute(mark.node, attribute, reached(mark.offset, offset) ? "" : null);
 }

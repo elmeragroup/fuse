@@ -9,17 +9,16 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
+import { sectorWedge } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
+import type { GaugeGeometry } from "@elmeragroup/fuse-core/components/chart/gauge-model";
 import { GAUGE_RADII } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
-import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { sectorDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
-import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
 
 /**
  * Props for `GaugeChart.Sector`, a closed part.
@@ -36,26 +35,9 @@ export type GaugeChartSectorProps = ChartLayerProps & {
   variant?: "conic" | "radial" | "flat";
 };
 
-/** The wedge as CSS reads it: the conic gradient's start, clockwise from 12 o'clock, and its span. */
-type SectorWedge = { readonly from: string; readonly span: string };
-
-/** The wedge from the sweep's start to an offset. */
-function wedge(sweep: Sweep, offset: number): SectorWedge {
-  // A counter-clockwise sweep's wedge runs clockwise from the reading back to the start.
-  const from = sweep.direction === 1 ? sweep.start : sweep.start - offset;
-  return { from: `${pathNumber(from)}deg`, span: `${pathNumber(offset)}deg` };
-}
-
-/** The sector's drawing: the wedge to the offset, as custom properties the stylesheet reads. */
-function sectorDrawing(layer: HTMLDivElement, { sweep }: GaugeGeometry): GaugeDrawing {
-  return {
-    paint: (offset) => {
-      const { from, span } = wedge(sweep, offset);
-      writeStyle(layer, "--_sector-from", from);
-      writeStyle(layer, "--_sector-span", span);
-    },
-  };
-}
+/** The sector's drawing on the frame: the wedge to the offset. */
+const drawSector = (layer: HTMLDivElement, { sweep }: GaugeGeometry): GaugeDrawing =>
+  sectorDrawing(layer, sweep);
 
 /**
  * The wedge from the sweep's start to the reading, from outside the center's text out to just
@@ -75,7 +57,7 @@ export function GaugeChartSector({
   const { geometry } = gauge.model;
   const { sweep, box } = geometry;
   const node = useRef<HTMLDivElement>(null);
-  const first = wedge(sweep, useGaugePainter(gauge, node, geometry, sectorDrawing));
+  const first = sectorWedge(sweep, useGaugePainter(gauge, node, geometry, drawSector));
   const width = box.right - box.left;
   const height = box.bottom - box.top;
   const [cx, cy] = boxPercent(box, 0, 0);

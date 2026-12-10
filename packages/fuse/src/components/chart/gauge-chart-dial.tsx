@@ -10,97 +10,24 @@
 import { useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
-import {
-  bandPath,
-  GAUGE_RADII,
-  NOMINAL_PIXELS,
-  notchCenter,
-  notchLayout,
-  rimBand,
-} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
-import type { DialPixels, NotchLayout } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { GAUGE_SOLID, notchPath, notchTurn } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
+import type { GaugeGeometry } from "@elmeragroup/fuse-core/components/chart/gauge-model";
+import { bandPath, NOMINAL_PIXELS, notchLayout } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { DIAL_MARKS, litMarks } from "@elmeragroup/fuse-core/components/chart/layout/rings";
-import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
-import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { readingDrawing, trackDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
-import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
 
-/** The solid band, from its inner radius to the rim. */
-const SOLID = rimBand(GAUGE_RADII.solidInner);
+/** The track's drawing on the frame. */
+const drawTrack = (group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing => trackDrawing(group, sweep);
 
-/** The path every notch draws, centered on 12 o'clock, which each notch turns to its place. */
-function notchPath(layout: NotchLayout): string {
-  return arcPath({
-    innerRadius: GAUGE_RADII.notchInner,
-    outerRadius: 1,
-    startAngle: -layout.width / 2,
-    endAngle: layout.width / 2,
-    cornerRadius: layout.corner,
-  });
-}
-
-/** The turn that carries a notch from 12 o'clock to its place on the sweep. */
-function notchTurn(sweep: Sweep, layout: NotchLayout, index: number): string {
-  return `rotate(${pathNumber(sweep.start + notchCenter(layout, index) * sweep.direction)})`;
-}
-
-/** A dial layer's notches and band, as its group holds them. */
-type DialNodes = { readonly notches: readonly Element[]; readonly band: Element | null };
-
-/** The notches and the band in a dial layer's group. */
-function dialNodes(group: SVGGElement): DialNodes {
-  return {
-    notches: [...group.querySelectorAll(":scope > [data-part='notches'] > path")],
-    band: group.querySelector(":scope > [data-part='solid']"),
-  };
-}
-
-/** Lays the notches out for a measured dial, every gap the same whole number of device pixels. */
-function layNotches(notches: readonly Element[], sweep: Sweep, pixels: DialPixels): void {
-  const layout = notchLayout(sweep, notches.length, pixels);
-  const path = notchPath(layout);
-  notches.forEach((notch, index) => {
-    writeAttribute(notch, "d", path);
-    writeAttribute(notch, "transform", notchTurn(sweep, layout, index));
-  });
-}
-
-/** The track's drawing: every notch, and the band over the whole sweep, laid out for the dial. */
-function trackDrawing(group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing {
-  const { notches, band } = dialNodes(group);
-  return {
-    layout: (pixels) => {
-      layNotches(notches, sweep, pixels);
-      if (band !== null) writeAttribute(band, "d", bandPath(sweep.width, SOLID, sweep, pixels));
-    },
-  };
-}
-
-/** A reading layer's drawing: the notches the offset passes lit, and the band up to it. */
-function readingDrawing(group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing {
-  const { notches, band } = dialNodes(group);
-  let measured: DialPixels | null = null;
-  return {
-    layout: (pixels) => {
-      measured = pixels;
-      layNotches(notches, sweep, pixels);
-    },
-    paint: (offset) => {
-      const lit = litMarks(offset, sweep.width, notches.length);
-      notches.forEach((notch, index) => {
-        writeAttribute(notch, "data-lit", index < lit ? "" : null);
-      });
-      if (band !== null) writeAttribute(band, "d", bandPath(offset, SOLID, sweep, measured));
-    },
-  };
-}
+/** A reading layer's drawing on the frame. */
+const drawReading = (group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing =>
+  readingDrawing(group, sweep);
 
 /** Props of one dial layer. */
 type DialLayerProps = ChartLayerProps & {
@@ -134,7 +61,7 @@ export function GaugeDialLayer({
   const { geometry } = gauge.model;
   const { sweep, box } = geometry;
   const group = useRef<SVGGElement>(null);
-  const rest = useGaugePainter(gauge, group, geometry, reach === "track" ? trackDrawing : readingDrawing);
+  const rest = useGaugePainter(gauge, group, geometry, reach === "track" ? drawTrack : drawReading);
   // The markup keys on the geometry and the first rest alone, so a new reading writes nothing here.
   const first = useMemo(() => {
     const layout = notchLayout(sweep, DIAL_MARKS, NOMINAL_PIXELS);
@@ -142,7 +69,7 @@ export function GaugeDialLayer({
       path: notchPath(layout),
       turns: Array.from({ length: DIAL_MARKS }, (_, index) => notchTurn(sweep, layout, index)),
       lit: reach === "track" ? 0 : litMarks(rest, sweep.width, DIAL_MARKS),
-      band: bandPath(reach === "track" ? sweep.width : rest, SOLID, sweep, null),
+      band: bandPath(reach === "track" ? sweep.width : rest, GAUGE_SOLID, sweep, null),
     };
   }, [sweep, rest, reach]);
   return (

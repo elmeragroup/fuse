@@ -17,11 +17,12 @@ import type { DotRing } from "@elmeragroup/fuse-core/components/chart/layout/gau
 import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { dotsDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
-import { lightReached, useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
+import { useGaugePainter } from "./gauge-chart-painter";
 
 /**
  * Props for `GaugeChart.Dots`, a closed part.
@@ -42,19 +43,8 @@ export type GaugeChartDotsProps = ChartLayerProps & {
 /** What the dots lay out from: the sweep and its rings. */
 type DotsLayout = { readonly sweep: Sweep; readonly rings: readonly DotRing[] };
 
-/** The dots' drawing: every dot the offset reaches lit. */
-function dotsDrawing(layer: SVGGElement, { rings }: DotsLayout): GaugeDrawing {
-  const offsets = rings.flatMap((ring) => ring.offsets);
-  const marks = [...layer.querySelectorAll("circle")].map((node, index) => ({
-    node,
-    offset: offsets[index] ?? Number.POSITIVE_INFINITY,
-  }));
-  return {
-    paint: (offset) => {
-      lightReached(marks, "data-lit", offset);
-    },
-  };
-}
+/** The dots' drawing on the frame: every dot the offset reaches lit. */
+const drawDots = (layer: SVGGElement, { rings }: DotsLayout): GaugeDrawing => dotsDrawing(layer, rings);
 
 /**
  * Concentric rings of dots inside the track, each as far from the next as the rings are apart.
@@ -76,7 +66,7 @@ export function GaugeChartDots({
   const layout = useMemo((): DotsLayout => ({ sweep, rings: dotRings(sweep, rings) }), [sweep, rings]);
   const drawn = layout.rings;
   const layer = useRef<SVGGElement>(null);
-  const firstRest = useGaugePainter(gauge, layer, layout, dotsDrawing);
+  const firstRest = useGaugePainter(gauge, layer, layout, drawDots);
   return (
     <svg
       data-slot="gauge-chart-dots"

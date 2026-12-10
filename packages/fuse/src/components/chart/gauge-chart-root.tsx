@@ -16,34 +16,25 @@ import { Meter as MeterPrimitive } from "@base-ui/react/meter";
 import { SAME_PLOT } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { createGaugeFrame } from "@elmeragroup/fuse-core/components/chart/gauge-frame";
+import type { GaugeFrame } from "@elmeragroup/fuse-core/components/chart/gauge-frame";
 import {
-  ChartCompositionError,
-  ChartDataError,
-  DATA_MESSAGES,
-  isChartDevelopment,
-} from "@elmeragroup/fuse-core/components/chart/layout/errors";
-import {
-  GAUGE_RADII,
-  GAUGE_SWEEP,
-  gaugePlace,
-  gaugeShare,
-} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
-import { parseSweep, sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import {
-  GAUGE_INTRO_START_MS,
-  introDelay,
-  TRACK_GROW,
-  TRACK_GROW_DURATION,
-} from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
-import type { IntroPace } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+  GAUGE_CLOSED,
+  gaugeGeometry,
+  gaugeReading,
+  gaugeSpan,
+  REEL_DELAY,
+} from "@elmeragroup/fuse-core/components/chart/gauge-model";
+import type { GaugeModel } from "@elmeragroup/fuse-core/components/chart/gauge-model";
+import { DATA_MESSAGES } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { GAUGE_SWEEP, gaugeShare } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { TRACK_GROW, TRACK_GROW_DURATION } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import { GaugeContext } from "./chart-gauge-context";
-import type { GaugeContextValue, GaugeGeometry, GaugeModel, GaugeReading } from "./chart-gauge-context";
-import { createGaugeFrame } from "./chart-gauge-frame";
-import type { GaugeFrame } from "./chart-gauge-frame";
+import type { GaugeContextValue } from "./chart-gauge-context";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { usePolarLifecycle } from "./chart-polar-lifecycle";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
@@ -107,60 +98,6 @@ function drawReading(_cell: HTMLDivElement, frame: GaugeFrame, values: MarkValue
 }
 
 /**
- * A gauge's geometry from its Root's domain and angles.
- *
- * @param min - The value at the sweep's start.
- * @param max - The value at its end.
- * @param startAngle - Where the sweep starts.
- * @param endAngle - Where it ends.
- * @returns The geometry.
- * @throws {ChartCompositionError} `invalid-gauge-domain` for a `max` at or below `min`, and
- *   `invalid-sweep` for an angle that is not a finite number.
- */
-function gaugeGeometry(min: number, max: number, startAngle: number, endAngle: number): GaugeGeometry {
-  if (!Number.isFinite(min) || !Number.isFinite(max) || !(max > min)) {
-    throw new ChartCompositionError(
-      "GaugeChart.Root",
-      "invalid-gauge-domain",
-      `received min ${String(min)} and max ${String(max)}. Pass finite numbers with max above min.`
-    );
-  }
-  const sweep = parseSweep("GaugeChart.Root", startAngle, endAngle);
-  return { domain: { min, max }, sweep, box: sweepBox(sweep) };
-}
-
-/** A reading, and whether its value broke the finite-number rule, which production draws as null. */
-type ReadingResult = { readonly reading: GaugeReading; readonly nonFinite: boolean };
-
-/**
- * A gauge's reading from its Root's value.
- *
- * @param geometry - The gauge's geometry, whose domain places the value.
- * @param value - The value, or null.
- * @returns The reading.
- * @throws {ChartDataError} `non-finite-value` in development for a value that is not finite.
- */
-function gaugeReading(geometry: GaugeGeometry, value: number | null): ReadingResult {
-  const nonFinite = value !== null && !Number.isFinite(value);
-  if (nonFinite && isChartDevelopment()) {
-    throw new ChartDataError("GaugeChart.Root", "non-finite-value", DATA_MESSAGES["non-finite-value"]);
-  }
-  if (value === null || nonFinite) return { reading: { kind: "empty" }, nonFinite };
-  return { reading: { kind: "value", value, place: gaugePlace(geometry.domain, value) }, nonFinite };
-}
-
-/** How long a gauge's entrance runs: its one sweep, from its start. */
-function gaugeSpan(pace: IntroPace): number {
-  return pace.intro + introDelay("gauge", 0, pace);
-}
-
-/** The scale the layers inside a missing Track close in by: out by the notches' depth. */
-const GAUGE_CLOSED = 1 / GAUGE_RADII.notchInner;
-
-/** When the center's digits start counting: as the sweep starts. */
-const REEL_DELAY = `${String(GAUGE_INTRO_START_MS)}ms`;
-
-/**
  * The root of a gauge. It reads one value against `min` and `max` and names the dial as a meter
  * with the value's spoken text, so the chart has no tab stop. Every part draws from one offset the
  * Root's loop moves: on first view the fill sweeps in from `min` over `--chart-intro`, and a new
@@ -189,10 +126,13 @@ export function GaugeChartRoot(props: GaugeChartRootProps): ReactElement {
   const format = useSteady<ValueFormat>(valueFormat ?? {}, sameShallow);
   // A new reading keeps the geometry, so no part lays out again for it.
   const geometry = useMemo(
-    () => gaugeGeometry(min, max, startAngle, endAngle),
+    () => gaugeGeometry("GaugeChart.Root", min, max, startAngle, endAngle),
     [min, max, startAngle, endAngle]
   );
-  const { reading, nonFinite } = useMemo(() => gaugeReading(geometry, value), [geometry, value]);
+  const { reading, nonFinite } = useMemo(
+    () => gaugeReading("GaugeChart.Root", geometry, value),
+    [geometry, value]
+  );
   const model = useMemo(
     (): GaugeModel => ({
       geometry,

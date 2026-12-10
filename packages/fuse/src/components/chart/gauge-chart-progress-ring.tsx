@@ -9,16 +9,16 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
-import { bandPath, GAUGE_RADII, rimBand } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
-import type { DialPixels } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { GAUGE_RING } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
+import type { GaugeGeometry } from "@elmeragroup/fuse-core/components/chart/gauge-model";
+import { bandPath } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { ringDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
-import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
 
 /**
  * Props for `GaugeChart.ProgressRing`, a closed part.
@@ -33,24 +33,8 @@ export type GaugeChartProgressRingProps = ChartLayerProps & {
   color?: ChartGaugeRole;
 };
 
-/** The ring's band at the rim of its layer, its ends rounded as the solid fill's. */
-const RING = rimBand(GAUGE_RADII.ringInner);
-
-/** The ring's drawing: the whole band laid out for the dial, and the value's band to the offset. */
-function ringDrawing(group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing {
-  const whole = group.querySelector(":scope > [data-part='rest']");
-  const value = group.querySelector(":scope > [data-part='value']");
-  let measured: DialPixels | null = null;
-  return {
-    layout: (pixels) => {
-      measured = pixels;
-      if (whole !== null) writeAttribute(whole, "d", bandPath(sweep.width, RING, sweep, pixels));
-    },
-    paint: (offset) => {
-      if (value !== null) writeAttribute(value, "d", bandPath(offset, RING, sweep, measured));
-    },
-  };
-}
+/** The ring's drawing on the frame: the whole band, and the value's band to the offset. */
+const drawRing = (group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing => ringDrawing(group, sweep);
 
 /**
  * A thin ring at the rim: the reading's share of the sweep in full color over the whole sweep
@@ -70,7 +54,7 @@ export function GaugeChartProgressRing({
   const { geometry } = gauge.model;
   const { sweep, box } = geometry;
   const group = useRef<SVGGElement>(null);
-  const rest = useGaugePainter(gauge, group, geometry, ringDrawing);
+  const rest = useGaugePainter(gauge, group, geometry, drawRing);
   return (
     <svg
       data-slot="gauge-chart-progress-ring"
@@ -81,8 +65,8 @@ export function GaugeChartProgressRing({
       className={className}
       style={{ "--_paint": `var(--${color})`, ...style }}>
       <g ref={group} data-part="gauge-dial">
-        <path data-part="rest" d={bandPath(sweep.width, RING, sweep, null)} />
-        <path data-part="value" data-polar-mark="" d={bandPath(rest, RING, sweep, null)} />
+        <path data-part="rest" d={bandPath(sweep.width, GAUGE_RING, sweep, null)} />
+        <path data-part="value" data-polar-mark="" d={bandPath(rest, GAUGE_RING, sweep, null)} />
       </g>
     </svg>
   );
