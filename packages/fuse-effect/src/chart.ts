@@ -73,6 +73,9 @@
  *   Its `format` defaults to the interval's tick preset, since a part cannot read the XAxis's
  *   `format`; pass the same format to both.
  *
+ * The entry also holds the chart families beside the cartesian chart: `Sparkline` and
+ * `SparklineHover`. Each keeps its compatibility record with React Fuse in its own JSDoc.
+ *
  * @module
  */
 import type * as Html from "effect/ui/html/Html";
@@ -132,6 +135,10 @@ export type { ChartGridOptions } from "./internal/chart-part-grid";
 export type { ChartBackgroundOptions } from "./internal/chart-part-background";
 export type { ChartActiveValueLineOptions, ChartActiveValueOptions } from "./internal/chart-part-values";
 export type { ChartSlotLabelOptions } from "./internal/chart-part-slot-label";
+export { Sparkline } from "./internal/sparkline";
+export type { SparklineOptions } from "./internal/sparkline";
+export { SparklineHover } from "./internal/sparkline-hover";
+export type { SparklineHoverOptions } from "./internal/sparkline-hover";
 export { ChartSkeleton } from "./internal/chart-skeleton";
 export type { ChartSkeletonOptions } from "./internal/chart-skeleton";
 export type {

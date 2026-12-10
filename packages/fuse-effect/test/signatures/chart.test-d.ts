@@ -1,6 +1,6 @@
 import type * as Html from "effect/ui/html/Html";
 
-import { Chart } from "../../src/chart";
+import { Chart, Sparkline, SparklineHover } from "../../src/chart";
 import type { ChartConfig, ChartPanel } from "../../src/chart";
 
 type Msg = "selected";
@@ -167,3 +167,26 @@ Chart(h, {
       ])
     ),
 });
+
+// A Sparkline names its range sentence's slots with all of `start`, `interval` and `timeZone`.
+Sparkline(h, { label: "Spot", data: [1, 2], locale: "en-US" });
+Sparkline(h, {
+  label: "Spot",
+  data: [1, 2],
+  locale: "en-US",
+  start: 0,
+  interval: "hour",
+  timeZone: "Europe/Oslo",
+});
+// @ts-expect-error -- `start` needs `interval` and `timeZone`.
+Sparkline(h, { label: "Spot", data: [1, 2], locale: "en-US", start: 0 });
+
+// A Sparkline has no current slot, so its emphasis takes no "now".
+// @ts-expect-error -- "now" names no value of a Sparkline.
+Sparkline(h, { label: "Spot", data: [1, 2], locale: "en-US", emphasis: "now" });
+Sparkline(h, { label: "Spot", data: [1, 2], locale: "en-US", emphasis: "last" });
+
+// SparklineHover takes any HTML element, and no svg.
+SparklineHover(h, { element: h.section });
+// @ts-expect-error -- the wrapper is an HTML element around the Sparklines.
+SparklineHover(h, { element: h.svg });

@@ -1,16 +1,12 @@
 /**
  * The names of a Sparkline's server markup and the place its hover marks rest at: what the
  * hook-free component writes and what CSS, or a client module that reads the markup back, selects
- * by and reads. The module has no directive, so the server component and a client module import
- * the same names.
+ * by and reads. Both renderers draw the same markup from these names.
  *
  * Each slot is an attribute object a part spreads, so the density lint and the theme studio read
  * the slot here as a literal `data-slot`.
  */
-import type {
-  SparklinePoint,
-  SparklineSpan,
-} from "@elmeragroup/fuse-core/components/chart/layout/sparkline-layout";
+import type { SparklinePoint, SparklineSpan } from "./layout/sparkline-layout";
 
 /**
  * The private attributes `SparklineHover` finds the svg, each value group and the glide group by.
@@ -63,22 +59,14 @@ export const SPARKLINE_PART = {
  */
 export type SparklineMarkPlace = SparklinePoint & { readonly band?: SparklineSpan };
 
-/** A custom property written on an element's style, as a number, NaN when none is. */
-function readNumber(element: SVGElement, name: string): number {
-  return Number.parseFloat(element.style.getPropertyValue(name));
-}
-
 /**
- * The place a value's hover region marks, read back from the custom properties its server markup
- * wrote.
+ * A Sparkline's accessible name: its label, then the range sentence. The name reads as two
+ * sentences, so a label without its own stop takes one.
  *
- * @param region - A `sparkline-value` group.
- * @returns The place, with the band when the region wrote one.
+ * @param label - The consumer's label.
+ * @param sentence - The range sentence, or the consumer's description.
+ * @returns The name.
  */
-export function readPlace(region: SVGElement): SparklineMarkPlace {
-  const x = readNumber(region, "--_value-x");
-  const y = readNumber(region, "--_value-y");
-  const start = readNumber(region, "--_band-start");
-  const end = readNumber(region, "--_band-end");
-  return Number.isFinite(start) && Number.isFinite(end) ? { x, y, band: [start, end] } : { x, y };
+export function sparklineName(label: string, sentence: string): string {
+  return /[.!?:]$/u.test(label) ? `${label} ${sentence}` : `${label}. ${sentence}`;
 }

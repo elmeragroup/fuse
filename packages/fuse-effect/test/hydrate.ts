@@ -31,7 +31,7 @@ export type Hydrated = {
  * @param hydrate - Hydrates the server's HTML in the container, such as
  *   `HtmlHydrate.hydrateEffect(App, props, container, state)`.
  * @param beforeHydrate - Acts on the server's HTML before the client runs, as a user who types into
- *   the first paint does.
+ *   the first paint does, or rests the pointer on it. Hydration waits for a returned promise.
  * @returns The container, the server's HTML, the server elements hydration rebuilt, and `stop`.
  */
 export async function serveAndHydrate(
@@ -40,7 +40,7 @@ export async function serveAndHydrate(
     container: HTMLElement,
     state: Renderer.State
   ) => Effect.Effect<Renderer.Root<unknown, never, never>, never, Scope.Scope>,
-  beforeHydrate: (container: HTMLElement) => void = () => undefined
+  beforeHydrate: (container: HTMLElement) => void | Promise<void> = () => undefined
 ): Promise<Hydrated> {
   let html = "";
   let served: ReadonlyArray<Element> = [];
@@ -57,7 +57,7 @@ export async function serveAndHydrate(
         html = rendered.html;
         container.innerHTML = rendered.html;
         served = [...container.querySelectorAll("*")];
-        beforeHydrate(container);
+        yield* Effect.promise(async () => beforeHydrate(container));
         const root = yield* hydrate(container, rendered.state);
         yield* root.adopted;
         resolve();
