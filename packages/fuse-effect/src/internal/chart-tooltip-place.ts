@@ -10,6 +10,7 @@ import { clientScale, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/
 import type { ActiveSlot, Follower, FollowerCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { createChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
+import type { ChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
 import { watchSurfaceInView } from "@elmeragroup/fuse-core/dom/chart/chart-surface-in-view";
 import {
   createRestMemory,
@@ -55,6 +56,8 @@ export type TooltipPlacement = {
   readonly follower: Follower;
   /** Finds the positioner the last draw shows, and runs the popup's entrance or exit. */
   readonly sync: () => void;
+  /** The active dots' bar tracks, which the roof holds. */
+  readonly riders: ChartRiders;
   /** Stops every watch and glide. */
   readonly dispose: () => void;
 };
@@ -288,6 +291,7 @@ export const createTooltipPlacement = (
 
   return {
     follower,
+    riders,
     sync: () => {
       gate();
       const positioner = ownPositioner(figure);

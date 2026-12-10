@@ -10,6 +10,7 @@ import { readBarMetrics, sameMetrics } from "@elmeragroup/fuse-core/dom/chart/ch
 import { isElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import { ownedBy, ownPositioner } from "./chart-own";
+import { SLOT_FORMAT } from "./chart-slot-labels";
 
 /** The owner of a plot part outside every Panel. */
 export const ROOT_OWNER = "root";
@@ -35,8 +36,14 @@ export const SUB = "data-chart-sub";
 export const EMPHASIS = "data-chart-emphasis";
 /** The word a Bar's emphasized option appends. */
 export const EMPHASIS_LABEL = "data-chart-emphasis-label";
-/** The curve a Line draws through its readings. */
+/** A Marker's `at`, as JSON. */
+export const MARKER_AT = "data-chart-at";
+/** The curve a Line or an Area draws through its readings. */
 export const CURVE = "data-chart-curve";
+/** A reference's subject, as JSON: a line's `y` or `x`, or a band's two. */
+export const REFERENCE = "data-chart-ref";
+/** Marks a reference with a visible label, which its layout's label registry places. */
+export const LABELLED = "data-chart-labelled";
 
 /** One Bar, as React Fuse's `registerBar` and `registerEmphasis` record it, with its spacing. */
 export type BarPart = {
@@ -51,8 +58,8 @@ export type BarPart = {
 };
 
 /**
- * One Line, as React Fuse's `useSeriesPath` reads it: its series, its Panel, its curve and its
- * variant, whose look sets the width it strokes.
+ * One Line or Area, as React Fuse's `useSeriesPath` reads it: its series, its Panel and its curve,
+ * and a Line's variant, whose look sets the width it strokes, or null for an Area.
  */
 export type LinePart = {
   readonly key: string;
@@ -61,8 +68,25 @@ export type LinePart = {
   readonly variant: string | null;
 };
 
-/** One Crosshair: its Panel and its look, which its descriptor key names. */
-export type CrosshairPart = { readonly owner: string; readonly look: "line" | "band" };
+/** One Dots or Marker part: its series, its Panel, and a Marker's `at` as JSON, "" for Dots. */
+export type PointPart = { readonly key: string; readonly owner: string; readonly at: string };
+
+/**
+ * One ReferenceLine or ReferenceArea: its place among its layout's references, its Panel, its
+ * subject as its descriptor writes it, and whether it shows a label.
+ */
+export type ReferencePart = {
+  readonly id: string;
+  readonly owner: string;
+  readonly subject: string;
+  readonly labelled: boolean;
+};
+
+/**
+ * One Crosshair: its Panel, its look, which its descriptor key names, and its node's number, so a
+ * Crosshair the view draws as a new node draws again.
+ */
+export type CrosshairPart = { readonly owner: string; readonly look: "line" | "band"; readonly node: number };
 
 /** What the figure holds. */
 export type ChartParts = {
@@ -70,6 +94,10 @@ export type ChartParts = {
   readonly scanned: boolean;
   readonly bars: readonly BarPart[];
   readonly lines: readonly LinePart[];
+  readonly areas: readonly LinePart[];
+  readonly dots: readonly PointPart[];
+  readonly markers: readonly PointPart[];
+  readonly references: readonly ReferencePart[];
   /** Each Crosshair's Panel and look, in page order. */
   readonly crosshairs: readonly CrosshairPart[];
   /** How many LegendToggleGroups the figure holds. */
@@ -79,25 +107,25 @@ export type ChartParts = {
   /** The Panels drawn, by key, in page order. */
   readonly panels: readonly string[];
   /**
+   * Each follower part, such as an ActiveDot, a SlotLabel or a Reveal, by its part, Panel and key,
+   * the descriptors its drawer reads, an ActiveDot's variant and the node's own number, in page
+   * order, so one that comes, goes, changes or is drawn as a new node draws again.
+   */
+  readonly followers: readonly string[];
+  /**
    * The number of the figure's own tooltip popup node, or null while the view draws none, so a
    * popup that comes, goes or is drawn as a new node draws again and the placement holds it.
    */
   readonly tooltip: number | null;
 };
 
-/** The snapshot before the first scan. */
-export const NO_PARTS: ChartParts = {
-  scanned: false,
-  bars: [],
-  lines: [],
-  crosshairs: [],
-  toggleGroups: 0,
-  rootParts: [],
-  panels: [],
-  tooltip: null,
-};
+/** The parts that follow the active slot, which `DrawPlot` syncs on each commit. */
+const FOLLOWERS = new Set(["active-dot", "active-value", "active-value-line", "slot-label", "reveal"]);
 
-/** A number for each tooltip popup node a scan meets, the same for as long as the node lives. */
+/**
+ * A number for each follower, Crosshair or tooltip popup node a scan meets, the same for as long as
+ * the node lives.
+ */
 const nodeNumbers = new WeakMap<Element, number>();
 let nodeCount = 0;
 
@@ -109,6 +137,26 @@ const nodeNumber = (element: Element) => {
   return nodeCount;
 };
 
+/** The descriptors a follower's drawer reads off its node: a SlotLabel's format, an ActiveValue's fallback and an ActiveDot's variant. */
+const FOLLOWER_READS = [SLOT_FORMAT, MARKER_AT, "data-variant"];
+
+/** The snapshot before the first scan. */
+export const NO_PARTS: ChartParts = {
+  scanned: false,
+  bars: [],
+  lines: [],
+  areas: [],
+  dots: [],
+  markers: [],
+  references: [],
+  crosshairs: [],
+  toggleGroups: 0,
+  rootParts: [],
+  panels: [],
+  followers: [],
+  tooltip: null,
+};
+
 const sameBar = (a: BarPart, b: BarPart): boolean =>
   a.key === b.key &&
   a.owner === b.owner &&
@@ -117,6 +165,28 @@ const sameBar = (a: BarPart, b: BarPart): boolean =>
   sameMetrics(a.metrics, b.metrics) &&
   sameItems(a.emphasis, b.emphasis) &&
   a.emphasisLabel === b.emphasisLabel;
+
+const samePaths = (a: readonly LinePart[], b: readonly LinePart[]): boolean =>
+  a.length === b.length &&
+  a.every((line, index) => {
+    const other = b[index];
+    return (
+      other !== undefined &&
+      line.key === other.key &&
+      line.owner === other.owner &&
+      line.curve === other.curve &&
+      line.variant === other.variant
+    );
+  });
+
+const samePoints = (a: readonly PointPart[], b: readonly PointPart[]): boolean =>
+  a.length === b.length &&
+  a.every((point, index) => {
+    const other = b[index];
+    return (
+      other !== undefined && point.key === other.key && point.owner === other.owner && point.at === other.at
+    );
+  });
 
 /**
  * Whether two snapshots hold the same parts, so `TrackFigure` sends only a new one.
@@ -132,25 +202,35 @@ export const sameParts = (a: ChartParts, b: ChartParts): boolean =>
     a.toggleGroups === b.toggleGroups &&
     sameItems(a.rootParts, b.rootParts) &&
     sameItems(a.panels, b.panels) &&
+    sameItems(a.followers, b.followers) &&
     a.crosshairs.length === b.crosshairs.length &&
     a.crosshairs.every((cross, index) => {
       const other = b.crosshairs[index];
-      return other !== undefined && cross.owner === other.owner && cross.look === other.look;
+      return (
+        other !== undefined &&
+        cross.owner === other.owner &&
+        cross.look === other.look &&
+        cross.node === other.node
+      );
     }) &&
     a.bars.length === b.bars.length &&
     a.bars.every((bar, index) => {
       const other = b.bars[index];
       return other !== undefined && sameBar(bar, other);
     }) &&
-    a.lines.length === b.lines.length &&
-    a.lines.every((line, index) => {
-      const other = b.lines[index];
+    samePaths(a.lines, b.lines) &&
+    samePaths(a.areas, b.areas) &&
+    samePoints(a.dots, b.dots) &&
+    samePoints(a.markers, b.markers) &&
+    a.references.length === b.references.length &&
+    a.references.every((reference, index) => {
+      const other = b.references[index];
       return (
         other !== undefined &&
-        line.key === other.key &&
-        line.owner === other.owner &&
-        line.curve === other.curve &&
-        line.variant === other.variant
+        reference.id === other.id &&
+        reference.owner === other.owner &&
+        reference.subject === other.subject &&
+        reference.labelled === other.labelled
       );
     }));
 
@@ -167,6 +247,15 @@ export const CHART_CURVES: readonly ChartCurve[] = [
   "basis",
 ];
 
+/** The attribute that names the attached mark an outgoing element belongs to. */
+export const OUTGOING_FOR = "data-outgoing-for";
+
+/**
+ * The attribute that names one value follower: its part, owner, series and place among that
+ * series' followers of its part, so two ActiveValues of one series each keep their own element.
+ */
+export const FOLLOWER_ID = "data-chart-follower";
+
 /**
  * A drawn mark's id, a JSON tuple of its kind, its owner and the keys that tell it apart from its
  * kind's other marks, such as its series. Keys that hold a `:` stay apart.
@@ -175,6 +264,19 @@ export const CHART_CURVES: readonly ChartCurve[] = [
  * @returns The id.
  */
 export const markId = (...parts: readonly string[]): string => JSON.stringify(parts);
+
+/**
+ * A value follower's id, from its place among the layout's followers of one part and series in this
+ * render, which the server and the client count alike.
+ *
+ * @param part - `active-value` or `active-value-line`.
+ * @param owner - The follower's owner.
+ * @param key - The series.
+ * @param ordinal - Its place among the owner's followers of that part and series.
+ * @returns The id.
+ */
+export const followerId = (part: string, owner: string, key: string, ordinal: number): string =>
+  JSON.stringify([part, owner, key, ordinal]);
 
 /**
  * The curve a part's attribute names among the curves the part takes.
@@ -222,16 +324,32 @@ export const describedElements = (figure: Element): Element[] =>
 export const scanParts = (figure: Element): ChartParts => {
   const bars: BarPart[] = [];
   const lines: LinePart[] = [];
+  const areas: LinePart[] = [];
+  const dots: PointPart[] = [];
+  const markers: PointPart[] = [];
+  const references: ReferencePart[] = [];
   const crosshairs: CrosshairPart[] = [];
   const rootParts: string[] = [];
   const panels: string[] = [];
+  const followers: string[] = [];
   let toggleGroups = 0;
   for (const element of describedElements(figure)) {
     const part = element.getAttribute(PART);
     const owner = element.getAttribute(OWNER) ?? ROOT_OWNER;
     const key = element.getAttribute(KEY) ?? "";
-    if (part === "panel") panels.push(key);
-    else if (part === "crosshair") crosshairs.push({ owner, look: key === "band" ? "band" : "line" });
+    if (part !== null && FOLLOWERS.has(part))
+      followers.push(
+        [
+          part,
+          owner,
+          key,
+          ...FOLLOWER_READS.map((name) => element.getAttribute(name) ?? ""),
+          nodeNumber(element),
+        ].join(" ")
+      );
+    else if (part === "panel") panels.push(key);
+    else if (part === "crosshair")
+      crosshairs.push({ owner, look: key === "band" ? "band" : "line", node: nodeNumber(element) });
     else if (part === "legend-toggle-group") toggleGroups += 1;
     else if (part === "line") {
       lines.push({
@@ -241,6 +359,18 @@ export const scanParts = (figure: Element): ChartParts => {
         variant: element.getAttribute("data-variant"),
       });
       if (owner === ROOT_OWNER) rootParts.push("Chart.Line");
+    } else if (part === "dots") dots.push({ key, owner, at: "" });
+    else if (part === "marker") markers.push({ key, owner, at: element.getAttribute(MARKER_AT) ?? "" });
+    else if (part === "reference")
+      references.push({
+        id: key,
+        owner,
+        subject: element.getAttribute(REFERENCE) ?? "",
+        labelled: element.hasAttribute(LABELLED),
+      });
+    else if (part === "area") {
+      areas.push({ key, owner, curve: curveOf(element.getAttribute(CURVE)), variant: null });
+      if (owner === ROOT_OWNER) rootParts.push("Chart.Area");
     } else if (part === "plot-part" && owner === ROOT_OWNER) rootParts.push(key);
     else if (part === "bar") {
       const [index, count] = slotsOf(element.getAttribute(SUB));
@@ -261,10 +391,15 @@ export const scanParts = (figure: Element): ChartParts => {
     scanned: true,
     bars,
     lines,
+    areas,
+    dots,
+    markers,
+    references,
     crosshairs,
     toggleGroups,
     rootParts,
     panels,
+    followers,
     tooltip: popup === null ? null : nodeNumber(popup),
   };
 };

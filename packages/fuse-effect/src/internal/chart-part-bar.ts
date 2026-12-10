@@ -4,6 +4,7 @@ import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { datumSlots, drawnValues } from "@elmeragroup/fuse-core/components/chart/chart-datum";
+import { BAR_GLOW, valueGlowWiring } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import type { ChartDatum } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
@@ -12,10 +13,12 @@ import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import type { MarkScope } from "./chart-mark-scope";
-import { FuseChartBars } from "./chart-marks";
+import { FuseChartBars, valueGlowFilter } from "./chart-marks";
+import { FuseChartColumns } from "./chart-marks-columns";
 import { EMPHASIS, EMPHASIS_LABEL, KEY, OWNER, PART, SUB } from "./chart-parts";
-import { barPlace, fillPrefix, layoutOf } from "./chart-place";
+import { barPlace, columnsPlace, fillPrefix, layoutOf } from "./chart-place";
 import { underStyle } from "./chart-style";
+import { svg } from "./chart-svg";
 import type { TagBuilder } from "./styled";
 
 /** A Bar's options. */
@@ -102,7 +105,8 @@ export const barPart =
     const { model: chartModel, config, orientation } = derived;
     const series = seriesOf(chartModel, dataKey);
     const entry = config[dataKey];
-    const variant = drawnBarVariant(entry?.barVariant ?? "default", barForm(chartModel, orientation));
+    const form = barForm(chartModel, orientation);
+    const variant = drawnBarVariant(entry?.barVariant ?? "default", form);
     const paint = seriesPaintOf(dataKey, entry?.color ?? "chart-1", series);
     const seriesIndex = series?.seriesIndex ?? 0;
     const slots =
@@ -119,11 +123,25 @@ export const barPart =
       group === null ? undefined : `${String(group.index.get(dataKey) ?? 0)} ${String(group.count)}`;
     const scanned = core.model.parts.bars.find((part) => part.key === dataKey && part.owner === owner);
     const frame = scope.frame(owner);
-    const place =
-      scanned === undefined || frame === null
-        ? null
-        : barPlace(derived, frame, scanned, core.entering, core.id);
     const prefix = fillPrefix(core.id, { key: dataKey, owner });
+    const glow = valueGlowWiring(paint, prefix);
+    // Above 100 slots a vertical Bar draws one path per paint step, as React Fuse's path form does.
+    const marks = (() => {
+      if (scanned === undefined || frame === null) return null;
+      if (form === "path") {
+        const columns = columnsPlace(derived, frame, scanned, core.id);
+        return columns === null
+          ? null
+          : FuseChartColumns(h, {
+              key: JSON.stringify(["columns", owner, dataKey]),
+              props: { place: columns },
+            });
+      }
+      const place = barPlace(derived, frame, scanned, core.entering, core.id);
+      return place === null
+        ? null
+        : FuseChartBars(h, { key: JSON.stringify(["bar", owner, dataKey]), props: { place, prefix } });
+    })();
     return element
       .attrs({
         ...chartPart("bar-series"),
@@ -136,6 +154,7 @@ export const barPart =
         "data-orientation": orientation,
         "data-variant": variant,
         "data-list": paint.stops === undefined ? undefined : "",
+        "data-paint": glow?.paint,
         "data-series": String(seriesIndex),
         "data-emphasis": slots.length > 0 ? "" : undefined,
         "aria-hidden": "true",
@@ -144,16 +163,17 @@ export const barPart =
         node.attr(
           "style",
           underStyle(
-            `--chart-series-paint:${paint.base};--chart-series:${String(seriesIndex)}`,
+            `--chart-series-paint:${paint.base};--chart-series:${String(seriesIndex)}${glow === null ? "" : `;--_glow:${glow.url}`}`,
             node.elementAttrs.style
           )
         )
       )
       .children(
         h.svg.children(
-          place === null
+          frame === null || glow === null
             ? null
-            : FuseChartBars(h, { key: JSON.stringify(["bar", owner, dataKey]), props: { place, prefix } })
+            : svg("defs").children(valueGlowFilter(paint, prefix, frame, BAR_GLOW)),
+          marks
         ),
         h.svg.children(activeBar(String(seriesIndex)))
       );

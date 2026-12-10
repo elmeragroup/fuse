@@ -1,8 +1,15 @@
-// The cartesian chart's entrance from server HTML, in Chromium and WebKit. Oracles: React Fuse's
-// entrance rules in `fuse-core/src/dom/chart/chart-entrance.ts` and `chart.css`: the server writes no
+// The cartesian chart from server HTML, in Chromium and WebKit. Oracles: React Fuse's entrance rules
+// in `fuse-core/src/dom/chart/chart-entrance.ts` and `chart.css`: the server writes no
 // `data-entrance` and no marks, the plot holding its loader until measured; a hydrated chart out of
 // view waits with `data-entrance="waiting"`; coming into view it writes `"played"` once and drops it
-// when the wipe ends, and it never waits or plays again.
+// when the wipe ends, and it never waits or plays again. And `ValueGlowFilter`'s markup: a series a
+// threshold paints glows inside a Glow through an SVG filter whose blur's deviation is PATH_GLOW's
+// 9.5 px, which `chart.css` applies through `--_glow`. The server draws no mark before the plot is
+// measured, so the hydrated chart builds the filter; Effect UI knows no `fe*` tag by name, so the
+// case holds the primitives it builds to the SVG DOM, case-sensitive attributes included, in each
+// engine. A Background draws on the server, so its pattern, mask and `feGaussianBlur` reach the
+// engine as HTML text: React Fuse's `Chart.Background` blurs its fade mask by 25 px in user space,
+// which the hydrated chart keeps without building the layer again.
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
@@ -46,6 +53,125 @@ const Page = Html.component({
           chart.root(h.figure.style({ width: "400px", height: "240px" }), chart.line({ dataKey: "a" })),
       })
     ),
+});
+
+const THRESHOLD = {
+  a: {
+    label: "A",
+    color: {
+      threshold: 2,
+      below: { color: "chart-1", label: "Low" },
+      above: { color: "chart-2", label: "High" },
+    },
+  },
+} as const satisfies ChartConfig;
+
+/** A line a threshold paints, inside a Glow. */
+const GlowPage = Html.component({
+  name: "ChartGlowPage",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    LineChart(h, {
+      label: "Energy",
+      props: {
+        data: DATA,
+        config: THRESHOLD,
+        xKey: "name",
+        selectedKey: null,
+        intro: "none",
+        locale: "en-US",
+      },
+      view: (chart) =>
+        chart.root(
+          h.figure.style({ width: "400px", height: "240px" }),
+          chart.glow().children(chart.line({ dataKey: "a" }))
+        ),
+    }),
+});
+
+describe("the chart's glow from server HTML", () => {
+  it("glows a hydrated threshold line through an SVG blur of 9.5 px", async () => {
+    const { host, rebuilt, stop } = await serveAndHydrate(
+      (key) => HtmlServer.renderToHtml(GlowPage, {}, { key }),
+      (container, state) => HtmlHydrate.hydrateEffect(GlowPage, {}, container, state)
+    );
+    expect(rebuilt().some((element) => element.matches('[data-slot="chart"]'))).toBe(false);
+    const blur = () => host.querySelector('[data-slot="chart-line-series"] filter feGaussianBlur');
+    await expect.poll(() => blur() !== null).toBe(true);
+    const node = blur();
+    expect(node instanceof SVGFEGaussianBlurElement).toBe(true);
+    if (!(node instanceof SVGFEGaussianBlurElement)) throw new Error("no SVG blur");
+    expect(node.stdDeviationX.baseVal).toBe(9.5);
+    expect(node.parentElement instanceof SVGFilterElement).toBe(true);
+    const series = host.querySelector('[data-slot="chart-line-series"]');
+    expect(series?.getAttribute("data-paint")).toBe("value");
+    const id = node.parentElement?.id ?? "";
+    // The mark group glows through the series' own filter.
+    const glowing = series?.querySelector(":scope > g");
+    expect(glowing === null || glowing === undefined ? "" : getComputedStyle(glowing).filter).toContain(
+      `#${id}`
+    );
+    await stop();
+  });
+});
+
+/** A line over a Background, which the server draws in full. */
+const BackgroundPage = Html.component({
+  name: "ChartBackgroundPage",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    LineChart(h, {
+      label: "Energy",
+      props: { data: DATA, config: CONFIG, xKey: "name", selectedKey: null, intro: "none", locale: "en-US" },
+      view: (chart) =>
+        chart.root(
+          h.figure.style({ width: "400px", height: "240px" }),
+          chart.background({ variant: "grid" }),
+          chart.line({ dataKey: "a" })
+        ),
+    }),
+});
+
+describe("the chart's background from server HTML", () => {
+  it("parses the served pattern, mask and blur as SVG and keeps them through hydration", async () => {
+    const { host, html, rebuilt, stop } = await serveAndHydrate(
+      (key) => HtmlServer.renderToHtml(BackgroundPage, {}, { key }),
+      (container, state) => HtmlHydrate.hydrateEffect(BackgroundPage, {}, container, state)
+    );
+    // The server writes the layer, its blur included.
+    const served = new DOMParser().parseFromString(html, "text/html");
+    expect(served.querySelector('[data-slot="chart-background"] filter > *')?.localName).toBe(
+      "feGaussianBlur"
+    );
+    const layer = host.querySelector('[data-slot="chart-background"]');
+    expect(rebuilt().some((element) => element.matches('[data-slot="chart-background"]'))).toBe(false);
+    const blur = layer?.querySelector("filter > *");
+    expect(blur instanceof SVGFEGaussianBlurElement).toBe(true);
+    if (!(blur instanceof SVGFEGaussianBlurElement)) throw new Error("no SVG blur");
+    expect(blur.stdDeviationX.baseVal).toBe(25);
+    const pattern = layer?.querySelector("pattern");
+    expect(pattern instanceof SVGPatternElement).toBe(true);
+    if (!(pattern instanceof SVGPatternElement)) throw new Error("no SVG pattern");
+    expect(pattern.patternUnits.baseVal).toBe(SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE);
+    expect(pattern.width.baseVal.value).toBe(24);
+    const mask = layer?.querySelector("mask");
+    expect(mask instanceof SVGMaskElement && mask.maskUnits.baseVal).toBe(
+      SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE
+    );
+    await nextFrames(2);
+    // After hydration the same nodes stand, and the fill still names the served pattern.
+    expect(layer?.querySelector("filter > *")).toBe(blur);
+    expect(layer?.querySelector(":scope > rect")?.getAttribute("fill")).toBe(`url(#${pattern.id})`);
+    await stop();
+  });
 });
 
 describe("the chart's entrance from server HTML", () => {

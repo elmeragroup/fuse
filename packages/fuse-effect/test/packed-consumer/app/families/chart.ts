@@ -13,7 +13,10 @@ const MONTHS = [
 
 const CONFIG = { kwh: { label: "Forbruk", color: "chart-1" } } as const satisfies ChartConfig;
 
-/** A bar chart with axes and the tooltip, on a box of its own size, after the page's other parts. */
+/**
+ * A bar chart with axes, a grid, a reference line at 500 kWh and the tooltip, on a box of its own
+ * size, after the page's other parts.
+ */
 export const family: PageFamily = {
   order: 1000,
   view: (h) =>
@@ -23,9 +26,11 @@ export const family: PageFamily = {
       view: (chart) =>
         chart.root(
           h.figure.attr("style", "width: 24rem; height: 12rem; margin-top: 6rem"),
+          chart.grid(),
           chart.yAxis(),
           chart.xAxis(),
           chart.bar({ dataKey: "kwh" }),
+          chart.referenceLine({ y: 500, label: "Snitt" }),
           chart.tooltip()
         ),
     }),

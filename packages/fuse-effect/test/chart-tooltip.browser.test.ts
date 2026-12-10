@@ -647,8 +647,13 @@ describe("the active dot on a Bar", () => {
     const near = (a: number | null | undefined, b: number) => Math.abs((a ?? Number.NaN) - b);
     expect(near(center()?.y, before)).toBeLessThanOrEqual(1);
     expect(near(center()?.x, barCenter(2))).toBeLessThanOrEqual(1);
-    // The popup rests 8 px above the dot, the highest mark under it.
-    expect(near(placed().bottom, (dot()?.getBoundingClientRect().top ?? 0) - 8)).toBeLessThanOrEqual(1);
+    // The roof holds the track the dot rides, the straight line through the bars' far ends, as React
+    // Fuse's riders hold it. That line rises toward b's taller bar under the popup's near edge, so
+    // the popup rests 8 px above where the line passes that edge.
+    const { left, bottom } = placed();
+    const trackAt =
+      barTop(1) + ((barTop(2) - barTop(1)) * (left - barCenter(1))) / (barCenter(2) - barCenter(1));
+    expect(near(bottom, trackAt - 8)).toBeLessThanOrEqual(1);
     document.querySelector<HTMLButtonElement>("#raise-c")?.click();
     const frames: { bar: number; dot: number | null }[] = [];
     await pollFrames(

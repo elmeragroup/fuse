@@ -8,14 +8,24 @@ import type * as View from "effect/ui/View";
 import type { BarDraw } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import { fillPlot, tickEnds } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import { fillId, fillServer, listDirections } from "@elmeragroup/fuse-core/components/chart/chart-bar-fills";
+import {
+  glowFilter,
+  PATH_GLOW,
+  plotGlowRegion,
+  valueGlowWiring,
+} from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { Halo } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import { hangs, rectsPath } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
 import { DETAIL_PARTS, boxPoints, drawnBar } from "@elmeragroup/fuse-core/components/chart/layout/bar-shapes";
 import { tickWidth, valueAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import { topWeight } from "@elmeragroup/fuse-core/dom/chart/chart-bar-writers";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { own } from "./chart-model";
 import type { BarSeriesPlace, LinePlace } from "./chart-place";
+import { svg } from "./chart-svg";
 
 /** The attribute the view keys each mark node by, its slot id, which `DrawPlot` finds it by. */
 export const MARK = "data-mark";
@@ -24,13 +34,13 @@ export const MARK = "data-mark";
 const BarPlaceSchema = own<BarSeriesPlace>("BarSeriesPlace", (left, right) => left === right);
 
 /** A Line's placement, compared by identity: `linePlace` returns one object per chart, frame and Line. */
-const LinePlaceSchema = own<LinePlace>("LinePlace", (left, right) => left === right);
+export const LinePlaceSchema = own<LinePlace>("LinePlace", (left, right) => left === right);
 
 /** The marker of the group a Line's writer draws in, which `DrawPlot` finds it by. */
 export const LINE_MARK = "line";
 
-/** A message-free builder for an SVG tag the marks draw. */
-const svg = (tag: string) => new Html.Element<never, never, Html.SvgEvents, Element, string>(tag);
+/** The marker of the group Dots' writer draws in, which `DrawPlot` finds it by. */
+export const DOTS_MARK = "dots";
 
 /** One bar at rest: its body alone, or a group of the body and the details its look adds. */
 const barMark = (place: BarSeriesPlace, bar: BarDraw): View.Content<never> => {
@@ -79,6 +89,31 @@ const barMark = (place: BarSeriesPlace, bar: BarDraw): View.Content<never> => {
     );
 };
 
+/**
+ * The two role-list gradients of a series, from the bar's tip, the list's first role, to its base.
+ * A negative bar's tip is its far end below zero, so it takes the reversed one.
+ */
+export const listFills = (
+  prefix: string,
+  stops: readonly string[],
+  orientation: "vertical" | "horizontal"
+): View.Content<never>[] =>
+  listDirections(orientation).map(([sign, [x1, y1, x2, y2]]) =>
+    svg("linearGradient")
+      .key(`list-${sign}`)
+      .attrs({ id: `${prefix}-list-${sign}`, x1: String(x1), y1: String(y1), x2: String(x2), y2: String(y2) })
+      .children(
+        stops.map((stop, index) =>
+          svg("stop")
+            .key(String(index))
+            .attrs({
+              offset: String(stops.length === 1 ? 0 : index / (stops.length - 1)),
+              style: `--chart-stop:${stop}`,
+            })
+        )
+      )
+  );
+
 /** A Bar's paint servers: one gradient or pattern per fill kind and paint, and a role list's two. */
 const barDefs = (place: BarSeriesPlace, prefix: string): View.Content<never>[] => {
   const plot = fillPlot(place.frame);
@@ -102,31 +137,7 @@ const barDefs = (place: BarSeriesPlace, prefix: string): View.Content<never>[] =
     })
   );
   const { stops } = place.paint;
-  if (stops === undefined) return servers;
-  return [
-    ...servers,
-    ...listDirections(place.frame.orientation).map(([sign, [x1, y1, x2, y2]]) =>
-      svg("linearGradient")
-        .key(`list-${sign}`)
-        .attrs({
-          id: `${prefix}-list-${sign}`,
-          x1: String(x1),
-          y1: String(y1),
-          x2: String(x2),
-          y2: String(y2),
-        })
-        .children(
-          stops.map((stop, index) =>
-            svg("stop")
-              .key(String(index))
-              .attrs({
-                offset: String(stops.length === 1 ? 0 : index / (stops.length - 1)),
-                style: `--chart-stop:${stop}`,
-              })
-          )
-        )
-    ),
-  ];
+  return stops === undefined ? servers : [...servers, ...listFills(prefix, stops, place.frame.orientation)];
 };
 
 /**
@@ -169,6 +180,61 @@ export const FuseChartBars = Html.component({
 });
 
 /**
+ * The filter a series painted by value glows through inside a Glow, as React Fuse's
+ * `ValueGlowFilter` draws it over the plot, or nothing for a series of one role or a role list,
+ * which glows through the CSS shadow.
+ */
+export const valueGlowFilter = (paint: SeriesPaint, prefix: string, frame: PlotFrame, halo: Halo) => {
+  const wiring = valueGlowWiring(paint, prefix);
+  if (wiring === null) return null;
+  const { x, y, width, height, deviation, alpha } = glowFilter(plotGlowRegion(frame.box), halo);
+  return svg("filter")
+    .attrs({
+      id: wiring.id,
+      filterUnits: "userSpaceOnUse",
+      x: String(x),
+      y: String(y),
+      width: String(width),
+      height: String(height),
+      "color-interpolation-filters": "sRGB",
+    })
+    .children(
+      svg("feGaussianBlur").attrs({ in: "SourceGraphic", stdDeviation: String(deviation), result: "blur" }),
+      svg("feComponentTransfer")
+        .attrs({ in: "blur", result: "halo" })
+        .children(svg("feFuncA").attrs({ type: "linear", slope: String(alpha) })),
+      svg("feMerge").children(
+        svg("feMergeNode").attr("in", "halo"),
+        svg("feMergeNode").attr("in", "SourceGraphic")
+      )
+    );
+};
+
+/** A Line's or an Area's paint server along its value axis, or nothing for one role. */
+export const pathPaint = (place: LinePlace) => {
+  const { gradient, prefix } = place;
+  return gradient === null
+    ? null
+    : svg("linearGradient")
+        .attrs({
+          id: `${prefix}-paint`,
+          gradientUnits: "userSpaceOnUse",
+          x1: "0",
+          y1: "0",
+          x2: String(gradient.x2),
+          y2: String(gradient.y2),
+        })
+        .children(
+          // The stops never reorder within one gradient, so the position is their identity.
+          gradient.stops.map((stop, index) =>
+            svg("stop")
+              .key(String(index))
+              .attrs({ offset: String(stop.offset), style: `--chart-stop:${stop.paint}` })
+          )
+        );
+};
+
+/**
  * One Line at rest: its paint server, the group its writer draws in, with both clip paths, the
  * solid path and its marked twin, and the empty group a crossfade fades the old path out in.
  */
@@ -182,29 +248,12 @@ export const FuseChartLine = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { place } = h.props;
-    const { gradient, prefix, series } = place;
+    const { prefix, series } = place;
     const seriesIndex = String(series.seriesIndex);
     return svg("g").children(
       svg("defs").children(
-        gradient === null
-          ? null
-          : svg("linearGradient")
-              .attrs({
-                id: `${prefix}-paint`,
-                gradientUnits: "userSpaceOnUse",
-                x1: "0",
-                y1: "0",
-                x2: String(gradient.x2),
-                y2: String(gradient.y2),
-              })
-              .children(
-                // The stops never reorder within one gradient, so the position is their identity.
-                gradient.stops.map((stop, index) =>
-                  svg("stop")
-                    .key(String(index))
-                    .attrs({ offset: String(stop.offset), style: `--chart-stop:${stop.paint}` })
-                )
-              )
+        pathPaint(place),
+        valueGlowFilter(place.paint, place.prefix, place.frame, PATH_GLOW)
       ),
       svg("g")
         .attr(MARK, LINE_MARK)

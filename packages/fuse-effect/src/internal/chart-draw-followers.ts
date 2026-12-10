@@ -1,40 +1,36 @@
-// The Crosshairs and ActiveDots, followers of the active slot, as `DrawPlot` paints them.
+// The Crosshairs and Reveals, followers of the active slot, as `DrawPlot` paints them.
 
+import { coarsestOf, ownSlot } from "@elmeragroup/fuse-core/components/chart/layout/coarse-slots";
 import {
-  barTip,
-  pointAxes,
-  pointCenter,
-  restingPoint,
-} from "@elmeragroup/fuse-core/components/chart/chart-attached";
-import { barAnchor } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
-import type { Placement } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import { commitOf, placementOf } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
-import type { DrawnCommit } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
-import { readingPaint, seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
-import { joinPath } from "@elmeragroup/fuse-core/components/chart/chart-paths";
-import { coarsestOf, ownCenter, ownSlot } from "@elmeragroup/fuse-core/components/chart/layout/coarse-slots";
-import { optionBand, slotLine, wholeWidth } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
-import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
+  optionBand,
+  pointAlong,
+  slotCenterAt,
+  slotLine,
+  wholeWidth,
+} from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { ActiveSlot, Follower, FollowerCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
-import { glideFrom, snapGlide, stepSpring } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+import { glideFrom, glideLength, snapGlide } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
 import { isSVGElement, isSVGElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import type { DrawContext } from "./chart-draw-context";
-import { seriesElement } from "./chart-draw-context";
+import { pointerSpring } from "./chart-draw-context";
 import type { CrosshairPart } from "./chart-parts";
-import { describedElements, KEY, markId, OWNER, PART, ROOT_OWNER } from "./chart-parts";
-import { frameOf, layoutOf, plotOf } from "./chart-place";
+import { describedElements, OWNER, PART, ROOT_OWNER } from "./chart-parts";
+import { frameOf, layoutOf } from "./chart-place";
+
+/** The series a Reveal masks, which each take the active slot's place. */
+const MASKED = partSelector("line-series", "area-series", "dots");
 
 /**
- * Creates the Crosshairs' and ActiveDots' drawer.
+ * Creates the Crosshairs' and Reveals' drawer.
  *
  * @param context - The frame's runtime.
  * @returns The drawer.
  */
 export const createFollowerDrawer = (context: DrawContext) => {
-  const { figure, motion, followers, paths, state, commit, ownerToken } = context;
+  const { figure, motion, followers, state } = context;
   // Each Crosshair, a follower of the active slot, as React Fuse's Crosshair follows it.
   type Cross = {
     readonly follower: Follower;
@@ -98,10 +94,7 @@ export const createFollowerDrawer = (context: DrawContext) => {
       return;
     }
     const pointer = state().pointer;
-    const spring = stepSpring({
-      pointer: () =>
-        pointer === null ? null : { x: 0, y: 0, time: 0, type: pointer.type, speed: pointer.speed },
-    });
+    const spring = pointerSpring(pointer);
     // The layer glides, not the line, so the compositor moves it without restyling the line.
     glideFrom(svg, vertical ? [from - start, 0] : [0, from - start], spring);
   };
@@ -131,131 +124,69 @@ export const createFollowerDrawer = (context: DrawContext) => {
     });
   };
 
-  // Each ActiveDot, a follower of the active slot that sits on its series' drawn point.
-  type Dot = {
-    readonly follower: Follower;
-    remove: () => void;
-    readonly owner: string;
-    readonly key: string;
-    drawn: DrawnCommit | null;
-  };
-  const dots = new Map<string, Dot>();
-  const dotId = (owner: string, key: string) => markId("active-dot", owner, key);
-  const paintDot = (dot: Dot, active: ActiveSlot, cause: FollowerCause) => {
-    const svg = seriesElement(figure, "active-dot", dot.owner, dot.key);
-    if (!isSVGElementNamed(svg, "svg")) return;
-    const { derived, plots, parts } = state();
-    const { model } = derived;
-    const frame = frameOf(derived, plots, dot.owner);
-    const series = seriesOf(model, dot.key);
-    const point =
-      active === null || frame === null || series === undefined
-        ? null
-        : restingPoint(model.window, frame, series, active.slot);
-    // The dot shows only where the series draws a reading, in that reading's paint.
-    writeAttribute(svg, "data-value", point === null ? null : "");
-    const own =
-      active === null || series === undefined
-        ? undefined
-        : readingPaint(
-            seriesPaintOf(dot.key, derived.config[dot.key]?.color ?? "chart-1", series),
-            series.readings[active.slot]
-          );
-    const circles = [...svg.querySelectorAll(`:scope > ${partSelector("dot")}`)];
-    for (const circle of circles) {
-      if (isSVGElement(circle)) writeStyle(circle, "--chart-series-paint", own ?? null);
-    }
-    const id = dotId(dot.owner, dot.key);
-    if (point === null || frame === null || series === undefined || active === null) return;
-    const update = commit()?.update;
-    let placement: Placement = { kind: "snap" };
-    if (update !== undefined) {
-      const next: DrawnCommit = {
-        update,
-        plot: plotOf(plots, dot.owner),
-        frame,
-        space: frame.orientation,
-      };
-      const decided = commitOf(dot.drawn, next);
-      dot.drawn = next;
-      if (cause === "commit") placement = placementOf(decided);
-    }
-    // The dot joins what it sits on, as React Fuse's attached marks do: its line's vertex,
-    // else its bar's far end, so a data update moves it with that mark in every frame.
-    const [slot] = ownSlot(series, active.slot);
-    const route = paths.get(series.seriesIndex, "line");
-    const window = model.window ?? { first: 0, last: 0 };
-    const drawsBar = parts.bars.some((bar) => bar.key === dot.key && bar.owner === dot.owner);
-    if (route !== undefined)
-      placement = {
-        kind: "join",
-        leads: joinPath(
-          route,
-          series.seriesIndex,
-          "line",
-          [{ key: update?.keys[slot] ?? String(slot), position: ownCenter(series, window, slot) }],
-          [...point]
-        ),
-      };
-    else if (drawsBar)
-      placement = {
-        kind: "join",
-        leads: [{ anchor: barAnchor(series.seriesIndex, slot), pick: barTip, rest: barTip, size: 2 }],
-      };
-    else if (placement.kind === "move") placement = { kind: "snap" };
-    motion.place(
-      id,
-      [...point],
-      (values) => {
-        const shown = seriesElement(figure, "active-dot", dot.owner, dot.key);
-        if (!isSVGElementNamed(shown, "svg")) return;
-        const center = pointCenter(frame, values[0] ?? 0, values[1] ?? 0);
-        for (const circle of shown.querySelectorAll(`:scope > ${partSelector("dot")}`)) {
-          writeAttribute(circle, "cx", center.cx);
-          writeAttribute(circle, "cy", center.cy);
-        }
-      },
-      placement,
-      { axes: pointAxes(frame.orientation), owner: ownerToken(dot.owner) }
+  // Each Reveal, a follower of the active slot that writes its place on each series it dims.
+  type Reveal = { readonly follower: Follower; remove: () => void; shown: number | null };
+  const reveals = new Map<Element, Reveal>();
+  /** The series a Reveal's element holds that its mask dims, which take the active slot's place. */
+  const masked = (element: Element): SVGElement[] =>
+    [...element.children].flatMap((series) =>
+      isSVGElement(series) && series.matches(MASKED) ? [series] : []
     );
+  const paintReveal = (element: Element, reveal: Reveal, active: ActiveSlot, cause: FollowerCause) => {
+    const { derived, plots } = state();
+    const frame = frameOf(derived, plots, element.getAttribute(OWNER) ?? ROOT_OWNER);
+    const window = derived.model.window;
+    const at =
+      active === null || frame === null || window === null
+        ? null
+        : pointAlong(frame, slotCenterAt(frame, active.slot - window.first));
+    const from = reveal.shown;
+    reveal.shown = at;
+    // A pointer step glides the edge from where it rested. Showing, hiding, a key step, a commit and
+    // reduced motion place it at once.
+    const glides = at !== null && from !== null && cause === "glide-step" && !motion.snaps();
+    const pointer = state().pointer;
+    const spring = glides ? pointerSpring(pointer) : null;
+    for (const series of masked(element)) {
+      // The property does not inherit, so it goes on each series the mask dims and no deeper.
+      writeStyle(series, "--chart-active-x", at === null ? null : `${String(at)}px`);
+      if (at === null || from === null || spring === null) snapGlide(series);
+      else glideLength(series, "--chart-active-x", at, from - at, spring);
+    }
   };
-  /** Follows each ActiveDot the view draws, and paints a new one at the active slot at once. */
-  const syncDots = (active: ActiveSlot) => {
-    const drawn = describedElements(figure).filter((element) => element.getAttribute(PART) === "active-dot");
-    const keep = new Set<string>();
+  /** Follows each Reveal the view draws, and paints a new one at the active slot at once. */
+  const syncReveals = (active: ActiveSlot, described: readonly Element[]) => {
+    const drawn = described.filter((element) => element.getAttribute(PART) === "reveal");
     for (const element of drawn) {
-      const owner = element.getAttribute(OWNER) ?? ROOT_OWNER;
-      const key = element.getAttribute(KEY) ?? "";
-      const id = dotId(owner, key);
-      keep.add(id);
-      if (dots.has(id)) continue;
-      const dot: Dot = {
+      if (reveals.has(element)) continue;
+      const reveal: Reveal = {
         follower: { paint: () => undefined, stale: false },
         remove: () => undefined,
-        owner,
-        key,
-        drawn: null,
+        shown: null,
       };
-      dot.follower.paint = (next, cause) => {
-        paintDot(dot, next, cause);
+      reveal.follower.paint = (next, cause) => {
+        paintReveal(element, reveal, next, cause);
       };
-      dot.remove = followers.add(dot.follower);
-      dots.set(id, dot);
-      paintDot(dot, active, "commit");
+      reveal.remove = followers.add(reveal.follower);
+      reveals.set(element, reveal);
+      paintReveal(element, reveal, active, "commit");
     }
-    for (const [id, dot] of dots) {
-      if (keep.has(id)) continue;
-      dot.remove();
-      motion.forget(id);
-      dots.delete(id);
+    for (const [element, reveal] of reveals) {
+      if (drawn.includes(element)) continue;
+      reveal.remove();
+      for (const series of masked(element)) snapGlide(series);
+      reveals.delete(element);
     }
   };
 
   return {
     syncCrosses,
-    syncDots,
+    syncReveals,
     dispose: () => {
-      for (const dot of dots.values()) dot.remove();
+      for (const [element, reveal] of reveals) {
+        reveal.remove();
+        for (const series of masked(element)) snapGlide(series);
+      }
       for (const cross of crosses) {
         cross.remove();
         const svg = crossElement(crosses.indexOf(cross));

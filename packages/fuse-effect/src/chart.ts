@@ -12,9 +12,18 @@
  *   loop, the entrance and the stack floors, over marks the view draws at rest from the same
  *   placement. A data update moves each bar that stays over 480 ms, a change of `xRange` alone
  *   snaps, a resize settles, and reduced motion snaps every update.
- * - Parts and their `data-slot`: `root` (`chart`), `panel`, `barGroup`, `bar`, `line`, `xAxis`,
- *   `yAxis`, `crosshair`, `activeDot`, `tooltip`, `legend`, `legendToggleGroup` and `table`, with
- *   React Fuse's markup, `data-slot`s and `chart.css`.
+ * - Parts and their `data-slot`: `root` (`chart`), `panel`, `barGroup`, `bar`, `line`, `area`,
+ *   `dots`, `marker`, `grid`, `referenceLine`, `referenceArea`, `background`, `glow`, `reveal`,
+ *   `xAxis`, `yAxis`, `crosshair`, `slotLabel`, `activeDot`, `activeValue`, `activeValueLine`,
+ *   `headline`, `headlineValue`, `takeaway`, `empty`, `tooltip`, `legend`, `legendToggleGroup` and
+ *   `table`, and `ChartSkeleton`, with React Fuse's markup, `data-slot`s and `chart.css`.
+ * - Bars: above 100 slots a Bar draws one path per paint step, as React Fuse's path form does.
+ * - Wrappers: `glow` and `reveal` return a `div` that wraps the marks passed to its `.children`, as
+ *   React Fuse's `Chart.Glow` and `Chart.Reveal` wrap their children.
+ * - Motion: a data update crossfades a Line, an Area, the path form and each mark attached to them,
+ *   fading out a copy of the old drawing while the new one fades in.
+ * - Server render: the view draws every mark at rest from the same placement, so the first paint
+ *   matches React Fuse's server HTML, and the mount hydrates it without replacing a node.
  * - Tooltip: the popup rests 8 px above the marks under it, glides between slots, places again when
  *   a tween lands, flips and shifts as React Fuse's does, and keeps a `defaultActiveX` popup shut
  *   while the plot is out of view. Its placement runs the kit's `Positioning` over React Fuse's
@@ -34,8 +43,6 @@
  *   shows the fallback its caller gives, where React Fuse's reaches the nearest error boundary.
  * - `intro` and `fade` are props, where React Fuse reads `data-intro` and `data-fade` off the figure.
  * - The XAxis-in-the-last-Panel guidance is not checked, as React Fuse does not check it.
- * - Bars draw as elements at every slot count. React Fuse's path form, which draws one path per
- *   paint step above 100 slots, is not ported.
  * - The legend, the table and the tooltip take their content through options: `series` and `item`,
  *   `columns`, and `content`'s parts, where React Fuse takes children.
  * - The crosshair reads `--chart-crosshair-width` at each commit, so a class that changes it alone
@@ -46,7 +53,25 @@
  * - A surface that loses its box closes a `defaultActiveX` popup through a message, which can land
  *   a frame after React Fuse's synchronous close.
  * - The tooltip's roof holds each active dot where it is drawn, where React Fuse's holds the bar
- *   track a dot on a Bar rides. A Line draws no outgoing copy, as it runs no crossfade.
+ *   track a dot on a Bar rides.
+ * - A crossfade fades an attached mark's old copy out in an element of its own, which each layout
+ *   appends after its parts, where React Fuse draws the copy beside the mark. A view owns its
+ *   children, so a copy the runtime adds inside a part would not survive its next render.
+ * - A Marker and an ActiveValueLine take their value pill as the `valueLabel` option, where React
+ *   Fuse takes a `Chart.ValueLabel` child.
+ * - The Headline's exposed value is the `headlineValue` part, where React Fuse writes a
+ *   `Chart.ActiveValue` inside `Chart.Headline`. `activeValue` is the plot form alone.
+ * - `takeaway` takes its sentence as `text`, and `empty` takes its body as `content`, where React
+ *   Fuse takes children. `empty` returns `null` while the chart holds data.
+ * - Before the plot is measured, the view writes an ActiveValue's rest position as styles, and
+ *   from the first measured render on only DrawPlot writes them. React Fuse's render keeps the
+ *   styles of its first measured render.
+ * - A ReferenceLine or ReferenceArea names its subject, the value or the slots it marks, in a
+ *   private descriptor the runtime reads, where React Fuse registers it through context.
+ * - `slotLabel` is a sibling part of `crosshair`, since the crosshair's layer is an `svg` that takes
+ *   no HTML child. It draws without a crosshair, where React Fuse's renders nothing outside one.
+ *   Its `format` defaults to the interval's tick preset, since a part cannot read the XAxis's
+ *   `format`; pass the same format to both.
  *
  * @module
  */
@@ -72,6 +97,8 @@ import { legendParts } from "./internal/chart-legend";
 import { markParts } from "./internal/chart-mark-parts";
 import type { ChartMarkParts } from "./internal/chart-mark-parts";
 import { markScope } from "./internal/chart-mark-scope";
+import { figureParts } from "./internal/chart-part-figure";
+import type { ChartFigureParts } from "./internal/chart-part-figure";
 import { statusText, surfaceNameOf } from "./internal/chart-spoken";
 export type { ChartTableColumn, ChartTableOptions } from "./internal/chart-table";
 import type { ChartLegendOptions, ChartLegendToggleGroupOptions } from "./internal/chart-legend";
@@ -94,10 +121,26 @@ export type {
 } from "./internal/chart-model";
 export { formatChartSlot, formatChartValue } from "@elmeragroup/fuse-core/components/chart/chart-format";
 export type { ChartMarkParts } from "./internal/chart-mark-parts";
+export type { ChartAreaOptions } from "./internal/chart-part-area";
 export type { ChartXAxisOptions, ChartYAxisOptions } from "./internal/chart-part-axes";
 export type { ChartBarGroupOptions, ChartBarOptions } from "./internal/chart-part-bar";
 export type { ChartActiveDotOptions, ChartCrosshairOptions } from "./internal/chart-part-follow";
 export type { ChartLineOptions } from "./internal/chart-part-line";
+export type { ChartDotsOptions, ChartMarkerOptions } from "./internal/chart-part-points";
+export type { ChartWrapperOptions } from "./internal/chart-part-effects";
+export type { ChartGridOptions } from "./internal/chart-part-grid";
+export type { ChartBackgroundOptions } from "./internal/chart-part-background";
+export type { ChartActiveValueLineOptions, ChartActiveValueOptions } from "./internal/chart-part-values";
+export type { ChartSlotLabelOptions } from "./internal/chart-part-slot-label";
+export { ChartSkeleton } from "./internal/chart-skeleton";
+export type { ChartSkeletonOptions } from "./internal/chart-skeleton";
+export type {
+  ChartEmptyOptions,
+  ChartHeadlineOptions,
+  ChartHeadlineValueOptions,
+  ChartTakeawayOptions,
+} from "./internal/chart-part-figure";
+export type { ChartReferenceAreaOptions, ChartReferenceLineOptions } from "./internal/chart-part-reference";
 export type {
   ChartLegendEntry,
   ChartLegendOptions,
@@ -160,63 +203,64 @@ type PanelSeries<Panel, Key> = Panel extends {
 type SeriesOf<P extends readonly ChartPanel[], Key> = PanelSeries<P[number], Key>;
 
 /** What a chart's `view` receives. */
-export type ChartParts<Msg, K extends string, P extends readonly ChartPanel<K>[]> = ChartMarkParts<Msg, K> & {
-  /**
-   * The figure: the description, the instructions, the frame with the plot, the surface and
-   * `body`, then the live status. The figure's own `onMount` keeps working: the chart's mount sits
-   * in a layer of its own.
-   */
-  readonly root: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
-    element: TagBuilder<Msg, R, "figure">,
-    ...body: C
-  ) => TagBuilder<Msg, R | View.Requirements<C[number]>, "figure">;
-  /**
-   * One Panel, named by its key in `props.panels`. Its body draws its own series only, which the
-   * callback's parts take in their type.
-   */
-  readonly panel: <const Key extends P[number]["key"], R = never, RB = never>(
-    key: Key,
-    element: TagBuilder<Msg, R, "div">,
-    body: (panel: ChartMarkParts<Msg, SeriesOf<P, Key> & string>) => ReadonlyArray<View.Input<Msg, RB>>
-  ) => TagBuilder<Msg, R | RB, "div">;
-  /**
-   * A static list of the series: one item per listed key, a series colored by a threshold listing
-   * its `above` side first, each with the side's label and swatch. The list is visible text, so
-   * screen readers read it, and its swatches are decoration.
-   */
-  readonly legend: <R = never>(options?: ChartLegendOptions<Msg, R, K>) => TagBuilder<Msg, R, "ul">;
-  /**
-   * Fuse's ToggleGroup over the chart's `selectedKey`: each toggle asks for its series through
-   * `RequestedSelectedKey` with reason `"legend"`, and pressing the pressed toggle asks for none. One
-   * toggle is pressed at a time. While the group is drawn, Enter on the plot's option and a plot
-   * click select a series too. Each change is announced through the chart's status region, and
-   * hovering or focusing a toggle highlights its series. The group is one tab stop, and the arrows
-   * move between toggles.
-   */
-  readonly legendToggleGroup: <R = never>(
-    options?: ChartLegendToggleGroupOptions<Msg, R, K>
-  ) => View.Content<Msg, R>;
-  /**
-   * A "Show as table" button and the chart's data as a table, which stays in the accessibility tree
-   * while it is visually collapsed. The table lists every slot of the full data, pages past 500 rows
-   * by calendar period, and carries one column per series and per multi-series stack total. It
-   * draws nothing while the chart has no data.
-   */
-  readonly table: <R = never>(options?: ChartTableOptions<Msg, R>) => TagBuilder<Msg, R, "div"> | null;
-  /**
-   * The popup over the active slot, which a pointer can move into. It is hidden from screen
-   * readers, which read the same values from the plot's option. It flips below the plot when the
-   * viewport has no room above, and on a horizontal chart it sits above or below the active row.
-   * The popup stays while the pointer is on the plot or inside it, and while the option has focus.
-   * Escape closes it. Touch passes through the popup to the plot, except on a popup that scrolls,
-   * where a drag scrolls it and a tap dismisses it.
-   */
-  readonly tooltip: <R = never, RB = never>(
-    options?: ChartTooltipOptions<Msg, R, RB>
-  ) => View.Content<Msg, R | RB>;
-  /** The active slot, or null. */
-  readonly active: number | null;
-};
+export type ChartParts<Msg, K extends string, P extends readonly ChartPanel<K>[]> = ChartMarkParts<Msg, K> &
+  ChartFigureParts<Msg, K> & {
+    /**
+     * The figure: the description, the instructions, the frame with the plot, the surface and
+     * `body`, then the live status. The figure's own `onMount` keeps working: the chart's mount sits
+     * in a layer of its own.
+     */
+    readonly root: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
+      element: TagBuilder<Msg, R, "figure">,
+      ...body: C
+    ) => TagBuilder<Msg, R | View.Requirements<C[number]>, "figure">;
+    /**
+     * One Panel, named by its key in `props.panels`. Its body draws its own series only, which the
+     * callback's parts take in their type.
+     */
+    readonly panel: <const Key extends P[number]["key"], R = never, RB = never>(
+      key: Key,
+      element: TagBuilder<Msg, R, "div">,
+      body: (panel: ChartMarkParts<Msg, SeriesOf<P, Key> & string>) => ReadonlyArray<View.Input<Msg, RB>>
+    ) => TagBuilder<Msg, R | RB, "div">;
+    /**
+     * A static list of the series: one item per listed key, a series colored by a threshold listing
+     * its `above` side first, each with the side's label and swatch. The list is visible text, so
+     * screen readers read it, and its swatches are decoration.
+     */
+    readonly legend: <R = never>(options?: ChartLegendOptions<Msg, R, K>) => TagBuilder<Msg, R, "ul">;
+    /**
+     * Fuse's ToggleGroup over the chart's `selectedKey`: each toggle asks for its series through
+     * `RequestedSelectedKey` with reason `"legend"`, and pressing the pressed toggle asks for none. One
+     * toggle is pressed at a time. While the group is drawn, Enter on the plot's option and a plot
+     * click select a series too. Each change is announced through the chart's status region, and
+     * hovering or focusing a toggle highlights its series. The group is one tab stop, and the arrows
+     * move between toggles.
+     */
+    readonly legendToggleGroup: <R = never>(
+      options?: ChartLegendToggleGroupOptions<Msg, R, K>
+    ) => View.Content<Msg, R>;
+    /**
+     * A "Show as table" button and the chart's data as a table, which stays in the accessibility tree
+     * while it is visually collapsed. The table lists every slot of the full data, pages past 500 rows
+     * by calendar period, and carries one column per series and per multi-series stack total. It
+     * draws nothing while the chart has no data.
+     */
+    readonly table: <R = never>(options?: ChartTableOptions<Msg, R>) => TagBuilder<Msg, R, "div"> | null;
+    /**
+     * The popup over the active slot, which a pointer can move into. It is hidden from screen
+     * readers, which read the same values from the plot's option. It flips below the plot when the
+     * viewport has no room above, and on a horizontal chart it sits above or below the active row.
+     * The popup stays while the pointer is on the plot or inside it, and while the option has focus.
+     * Escape closes it. Touch passes through the popup to the plot, except on a popup that scrolls,
+     * where a drag scrolls it and a tap dismisses it.
+     */
+    readonly tooltip: <R = never, RB = never>(
+      options?: ChartTooltipOptions<Msg, R, RB>
+    ) => View.Content<Msg, R | RB>;
+    /** The active slot, or null. */
+    readonly active: number | null;
+  };
 
 /** The x axis's scale and the format its labels take, a number format on a linear axis. */
 export type ChartAxisProps =
@@ -379,6 +423,7 @@ export const Chart = <
           const parts: ChartParts<Msg, string, readonly ChartPanel[]> = {
             ...marks(ROOT_OWNER),
             ...legendParts(h, core, props.config),
+            ...figureParts(h, core),
             table: tablePart(h, core, label),
             tooltip: tooltipPart(h, core, props.config),
             active: core.point.slot,
@@ -394,14 +439,23 @@ export const Chart = <
                     .children(core.strings.instructionsCartesian),
                   core
                     .frame(h.div)
-                    .children(core.plot(h.div, ROOT_OWNER).children(loader(ROOT_OWNER)), surface, ...body),
+                    .children(
+                      core.plot(h.div, ROOT_OWNER).children(loader(ROOT_OWNER)),
+                      surface,
+                      ...body,
+                      ...scope.outgoing(ROOT_OWNER)
+                    ),
                   core.status(h.div).children(statusText(status))
                 ),
             panel: (panelKey, element, body) => {
               const owner = panelOwner(panelKey);
               return element
                 .attrs({ ...chartPart("panel"), [PART]: "panel", [KEY]: panelKey })
-                .children(core.plot(h.div, owner).children(loader(owner)), ...body(marks(owner)));
+                .children(
+                  core.plot(h.div, owner).children(loader(owner)),
+                  ...body(marks(owner)),
+                  ...scope.outgoing(owner)
+                );
             },
           };
           return view(parts);
