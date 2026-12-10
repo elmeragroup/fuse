@@ -6,21 +6,15 @@
  */
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { referenceSentence } from "@elmeragroup/fuse-core/components/chart/chart-reference-text";
-import { slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { clockReferenceLine } from "@elmeragroup/fuse-core/components/chart/clock-chart-references";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
-import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
-import { formatSlot, isClockInterval } from "@elmeragroup/fuse-core/components/chart/format/time-format";
-import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
-import { slotAngles } from "@elmeragroup/fuse-core/components/chart/layout/clock";
-import { ringPath } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ChartTone, ChartX, ValueFormat, XFormat } from "./chart-types";
-import { labelPlace, slotOfX, spokePath } from "./clock-chart-dial";
-import type { LabelPlace } from "./clock-chart-dial";
 import { PlacedLabel } from "./clock-chart-placed-label";
 
 /**
@@ -94,41 +88,13 @@ export function ClockChartReferenceLine({
 }: ClockChartReferenceLineProps): ReactElement {
   const { model, box, kernel } = usePolarContext("ClockChart.ReferenceLine", ["clock"]);
   const clock = clockDrawingIn(model, "ClockChart.ReferenceLine");
-  let d: string;
-  let value: FormattedText;
-  // Whether the line draws, its label included. Readers hear its sentence either way.
-  let drawn: boolean;
-  let place: LabelPlace;
-  if (props.y !== undefined) {
-    const radius = clock.radius(props.y);
-    // A value outside the radius domain draws nothing. It reads the value domain, since the
-    // area-true scale clamps a value below it to a dial with no hole's center.
-    const [min, max] = clock.domain;
-    // A ring of radius 0, the minimum on a dial with no hole, has nothing to mark.
-    drawn = props.y >= min && props.y <= max && radius > 0;
-    d = drawn ? ringPath(radius) : "";
-    value = formatValue(kernel.locale, props.y, props.format ?? clock.format, "full");
-    place = labelPlace(box, 0, radius);
-  } else {
-    const slot = slotOfX(clock, "ClockChart.ReferenceLine", props.x);
-    const angle = slot === -1 ? 0 : slotAngles(slot, clock.count).start;
-    d = slot === -1 ? "" : spokePath(angle, clock.inner, 1);
-    const start = clock.starts[slot];
-    const domain = clock.text.model.domain;
-    const interval = domain.kind === "time" ? domain.interval : "hour";
-    // An instant outside the cycle draws nothing, its label included, and has no slot to print, as
-    // a cartesian x outside the axis has none. On a dial of slots shorter than a day, or with a
-    // format, it prints the instant its spoke marks, "time" by default. A coarser slot starts at
-    // midnight, so by default it prints the slot's label, as the cartesian line does.
-    drawn = start !== undefined;
-    if (start === undefined) value = { text: "", spoken: "" };
-    else if (props.format === undefined && !isClockInterval(interval)) value = slotLabel(clock.text, slot);
-    else {
-      const timeZone = domain.kind === "time" ? domain.timeZone : "UTC";
-      value = formatSlot(kernel.locale, timeZone, start, interval, props.format ?? "time", "full");
-    }
-    place = labelPlace(box, angle, 1.02);
-  }
+  const { d, value, drawn, place } = clockReferenceLine(
+    clock,
+    box,
+    kernel.locale,
+    "ClockChart.ReferenceLine",
+    props.y !== undefined ? { y: props.y, format: props.format } : { x: props.x, format: props.format }
+  );
   const text = referenceSentence(label, value, CHART_STRINGS[kernel.locale].referenceLine);
   return (
     <div

@@ -15,27 +15,26 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import type { PolarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import {
-  dotsPath,
-  loneVertices,
-  radarAreas,
-  radarEdges,
-  zeroPolygon,
-} from "@elmeragroup/fuse-core/components/chart/layout/radar";
+  areaPaths,
+  dotPaths,
+  linePaths,
+  radiiOf,
+  spokeStatesOf,
+} from "@elmeragroup/fuse-core/components/chart/radar-chart-part";
+import type { SeriesPaths, SpokeStates } from "@elmeragroup/fuse-core/components/chart/radar-chart-part";
 import { crossfade } from "@elmeragroup/fuse-core/dom/chart/chart-crossfade";
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
-import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { PolarContextValue } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useChartReadout } from "./chart-readout";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
-import { radiiOf, spokeStatesOf, verticesAt } from "./radar-chart-part";
-import type { SpokeStates } from "./radar-chart-part";
 
 /**
  * Props for `RadarChart.Area`, a closed part.
@@ -79,43 +78,6 @@ export type RadarChartDotsProps = ChartLayerProps & {
   /** The dot's look. "ring" draws each dot hollow, in a ring of the series' color. */
   variant?: "default" | "ring";
 };
-
-/** The paths a series mark draws in a frame, by the part each path names. */
-type SeriesPaths = ReadonlyMap<string, string>;
-
-/** The Area's quadrilaterals, plain and hatched. */
-function areaPaths(spokes: SpokeStates, radii: MarkValues): SeriesPaths {
-  const { plain, marked } = radarAreas(
-    verticesAt(spokes, radii),
-    zeroPolygon(spokes.count, spokes.zero),
-    spokes.marked
-  );
-  return new Map([
-    ["solid", plain],
-    ["marked", marked],
-  ]);
-}
-
-/** The Line's runs, solid and dashed, and the dots of its lone readings. */
-function linePaths(spokes: SpokeStates, radii: MarkValues): SeriesPaths {
-  const vertices = verticesAt(spokes, radii);
-  const { plain, marked } = radarEdges(vertices, spokes.marked);
-  return new Map([
-    ["solid", plain],
-    ["marked", marked],
-    ["lone", dotsPath(loneVertices(vertices))],
-  ]);
-}
-
-/** A dot on every reading, and the ring variant's halo under each, which follows the same readings. */
-function dotPaths(spokes: SpokeStates, radii: MarkValues): SeriesPaths {
-  const points = verticesAt(spokes, radii).filter((vertex): vertex is PolarPoint => vertex !== null);
-  const dots = dotsPath(points);
-  return new Map([
-    ["dots", dots],
-    ["halo", dots],
-  ]);
-}
 
 /** What a series mark's writer reads beside its radii. */
 type SeriesLook = {

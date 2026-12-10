@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { radarModel, RADAR_SERIES_CAP } from "@elmeragroup/fuse-core/components/chart/chart-polar-series";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
 import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import {
@@ -17,7 +18,7 @@ import { sweepOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-an
 
 import { useLocale } from "../../intl/locale-context";
 import { PolarRoot } from "./chart-polar-root";
-import { radarModel, RADAR_SERIES_CAP } from "./chart-polar-series";
+import { withSeriesReadout } from "./chart-polar-series-readout";
 import { sameConfig, useSteady } from "./chart-steady";
 import type {
   ChartAccessibleName,
@@ -153,17 +154,19 @@ export function RadarChartRoot<
     );
     // A loop appends, since a spread of many records overflows the stack.
     for (const record of records) issues.push(record);
-    return radarModel({
-      model: spokes,
-      config: drawn,
-      known: steadyConfig,
-      rows: data,
-      locale,
-      sweep: sweepOf(0, 360),
-      max,
-      name,
-      issues,
-    });
+    return withSeriesReadout(
+      radarModel({
+        model: spokes,
+        config: drawn,
+        known: steadyConfig,
+        rows: data,
+        locale,
+        sweep: sweepOf(0, 360),
+        max,
+        name,
+        issues,
+      })
+    );
   }, [data, steadyConfig, nameKey, max, locale, name]);
   return (
     <PolarRoot

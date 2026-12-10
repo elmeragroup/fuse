@@ -6,6 +6,7 @@
 import { use } from "react";
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { slotVertex } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
@@ -15,7 +16,7 @@ import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { useLocale } from "../../intl/locale-context";
 import { ClockMarkerContext } from "./chart-marker-context";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
 
 /**

@@ -4,13 +4,11 @@ import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { colorFamilyError, nonFiniteThresholds } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { clockModel } from "@elmeragroup/fuse-core/components/chart/chart-polar-clock";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
 import { nextSlotStart, slotStart } from "@elmeragroup/fuse-core/components/chart/format/time-format";
-import type { Interval } from "@elmeragroup/fuse-core/components/chart/format/time-format";
 import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
-import { intervalNests } from "@elmeragroup/fuse-core/components/chart/layout/coarse-slots";
 import {
-  ChartCompositionError,
   ChartDataError,
   DATA_MESSAGES,
   dataMessage,
@@ -18,12 +16,13 @@ import {
   issueRecords,
 } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { assertDial } from "@elmeragroup/fuse-core/components/chart/layout/root-rules";
 import { sameItems as sameList } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
 import { instantOf } from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
 
 import { useLocale } from "../../intl/locale-context";
-import { clockModel } from "./chart-polar-clock";
 import { PolarRoot } from "./chart-polar-root";
+import { withSeriesReadout } from "./chart-polar-series-readout";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
 import type {
   ChartAccessibleName,
@@ -151,44 +150,6 @@ export type ClockChartRootProps<
     children?: ReactNode;
   };
 
-/** The cycles each interval nests in, and the zone a dial needs. */
-function assertDial(
-  cycle: ChartClockCycle,
-  interval: Interval,
-  config: ChartConfig,
-  timeZone: string | undefined
-): asserts timeZone is string {
-  if (timeZone === undefined) {
-    throw new ChartCompositionError(
-      "ClockChart.Root",
-      "time-axis-without-zone",
-      'draws a dial with no time zone. Pass timeZone on the Root or on LocaleProvider, the IANA zone of the data\'s market, such as "Europe/Oslo".'
-    );
-  }
-  const nests = (unit: string): boolean =>
-    (cycle === "day" && (unit === "quarter-hour" || unit === "hour")) ||
-    (cycle === "week" && (unit === "hour" || unit === "day")) ||
-    (cycle === "year" && (unit === "hour" || unit === "day" || unit === "month"));
-  if (!nests(interval)) {
-    throw new ChartCompositionError(
-      "ClockChart.Root",
-      "interval-not-nested",
-      `has interval ${JSON.stringify(interval)}, which does not nest the ${JSON.stringify(cycle)} cycle. A day takes quarter-hours or hours, a week hours or days, and a year hours, days or months.`
-    );
-  }
-  for (const [key, entry] of Object.entries(config)) {
-    const own = entry.interval;
-    if (own === undefined) continue;
-    if (!nests(own) || !intervalNests(interval, own)) {
-      throw new ChartCompositionError(
-        "ClockChart.Root",
-        "interval-not-nested",
-        `has config ${JSON.stringify(key)} interval ${JSON.stringify(own)}, which does not nest Root's ${JSON.stringify(interval)} inside the ${JSON.stringify(cycle)} cycle.`
-      );
-    }
-  }
-}
-
 /**
  * The root of clock charts, which draw one cycle of a time series round a calendar dial: a day, a
  * week or a year from 12 o'clock, every slot an equal angle.
@@ -292,22 +253,24 @@ export function ClockChartRoot<
       if (isChartDevelopment()) throw new ChartDataError("ClockChart.Root", "non-finite-threshold", message);
       issues.push({ rule: "non-finite-threshold", subject: key, message: `ClockChart.Root ${message}` });
     }
-    return clockModel({
-      model: series,
-      config: steadyConfig,
-      rows: data,
-      locale,
-      timeZone,
-      cycle,
-      inner: Math.min(0.9, Math.max(0, innerRadius)),
-      scale: radiusScale,
-      now: nowInstant,
-      xFormat: steadyFormat,
-      name,
-      issues,
-      stackOffset,
-      baseline: yBaseline,
-    });
+    return withSeriesReadout(
+      clockModel({
+        model: series,
+        config: steadyConfig,
+        rows: data,
+        locale,
+        timeZone,
+        cycle,
+        inner: Math.min(0.9, Math.max(0, innerRadius)),
+        scale: radiusScale,
+        now: nowInstant,
+        xFormat: steadyFormat,
+        name,
+        issues,
+        stackOffset,
+        baseline: yBaseline,
+      })
+    );
   }, [
     data,
     steadyConfig,

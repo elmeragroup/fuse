@@ -13,18 +13,16 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefCallback } from "react";
 
-import { SAME_PLOT } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import type {
   ChartMotion,
   MarkValues,
   Placement,
 } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import { introDelay, introTiming } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { polarPlacement } from "@elmeragroup/fuse-core/components/chart/chart-polar-commit";
+import type { PolarUpdate } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import type { PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
-import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
 import { introPace } from "@elmeragroup/fuse-core/dom/chart/polar-pace";
 
-import type { PolarUpdate } from "./chart-polar-context";
 import type { ChartStore } from "./chart-store";
 
 /** Writes the loop's numbers onto a polar mark's node, in the look it draws. */
@@ -156,73 +154,19 @@ export function usePolarCommit(
     (index, from, via) => {
       const previous = last.current;
       last.current = update;
-      const phase = store.get().phase;
-      // While Root's entrance waits, every commit places the entrance again under its numbers, as a
-      // bar does, since the held loop would snap a move or a settle to rest.
-      const waiting = entrance && phase === "waiting";
-      if (previous === null && phase === "started") {
-        const fresh = update.kind === "data" && born.update === update && !born.hidden && !hidden();
-        return fresh ? { kind: "enter", from, delay: 0 } : { kind: "snap" };
-      }
-      if (previous === null || waiting) {
-        if (!entrance) return { kind: "snap" };
-        const pace = introPace(root() ?? anchor(), update);
-        return {
-          kind: "enter",
-          from,
-          delay: introDelay(family, index, pace),
-          ...introTiming(family, pace),
-        };
-      }
-      // The dial scales with its cell, so a commit with no new data leaves the numbers in place.
-      if (previous === update) return { kind: "settle", scale: SAME_PLOT };
-      // A clock that changes its slot count moves along the route that pairs its old slots with its new.
-      return via === undefined ? { kind: "move" } : { kind: "move", via };
+      return polarPlacement({
+        previous,
+        update,
+        phase: store.get().phase,
+        entrance,
+        born: born.update === update && !born.hidden && !hidden(),
+        family,
+        pace: () => introPace(root() ?? anchor(), update),
+        index,
+        from,
+        via,
+      });
     },
     [update, entrance, store, hidden, root, family, anchor, born]
   );
-}
-
-/** Draws a ghost's numbers onto its path. */
-export type GhostWriter = (path: SVGPathElement, values: MarkValues) => void;
-
-/**
- * Collapses a leaving item into a ghost: a path in `layer` that tweens from what the item drew
- * to its collapsed numbers on the update's clock, then leaves the DOM. A second update while it
- * collapses starts from where it shows, as every tween does.
- *
- * @param motion - The Root's loop.
- * @param layer - An empty `<g>` the mark renders, which React never renders children into.
- * @param id - The ghost's loop id, unique for the leaving key.
- * @param from - What the item drew last.
- * @param to - Its collapsed numbers, such as zero width at its end angle.
- * @param write - Draws the numbers onto the ghost's path.
- * @param attributes - The ghost path's own attributes, such as its slot and fill.
- */
-export function placeExit(
-  motion: ChartMotion,
-  layer: SVGGElement,
-  id: string,
-  from: MarkValues,
-  to: MarkValues,
-  write: GhostWriter,
-  attributes: Readonly<Record<string, string>> = {}
-): void {
-  const path = layer.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "path");
-  for (const [name, value] of Object.entries(attributes)) path.setAttribute(name, value);
-  path.setAttribute("data-ghost", "");
-  layer.append(path);
-  const draw = (values: MarkValues): void => {
-    write(path, values);
-    // The last frame writes the target itself, so the ghost leaves once it reaches its collapse.
-    if (sameItems(values, to)) {
-      path.remove();
-      // The loop may be walking its marks while it writes this frame, so it forgets the ghost after.
-      queueMicrotask(() => {
-        motion.forget(id);
-      });
-    }
-  };
-  motion.place(id, from, draw, { kind: "snap" });
-  motion.place(id, to, draw, { kind: "move" });
 }

@@ -73,8 +73,9 @@
  *   Its `format` defaults to the interval's tick preset, since a part cannot read the XAxis's
  *   `format`; pass the same format to both.
  *
- * The entry also holds the chart families beside the cartesian chart: `GaugeChart`, `Sparkline`
- * and `SparklineHover`. Each keeps its compatibility record with React Fuse in its own JSDoc.
+ * The entry also holds the chart families beside the cartesian chart: `GaugeChart`, `PieChart`,
+ * `RadialChart`, `RadarChart`, `ClockChart`, `Sparkline` and `SparklineHover`. Each keeps its compatibility record
+ * with React Fuse in its own JSDoc.
  *
  * @module
  */
@@ -82,7 +83,6 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import type {
-  ChartConfig as CoreChartConfig,
   ChartIntro,
   ChartRowOf,
   ChartScalar,
@@ -93,7 +93,6 @@ import type { Interval } from "@elmeragroup/fuse-core/components/chart/format/ti
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
-import type { SvgBuilder } from "./internal/bespoke-svg";
 import { ChartCore } from "./internal/chart-core";
 import { deriveChart } from "./internal/chart-derive";
 import { legendParts } from "./internal/chart-legend";
@@ -102,17 +101,17 @@ import type { ChartMarkParts } from "./internal/chart-mark-parts";
 import { markScope } from "./internal/chart-mark-scope";
 import { figureParts } from "./internal/chart-part-figure";
 import type { ChartFigureParts } from "./internal/chart-part-figure";
+import { seriesReadout } from "./internal/chart-readout";
 import { statusText, surfaceNameOf } from "./internal/chart-spoken";
 export type { ChartTableColumn, ChartTableOptions } from "./internal/chart-table";
 import type { ChartLegendOptions, ChartLegendToggleGroupOptions } from "./internal/chart-legend";
 import type { ChartEvents, ChartName } from "./internal/chart-model";
 import { KEY, PART, panelOwner, ROOT_OWNER } from "./internal/chart-parts";
-import { tablePart } from "./internal/chart-table";
+import { seriesTablePort, tablePart } from "./internal/chart-table";
 import type { ChartTableOptions } from "./internal/chart-table";
 import { tooltipPart } from "./internal/chart-tooltip";
 import type { ChartTooltipOptions } from "./internal/chart-tooltip";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
-import type { IconOptions } from "./internal/phosphor-icon";
 import type { TagBuilder } from "./internal/styled";
 import { Loader } from "./loader";
 
@@ -155,12 +154,93 @@ export type {
   GaugeChartTrackOptions,
   GaugeChartZoneOptions,
 } from "./internal/gauge-chart";
+export { PieChart } from "./internal/pie-chart";
+export type {
+  PieChartName,
+  PieChartOptions,
+  PieChartLabelsOptions,
+  PieChartParts,
+  PieChartPieOptions,
+  PieChartProps,
+} from "./internal/pie-chart";
+export type {
+  ChartPolarTooltipOptions,
+  PieChartCenterLineOptions,
+  PieChartCenterNameOptions,
+  PieChartCenterShareOptions,
+  PieChartCenterValueOptions,
+  PieChartEmptyOptions,
+  PieChartGlowOptions,
+  PieChartHeadlineOptions,
+  PieChartTakeawayOptions,
+  PolarItemParts,
+  PolarLayerOptions,
+  PolarTooltipContent,
+} from "./internal/polar-item-parts";
+export type { PolarEvents } from "./internal/polar-model";
+export { ClockChart } from "./internal/clock-chart";
+export type {
+  ClockChartActiveDotOptions,
+  ClockChartActiveValueOptions,
+  ClockChartAngleAxisOptions,
+  ClockChartAreaOptions,
+  ClockChartColumnOptions,
+  ClockChartDotsOptions,
+  ClockChartGridOptions,
+  ClockChartLineOptions,
+  ClockChartMarkerOptions,
+  ClockChartName,
+  ClockChartNowOptions,
+  ClockChartOptions,
+  ClockChartParts,
+  ClockChartProps,
+  ClockChartRadiusAxisOptions,
+  ClockChartReferenceAreaOptions,
+  ClockChartReferenceLineOptions,
+  ClockChartScrubberOptions,
+  ClockChartSeriesOptions,
+  ClockChartTooltipOptions,
+  ClockChartValueLabelOptions,
+  ClockTooltipContent,
+} from "./internal/clock-chart-types";
+export { RadarChart } from "./internal/radar-chart";
+export type {
+  RadarChartAxisOptions,
+  RadarChartDotsOptions,
+  RadarChartGridOptions,
+  RadarChartLineOptions,
+  RadarChartName,
+  RadarChartOptions,
+  RadarChartParts,
+  RadarChartProps,
+  RadarChartRadiusAxisOptions,
+  RadarChartSeriesOptions,
+} from "./internal/radar-chart";
+export type { PolarSeriesParts } from "./internal/polar-series-parts";
+export { RadialChart } from "./internal/radial-chart";
+export type {
+  RadialChartBarOptions,
+  RadialChartName,
+  RadialChartOptions,
+  RadialChartParts,
+  RadialChartProps,
+} from "./internal/radial-chart";
 export { Sparkline } from "./internal/sparkline";
 export type { SparklineOptions } from "./internal/sparkline";
 export { SparklineHover } from "./internal/sparkline-hover";
 export type { SparklineHoverOptions } from "./internal/sparkline-hover";
-export { ChartSkeleton } from "./internal/chart-skeleton";
-export type { ChartSkeletonOptions } from "./internal/chart-skeleton";
+export {
+  ChartSkeleton,
+  ClockChartSkeleton,
+  PieChartSkeleton,
+  RadarChartSkeleton,
+  RadialChartSkeleton,
+} from "./internal/chart-skeleton";
+export type {
+  ChartSkeletonOptions,
+  PolarChartSkeletonOptions,
+  RingChartSkeletonOptions,
+} from "./internal/chart-skeleton";
 export type {
   ChartEmptyOptions,
   ChartHeadlineOptions,
@@ -188,14 +268,8 @@ export type {
 
 const LocaleReader = makeLocaleReader("Chart");
 
-/**
- * A series' icon: an icon function of the view helper, such as `Lightning` from `./icons`, so a
- * config can live at module scope.
- */
-export type ChartIcon = <Msg, R = never>(h: Html.H<Msg>, options?: IconOptions<Msg, R>) => SvgBuilder<Msg, R>;
-
-/** Each series' label, color, icon and look, by config key. */
-export type ChartConfig = CoreChartConfig<ChartIcon>;
+import type { ChartConfig } from "./internal/chart-config";
+export type { ChartConfig, ChartIcon } from "./internal/chart-config";
 
 /**
  * One Panel: a stacked plot with its own y domain that shares the chart's x axis.
@@ -449,9 +523,9 @@ export const Chart = <
           const status = model.announcement;
           const parts: ChartParts<Msg, string, readonly ChartPanel[]> = {
             ...marks(ROOT_OWNER),
-            ...legendParts(h, core, props.config),
+            ...legendParts(h, seriesReadout(core), props.config),
             ...figureParts(h, core),
-            table: tablePart(h, core, label),
+            table: tablePart(h, seriesTablePort(core, label)),
             tooltip: tooltipPart(h, core, props.config),
             active: core.point.slot,
             root: (element, ...body) =>

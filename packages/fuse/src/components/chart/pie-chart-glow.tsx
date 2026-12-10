@@ -9,14 +9,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import { pieDrawingOf, radialDrawingOf } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import type { PieDrawing, RadialDrawing } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { arcPath, ringTrack } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pieFrameOf, POP_DURATION, POP_EASING } from "@elmeragroup/fuse-core/dom/chart/chart-pie-frame";
+import { ringDash, ringFrameOf } from "@elmeragroup/fuse-core/dom/chart/chart-ring-frame";
 
-import { pieFrameOf, POP_DURATION, POP_EASING } from "./chart-pie-frame";
-import { pieDrawingOf, radialDrawingOf, usePolarContext } from "./chart-polar-context";
-import type { PieDrawing, PolarContextValue, RadialDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
+import type { PolarContextValue } from "./chart-polar-context";
 import { useChartReadout } from "./chart-readout";
-import { ringDash, ringFrameOf } from "./chart-ring-frame";
 import type { ChartLayerProps } from "./chart-types";
 
 /**

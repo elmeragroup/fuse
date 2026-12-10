@@ -6,12 +6,13 @@
  */
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import { spokePath } from "@elmeragroup/fuse-core/components/chart/clock-chart-dial";
 import { ringPath } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps } from "./chart-types";
-import { spokePath } from "./clock-chart-dial";
 
 /**
  * Props for `ClockChart.Grid`, a closed part.

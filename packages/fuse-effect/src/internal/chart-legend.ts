@@ -4,30 +4,20 @@ import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
-import {
-  fallbackSlot,
-  readingText,
-  seriesSwatch,
-  shareDigits,
-  shareText,
-  windowShares,
-} from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { shareDigits, shareText } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
 import type {
   ChartFallback,
   ChartFractionDigits,
   ChartThresholdSide,
   ValueFormat,
 } from "@elmeragroup/fuse-core/components/chart/chart-types";
-import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
-import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
-import { isThresholdColor, seriesPaint } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
-import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
-import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
+import { seriesPaint } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { ToggleGroup } from "../toggle-group";
 import type { ChartCore } from "./chart-core";
 import { PART } from "./chart-parts";
+import type { ChartReadout } from "./chart-readout";
 import { underStyle } from "./chart-style";
 import type { TagBuilder } from "./styled";
 
@@ -142,25 +132,23 @@ export type ChartIconConfig = {
 };
 
 /**
- * The swatch, label and icon of one series, which the legend and the tooltip rows draw alike.
+ * The swatch, label and icon of one series or category, which the legend and the tooltip rows draw
+ * alike.
  *
  * @param h - The view helper.
- * @param core - The chart core's parts.
+ * @param readout - The chart's readout.
  * @param icons - The consumer's config, whose icons the derived config leaves out.
- * @returns Each series' entry parts, its `data-series` index and its label text.
+ * @returns Each key's entry parts, its `data-series` index and its label text.
  */
-export const seriesEntryParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconConfig) => {
-  const { text, config, model, orientation } = core.derived;
-  const keys = Object.keys(config);
-  const indexOf = (key: string): string => String(seriesOf(model, key)?.seriesIndex ?? keys.indexOf(key));
-  const look = (key: string): string | undefined => {
-    const drawn = drawnBarVariant(config[key]?.barVariant ?? "default", barForm(model, orientation));
-    return drawn === "default" ? undefined : drawn;
+export const seriesEntryParts = <Msg>(h: Html.H<Msg>, readout: ChartReadout, icons: ChartIconConfig) => {
+  const indexOf = (key: string): string | undefined => {
+    const index = readout.item(key)?.index;
+    return index === undefined ? undefined : String(index);
   };
-  const labelText = (key: string): string => seriesLabel(text, key).text;
+  const labelText = (key: string): string => readout.item(key)?.label ?? key;
   /**
-   * A series' swatch, label and icon. The swatch paints the reading at `at`, a threshold series'
-   * side at the active slot, or the side's own paint in a threshold side's legend entry.
+   * A key's swatch, label and icon. The swatch paints the reading at `at`, a threshold series' side
+   * at the active slot, or the side's own paint in a threshold side's legend entry.
    */
   const entry = (
     key: string,
@@ -170,18 +158,24 @@ export const seriesEntryParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIc
     key,
     side,
     swatch: <R = never>({ element = h.span, variant = "square" }: ChartSwatchOptions<Msg, R> = {}) => {
+      const { paint, look } = readout.swatch(key, at);
       // A threshold side paints its role with the consumer override first, as the marks do.
-      const paint = side === null ? seriesSwatch(text, config, key, at) : seriesPaint(key, side.color);
       return element
         .attrs({
           "data-slot": "chart-swatch",
           "data-variant": variant,
           "data-series": indexOf(key),
-          "data-series-variant": look(key),
+          "data-series-variant": look,
           "aria-hidden": "true",
         })
         .forward((node) =>
-          node.attr("style", underStyle(`--chart-swatch-paint:${paint}`, node.elementAttrs.style))
+          node.attr(
+            "style",
+            underStyle(
+              `--chart-swatch-paint:${side === null ? paint : seriesPaint(key, side.color)}`,
+              node.elementAttrs.style
+            )
+          )
         );
     },
     label: <R = never>({ element = h.span }: ChartEntryPartOptions<Msg, R> = {}) =>
@@ -197,24 +191,15 @@ export const seriesEntryParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIc
 };
 
 /**
- * The legend parts of one chart render.
+ * A series' legend entry by key, which the Legend draws and a polar label reuses for its text.
  *
  * @param h - The view helper.
- * @param core - The chart core's parts.
+ * @param readout - The chart's readout.
  * @param icons - The consumer's config, whose icons the derived config leaves out.
- * @returns The Legend and the LegendToggleGroup.
+ * @returns Each entry by key and threshold side, and a key's series ordinal.
  */
-export const legendParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconConfig) => {
-  const { derived, selected } = core;
-  const { text, config } = derived;
-  const keys = Object.keys(config);
-  const { indexOf, labelText, entry } = seriesEntryParts(h, core, icons);
-  const listed = (part: string, series: readonly string[] | undefined): readonly string[] => {
-    if (series === undefined) return keys;
-    for (const key of series) assertKnownKey(part, config, key);
-    return series;
-  };
-
+export const legendEntries = <Msg>(h: Html.H<Msg>, readout: ChartReadout, icons: ChartIconConfig) => {
+  const { indexOf, labelText, entry } = seriesEntryParts(h, readout, icons);
   const entryOf = (key: string, side: ChartThresholdSide | null): ChartLegendEntry<Msg> => ({
     ...entry(key, side, null),
     value: <R = never>({
@@ -222,23 +207,40 @@ export const legendParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconCon
       fallback = "last",
       format,
     }: ChartLegendValueOptions<Msg, R> = {}) => {
-      const at = core.point.slot ?? fallbackSlot(text, key, fallback);
+      const at = readout.legendAt(key, fallback);
       return element
         .attr("data-slot", "chart-legend-value")
-        .children(at === null ? null : readingText(text, key, at, format));
+        .children(at === null ? null : readout.valueText(key, at, format));
     },
     share: <R = never>({ element = h.span, format }: ChartLegendShareOptions<Msg, R> = {}) =>
       element
         .attr("data-slot", "chart-legend-share")
-        .children(shareText(text.locale, windowShares(text, shareDigits(format)).get(key) ?? null, format)),
+        .children(shareText(readout.locale, readout.legendShare(key, shareDigits(format)), format)),
   });
+  return { indexOf, labelText, entryOf };
+};
+
+/**
+ * The legend parts of one chart render.
+ *
+ * @param h - The view helper.
+ * @param readout - The chart's readout.
+ * @param icons - The consumer's config, whose icons the derived config leaves out.
+ * @returns The Legend and the LegendToggleGroup.
+ */
+export const legendParts = <Msg>(h: Html.H<Msg>, readout: ChartReadout, icons: ChartIconConfig) => {
+  const { selected } = readout;
+  const { indexOf, labelText, entryOf } = legendEntries(h, readout, icons);
+  const listed = (part: string, series: readonly string[] | undefined): readonly string[] => {
+    if (series === undefined) return readout.legendKeys;
+    for (const key of series) readout.assertKey(part, key);
+    return series;
+  };
 
   /** A series' entries: one per side of a threshold color, the upper side first, else one. */
   const entriesOf = (key: string): readonly ChartLegendEntry<Msg>[] => {
-    const color = config[key]?.color;
-    return color !== undefined && isThresholdColor(color)
-      ? [entryOf(key, color.above), entryOf(key, color.below)]
-      : [entryOf(key, null)];
+    const sides = readout.item(key)?.sides ?? null;
+    return sides === null ? [entryOf(key, null)] : [entryOf(key, sides[0]), entryOf(key, sides[1])];
   };
 
   const legend = <R = never>(options: ChartLegendOptions<Msg, R, string> = {}): TagBuilder<Msg, R, "ul"> => {
@@ -265,7 +267,10 @@ export const legendParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconCon
 
   const legendToggleGroup = <R = never>(options: ChartLegendToggleGroupOptions<Msg, R, string> = {}) => {
     const { element = h.div, side = "bottom", series, toggle } = options;
-    const toggles = listed("Chart.LegendToggle", series);
+    const toggles =
+      series === undefined
+        ? readout.legendKeys.filter((key) => readout.item(key)?.selectable === true)
+        : listed("Chart.LegendToggle", series);
     const content =
       toggle ??
       ((entry: ChartLegendEntry<Msg>): ReadonlyArray<View.Input<Msg, R>> => [
@@ -286,12 +291,12 @@ export const legendParts = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconCon
             ...chartPart("legend-toggle-group"),
             [PART]: "legend-toggle-group",
             "data-side": side,
-            "aria-label": options.label ?? core.strings.seriesGroup,
+            "aria-label": options.label ?? readout.toggleGroupName,
           })
           .children(
             ...toggles.map((key) =>
               group
-                .item({ element: core.toggle(h.button.key(key), key), value: key })
+                .item({ element: readout.toggle(h.button.key(key), key), value: key })
                 .attrs({ "data-slot": "chart-legend-toggle", "data-series": indexOf(key) })
                 // A threshold series keeps one toggle: its swatch splits between the two sides.
                 .children(...content(entryOf(key, null)))

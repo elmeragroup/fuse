@@ -6,9 +6,8 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
+import type { LabelPlace } from "@elmeragroup/fuse-core/components/chart/clock-chart-dial";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
-
-import type { LabelPlace } from "./clock-chart-dial";
 
 /**
  * A label placed past the rim, its place written as the stylesheet's custom properties. It is

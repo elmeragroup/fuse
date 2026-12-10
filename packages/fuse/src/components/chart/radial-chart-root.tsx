@@ -3,13 +3,14 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { radialModel } from "@elmeragroup/fuse-core/components/chart/chart-polar-item";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
 import { parseSweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import type { RingMaxima } from "@elmeragroup/fuse-core/components/chart/layout/rings";
 import { numberOf } from "@elmeragroup/fuse-core/components/chart/layout/scalar";
 
 import { useLocale } from "../../intl/locale-context";
-import { radialModel } from "./chart-polar-item";
+import { withItemReadout } from "./chart-polar-item-readout";
 import { PolarRoot } from "./chart-polar-root";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
 import type {
@@ -179,20 +180,22 @@ export function RadialChartRoot<
         : max !== undefined
           ? { kind: "root", max }
           : { kind: "largest" };
-    return radialModel({
-      rows: data,
-      config: steadyConfig,
-      nameKey,
-      valueKey,
-      qualityKey,
-      valueFormat: steadyFormat,
-      sweep: parseSweep("RadialChart.Root", startAngle, endAngle),
-      locale,
-      name,
-      part: "RadialChart.Root",
-      maxima,
-      innerRadius,
-    });
+    return withItemReadout(
+      radialModel({
+        rows: data,
+        config: steadyConfig,
+        nameKey,
+        valueKey,
+        qualityKey,
+        valueFormat: steadyFormat,
+        sweep: parseSweep("RadialChart.Root", startAngle, endAngle),
+        locale,
+        name,
+        part: "RadialChart.Root",
+        maxima,
+        innerRadius,
+      })
+    );
   }, [
     data,
     steadyConfig,

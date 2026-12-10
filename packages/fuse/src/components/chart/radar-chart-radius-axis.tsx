@@ -8,19 +8,18 @@
  */
 import type { ReactElement } from "react";
 
+import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
 import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
-import { boxPercent, polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { radarCover, radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
 import { ringAnchor } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
-import type { MarkCover } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import { spokeLabelFit } from "@elmeragroup/fuse-core/components/chart/radar-chart-dial";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { useLocale } from "../../intl/locale-context";
-import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { RadarDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { spokeLabelFit } from "./radar-chart-dial";
 
 /**
  * Props for `RadarChart.RadiusAxis`, a closed part.
@@ -31,37 +30,6 @@ export type RadarChartRadiusAxisProps = ChartLayerProps & {
   /** The tick label format. The first series' `format` is the default. */
   format?: ValueFormat;
 };
-
-/** How near a series' edge or vertex a point counts as covered, in CSS pixels: half the stroke and a dot. */
-const EDGE_REACH = 4;
-
-/** Whether a radar's series at rest cover a point: within reach of any polygon edge or vertex. */
-function radarCover(radar: RadarDrawing): MarkCover {
-  const radius = radarRadius(radar.domain, 1);
-  return (x, y, dial) =>
-    radar.series.some((series) => {
-      const points = series.values.map((value, index) =>
-        value === null ? null : polarPoint(spokeAngle(index, radar.count), radius(value))
-      );
-      return points.some((point, index) => {
-        if (point === null) return false;
-        const next = points[(index + 1) % points.length] ?? null;
-        const ax = point.x * dial;
-        const ay = point.y * dial;
-        if (next === null) return Math.hypot(x - ax, y - ay) <= EDGE_REACH;
-        return segmentDistance(x, y, ax, ay, next.x * dial, next.y * dial) <= EDGE_REACH;
-      });
-    });
-}
-
-/** A point's distance from a segment. */
-function segmentDistance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const length = dx * dx + dy * dy;
-  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
-  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
-}
 
 /**
  * The ring values beside the first spoke, each on its ring, 0 among them when the domain spans it,

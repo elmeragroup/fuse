@@ -15,20 +15,22 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { arcCentroid } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { pieDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
-import type { SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
 import { boxPercent, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { insideLabel, outsideLabels } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
-import type { LabelSize } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
-import { chartPart, partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import {
+  nominalPieLabel,
+  PIE_LABEL_LINE,
+  PIE_NOMINAL_CELL,
+  placePieLabels,
+} from "@elmeragroup/fuse-core/components/chart/pie-chart-labels";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { pieFrameOf } from "@elmeragroup/fuse-core/dom/chart/chart-pie-frame";
+import { bindPieLabels } from "@elmeragroup/fuse-core/dom/chart/pie-chart-labels";
 
 import { useLocale } from "../../intl/locale-context";
 import { ChartLegendShare } from "./chart-legend";
-import { pieFrameOf } from "./chart-pie-frame";
-import { pieDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { PieDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import { ChartRowContext } from "./chart-scope-contexts";
 import { ChartSeriesLabel } from "./chart-series";
 import type { ChartLayerProps } from "./chart-types";
@@ -51,110 +53,6 @@ export type PieChartLabelsProps = ChartLayerProps & {
    */
   children?: ReactNode;
 };
-
-/** A label's line, 12 px on a 16 px line at both densities. */
-const LINE = 16;
-
-/** The leader's run sideways from its elbow, in CSS pixels. */
-const RUN = 8;
-
-/** The cell's nominal width before the client measures it: `--chart-polar-size` less the pop's room. */
-const NOMINAL_CELL = 184;
-
-/** The color roles with an on-color role, which an inside label reads its text color from. */
-const ON_COLOR = /^chart-(?:[1-8]|other)$/u;
-
-/** Where one slice's label sits, in units of the outer radius from the center. */
-type Placed =
-  | { readonly placement: "inside"; readonly x: number; readonly y: number }
-  | {
-      readonly placement: "outside";
-      readonly side: "start" | "end";
-      readonly x: number;
-      readonly y: number;
-      readonly leader: string;
-    }
-  | null;
-
-/**
- * Places every label, inside where it fits and outside with a leader otherwise.
- *
- * @param pie - The drawing.
- * @param sizes - Each label's box in CSS pixels.
- * @param scale - CSS pixels per unit of the outer radius.
- * @param position - Where the labels ask to sit.
- * @param drawn - Each slice's angles in this frame, where they differ from its rest, as a tween
- *   draws them. A label keeps the side its slice's rest takes and sits where the slice draws.
- * @returns Each slice's placement, null for one that draws no arc.
- */
-function placeLabels(
-  pie: PieDrawing,
-  sizes: readonly LabelSize[],
-  scale: number,
-  position: "inside" | "outside",
-  drawn: readonly (SliceAngles | null)[] = pie.slices.map(({ angles }) => angles)
-): readonly Placed[] {
-  const unit = (size: LabelSize | undefined): LabelSize =>
-    size === undefined ? { width: 0, height: 0 } : { width: size.width / scale, height: size.height / scale };
-  const inside = pie.slices.map((slice, index) => {
-    const angles = slice.angles;
-    if (angles === null || position === "outside") return null;
-    return insideLabel(
-      {
-        innerRadius: pie.innerRadius,
-        outerRadius: 1,
-        startAngle: angles.start,
-        endAngle: angles.end,
-        padAngle: angles.pad,
-      },
-      unit(sizes[index]),
-      ON_COLOR.test(slice.role)
-    );
-  });
-  const outside = pie.slices.flatMap((_, index) => {
-    const angles = drawn[index] ?? null;
-    if (angles === null || inside[index]?.placement === "inside") return [];
-    return [{ index, bisector: (angles.start + angles.end) / 2 }];
-  });
-  const leaders = outsideLabels(
-    outside.map(({ bisector }) => bisector),
-    outside.map(({ index }) => unit(sizes[index])),
-    { radius: 1, reach: 0.08, run: RUN / scale }
-  );
-  const placed: Placed[] = pie.slices.map(() => null);
-  inside.forEach((label, index) => {
-    const angles = drawn[index] ?? null;
-    if (label?.placement !== "inside" || angles === null) return;
-    const [x, y] = arcCentroid({
-      innerRadius: pie.innerRadius,
-      outerRadius: 1,
-      startAngle: angles.start,
-      endAngle: angles.end,
-      padAngle: angles.pad,
-    });
-    placed[index] = { placement: "inside", x, y };
-  });
-  outside.forEach(({ index }, place) => {
-    const leader = leaders[place];
-    if (leader === undefined) return;
-    const { anchor, elbow, end } = leader;
-    placed[index] = {
-      placement: "outside",
-      side: leader.side,
-      x: end.x,
-      y: end.y,
-      leader: [anchor, elbow, end].map(({ x, y }) => `${x.toFixed(4)},${y.toFixed(4)}`).join(" "),
-    };
-  });
-  return placed;
-}
-
-/** The text a default label prints, which the server sizes its box from. */
-function nominalText(pie: PieDrawing, index: number): string {
-  const slice = pie.slices[index];
-  const share = pie.share(index, 0);
-  return `${slice?.label.text ?? ""} ${share === null ? "" : `${String(share)} %`}`;
-}
 
 /**
  * One label per slice. Its children are a template each label renders for its slice's key, and
@@ -181,10 +79,13 @@ export function PieChartLabels({
   // The server places every label from the width table at the cell's nominal size.
   const placed = useMemo(
     () =>
-      placeLabels(
+      placePieLabels(
         pie,
-        pie.slices.map((_, index) => ({ width: labelWidth(nominalText(pie, index)), height: LINE })),
-        NOMINAL_CELL / width,
+        pie.slices.map((_, index) => ({
+          width: labelWidth(nominalPieLabel(pie, index)),
+          height: PIE_LABEL_LINE,
+        })),
+        PIE_NOMINAL_CELL / width,
         position
       ),
     [pie, width, position]
@@ -202,61 +103,8 @@ export function PieChartLabels({
   // changes, and from the boxes it measured last as the slices tween, so a frame reads no layout.
   useLayoutEffect(() => {
     const node = layer.current;
-    if (node === null) return undefined;
-    let sizes: readonly LabelSize[] = [];
-    let scale = 0;
-    const write = (measured: readonly Placed[], hidden: (index: number) => boolean, rest: boolean): void => {
-      for (const label of node.querySelectorAll<HTMLElement>(partSelector("pie-label"))) {
-        const index = Number(label.dataset.index);
-        writeAttribute(label, "data-empty", hidden(index) ? "" : null);
-        const at = measured[index];
-        if (at === null || at === undefined) continue;
-        const [left, top] = boxPercent(box, at.x, at.y);
-        writeStyle(label, "--_x", left);
-        writeStyle(label, "--_y", top);
-        writeAttribute(label, "data-placement", at.placement);
-        writeAttribute(label, "data-side", at.placement === "outside" ? at.side : null);
-      }
-      for (const leader of node.querySelectorAll<SVGPolylineElement>(partSelector("pie-leader"))) {
-        const index = Number(leader.dataset.index);
-        const at = measured[index];
-        leader.setAttribute("points", at?.placement === "outside" && !hidden(index) ? at.leader : "");
-      }
-      // The room past the rim follows the labels at rest, so it holds while the slices sweep in or
-      // wait for the entrance, and the dial never shifts as its first labels show.
-      if (rest)
-        writeAttribute(node, "data-outside", measured.some((at) => at?.placement === "outside") ? "" : null);
-    };
-    const place = (): void => {
-      scale = node.getBoundingClientRect().width / width;
-      if (!(scale > 0)) return;
-      const labels = [...node.querySelectorAll<HTMLElement>(partSelector("pie-label"))];
-      sizes = pie.slices.map((_, index) => {
-        const label = labels.find((element) => element.dataset.index === String(index));
-        return label === undefined
-          ? { width: 0, height: 0 }
-          : { width: label.offsetWidth, height: label.offsetHeight };
-      });
-      write(placeLabels(pie, sizes, scale, position), () => false, true);
-    };
-    place();
-    // Each label's own box refits them too, as a template prints longer text or a web font swaps
-    // in after the first paint. A label's box never depends on its place, since it never wraps.
-    const observer = new ResizeObserver(place);
-    observer.observe(node);
-    for (const label of node.querySelectorAll(partSelector("pie-label"))) observer.observe(label);
-    const leave = frame.listen((angles) => {
-      if (!(scale > 0)) return;
-      const drawn = pie.slices.map((slice) =>
-        angles.has(slice.key) ? (angles.get(slice.key) ?? null) : slice.angles
-      );
-      write(placeLabels(pie, sizes, scale, position, drawn), (index) => drawn[index] === null, false);
-    });
-    return () => {
-      observer.disconnect();
-      leave();
-    };
-  }, [pie, box, width, position, locale, frame]);
+    return node === null ? undefined : bindPieLabels(node, { pie, box, position, frame });
+  }, [pie, box, position, locale, frame]);
   return (
     <div
       ref={layer}

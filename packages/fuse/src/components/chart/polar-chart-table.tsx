@@ -9,11 +9,11 @@ import { useMemo } from "react";
 import type { ReactElement } from "react";
 
 import type { ChartTableModel } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { itemTable } from "@elmeragroup/fuse-core/components/chart/polar-item-table";
 
 import { usePolarContext } from "./chart-polar-context";
 import { ChartTableBody } from "./chart-table-body";
 import type { ChartTableProps } from "./chart-table-body";
-import { itemTable } from "./polar-item-table";
 
 /**
  * The item table of a pie's or a radial chart's model, built once per model, as the cartesian Table

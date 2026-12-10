@@ -7,16 +7,17 @@
  */
 import type { ReactElement } from "react";
 
+import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 import { boxPercent, polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { rayLabelOffset } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
 import { spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { spokeLabelFit } from "@elmeragroup/fuse-core/components/chart/radar-chart-dial";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { useLabelWidths } from "./chart-label-widths";
-import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps } from "./chart-types";
-import { spokeLabelFit } from "./radar-chart-dial";
 
 /**
  * Props for `RadarChart.AngleAxis`, a closed part.

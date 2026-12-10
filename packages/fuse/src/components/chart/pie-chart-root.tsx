@@ -3,12 +3,13 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { pieModel } from "@elmeragroup/fuse-core/components/chart/chart-polar-item";
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
 import { OTHER_KEY } from "@elmeragroup/fuse-core/components/chart/layout/pie";
 import { parseSweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 
 import { useLocale } from "../../intl/locale-context";
-import { pieModel } from "./chart-polar-item";
+import { withItemReadout } from "./chart-polar-item-readout";
 import { PolarRoot } from "./chart-polar-root";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
 import type {
@@ -174,23 +175,25 @@ export function PieChartRoot<
   const name = "aria-label" in figure ? figure["aria-label"] : undefined;
   const model = useMemo(
     () =>
-      pieModel({
-        rows: data,
-        config: steadyConfig,
-        nameKey,
-        valueKey,
-        qualityKey,
-        valueFormat: steadyFormat,
-        sweep: parseSweep("PieChart.Root", startAngle, endAngle),
-        locale,
-        name,
-        part: "PieChart.Root",
-        maxSlices,
-        innerRadius,
-        padAngle,
-        max,
-        otherLabel,
-      }),
+      withItemReadout(
+        pieModel({
+          rows: data,
+          config: steadyConfig,
+          nameKey,
+          valueKey,
+          qualityKey,
+          valueFormat: steadyFormat,
+          sweep: parseSweep("PieChart.Root", startAngle, endAngle),
+          locale,
+          name,
+          part: "PieChart.Root",
+          maxSlices,
+          innerRadius,
+          padAngle,
+          max,
+          otherLabel,
+        })
+      ),
     [
       data,
       steadyConfig,

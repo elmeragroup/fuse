@@ -3,9 +3,11 @@
  * per-edge quadrilaterals an Area fills, and the spoke and series a pointer picks. The radius is a
  * value axis, the center is the domain's minimum, and a fill always encodes distance from 0.
  */
+import type { RadarDrawing } from "../chart-polar-model";
 import { linearScale, scaleTicks } from "./linear-scale";
 import { polarPoint, turnOf } from "./polar-angle";
 import type { PolarPoint } from "./polar-angle";
+import type { MarkCover } from "./ring-labels";
 import { pathNumber } from "./rounding";
 import { valueDomain } from "./value-domain";
 import type { ValueDomain } from "./value-domain";
@@ -306,4 +308,75 @@ export function loneVertices(vertices: readonly (PolarPoint | null)[]): readonly
  */
 export function dotsPath(points: readonly PolarPoint[]): string {
   return points.map(({ x, y }) => `M${pathNumber(x)},${pathNumber(y)}h0`).join("");
+}
+
+/**
+ * A ring's path: a polygon through every spoke, or a circle.
+ *
+ * @param radius - The ring's radius.
+ * @param count - The spoke count.
+ * @param variant - The ring's shape. Fewer than 3 spokes draw a circle.
+ * @returns The path.
+ */
+export function radarRingPath(radius: number, count: number, variant: "polygon" | "circle"): string {
+  if (variant === "circle" || count < 3) {
+    const r = pathNumber(radius);
+    return `M0,${pathNumber(-radius)}A${r},${r} 0 1 1 0,${r}A${r},${r} 0 1 1 0,${pathNumber(-radius)}Z`;
+  }
+  return `${Array.from({ length: count }, (_, index) => {
+    const { x, y } = polarPoint(spokeAngle(index, count), radius);
+    return `${index === 0 ? "M" : "L"}${pathNumber(x)},${pathNumber(y)}`;
+  }).join("")}Z`;
+}
+
+/**
+ * The rings a radar draws: each tick's radius past the center, the zero ring among them.
+ *
+ * @param radar - The radar's drawing.
+ * @returns Each ring's radius, in the unit of the outer radius, and whether it is the zero ring.
+ */
+export function radarRingsOf(
+  radar: RadarDrawing
+): readonly { readonly radius: number; readonly zero: boolean }[] {
+  const radius = radarRadius(radar.domain, 1);
+  return radar.ticks.flatMap((tick) => {
+    const r = radius(tick);
+    return r > 1e-9 ? [{ radius: r, zero: radar.zero !== null && tick === 0 }] : [];
+  });
+}
+
+/** How near a series' edge or vertex a point counts as covered, in CSS pixels: half the stroke and a dot. */
+const EDGE_REACH = 4;
+
+/** A point's distance from a segment. */
+function segmentDistance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+}
+
+/**
+ * Whether a radar's series at rest cover a point: within reach of any polygon edge or vertex.
+ *
+ * @param radar - The radar's drawing.
+ * @returns The cover test a ring label reads.
+ */
+export function radarCover(radar: RadarDrawing): MarkCover {
+  const radius = radarRadius(radar.domain, 1);
+  return (x, y, dial) =>
+    radar.series.some((series) => {
+      const points = series.values.map((value, index) =>
+        value === null ? null : polarPoint(spokeAngle(index, radar.count), radius(value))
+      );
+      return points.some((point, index) => {
+        if (point === null) return false;
+        const next = points[(index + 1) % points.length] ?? null;
+        const ax = point.x * dial;
+        const ay = point.y * dial;
+        if (next === null) return Math.hypot(x - ax, y - ay) <= EDGE_REACH;
+        return segmentDistance(x, y, ax, ay, next.x * dial, next.y * dial) <= EDGE_REACH;
+      });
+    });
 }

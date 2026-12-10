@@ -7,8 +7,10 @@
  */
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+
 import { useActiveIndex } from "./chart-active-point";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartTooltipTotalProps } from "./chart-tooltip-total";
 import { TooltipTotalRow } from "./chart-tooltip-total-row";
 

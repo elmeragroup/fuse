@@ -11,17 +11,21 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { radarDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
 import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { TRACK_GROW, TRACK_GROW_DURATION } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
-import { radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import {
+  radarRingPath,
+  radarRingsOf,
+  spokeAngle,
+} from "@elmeragroup/fuse-core/components/chart/layout/radar";
 import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
 import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
 import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 import { useChartFollower } from "./chart-followers";
-import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { RadarDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps } from "./chart-types";
 
 /**
@@ -38,27 +42,6 @@ export type RadarChartGridProps = ChartLayerProps & {
 };
 
 const EXTEND = springEasing(CHART_SPRINGS.extend);
-
-/** A ring's path: a polygon through every spoke, or a circle. */
-function ringPath(radius: number, count: number, variant: "polygon" | "circle"): string {
-  if (variant === "circle" || count < 3) {
-    const r = pathNumber(radius);
-    return `M0,${pathNumber(-radius)}A${r},${r} 0 1 1 0,${r}A${r},${r} 0 1 1 0,${pathNumber(-radius)}Z`;
-  }
-  return `${Array.from({ length: count }, (_, index) => {
-    const { x, y } = polarPoint(spokeAngle(index, count), radius);
-    return `${index === 0 ? "M" : "L"}${pathNumber(x)},${pathNumber(y)}`;
-  }).join("")}Z`;
-}
-
-/** The rings a radar draws: each tick's radius past the center, the zero ring among them. */
-function ringsOf(radar: RadarDrawing): readonly { readonly radius: number; readonly zero: boolean }[] {
-  const radius = radarRadius(radar.domain, 1);
-  return radar.ticks.flatMap((tick) => {
-    const r = radius(tick);
-    return r > 1e-9 ? [{ radius: r, zero: radar.zero !== null && tick === 0 }] : [];
-  });
-}
 
 /**
  * The rings and spokes. When the radius domain reaches below 0 it draws the zero ring solid. Its
@@ -102,12 +85,12 @@ export function RadarChartGrid({ variant = "polygon", className, style }: RadarC
         "--_extend-easing": EXTEND.easing,
         ...style,
       }}>
-      {ringsOf(radar).map(({ radius, zero }, index) => (
+      {radarRingsOf(radar).map(({ radius, zero }, index) => (
         <path
           key={radius}
           data-slot="radar-chart-grid-ring"
           data-zero={zero ? "" : undefined}
-          d={ringPath(radius, count, variant)}
+          d={radarRingPath(radius, count, variant)}
           style={{ "--chart-slot": index }}
         />
       ))}

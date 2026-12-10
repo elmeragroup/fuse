@@ -8,26 +8,23 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
 import type { ChartMotion, MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import {
-  clockXY,
-  curveIndex,
-  entranceFrame,
-  ownerSlot,
-  radiusInCurve,
-  slotVertex,
-} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
-import type { CurveIndex } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
-import { turnOf, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { ClockSeries } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import { ownerSlot } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { PolarFollow } from "@elmeragroup/fuse-core/dom/chart/chart-polar-follow";
+import {
+  clockDotStretch,
+  clockRadiusAt,
+  risenFrame,
+  writeClockDot,
+} from "@elmeragroup/fuse-core/dom/chart/clock-chart-marks";
+import type { RisenFrame } from "@elmeragroup/fuse-core/dom/chart/clock-chart-marks";
 
 import { useChartFollower } from "./chart-followers";
-import type { ClockSeries } from "./chart-polar-context";
-import { STRETCH_SPAN } from "./chart-polar-follow";
-import type { PolarFollow } from "./chart-polar-follow";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
-import type { ChartCurve, ChartLayerProps } from "./chart-types";
+import type { ChartLayerProps } from "./chart-types";
 import { seriesCurve, useClockPlacement, useClockSeries } from "./clock-chart-part";
 
 /**
@@ -64,43 +61,11 @@ type DotLook = {
   readonly index: { current: RisenFrame | null };
 };
 
-/** A loop frame's numbers risen as far as the entrance has, and their curve's index, if any. */
-type RisenFrame = {
-  readonly raw: MarkValues;
-  readonly curve: ChartCurve | null;
-  readonly values: readonly number[];
-  readonly index: CurveIndex | null;
-};
-
 /** The entrance frame of the loop's numbers and its curve index, built once per loop frame and curve. */
-function risenFrame(look: DotLook, raw: MarkValues): RisenFrame {
-  const curve = seriesCurve(look.motion, look.key);
-  const known = look.index.current;
-  if (known?.raw === raw && known.curve === curve) return known;
-  const { values } = entranceFrame(raw);
-  const frame = {
-    raw,
-    curve,
-    values,
-    index: curve === null ? null : curveIndex(values, look.series.slots, curve),
-  };
+function frameOf(look: DotLook, raw: MarkValues): RisenFrame {
+  const frame = risenFrame(look.index.current, raw, seriesCurve(look.motion, look.key), look.series.slots);
   look.index.current = frame;
   return frame;
-}
-
-/**
- * The radius the series draws at an angle in a loop frame: its Line's or Area's curve, or, for a
- * series drawn only as Columns or Dots, the tip of the reading that owns the slot under the angle.
- */
-function radiusAt(look: DotLook, raw: MarkValues, angle: number): number | null {
-  const { slots } = look.series;
-  const { values, index } = risenFrame(look, raw);
-  if (index !== null) return radiusInCurve(index, angle);
-  const count = slots.states.length;
-  if (count === 0) return null;
-  const turned = turnOf(angle);
-  const own = ownerSlot(slots.states, Math.min(count - 1, Math.floor((turned / 360) * count)));
-  return slots.states[own] === "reading" ? slotVertex(values, own).radius : null;
 }
 
 /**
@@ -110,33 +75,25 @@ function radiusAt(look: DotLook, raw: MarkValues, angle: number): number | null 
  */
 function placeDot(group: SVGGElement, look: DotLook, values: MarkValues): void {
   const angle = look.follow.shown();
-  const radius = angle === null || !look.active.current ? null : radiusAt(look, values, angle);
-  writeAttribute(group, "data-value", radius === null ? null : "");
-  if (angle === null || radius === null) return;
-  const { x, y } = clockXY({ angle, radius });
-  for (const path of group.querySelectorAll("path"))
-    writeAttribute(path, "d", `M${pathNumber(x)},${pathNumber(y)}h0`);
+  const radius =
+    angle === null || !look.active.current
+      ? null
+      : clockRadiusAt(look.series.slots, frameOf(look, values), angle);
+  writeClockDot(group, angle, radius);
 }
 
 /**
- * How far the dot moves per radian of turn at an angle, in outer radii, along its series' curve:
- * the curve's radius and its slope together, so a steep flank stretches the turn, or the radius
- * alone on a stepped series. Null while no slot is active or the series draws nothing about the
- * angle.
+ * How far the dot moves per radian of turn at an angle, in outer radii, along its series' curve,
+ * or null while no slot is active or the series draws nothing about the angle.
  */
 function dotStretch(look: DotLook, angle: number): number | null {
   if (!look.active.current) return null;
   const values = look.drawn.current ?? look.series.rest;
-  const at = radiusAt(look, values, angle);
-  // A stepped series, a Column's tips or a step curve, keeps its radius across a slot and jumps at
-  // the slot's edge. The dot makes that jump in one frame at any pace, so slowing the hand there
-  // gains nothing and makes it stutter. Its stretch is the radius alone.
-  const curve = seriesCurve(look.motion, look.key);
-  if (curve === null || curve === "step" || curve === "step-before" || curve === "step-after") return at;
-  const before = radiusAt(look, values, angle - STRETCH_SPAN);
-  const after = radiusAt(look, values, angle + STRETCH_SPAN);
-  if (at === null || before === null || after === null) return null;
-  return Math.hypot(at, (after - before) / ((2 * STRETCH_SPAN * Math.PI) / 180));
+  return clockDotStretch(
+    (at) => clockRadiusAt(look.series.slots, frameOf(look, values), at),
+    seriesCurve(look.motion, look.key),
+    angle
+  );
 }
 
 /** Draws the active dot in this loop frame's numbers, so it follows its series' tween. */

@@ -10,45 +10,29 @@ import type { ReactElement, RefObject } from "react";
 
 import { BAR_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import {
-  columnAxis,
-  columnFloorSpan,
-  columnSpan,
-  wedgePad,
-} from "@elmeragroup/fuse-core/components/chart/layout/clock";
-import {
-  clockWedges,
-  entranceFrame,
-  slotAt,
-} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
-import {
-  DECIMATE_ABOVE,
-  bucketEdges,
-  m4Indexes,
-} from "@elmeragroup/fuse-core/components/chart/layout/decimate";
-import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
-import type { StackSeat } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
-
-import { valueGlow } from "./chart-glow-filter";
-import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
-import { PolarHatch } from "./chart-polar-hatch";
-import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
-import { useStackSeat } from "./chart-stack-floors";
-import { useSvgIdPrefix } from "./chart-svg-id";
-import type { ChartDatum, ChartLayerProps } from "./chart-types";
+import type { ClockDrawing, ClockSeries } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import {
   DIAL_REGION,
   NOMINAL_RADIUS,
   assertClockBaseline,
   clockDatumSlots,
-  groupOf,
   paintOf,
-  retuneGlow,
-  useClockPlacement,
-  useClockSeries,
-  writeReveal,
-} from "./clock-chart-part";
+  wedgeFloorSpans,
+  wedgeGroups,
+} from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
+import type { DialMeasure } from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
+import { entranceFrame } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { StackSeat } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
+import { retuneGlow, writeGroups, writeReveal } from "@elmeragroup/fuse-core/dom/chart/clock-chart-marks";
+
+import { valueGlow } from "./chart-glow-filter";
+import { PolarHatch } from "./chart-polar-hatch";
+import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
+import { useStackSeat } from "./chart-stack-floors";
+import { useSvgIdPrefix } from "./chart-svg-id";
+import type { ChartDatum, ChartLayerProps } from "./chart-types";
+import { useClockPlacement, useClockSeries } from "./clock-chart-part";
 
 /**
  * Props for `ClockChart.Column`, a closed part.
@@ -70,12 +54,6 @@ export type ClockChartColumnProps = ChartLayerProps & {
   emphasisLabel?: string;
 };
 
-/** The constant gap between two wedges, in CSS pixels. */
-const WEDGE_GAP = 2;
-
-/** The measured dial: CSS pixels per unit of the outer radius and the device pixel ratio. */
-type DialMeasure = { readonly scale: number; readonly dpr: number };
-
 /** What a column writer reads beside its numbers. */
 type ColumnLook = {
   readonly series: ClockSeries;
@@ -87,76 +65,6 @@ type ColumnLook = {
   readonly drawn: { current: MarkValues | null };
 };
 
-/**
- * The slots a series' columns draw at a radius. Up to 2,000 slots, every slot draws. Past that, M4
- * decimation splits the slots into about one bucket per CSS pixel of the dial's circumference and
- * keeps the first, last, lowest and highest reading in each bucket. Slots with a missing reading
- * count toward the 2,000.
- */
-function shownAt(series: ClockSeries, radius: number): readonly number[] {
-  if (series.values.length <= DECIMATE_ABOVE) return series.shown;
-  const known = decimations.get(series);
-  const columns = Math.round(2 * Math.PI * radius);
-  if (known?.columns === columns) return known.shown;
-  const shown = m4Indexes(series.values, bucketEdges(series.values.length, Math.max(1, columns)));
-  decimations.set(series, { columns, shown });
-  return shown;
-}
-
-/** Each series' decimated slots for the last dial width it drew at. */
-const decimations = new WeakMap<
-  ClockSeries,
-  { readonly columns: number; readonly shown: readonly number[] }
->();
-
-/**
- * A series' wedges in a frame, by group, at a measured dial: each wedge's pad and its floor along its
- * radius, unless `keeps` says its stack's floor lies on another segment.
- */
-function wedgeGroups(
-  series: ClockSeries,
-  clock: ClockDrawing,
-  values: MarkValues,
-  measure: DialMeasure,
-  emphasized: ReadonlySet<number>,
-  keeps: ReadonlyMap<number, boolean> | null
-): Map<string, string> {
-  const radius = measure.scale > 0 ? measure.scale : NOMINAL_RADIUS;
-  const { dpr } = measure;
-  const axis = columnAxis(radius, dpr);
-  const pad = wedgePad(clock.count, radius, WEDGE_GAP, dpr);
-  const padded = { padAngle: pad.padAngle, padRadius: pad.padRadius / radius, devicePixels: radius * dpr };
-  const span = (slot: number, base: number, tip: number): readonly [number, number] => {
-    if (keeps === null || keeps.get(slot) === true) {
-      const [from, to] = columnSpan(axis, base * radius, tip * radius);
-      return [from / radius, to / radius];
-    }
-    const snap = (edge: number): number => Math.round(edge * radius * dpr) / dpr / radius;
-    return [snap(Math.min(base, tip)), snap(Math.max(base, tip))];
-  };
-  const shown = shownAt(series, radius);
-  // A wedge's group composes its step, its time and its quality, so a marked wedge keeps its paint.
-  const groups = clockWedges(
-    values,
-    series.slots,
-    shown,
-    padded,
-    span,
-    (slot) => `${groupOf(series, clock, slot)}${series.slots.marked[slot] === true ? "-marked" : ""}`
-  );
-  const emphasis = clockWedges(
-    values,
-    series.slots,
-    shown.filter((slot) => emphasized.has(slot)),
-    padded,
-    span,
-    () => "emphasis"
-  );
-  const all = new Map(groups);
-  all.set("emphasis", emphasis.get("emphasis") ?? "");
-  return all;
-}
-
 /** Draws a column's frame: every wedge with its pad and its floor, and its stack's floors settled. */
 function drawColumns(group: SVGGElement, look: ColumnLook | null, values: MarkValues): void {
   if (look === null) return;
@@ -165,23 +73,14 @@ function drawColumns(group: SVGGElement, look: ColumnLook | null, values: MarkVa
   const { series, clock, seat, emphasized } = look;
   const measure = look.measure.current;
   const write = (keeps: ReadonlyMap<number, boolean> | null): void => {
-    const groups = wedgeGroups(series, clock, frame.values, measure, emphasized, keeps);
-    for (const path of group.querySelectorAll("path[data-group]")) {
-      writeAttribute(path, "d", groups.get(path.getAttribute("data-group") ?? "") ?? "");
-    }
+    writeGroups(group, wedgeGroups(series, clock, frame.values, measure, emphasized, keeps));
     writeReveal(group, frame.reveal);
   };
   if (seat === null) {
     write(null);
     return;
   }
-  const radius = measure.scale > 0 ? measure.scale : NOMINAL_RADIUS;
-  const axis = columnAxis(radius, measure.dpr);
-  const spans = shownAt(series, radius).flatMap((slot) => {
-    if (series.slots.states[slot] !== "reading") return [];
-    const [, , base, tip] = slotAt(frame.values, slot);
-    return [columnFloorSpan(axis, slot, series.key, base * radius, tip * radius)];
-  });
+  const { axis, spans } = wedgeFloorSpans(series, frame.values, measure);
   seat.floors.draw(seat.mark, seat.stack, spans, axis, (kept) => {
     write(new Map(spans.map((span, index) => [span.from, kept[index] === 1])));
   });

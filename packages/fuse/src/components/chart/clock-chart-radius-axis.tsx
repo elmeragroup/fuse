@@ -8,17 +8,16 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import { clockCover } from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
 import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
-import { ownerSlot, slotAt } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
-import { boxPercent, turnOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { ringAnchor } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
-import type { MarkCover } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { useLocale } from "../../intl/locale-context";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { ClockDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
 
 /**
@@ -34,35 +33,6 @@ export type ClockChartRadiusAxisProps = ChartLayerProps & {
    */
   format?: ValueFormat;
 };
-
-/**
- * Whether a clock's marks at rest cover a point: a slot's band between its base and its tip, at the
- * slot's angles, in any series, as its Column, Area or Line would draw it. A Line draws only its tip,
- * so the band is the most a series' mark can cover. The point's angle names its slot, as the pick
- * finds it, and the cover reads only the records that can hold that angle: the slot's and its two
- * neighbors', which share its edges, each with every slot its coarse slot spans.
- */
-function clockCover(clock: ClockDrawing): MarkCover {
-  const { count } = clock;
-  return (x, y, radius) => {
-    if (count === 0) return false;
-    const share = Math.hypot(x, y) / radius;
-    const angle = turnOf((Math.atan2(x, -y) * 180) / Math.PI);
-    const slot = Math.min(count - 1, Math.floor((angle / 360) * count));
-    const near = [(slot + count - 1) % count, slot, (slot + 1) % count];
-    return clock.series.some(({ rest, slots }) =>
-      near.some((candidate) => {
-        const owner = ownerSlot(slots.states, candidate);
-        for (let at = owner; at < count && (at === owner || slots.states[at] === "covered"); at += 1) {
-          const [start, end, base, tip] = slotAt(rest, at);
-          if (angle >= start && angle <= end && share >= Math.min(base, tip) && share <= Math.max(base, tip))
-            return true;
-        }
-        return false;
-      })
-    );
-  };
-}
 
 /**
  * The ring values beside the 12 o'clock spoke, each on its ring, or beside the 6 o'clock spoke

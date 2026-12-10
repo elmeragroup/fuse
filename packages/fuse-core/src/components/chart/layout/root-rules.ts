@@ -1,6 +1,7 @@
-// The rules a cartesian Root checks on its own props before it builds a model, and the scalar key
-// its range props compare by. Both renderers' Roots throw these, so they share one wording.
-import type { ChartConfig, ChartRow, ChartScalar } from "../chart-types";
+// The rules a cartesian Root and a clock's dial check on their own props before they build a model,
+// and the scalar key a range prop compares by. Both renderers' Roots throw these, so they share one
+// wording.
+import type { ChartClockCycle, ChartConfig, ChartRow, ChartScalar } from "../chart-types";
 import type { Interval } from "../format/time-format";
 import { intervalNests } from "./coarse-slots";
 import { ChartCompositionError } from "./errors";
@@ -101,6 +102,62 @@ export const assertConfigAxis = <Icon>(
     );
   }
 };
+
+/**
+ * Whether a slot length nests in a cycle: a day takes quarter-hours or hours, a week hours or days,
+ * and a year hours, days or months.
+ *
+ * @param cycle - The dial's cycle.
+ * @param unit - The slot length.
+ * @returns Whether the cycle holds whole slots of it.
+ */
+const nestsIn = (cycle: ChartClockCycle, unit: string): boolean =>
+  (cycle === "day" && (unit === "quarter-hour" || unit === "hour")) ||
+  (cycle === "week" && (unit === "hour" || unit === "day")) ||
+  (cycle === "year" && (unit === "hour" || unit === "day" || unit === "month"));
+
+/**
+ * Throws for a clock dial with no zone, an interval that does not nest in the cycle, or a series
+ * interval that does not nest in both.
+ *
+ * @param cycle - The dial's cycle.
+ * @param interval - Root's interval.
+ * @param config - Root's config.
+ * @param timeZone - The dial's zone, from the Root or the locale provider.
+ * @throws {ChartCompositionError} `time-axis-without-zone` or `interval-not-nested`.
+ */
+export function assertDial<Icon>(
+  cycle: ChartClockCycle,
+  interval: Interval,
+  config: ChartConfig<Icon>,
+  timeZone: string | undefined
+): asserts timeZone is string {
+  if (timeZone === undefined) {
+    throw new ChartCompositionError(
+      "ClockChart.Root",
+      "time-axis-without-zone",
+      'draws a dial with no time zone. Pass timeZone on the Root or on LocaleProvider, the IANA zone of the data\'s market, such as "Europe/Oslo".'
+    );
+  }
+  if (!nestsIn(cycle, interval)) {
+    throw new ChartCompositionError(
+      "ClockChart.Root",
+      "interval-not-nested",
+      `has interval ${JSON.stringify(interval)}, which does not nest the ${JSON.stringify(cycle)} cycle. A day takes quarter-hours or hours, a week hours or days, and a year hours, days or months.`
+    );
+  }
+  for (const [key, entry] of Object.entries(config)) {
+    const own = entry.interval;
+    if (own === undefined) continue;
+    if (!nestsIn(cycle, own) || !intervalNests(interval, own)) {
+      throw new ChartCompositionError(
+        "ClockChart.Root",
+        "interval-not-nested",
+        `has config ${JSON.stringify(key)} interval ${JSON.stringify(own)}, which does not nest Root's ${JSON.stringify(interval)} inside the ${JSON.stringify(cycle)} cycle.`
+      );
+    }
+  }
+}
 
 /**
  * A scalar as text that tells a `Date`, a number and a string apart.

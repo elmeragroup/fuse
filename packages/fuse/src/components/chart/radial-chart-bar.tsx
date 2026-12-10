@@ -19,19 +19,21 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { radialDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import type { RadialRing } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { ringTrack } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
 import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
 import { sweepOf, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { DIAL_MARKS } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import { DIAL_MARKS, paintAt, segmentsOf } from "@elmeragroup/fuse-core/components/chart/layout/rings";
 import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import { ringDash, ringFrameOf } from "@elmeragroup/fuse-core/dom/chart/chart-ring-frame";
+import type { RingFrame, RingPlace } from "@elmeragroup/fuse-core/dom/chart/chart-ring-frame";
 
-import { radialDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { PolarContextValue, RadialRing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
+import type { PolarContextValue } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
-import { ringDash, ringFrameOf } from "./chart-ring-frame";
-import type { RingFrame, RingPlace } from "./chart-ring-frame";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
 
@@ -51,41 +53,12 @@ export type RadialChartBarProps = ChartLayerProps & {
 /** The rings' hover spring, the Motion table's 400/25, sampled once. */
 const HOVER = springEasing(CHART_SPRINGS.pop);
 
-/** The degrees one gradient segment spans. */
-const SEGMENT = 6;
-
 /** What a ring's writer reads beside its numbers. */
 type RingLook = { readonly frame: RingFrame; readonly key: string; readonly place: RingPlace };
 
 /** Hands a ring's angle this frame to the chart's frame, which paints it with the measured floor. */
 function writeRing(node: SVGPathElement, look: RingLook, values: MarkValues): void {
   look.frame.record(look.key, node, values, look.place);
-}
-
-/** The color a role list paints at a share of the sweep, its base at the start and its tip at the end. */
-function paintAt(stops: readonly string[], share: number): string {
-  const ordered = stops.toReversed();
-  if (ordered.length < 2) return ordered[0] ?? "currentColor";
-  const at = share * (ordered.length - 1);
-  const index = Math.min(ordered.length - 2, Math.floor(at));
-  const mix = Math.round((at - index) * 100);
-  return `color-mix(in oklab, ${ordered[index + 1] ?? ""} ${String(mix)}%, ${ordered[index] ?? ""})`;
-}
-
-/** The 6° segments a role list's ring paints along its sweep. */
-function segmentsOf(
-  sweep: Sweep
-): readonly { readonly start: number; readonly end: number; readonly share: number }[] {
-  const count = Math.max(1, Math.ceil(sweep.width / SEGMENT));
-  return Array.from({ length: count }, (_, index) => {
-    const from = (index * sweep.width) / count;
-    const to = ((index + 1) * sweep.width) / count;
-    return {
-      start: sweep.start + from * sweep.direction,
-      end: sweep.start + to * sweep.direction,
-      share: (from + to) / 2 / sweep.width,
-    };
-  });
 }
 
 /** One ring: its value's path, mask or dots, and its scale group. */
