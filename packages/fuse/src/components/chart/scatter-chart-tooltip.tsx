@@ -18,25 +18,19 @@ import { dotCenter } from "@elmeragroup/fuse-core/components/chart/layout/scatte
 import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import { ROOF_GAP } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
+import { dotOf, scatterPaint } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
+import { axisNames, yFormatOf } from "@elmeragroup/fuse-core/components/chart/scatter-chart-text";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
 
 import { OverlayPortal } from "../overlay/overlay-portal";
 import { chartTakesPress, useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartDomProps, ChartLayerProps, ValueFormat } from "./chart-types";
-import {
-  dotOf,
-  scatterPaint,
-  useScatterFrame,
-  useScatterRoot,
-  useWalk,
-  walkOf,
-} from "./scatter-chart-context";
+import { useScatterFrame, useScatterRoot, useWalk, walkOf } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { SeriesSwatch } from "./scatter-chart-legend";
 import { useScatterStore } from "./scatter-chart-store";
 import { pickPoint, tapPoint } from "./scatter-chart-surface";
-import { axisNames, yFormatOf } from "./scatter-chart-text";
 
 /**
  * Props for `ScatterChart.Tooltip`, a closed part.

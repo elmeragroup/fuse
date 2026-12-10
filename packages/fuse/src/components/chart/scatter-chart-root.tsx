@@ -17,6 +17,8 @@ import type {
   ScatterIssue,
   ScatterModel,
 } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { scatterGlides } from "@elmeragroup/fuse-core/components/chart/scatter-chart-store";
+import { scatterDescription } from "@elmeragroup/fuse-core/components/chart/scatter-chart-text";
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
@@ -48,7 +50,6 @@ import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { createScatterStore } from "./scatter-chart-store";
 import type { ScatterStore } from "./scatter-chart-store";
 import { ScatterStatus, ScatterSurface } from "./scatter-chart-surface";
-import { scatterDescription } from "./scatter-chart-text";
 
 /**
  * Props for `ScatterChart.Root`, the root of scatter charts and of curves over a numeric x.
@@ -132,12 +133,6 @@ export type ScatterChartRootProps<
      */
     children?: ReactNode;
   };
-
-/**
- * Above this many points a data update snaps the domains. Each glide frame redraws every path, and
- * past a few thousand points that costs more than the glide is worth.
- */
-const GLIDE_LIMIT = 5_000;
 
 /** A scatter issue names its own row, so no slot maps to one. */
 const NO_SLOT_ROWS: readonly number[] = [];
@@ -249,7 +244,7 @@ export function ScatterChartRoot<
   let { glides } = taken;
   if (taken.model !== model) {
     const previous = taken.model;
-    glides = !previous.empty && !reduced && model.count <= GLIDE_LIMIT && store.get().phase === "started";
+    glides = scatterGlides(previous, model, { reduced, started: store.get().phase === "started" });
     setTaken({ model, glides });
   }
   const domains = useMemo((): ScatterDomains => ({ x: model.x.domain, y: model.y.domain }), [model]);

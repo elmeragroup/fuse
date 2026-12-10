@@ -6,20 +6,10 @@
  * whole pixels. A series' points draw as one path of zero-length subpaths, `M x y h0` each, whose
  * round caps are the dots, so 100 000 points cost one element per series.
  */
-import {
-  curveBasis,
-  curveBumpX,
-  curveLinear,
-  curveMonotoneX,
-  curveNatural,
-  curveStep,
-  curveStepAfter,
-  curveStepBefore,
-  line,
-} from "d3-shape";
-import type { CurveFactory } from "d3-shape";
+import { line } from "d3-shape";
 
-import type { ChartCurve } from "../chart-types";
+import type { ScatterCurve } from "../chart-types";
+import { curveAlongX } from "./curve-along-x";
 import { devicePixel } from "./plot-frame";
 import type { PlotBox } from "./plot-frame";
 import { pathNumber } from "./rounding";
@@ -33,14 +23,6 @@ export type ScatterFrame = {
 
 /** A point in CSS pixels from the plot's top left. */
 export type PlotPoint = { readonly x: number; readonly y: number };
-
-/**
- * The curves `ScatterChart.Line` takes: `ChartCurve` without `"monotone-y"`, which has no meaning over
- * an x-sorted series.
- *
- * @beta
- */
-export type ScatterCurve = Exclude<ChartCurve, "monotone-y">;
 
 /**
  * Where an x value lands, in CSS pixels from the plot's left edge, unsnapped.
@@ -158,33 +140,6 @@ export function pointsPath(
     path += `M${pathNumber(snapped(snapX, box.left, along))} ${pathNumber(snapped(snapY, box.top, down))}h0`;
   }
   return path;
-}
-
-/**
- * The d3 curve of a scatter curve, along x, which a scatter Line and a live line draw through.
- *
- * @param curve - The curve.
- * @returns The d3-shape curve factory.
- */
-export function curveAlongX(curve: ScatterCurve): CurveFactory {
-  switch (curve) {
-    case "linear":
-      return curveLinear;
-    case "monotone":
-      return curveMonotoneX;
-    case "natural":
-      return curveNatural;
-    case "step":
-      return curveStep;
-    case "step-before":
-      return curveStepBefore;
-    case "step-after":
-      return curveStepAfter;
-    case "bump":
-      return curveBumpX;
-    case "basis":
-      return curveBasis;
-  }
 }
 
 /**

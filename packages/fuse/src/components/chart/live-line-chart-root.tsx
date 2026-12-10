@@ -16,6 +16,12 @@ import {
   parseLiveLatest,
   parseLiveSeries,
 } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import { liveDescription } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+import type {
+  LiveLineChartTimeFormat,
+  LiveText,
+} from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+import { createLiveStore } from "@elmeragroup/fuse-core/components/chart/live-line-store";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
@@ -38,11 +44,9 @@ import type {
   ChartInstant,
   ValueFormat,
 } from "./chart-types";
-import { createLiveStore, useShownFeed } from "./live-line-chart-context";
+import { useShownFeed } from "./live-line-chart-context";
 import type { LiveLineRootContextValue } from "./live-line-chart-context";
 import { LiveSurface, useActiveFollowsFrame } from "./live-line-chart-surface";
-import { liveDescription } from "./live-line-chart-text";
-import type { LiveLineChartTimeFormat, LiveText } from "./live-line-chart-text";
 
 /**
  * One reading of a live line chart.

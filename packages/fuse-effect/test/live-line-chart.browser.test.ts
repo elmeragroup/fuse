@@ -1,0 +1,541 @@
+// LiveLineChart in Chromium, over its markup and chart.css. Units under test: the live core, its
+// one runtime mount and the parts, from the readings to the drawn line, the live dot, the badge,
+// the axes, the keyboard walk, the pointer pick, the crosshair, the tooltip, the table and pausing,
+// and what a running window costs: the renders and the DOM changes its frames make.
+// Oracles, written by hand as React Fuse's live-line-chart.browser.test.tsx writes them: pixels on
+// a 300 by 124 px plot whose 30 s window ends at the latest of three readings, 0 at 14:00:00, 50 at
+// 14:00:10 and 100 at 14:00:20 Oslo time, which sit at 100, 200 and 300 px across, and whose domain
+// [−12, 112] puts a value v at 112 − v px from the top; names, tick labels and rows by hand; and a
+// MutationObserver's record of what the frames write.
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { nextFrames, pollFrames } from "../../fuse/test/animation-frames";
+import { pointerAt } from "../../fuse/test/chart/marks";
+import { roleNamed } from "../../fuse/test/role-named.ts";
+import "../dist/chart.css";
+import "../dist/styles.css";
+import "../dist/themes.css";
+import { LiveLineChart } from "../src/chart";
+import type { LiveLineChartPoint } from "../src/chart";
+import { LocaleProvider } from "../src/locale-provider";
+import { mountEffect } from "./mount";
+import { shadowRoot } from "./shadow-root";
+
+const NBSP = " ";
+
+/** 14:00:00 in Oslo on 16 October 2026, under summer time. */
+const NOON = Date.UTC(2026, 9, 16, 12);
+const SECOND = 1_000;
+
+const READINGS: readonly LiveLineChartPoint[] = [
+  { time: NOON, value: 0 },
+  { time: new Date(NOON + 10 * SECOND), value: 50 },
+  { time: NOON + 20 * SECOND, value: 100 },
+];
+
+/** Three readings that end at mount, so the window that ends at the clock shows them. */
+const recentReadings = (): readonly LiveLineChartPoint[] => {
+  const now = Date.now();
+  return [
+    { time: now - 20 * SECOND, value: 0 },
+    { time: now - 10 * SECOND, value: 50 },
+    { time: now, value: 100 },
+  ];
+};
+
+/** The feeds a scene swaps between, by name. A case sets "recent" before it mounts. */
+const feeds = new Map<string, readonly LiveLineChartPoint[]>([
+  ["three", READINGS],
+  // A minute on, with none of the three readings left.
+  ["moved", [{ time: NOON + 80 * SECOND, value: 7 }]],
+  ["empty", []],
+]);
+
+const Body = Schema.Literals(["default", "readout", "axes", "own-formats", "formatted", "badge", "observed"]);
+type Body = typeof Body.Type;
+
+const SceneModel = Schema.Struct({
+  data: Schema.String,
+  paused: Schema.Boolean,
+  value: Schema.NullOr(Schema.Finite),
+  digits: Schema.Finite,
+  curve: Schema.Literals(["linear", "step"]),
+  area: Schema.Boolean,
+  name: Schema.String,
+});
+
+const Scene = UiSchema.TaggedEnum({
+  SetData: { data: Schema.String },
+  SetPaused: { paused: Schema.Boolean },
+  SetValue: { value: Schema.NullOr(Schema.Finite) },
+  SetDigits: { digits: Schema.Finite },
+  SetStep: {},
+  ShowArea: {},
+  Renamed: {},
+});
+
+const SceneProps = Schema.Struct({
+  body: Body,
+  width: Schema.Finite,
+  data: Schema.String,
+  paused: Schema.Boolean,
+  windowMs: Schema.Finite,
+});
+type SceneProps = typeof SceneProps.Type;
+
+/** How often the chart's view ran, which a frame of a running window leaves alone. */
+let renders = 0;
+
+/** The buttons a case presses, by id, each with the message it sends. */
+const ACTIONS = [
+  ["data-three", Scene.SetData({ data: "three" })],
+  ["data-moved", Scene.SetData({ data: "moved" })],
+  ["data-empty", Scene.SetData({ data: "empty" })],
+  ["data-recent", Scene.SetData({ data: "recent" })],
+  ["data-later", Scene.SetData({ data: "later" })],
+  ["pause", Scene.SetPaused({ paused: true })],
+  ["run", Scene.SetPaused({ paused: false })],
+  ["value-12345", Scene.SetValue({ value: 12_345 })],
+  ["value-7", Scene.SetValue({ value: 7 })],
+  ["value-87", Scene.SetValue({ value: 87 })],
+  ["value-none", Scene.SetValue({ value: null })],
+  ["digits-1", Scene.SetDigits({ digits: 1 })],
+  ["curve-step", Scene.SetStep()],
+  ["area-on", Scene.ShowArea()],
+  ["rename", Scene.Renamed()],
+] as const;
+
+/** A live line chart with no axes in Oslo, so its plot is its whole frame at 124 px tall, in Bokmål. */
+const LiveScene = Html.component({
+  name: "LiveScene",
+  props: SceneProps,
+  model: SceneModel,
+  message: Scene,
+}).make({
+  init: ({ props }) => ({
+    data: props.data,
+    paused: props.paused,
+    value: null,
+    digits: 0,
+    curve: "linear" as const,
+    area: false,
+    name: "Pris",
+  }),
+  update: {
+    SetData: ($, { data }) => $.evolve({ data: () => data }),
+    SetPaused: ($, { paused }) => $.evolve({ paused: () => paused }),
+    SetValue: ($, { value }) => $.evolve({ value: () => value }),
+    SetDigits: ($, { digits }) => $.evolve({ digits: () => digits }),
+    SetStep: ($) => $.evolve({ curve: () => "step" as const }),
+    ShowArea: ($) => $.evolve({ area: () => true }),
+    Renamed: ($) => $.evolve({ name: () => "Spot" }),
+  },
+  view: (h, model) =>
+    h.div.children(
+      ...ACTIONS.map(([id, message]) =>
+        h.button.key(id).attrs({ type: "button", id }).on("click", message).children(id)
+      ),
+      h.button.attr("type", "button").children("før"),
+      LocaleProvider(h, {
+        props: { locale: "nb-NO", timeZone: "Europe/Oslo" },
+        view: () =>
+          h.div.attr("style", `width:${String(h.props.width)}px`).children(
+            LiveLineChart(h, {
+              label: "Spotpris nå",
+              props: {
+                data: feeds.get(model.data) ?? [],
+                value: model.value ?? undefined,
+                label: model.name,
+                valueFormat: { maximumFractionDigits: model.digits },
+                paused: model.paused,
+                windowMs: h.props.windowMs,
+              },
+              view: (live) => {
+                renders += 1;
+                const root = h.figure.attr("style", "--chart-plot-height:124px");
+                switch (h.props.body) {
+                  case "default":
+                    return live.root(
+                      root,
+                      live.line({ curve: "linear" }),
+                      live.liveDot(),
+                      live.crosshair(),
+                      live.tooltip(),
+                      live.table()
+                    );
+                  case "readout":
+                    return live.root(root, live.line({ curve: "linear" }), live.badge(), live.tooltip());
+                  case "axes":
+                    return live.root(root, live.grid(), live.yAxis(), live.xAxis());
+                  case "own-formats":
+                    return live.root(
+                      root,
+                      live.yAxis({ format: { minimumFractionDigits: 1 } }),
+                      live.xAxis({ format: { minute: "2-digit", second: "2-digit" } })
+                    );
+                  case "formatted":
+                    return live.root(root, live.yAxis({ format: { maximumFractionDigits: 1 } }));
+                  case "badge":
+                    return live.root(root, live.badge());
+                  case "observed":
+                    return live.root(
+                      root,
+                      model.area ? live.area({ curve: model.curve }) : null,
+                      live.line({ curve: model.curve })
+                    );
+                }
+              },
+            })
+          ),
+      })
+    ),
+});
+
+const mountLive = (scene: Partial<SceneProps> = {}, parent?: ParentNode) => {
+  const props: SceneProps = {
+    body: "default",
+    width: 300,
+    data: "three",
+    paused: true,
+    windowMs: 30_000,
+    ...scene,
+  };
+  const { host } = mountEffect(
+    (container, key) => BrowserHost.mount(LiveScene, props, container, { key }),
+    parent
+  );
+  return host;
+};
+
+/** Presses a scene button without moving focus, as an update from elsewhere does. */
+const press = (id: (typeof ACTIONS)[number][0]) => {
+  document.getElementById(id)?.click();
+};
+
+/** The line's `d`. The line is aria-hidden plot output, so its slot is the only locator. */
+const lineD = (host: HTMLElement) =>
+  host.querySelector('[data-slot="live-line-chart-line-path"]')?.getAttribute("d") ?? null;
+
+/** The live dot's place. The dot is aria-hidden plot output, so its slot is the only locator. */
+const dotAt = (host: HTMLElement) =>
+  host.querySelector('[data-slot="live-line-chart-live-dot"] > g')?.getAttribute("transform") ?? null;
+
+/** The crosshair's ring's place, or null while it hides. It is aria-hidden plot output. */
+const crosshairAt = (host: HTMLElement) => {
+  const group = host.querySelector('[data-slot="live-line-chart-crosshair"] > g');
+  if (group === null || group.hasAttribute("data-hidden")) return null;
+  return group.querySelector('[data-slot="chart-dot"]')?.getAttribute("transform") ?? null;
+};
+
+/** The tooltip's text, or null while it is closed. The popup is aria-hidden, so its slot locates it. */
+const tooltipText = (host: HTMLElement) =>
+  host.querySelector('[data-slot="live-line-chart-tooltip"] [data-slot="chart-tooltip"]')?.textContent ??
+  null;
+
+/** The focused option's name, position and set size. */
+const focused = (): readonly [string | null, string | null, string | null] => {
+  const element = document.activeElement;
+  return [
+    element?.getAttribute("aria-label") ?? null,
+    element?.getAttribute("aria-posinset") ?? null,
+    element?.getAttribute("aria-setsize") ?? null,
+  ];
+};
+
+const enterChart = async () => {
+  await userEvent.click(page.getByRole("button", { name: "før" }));
+  await userEvent.keyboard("{Tab}");
+};
+
+describe("LiveLineChart", () => {
+  it("draws the window's readings and puts the live dot on the right edge at the latest value", async () => {
+    const host = mountLive();
+    await expect.poll(() => lineD(host)).toBe("M100,112L200,62L300,12");
+    expect(dotAt(host)).toBe("translate(300 12)");
+  });
+
+  it("labels the paused window's round times and the domain's nice values, less the ticks at rest in a fade", async () => {
+    // A 400 px chart steps the time axis 10 s, and leaves out the ticks on the plot's edges, inside
+    // the 40 px fades. The domain [−12, 112] ticks every 20 from 0 to 100, and 0 and 100 sit 12 px
+    // inside the 16 px fades, so the axis and the grid leave them out.
+    const host = mountLive({ body: "axes", width: 400 });
+    const xTicks = () =>
+      [...host.querySelectorAll<HTMLElement>('[data-slot="chart-x-axis"] [data-slot="chart-x-tick"]')].map(
+        (tick) => [tick.textContent, Number.parseFloat(tick.style.getPropertyValue("--chart-at"))] as const
+      );
+    await expect.poll(() => xTicks().length).toBe(2);
+    const ticks = xTicks();
+    expect(ticks.map(([label]) => label)).toEqual(["14:00:00", "14:00:10"]);
+    const places = [1 / 3, 2 / 3];
+    for (const [index, [, at]] of ticks.entries()) expect(at).toBeCloseTo(places[index] ?? Number.NaN, 9);
+    const yTicks = [
+      ...host.querySelectorAll('[data-slot="chart-y-axis"] [data-part="ticks"] [data-slot="chart-y-tick"]'),
+    ].map((tick) => tick.textContent);
+    expect(yTicks).toEqual(["20", "40", "60", "80"]);
+    expect(host.querySelectorAll('[data-slot="chart-grid-line"]')).toHaveLength(4);
+  });
+
+  it("prints each axis in its own format over Root's", async () => {
+    // The same window as above: time ticks at 14:00:00 and 14:00:10 and value ticks from 20 to 80,
+    // printed as minutes and seconds and with one decimal in Bokmål, where Root prints none.
+    const host = mountLive({ body: "own-formats", width: 400 });
+    const labels = (axis: string) =>
+      [...host.querySelectorAll(`[data-slot="chart-${axis}-axis"] [data-slot="chart-${axis}-tick"]`)].map(
+        (tick) => tick.textContent
+      );
+    await expect.poll(() => labels("x").length).toBeGreaterThan(0);
+    const own = { x: ["00:00", "00:10"], y: ["20,0", "40,0", "60,0", "80,0"] };
+    expect({ x: labels("x"), y: labels("y") }).toEqual(own);
+    // New words for Root: the axes keep their own formats, where Root's would print 20 and 14:00:00.
+    const before = renders;
+    press("digits-1");
+    await expect.poll(() => renders).toBeGreaterThan(before);
+    await nextFrames(2);
+    expect({ x: labels("x"), y: labels("y") }).toEqual(own);
+  });
+});
+
+describe("the readout", () => {
+  it("walks the window's readings from the latest, with the tooltip on the walked one, and Escape dismisses it", async () => {
+    const host = mountLive();
+    await expect.poll(() => lineD(host)).not.toBeNull();
+    await enterChart();
+    expect(roleNamed("listbox", "Spotpris nå, datapunkter")).not.toBeNull();
+    expect(focused()).toEqual([`kl.${NBSP}14:00:20, Pris: 100`, "3", "3"]);
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(focused()).toEqual([`kl.${NBSP}14:00:10, Pris: 50`, "2", "3"]);
+    await expect.poll(() => tooltipText(host)).toBe("14:00:10Pris50");
+    // The paused chart runs no frame, and the step still draws the crosshair on the reading.
+    expect(crosshairAt(host)).toBe("translate(200 62)");
+    await userEvent.keyboard("{Home}");
+    expect(focused()[1]).toBe("1");
+    // The walk stops at its ends.
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(focused()[1]).toBe("1");
+    await userEvent.keyboard("{End}");
+    expect(focused()[1]).toBe("3");
+    // The handoff draws the stepped option beside the one it leaves, and the focus that lands on
+    // it prunes the old one in the next render.
+    await expect.poll(() => page.getByRole("option").all()).toHaveLength(1);
+    await expect.poll(() => tooltipText(host)).toBe("14:00:20Pris100");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => tooltipText(host)).toBeNull();
+    expect(document.activeElement?.getAttribute("role")).toBe("option");
+    expect(document.activeElement?.getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("opens the tooltip on the focused reading and walks it with the keys inside a shadow root", async () => {
+    const host = mountLive({}, shadowRoot());
+    await expect.poll(() => lineD(host)).not.toBeNull();
+    host.querySelector<HTMLElement>('[role="option"]')?.focus();
+    await pollFrames(() => tooltipText(host), "14:00:20Pris100");
+    await userEvent.keyboard("{ArrowLeft}");
+    await pollFrames(() => tooltipText(host), "14:00:10Pris50");
+  });
+
+  it("stands the crosshair at the pointer, picks the nearest reading and lets go when the pointer leaves", async () => {
+    // At 160 px the line runs 60 % of the way from 0 at 100 px to 50 at 200 px, so the ring sits on
+    // 30, 112 − 30 = 82 px down, and the reading at 200 px is the nearest.
+    const host = mountLive();
+    await expect.poll(() => lineD(host)).not.toBeNull();
+    const box = roleNamed("listbox", "Spotpris nå, datapunkter").getBoundingClientRect();
+    await pointerAt(box.left + 160, box.top + 60);
+    await expect.poll(() => crosshairAt(host)).toBe("translate(160 82)");
+    expect(tooltipText(host)).toBe("14:00:10Pris50");
+    await pointerAt(box.left + 110, box.top + 60);
+    await expect.poll(() => tooltipText(host)).toBe("14:00:00Pris0");
+    await userEvent.hover(page.getByRole("button", { name: "før" }));
+    await expect.poll(() => tooltipText(host)).toBeNull();
+  });
+
+  it("names what a paused plot shows while the feed moves on and drops the shown readings", async () => {
+    const host = mountLive({ body: "readout" });
+    await expect.poll(() => lineD(host)).not.toBeNull();
+    await enterChart();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.poll(() => tooltipText(host)).toBe("14:00:10Pris50");
+    const held = lineD(host);
+    press("data-moved");
+    await nextFrames(2);
+    expect(lineD(host)).toBe(held);
+    expect(tooltipText(host)).toBe("14:00:10Pris50");
+    expect(focused()).toEqual([`kl.${NBSP}14:00:10, Pris: 50`, "2", "3"]);
+    const badge = host.querySelector('[data-slot="live-line-chart-badge"] [data-slot="chart-axis-sizer"]');
+    expect(badge?.textContent).toBe("100");
+  });
+
+  it("lists the window's readings newest first in the table", async () => {
+    mountLive();
+    await userEvent.click(page.getByRole("button", { name: "Vis som tabell" }));
+    const table = roleNamed("table", "Spotpris nå, 3 punkter");
+    const rows = [...table.querySelectorAll("tbody tr")].map((row) =>
+      [...row.children].map((cell) => cell.textContent)
+    );
+    // Each time cell shows the clock and speaks it with "kl.".
+    expect(rows).toEqual([
+      [`14:00:20kl.${NBSP}14:00:20`, "100"],
+      [`14:00:10kl.${NBSP}14:00:10`, "50"],
+      [`14:00:00kl.${NBSP}14:00:00`, "0"],
+    ]);
+  });
+});
+
+describe("live motion", () => {
+  it("badges the latest value, Root's value wins, and the column holds the widest value until the format changes", async () => {
+    feeds.set("recent", recentReadings());
+    const host = mountLive({ body: "badge", data: "recent", paused: false });
+    const sizer = () =>
+      host.querySelector('[data-slot="live-line-chart-badge"] [data-slot="chart-axis-sizer"]');
+    const width = () => sizer()?.getBoundingClientRect().width ?? Number.NaN;
+    await expect.poll(() => sizer()?.textContent).toBe("100");
+    press("value-87");
+    // The sizer prints the value now first, and keeps 100 while it is the wider.
+    await expect.poll(() => sizer()?.textContent).toBe("87100");
+    press("value-12345");
+    await expect.poll(() => sizer()?.textContent).toBe(`12${NBSP}345`);
+    const wide = width();
+    press("value-7");
+    await expect.poll(() => sizer()?.firstElementChild?.textContent).toBe("7");
+    expect(width()).toBe(wide);
+    // A feed that empties for a while keeps the widest value it printed.
+    press("value-none");
+    press("data-empty");
+    await expect
+      .poll(() => host.querySelector('[data-slot="live-line-chart-badge"] > [data-part="pill"]'))
+      .toBeNull();
+    press("data-recent");
+    press("value-7");
+    await expect.poll(() => sizer()?.firstElementChild?.textContent).toBe("7");
+    expect(width()).toBe(wide);
+    press("digits-1");
+    await expect.poll(() => sizer()?.textContent).toBe("7");
+    expect(width()).toBeLessThan(wide);
+  });
+
+  it("stops the live dot's ping while paused", async () => {
+    feeds.set("recent", recentReadings());
+    const host = mountLive({ data: "recent", paused: false });
+    const ping = () => {
+      const ring = host.querySelector('[data-slot="live-line-chart-live-dot"] [data-part="ping"]');
+      return ring === null ? null : getComputedStyle(ring).animationName;
+    };
+    await expect.poll(ping).toBe("chart-ping");
+    press("pause");
+    await expect.poll(ping).toBe("none");
+  });
+
+  it("scrolls the window with no render and no node added outside the tick lists, and renders a new reading", async () => {
+    // A 6 s window over a 400 px plot steps its time ticks a second or two apart, so the run sees
+    // ticks enter and leave. The frames write attributes on nodes the view drew, and add or drop
+    // nodes only in the grid's and the axes' tick lists, which the runtime keeps and the view leaves
+    // empty, so the runtime's observer, which skips those lists, has nothing to redraw.
+    feeds.set("recent", recentReadings());
+    const host = mountLive({ body: "axes", data: "recent", paused: false, width: 400, windowMs: 6_000 });
+    await expect.poll(() => host.querySelectorAll('[data-slot="chart-y-tick"]').length).toBeGreaterThan(0);
+    await nextFrames(10);
+    const frame = host.querySelector('[data-slot="chart-frame"]');
+    if (frame === null) throw new Error("the frame is missing");
+    const records: MutationRecord[] = [];
+    // The runtime's own observer's options: node changes anywhere, and the attributes it reads.
+    const observer = new MutationObserver((batch) => {
+      records.push(...batch);
+    });
+    observer.observe(frame, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["data-chart-curve", "data-chart-format", "data-chart-scope"],
+    });
+    let written = 0;
+    const writes = new MutationObserver((batch) => {
+      written += batch.length;
+    });
+    writes.observe(frame, { subtree: true, attributes: true });
+    const inTickLists = (record: MutationRecord) =>
+      record.type === "childList" &&
+      record.target instanceof Element &&
+      record.target.matches(
+        '[data-slot="chart-grid"][data-live], [data-slot="chart-x-axis"][data-live], [data-slot="chart-y-axis"][data-live] > [data-part="ticks"]'
+      );
+    const before = renders;
+    // At least 180 frames, and on until a tick has entered and one has left the time axis.
+    let frames = 0;
+    const crossed = () => {
+      const changes = records.filter(inTickLists);
+      return (
+        changes.some((record) => record.addedNodes.length > 0) &&
+        changes.some((record) => record.removedNodes.length > 0)
+      );
+    };
+    while (frames < 180 || (!crossed() && frames < 900)) {
+      await nextFrames(10);
+      frames += 10;
+    }
+    observer.disconnect();
+    writes.disconnect();
+    const outside = records.filter((record) => !inTickLists(record));
+    expect(crossed()).toBe(true);
+    expect({ renders: renders - before, outside: outside.length }).toEqual({ renders: 0, outside: 0 });
+    expect(written).toBeGreaterThan(frames);
+    // A new reading renders the chart twice: the props, then the feed the clock shows.
+    const latest = feeds.get("recent")?.at(-1);
+    feeds.set("later", [...(feeds.get("recent") ?? []), { time: Number(latest?.time ?? 0) + 1, value: 50 }]);
+    const settled = renders;
+    press("data-later");
+    await nextFrames(10);
+    expect(renders - settled).toBeGreaterThan(0);
+    expect(renders - settled).toBeLessThanOrEqual(3);
+  });
+
+  it("keeps a y axis with its own format's tick nodes while a running window's domain holds", async () => {
+    feeds.set("recent", recentReadings());
+    const host = mountLive({ body: "formatted", data: "recent", paused: false });
+    await expect.poll(() => host.querySelectorAll('[data-slot="chart-y-tick"]').length).toBeGreaterThan(0);
+    await nextFrames(10);
+    const ticks = host.querySelector('[data-slot="chart-y-axis"][data-live] > [data-part="ticks"]');
+    if (ticks === null) throw new Error("the y ticks are missing");
+    let records = 0;
+    const observer = new MutationObserver((batch) => {
+      records += batch.length;
+    });
+    observer.observe(ticks, { childList: true });
+    // A second of frames inside the 30 s window, whose three readings keep the domain at 0 to 100.
+    await nextFrames(60);
+    observer.disconnect();
+    expect(records).toBe(0);
+  });
+
+  it("keeps a y axis with its own format's tick nodes when Root's name changes", async () => {
+    const host = mountLive({ body: "formatted" });
+    const ticks = () => [...host.querySelectorAll('[data-slot="chart-y-axis"] [data-part="ticks"] > *')];
+    await expect.poll(() => ticks().length).toBeGreaterThan(0);
+    await nextFrames(5);
+    const before = ticks();
+    const settled = renders;
+    press("rename");
+    await expect.poll(() => renders).toBeGreaterThan(settled);
+    await nextFrames(5);
+    expect(ticks().every((tick, index) => tick === before[index])).toBe(true);
+    expect(ticks()).toHaveLength(before.length);
+  });
+
+  it("draws a curve changed and a part added on a paused chart, which runs no frame", async () => {
+    // The step curve turns halfway between readings: at 150 px from 112 to 62 px down, and at
+    // 250 px from 62 to 12 px down.
+    const host = mountLive({ body: "observed" });
+    await expect.poll(() => lineD(host)).toBe("M100,112L200,62L300,12");
+    // The plot's first resize report draws once more; past it, only the view's change can redraw.
+    await nextFrames(5);
+    press("curve-step");
+    await expect.poll(() => lineD(host)).toBe("M100,112L150,112L150,62L250,62L250,12L300,12");
+    press("area-on");
+    await expect
+      .poll(() => host.querySelector('[data-slot="live-line-chart-area-path"]')?.getAttribute("d") ?? "")
+      .toMatch(/^M100,112L150,112L150,62L250,62L250,12L300,12/u);
+  });
+});

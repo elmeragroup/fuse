@@ -3,22 +3,16 @@
 import { useRef } from "react";
 import type { ReactElement, RefObject } from "react";
 
-import {
-  liveAreaPath,
-  liveLinePath,
-  livePixel,
-  liveY,
-} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 import type { LiveLineChartCurve } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { liveValueText } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+import { drawLiveBadge, drawLiveDot, drawLivePath } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
 import { ChartDigitRoll } from "./chart-digit-roll";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
 import { useLiveFrame, useLivePlot, useLiveRoot, useShownFeed } from "./live-line-chart-context";
 import { WidestSizer } from "./live-line-chart-sizer";
-import { liveValueText } from "./live-line-chart-text";
 
 /**
  * Props for `LiveLineChart.Line`, a closed part.
@@ -80,28 +74,17 @@ type LivePathPart = {
 };
 
 /**
- * Marks a layer `data-intro="fade"` while it draws something, so its first drawing after none fades
- * in on the update tokens rather than replacing the loader in one frame. Reduced motion draws it at
- * once.
- */
-function markDrawn(layer: SVGSVGElement | null, drawn: boolean): void {
-  if (layer !== null) writeAttribute(layer, "data-intro", drawn ? "fade" : null);
-}
-
-/**
  * A part that draws one path through each frame's vertices: the part's Root, its plot, its layer,
  * and the path element each frame writes.
  */
-function useLivePath(part: string, curve: LiveLineChartCurve, pathOf: typeof liveLinePath): LivePathPart {
+function useLivePath(part: string, curve: LiveLineChartCurve, kind: "line" | "area"): LivePathPart {
   const context = useLiveRoot(part);
   const plot = useLivePlot(context);
   const layer = useRef<SVGSVGElement>(null);
   const path = useRef<SVGPathElement>(null);
   useLiveFrame(context, plot, (frame, geometry) => {
     if (path.current === null) return;
-    const d = pathOf(geometry, frame.vertices, curve);
-    writeAttribute(path.current, "d", d);
-    markDrawn(layer.current, d !== "");
+    drawLivePath(layer.current, path.current, frame, geometry, curve, kind);
   });
   return { plot, layer, path };
 }
@@ -120,7 +103,7 @@ export function LiveLineChartLine({
   className,
   style,
 }: LiveLineChartLineProps): ReactElement {
-  const { plot, layer, path } = useLivePath("LiveLineChart.Line", curve, liveLinePath);
+  const { plot, layer, path } = useLivePath("LiveLineChart.Line", curve, "line");
   return (
     <svg ref={layer} data-slot="live-line-chart-line" aria-hidden="true" className={className} style={style}>
       {plot === null ? null : <path ref={path} data-slot="live-line-chart-line-path" />}
@@ -140,7 +123,7 @@ export function LiveLineChartArea({
   className,
   style,
 }: LiveLineChartAreaProps): ReactElement {
-  const { plot, layer, path } = useLivePath("LiveLineChart.Area", curve, liveAreaPath);
+  const { plot, layer, path } = useLivePath("LiveLineChart.Area", curve, "area");
   const fill = useSvgIdPrefix("live-line-chart-area");
   return (
     <svg
@@ -187,18 +170,8 @@ export function LiveLineChartLiveDot({
   const layer = useRef<SVGSVGElement>(null);
   const group = useRef<SVGGElement>(null);
   useLiveFrame(context, plot, (frame, geometry) => {
-    const node = group.current;
-    if (node === null) return;
-    const tip = frame.tip;
-    writeAttribute(node, "data-hidden", tip === null ? "" : null);
-    markDrawn(layer.current, tip !== null);
-    if (tip !== null) {
-      writeAttribute(
-        node,
-        "transform",
-        `translate(${livePixel(geometry.width)} ${livePixel(liveY(geometry, tip))})`
-      );
-    }
+    if (group.current === null) return;
+    drawLiveDot(layer.current, group.current, frame, geometry);
   });
   return (
     <svg
@@ -234,10 +207,7 @@ export function LiveLineChartBadge({ className, style }: LiveLineChartBadgeProps
   const plot = useLivePlot(context);
   const pill = useRef<HTMLSpanElement>(null);
   useLiveFrame(context, plot, (frame, geometry) => {
-    const node = pill.current;
-    if (node === null || frame.tip === null) return;
-    // The pill centers on the live dot's height by a translation, so a frame lays nothing out.
-    writeStyle(node, "translate", `0 calc(${livePixel(liveY(geometry, frame.tip))}px - 50%)`);
+    if (pill.current !== null) drawLiveBadge(pill.current, frame, geometry);
   });
   const { tip } = useShownFeed(context);
   const { locale, valueFormat } = context.text;

@@ -6,13 +6,18 @@ import type { ReactElement } from "react";
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
 import { POINT_WORDS } from "@elmeragroup/fuse-core/components/chart/format/point-words";
+import {
+  latestWindow,
+  liveName,
+  liveTimeText,
+  liveValueText,
+} from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
 
 import { Table } from "../table/table";
 import { ChartTableShell, Twin, useRowPages, useTableDisclosure } from "./chart-table-shell";
 import type { ChartLayerProps } from "./chart-types";
 import { useLiveRoot, useShownFeed } from "./live-line-chart-context";
-import { latestWindow, liveName, liveTimeText, liveValueText } from "./live-line-chart-text";
 
 /**
  * Props for `LiveLineChart.Table`, a closed part.

@@ -3,34 +3,26 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import {
+  liveSizerScope,
+  liveSizerTexts,
+  liveWidest,
+} from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
+import type { LiveWidest } from "@elmeragroup/fuse-core/components/chart/live-line-sizer";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import type { ValueFormat } from "./chart-types";
 
-/** The widest label a sizer has held, and the locale and format it printed in. */
-type Held = { readonly text: string | null; readonly locale: SupportedLocale; readonly format: ValueFormat };
-
-/** The widest of some labels by their width estimate, the first on a tie, or null for none. */
-function widestOf(texts: readonly string[]): string | null {
-  let widest: string | null = null;
-  for (const text of texts) if (widest === null || labelWidth(text) > labelWidth(widest)) widest = text;
-  return widest;
-}
-
 /**
- * The widest label shown so far under one locale and format, by its width estimate. It is the widest
- * of the labels shown now, or a wider one shown before. Another locale or format starts over, since
- * its labels print differently.
+ * The widest label shown so far under one locale and format, which `liveWidest` keeps across
+ * renders.
  */
 function useWidest(texts: readonly string[], locale: SupportedLocale, format: ValueFormat): string | null {
-  const now = widestOf(texts);
-  const [held, setHeld] = useState<Held>({ text: now, locale, format });
-  const same = held.locale === locale && held.format === format;
-  const keeps = same && held.text !== null && (now === null || labelWidth(held.text) >= labelWidth(now));
-  const text = keeps ? held.text : now;
-  if (!same || text !== held.text) setHeld({ text, locale, format });
-  return text;
+  const scope = liveSizerScope(locale, format);
+  const [held, setHeld] = useState<LiveWidest>(() => liveWidest(null, texts, scope));
+  const next = liveWidest(held, texts, scope);
+  if (next !== held) setHeld(next);
+  return next.text;
 }
 
 /**
@@ -54,11 +46,9 @@ export function WidestSizer({
   readonly part?: "pill";
 }): ReactElement {
   const widest = useWidest(texts, locale, format);
-  // Two labels that print alike take the same width, so each prints once.
-  const shown = new Set(widest === null ? texts : [...texts, widest]);
   return (
     <span data-slot="chart-axis-sizer">
-      {[...shown].map((text) => (
+      {liveSizerTexts(texts, widest).map((text) => (
         <span key={text} data-part={part}>
           {text}
         </span>

@@ -1,22 +1,21 @@
-import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
-import { sentence, unitLabel } from "@elmeragroup/fuse-core/components/chart/format/description-words";
-import type { FormattedText, LabelRole } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
-import { LIVE_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/live-strings";
-import { POINT_WORDS } from "@elmeragroup/fuse-core/components/chart/format/point-words";
-import { formatInstant } from "@elmeragroup/fuse-core/components/chart/format/time-format";
-import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
-import { visibleSpan, windowEndingAt } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
-import type { LivePoint, LiveSpan } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 /**
  * The words a live line chart prints and speaks: a reading's time and value in their formats, the
  * value's name, the option's name and the generated description. Every text reads the readings
  * alone, never the chart's clock, so the server and the browser write the same words. The module
  * calls no hook.
  */
-import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
-import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
-
+import { countOf } from "../../intl/count-of";
+import type { SupportedLocale } from "../../intl/supported-locale";
 import type { ValueFormat, XFormat } from "./chart-types";
+import { CHART_STRINGS } from "./format/chart-strings";
+import { sentence, unitLabel } from "./format/description-words";
+import type { FormattedText, LabelRole } from "./format/formatted-text";
+import { LIVE_STRINGS } from "./format/live-strings";
+import { POINT_WORDS } from "./format/point-words";
+import { formatInstant } from "./format/time-format";
+import { formatValue } from "./format/value-format";
+import { visibleSpan, windowEndingAt } from "./layout/live-window";
+import type { LivePoint, LiveSpan } from "./layout/live-window";
 
 /**
  * The formats a live line chart prints a reading's time in: a time preset or Intl options, but no

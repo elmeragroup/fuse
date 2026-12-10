@@ -2,6 +2,8 @@
 
 import type { ReactElement } from "react";
 
+import { SCATTER_SKELETON_DOTS } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
+
 import { Skeleton } from "../skeleton/skeleton";
 import { ChartEmptyBody } from "./chart-empty-body";
 import { ChartSkeletonBody } from "./chart-skeleton-body";
@@ -26,26 +28,6 @@ export type ScatterChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | 
 };
 
 /**
- * The placeholder's dots, as shares of the plot from the left and from the top. The list is fixed,
- * so the server and the client agree, and it falls from the top left like a typical signature.
- */
-const SKELETON_DOTS = [
-  [0.06, 0.18],
-  [0.12, 0.3],
-  [0.2, 0.22],
-  [0.27, 0.41],
-  [0.35, 0.35],
-  [0.42, 0.52],
-  [0.5, 0.46],
-  [0.57, 0.6],
-  [0.64, 0.55],
-  [0.72, 0.7],
-  [0.8, 0.64],
-  [0.88, 0.8],
-  [0.94, 0.74],
-] as const;
-
-/**
  * Fuse Empty in the plot cell, shown when the chart has no point. Its default children are the
  * dictionary's "Ingen data for perioden". While any point draws it renders nothing.
  *
@@ -67,7 +49,7 @@ export function ScatterChartSkeleton({ label, ...props }: ScatterChartSkeletonPr
     <ChartSkeletonBody
       variant="points"
       label={label}
-      marks={SKELETON_DOTS.map(([left, top], index) => (
+      marks={SCATTER_SKELETON_DOTS.map(([left, top], index) => (
         <Skeleton
           // The dots never reorder, so the position is their identity.
           key={index}

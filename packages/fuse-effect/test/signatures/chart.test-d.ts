@@ -6,16 +6,25 @@ import {
   ClockChartSkeleton,
   GaugeChart,
   GaugeChartSkeleton,
+  LiveLineChart,
   PieChart,
   PieChartSkeleton,
   RadarChart,
   RadarChartSkeleton,
   RadialChart,
   RadialChartSkeleton,
+  ScatterChart,
+  ScatterChartSkeleton,
   Sparkline,
   SparklineHover,
 } from "../../src/chart";
-import type { ChartConfig, ChartPanel, PolarTooltipContent, RadialChartParts } from "../../src/chart";
+import type {
+  ChartConfig,
+  ChartPanel,
+  LiveLineChartCurve,
+  PolarTooltipContent,
+  RadialChartParts,
+} from "../../src/chart";
 
 type Msg = "selected";
 
@@ -500,3 +509,134 @@ ClockChart(h, {
 ClockChartSkeleton(h, { label: "Loading the day" });
 // @ts-expect-error -- a clock's skeleton sketches the dial alone.
 ClockChartSkeleton(h, { variant: "bar" });
+
+// A scatter reads x and y from number columns and the series from a string column, and its parts
+// name the config's series.
+const readings = [{ t: -2, kwh: 20_000, s: "now" }];
+const readingConfig = {
+  now: { label: "This year", color: "chart-1" },
+  normal: { label: "Normal", color: "chart-2" },
+} as const satisfies ChartConfig;
+const scatterProps = {
+  data: readings,
+  config: readingConfig,
+  xKey: "t",
+  yKey: "kwh",
+  seriesKey: "s",
+} as const;
+ScatterChart(h, {
+  label: "Use against temperature",
+  props: { ...scatterProps, xInclude: [0], xFormat: { maximumFractionDigits: 1 }, intro: "none" },
+  view: (scatter) =>
+    scatter.root(
+      h.figure,
+      scatter.background(),
+      scatter.grid({ orientation: "horizontal", variant: "dashed" }),
+      scatter.xAxis({ label: "Temperature", tick: "dot" }),
+      scatter.yAxis({ side: "end" }),
+      scatter.referenceLine({ y: 90_000, label: "Target {value}", tone: "muted" }),
+      scatter.referenceLine({ from: [0, 20_000], to: [10, 90_000] }),
+      scatter.points({ dataKey: "now", size: "lg", variant: "quiet" }),
+      scatter.line({ dataKey: "normal", curve: "monotone", variant: "flowing" }),
+      scatter.activeDot({ variant: "dot" }),
+      scatter.tooltip({ content: (parts) => [parts.label(), parts.value({ axis: "y" })] }),
+      scatter.legend({ series: ["normal", "now"] }),
+      scatter.table({ caption: "Readings" }),
+      scatter.empty(),
+      scatter.headline(),
+      scatter.takeaway({ text: "Colder weeks use more." })
+    ),
+});
+ScatterChart(h, {
+  label: "Use against temperature",
+  // @ts-expect-error -- x reads a number column.
+  props: { ...scatterProps, xKey: "s" },
+  view: (scatter) => scatter.root(h.figure),
+});
+ScatterChart(h, {
+  label: "Use against temperature",
+  // @ts-expect-error -- the series column holds strings.
+  props: { ...scatterProps, seriesKey: "kwh" },
+  view: (scatter) => scatter.root(h.figure),
+});
+ScatterChart(h, {
+  label: "Use against temperature",
+  props: scatterProps,
+  // @ts-expect-error -- a line takes one of d3's curves.
+  view: (scatter) => scatter.root(h.figure, scatter.line({ dataKey: "normal", curve: "cubic" })),
+});
+ScatterChart(h, {
+  label: "Use against temperature",
+  props: scatterProps,
+  // @ts-expect-error -- a reference line takes a y, an x, or a from and a to.
+  view: (scatter) => scatter.root(h.figure, scatter.referenceLine({ x: 0, y: 90_000 })),
+});
+ScatterChart(h, {
+  label: "Use against temperature",
+  props: scatterProps,
+  // @ts-expect-error -- the legend lists config keys.
+  view: (scatter) => scatter.root(h.figure, scatter.legend({ series: ["last"] })),
+});
+ScatterChartSkeleton(h, { label: "Loading the readings" });
+// @ts-expect-error -- a scatter's skeleton sketches dots alone.
+ScatterChartSkeleton(h, { variant: "bar" });
+
+// A live chart reads instants and values, prints a reading's time in a time preset or Intl
+// options, and draws only the curves that stay between its readings, as React Fuse's does.
+const live = [{ time: Date.UTC(2026, 9, 16, 12), value: 1.2 }];
+const curves = [
+  "monotone",
+  "linear",
+  "step",
+  "step-before",
+  "step-after",
+  "bump",
+  "basis",
+] as const satisfies readonly LiveLineChartCurve[];
+LiveLineChart(h, {
+  label: "Spot price now",
+  props: { data: live, timeFormat: "time", windowMs: 60_000, paused: true, timeZone: "Europe/Oslo" },
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.background(),
+      chart.grid({ variant: "dashed" }),
+      chart.xAxis({ format: { hour: "2-digit", minute: "2-digit" } }),
+      chart.yAxis({ side: "start", format: { maximumFractionDigits: 1 } }),
+      chart.area({ curve: "basis", variant: "solid" }),
+      ...curves.map((curve) => chart.line({ curve })),
+      chart.liveDot({ variant: "default" }),
+      chart.badge(),
+      chart.crosshair(),
+      chart.tooltip({ variant: "frosted" }),
+      chart.table({ caption: "Readings" }),
+      chart.headline(),
+      chart.takeaway({ text: "Prices rise toward evening." })
+    ),
+});
+LiveLineChart(h, {
+  label: "Spot price now",
+  // @ts-expect-error -- "time-range" needs a slot of a minute or more, and a reading is an instant.
+  props: { data: live, timeFormat: "time-range" },
+  view: (chart) => chart.root(h.figure),
+});
+LiveLineChart(h, {
+  label: "Spot price now",
+  props: { data: live },
+  // @ts-expect-error -- "hour-range" needs an hour's slot, and a tick is an instant.
+  view: (chart) => chart.root(h.figure, chart.xAxis({ format: "hour-range" })),
+});
+LiveLineChart(h, {
+  label: "Spot price now",
+  props: { data: live },
+  // @ts-expect-error -- a natural spline overshoots its readings, past the domain that holds them.
+  view: (chart) => chart.root(h.figure, chart.line({ curve: "natural" })),
+});
+LiveLineChart(h, {
+  label: "Spot price now",
+  props: { data: live },
+  // @ts-expect-error -- the Area draws the Line's curve, and natural is none of them.
+  view: (chart) => chart.root(h.figure, chart.area({ curve: "natural" })),
+});
+// @ts-expect-error -- a live chart takes a label or a heading's id.
+LiveLineChart(h, { props: { data: live }, view: (chart) => chart.root(h.figure) });

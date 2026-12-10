@@ -4,9 +4,14 @@ import { useRef } from "react";
 import type { ReactElement } from "react";
 
 import { tooltipPopupClass } from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
-import { indexAt, livePixel } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { indexAt } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import {
+  liveName,
+  liveTimeText,
+  liveValueText,
+} from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { drawLiveCrosshair, drawLiveTooltip } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
 import { useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartLayerProps } from "./chart-types";
@@ -17,8 +22,6 @@ import {
   useLiveRoot,
   useShownFeed,
 } from "./live-line-chart-context";
-import { readoutOf } from "./live-line-chart-surface";
-import { liveName, liveTimeText, liveValueText } from "./live-line-chart-text";
 
 /**
  * Props for `LiveLineChart.Crosshair`, a closed part.
@@ -56,17 +59,12 @@ export function LiveLineChartCrosshair({ className, style }: LiveLineChartCrossh
     plot,
     (frame, geometry) => {
       if (group.current === null || rule.current === null || ring.current === null) return;
-      const at = readoutOf(frame, geometry, context.store);
-      writeAttribute(group.current, "data-hidden", at === null ? "" : null);
-      if (at === null) return;
-      // The rule moves along x only and always spans the plot, top to bottom.
-      writeAttribute(rule.current, "transform", `translate(${livePixel(at.x)} 0)`);
-      writeAttribute(rule.current, "y2", geometry.height);
-      // Where the pointer stands past either end of the line, the ring has no line to sit on.
-      writeAttribute(ring.current, "data-hidden", at.y === null ? "" : null);
-      if (at.y !== null) {
-        writeAttribute(ring.current, "transform", `translate(${livePixel(at.x)} ${livePixel(at.y)})`);
-      }
+      drawLiveCrosshair(
+        { group: group.current, rule: rule.current, ring: ring.current },
+        frame,
+        geometry,
+        context.store
+      );
     },
     "readout"
   );
@@ -103,17 +101,7 @@ export function LiveLineChartTooltip({
     context,
     plot,
     (frame, geometry) => {
-      const node = popup.current;
-      if (node === null) return;
-      const at = readoutOf(frame, geometry, context.store);
-      if (at === null) return;
-      // The popup centers on the crosshair and keeps inside the plot, its container, and zooms
-      // from the crosshair's x at its bottom edge. Both are its own properties, so no descendant
-      // restyles as it moves.
-      const x = `${livePixel(at.x)}px`;
-      const left = `clamp(0px, calc(${x} - 50%), calc(100cqw - 100%))`;
-      writeStyle(node, "translate", `${left} 0`);
-      writeStyle(node, "transform-origin", `calc(${x} - ${left}) 100%`);
+      if (popup.current !== null) drawLiveTooltip(popup.current, frame, geometry, context.store);
     },
     "readout"
   );

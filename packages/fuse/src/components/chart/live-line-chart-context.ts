@@ -18,106 +18,13 @@ import type {
 } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import type { LiveGeometry } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { LiveText } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+import type { LiveActive, LiveStore } from "@elmeragroup/fuse-core/components/chart/live-line-store";
+import { liveGeometryOf } from "@elmeragroup/fuse-core/dom/chart/live-line-draw";
 
 import { useDrawGateOpen } from "./chart-draw-gate";
 import type { DrawGate } from "./chart-draw-gate";
 import { LiveLinePlotContext, LiveLineRootContext } from "./chart-scope-contexts";
-import type { LiveText } from "./live-line-chart-text";
-
-/** The plot's client box along x, as `getBoundingClientRect` reads it. */
-export type LivePlotBox = { readonly left: number; readonly width: number };
-
-/** Where a pointer rests: its client x, and the plot's client box it fell on. */
-export type LivePointerAt = { readonly clientX: number; readonly box: LivePlotBox };
-
-/** A pointer's share across a plot box, 0 to 1, or 1 for a box with no width. */
-function shareOf(clientX: number, box: LivePlotBox): number {
-  return box.width <= 0 ? 1 : Math.max(0, Math.min(1, (clientX - box.left) / box.width));
-}
-
-/** The reading the readout shows, by its instant, and what made it active. */
-export type LiveActive = { readonly time: number; readonly source: "pointer" | "keyboard" };
-
-/** The pointer and keyboard state of a live line Root. */
-export type LiveStore = {
-  /** The active reading, or null. */
-  readonly active: () => LiveActive | null;
-  readonly subscribe: (listener: () => void) => () => void;
-  /** Shows a reading, or none. */
-  readonly activate: (active: LiveActive | null) => void;
-  /** Where the pointer rests across the plot, 0 to 1, or null while it is away. */
-  readonly pointer: () => number | null;
-  /**
-   * Records where the pointer rests, by its client x over the plot's client box, or null when it
-   * leaves, and tells every subscriber, so the crosshair follows a pointer that stays nearest one
-   * reading. Either ends a dismissal.
-   */
-  readonly point: (at: LivePointerAt | null) => void;
-  /**
-   * Places a resting pointer again over the plot's new client box, as after the plot resizes under
-   * it, and tells every subscriber when its share changes. It ends no dismissal.
-   */
-  readonly reproject: (box: LivePlotBox) => void;
-  /**
-   * Whether Escape dismissed the readout. A pointer resting on the plot does not undo it. Only a
-   * pointer that moves or leaves, or a key step, ends it.
-   */
-  readonly dismissed: () => boolean;
-  /** Lets go of the active reading until the pointer moves or leaves, or a key steps. */
-  readonly dismiss: () => void;
-};
-
-/**
- * Creates a Root's store.
- *
- * @returns The store, with no reading active and no pointer.
- */
-export function createLiveStore(): LiveStore {
-  let active: LiveActive | null = null;
-  // The pointer's share across the plot and its client x, which a new plot box reprojects.
-  let pointer: { readonly share: number; readonly clientX: number } | null = null;
-  let dismissed = false;
-  const listeners = new Set<() => void>();
-  const tell = (): void => {
-    for (const listener of listeners) listener();
-  };
-  const activate = (next: LiveActive | null): void => {
-    if (next !== null) dismissed = false;
-    if (next?.time === active?.time && next?.source === active?.source) return;
-    active = next;
-    tell();
-  };
-  return {
-    active: () => active,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    activate,
-    pointer: () => pointer?.share ?? null,
-    point(at) {
-      dismissed = false;
-      const next = at === null ? null : { share: shareOf(at.clientX, at.box), clientX: at.clientX };
-      if (next?.share === pointer?.share && next?.clientX === pointer?.clientX) return;
-      pointer = next;
-      tell();
-    },
-    reproject(box) {
-      if (pointer === null) return;
-      const share = shareOf(pointer.clientX, box);
-      if (share === pointer.share) return;
-      pointer = { share, clientX: pointer.clientX };
-      tell();
-    },
-    dismissed: () => dismissed,
-    dismiss() {
-      activate(null);
-      dismissed = true;
-    },
-  };
-}
 
 /** What every live line part reads from Root. */
 export type LiveLineRootContextValue = {
@@ -166,11 +73,6 @@ export function useLivePlot(context: LiveLineRootContextValue): ChartPlot | null
   return open ? measured : null;
 }
 
-/** A frame in the plot's pixels. */
-function geometryOf(frame: LiveFrame, plot: ChartPlot): LiveGeometry {
-  return { width: plot.box.width, height: plot.box.height, window: frame.window, domain: frame.domain };
-}
-
 /**
  * Draws every frame of the clock into the plot. It draws in every commit of the part once the plot
  * is measured, then on each frame the clock shows, in the order the parts mounted. The drawing writes
@@ -196,13 +98,13 @@ export function useLiveFrame(
     latest.current = draw;
     if (plot === null) return;
     const frame = clock.get();
-    draw(frame, geometryOf(frame, plot));
+    draw(frame, liveGeometryOf(frame, plot));
   });
   useLayoutEffect(() => {
     if (plot === null) return undefined;
     const redraw = (): void => {
       const frame = clock.get();
-      latest.current(frame, geometryOf(frame, plot));
+      latest.current(frame, liveGeometryOf(frame, plot));
     };
     const frames = clock.subscribe(redraw);
     const changes = follows === "readout" ? store.subscribe(redraw) : null;

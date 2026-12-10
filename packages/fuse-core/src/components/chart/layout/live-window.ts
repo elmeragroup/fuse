@@ -12,10 +12,11 @@ import { bisector, tickIncrement } from "d3-array";
 import { area, line } from "d3-shape";
 
 import type { ChartInstant } from "../chart-types";
+import { curveAlongX } from "./curve-along-x";
 import { dataMessage, issueMessage } from "./errors";
 import type { RowSubjectIssue } from "./errors";
 import { pathNumber } from "./rounding";
-import { curveAlongX, heightY } from "./scatter-frame";
+import { heightY } from "./scatter-frame";
 import { isBoundedValue } from "./value-domain";
 import { instantOf } from "./x-domain";
 
