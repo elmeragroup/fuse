@@ -263,7 +263,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -474,7 +474,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -685,7 +685,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -896,7 +896,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -1107,7 +1107,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -1318,7 +1318,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -1529,7 +1529,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -1740,7 +1740,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -1951,7 +1951,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -2162,7 +2162,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -2373,7 +2373,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],
@@ -2584,7 +2584,7 @@
           },
           {
             "tag": "fieldset",
-            "attributes": {"data-slot":"field-set"},
+            "attributes": {"aria-labelledby":"_R_0_","data-slot":"field-set"},
             "classes": ["flex","flex-col","gap-(--surface-gap-xl)","has-[>[data-slot=checkbox-group]]:gap-(--surface-gap-md)","has-[>[data-slot=radio-group]]:gap-(--surface-gap-md)"],
             "text": "",
             "declarations": [74,64,6,65,66,67,68,69,70,72,75,76],

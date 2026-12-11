@@ -621,10 +621,13 @@ describe("Field", () => {
       .toHaveAccessibleDescription("Work address preferred. Required");
   });
 
-  it("keeps the fieldset named by its legend when a wrapper forwards ARIA props and id as undefined", async () => {
+  it("names the set by its direct legend even with a nested legend and undefined ARIA props and id", async () => {
     renderThemed(
       <Field.Set aria-labelledby={undefined}>
         <Field.Legend id={undefined}>Contact</Field.Legend>
+        <Field.Root>
+          <Field.Legend>Tax</Field.Legend>
+        </Field.Root>
       </Field.Set>
     );
     await expect.element(page.getByRole("group", { name: "Contact", exact: true })).toBeInTheDocument();

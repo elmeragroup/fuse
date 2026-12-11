@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useId, useLayoutEffect, useState } from "react";
+import { createContext, use, useId, useLayoutEffect, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
@@ -101,6 +101,9 @@ export function FieldRoot({
   );
 }
 
+// Track actual legend nodes so a custom render or data-slot keeps the same naming rules.
+const LegendRefContext = createContext<((element: HTMLElement | null) => () => void) | null>(null);
+
 type FieldsetRootProps = ComponentProps<typeof FieldsetPrimitive.Root>;
 
 /** Props for `Field.Set`. */
@@ -155,27 +158,47 @@ export function FieldSet({
     };
     return { fieldsetOwner, sync };
   });
+  const [legendId, setLegendId] = useState<string>();
+  const [{ legends, registerLegend }] = useState(() => {
+    const legends = new Set<Element>();
+    const registerLegend = (element: HTMLElement | null) => {
+      if (element) legends.add(element);
+      return () => {
+        if (element) legends.delete(element);
+      };
+    };
+    return { legends, registerLegend };
+  });
   const [fieldset, setFieldset] = useState<HTMLElement | null>(null);
   const mergedRef = useMergedRefs(ref, setFieldset);
   const ownsDescriptions = owner?._tag !== "field";
   // A reorder can move memoized descriptions without re-rendering them, and an id can change
   // without a re-registration, so the set watches its own subtree rather than each description.
-  useEffect(() => {
-    if (!fieldset || !ownsDescriptions) return;
-    const observer = new MutationObserver(sync);
+  useLayoutEffect(() => {
+    if (!fieldset) return;
+    // Base UI registers the last legend anywhere below the root. Only a direct child names the set.
+    const syncLegend = () => setLegendId([...fieldset.children].find((child) => legends.has(child))?.id);
+    syncLegend();
+    const observer = new MutationObserver(() => {
+      syncLegend();
+      if (ownsDescriptions) sync();
+    });
     observer.observe(fieldset, { childList: true, subtree: true, attributeFilter: ["id"] });
     return () => observer.disconnect();
-  }, [fieldset, ownsDescriptions, sync]);
+  }, [fieldset, legends, ownsDescriptions, sync]);
   const describedBy = [consumerDescribedBy, descriptionIds].filter(Boolean).join(" ");
   return (
     <DescriptionOwnerContext.Provider value={ownsDescriptions ? fieldsetOwner : owner}>
       <FieldSetDisabledContext value={disabled}>
-        <FieldsetPrimitive.Root
-          ref={mergedRef}
-          data-slot="field-set"
-          className={mergeClassName(className, fieldSetClassName)}
-          {...definedProps({ ...props, "aria-describedby": describedBy || undefined })}
-        />
+        <LegendRefContext value={registerLegend}>
+          <FieldsetPrimitive.Root
+            aria-labelledby={legendId}
+            ref={mergedRef}
+            data-slot="field-set"
+            className={mergeClassName(className, fieldSetClassName)}
+            {...definedProps({ ...props, "aria-describedby": describedBy || undefined })}
+          />
+        </LegendRefContext>
       </FieldSetDisabledContext>
     </DescriptionOwnerContext.Provider>
   );
@@ -199,10 +222,17 @@ type FieldLegendProps = Omit<FieldsetLegendProps, "render"> & {
   render?: FieldsetLegendProps["render"];
 };
 
-/** The title of a `Field.Set`, which names the set. */
-export function FieldLegend({ className, variant = "legend", ...props }: FieldLegendProps): ReactElement {
+/** The title of a `Field.Set`. The first `Field.Legend` directly inside the set names it. */
+export function FieldLegend({
+  className,
+  variant = "legend",
+  ref,
+  ...props
+}: FieldLegendProps): ReactElement {
+  const mergedRef = useMergedRefs(ref, use(LegendRefContext));
   return (
     <FieldsetPrimitive.Legend
+      ref={mergedRef}
       data-slot="field-legend"
       data-variant={variant}
       className={mergeClassName(className, fieldLegendVariants({ variant }))}
