@@ -13,6 +13,8 @@
  * what the API did, not how a serialiser felt about ordering.
  */
 
+import { mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ApiArtifactsError, generateApiArtifacts } from "@elmeragroup/internal";
@@ -21,6 +23,7 @@ import type { ApiArtifactDiagnostic, GeneratedApiComponent } from "@elmeragroup/
 import { API_REGEN_COMMAND } from "../../src/lib/docs-model.ts";
 import type { DocsApiComponent } from "./docs-inspection.ts";
 import { DocsGenerationError } from "./errors.ts";
+import type { OuterPropDocs } from "./outer-prop-docs.ts";
 import { repoRelative, repoRoot, fuseTsconfig } from "./paths.ts";
 
 /**
@@ -71,11 +74,17 @@ type GeneratedApi = {
  * `DocsGenerationError`.
  */
 export async function generateDocsApiArtifacts(
-  inventory: readonly DocsApiComponent[]
+  inventory: readonly DocsApiComponent[],
+  propDocs: OuterPropDocs,
+  writeFile: (target: string, contents: string) => boolean
 ): Promise<GeneratedApi> {
   const artifacts = new Map<string, GeneratedApiComponent>();
   let diagnostics: readonly ApiArtifactDiagnostic[] = [];
   try {
+    // The extractor writes immediately. Stage only affected artifacts so a second run never
+    // replaces corrected rows with merged ones or reports spurious drift.
+    using staging = mkdtempDisposableSync(path.join(tmpdir(), "fuse-api-"));
+    const outputs = new Map(inventory.map((component) => [component.slug, component.apiFile]));
     const result = await generateApiArtifacts({
       projectRoot: repoRoot,
       tsconfigPath: path.relative(repoRoot, fuseTsconfig),
@@ -86,11 +95,28 @@ export async function generateDocsApiArtifacts(
         slug: component.slug,
         entryFile: component.apiEntryFile,
         exportNames: component.exportNames,
-        outputFile: component.apiFile,
+        outputFile: propDocs.has(component.slug)
+          ? path.join(staging.path, `${component.slug}.json`)
+          : component.apiFile,
       })),
     });
     for (const component of result.components) {
-      artifacts.set(component.slug, component);
+      const overrides = propDocs.get(component.slug);
+      if (overrides === undefined) {
+        artifacts.set(component.slug, component);
+        continue;
+      }
+      const { $generated, slug, parts } = component;
+      const outputFile = outputs.get(slug);
+      if (outputFile === undefined) throw new DocsGenerationError([`Unknown artifact ${slug}`]);
+      for (const part of parts) {
+        const descriptions = overrides.get(part.name);
+        for (const prop of part.props) {
+          if (prop.origin === "declared") prop.description = descriptions?.get(prop.name) ?? prop.description;
+        }
+      }
+      const text = `${JSON.stringify({ $generated, slug, parts }, null, 2)}\n`;
+      artifacts.set(slug, { ...component, outputFile, text, changed: writeFile(outputFile, text) });
     }
     const rejected = result.diagnostics.filter((diagnostic) => !acceptedDiagnostic(diagnostic));
     if (rejected.length > 0) {

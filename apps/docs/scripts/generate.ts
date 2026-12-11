@@ -105,6 +105,7 @@ import { readMdxFiles } from "./lib/mdx-page-checks.ts";
 import { mdxTypeChecks } from "./lib/mdx-type-check.ts";
 import type { MdxTypeChecks } from "./lib/mdx-type-check.ts";
 import { renderOgCardColors } from "./lib/og-card-colors.ts";
+import { outerPropDocs } from "./lib/outer-prop-docs.ts";
 import type { CatalogPageData } from "./lib/page-data-markdown.ts";
 import {
   catalogPageDataMarkdown,
@@ -281,6 +282,7 @@ function readLibrary(inspections: readonly ComponentInspection[]) {
       shared,
       inventory,
       functions: functionReferences(fuse, inventory),
+      propDocs: outerPropDocs(fuse, inventory),
       identityParts: identityComparedParts(fuse, pages),
     };
   } finally {
@@ -835,11 +837,11 @@ async function main(): Promise<void> {
     inspected.push({ inspection, demos, tokens: extractTokens({ ...recipe, colors, utilities }) });
   }
 
-  const { shared, inventory, functions, identityParts } = readLibrary(inspections);
+  const { shared, inventory, functions, identityParts, propDocs } = readLibrary(inspections);
   emitLiveCodeIdentityParts(identityParts);
   // Extraction writes the committed api.json files itself, only where the bytes change,
   // and throws a DocsGenerationError on any extraction problem.
-  const generated = await generateDocsApiArtifacts(inventory);
+  const generated = await generateDocsApiArtifacts(inventory, propDocs, writeFile);
   reportDiagnostics(generated.diagnostics);
   for (const warning of functions.warnings) {
     process.stderr.write(`docs: ${warning}\n`);
