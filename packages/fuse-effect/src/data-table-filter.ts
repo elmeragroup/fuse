@@ -86,6 +86,8 @@
  *   where it went.
  * - Strings: in the `locale` option, else the nearest `LocaleProvider`'s locale, else `en-US`.
  *   `formatOperator` relabels an operator for one field.
+ * - Filter model: the module exports core's filter model under React Fuse's names: `FilterValue`,
+ *   `IsoDate`, `FilterKind`, `FilterOperator`, `OperatorTarget`, `DatePresetKey` and `OPERATORS`.
  *
  * **Decided differences from React Fuse**
  *
@@ -138,6 +140,13 @@
  *   own, where React Fuse throws.
  * - `EditRequested` opens a field's editor from code, as React Fuse's `actions.edit` does. React
  *   Fuse's `onActiveFieldChange` has no callback: the consumer reads `state.open`.
+ * - An applied filter's type is `FilterEntry`, and the list's is `State["filters"]`, where React
+ *   Fuse's subpath names them `DataTableFilterEntry` and `DataTableFilterState`. A consumer reads
+ *   this module as a namespace, which supplies the `DataTableFilter` qualifier that React Fuse's
+ *   names carry, as it does for `DataTableFilter.Field`.
+ * - `parseColumnFilters` takes the map `fields` returns and returns `FilterEntry` values, where
+ *   React Fuse's entry passes core's parser through, typed with `FilterFieldMap` and
+ *   `DataTableFilterEntry`. So a map whose icons are not view functions fails to compile here.
  * - Give two filters in one view their own `key`, as two kit components need.
  * - A press outside the value popover reaches the filter through the kit's dialog, which can
  *   deliver its close after a later press on another chip's Value. A script `click()` on the strip
@@ -152,7 +161,7 @@ import type {
   FilterKind,
   FilterOperator,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
+import { parseColumnFilters as parseCoreFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { facetsOf, filterOnlyColumns } from "./internal/data-table-columns";
@@ -169,11 +178,20 @@ import type {
   ValuesFooterOptions,
 } from "./internal/filter-context";
 import type { Fields } from "./internal/filter-fields";
-import type { Intent, State } from "./internal/filter-state";
+import type { FilterEntry, Intent, State } from "./internal/filter-state";
 import { drawBar } from "./internal/filter-view";
 import type { BarOptions } from "./internal/filter-view";
 import { DEFAULT_LOCALE, makeLocaleReader } from "./internal/locale-reader";
 
+export type { DatePresetKey } from "@elmeragroup/fuse-core/components/data-table-filter/date-presets";
+export { OPERATORS } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+export type {
+  FilterKind,
+  FilterOperator,
+  FilterValue,
+  IsoDate,
+  OperatorTarget,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 export { fields } from "./internal/filter-fields";
 export type {
   BooleanField,
@@ -211,6 +229,21 @@ export type {
   ValuesFooterAction,
   ValuesFooterOptions,
 };
+
+/**
+ * Parses applied filters from untrusted input, such as a URL or a request body. An entry stays only
+ * when its id is a field of the map, its value is well formed for that field's kind, its operator is
+ * one the field allows and every option value is one of the field's options. The first admissible
+ * entry per field wins, and input that is not an array gives no filters.
+ *
+ * @template Row - The table's row type.
+ * @param input - The parsed JSON, of any shape.
+ * @param map - The fields.
+ * @returns The filters the fields admit, for `makeState` or `State`'s `filters`.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- the parse boundary: a URL or a request body
+export const parseColumnFilters: <Row>(input: unknown, map: Fields<Row>) => ReadonlyArray<FilterEntry> =
+  parseCoreFilters;
 
 /**
  * What a standalone filter reads from its rows.

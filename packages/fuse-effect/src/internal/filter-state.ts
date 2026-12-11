@@ -48,6 +48,9 @@ const FilterValueSchema = Schema.declare<FilterValue>(isFilterValue, { expected:
 /** One applied filter: the field id and its value, TanStack's `columnFilters` entry. */
 export const FilterEntry = Schema.Struct({ id: Schema.String, value: FilterValueSchema });
 
+/** An applied filter, core's `DataTableFilterEntry`. */
+export type FilterEntry = typeof FilterEntry.Type;
+
 const OPERATOR_NAMES: ReadonlySet<unknown> = new Set(Object.values(OPERATORS).flatMap(Object.keys));
 
 /** An operator of any kind. */
@@ -196,10 +199,7 @@ export type State = typeof State.Type;
  * admits. None when left out.
  * @returns The state, with no overlay open.
  */
-export const makeState = <Row>(
-  map: Fields<Row>,
-  filters: ReadonlyArray<DataTableFilterEntry> = []
-): State => ({
+export const makeState = <Row>(map: Fields<Row>, filters: ReadonlyArray<FilterEntry> = []): State => ({
   filters: parseColumnFilters(filters, map),
   open: null,
 });
