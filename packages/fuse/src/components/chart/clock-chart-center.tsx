@@ -10,6 +10,8 @@
 import { use } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import type { ClockDrawing } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { fallbackSlot, readingAt } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
 import { slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { formatValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
@@ -17,8 +19,7 @@ import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/e
 
 import { useActiveIndex } from "./chart-active-point";
 import { useCenterFit } from "./chart-center-fit";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { ClockDrawing } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import { ChartHeadlineContext } from "./chart-scope-contexts";
 import type { ChartFallback, ChartLayerProps, ValueFormat } from "./chart-types";
 import { ChartValueRun } from "./chart-value-run";

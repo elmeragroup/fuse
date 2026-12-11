@@ -6,13 +6,11 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import {
-  readingText,
   shareDigits,
   shareText,
-  slotShares,
   stackTotal,
 } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
-import { slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import {
   TOOLTIP_POSITIONER,
   tooltipInput,
@@ -30,6 +28,8 @@ import { chartPart, defaultLabelMarker } from "@elmeragroup/fuse-core/dom/chart/
 
 import type { ChartEntryPartOptions, ChartIconConfig, ChartSwatchOptions, Core } from "./chart-legend";
 import { seriesEntryParts } from "./chart-legend";
+import { seriesReadout } from "./chart-readout";
+import type { ChartReadout } from "./chart-readout";
 import { Positioner } from "./positioner";
 import { styled } from "./styled";
 import type { TagBuilder } from "./styled";
@@ -139,6 +139,166 @@ export type ChartTooltipOptions<Msg, R, RB> = {
   readonly content?: ((tooltip: ChartTooltipContent<Msg>) => ReadonlyArray<View.Input<Msg, RB>>) | undefined;
 };
 
+/** What a tooltip's content reads: the chart's readout, the index the popup shows, and the selection. */
+export type ChartTooltipPort = {
+  readonly readout: ChartReadout;
+  /** The index the popup shows, or the one a closing popup holds while it fades out, or null. */
+  readonly at: number | null;
+};
+
+/**
+ * The content parts every family's tooltip shares: the label of the index it shows and one row per
+ * key the readout shows there, each dimmed while another key is selected.
+ *
+ * @param h - The view helper.
+ * @param port - The chart's readout and the index the popup shows.
+ * @param icons - The consumer's config, whose icons the derived config leaves out.
+ * @returns The label, the rows, and one row's parts by key.
+ */
+export const tooltipContentParts = <Msg>(h: Html.H<Msg>, port: ChartTooltipPort, icons: ChartIconConfig) => {
+  const { readout, at } = port;
+  const { indexOf, entry } = seriesEntryParts(h, readout, icons);
+  const entryOf = (key: string): ChartTooltipEntry<Msg> => ({
+    ...entry(key, null, at),
+    value: <R = never>({ element = h.span, format }: ChartTooltipValueOptions<Msg, R> = {}) =>
+      element
+        .attr("data-slot", "chart-tooltip-value")
+        .children(at === null ? null : readout.valueText(key, at, format)),
+    share: <R = never>({ element = h.span, format }: ChartTooltipShareOptions<Msg, R> = {}) =>
+      element
+        .attr("data-slot", "chart-tooltip-share")
+        .children(
+          at === null ? null : shareText(readout.locale, readout.share(key, at, shareDigits(format)), format)
+        ),
+  });
+  const label = <R = never>({ element = h.span, format }: ChartTooltipLabelOptions<Msg, R> = {}) => {
+    const text = at === null ? null : readout.activeLabel(at, format);
+    // The marker holds the label in the chart's format, as React Fuse's label carries it, which a
+    // polar popup's width estimate prints.
+    const marked =
+      text !== null && at !== null && text === readout.activeLabel(at, undefined)
+        ? defaultLabelMarker(text)
+        : {};
+    return element.attrs({ ...chartPart("tooltip-label"), ...marked }).children(text);
+  };
+  const items = <R = never>({ element = h.div, row }: ChartTooltipItemsOptions<Msg, R> = {}) => {
+    const draw =
+      row ??
+      ((one: ChartTooltipEntry<Msg>): ReadonlyArray<View.Input<Msg, R>> => [
+        one.swatch(),
+        one.label(),
+        one.value(),
+      ]);
+    const { selected } = readout;
+    return element.attr("data-slot", "chart-tooltip-items").children(
+      ...(at === null ? [] : readout.tooltipKeys(at)).map((key) =>
+        h.div
+          .key(key)
+          .attrs({
+            "data-slot": "chart-tooltip-item",
+            "data-series": indexOf(key),
+            "data-dimmed": selected !== null && selected !== key ? "" : undefined,
+          })
+          .children(...draw(entryOf(key)))
+      )
+    );
+  };
+  return { label, items };
+};
+
+/** What the popup's shell draws: its element, its state, its positioner and its content. */
+export type TooltipShell<Msg, R> = {
+  /** The popup, with its family's tooltip behavior on it. */
+  readonly popup: TagBuilder<Msg, R, "div">;
+  readonly variant: "default" | "frosted";
+  /** Whether the popup shows an index. */
+  readonly open: boolean;
+  /** Whether a closing popup still holds what it showed, which keeps it in the page while it fades. */
+  readonly held: boolean;
+  /** What opened the popup, a key opening it at once. */
+  readonly openedBy: string | null;
+  /** The pointer type that last moved the active index, or null. */
+  readonly pointerType: string | null;
+  /** The positioner's own attributes past its slot, class, role and place. */
+  readonly positioner: Readonly<Record<string, string | undefined>>;
+};
+
+/**
+ * The popup and its positioner, which every family's tooltip draws: the positioner pinned at the
+ * viewport's origin in the top layer, where the chart's runtime places it, and the popup inside it.
+ *
+ * @param h - The view helper.
+ * @param shell - The popup, its state and its positioner's attributes.
+ * @param children - The popup's content.
+ * @returns The positioner.
+ */
+export const tooltipShell = <Msg, R, RB>(
+  h: Html.H<Msg>,
+  shell: TooltipShell<Msg, R>,
+  children: ReadonlyArray<View.Input<Msg, RB>>
+): View.Content<Msg, R | RB> => {
+  const { open, held, variant } = shell;
+  // A key opens the popup at once, with no entrance, and a pointer opens it with the overlay's fade.
+  const motion = open && shell.openedBy === "keyboard" ? "none" : "overlay";
+  const popup = styled(shell.popup, tooltipPopupClass(variant, motion, undefined)).attrs({
+    ...chartPart("tooltip"),
+    "data-variant": variant,
+    "data-input": tooltipInput(shell.pointerType),
+    "data-open": open ? "" : undefined,
+    "data-closed": open ? undefined : "",
+    "aria-hidden": "true",
+  });
+  return Positioner(h, {
+    view: (adapter) =>
+      adapter
+        .popoverBox(
+          h.div.attrs({
+            ...shell.positioner,
+            "data-slot": TOOLTIP_POSITIONER["data-slot"],
+            class: TOOLTIP_POSITIONER.className,
+            role: "presentation",
+            style: PINNED,
+          })
+        )
+        .popover("manual", open || held)
+        .children(popup.children(...children)),
+  });
+};
+
+/**
+ * A tooltip's TooltipTotal over a series model's stacks at a slot, as the cartesian and the clock
+ * tooltips draw it.
+ *
+ * @param h - The view helper.
+ * @param text - The series model and its words.
+ * @param part - The part's display name, which an unknown stack's error names.
+ * @param at - The slot, or null while none shows.
+ * @returns The part.
+ */
+export const stackTotalPart =
+  <Msg>(h: Html.H<Msg>, text: TextContext<unknown>, part: string, at: number | null) =>
+  <R = never>({ element = h.div, stack, label, format }: ChartTooltipTotalOptions<Msg, R> = {}) => {
+    const strings = CHART_STRINGS[text.locale];
+    const stacks = text.model.stacks;
+    const id = stack ?? stacks[0]?.id;
+    const found = stacks.find((candidate) => candidate.id === id);
+    if (stack !== undefined && found === undefined)
+      throw new ChartCompositionError(
+        part,
+        "unknown-key",
+        `received stack ${JSON.stringify(stack)}, which names no stack of two or more series. Use one of ${stacks.map((candidate) => JSON.stringify(candidate.id)).join(", ")}.`
+      );
+    const first = found?.keys[0];
+    const total = found === undefined || at === null ? null : stackTotal(text, found.id, at);
+    const value =
+      total === null
+        ? strings.pending
+        : `${formatValue(text.locale, total.total, format ?? (first === undefined ? {} : text.config[first]?.format) ?? {}, "full").text}${total.incomplete ? ` (${strings.incomplete})` : ""}`;
+    return element
+      .attr("data-slot", "chart-tooltip-total")
+      .children(h.span.children(label ?? strings.total), h.span.children(value));
+  };
+
 /**
  * The tooltip part of one chart render.
  *
@@ -148,81 +308,20 @@ export type ChartTooltipOptions<Msg, R, RB> = {
  * @returns The Tooltip part.
  */
 export const tooltipPart = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconConfig) => {
-  const { derived, model, shown: point, selected } = core;
-  const { text, model: chart, config } = derived;
+  const { derived, model, shown: point } = core;
+  const { text, model: chart } = derived;
   const { held, openedBy } = model.tooltip;
   const open = point.slot !== null;
   // A closing popup keeps the point it showed while it fades out.
   const at = point.slot ?? held?.slot ?? null;
-  const { indexOf, entry } = seriesEntryParts(h, core, icons);
-  const strings = CHART_STRINGS[text.locale];
+  const { label, items } = tooltipContentParts(h, { readout: seriesReadout(core), at }, icons);
   const stacks = chart.stacks.map(({ id }) => id);
-
-  const entryOf = (key: string): ChartTooltipEntry<Msg> => ({
-    ...entry(key, null, at),
-    value: <R = never>({ element = h.span, format }: ChartTooltipValueOptions<Msg, R> = {}) =>
-      element
-        .attr("data-slot", "chart-tooltip-value")
-        .children(at === null ? null : readingText(text, key, at, format)),
-    share: <R = never>({ element = h.span, format }: ChartTooltipShareOptions<Msg, R> = {}) =>
-      element
-        .attr("data-slot", "chart-tooltip-share")
-        .children(
-          at === null
-            ? null
-            : shareText(text.locale, slotShares(text, at, shareDigits(format)).get(key) ?? null, format)
-        ),
-  });
 
   const content: ChartTooltipContent<Msg> = {
     stacks,
-    label: <R = never>({ element = h.span, format }: ChartTooltipLabelOptions<Msg, R> = {}) => {
-      const label = at === null ? null : slotLabel(text, at, format).text;
-      // The marker holds the slot's label in the chart's format, as React Fuse's label carries it.
-      const marked =
-        label !== null && label === slotLabel(text, at ?? 0).text ? defaultLabelMarker(label) : {};
-      return element.attrs({ ...chartPart("tooltip-label"), ...marked }).children(label);
-    },
-    items: <R = never>({ element = h.div, row }: ChartTooltipItemsOptions<Msg, R> = {}) => {
-      const draw =
-        row ??
-        ((one: ChartTooltipEntry<Msg>): ReadonlyArray<View.Input<Msg, R>> => [
-          one.swatch(),
-          one.label(),
-          one.value(),
-        ]);
-      return element.attr("data-slot", "chart-tooltip-items").children(
-        ...chart.series.map(({ key }) =>
-          h.div
-            .key(key)
-            .attrs({
-              "data-slot": "chart-tooltip-item",
-              "data-series": indexOf(key),
-              "data-dimmed": selected !== null && selected !== key ? "" : undefined,
-            })
-            .children(...draw(entryOf(key)))
-        )
-      );
-    },
-    total: <R = never>({ element = h.div, stack, label, format }: ChartTooltipTotalOptions<Msg, R> = {}) => {
-      const id = stack ?? stacks[0];
-      const found = chart.stacks.find((candidate) => candidate.id === id);
-      if (stack !== undefined && found === undefined)
-        throw new ChartCompositionError(
-          "Chart.TooltipTotal",
-          "unknown-key",
-          `received stack ${JSON.stringify(stack)}, which names no stack of two or more series. Use one of ${stacks.map((name) => JSON.stringify(name)).join(", ")}.`
-        );
-      const first = found?.keys[0];
-      const total = found === undefined || at === null ? null : stackTotal(text, found.id, at);
-      const value =
-        total === null
-          ? strings.pending
-          : `${formatValue(text.locale, total.total, format ?? (first === undefined ? {} : config[first]?.format) ?? {}, "full").text}${total.incomplete ? ` (${strings.incomplete})` : ""}`;
-      return element
-        .attr("data-slot", "chart-tooltip-total")
-        .children(h.span.children(label ?? strings.total), h.span.children(value));
-    },
+    label,
+    items,
+    total: stackTotalPart(h, text, "Chart.TooltipTotal", at),
   };
 
   const defaultContent = (parts: ChartTooltipContent<Msg>): ReadonlyArray<View.Input<Msg, never>> => [
@@ -235,36 +334,23 @@ export const tooltipPart = <Msg>(h: Html.H<Msg>, core: Core, icons: ChartIconCon
     options: ChartTooltipOptions<Msg, R, RB> = {}
   ): View.Content<Msg, R | RB> => {
     const { element = h.div, variant = "default", anchor = "point" } = options;
-    // A key opens the popup at once, with no entrance, and a pointer opens it with the overlay's fade.
-    const motion = open && openedBy === "keyboard" ? "none" : "overlay";
-    const popup = styled(core.tooltipPopup(element), tooltipPopupClass(variant, motion, undefined)).attrs({
-      ...chartPart("tooltip"),
-      "data-variant": variant,
-      "data-input": tooltipInput(model.pointer?.type ?? null),
-      "data-open": open ? "" : undefined,
-      "data-closed": open ? undefined : "",
-      "aria-hidden": "true",
-    });
-    const inputs = (options.content ?? defaultContent)(content);
     // A popup that rests on the marks' roof bridges the gap down to the plot's top, so a pointer that
     // moves straight up from the slot never leaves both the plot and the popup. The chart writes the
     // gap's height as `--_bridge` on the positioner.
     const roofed = anchor === "point" && derived.orientation === "vertical" && derived.panels.length === 0;
     const bridge = roofed ? h.span.key("bridge").attr("data-slot", "chart-tooltip-bridge") : null;
-    return Positioner(h, {
-      view: (adapter) =>
-        adapter
-          .popoverBox(
-            h.div.attrs({
-              "data-slot": TOOLTIP_POSITIONER["data-slot"],
-              "data-anchor": anchor,
-              class: TOOLTIP_POSITIONER.className,
-              role: "presentation",
-              style: PINNED,
-            })
-          )
-          .popover("manual", open || held !== null)
-          .children(popup.children(...inputs, bridge)),
-    });
+    return tooltipShell(
+      h,
+      {
+        popup: core.tooltipPopup(element),
+        variant,
+        open,
+        held: held !== null,
+        openedBy,
+        pointerType: model.pointer?.type ?? null,
+        positioner: { "data-anchor": anchor },
+      },
+      [...(options.content ?? defaultContent)(content), bridge]
+    );
   };
 };

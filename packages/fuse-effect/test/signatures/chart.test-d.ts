@@ -1,7 +1,21 @@
 import type * as Html from "effect/ui/html/Html";
 
-import { Chart, GaugeChart, GaugeChartSkeleton, Sparkline, SparklineHover } from "../../src/chart";
-import type { ChartConfig, ChartPanel } from "../../src/chart";
+import {
+  Chart,
+  ClockChart,
+  ClockChartSkeleton,
+  GaugeChart,
+  GaugeChartSkeleton,
+  PieChart,
+  PieChartSkeleton,
+  RadarChart,
+  RadarChartSkeleton,
+  RadialChart,
+  RadialChartSkeleton,
+  Sparkline,
+  SparklineHover,
+} from "../../src/chart";
+import type { ChartConfig, ChartPanel, PolarTooltipContent, RadialChartParts } from "../../src/chart";
 
 type Msg = "selected";
 
@@ -236,3 +250,253 @@ GaugeChart(h, {
   view: (gauge) => gauge.root(h.figure, gauge.needle({ element: h.div })),
 });
 GaugeChartSkeleton(h, { startAngle: -90, endAngle: 90 });
+
+// A pie names its categories by its config, and draws its parts inside its figure.
+const bill = [
+  { part: "strom", kr: 612 },
+  { part: "nettleie", kr: 438 },
+];
+const billConfig = {
+  strom: { label: "Strøm", color: "chart-1" },
+  nettleie: { label: "Nettleie", color: "chart-2" },
+} as const satisfies ChartConfig;
+const pieProps = { data: bill, config: billConfig, nameKey: "part", valueKey: "kr" } as const;
+PieChart(h, {
+  label: "Bill",
+  props: { ...pieProps, selectedKey: "strom", defaultActiveKey: "nettleie" },
+  view: (pie) =>
+    pie.root(
+      h.figure,
+      pie.background({ variant: "grid" }),
+      pie.glow({ dataKey: "strom" }),
+      pie.pie({ cornerRadius: 4 }),
+      pie.labels({ position: "outside", content: (entry) => [entry.label(), " ", entry.share()] }),
+      pie.center(h.div, pie.centerValue(), pie.centerShare(), pie.centerName({ text: "Total" })),
+      pie.legend({ series: ["strom"] }),
+      pie.legendToggleGroup(),
+      pie.table(),
+      pie.tooltip({
+        variant: "frosted",
+        content: (tooltip) => [tooltip.label(), tooltip.items({ row: (row) => [row.label(), row.share()] })],
+      }),
+      pie.empty()
+    ),
+});
+declare const polarTooltip: PolarTooltipContent<never>;
+// @ts-expect-error -- a polar tooltip draws no stack total.
+void polarTooltip.total;
+PieChart(h, {
+  label: "Bill",
+  // @ts-expect-error -- the selected key names a config category.
+  props: { ...pieProps, selectedKey: "vann" },
+  view: (pie) => pie.root(h.figure),
+});
+PieChart(h, {
+  label: "Bill",
+  // @ts-expect-error -- the value key names a numeric field of the rows.
+  props: { ...pieProps, valueKey: "part" },
+  view: (pie) => pie.root(h.figure),
+});
+// @ts-expect-error -- a pie needs a name.
+PieChart(h, { props: pieProps, view: (pie) => pie.root(h.figure) });
+PieChart(h, {
+  label: "Bill",
+  props: pieProps,
+  // @ts-expect-error -- the pie's root is a figure.
+  view: (pie) => pie.root(h.div),
+});
+PieChart(h, {
+  label: "Bill",
+  props: pieProps,
+  // @ts-expect-error -- the center is an HTML element in the hole.
+  view: (pie) => pie.root(h.figure, pie.center(h.svg)),
+});
+PieChart(h, {
+  label: "Bill",
+  props: pieProps,
+  // @ts-expect-error -- a label sits inside its slice or outside the dial.
+  view: (pie) => pie.root(h.figure, pie.labels({ position: "center" })),
+});
+PieChart(h, {
+  label: "Bill",
+  props: pieProps,
+  // @ts-expect-error -- a glow names the category it glows behind.
+  view: (pie) => pie.root(h.figure, pie.glow({})),
+});
+PieChartSkeleton(h, { label: "Loading the bill", innerRadius: 0.62 });
+// @ts-expect-error -- a pie's skeleton sketches the pie alone.
+PieChartSkeleton(h, { variant: "bar" });
+
+// A radial chart takes one maximum or a column of maxima, not both, and draws rings.
+const budgets = [{ budget: "heating", kwh: 412, limit: 500 }];
+const budgetConfig = { heating: { label: "Heating", color: "chart-1" } } as const satisfies ChartConfig;
+const radialProps = { data: budgets, config: budgetConfig, nameKey: "budget", valueKey: "kwh" } as const;
+RadialChart(h, {
+  label: "Budgets",
+  props: { ...radialProps, maxKey: "limit", selectedKey: "heating" },
+  view: (radial) =>
+    radial.root(
+      h.figure,
+      radial.track(),
+      radial.glow({ dataKey: "heating" }),
+      radial.bar({ variant: "dotted" }),
+      radial.center(h.div, radial.centerValue(), radial.centerMax()),
+      radial.legend(),
+      radial.table(),
+      radial.tooltip()
+    ),
+});
+RadialChart(h, {
+  label: "Budgets",
+  props: { ...radialProps, max: 500 },
+  view: (radial) => radial.root(h.figure),
+});
+RadialChart(h, {
+  label: "Budgets",
+  // @ts-expect-error -- one maximum or a column of maxima, not both.
+  props: { ...radialProps, max: 500, maxKey: "limit" },
+  view: (radial) => radial.root(h.figure),
+});
+RadialChart(h, {
+  label: "Budgets",
+  props: radialProps,
+  // @ts-expect-error -- a ring is the default look or dotted.
+  view: (radial) => radial.root(h.figure, radial.bar({ variant: "dashed" })),
+});
+// @ts-expect-error -- a radial chart draws no slice labels.
+export const radialLabels: keyof RadialChartParts<Msg> = "labels";
+RadialChartSkeleton(h, { innerRadius: 0.3 });
+
+// A radar draws its series by config key, names its spokes by a column, and selects a config key.
+const spokes = [{ area: "Kitchen", now: 3, last: 2 }];
+const spokeConfig = {
+  now: { label: "This year", color: "chart-1" },
+  last: { label: "Last year", color: "chart-2" },
+} as const satisfies ChartConfig;
+const radarProps = { data: spokes, config: spokeConfig, nameKey: "area" } as const;
+RadarChart(h, {
+  label: "Rooms",
+  props: { ...radarProps, max: 5, selectedKey: "now", defaultActiveName: "Kitchen" },
+  view: (radar) =>
+    radar.root(
+      h.figure,
+      radar.background(),
+      radar.grid({ variant: "circle" }),
+      radar.angleAxis(),
+      radar.radiusAxis({ format: { maximumFractionDigits: 0 } }),
+      radar.glow(h.div, radar.area({ dataKey: "now" }), radar.line({ dataKey: "last", variant: "quiet" })),
+      radar.dots({ dataKey: "now", variant: "ring" }),
+      radar.activeDot({ dataKey: "now" }),
+      radar.legend(),
+      radar.legendToggleGroup(),
+      radar.table(),
+      radar.tooltip({ variant: "frosted" }),
+      radar.empty(),
+      radar.headline(),
+      radar.takeaway({ text: "Kitchen leads." })
+    ),
+});
+RadarChart(h, {
+  label: "Rooms",
+  // @ts-expect-error -- the selected key names a config key.
+  props: { ...radarProps, selectedKey: "next" },
+  view: (radar) => radar.root(h.figure),
+});
+RadarChart(h, {
+  label: "Rooms",
+  // @ts-expect-error -- the spokes are named by a column of the rows.
+  props: { ...radarProps, nameKey: "room" },
+  view: (radar) => radar.root(h.figure),
+});
+RadarChart(h, {
+  label: "Rooms",
+  props: radarProps,
+  // @ts-expect-error -- a line is the default look, dashed or quiet.
+  view: (radar) => radar.root(h.figure, radar.line({ dataKey: "now", variant: "ring" })),
+});
+RadarChart(h, {
+  label: "Rooms",
+  props: radarProps,
+  // @ts-expect-error -- a series layer names its series.
+  view: (radar) => radar.root(h.figure, radar.area({})),
+});
+RadarChartSkeleton(h, { label: "Loading rooms" });
+// @ts-expect-error -- a radar's skeleton sketches the radar alone.
+RadarChartSkeleton(h, { variant: "bar" });
+
+// A clock draws a cycle of instant rows, whose slot length nests in the cycle.
+const hours = [{ start: Date.UTC(2025, 9, 25), kwh: 1, cabin: 2, note: "cold" }];
+const hourConfig = {
+  kwh: { label: "Home", color: "chart-1", stack: "home" },
+  cabin: { label: "Cabin", color: "chart-2", stack: "home" },
+} as const satisfies ChartConfig;
+const clockProps = {
+  data: hours,
+  config: hourConfig,
+  xKey: "start",
+  cycle: "day",
+  interval: "hour",
+} as const;
+ClockChart(h, {
+  label: "Day",
+  props: { ...clockProps, now: Date.UTC(2025, 9, 25, 12), selectedKey: "kwh", fade: "past", intro: "none" },
+  view: (clock) =>
+    clock.root(
+      h.figure,
+      clock.grid({ variant: "dashed" }),
+      clock.angleAxis(),
+      clock.radiusAxis(),
+      clock.glow(
+        h.div,
+        clock.column({ dataKey: "kwh", emphasis: "max" }),
+        clock.column({ dataKey: "cabin" })
+      ),
+      clock.line({ dataKey: "kwh", variant: "flowing" }),
+      clock.area({ dataKey: "kwh", variant: "hatched" }),
+      clock.dots({ dataKey: "kwh", variant: "ring" }),
+      clock.marker({ dataKey: "kwh", at: "max", variant: "ping" }),
+      clock.valueLabel({ dataKey: "kwh", at: "max" }),
+      clock.activeDot({ dataKey: "kwh" }),
+      clock.scrubber({ variant: "band" }),
+      clock.now(),
+      clock.center(h.div, clock.activeValue({ dataKey: "kwh" })),
+      clock.headlineValue({ dataKey: "kwh" }),
+      clock.referenceLine({ y: 2, variant: "dashed" }),
+      clock.referenceArea({ x1: Date.UTC(2025, 9, 25, 6), x2: Date.UTC(2025, 9, 25, 9) }),
+      clock.tooltip({ content: (tip) => tip.stacks.map((stack) => tip.total({ stack })) }),
+      clock.table()
+    ),
+});
+ClockChart(h, {
+  label: "Day",
+  // @ts-expect-error -- a day's slots are hours or quarter hours.
+  props: { ...clockProps, interval: "month" },
+  view: (clock) => clock.root(h.figure),
+});
+ClockChart(h, {
+  label: "Day",
+  // @ts-expect-error -- the slots start at an instant column.
+  props: { ...clockProps, xKey: "note" },
+  view: (clock) => clock.root(h.figure),
+});
+ClockChart(h, {
+  label: "Day",
+  // @ts-expect-error -- the selected key names a config key.
+  props: { ...clockProps, selectedKey: "garage" },
+  view: (clock) => clock.root(h.figure),
+});
+ClockChart(h, {
+  label: "Day",
+  props: clockProps,
+  // @ts-expect-error -- a reference line sits at a value or at an instant, not both.
+  view: (clock) => clock.root(h.figure, clock.referenceLine({ y: 2, x: Date.UTC(2025, 9, 25) })),
+});
+ClockChart(h, {
+  label: "Day",
+  props: clockProps,
+  // @ts-expect-error -- a marker names the slots it marks.
+  view: (clock) => clock.root(h.figure, clock.marker({ dataKey: "kwh" })),
+});
+ClockChartSkeleton(h, { label: "Loading the day" });
+// @ts-expect-error -- a clock's skeleton sketches the dial alone.
+ClockChartSkeleton(h, { variant: "bar" });

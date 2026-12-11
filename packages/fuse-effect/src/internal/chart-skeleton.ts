@@ -35,16 +35,23 @@ export type ChartSkeletonOptions<Msg, R> = {
   readonly key?: string | undefined;
 };
 
-/**
- * A loading placeholder that renders in place of a chart, for example while its data loads. Its
- * marks are Fuse Skeleton shapes that readers skip, and one Fuse Loader names the wait.
- *
- * @param h - The consumer's view helper.
- * @param options - The variant, the name and its language, and the element.
- * @returns The placeholder, or the reader that draws it in the nearest provider's language.
- */
-export const ChartSkeleton = <Msg, R = never>(h: Html.H<Msg>, options: ChartSkeletonOptions<Msg, R> = {}) => {
-  const { variant = "bar", label, locale, key } = options;
+/** A polar family's Skeleton's options: the cartesian ones less the variant, which the family names. */
+export type PolarChartSkeletonOptions<Msg, R> = Omit<ChartSkeletonOptions<Msg, R>, "variant">;
+
+/** A pie's or a radial chart's Skeleton's options: the polar ones and the Root's hole. */
+export type RingChartSkeletonOptions<Msg, R> = PolarChartSkeletonOptions<Msg, R> & {
+  /** The hole as a fraction of the outer radius. Pass Root's `innerRadius`. */
+  readonly innerRadius?: number | undefined;
+};
+
+/** The sketch of a variant: its marks, with the hole a pie or radial mark leaves, and its loader. */
+const skeletonOf = <Msg, R>(
+  h: Html.H<Msg>,
+  variant: string,
+  options: PolarChartSkeletonOptions<Msg, R>,
+  hole?: number
+) => {
+  const { label, locale, key } = options;
   const draw = (name: string) =>
     (options.element ?? h.div).attrs({ "data-slot": "chart-skeleton", "data-variant": variant }).children(
       ...(variant === "bar"
@@ -54,7 +61,12 @@ export const ChartSkeleton = <Msg, R = never>(h: Html.H<Msg>, options: ChartSkel
               element: h.div.key(String(index)).attr("style", `--chart-skeleton-height:${String(height)}%`),
             }).attr("data-slot", "chart-skeleton-mark")
           )
-        : [Skeleton(h).attr("data-slot", "chart-skeleton-mark")]),
+        : [
+            (hole === undefined
+              ? Skeleton(h)
+              : Skeleton(h, { element: h.div.attr("style", `--chart-skeleton-hole:${String(hole)}`) })
+            ).attr("data-slot", "chart-skeleton-mark"),
+          ]),
       Loader(h, { element: h.div.attr("aria-label", name) })
     );
   const known = label ?? (locale === undefined ? undefined : CHART_STRINGS[locale].loading);
@@ -66,3 +78,68 @@ export const ChartSkeleton = <Msg, R = never>(h: Html.H<Msg>, options: ChartSkel
       })
     : draw(known);
 };
+
+/**
+ * A loading placeholder that renders in place of a chart, for example while its data loads. Its
+ * marks are Fuse Skeleton shapes that readers skip, and one Fuse Loader names the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The variant, the name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const ChartSkeleton = <Msg, R = never>(h: Html.H<Msg>, options: ChartSkeletonOptions<Msg, R> = {}) =>
+  skeletonOf(h, options.variant ?? "bar", options);
+
+/**
+ * A loading placeholder that renders in place of a RadarChart, such as while its data loads. One
+ * Fuse Skeleton hexagon sketches the polygons, and one Fuse Loader names the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const RadarChartSkeleton = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: PolarChartSkeletonOptions<Msg, R> = {}
+) => skeletonOf(h, "radar", options);
+
+/**
+ * A loading placeholder that renders in place of a ClockChart, such as while its data loads. One
+ * Fuse Skeleton annulus sketches the dial, and one Fuse Loader names the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const ClockChartSkeleton = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: PolarChartSkeletonOptions<Msg, R> = {}
+) => skeletonOf(h, "clock", options);
+
+/**
+ * A loading placeholder that renders in place of a PieChart, for example while its data loads. One
+ * Fuse Skeleton disc, with the Root's hole for a donut, sketches the pie, and one Fuse Loader names
+ * the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The hole, the name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const PieChartSkeleton = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: RingChartSkeletonOptions<Msg, R> = {}
+) => skeletonOf(h, "pie", options, options.innerRadius ?? 0);
+
+/**
+ * A loading placeholder that renders in place of a RadialChart, such as while its data loads. One
+ * Fuse Skeleton annulus from the Root's hole to the rim sketches the rings, and one Fuse Loader names
+ * the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The hole, the name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const RadialChartSkeleton = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: RingChartSkeletonOptions<Msg, R> = {}
+) => skeletonOf(h, "radial", options, options.innerRadius ?? 0.3);

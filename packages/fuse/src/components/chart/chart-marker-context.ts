@@ -6,7 +6,7 @@
  */
 import { createContext } from "react";
 
-import type { ClockSeries } from "./chart-polar-context";
+import type { ClockSeries } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 
 /**
  * A Marker's ValueLabels and whether its dots moved in the frame its writer drew last. A label

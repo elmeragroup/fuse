@@ -4,14 +4,11 @@
 import * as Positioning from "effect/ui/kit/Positioning";
 
 import type { ChartMotion, MotionHost } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import { TOOLTIP_POSITIONER } from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
 import { tooltipSideOffset } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
-import { clientScale, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { ActiveSlot, Follower, FollowerCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
-import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { createChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
 import type { ChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
-import { watchSurfaceInView } from "@elmeragroup/fuse-core/dom/chart/chart-surface-in-view";
 import {
   createRestMemory,
   measureCartesianAnchor,
@@ -20,15 +17,18 @@ import {
 import type { AnchorMeasure } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
 import { createTooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
 import type { TooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
-import { viewportSize, watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
+import { viewportSize } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
 import { createChartRoof } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-roof";
 import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
 
 import type { Derived } from "./chart-derive";
-import { ownPositioner, snapToPixel } from "./chart-own";
+import { ownPositioner } from "./chart-own";
 import { ROOT_OWNER } from "./chart-parts";
 import { frameOf, plotOf } from "./chart-place";
 import type { Plots } from "./chart-place";
+import { createPopupHost, createViewGate } from "./tooltip-lifecycle";
+import type { HeldPopup } from "./tooltip-lifecycle";
+import { holdPopup, TOOLTIP_PLACE, writePlace } from "./tooltip-position";
 
 /** What a place reads of the chart's last draw. */
 export type TooltipDrawn = {
@@ -62,24 +62,8 @@ export type TooltipPlacement = {
   readonly dispose: () => void;
 };
 
-/** The options every place starts from: the chart tooltip's sides, flips and padding. */
-const BASE = Positioning.resolveOptions(
-  {
-    side: TOOLTIP_POSITIONER.side,
-    align: TOOLTIP_POSITIONER.align,
-    collisionAvoidance: TOOLTIP_POSITIONER.collisionAvoidance,
-    collisionPadding: TOOLTIP_POSITIONER.collisionPadding,
-  },
-  { side: TOOLTIP_POSITIONER.side }
-);
-
 /** The node the placement holds, with its glider and watches, while the view draws it. */
-type Held = {
-  readonly positioner: HTMLElement;
-  readonly popup: HTMLElement;
-  readonly glider: TooltipGlider;
-  readonly stop: () => void;
-};
+type Held = HeldPopup & { readonly glider: TooltipGlider };
 
 /**
  * Creates the tooltip's placement for one chart.
@@ -103,27 +87,14 @@ export const createTooltipPlacement = (
   const memory = createRestMemory();
   const roofs = createChartRoof();
   const riders = createChartRiders();
-  let held: Held | null = null;
   let active: ActiveSlot = null;
   let latest: AnchorMeasure | null = null;
   let unwatchRoof: (() => void) | null = null;
-  let shown = false;
-  let starting = 0;
-  let ending: object | null = null;
-  let unwatchView: (() => void) | null = null;
-
-  /** Watches the surface's view while the in-view gate applies, and stops once a reader takes over. */
-  const gate = () => {
-    const { gate: holds, chart } = drawn();
-    if (holds === "none") {
-      unwatchView?.();
-      unwatchView = null;
-    } else unwatchView ??= watchSurfaceInView(figure, chart, (seen) => saw(seen));
-  };
+  const gate = createViewGate(figure, saw);
 
   /** Places the popup at the active slot, gliding it there on a pointer step. */
   const place = (cause: FollowerCause | "again") => {
-    const node = held;
+    const node = host.held();
     if (node === null || active === null) return;
     const { positioner, popup, glider } = node;
     const { derived, plots, chart } = drawn();
@@ -167,7 +138,7 @@ export const createTooltipPlacement = (
     // The side offset depends on the side, as React Fuse's does, and the popup moves along x above
     // or below the column only, scaled and mirrored as the kit applies it.
     const optionsFor = (side: Positioning.Side): Positioning.PlaceOptions => ({
-      ...BASE,
+      ...TOOLTIP_PLACE,
       side,
       sideOffset: tooltipSideOffset(side, measure.box, size, viewport),
       alignOffset: side === "top" || side === "bottom" ? (measure.shift / scale) * mirror : 0,
@@ -181,94 +152,55 @@ export const createTooltipPlacement = (
       anchorClip: bounds,
       rtl,
     };
-    const first = Positioning.place({ ...input, options: optionsFor(BASE.side) });
+    const first = Positioning.place({ ...input, options: optionsFor(TOOLTIP_PLACE.side) });
     // A flip judged each side with the top's offsets, so the popup is placed again on the side the
     // kit chose, with that side's offsets and the side held.
     const result =
-      first.side === BASE.side
+      first.side === TOOLTIP_PLACE.side
         ? first
         : Positioning.place({
             ...input,
             options: {
               ...optionsFor(first.side),
-              collisionAvoidance: { ...BASE.collisionAvoidance, side: "none", fallbackAxisSide: "none" },
+              collisionAvoidance: {
+                ...TOOLTIP_PLACE.collisionAvoidance,
+                side: "none",
+                fallbackAxisSide: "none",
+              },
             },
           });
     // A pointer step glides from where the popup shows. Arming reads the side it showed on, so the
     // new side is written after it.
     if (cause === "glide-step") glider.arm(() => latest?.route ?? { kind: "straight" });
     else if (cause !== "again") glider.stop();
-    writeAttribute(positioner, "data-side", result.side);
-    writeAttribute(popup, "data-side", result.side);
-    writeStyle(positioner, "--transform-origin", result.transformOrigin);
-    const dpr = figure.ownerDocument.defaultView?.devicePixelRatio ?? 1;
-    writeStyle(
-      positioner,
-      "transform",
-      `translate(${String(snapToPixel(result.x, dpr))}px, ${String(snapToPixel(result.y, dpr))}px)`
-    );
+    writePlace(positioner, popup, result);
   };
 
   const again = () => {
-    held?.glider.stop();
+    host.held()?.glider.stop();
     place("again");
   };
 
   /** Watches the marks under a roofed popup while it shows, as React Fuse's anchor does. */
   const watch = () => {
     unwatchRoof?.();
-    unwatchRoof = held === null || active === null ? null : watchRoof(figure, roofs, motion, frames, again);
+    unwatchRoof =
+      host.held() === null || active === null ? null : watchRoof(figure, roofs, motion, frames, again);
   };
 
-  const hold = (positioner: HTMLElement): Held | null => {
-    const popup = positioner.querySelector(partSelector("tooltip"));
-    if (!isHTMLElement(popup)) return null;
+  const host = createPopupHost(frames, closed, (positioner, popup): Held => {
     const glider = createTooltipGlider(positioner, figure);
-    const sizes = new ResizeObserver(() => place("again"));
-    sizes.observe(popup);
-    const overflow = watchOverflow(popup);
-    const view = figure.ownerDocument.defaultView;
-    const listening = new AbortController();
-    const options = { capture: true, passive: true, signal: listening.signal } as const;
-    view?.addEventListener("scroll", again, options);
-    view?.addEventListener("resize", again, options);
+    const release = holdPopup(popup, () => place("again"), again);
     return {
       positioner,
       popup,
       glider,
       stop: () => {
         glider.dispose();
-        sizes.disconnect();
-        overflow?.();
-        listening.abort();
+        release();
       },
     };
-  };
-
-  /** Runs the popup's entrance when it opens and its exit when it closes, as Base UI marks them. */
-  const transition = (popup: HTMLElement) => {
-    const open = popup.hasAttribute("data-open");
-    if (open === shown) return;
-    shown = open;
-    frames.cancelFrame(starting);
-    if (open) {
-      ending = null;
-      writeAttribute(popup, "data-ending-style", null);
-      writeAttribute(popup, "data-starting-style", "");
-      starting = frames.requestFrame(() => writeAttribute(popup, "data-starting-style", null));
-      return;
-    }
-    writeAttribute(popup, "data-starting-style", null);
-    writeAttribute(popup, "data-ending-style", "");
-    const own = {};
-    ending = own;
-    // The fade starts on the next style change, so its animations are read a frame later.
-    starting = frames.requestFrame(() => {
-      void Promise.allSettled(popup.getAnimations().map((animation) => animation.finished)).then(() => {
-        if (ending === own) closed();
-      });
-    });
-  };
+  });
 
   const follower: Follower = {
     stale: false,
@@ -278,7 +210,7 @@ export const createTooltipPlacement = (
       if (next === null) {
         memory.clear();
         roofs.forget();
-        held?.glider.stop();
+        host.held()?.glider.stop();
         watch();
         return;
       }
@@ -293,32 +225,17 @@ export const createTooltipPlacement = (
     follower,
     riders,
     sync: () => {
-      gate();
-      const positioner = ownPositioner(figure);
-      const popup = positioner?.querySelector(partSelector("tooltip")) ?? null;
-      const swapped =
-        held === null ? positioner !== null : positioner !== held.positioner || popup !== held.popup;
-      if (swapped) {
-        held?.stop();
-        held = positioner === null ? null : hold(positioner);
-        shown = false;
-        if (held !== null) place("commit");
+      gate.sync(drawn().gate, drawn().chart);
+      if (host.bind(ownPositioner(figure), drawn().held)) {
+        if (host.held() !== null) place("commit");
         watch();
       }
-      if (held === null) {
-        if (drawn().held) closed();
-        return;
-      }
-      // A new popup that is already closed has no fade left to end, so the point it held is closed.
-      if (swapped && drawn().held && !held.popup.hasAttribute("data-open")) closed();
-      transition(held.popup);
+      host.transition();
     },
     dispose: () => {
-      frames.cancelFrame(starting);
-      unwatchView?.();
+      host.dispose();
+      gate.dispose();
       unwatchRoof?.();
-      held?.stop();
-      held = null;
     },
   };
 };

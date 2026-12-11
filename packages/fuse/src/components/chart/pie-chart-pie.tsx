@@ -12,16 +12,24 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
-import { OTHER_KEY } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import { pieDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import type { PieDrawing, PieSlice } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import {
+  collapseAngle,
+  lookOf,
+  restPath,
+  targetsOf,
+} from "@elmeragroup/fuse-core/components/chart/pie-chart-marks";
+import type { PieLook } from "@elmeragroup/fuse-core/components/chart/pie-chart-marks";
+import { pieFrameOf, POP_DURATION, POP_EASING } from "@elmeragroup/fuse-core/dom/chart/chart-pie-frame";
+import type { PieFrame } from "@elmeragroup/fuse-core/dom/chart/chart-pie-frame";
+import { placeExit } from "@elmeragroup/fuse-core/dom/chart/chart-polar-exit";
 
-import { pieFrameOf, POP_DURATION, POP_EASING } from "./chart-pie-frame";
-import type { PieFrame, PieLook } from "./chart-pie-frame";
-import { pieDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { PieDrawing, PieSlice, PolarContextValue } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
+import type { PolarContextValue } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
-import { placeExit, usePolarCommit, usePolarMark } from "./chart-polar-motion";
+import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
 
@@ -49,43 +57,6 @@ type SectorLook = {
 /** Hands a slice's angles this frame to the pie's frame, which paints the pie together. */
 function writeSector(node: SVGPathElement, look: SectorLook, values: MarkValues): void {
   look.frame.record(look.key, node, values, { pad: look.pad, order: look.order, kind: "slice" });
-}
-
-/** The pie's look from its drawing and its corner. */
-function lookOf(pie: PieDrawing, cornerRadius: number): PieLook {
-  return {
-    innerRadius: pie.innerRadius,
-    cornerRadius: Math.min(0.5, Math.max(0, cornerRadius)),
-    sweep: pie.fill,
-    track: pie.track,
-  };
-}
-
-/**
- * Where each slice rests: its angles, or, for one that draws no arc, zero width where the slice
- * before it ends, so it grows from its own seam when it comes back.
- */
-function targetsOf(pie: PieDrawing): readonly (readonly [number, number])[] {
-  let seam = pie.fill.start;
-  return pie.slices.map(({ angles }) => {
-    if (angles === null) return [seam, seam] as const;
-    seam = angles.end;
-    return [angles.start, angles.end] as const;
-  });
-}
-
-/** A slice's path at rest, as the server writes it. */
-function restPath(look: PieLook, target: readonly [number, number], pad: number): string {
-  const [start, end] = target;
-  if (start === end) return "";
-  return arcPath({
-    innerRadius: look.innerRadius,
-    outerRadius: 1,
-    startAngle: start,
-    endAngle: end,
-    padAngle: pad,
-    cornerRadius: look.cornerRadius,
-  });
 }
 
 /** One slice: the path the frame writes and the pop moves. */
@@ -270,28 +241,6 @@ export function PieChartPie({ cornerRadius = 0, className, style }: PieChartPieP
       <g ref={ghosts} />
     </svg>
   );
-}
-
-/**
- * Where a leaving slice collapses: Other's start when it folds into Other, which then grows from
- * there, and otherwise where the next slice that stays now starts, or the sweep's end.
- */
-function collapseAngle(
-  before: PieDrawing,
-  after: PieDrawing,
-  targets: readonly (readonly [number, number])[],
-  order: number
-): number {
-  const key = before.slices[order]?.key ?? "";
-  if (after.folds(key)) {
-    const other = after.slices.findIndex((slice) => slice.key === OTHER_KEY);
-    return targets[other]?.[0] ?? after.fill.end;
-  }
-  for (const next of before.slices.slice(order + 1)) {
-    const place = after.slices.findIndex((slice) => slice.key === next.key);
-    if (place !== -1) return targets[place]?.[0] ?? after.fill.end;
-  }
-  return after.fill.end;
 }
 
 Object.assign(PieChartPie, { displayName: "PieChart.Pie" });

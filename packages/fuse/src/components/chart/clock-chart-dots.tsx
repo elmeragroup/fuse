@@ -8,24 +8,25 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { ClockDrawing, ClockSeries } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import {
-  clockDots,
-  entranceFrame,
-  slotVertex,
-} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
-import type { EntranceFrame } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+  clockDatumSlots,
+  dotGroups,
+  markerMoving,
+} from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
+import { entranceFrame } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { writeGroups, writeReveal } from "@elmeragroup/fuse-core/dom/chart/clock-chart-marks";
 
 import { ClockMarkerContext } from "./chart-marker-context";
 import type { MarkerLabels } from "./chart-marker-context";
-import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useSteady } from "./chart-steady";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartDatum, ChartLayerProps } from "./chart-types";
-import { clockDatumSlots, useClockSeries, useClockPlacement, writeReveal, groupOf } from "./clock-chart-part";
+import { useClockSeries, useClockPlacement } from "./clock-chart-part";
 
 /**
  * Props for `ClockChart.Dots`, a closed part.
@@ -67,48 +68,14 @@ type DotsLook = {
   readonly labels: MarkerLabels;
 };
 
-/** A series' dots in a frame, in their step groups: every reading, or the slots a Marker names. */
-function dotGroups(look: DotsLook, values: MarkValues): Map<string, string> {
-  const { series, clock, only } = look;
-  const slots =
-    only === null
-      ? series.slots
-      : {
-          ...series.slots,
-          states: series.slots.states.map((state, slot) => (only.has(slot) ? state : ("pending" as const))),
-        };
-  return clockDots(values, slots, (slot) => groupOf(series, clock, slot).replace("-past", ""));
-}
-
-/**
- * Whether a Marker's dots sit anywhere but at rest in a frame: the entrance still opens, or a marked
- * slot's vertex has not reached its rest. Its ValueLabels' pills sit at rest, so they hide meanwhile.
- */
-function markerMoving(look: DotsLook, frame: EntranceFrame): boolean {
-  if (look.only === null) return false;
-  if (frame.reveal < 360) return true;
-  const { rest } = look.series;
-  if (frame.values.length !== rest.length) return true;
-  for (const slot of look.only) {
-    const drawn = slotVertex(frame.values, slot);
-    const resting = slotVertex(rest, slot);
-    if (Math.abs(drawn.angle - resting.angle) > 1e-6 || Math.abs(drawn.radius - resting.radius) > 1e-6)
-      return true;
-  }
-  return false;
-}
-
 /** Draws a series' dots, in their step groups, at the vertices this frame draws. */
 function drawDots(group: SVGGElement, look: DotsLook | null, values: MarkValues): void {
   if (look === null) return;
   const frame = entranceFrame(values);
-  const groups = dotGroups(look, frame.values);
-  for (const path of group.querySelectorAll("path[data-group]")) {
-    writeAttribute(path, "d", groups.get(path.getAttribute("data-group") ?? "") ?? "");
-  }
+  writeGroups(group, dotGroups(look.series, look.clock, look.only, frame.values));
   writeReveal(group, frame.reveal);
   // The flag outlives the labels, so one that registers later starts from this frame's.
-  look.labels.moving = markerMoving(look, frame);
+  look.labels.moving = markerMoving(look.series, look.only, frame);
   for (const node of look.labels.nodes) writeAttribute(node, "data-moving", look.labels.moving ? "" : null);
 }
 
@@ -154,7 +121,9 @@ function DotLayer({
   const { ref, place, node: anchor, drawn } = usePolarMark(polar.motion, drawDots, look);
   // React writes the dots once at rest, so the server's chart shows them, and the loop from then on.
   const [first] = useState(() =>
-    look === null ? new Map<string, string>() : dotGroups(look, look.series.rest)
+    look === null
+      ? new Map<string, string>()
+      : dotGroups(look.series, look.clock, look.only, look.series.rest)
   );
   const commit = usePolarCommit(polar.commit, anchor);
   useClockPlacement(clock, series, look, { commit, place, drawn });

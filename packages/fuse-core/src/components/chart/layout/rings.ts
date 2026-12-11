@@ -4,6 +4,7 @@
  * to the last innermost, and a ring never laps.
  */
 import { toDegrees } from "./polar-angle";
+import type { Sweep } from "./polar-angle";
 
 /** One ring's place, in the unit of the outer radius it was laid out in. */
 export type RingBand = {
@@ -195,4 +196,44 @@ export const DIAL_MARKS = 40;
 export function litMarks(offset: number, width: number, count: number): number {
   if (!(offset > 0) || !(width > 0)) return 0;
   return Math.min(count, Math.max(1, Math.round((count * offset) / width)));
+}
+
+/** The degrees one gradient segment spans. */
+const SEGMENT = 6;
+
+/**
+ * The color a role list paints at a share of the sweep, its base at the start and its tip at the end.
+ *
+ * @param stops - The role list's colors.
+ * @param share - The share of the sweep, 0 to 1.
+ * @returns The color.
+ */
+export function paintAt(stops: readonly string[], share: number): string {
+  const ordered = stops.toReversed();
+  if (ordered.length < 2) return ordered[0] ?? "currentColor";
+  const at = share * (ordered.length - 1);
+  const index = Math.min(ordered.length - 2, Math.floor(at));
+  const mix = Math.round((at - index) * 100);
+  return `color-mix(in oklab, ${ordered[index + 1] ?? ""} ${String(mix)}%, ${ordered[index] ?? ""})`;
+}
+
+/**
+ * The 6° segments a role list's ring paints along its sweep.
+ *
+ * @param sweep - The ring's sweep.
+ * @returns Each segment's start and end angle, and the share of the sweep at its middle.
+ */
+export function segmentsOf(
+  sweep: Sweep
+): readonly { readonly start: number; readonly end: number; readonly share: number }[] {
+  const count = Math.max(1, Math.ceil(sweep.width / SEGMENT));
+  return Array.from({ length: count }, (_, index) => {
+    const from = (index * sweep.width) / count;
+    const to = ((index + 1) * sweep.width) / count;
+    return {
+      start: sweep.start + from * sweep.direction,
+      end: sweep.start + to * sweep.direction,
+      share: (from + to) / 2 / sweep.width,
+    };
+  });
 }

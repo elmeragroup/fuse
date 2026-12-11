@@ -100,7 +100,7 @@ const DEMOS: ReadonlyArray<readonly [ChartFixtureOptions["demo"], string]> = [
 
 /**
  * The tooltip parts a bar chart draws before its first open, with their counts: the popup, its
- * label, the items of both series with their swatches, names and values, and the gap's bridge.
+ * empty label and items, and the gap's bridge.
  */
 const CLOSED_POPUP: ReadonlyArray<readonly [string, number]> = [
   ["chart-tooltip-positioner", 1],
@@ -108,8 +108,6 @@ const CLOSED_POPUP: ReadonlyArray<readonly [string, number]> = [
   ["chart-tooltip-bridge", 1],
   ["chart-tooltip-label", 1],
   ["chart-tooltip-items", 1],
-  ["chart-tooltip-item", 2],
-  ["chart-tooltip-value", 2],
 ];
 
 /** Why the closed popup's parts show only in Effect. */
@@ -236,9 +234,6 @@ export const parity: ParityModule = {
         CLOSED_POPUP_CAUSE,
       ])
     ),
-    // The legend's two entries, and the closed popup's two items.
-    "chart/bar chart-series-label: 2 in React, 4 in Effect": CLOSED_POPUP_CAUSE,
-    "chart/bar chart-swatch: 2 in React, 4 in Effect": CLOSED_POPUP_CAUSE,
   },
   recorded: {
     ...Object.fromEntries(DESCRIPTORS.map((line) => [`${line} only in Effect`, DESCRIPTOR])),

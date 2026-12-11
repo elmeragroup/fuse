@@ -17,32 +17,27 @@ import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { PATH_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { stackedScaleError } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import type { ClockDrawing, ClockSeries } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import {
-  clockArea,
-  clockLine,
-  entranceFrame,
-} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+  DIAL_REGION,
+  NOMINAL_RADIUS,
+  areaPaths,
+  assertClockBaseline,
+  linePaths,
+  paintOf,
+} from "@elmeragroup/fuse-core/components/chart/clock-chart-part";
+import { entranceFrame } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { retuneGlow, writeParts, writeReveal } from "@elmeragroup/fuse-core/dom/chart/clock-chart-marks";
 
 import { valueGlow } from "./chart-glow-filter";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
-import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartCurve, ChartLayerProps } from "./chart-types";
-import {
-  NOMINAL_RADIUS,
-  DIAL_REGION,
-  useClockSeries,
-  useClockPlacement,
-  writeReveal,
-  writeParts,
-  paintOf,
-  retuneGlow,
-  useSeriesCurve,
-  assertClockBaseline,
-} from "./clock-chart-part";
+import { useClockSeries, useClockPlacement, useSeriesCurve } from "./clock-chart-part";
 
 /**
  * Props for `ClockChart.Line`, a closed part.
@@ -98,15 +93,7 @@ type SeriesLook = {
 /** Draws a line's frame. */
 function drawLine(group: SVGGElement, look: SeriesLook, values: MarkValues): void {
   const frame = entranceFrame(values);
-  const { solid, marked, lone } = clockLine(frame.values, look.series.slots, look.curve);
-  writeParts(
-    group,
-    new Map([
-      ["solid", solid],
-      ["marked", marked],
-      ["lone", lone],
-    ])
-  );
+  writeParts(group, linePaths(frame.values, look.series.slots, look.curve));
   writeReveal(group, frame.reveal);
 }
 
@@ -114,34 +101,18 @@ function drawLine(group: SVGGElement, look: SeriesLook, values: MarkValues): voi
 function drawArea(group: SVGGElement, look: SeriesLook, values: MarkValues): void {
   look.drawn.current = values;
   const frame = entranceFrame(values);
-  const { solid, marked } = clockArea(frame.values, look.series.slots, look.curve, look.columns.current);
-  writeParts(
-    group,
-    new Map([
-      ["solid", solid],
-      ["marked", marked],
-    ])
-  );
+  writeParts(group, areaPaths(frame.values, look.series.slots, look.curve, look.columns.current));
   writeReveal(group, frame.reveal);
 }
 
 /** A line's paths at rest. */
 function lineAtRest(series: ClockSeries, curve: ChartCurve): ReadonlyMap<string, string> {
-  const { solid, marked, lone } = clockLine(series.rest, series.slots, curve);
-  return new Map([
-    ["solid", solid],
-    ["marked", marked],
-    ["lone", lone],
-  ]);
+  return linePaths(series.rest, series.slots, curve);
 }
 
 /** An area's paths at rest. */
 function areaAtRest(series: ClockSeries, curve: ChartCurve): ReadonlyMap<string, string> {
-  const { solid, marked } = clockArea(series.rest, series.slots, curve);
-  return new Map([
-    ["solid", solid],
-    ["marked", marked],
-  ]);
+  return areaPaths(series.rest, series.slots, curve);
 }
 
 /** The radial gradient a series painted by value strokes or fills with, hard at each step's radius. */

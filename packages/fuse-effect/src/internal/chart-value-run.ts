@@ -25,11 +25,13 @@ const digitMask = (text: string) => text.replace(/[0-9]/gu, "#");
  *
  * @param h - The view helper.
  * @param text - The number's text.
+ * @param snaps - The count of steps that swap the digits at once, such as the polar core's. A new
+ *   count draws the digits fresh, so they land without rolling.
  * @returns The digits part.
  */
-export const digitRoll = <Msg>(h: Html.H<Msg>, text: string) =>
+export const digitRoll = <Msg>(h: Html.H<Msg>, text: string, snaps = 0) =>
   h.span
-    .key(digitMask(text))
+    .key(`${digitMask(text)}\u0000${String(snaps)}`)
     .attrs({ "data-part": "digits", style: REEL_STYLE })
     .children(
       ...text.split("").map((character, index) =>
@@ -64,15 +66,25 @@ const unitOf = (text: string, apart: RegExp): UnitText => {
  *
  * @param h - The view helper.
  * @param run - The value's run.
+ * @param digits - `"roll"` draws the number as digit reels, and `"plain"` as its text, as the
+ *   Clock center does.
+ * @param snaps - The count of steps that swap rolling digits at once, as `digitRoll` takes it.
  * @returns The number part, with a unit part before or after it where the run has one.
  */
-export const valueRun = <Msg>(h: Html.H<Msg>, run: ValueRun) => {
+export const valueRun = <Msg>(
+  h: Html.H<Msg>,
+  run: ValueRun,
+  digits: "roll" | "plain" = "roll",
+  snaps = 0
+) => {
   const before = unitOf(run.before, / $/u);
   const after = unitOf(run.after, /^ /u);
   return [
     before.text === "" ? null : h.span.attr("data-part", "unit").children(before.text),
     before.text !== "" && before.apart ? " " : null,
-    h.span.attr("data-part", "number").children(digitRoll(h, run.number)),
+    h.span
+      .attr("data-part", "number")
+      .children(digits === "roll" ? digitRoll(h, run.number, snaps) : run.number),
     after.text !== "" && after.apart ? " " : null,
     after.text === "" ? null : h.span.attr("data-part", "unit").children(after.text),
   ];

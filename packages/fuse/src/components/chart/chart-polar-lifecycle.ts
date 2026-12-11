@@ -11,6 +11,7 @@ import type { Ref, RefObject } from "react";
 
 import { createChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { PolarUpdate } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import type { IntroPace, PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { introPace } from "@elmeragroup/fuse-core/dom/chart/polar-pace";
@@ -20,7 +21,6 @@ import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useClientMount } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
-import type { PolarUpdate } from "./chart-polar-context";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import { createChartStore } from "./chart-store";
 import type { ChartStore } from "./chart-store";

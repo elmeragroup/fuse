@@ -11,6 +11,7 @@
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
+import { stepOf, stepped } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
 import type { OptionOrder } from "@elmeragroup/fuse-core/components/chart/chart-text";
 import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
@@ -19,7 +20,6 @@ import type { ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip
 
 import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
 import { PolarContext } from "./chart-polar-context";
-import type { PolarModel } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
 import { defaultApplies, useChartStore } from "./chart-store";
 import { useTapLift } from "./chart-tap-lift";
@@ -33,49 +33,11 @@ type OptionState = {
   readonly order: OptionOrder;
 };
 
-/** The option move a key makes, or undefined for a key the map leaves alone. */
-type Step = "next" | "previous" | "first" | "last";
-
 /** How long, in milliseconds, a mouse that left the dial keeps its option before it lets go. */
 const LEAVE_GRACE_MS = 120;
 
 /** How long, in milliseconds, a pointer's near series holds after it changes. */
 const NEAR_FIRM_MS = 150;
-
-/** The option move a key makes in a family's map. */
-function stepOf(model: PolarModel, key: string): Step | undefined {
-  switch (key) {
-    case "ArrowRight":
-      return "next";
-    case "ArrowLeft":
-      return "previous";
-    case "ArrowDown":
-      return model.series > 0 ? undefined : "next";
-    case "ArrowUp":
-      return model.series > 0 ? undefined : "previous";
-    case "Home":
-      return "first";
-    case "End":
-      return "last";
-    default:
-      return undefined;
-  }
-}
-
-/** The option a step reaches from `index`, wrapping where the family wraps. */
-function stepped(model: PolarModel, index: number, step: Step): number {
-  const last = model.count - 1;
-  switch (step) {
-    case "first":
-      return 0;
-    case "last":
-      return last;
-    case "next":
-      return index >= last ? (model.wrap ? 0 : last) : index + 1;
-    case "previous":
-      return index <= 0 ? (model.wrap ? last : 0) : index - 1;
-  }
-}
 
 /** A touch or pen press in progress: whether a tooltip was pinned, and the option it landed on. */
 type Gesture = { readonly pinned: boolean; readonly index: number | null };

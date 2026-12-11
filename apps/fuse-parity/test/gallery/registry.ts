@@ -167,7 +167,15 @@ import { renderToggleOracle } from "../fixtures/react/toggle";
 import { renderToggleGroupOracle } from "../fixtures/react/toggle-group";
 import { renderComposedToolbarOracle, renderToolbarOracle } from "../fixtures/react/toolbar";
 import { renderTourOracle, renderTourTipOracle } from "../fixtures/react/tour";
-import { CHART_ENTRY, GAUGE_CHART_ENTRY, SPARKLINE_ENTRY } from "./chart-entries";
+import {
+  CHART_ENTRY,
+  CLOCK_CHART_ENTRY,
+  GAUGE_CHART_ENTRY,
+  PIE_CHART_ENTRY,
+  RADAR_CHART_ENTRY,
+  RADIAL_CHART_ENTRY,
+  SPARKLINE_ENTRY,
+} from "./chart-entries";
 import { each, entry, only } from "./gallery-entry";
 import type { GalleryEntry, GalleryState, Mounted, Rendered } from "./gallery-entry";
 
@@ -318,6 +326,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
   ),
   entry("checkbox-card", "CheckboxCard", only("default", renderCheckboxCardsOracle, mountCheckboxCards)),
   entry("code", "Code", only("default", renderCodeOracle, mountCode)),
+  CLOCK_CHART_ENTRY,
   entry(
     "collapsible",
     "Collapsible",
@@ -548,12 +557,15 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       ["one-country", { ...PHONE_NUMBER_FIELD_DEFAULTS, value: "", countries: ["SE"] }],
     ])
   ),
+  PIE_CHART_ENTRY,
   entry("popover", "Popover", ...each(renderPopoverOracle, mountPopover, [["default", { showArrow: true }]])),
   entry(
     "popover-info-button",
     "PopoverInfoButton",
     only("default", renderPopoverInfoButtonOracle, mountPopoverInfoButton)
   ),
+  RADAR_CHART_ENTRY,
+  RADIAL_CHART_ENTRY,
   entry(
     "radio-group",
     "RadioGroup",

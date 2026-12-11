@@ -8,12 +8,7 @@ import type * as View from "effect/ui/View";
 import type { BarDraw } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import { fillPlot, tickEnds } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import { fillId, fillServer, listDirections } from "@elmeragroup/fuse-core/components/chart/chart-bar-fills";
-import {
-  glowFilter,
-  PATH_GLOW,
-  plotGlowRegion,
-  valueGlowWiring,
-} from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import { PATH_GLOW, plotGlowRegion } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import type { Halo } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import { hangs, rectsPath } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
@@ -25,7 +20,7 @@ import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { own } from "./chart-model";
 import type { BarSeriesPlace, LinePlace } from "./chart-place";
-import { svg } from "./chart-svg";
+import { svg, valueGlowIn } from "./chart-svg";
 
 /** The attribute the view keys each mark node by, its slot id, which `DrawPlot` finds it by. */
 export const MARK = "data-mark";
@@ -184,31 +179,8 @@ export const FuseChartBars = Html.component({
  * `ValueGlowFilter` draws it over the plot, or nothing for a series of one role or a role list,
  * which glows through the CSS shadow.
  */
-export const valueGlowFilter = (paint: SeriesPaint, prefix: string, frame: PlotFrame, halo: Halo) => {
-  const wiring = valueGlowWiring(paint, prefix);
-  if (wiring === null) return null;
-  const { x, y, width, height, deviation, alpha } = glowFilter(plotGlowRegion(frame.box), halo);
-  return svg("filter")
-    .attrs({
-      id: wiring.id,
-      filterUnits: "userSpaceOnUse",
-      x: String(x),
-      y: String(y),
-      width: String(width),
-      height: String(height),
-      "color-interpolation-filters": "sRGB",
-    })
-    .children(
-      svg("feGaussianBlur").attrs({ in: "SourceGraphic", stdDeviation: String(deviation), result: "blur" }),
-      svg("feComponentTransfer")
-        .attrs({ in: "blur", result: "halo" })
-        .children(svg("feFuncA").attrs({ type: "linear", slope: String(alpha) })),
-      svg("feMerge").children(
-        svg("feMergeNode").attr("in", "halo"),
-        svg("feMergeNode").attr("in", "SourceGraphic")
-      )
-    );
-};
+export const valueGlowFilter = (paint: SeriesPaint, prefix: string, frame: PlotFrame, halo: Halo) =>
+  valueGlowIn(paint, prefix, plotGlowRegion(frame.box), halo)?.filter ?? null;
 
 /** A Line's or an Area's paint server along its value axis, or nothing for one role. */
 export const pathPaint = (place: LinePlace) => {

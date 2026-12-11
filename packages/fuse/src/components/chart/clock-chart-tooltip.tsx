@@ -6,7 +6,9 @@
  */
 import type { ReactElement } from "react";
 
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+
+import { usePolarContext } from "./chart-polar-context";
 import { ClockChartTooltipTotal } from "./clock-chart-tooltip-total";
 import { DefaultPolarTooltip, PolarTooltip } from "./polar-chart-tooltip";
 import type { ChartPolarTooltipProps } from "./polar-chart-tooltip";

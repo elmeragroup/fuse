@@ -97,3 +97,7 @@ export const RADIO_INDICATOR_HIDDEN =
 /** Base UI's Field marks a radio group with a value filled. */
 export const RADIO_FILLED =
   "Base UI's Field marks a group with a value filled and passes it to every part; the kit's RadioGroup writes no data-filled";
+
+/** How each library states that an enabled toggle in a group is enabled. */
+export const TOGGLE_ENABLED =
+  "Base UI's Toggle inside a group writes aria-disabled=\"false\" on an enabled item; the kit's item writes aria-disabled only to remove it, and the native disabled carries the state";

@@ -36,6 +36,7 @@ import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRoot, 
 import type { ChartCore } from "./chart-core";
 import type { Derived } from "./chart-derive";
 import { own } from "./chart-model";
+import type { PolarCore } from "./polar-core";
 import type { TagBuilder } from "./styled";
 
 /**
@@ -76,6 +77,26 @@ export type ChartTableOptions<Msg, R> = {
 };
 
 type Core = Component.Headless.Parts<typeof ChartCore>;
+type PolarParts = Component.Headless.Parts<typeof PolarCore>;
+
+/** What a chart core gives the shared Table part: its table model, its state and its buttons. */
+export type ChartTablePort = {
+  /** The id prefix every generated id of the chart starts with. */
+  readonly id: string;
+  readonly locale: SupportedLocale;
+  /** The chart's table model, or null for an empty chart, which draws no Table. */
+  readonly table: () => ChartTableModel | null;
+  /** Whether the table shows. */
+  readonly shown: boolean;
+  /** The key of the page the reader last showed, or null for the first. */
+  readonly page: number | null;
+  /** The show and hide button's behavior. */
+  readonly tableToggle: Core["tableToggle"];
+  /** The table's behavior, which takes focus when the table shows. */
+  readonly tableContent: Core["tableContent"];
+  /** A page button's behavior. */
+  readonly tablePage: Core["tablePage"] | PolarParts["tablePage"];
+};
 
 /** A table model, compared by identity: `tableOf` returns one per derived chart. */
 const TableModelSchema = own<ChartTableModel>("ChartTableModel", (left, right) => left === right);
@@ -218,25 +239,41 @@ const shownPage = (pages: readonly ChartTablePage[], key: number | null): number
 };
 
 /**
+ * The cartesian chart's table port over its core's parts of one render.
+ *
+ * @param core - The chart core's parts.
+ * @param name - The chart's `label`, which the generated caption names.
+ * @returns The port the Table part reads.
+ */
+export const seriesTablePort = (core: Core, name: string | undefined): ChartTablePort => ({
+  id: core.id,
+  locale: core.derived.text.locale,
+  table: () => (core.derived.model.empty ? null : tableOf(core.derived, name)),
+  shown: core.model.table.shown,
+  page: core.model.table.page,
+  tableToggle: core.tableToggle,
+  tableContent: core.tableContent,
+  tablePage: core.tablePage,
+});
+
+/**
  * The Table part of one chart render.
  *
  * @param h - The view helper.
- * @param core - The chart core's parts.
- * @param name - The chart's `label`, which the generated caption names.
+ * @param port - The chart's table port.
  * @returns The Table.
  */
 export const tablePart =
-  <Msg>(h: Html.H<Msg>, core: Core, name: string | undefined) =>
+  <Msg>(h: Html.H<Msg>, port: ChartTablePort) =>
   <R = never>(options: ChartTableOptions<Msg, R> = {}): TagBuilder<Msg, R, "div"> | null => {
-    const { derived, model, id } = core;
-    if (derived.model.empty) return null;
-    const { locale } = derived.text;
+    const table = port.table();
+    if (table === null) return null;
+    const { locale, id } = port;
     const strings = CHART_STRINGS[locale];
-    const table = tableOf(derived, name);
     const pages = table.pages();
-    const index = shownPage(pages, model.table.page);
+    const index = shownPage(pages, port.page);
     const page = pages[index] ?? { key: 0, slots: [], label: "", spoken: "" };
-    const { shown } = model.table;
+    const { shown } = port;
     const tableId = `${id}-rows`;
     const element = options.element ?? h.div;
     const head = table.heads();
@@ -254,11 +291,11 @@ export const tablePart =
       Button(h, {
         variant: "outline",
         size: "xs",
-        element: core.tableToggle(h.button.attrs({ ...chartPart("table-toggle"), "aria-controls": tableId })),
+        element: port.tableToggle(h.button.attrs({ ...chartPart("table-toggle"), "aria-controls": tableId })),
       }).children(
         shown ? (options.hideLabel ?? strings.hideTable) : (options.showLabel ?? strings.showTable)
       ),
-      TableRoot(h, { element: core.tableContent(h.table) })
+      TableRoot(h, { element: port.tableContent(h.table) })
         .attrs({
           id: tableId,
           tabindex: shown ? "0" : "-1",
@@ -291,7 +328,7 @@ export const tablePart =
           ),
           FuseChartRows(h, { key: `${id}:rows`, props: { table, page, columns, locale } })
         ),
-      pages.length > 1 ? pagination(h, core, pages, index, shown) : null
+      pages.length > 1 ? pagination(h, port, pages, index, shown) : null
     );
   };
 
@@ -301,12 +338,12 @@ export const tablePart =
  */
 const pagination = <Msg>(
   h: Html.H<Msg>,
-  core: Core,
+  port: ChartTablePort,
   pages: readonly ChartTablePage[],
   index: number,
   shown: boolean
 ) => {
-  const { locale } = core.derived.text;
+  const { locale } = port;
   const strings = CHART_STRINGS[locale];
   const tableStrings = new LocalizedStringFormatter(locale, dataTableStrings);
   const state = pageStatus(index, { kind: "known", pageCount: pages.length });
@@ -347,7 +384,7 @@ const pagination = <Msg>(
       size: "icon-xs",
       props: { disabled: !enabled },
       // The status region reads the spoken period, such as `week 41` for the visible `W41`.
-      element: !enabled || page === undefined ? base : core.tablePage(base, page.key, status(target, true)),
+      element: !enabled || page === undefined ? base : port.tablePage(base, page.key, status(target, true)),
     }).children(icon(h));
   };
   const [first, previous, next, last] = moves;

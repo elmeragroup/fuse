@@ -6,13 +6,14 @@
  */
 import type { ReactElement } from "react";
 
+import { clockDrawingIn } from "@elmeragroup/fuse-core/components/chart/chart-polar-model";
+import { minOf, rayPlace } from "@elmeragroup/fuse-core/components/chart/clock-chart-dial";
 import { formatSlot } from "@elmeragroup/fuse-core/components/chart/format/time-format";
 import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
 
 import { useLabelWidths } from "./chart-label-widths";
-import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
+import { usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps, XFormat } from "./chart-types";
-import { minOf, rayPlace } from "./clock-chart-dial";
 import { PlacedLabel } from "./clock-chart-placed-label";
 
 /**

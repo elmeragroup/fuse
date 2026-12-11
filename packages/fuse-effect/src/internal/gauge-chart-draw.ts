@@ -12,7 +12,6 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { createChartMotion, SAME_PLOT } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import type { ChartMotion, Placement } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import type { EntrancePhase } from "@elmeragroup/fuse-core/components/chart/chart-store";
 import { createGaugeFrame } from "@elmeragroup/fuse-core/components/chart/gauge-frame";
 import { gaugeGeometry, gaugeSpan } from "@elmeragroup/fuse-core/components/chart/gauge-model";
 import type { GaugeGeometry } from "@elmeragroup/fuse-core/components/chart/gauge-model";
@@ -37,6 +36,7 @@ import { isElement, isHTMLElement, isSVGElement } from "@elmeragroup/fuse-core/d
 
 import { motionHost } from "./chart-motion-host";
 import { ownedBy, ownElements, depthOf } from "./chart-own";
+import { entranceStore } from "./polar-entrance";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -116,26 +116,6 @@ const RULER = '[data-slot="gauge-chart-ruler"]';
 const PAINTED = Object.keys(DRAWERS)
   .map((slot) => `[data-slot="${slot}"]`)
   .join(", ");
-
-/** The entrance's phase, which `runEntrance` reads and moves, and its watchers. */
-const entranceStore = () => {
-  let phase: EntrancePhase = "waiting";
-  const watchers = new Set<() => void>();
-  return {
-    get: () => ({ phase }),
-    set: (patch: { readonly phase: EntrancePhase }) => {
-      if (patch.phase === phase) return;
-      phase = patch.phase;
-      for (const watcher of watchers) watcher();
-    },
-    subscribe: (watcher: () => void) => {
-      watchers.add(watcher);
-      return () => {
-        watchers.delete(watcher);
-      };
-    },
-  };
-};
 
 /**
  * Runs the gauge Root's runtime on its cell, which lives from an empty gauge to its readings. The

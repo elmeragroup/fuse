@@ -5,6 +5,7 @@ import type { ToggleGroupFixtureOptions } from "../../fixtures/effect/toggle-gro
 import { renderToggleGroupOracle } from "../../fixtures/react/toggle-group";
 import { differenceCase, forParts, upTo } from "../parity-module";
 import type { ParityModule } from "../parity-module";
+import { TOGGLE_ENABLED } from "../shared-causes";
 
 const SLOTS = new Set(["toggle-group", "toggle-group-item"]);
 
@@ -43,7 +44,7 @@ export const parity: ParityModule = {
           `toggle-group/${state} toggle-group-item`,
           upTo(3),
           'aria-disabled="false" only in React',
-          "Base UI's Toggle inside a group writes aria-disabled=\"false\" on an enabled item; the kit's item writes aria-disabled only to remove it, and the native disabled carries the state"
+          TOGGLE_ENABLED
         )
       )
     )
