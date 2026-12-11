@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { recordFrames } from "../../fuse/test/animation-frames.ts";
+import { pollFrames, recordFrames } from "../../fuse/test/animation-frames.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { defineTour, localTourStorage, memoryTourStorage, remoteTourStorage } from "../src/tour";
@@ -728,21 +728,53 @@ describe("Tour never throws", () => {
 });
 
 describe("Tour storage and auto start", () => {
-  it("auto-starts the highest priority due tour, and never a tour the initial records finished", async () => {
-    const only = (id: string, title: string, priority: number) =>
-      defineTour({ id, steps: ["only"], priority, content: { only: { title, placement: "center" } } });
-    const finished = only("finished", "Finished", 9);
-    const minor = only("minor", "Minor", 0);
-    const major = only("major", "Major", 2);
-    mountTour({
-      tours: [finished, minor, major],
-      welcomeTargets: false,
-      autoStart: [finished, minor, major].map((tour) => ({ tour, delayMs: 0 })),
-      initialRecords: { finished: { status: "dismissed", v: 1, at: 0 } },
-    });
-    await dialogNamed("Major");
-    expect(page.getByRole("dialog", { name: "Finished" }).query()).toBeNull();
-  });
+  it.each([
+    { minorDelay: 0, majorDelay: 0, elapsed: 0, winner: "major" },
+    { minorDelay: 100, majorDelay: 200, elapsed: 100, winner: "minor" },
+    { minorDelay: 100, majorDelay: 200, elapsed: 200, winner: "major" },
+  ])(
+    "starts $winner first after $elapsed ms with delays $minorDelay and $majorDelay, skipping a finished tour",
+    async ({ minorDelay, majorDelay, elapsed, winner }) => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      using timeouts = vi.spyOn(window, "setTimeout");
+      const only = (id: string, priority: number) =>
+        defineTour({ id, steps: ["only"], priority, content: { only: { title: id, placement: "center" } } });
+      const finished = only("finished", 9);
+      const minor = only("minor", 0);
+      const major = only("major", 2);
+      mountTour({
+        tours: [finished, minor, major],
+        welcomeTargets: false,
+        autoStart: [
+          { tour: finished, delayMs: 0 },
+          { tour: minor, delayMs: minorDelay },
+          { tour: major, delayMs: majorDelay },
+        ],
+        initialRecords: { finished: { status: "dismissed", v: 1, at: 0 } },
+      });
+      await pollFrames(() => page.getByRole("status", { name: "events" }).query() !== null, true);
+      if (minorDelay > 0) {
+        await pollFrames(() => roleNamed("status", "minor state").textContent, "idle");
+        await pollFrames(() => timeouts.mock.calls.some(([, delay]) => delay === minorDelay), true);
+        // A busy tab may run the first timeout late. Move the wall clock without firing the later
+        // timeout, then deliver the first one. Only deadlines reached by then compete on priority.
+        vi.setSystemTime(Date.now() + elapsed - minorDelay);
+        await vi.advanceTimersByTimeAsync(minorDelay);
+      }
+      await pollFrames(() => eventsOf().some((event) => event._tag === "Started"), true);
+      expect(
+        eventsOf()
+          .filter((event) => event._tag === "Started")
+          .map((event) => event.tourId)
+      ).toEqual([winner]);
+      const dialog = page.getByRole("dialog", { name: winner, exact: true });
+      await pollFrames(() => dialog.query() !== null, true);
+      expect(dialog.element()).toBeVisible();
+    }
+  );
 
   it("auto-starts a tour once per mount, so a run that finds no targets does not start again", async () => {
     const absent = defineTour({ id: "absent", steps: ["nowhere"], targetTimeoutMs: 30 });
