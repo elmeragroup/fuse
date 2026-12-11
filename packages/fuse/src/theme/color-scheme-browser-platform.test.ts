@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+
 import { createMemoryColorSchemePlatform } from "../../test/memory-color-scheme-platform";
 import type { MemoryColorSchemePlatform, MemoryPlatformInit } from "../../test/memory-color-scheme-platform";
-import { createBrowserColorSchemePlatform } from "./color-scheme-browser-platform";
 
 // Unit under test: createBrowserColorSchemePlatform over the memory host's window-shaped
 // face, which models modern, legacy, missing and throwing platform APIs. Expectations are

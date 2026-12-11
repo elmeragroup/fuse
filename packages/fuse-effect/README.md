@@ -48,6 +48,64 @@ if (theme !== null) {
 }
 ```
 
+## Color scheme
+
+The first-paint script sets `data-theme` before the app loads. Inline its source in the HTML `<head>`:
+
+```ts
+import { colorSchemeScriptSource } from "@elmeragroup/fuse-effect/theme";
+
+const head = `<script>${colorSchemeScriptSource()}</script>`;
+```
+
+After first paint, the color-scheme layer follows system changes and other tabs' changes, and writes `data-theme` again. Provide it around the mount, or around `HtmlHydrate.hydrate`, in the client entry, with the options the script got:
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+
+import * as FuseColorScheme from "@elmeragroup/fuse-effect/color-scheme";
+
+const container = document.getElementById("app");
+if (container !== null) {
+  Layer.launch(Layer.provide(BrowserHost.mount(App, {}, container), FuseColorScheme.layer())).pipe(
+    Effect.runFork
+  );
+}
+```
+
+A component reads the scheme with the `onChange` subscription and sets it with the `set` command:
+
+```ts
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import * as FuseColorScheme from "@elmeragroup/fuse-effect/color-scheme";
+
+const Message = UiSchema.TaggedEnum({ Changed: { state: FuseColorScheme.State }, PickedDark: {} });
+
+const SchemeToggle = Html.component({
+  name: "SchemeToggle",
+  model: FuseColorScheme.State,
+  message: Message,
+}).make({
+  init: () => FuseColorScheme.initialState(),
+  update: {
+    Changed: (_, { state }) => state,
+    PickedDark: ($) => $.run(FuseColorScheme.set("dark")),
+  },
+  view: (h, scheme) =>
+    h.button
+      .attr("type", "button")
+      .on("click", Message.PickedDark())
+      .children(`Dark (now ${scheme.resolvedColorScheme ?? scheme.colorScheme})`),
+  subscriptions: () => [FuseColorScheme.onChange((state) => Message.Changed({ state }))],
+});
+```
+
+Import the entry as a namespace, such as `FuseColorScheme`, so it leaves the `ColorScheme` type of `@elmeragroup/fuse-effect/theme` free. Without the layer, `onChange` sends nothing and `set` does nothing, and in development the first of them warns once.
+
 ## Use
 
 Each component is a function of the `h` builder that a kit view receives. Import it from its own subpath or from the root:
@@ -83,7 +141,7 @@ if (container !== null) {
 }
 ```
 
-Icons, illustrations, emoji, flags, the DataTable entries and the chart entry are subpath-only.
+Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and the color-scheme entry are subpath-only.
 
 ## License
 

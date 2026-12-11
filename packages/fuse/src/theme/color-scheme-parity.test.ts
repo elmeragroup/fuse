@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+import { createColorSchemeRuntime } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
+import type { ColorSchemeRuntimeConfig } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
 import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
 
 import { runColorSchemeBootstrap } from "../../test/memory-color-scheme-platform";
 import type { MemoryPlatformInit } from "../../test/memory-color-scheme-platform";
 import { resolveColorSchemeOptions } from "./color-scheme";
 import type { ColorSchemeOptions } from "./color-scheme";
-import { createBrowserColorSchemePlatform } from "./color-scheme-browser-platform";
-import { createColorSchemeRuntime } from "./color-scheme-runtime";
-import type { ColorSchemeRuntimeConfig } from "./color-scheme-runtime";
 import { colorSchemeScriptSource } from "./color-scheme-script";
 
 // Unit under test: createColorSchemeRuntime's resolution and write gate on connect.

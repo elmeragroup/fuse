@@ -1,4 +1,4 @@
-import type { ColorSchemePlatform } from "./color-scheme-platform";
+import type { ColorSchemePlatform } from "../theme/color-scheme-platform";
 import { disableColorSchemeTransitions } from "./disable-transition";
 import type { TransitionHost } from "./disable-transition";
 
@@ -77,7 +77,7 @@ function once(release: () => void): () => void {
 
 /**
  * Creates the port over a browser-shaped host. Apart from the inline bootstrap in
- * `color-scheme-script.tsx`, it is the only color-scheme code that reads `window`, `document`,
+ * `color-scheme-script.ts`, it is the only color-scheme code that reads `window`, `document`,
  * `localStorage` and `matchMedia`. It handles every platform fault:
  * a blocked or full storage area, a missing or throwing `matchMedia`, a legacy `MediaQueryList`,
  * and `storage` events from another area. It reads globals at call time, so constructing it during
