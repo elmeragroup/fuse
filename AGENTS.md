@@ -68,6 +68,9 @@ gap still holds back (#1433, #1434).
 Use Base UI namespace parts and `render` composition through `useRender` and
 `mergeProps`. Keep primitive prop names and the existing labeled-composite API.
 Evaluate inherited `className` callbacks before merging classes.
+When redeclaring an inherited prop for JSDoc, index the base type to keep its accepted inputs,
+including explicit `undefined`. Keep its generated default in the component parameter. The
+`fuse/redeclared-props` rule checks documented intersection members.
 Write pure wrappers: defaults and `data-slot`, then `className`, then `{...props}`.
 A part keeps a defined `data-slot`. The preflight-free resets select `[data-slot]`, so a
 forwarded `undefined` can drop them. A renamed part keeps the resets but loses any style
@@ -220,9 +223,11 @@ Write a mechanical source contract, a test shape included, as a rule in
 `vitest related <files> --run --project unit` in the owning package. In `apps/docs`, run
 `pnpm exec turbo run generate --filter=docs` first, because unrelated suites import generated
 output; `vitest run --project unit <file>` runs a pure test before generation. Lint through
-`pnpm lint`, which first builds what the type-aware rules read, then runs two passes: the main
-oxlint pass and `lint:effect`, the `@effect/tsgo` rules that `tooling/typescript/effect.json`
-decides. A direct `oxlint` needs those outputs and `OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint`.
+`pnpm lint`, which first builds what the type-aware rules read, then runs `lint:oxlint` and
+`lint:effect`. `lint:oxlint` checks inherited props in a separate process before the main
+type-aware pass to keep memory use low when TypeScript starts. `lint:effect` runs the
+`@effect/tsgo` rules from `tooling/typescript/effect.json`. A direct `oxlint` needs those outputs
+and `OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint`.
 An `@effect-diagnostics` directive that turns a rule off carries a `-- reason`, as a disable does.
 `@effect/tsgo` ships no musl build, so develop on macOS or glibc Linux, as CI and the docs image do.
 Before review, run `pnpm check`; CI adds the docs e2e, the packed tier and fuse-figma's

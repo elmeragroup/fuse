@@ -13,5 +13,5 @@
   },
   // The lint config is a Node-run TypeScript module too; checking it here keeps its shapes in step
   // with oxlint's `defineConfig` types.
-  "include": ["**/*.ts", "../oxlint.config.ts"]
+  "include": ["**/*.ts", "../oxlint*.config.ts"]
 }
