@@ -4,8 +4,8 @@
  *
  * **Compatibility with React Fuse**
  *
- * - Kit shape: `Toast` draws the kit's headless `ToastProvider` and returns its result. The
- *   provider keeps the toast list, the timers, the stacking variables and the ARIA, and the consumer
+ * - Kit shape: `Toast` draws the kit's headless `ToastProvider` inside the locale and exclusion readers.
+ *   The provider keeps the toast list, the timers, the stacking variables and the ARIA, and the consumer
  *   draws the toasts from `toasts` with the styled parts. The kit's own `ToastProvider`, `ToastData`,
  *   `Toaster` and `ToasterRelay` are re-exported unchanged.
  * - Adding toasts: any `update` inside the view sends `RequestedAdd`, `RequestedUpdate` or
@@ -252,8 +252,8 @@ export type ToastParts<Msg> = KitToastParts & {
 };
 
 /**
- * Fuse's toasts drawn on the kit's `ToastProvider`. It returns the kit call's own result, so an
- * `update` inside the view reaches it with `$.send(ToastProvider, ...)`.
+ * Fuse's toasts drawn on the kit's `ToastProvider`. An `update` inside the view reaches it with
+ * `$.send(ToastProvider, ...)`.
  *
  * @template Msg - The message the provider's view sends.
  * @template RV - What the view requires.
@@ -261,7 +261,7 @@ export type ToastParts<Msg> = KitToastParts & {
  * @param h - The consumer's view helper.
  * @param options - The kit provider's options, `swipeDirections` defaulting to the placement's,
  *   the stack's placement, the locale the strings are in, and a `view` over the styled parts.
- * @returns The kit provider.
+ * @returns The locale reader around the exclusion reader and the kit provider.
  */
 export const Toast = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -275,22 +275,22 @@ export const Toast = <Msg, RV = never, RF = never>(
 ) => {
   const { locale, view, placement: chosenPlacement, props, ...kit } = options;
   const placement = chosenPlacement ?? "bottom-right";
-  return KitToastProvider<Msg, RV, RF>(h, {
-    ...kit,
-    props: {
-      ...props,
-      swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
-    },
-    // The reader is drawn with or without a `locale` option, so an option that comes or goes keeps
-    // the consumer's view and its components' state.
-    view: (provider) =>
-      LocaleReader(h, {
-        key: "toast-locale",
-        view: (reader) =>
-          // Inside a SkeletonReveal's ghost or leaving content the viewport, the kit's manual popover,
-          // stays hidden, so no second region shows the toasts.
-          OverlayExclusionReader(h, {
-            view: ({ excluded }) =>
+  // The reader is drawn with or without a `locale` option, so an option that comes or goes keeps
+  // the consumer's view and its components' state.
+  return LocaleReader(h, {
+    key: kit.key,
+    view: (reader) =>
+      // Inside a SkeletonReveal's ghost or leaving content the viewport, the kit's manual popover,
+      // stays hidden, so no second region shows the toasts.
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          KitToastProvider<Msg, RV, RF>(h, {
+            ...kit,
+            props: {
+              ...props,
+              swipeDirections: props?.swipeDirections ?? toastSwipeDirectionsFor(placement, true),
+            },
+            view: (provider) =>
               view(toastParts(h, provider, placement, locale ?? reader.locale ?? DEFAULT_LOCALE, excluded)),
           }),
       }),

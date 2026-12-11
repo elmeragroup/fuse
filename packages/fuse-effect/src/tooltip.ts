@@ -16,8 +16,8 @@
  *   take two paths.
  * - Provider: Fuse's `TooltipProvider` takes the kit's name and its `timeout`, and adds React
  *   Fuse's `delay` and `closeDelay`. It draws the kit's `TooltipProvider`, which groups the
- *   tooltips below it, and returns that call's result. The kit's provider is not exported, because
- *   below it a tooltip without a `delay` would wait 600ms where React Fuse's waits 0.
+ *   tooltips below it, inside the component that shares the delays. Fuse keeps the kit's provider
+ *   private because a tooltip without a `delay` below it would wait 600ms where React Fuse's waits 0.
  * - Parts: `tooltip-trigger` and `tooltip-content`, as React Fuse writes them. The positioner and
  *   the arrow carry no `data-slot`, as in React Fuse. The trigger is the consumer's `h.button` or
  *   `h.a` with Fuse's focus ring.
@@ -174,7 +174,7 @@ export const Tooltip = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, key, ...kit } = options;
-  const draw = (group: TooltipGroupDelays | undefined) => {
+  const draw = (group: TooltipGroupDelays | undefined, excluded: boolean) => {
     // The tooltip's own delays win over its provider's. With neither, the kit's defaults apply.
     return KitTooltip<Msg, RV, RF>(h, {
       ...kit,
@@ -188,10 +188,7 @@ export const Tooltip = <Msg, RV = never, RF = never>(
       },
       // Inside a SkeletonReveal's ghost or leaving content the tooltip draws no popup, as Dialog.
       view: (tooltip) =>
-        OverlayExclusionReader(h, {
-          view: ({ excluded }) =>
-            Positioner(h, { view: (adapter) => view(styledParts(h, tooltip, adapter, excluded)) }),
-        }),
+        Positioner(h, { view: (adapter) => view(styledParts(h, tooltip, adapter, excluded)) }),
     });
   };
   // The reader is the one child the tooltip draws in the consumer's view, with or without a `delay`,
@@ -202,9 +199,12 @@ export const Tooltip = <Msg, RV = never, RF = never>(
   return TooltipGroupReader(h, {
     key,
     view: ({ group }) =>
-      kit.props.delay === undefined
-        ? draw(group)
-        : KitTooltipProvider(h, { props: {}, view: () => draw(undefined) }),
+      OverlayExclusionReader(h, {
+        view: ({ excluded }) =>
+          kit.props.delay === undefined
+            ? draw(group, excluded)
+            : KitTooltipProvider(h, { props: {}, view: () => draw(undefined, excluded) }),
+      }),
   });
 };
 
@@ -308,13 +308,13 @@ const TooltipGroupReader = Html.component({
  * `delay` of its own opens after the provider's `delay`, 0 when left out. Once one tooltip of the
  * group has been open, hovering another opens it at once, until `timeout` milliseconds, 400 when
  * left out, after the last one closed. Only one tooltip of the group shows at a time. It draws the
- * kit's `TooltipProvider`, which takes the same `timeout`, and returns that call's result.
+ * kit's `TooltipProvider`, which takes the same `timeout`, inside the component that shares the delays.
  *
  * @template Msg - The message the view sends.
  * @template RV - What the view requires.
  * @param h - The consumer's view helper.
  * @param options - The key, the props and a `view` closure that returns the grouped content.
- * @returns The kit's tooltip provider.
+ * @returns The delay provider around the kit's tooltip provider.
  */
 export const TooltipProvider = <Msg, RV = never>(
   h: Html.H<Msg>,
@@ -325,12 +325,12 @@ export const TooltipProvider = <Msg, RV = never>(
   }
 ) => {
   const { delay, closeDelay, timeout } = options.props;
-  return KitTooltipProvider(h, {
+  return TooltipGroupDelay(h, {
     key: options.key,
-    props: { timeout },
+    props: { delay: delay ?? 0, closeDelay },
     view: () =>
-      TooltipGroupDelay(h, {
-        props: { delay: delay ?? 0, closeDelay },
+      KitTooltipProvider(h, {
+        props: { timeout },
         view: options.view,
       }),
   });

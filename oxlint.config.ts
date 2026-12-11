@@ -45,6 +45,7 @@ const EFFECT_NODE_BUILDERS: ReadonlyArray<string> = [
 type EffectUiRule =
   | "fuse/no-effect-type-assertion"
   | "fuse/no-effect-owned-access"
+  | "fuse/no-effect-reader-in-kit-view"
   | "fuse/no-effect-element-builder-check"
   | "fuse/no-effect-vnode-build"
   | "fuse/no-effect-vnode-weak-channel"
@@ -61,6 +62,7 @@ const EFFECT_UI_BASELINE: EffectUiBaseline = {
   // `calendar-grid.ts` reads a built kit day back through a cast and an element-builder check.
   "fuse/no-effect-type-assertion": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
   "fuse/no-effect-owned-access": [],
+  "fuse/no-effect-reader-in-kit-view": [],
   "fuse/no-effect-element-builder-check": ["packages/fuse-effect/src/internal/calendar-grid.ts"],
   "fuse/no-effect-vnode-build": [
     // Upstream debt (#1434): an `effect/ui` `forward` hook adds children only after the consumer's,
@@ -739,6 +741,7 @@ export default defineConfig({
       rules: {
         "fuse/no-effect-type-assertion": "error",
         "fuse/no-effect-owned-access": "error",
+        "fuse/no-effect-reader-in-kit-view": "error",
         "fuse/no-effect-element-builder-check": "error",
         "fuse/no-effect-vnode-build": "error",
         "fuse/no-effect-vnode-weak-channel": "error",

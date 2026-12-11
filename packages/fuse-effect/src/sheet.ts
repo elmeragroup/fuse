@@ -193,7 +193,7 @@ export type SheetParts<Msg> = KitDrawerParts & {
 };
 
 /**
- * Fuse's Sheet drawn on the kit's drawer. It returns the kit call's own result.
+ * Fuse's Sheet drawn on the kit's drawer.
  *
  * @template Msg - The message the sheet's view sends.
  * @template RV - What the view requires.
@@ -201,7 +201,7 @@ export type SheetParts<Msg> = KitDrawerParts & {
  * @param h - The consumer's view helper.
  * @param options - The kit's options without `swipeDirection`, the edge the panel slides in from,
  *   the locale the close button is named in, and a `view` over the styled parts.
- * @returns The kit drawer.
+ * @returns The exclusion reader around the kit drawer.
  */
 export const Sheet = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -217,52 +217,54 @@ export const Sheet = <Msg, RV = never, RF = never>(
 ) => {
   const { locale, view, side: chosenSide, props, ...kit } = options;
   const side = chosenSide ?? "right";
-  return KitDrawer<Msg, RV, RF>(h, {
-    ...kit,
-    props: {
-      ...props,
-      swipeDirection: SIDE_TO_SWIPE_DIRECTION[side],
-      virtualKeyboard: props.virtualKeyboard ?? true,
-    },
-    // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Open
-    // where its content moves, it asks to close, as Dialog.
-    view: (drawer) =>
-      OverlayExclusionReader(h, {
-        view: (scope) => {
-          const excluded = scope.excluded;
-          const portal: KitDrawerParts["portal"] = excluded
-            ? excludedPortal
-            : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));
-          const backdrop: KitDrawerParts["backdrop"] = (element) =>
-            drawer.backdrop(
-              styled(element, cn(overlayScrimVariants(), sheetOverlayMotionClass, overlayLayer), {
-                "data-slot": "sheet-overlay",
-              })
-            );
-          const viewport: KitDrawerParts["viewport"] = (element) =>
-            drawer.viewport(
-              styled(element, cn(sheetViewportClass, overlayLayer), { "data-slot": "sheet-viewport" })
-            );
-          // The panel's width is the recipe's default, `md`; `panel` sets another through its class.
-          const popup: KitDrawerParts["popup"] = (element) =>
-            drawer.popup(
-              styled(element, cn(sheetContentVariants(), kitTopSnapClass), {
-                "data-slot": "sheet-content",
-                "data-side": side,
-              })
-            );
-          // The kit's content, where a mouse drag selects text instead of swiping, is the inner column.
-          const content: KitDrawerParts["content"] = (element) =>
-            drawer.content(styled(element, sheetContentInnerClass, { "data-slot": "sheet-content-inner" }));
-          return OverlayDismissal(h, {
-            key: "sheet-dismissal",
-            props: { open: props.open },
-            onEmit: {
-              Dismissed: () =>
-                dismissedOverlay(kit.onEmit, DrawerEvents.RequestedClose({ reason: "focus-out" })),
+  return OverlayExclusionReader(h, {
+    key: kit.key,
+    view: (scope) =>
+      OverlayDismissal(h, {
+        key: "sheet-dismissal",
+        props: { open: props.open },
+        onEmit: {
+          Dismissed: () => dismissedOverlay(kit.onEmit, DrawerEvents.RequestedClose({ reason: "focus-out" })),
+        },
+        view: () =>
+          KitDrawer<Msg, RV, RF>(h, {
+            ...kit,
+            props: {
+              ...props,
+              swipeDirection: SIDE_TO_SWIPE_DIRECTION[side],
+              virtualKeyboard: props.virtualKeyboard ?? true,
             },
-            view: () =>
-              view({
+            // Inside a SkeletonReveal's ghost or leaving content the sheet draws no portal, as Dialog. Open
+            // where its content moves, it asks to close, as Dialog.
+            view: (drawer) => {
+              const excluded = scope.excluded;
+              const portal: KitDrawerParts["portal"] = excluded
+                ? excludedPortal
+                : (element) => drawer.portal(attributed(element, { "data-slot": "sheet-portal" }));
+              const backdrop: KitDrawerParts["backdrop"] = (element) =>
+                drawer.backdrop(
+                  styled(element, cn(overlayScrimVariants(), sheetOverlayMotionClass, overlayLayer), {
+                    "data-slot": "sheet-overlay",
+                  })
+                );
+              const viewport: KitDrawerParts["viewport"] = (element) =>
+                drawer.viewport(
+                  styled(element, cn(sheetViewportClass, overlayLayer), { "data-slot": "sheet-viewport" })
+                );
+              // The panel's width is the recipe's default, `md`; `panel` sets another through its class.
+              const popup: KitDrawerParts["popup"] = (element) =>
+                drawer.popup(
+                  styled(element, cn(sheetContentVariants(), kitTopSnapClass), {
+                    "data-slot": "sheet-content",
+                    "data-side": side,
+                  })
+                );
+              // The kit's content, where a mouse drag selects text instead of swiping, is the inner column.
+              const content: KitDrawerParts["content"] = (element) =>
+                drawer.content(
+                  styled(element, sheetContentInnerClass, { "data-slot": "sheet-content-inner" })
+                );
+              return view({
                 ...drawer,
                 portal,
                 backdrop,
@@ -323,9 +325,9 @@ export const Sheet = <Msg, RV = never, RF = never>(
                     )
                   );
                 },
-              }),
-          });
-        },
+              });
+            },
+          }),
       }),
   });
 };

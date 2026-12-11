@@ -155,7 +155,7 @@ export type PopoverParts<Msg> = KitPopoverParts & {
 };
 
 /**
- * Fuse's Popover drawn on the kit's popover. It returns the kit call's own result.
+ * Fuse's Popover drawn on the kit's popover.
  *
  * @template Msg - The message the popover's view sends.
  * @template RV - What the view requires.
@@ -163,7 +163,7 @@ export type PopoverParts<Msg> = KitPopoverParts & {
  * @param h - The consumer's view helper.
  * @param options - The kit's options, with `sideOffset` 4 when left out, and a `view` over the
  *   styled parts.
- * @returns The kit popover.
+ * @returns The exclusion reader around the kit popover.
  */
 export const Popover = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -172,13 +172,14 @@ export const Popover = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, ...kit } = options;
-  return KitPopover<Msg, RV, RF>(h, {
-    ...kit,
-    props: { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET },
-    // Inside a SkeletonReveal's ghost or leaving content the popover draws no portal, as Dialog.
-    view: (popover) =>
-      OverlayExclusionReader(h, {
-        view: ({ excluded }) =>
+  return OverlayExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      KitPopover<Msg, RV, RF>(h, {
+        ...kit,
+        props: { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET },
+        // Inside a SkeletonReveal's ghost or leaving content the popover draws no portal, as Dialog.
+        view: (popover) =>
           popoverFrame(h, {
             popover,
             excluded,

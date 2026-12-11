@@ -287,7 +287,7 @@ export type NavigationMenuParts<Msg> = Omit<KitNavigationMenuParts, "link"> & {
 };
 
 /**
- * Fuse's NavigationMenu drawn on the kit's navigation menu. It returns the kit call's own result.
+ * Fuse's NavigationMenu drawn on the kit's navigation menu.
  *
  * @template Msg - The message the menu's view sends.
  * @template RV - What the view requires.
@@ -295,7 +295,7 @@ export type NavigationMenuParts<Msg> = Omit<KitNavigationMenuParts, "link"> & {
  * @param h - The consumer's view helper.
  * @param options - The kit's options, with React Fuse's `align` and `sideOffset` when left out, and
  *   a `view` over the styled parts.
- * @returns The kit navigation menu.
+ * @returns The exclusion reader around the kit navigation menu.
  */
 export const NavigationMenu = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -307,17 +307,18 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
   const orientation = kit.props.orientation ?? "horizontal";
   // The caret points to the side the menu asks for, as React Fuse's does, not the one a flip lands on.
   const caretSide = kit.props.side ?? "bottom";
-  return KitNavigationMenu<Msg, RV, RF>(h, {
-    ...kit,
-    props: {
-      ...kit.props,
-      align: kit.props.align ?? ALIGN,
-      sideOffset: kit.props.sideOffset ?? SIDE_OFFSET,
-    },
-    // Inside a SkeletonReveal's ghost or leaving content the menu draws no panel, as Dialog.
-    view: (menu) =>
-      OverlayExclusionReader(h, {
-        view: ({ excluded }) =>
+  return OverlayExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      KitNavigationMenu<Msg, RV, RF>(h, {
+        ...kit,
+        props: {
+          ...kit.props,
+          align: kit.props.align ?? ALIGN,
+          sideOffset: kit.props.sideOffset ?? SIDE_OFFSET,
+        },
+        // Inside a SkeletonReveal's ghost or leaving content the menu draws no panel, as Dialog.
+        view: (menu) =>
           PanelFocus(h, {
             view: (focus) =>
               Positioner(h, {
