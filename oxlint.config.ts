@@ -327,6 +327,16 @@ const EFFECT_RENDERER_NO_REACT: ReadonlyArray<RestrictedModule> = [
 ];
 
 /**
+ * d3 in the Effect UI renderer. Its charts draw from fuse-core's chart modules, which own every d3
+ * call both renderers share, so a scale or a shape built here would drift from React Fuse's.
+ */
+const EFFECT_RENDERER_NO_D3: RestrictedModule = {
+  pattern: "^d3-[^/]+(?:/|$)",
+  message:
+    "@elmeragroup/fuse-effect draws charts from fuse-core's chart modules, which own every d3 call, so both renderers place marks alike. Add the helper to fuse-core instead.",
+};
+
+/**
  * `tailwind-variants-3` is a dev-only alias of tailwind-variants 3.3.1, the oracle of the recipe
  * differential test until #1260 removes it. Tests may import it. Published source and the apps may
  * not, type imports included. The published package does not depend on it, so a declaration that
@@ -701,7 +711,11 @@ export default defineConfig({
             roles: "packages/fuse-core/src/theme/tokens/density-roles.ts",
           },
         ],
-        "fuse/restricted-imports": restrictModules([TAILWIND_VARIANTS_ORACLE, ...EFFECT_RENDERER_NO_REACT]),
+        "fuse/restricted-imports": restrictModules([
+          TAILWIND_VARIANTS_ORACLE,
+          EFFECT_RENDERER_NO_D3,
+          ...EFFECT_RENDERER_NO_REACT,
+        ]),
         "fuse/no-kept-window-cleanup": "error",
         "fuse/reader-family": "error",
         "fuse/no-realm-instanceof": "error",

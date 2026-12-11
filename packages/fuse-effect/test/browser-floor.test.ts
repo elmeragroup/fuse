@@ -7,7 +7,12 @@ import { BROWSER_FLOOR as FUSE_FLOOR } from "../../fuse/scripts/browser-floor.ts
 import { BROWSER_FLOOR_APPROVALS as FUSE_APPROVALS } from "../../fuse/test/browser-floor-approvals.ts";
 import { browserFloorProblems, describeFloorProblem } from "../../fuse/test/browser-floor.ts";
 import { BROWSER_FLOOR } from "../scripts/browser-floor.ts";
-import { BROWSER_FLOOR_APPROVALS, BROWSER_FLOOR_EQUIVALENCES, LEFT_OUT } from "./browser-floor-approvals.ts";
+import {
+  BROWSER_FLOOR_APPROVALS,
+  BROWSER_FLOOR_EQUIVALENCES,
+  LEFT_OUT,
+  SHIPPED_SHEETS,
+} from "./browser-floor-approvals.ts";
 
 // Unit under test: the floor this package declares. Oracles: Fuse's CSS floor, and the first
 // release of each engine with the Popover API's method and attribute, read from
@@ -43,17 +48,19 @@ describe("browser floor", () => {
   });
 });
 
-describe("the built stylesheet at the browser floor", () => {
-  it("relies on no feature above the floor without an approved fallback", () => {
-    // Why a test: oxlint reads no CSS, and the sheet is a built artifact. Unit under test: every
-    // declaration, selector and at-rule in `dist/styles.css`. Oracle: MDN's browser-compat-data
-    // first versions against this package's floor, and the approvals that name each fallback. The
-    // package's `test` task depends on its `build`.
-    const path = new URL("../dist/styles.css", import.meta.url);
-    expect(existsSync(path), path.pathname).toBe(true);
-    const sheet = { name: "styles.css", css: readFileSync(path, "utf8") };
+describe("the built stylesheets at the browser floor", () => {
+  it("rely on no feature above the floor without an approved fallback", () => {
+    // Why a test: oxlint reads no CSS, and the sheets are built artifacts. Unit under test: every
+    // declaration, selector and at-rule in `dist/styles.css` and `dist/chart.css`. Oracle: MDN's
+    // browser-compat-data first versions against this package's floor, and the approvals that name
+    // each fallback. The package's `test` task depends on its `build`.
+    const sheets = SHIPPED_SHEETS.map((name) => {
+      const path = new URL(`../dist/${name}`, import.meta.url);
+      expect(existsSync(path), path.pathname).toBe(true);
+      return { name, css: readFileSync(path, "utf8") };
+    });
     expect(
-      browserFloorProblems([sheet], BROWSER_FLOOR_APPROVALS, BROWSER_FLOOR_EQUIVALENCES, BROWSER_FLOOR).map(
+      browserFloorProblems(sheets, BROWSER_FLOOR_APPROVALS, BROWSER_FLOOR_EQUIVALENCES, BROWSER_FLOOR).map(
         describeFloorProblem
       )
     ).toEqual([]);

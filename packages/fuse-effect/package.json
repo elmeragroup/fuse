@@ -98,6 +98,10 @@
       "types": "./src/carousel.ts",
       "import": "./src/carousel.ts"
     },
+    "./chart": {
+      "types": "./src/chart.ts",
+      "import": "./src/chart.ts"
+    },
     "./checkbox": {
       "types": "./src/checkbox.ts",
       "import": "./src/checkbox.ts"
@@ -387,6 +391,7 @@
       "import": "./src/tour.ts"
     },
     "./css": "./src/styles/fuse.css",
+    "./chart.css": "./dist/chart.css",
     "./styles.css": "./dist/styles.css",
     "./themes.css": "./dist/themes.css",
     "./flags/*.svg": "./dist/core/flags/*.svg"
@@ -415,6 +420,8 @@
     "@internationalized/string": "catalog:",
     "@tanstack/table-core": "catalog:",
     "clsx": "catalog:",
+    "d3-array": "catalog:",
+    "d3-shape": "catalog:",
     "libphonenumber-js": "catalog:",
     "sugar-high": "catalog:",
     "tailwind-merge": "catalog:",
