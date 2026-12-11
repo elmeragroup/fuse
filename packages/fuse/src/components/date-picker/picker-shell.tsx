@@ -366,8 +366,7 @@ export function DatePickerPopup({
   const mergedRef = useMergedRefs<HTMLDivElement>(attachPopup, ref ?? null);
   // Every calendar's days register here. On open, the first day whose rendered `tabIndex` is 0 takes
   // focus. That is the tab stop, or a day that a consumer's props made one. `inputBoundary.contains`
-  // checks only the popup's own tree, which `documentOrder` ranks. This lookup does not support day
-  // buttons inside shadow roots; see #713.
+  // limits candidates to the popup's own tree before we order them, as the popup's query did.
   const days = useRef(new Set<HTMLElement>());
   const registerDay = useCallback<CalendarDayRegistration>((button) => {
     days.current.add(button);
@@ -376,9 +375,7 @@ export function DatePickerPopup({
     };
   }, []);
   const firstTabStop = (): HTMLElement | undefined =>
-    [...days.current]
-      .filter((day) => day.tabIndex === 0 && inputBoundary.contains(day))
-      .sort(documentOrder)[0];
+    documentOrder([...days.current].filter((day) => day.tabIndex === 0 && inputBoundary.contains(day)))[0];
   // The provider renders outside the Popover content, so the calendars inside a `render` element
   // with its own children, which replace the content's, still register.
   return (

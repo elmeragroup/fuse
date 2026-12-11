@@ -32,12 +32,25 @@ function computed(
   return declared as CSSStyleDeclaration;
 }
 
-/** The part of an element the measurement reads: its boxes, and where it is in the document. */
-type Fake = {
-  readonly isConnected: boolean;
-  readonly getClientRects: () => ArrayLike<PaintedBox>;
-  readonly compareDocumentPosition: (other: Node) => number;
-};
+const nodeTypes = {
+  ELEMENT_NODE: 1,
+  TEXT_NODE: 3,
+  DOCUMENT_NODE: 9,
+  DOCUMENT_FRAGMENT_NODE: 11,
+  DOCUMENT_POSITION_FOLLOWING: 4,
+  DOCUMENT_POSITION_PRECEDING: 2,
+} as const;
+
+/** A connected element in the viewport's light tree. */
+type LightElement = Pick<
+  HTMLElement,
+  "nodeType" | "ownerDocument" | "assignedSlot" | "parentNode" | "getRootNode" | "isConnected"
+>;
+
+type Fake = LightElement &
+  Pick<HTMLElement, "compareDocumentPosition"> & {
+    readonly getClientRects: () => ArrayLike<PaintedBox>;
+  };
 
 /** A viewport and its slides as `measured` fakes them. */
 type Setup = {
@@ -76,7 +89,19 @@ function measured(setup: Setup) {
   } = setup;
   const styles = new Map<unknown, CSSStyleDeclaration>();
   const order = new Map<unknown, number>();
+  // SAFETY: the light tree ends at this document, which has no browsing context.
+  const root = { nodeType: nodeTypes.DOCUMENT_NODE, parentNode: null, defaultView: null } as Document;
+  const lightElement = (parentNode: ParentNode): LightElement => ({
+    nodeType: nodeTypes.ELEMENT_NODE,
+    ownerDocument: root,
+    parentNode,
+    assignedSlot: null,
+    getRootNode: () => root,
+    isConnected: true,
+  });
+  // SAFETY: the viewport supplies the measured metrics and the shared parent of all slides.
   const viewport = {
+    ...lightElement(root),
     clientTop: border,
     clientLeft: border,
     clientWidth: layout.width - 2 * border,
@@ -89,7 +114,7 @@ function measured(setup: Setup) {
       const next = boxes.length > 1 ? boxes.shift() : boxes[0];
       return next === undefined ? [] : [next];
     },
-  };
+  } as HTMLElement;
   styles.set(
     viewport,
     computed(
@@ -100,26 +125,23 @@ function measured(setup: Setup) {
   const slides: Fake[] = [];
   for (const painted of setup.slides) {
     const slide: Fake = {
-      isConnected: true,
+      ...lightElement(viewport),
       getClientRects: () => (painted === undefined ? [] : [painted]),
-      // Reports `DOCUMENT_POSITION_FOLLOWING` for a slide made after this one, and
-      // `DOCUMENT_POSITION_PRECEDING` otherwise.
-      compareDocumentPosition: (other) => ((order.get(other) ?? 0) > (order.get(slide) ?? 0) ? 4 : 2),
+      compareDocumentPosition: (other) =>
+        (order.get(other) ?? 0) > (order.get(slide) ?? 0)
+          ? nodeTypes.DOCUMENT_POSITION_FOLLOWING
+          : nodeTypes.DOCUMENT_POSITION_PRECEDING,
     };
     order.set(slide, slides.length);
     slides.push(slide);
     styles.set(slide, computed({ "scroll-snap-align": "start" }, {}));
   }
-  vi.stubGlobal("Node", { DOCUMENT_POSITION_FOLLOWING: 4 });
+  vi.stubGlobal("Node", nodeTypes);
   vi.stubGlobal("getComputedStyle", (element: Element) => styles.get(element));
   // SAFETY: the measurement reads only a slide's connection, boxes and document order.
   const elements = slides.map((slide) => slide as HTMLElement);
-  const result = measureCarousel(
-    // SAFETY: the measurement reads only the viewport metrics and boxes set here.
-    viewport as HTMLElement,
-    orientation,
-    new Set(elements)
-  );
+  // Register in reverse so the painted starts depend on document order.
+  const result = measureCarousel(viewport, orientation, new Set(elements.toReversed()));
   return {
     result,
     /** The layout size the measurement gives each slide, or the measurement's kind. */

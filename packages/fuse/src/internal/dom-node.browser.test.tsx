@@ -4,6 +4,7 @@ import { commands } from "vitest/browser";
 import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import {
   containsAcrossShadowRoots,
+  documentOrder,
   isElement,
   isFocusRoot,
   isHTMLElement,
@@ -27,6 +28,46 @@ function frameDocument(): Document {
   }
   return frameDoc;
 }
+
+describe("document order", () => {
+  it.each(["open", "closed"] as const)(
+    "follows slots in a %s root and keeps each document together",
+    (mode) => {
+      const frame = frameDocument();
+      const host = document.createElement("div");
+      document.body.append(host);
+      onTestFinished(() => {
+        host.remove();
+      });
+      const root = host.attachShadow({ mode });
+      const first = document.createElement("slot");
+      first.name = "first";
+      const middle = document.createElement("span");
+      const last = document.createElement("slot");
+      root.append(first, middle, last);
+      const late = document.createElement("span");
+      const early = document.createElement("div");
+      early.slot = "first";
+      host.append(late, early);
+      const nested = document.createElement("span");
+      early.attachShadow({ mode: "closed" }).append(nested);
+      const foreign = frame.createElement("span");
+      frame.body.append(foreign);
+      const nodes = [late, foreign, middle, nested, early, host, frame.body];
+      const order = (input: readonly HTMLElement[]) =>
+        documentOrder(input).map((node) => nodes.indexOf(node));
+      // Either document can come first. Neither can split the other, even on a second sort.
+      const local = [host, early, nested, middle, late].map((node) => nodes.indexOf(node));
+      const remote = [frame.body, foreign].map((node) => nodes.indexOf(node));
+      const ordered = order(nodes);
+      expect([
+        [...local, ...remote],
+        [...remote, ...local],
+      ]).toContainEqual(ordered);
+      expect(order(nodes.toReversed())).toEqual(ordered);
+    }
+  );
+});
 
 describe("realm-independent DOM checks", () => {
   it("recognize nodes, HTML elements and focus roots from another realm", () => {

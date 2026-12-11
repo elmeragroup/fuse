@@ -161,12 +161,12 @@ export function usePickerFocusBoundary(
     []
   );
   const neighborSegment = useCallback<DateInputBoundary["neighborSegment"]>((element, direction) => {
-    const elements = [...inputs.current]
-      .flatMap((input) => {
+    const elements = documentOrder(
+      [...inputs.current].flatMap((input) => {
         const root = input.element();
         return root === null ? [] : [root];
       })
-      .sort(documentOrder);
+    );
     const index = elements.indexOf(element);
     const neighbor = index < 0 ? null : (elements[index + (direction === "next" ? 1 : -1)] ?? null);
     return edgeSegment(neighbor, direction === "next" ? "first" : "last");
