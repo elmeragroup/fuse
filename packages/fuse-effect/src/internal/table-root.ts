@@ -2,7 +2,8 @@
  * Table's root, shared by `TableRoot` and DataTable: the `<table>` in its container, viewport and
  * focus indicator, and the viewport's scrolling stop. DataTable passes a weighted table's minimum
  * width, which React Fuse's DataTable passes through `WeightedTableMinWidthContext`, and `TableRoot`
- * passes none.
+ * passes none. The chart's table passes its own tab index, which `drawTableRoot` writes on the table
+ * with `tabindex="-1"` on the viewport in the same render, as React Fuse's `TableContainer` does.
  */
 import type * as Html from "effect/ui/html/Html";
 
@@ -152,9 +153,10 @@ const watchStop = (viewport: HTMLElement): (() => void) => {
 /**
  * The viewport's tab stop. The mount measures the overflow and writes the stop's attributes from
  * the measure and from the mounted table's own name and `tabindex`, so a renamed table's stop
- * follows it. It is the one writer of those attributes, and it keeps its state on the viewport
- * that holds it, so two tables in one view need no `key`. It sends nothing, and the watch lasts
- * until the viewport goes.
+ * follows it. It is the one writer of those attributes on the viewport it watches, and it keeps
+ * its state on that viewport, so two tables in one view need no `key`. It sends nothing, and the
+ * watch lasts until the viewport goes. A table drawn with a `tableTabIndex` gets no watch; see
+ * `drawTableRoot`.
  */
 const WatchScrollStop = listenerMount("Fuse.Table.WatchScrollStop", watchStop);
 
@@ -172,7 +174,10 @@ const WatchScrollStop = listenerMount("Fuse.Table.WatchScrollStop", watchStop);
  * @param element - The consumer's `h.table`.
  * @param options - `weightedMinWidth`, a weighted DataTable's minimum width in px, and
  * `tableClass`, a sized DataTable's layout class, which the table's own class wins over. Both are
- * `undefined` for any other table.
+ * `undefined` for any other table. `tableTabIndex` is the tab index of a table that handles its
+ * own focus on every render, such as the chart's table. `drawTableRoot` writes it on the table and
+ * `tabindex="-1"` on the viewport. Without it, the viewport's mount manages the stop's attributes
+ * from the overflow and from the mounted table's own `tabindex`.
  * @returns The `<table>` builder, drawn inside its container when it is built.
  */
 export const drawTableRoot = <Msg, R>(
@@ -181,22 +186,32 @@ export const drawTableRoot = <Msg, R>(
   {
     weightedMinWidth,
     tableClass,
-  }: { readonly weightedMinWidth: number | undefined; readonly tableClass: string | undefined }
+    tableTabIndex,
+  }: {
+    readonly weightedMinWidth: number | undefined;
+    readonly tableClass: string | undefined;
+    readonly tableTabIndex?: "0" | "-1" | undefined;
+  }
 ): TagBuilder<Msg, R, "table"> => {
   const weighted = weightedMinWidth !== undefined;
+  const viewport = h.div
+    .attr("data-slot", "table-viewport")
+    .class(cn(tableViewportClass, weighted && weightedViewportClass));
+  // Chromium makes a scrolling box with no `tabindex` a stop of its own, so a table that handles
+  // its own focus gets the viewport's `-1` in the server's HTML, not from a mount after adoption.
+  // The mount would write the same `-1` and no stop role, name or caption id, so it gets none.
+  const table = tableTabIndex === undefined ? element : element.attr("tabindex", tableTabIndex);
+  const scroller =
+    tableTabIndex === undefined ? viewport.onMount(WatchScrollStop()) : viewport.attr("tabindex", "-1");
   const container = h.div
     .attr("data-slot", "table-container")
     .class(cn(tableContainerClass, weighted && weightedContainerClass));
-  return styled(element, cn(tableRootClass, tableClass), { "data-slot": "table" }).forward((node) =>
+  return styled(table, cn(tableRootClass, tableClass), { "data-slot": "table" }).forward((node) =>
     (weighted
       ? container.attr("style", `--_table-min-width:${String(weightedMinWidth)}px`)
       : container
     ).children(
-      h.div
-        .attr("data-slot", "table-viewport")
-        .class(cn(tableViewportClass, weighted && weightedViewportClass))
-        .onMount(WatchScrollStop())
-        .children(node),
+      scroller.children(node),
       // While the viewport has focus it isolates, so a framed body, a sticky cell or a table's own
       // z-index stacks inside it, and this later sibling paints the outline above them.
       h.span

@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as UiSchema from "effect/ui/UiSchema";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -12,6 +14,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { BarChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
+import { serveAndHydrate } from "./hydrate";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's chart browser tests (chart-bar, chart-keyboard, chart-panel)
@@ -510,6 +513,38 @@ const pageText = () =>
 const statusText = () =>
   document.querySelector('[data-slot="chart"] [role="status"]')?.textContent.trim() ?? "";
 
+/** A bar chart's Table part alone, collapsed, between two buttons. */
+const TablePage = Html.component({
+  name: "ChartTablePage",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div.children(
+      h.button.attrs({ type: "button", id: "before" }).children("before"),
+      BarChart(h, {
+        label: "Energy",
+        props: { data: rowsOf([1, 3]), config: TWO, xKey: "name", selectedKey: null, locale: "en-US" },
+        // The view returns content, and the Table part is `null` only for an empty chart.
+        view: (chart) => h.div.children(chart.table()),
+      }),
+      h.button.attrs({ type: "button", id: "after" }).children("after")
+    ),
+});
+
+/** Focuses `#before`, presses Tab twice and returns the `data-slot` or id each press reached. */
+const twoTabs = async (host: HTMLElement): Promise<ReadonlyArray<string | null>> => {
+  host.querySelector<HTMLButtonElement>("#before")?.focus();
+  const reached: Array<string | null> = [];
+  for (const _press of [1, 2]) {
+    await userEvent.keyboard("{Tab}");
+    reached.push(document.activeElement?.getAttribute("data-slot") ?? document.activeElement?.id ?? null);
+  }
+  return reached;
+};
+
 describe("Chart table", () => {
   it("names the button, points it at the table and states no expanded state", async () => {
     await mountYear();
@@ -533,6 +568,24 @@ describe("Chart table", () => {
     for (const control of enabled) expect(control.getAttribute("tabindex") ?? "0").toBe("0");
     await userEvent.click(page.getByRole("button", { name: "Skjul tabell" }));
     expect(document.activeElement).toBe(page.getByRole("button", { name: "Vis som tabell" }).element());
+  });
+
+  // The unit is the Table part's Tab order in served and adopted HTML. The oracle is React Fuse,
+  // whose server render writes `tabIndex={-1}` on the collapsed table's scroll container, so Tab
+  // goes from the button before to the toggle and then to the button after.
+  it("keeps the collapsed table and its box out of the Tab order before and after hydration", async () => {
+    let served: ReadonlyArray<string | null> = [];
+    const { host, rebuilt, stop } = await serveAndHydrate(
+      (key) => HtmlServer.renderToHtml(TablePage, {}, { key }),
+      (container, state) => HtmlHydrate.hydrateEffect(TablePage, {}, container, state),
+      async (container) => {
+        served = await twoTabs(container);
+      }
+    );
+    expect(served).toEqual(["chart-table-toggle", "after"]);
+    expect(rebuilt()).toEqual([]);
+    expect(await twoTabs(host)).toEqual(["chart-table-toggle", "after"]);
+    await stop();
   });
 
   it("pages 8,760 hours by ISO week into 53 pages, with a 169-row fall-back week", async () => {

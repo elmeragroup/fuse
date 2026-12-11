@@ -32,7 +32,7 @@ import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-loca
 
 import { Button } from "../button";
 import { CaretDoubleLeft, CaretDoubleRight, CaretLeft, CaretRight } from "../icons";
-import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRoot, TableRow } from "../table";
+import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../table";
 import type { ChartCore } from "./chart-core";
 import type { Derived } from "./chart-derive";
 import { own } from "./chart-model";
@@ -40,6 +40,7 @@ import type { LiveCore } from "./live-line-core";
 import type { PolarCore } from "./polar-core";
 import type { ScatterCore } from "./scatter-core";
 import type { TagBuilder } from "./styled";
+import { drawTableRoot } from "./table-root";
 
 /**
  * An extra table column, for a row column the chart does not plot, such as a change percentage or
@@ -303,10 +304,13 @@ export const tablePart =
       }).children(
         shown ? (options.hideLabel ?? strings.hideTable) : (options.showLabel ?? strings.showTable)
       ),
-      TableRoot(h, { element: port.tableContent(h.table) })
+      drawTableRoot(h, port.tableContent(h.table), {
+        weightedMinWidth: undefined,
+        tableClass: undefined,
+        tableTabIndex: shown ? "0" : "-1",
+      })
         .attrs({
           id: tableId,
-          tabindex: shown ? "0" : "-1",
           "data-slot": "chart-table-content",
           class: shown ? undefined : "sr-only",
         })
