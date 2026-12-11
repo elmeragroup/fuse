@@ -1,7 +1,7 @@
 # Release runbook
 
-Every public workspace package publishes. Today that is `@elmeragroup/fuse`;
-`@elmeragroup/fuse-effect` stays private until its release step. The
+Every public workspace package publishes. Today those are `@elmeragroup/fuse` and
+`@elmeragroup/fuse-effect`. The
 [`@elmeragroup/internal` release engine](https://github.com/elmeragroup/internal)
 owns eligibility, version allocation, records, archive verification and promotion.
 The [CLI](release.ts), its [package selection](release-package.ts), its

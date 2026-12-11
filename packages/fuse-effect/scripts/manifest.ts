@@ -23,7 +23,7 @@ const JsExport = Schema.Struct({ types: Schema.String, import: Schema.String });
 const WorkspaceManifest = Schema.Struct({
   name: Schema.String,
   version: Schema.String,
-  // `true` keeps it off npm until its release step, which drops it or sets it `false`.
+  // `true` keeps the package off npm.
   private: Schema.optionalKey(Schema.Boolean),
   description: Schema.String,
   // npm's provenance check matches `repository.url` against the repository that publishes.

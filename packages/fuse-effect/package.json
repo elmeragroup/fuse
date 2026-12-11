@@ -1,7 +1,6 @@
 {
   "name": "@elmeragroup/fuse-effect",
   "version": "0.0.0",
-  "private": true,
   "description": "Fuse's components for Effect UI: the kit's headless parts drawn with Fuse's recipes, themes and strings. No React.",
   "keywords": [
     "effect",

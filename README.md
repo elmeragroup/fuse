@@ -84,7 +84,7 @@ Package-scoped scripts worth knowing:
 | Path                           | Name                                | What it is                                                                               |
 | ------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------- |
 | `packages/fuse`                | `@elmeragroup/fuse`                 | The React renderer: components, `/theme`, `/icons`, `/illustrations`, CSS entries        |
-| `packages/fuse-effect`         | `@elmeragroup/fuse-effect`          | The Effect UI renderer, private until its release: Fuse's parts on `effect/ui`'s kit     |
+| `packages/fuse-effect`         | `@elmeragroup/fuse-effect`          | The Effect UI renderer: Fuse's parts on `effect/ui`'s kit                                |
 | `apps/docs`                    | `docs`                              | Next docs site, generated API reference, demo corpus, llms.txt                           |
 | `apps/static-theme`            | `static-theme`                      | Vite host proving standalone-CSS mode and first-paint theme attributes                   |
 | `apps/first-paint-*`           | `first-paint-*`                     | Hosts running the theming handbook's Next Pages, React Router and TanStack Start recipes |
