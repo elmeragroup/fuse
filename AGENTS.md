@@ -1,7 +1,7 @@
 # Working on Fuse
 
 Fuse publishes two renderers: `@elmeragroup/fuse` (React) and `@elmeragroup/fuse-effect`
-(Effect UI, private until its release step). Keep implementation helpers private.
+(Effect UI). Keep implementation helpers private.
 `@elmeragroup/fuse-core` holds what both share, framework-free: recipes, `styles` helpers,
 sheets, the theme generator, `PART_DENSITY` and string tables. It stays private: each renderer's
 build emits the core modules it imports into its own `dist/core`, and no published file names it.

@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -18,7 +18,8 @@ import { writeStandaloneSource } from "./standalone-source.ts";
 
 /**
  * Builds `dist`: the JS entries and their declarations, the core sheets, the chart sheet at this
- * package's floor, the standalone stylesheet, the published manifest, the flags and the notices.
+ * package's floor, the standalone stylesheet, the published manifest, the flags, the notices and
+ * the README.
  *
  * @param release - The release the release adapter builds, stamped into the published manifest;
  * nothing for a local build.
@@ -37,6 +38,7 @@ export function buildPackage(release?: ReleaseStamp): void {
   );
   copyCoreFlags(packageRoot, dist);
   copyNotices(packageRoot, dist);
+  copyFileSync(join(packageRoot, "README.md"), join(dist, "README.md"));
 }
 
 if (import.meta.main) {

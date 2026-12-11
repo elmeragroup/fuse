@@ -34,18 +34,9 @@ it("refuses a checkout with no public package", () => {
   );
 });
 
-/** @param {string} directory */
-function manifestIsPublic(directory) {
-  return (
-    asRecord(JSON.parse(readFileSync(join(repoRoot, directory, "package.json"), "utf8")), "manifest")
-      .private !== true
-  );
-}
-
-it("acts on this checkout's public renderers, as their own manifests mark them", () => {
-  // fuse-effect turns public at its release step; the expectation follows its manifest either way.
+it("acts on both of this checkout's renderers, in workspace order", () => {
   const expected = [
-    ...(manifestIsPublic("packages/fuse-effect") ? [[FUSE_EFFECT, "packages/fuse-effect"]] : []),
+    [FUSE_EFFECT, "packages/fuse-effect"],
     [FUSE, "packages/fuse"],
   ];
   const packages = Effect.runSync(releasePackages(repoRoot));
