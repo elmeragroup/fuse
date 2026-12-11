@@ -140,8 +140,9 @@ export type ClockChartRootProps<
     /** Replaces the generated description verbatim. */
     description?: string;
     /**
-     * The chart's parts. Root never inspects them. The plot is one tab stop. Hover a slot, or focus
-     * the chart and use the arrow keys, to read it. ArrowLeft and ArrowRight step one slot and wrap
+     * The chart's parts. Root never inspects them. The plot is one tab stop. Its current option
+     * enters the tab order once the browser measures and draws the plot. Hover a slot, or focus the
+     * chart and use the arrow keys, to read it. ArrowLeft and ArrowRight step one slot and wrap
      * round the dial, PageUp and PageDown jump one label unit, six hours round a day, a day round a
      * week and a month round a year, and ArrowUp and ArrowDown move between series. On a touch
      * screen a drag that starts on the dial scrubs round it, a tap pins the tooltip, and a second

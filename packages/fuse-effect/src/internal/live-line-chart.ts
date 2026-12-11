@@ -20,6 +20,8 @@
  *   core's store and its rules, which React Fuse's surface runs.
  * - Server render: the view draws the figure, the description, the parts' layers and the sizers,
  *   and the marks draw once the browser measures the plot, as React Fuse's Root does.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox
  *   with one option per keyboard step, named as React Fuse names them. `props.label` is the value's
  *   name, as React Fuse's Root `label` is.
@@ -273,11 +275,12 @@ export type LiveLineChartTableOptions<Msg, R> = {
 export type LiveLineChartParts<Msg> = {
   /**
    * The figure: the description, the instructions, the frame with the plot and its listbox, then
-   * `body`, the chart's parts, and the status region. The plot is one tab stop, and focus starts at
-   * the latest reading. ArrowLeft and ArrowRight step through the window's readings, Home and End go
-   * to the oldest and the latest, and Escape hides the tooltip until the pointer moves or a key
-   * steps. When the active reading scrolls out at the left edge, the oldest reading the window still
-   * shows becomes active.
+   * `body`, the chart's parts, and the status region. The plot is one tab stop. Its current option
+   * enters the tab order once the browser measures and draws the plot. Focus starts at the latest
+   * reading. ArrowLeft and ArrowRight step through the window's readings, Home and End go to the
+   * oldest and the latest, and Escape hides the tooltip until the pointer moves or a key steps.
+   * When the active reading scrolls out at the left edge, the oldest reading the window still shows
+   * becomes active.
    */
   readonly root: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
     element: TagBuilder<Msg, R, "figure">,

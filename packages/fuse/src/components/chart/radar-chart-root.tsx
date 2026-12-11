@@ -93,7 +93,8 @@ export type RadarChartRootProps<
     /** Replaces the generated description verbatim. */
     description?: string;
     /**
-     * The chart's parts. Root never inspects them. The plot is one tab stop. Hover a spoke, or focus
+     * The chart's parts. Root never inspects them. The plot is one tab stop. Its current option
+     * enters the tab order once the browser measures and draws the plot. Hover a spoke, or focus
      * the chart and use the arrow keys, to read it. ArrowLeft and ArrowRight move between spokes,
      * and ArrowUp and ArrowDown between series. The series other than the nearest dim. On a touch
      * screen a drag that starts on the dial scrubs round it, a tap pins the tooltip, and a second

@@ -542,7 +542,8 @@ export const ChartCore = Html.component({
             "aria-selected": "false",
             "data-slot": "chart-point",
             "data-focus-ring-control": "",
-            tabindex: isCurrent ? "0" : "-1",
+            // The option takes Tab from the first measured draw on, as React Fuse's does.
+            tabindex: isCurrent && rootFrame !== null ? "0" : "-1",
             "aria-label": optionName(
               text,
               slot,

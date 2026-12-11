@@ -18,6 +18,8 @@
  *   run core's transitions, which React Fuse's store runs.
  * - Server render: the view draws the figure, the axes' labels and the parts' layers, and the
  *   marks draw once the browser measures the plot, as React Fuse's Root does.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox
  *   with one option per keyboard step, named as React Fuse names them.
  *
@@ -342,10 +344,11 @@ export type ScatterChartTableOptions<Msg, R> = Pick<
 export type ScatterChartParts<Msg, K extends string = string> = {
   /**
    * The figure: the description, the instructions, the frame with the plot and its listbox, then
-   * `body`, the chart's parts, and the status region. The plot is one tab stop. ArrowRight and
-   * ArrowLeft move to the next and previous point, by x and then y, and Home and End go to the first
-   * and last point. ArrowDown and ArrowUp move the series focus, all series first, and the walk then
-   * stays in the focused series. Enter and Space pin the tooltip, and Escape hides it.
+   * `body`, the chart's parts, and the status region. The plot is one tab stop. Its current option
+   * enters the tab order once the browser measures and draws the plot. ArrowRight and ArrowLeft
+   * move to the next and previous point, by x and then y, and Home and End go to the first and last
+   * point. ArrowDown and ArrowUp move the series focus, all series first, and the walk then stays
+   * in the focused series. Enter and Space pin the tooltip, and Escape hides it.
    */
   readonly root: <R = never, const C extends ReadonlyArray<View.Input<Msg, unknown>> = []>(
     element: TagBuilder<Msg, R, "figure">,

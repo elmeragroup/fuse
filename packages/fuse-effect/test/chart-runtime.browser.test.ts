@@ -17,6 +17,7 @@ import "../dist/themes.css";
 import { BarChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const Row = Schema.Struct({ name: Schema.String, a: Schema.Finite, b: Schema.Finite, c: Schema.Finite });
 type Row = typeof Row.Type;
@@ -327,7 +328,8 @@ describe("Chart runtime", () => {
     // Oracle: each Panel draws its own series' active bar and ActiveDot at the active slot.
     await mountScene("panel-delimiters", [1, 2, 3, 4]);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowRight}");
     await pollFrames(
       () =>
         [...document.querySelectorAll('[data-slot="chart-panel"]')].map((panel) => [
@@ -514,7 +516,7 @@ describe("Chart runtime", () => {
       if (target !== null)
         observer.observe(target, { subtree: true, childList: true, attributes: true, characterData: true });
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.keyboard("{ArrowRight}");
     await pollFrames(() => document.activeElement?.getAttribute("aria-label")?.startsWith("k3"), true);
@@ -573,7 +575,7 @@ describe("Chart runtime", () => {
     await mountScene("plain", [1, 3, 3, 2], false);
     await pollFrames(() => barsIn(document).length, 4);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     for (const _ of [1, 2, 3]) await userEvent.keyboard("{ArrowRight}");
     await pollFrames(() => document.activeElement?.getAttribute("aria-label")?.startsWith("k4"), true);
     expect(document.querySelector('[data-slot="chart"]')).not.toBeNull();

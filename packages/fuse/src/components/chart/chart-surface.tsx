@@ -62,9 +62,10 @@ function slotOfOption(
 }
 
 /**
- * The plot's single tab stop, whose one option names the active slot. The surface is also the
- * plot's one pointer target. A pointer picks the slot by arithmetic and never moves focus or
- * changes the option.
+ * The plot's single tab stop, whose one option names the active slot. The option takes Tab from the
+ * first measured draw on, so the server and a chart that has not measured its plot write it with
+ * `tabIndex={-1}`. The surface is also the plot's one pointer target. A pointer picks the slot by
+ * arithmetic and never moves focus or changes the option.
  */
 export function ChartSurface({
   name,
@@ -338,7 +339,7 @@ export function ChartSurface({
             aria-selected={false}
             data-slot="chart-point"
             data-focus-ring-control=""
-            tabIndex={isCurrent ? 0 : -1}
+            tabIndex={isCurrent && drawn !== null ? 0 : -1}
             aria-label={optionName(context, slot, option.focus, option.order, emphasis)}
             aria-posinset={slot - window.first + 1}
             aria-setsize={count}

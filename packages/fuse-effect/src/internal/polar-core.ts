@@ -301,6 +301,8 @@ const stepOfMessage = (model: PolarCoreModel, props: PolarCoreProps, message: Po
   switch (message._tag) {
     case "Drew":
       return plain(model.phase === "started" ? model : { ...model, phase: "started" });
+    case "Measured":
+      return plain(model.measured ? model : { ...model, measured: true });
     case "ChangedMotion":
       return plain(model.reduced === message.reduced ? model : { ...model, reduced: message.reduced });
     case "ChangedToggles":
@@ -403,6 +405,7 @@ export const PolarCore = Html.component({
     options: [],
     optionCount: 0,
     phase: "waiting",
+    measured: false,
     pointer: null,
     hoverAt: null,
     snaps: 0,
@@ -453,7 +456,9 @@ export const PolarCore = Html.component({
             "aria-selected": "false",
             "data-slot": "chart-point",
             "data-focus-ring-control": "",
-            tabindex: option === current ? "0" : "-1",
+            // The option takes Tab once the frame's mount has measured the cell, as React Fuse's
+            // takes it once Root's draw gate opens.
+            tabindex: option === current && model.measured ? "0" : "-1",
             "aria-label": polar.optionName(option.index, option.focus, option.order, model.emphasis),
             "aria-posinset": String(option.index + 1),
             "aria-setsize": String(polar.count),

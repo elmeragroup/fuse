@@ -48,13 +48,15 @@ export function useActiveFollowsFrame(clock: LiveClock, store: LiveStore): void 
 }
 
 /**
- * The plot's single tab stop, the listbox of `chart-listbox.tsx`, whose one option names the
- * active reading, or the latest one before the reader steps. Left and Right step through the
- * readings the window shows, Home and End go to the oldest and the latest, and Escape lets go until
- * the pointer moves or a key steps. A reading that scrolls out at the left edge hands the option
- * to the oldest one the window still shows. The option's position and set size count the readings
- * the walk can reach, which each frame writes as the window scrolls. The surface is also the
- * plot's one pointer target. A pointer picks the nearest reading and never moves focus.
+ * The plot's single tab stop, the listbox of `chart-listbox.tsx`, whose one option names the active
+ * reading, or the latest one before the reader steps. The option takes Tab from the first measured
+ * draw on, so the server and a chart that has not measured its plot write it with `tabIndex={-1}`.
+ * Left and Right step through the readings the window shows, Home and End go to the oldest and the
+ * latest, and Escape lets go until the pointer moves or a key steps. A reading that scrolls out at
+ * the left edge hands the option to the oldest one the window still shows. The option's position
+ * and set size count the readings the walk can reach, which each frame writes as the window
+ * scrolls. The surface is also the plot's one pointer target. A pointer picks the nearest reading
+ * and never moves focus.
  */
 export function LiveSurface({
   labelledBy,
@@ -175,7 +177,7 @@ export function LiveSurface({
           aria-selected={false}
           data-slot="live-line-chart-option"
           data-focus-ring-control=""
-          tabIndex={option === current ? 0 : -1}
+          tabIndex={option === current && plot !== null ? 0 : -1}
           aria-label={liveOptionName(text, named)}
           aria-describedby={option.entry ? `${id}-description ${id}-instructions` : undefined}
         />

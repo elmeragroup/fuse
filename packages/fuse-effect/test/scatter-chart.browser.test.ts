@@ -20,6 +20,7 @@ import { BarChart, ScatterChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const NBSP = " ";
 
@@ -192,7 +193,7 @@ const focused = (): readonly [string | null, string | null, string | null] => {
 
 const enterChart = async () => {
   await userEvent.click(page.getByRole("button", { name: "før" }));
-  await userEvent.keyboard("{Tab}");
+  await tabIntoPlot();
 };
 
 /** The tooltip's text, or null while it is closed. */
@@ -575,7 +576,7 @@ describe("inside another chart's tooltip", () => {
     await nextFrames(2);
     // The outer chart's surface is the first tab stop past the button, and a key opens its tooltip.
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     const inner = () => host.querySelector('[data-slot="chart"] [data-slot="chart"]');
     await expect
       .poll(() => inner()?.querySelector('[data-slot="chart-points-path"]')?.getAttribute("d"))

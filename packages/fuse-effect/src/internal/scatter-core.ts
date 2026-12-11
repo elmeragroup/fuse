@@ -208,7 +208,8 @@ export const ScatterCore = Html.component({
             "aria-selected": "false",
             "data-slot": "chart-scatter-option",
             "data-focus-ring-control": "",
-            tabindex: option.n === current.n ? "0" : "-1",
+            // The option takes Tab from the first measured draw on, as React Fuse's does.
+            tabindex: option.n === current.n && model.measured ? "0" : "-1",
             "aria-label": label,
             "aria-posinset": String(position),
             "aria-setsize": String(size),

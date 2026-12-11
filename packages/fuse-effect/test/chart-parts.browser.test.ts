@@ -17,6 +17,7 @@ import "../dist/themes.css";
 import { BarChart, LineChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const Row = Schema.Struct({ name: Schema.String, a: Schema.Finite, b: Schema.Finite });
 type Row = typeof Row.Type;
@@ -586,7 +587,8 @@ describe("Chart parts", () => {
     await mountScene("columns", rowsOf(MANY));
     await pollFrames(() => (fillPath()?.getAttribute("d") ?? "") !== "", true);
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}");
     const overlay = document.querySelector<SVGPolygonElement>('[data-slot="chart-bar-active"]');
     await pollFrames(() => overlay?.getAttribute("visibility"), "visible");
     // The first slot holds 1 of the domain's 8.
@@ -765,7 +767,8 @@ describe("Chart parts", () => {
   it("draws an ActiveDot that arrives under a held keyboard slot, its data unchanged", async () => {
     await mountScene("late-dot", rowsOf([1, 3, 3, 2, 4, 2]));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     await nextFrames(4);
     // The click is the element's own, so focus and the keyboard slot stay on the chart.
     document.querySelector<HTMLButtonElement>("#toggle")?.click();
@@ -778,7 +781,8 @@ describe("Chart parts", () => {
   it("paints a SlotLabel the view draws as a new node under a held keyboard slot", async () => {
     await mountScene("label-element", rowsOf([1, 3, 3, 2, 4, 2]));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     const label = () => document.querySelector('[data-slot="chart-slot-label"]');
     await pollFrames(() => label()?.hasAttribute("data-shown") ?? false, true);
     const first = label();
@@ -831,7 +835,8 @@ describe("Chart parts", () => {
   it("paints a ping ActiveDot that replaces a default one under a held keyboard slot", async () => {
     await mountScene("ping-dot", rowsOf([1, 3, 3, 2, 4, 2]));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     const centers = () =>
       [...document.querySelectorAll('[data-slot="chart-active-dot"] circle')].map((circle) =>
         circle.getAttribute("cx")
@@ -847,7 +852,8 @@ describe("Chart parts", () => {
     // The second reading, 3, sits above the threshold 2.
     await mountScene("threshold-ping", rowsOf([1, 3, 3, 2, 4, 2]));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     const paints = () =>
       [...document.querySelectorAll<SVGElement>('[data-slot="chart-active-dot"] circle')].map((circle) =>
         circle.style.getPropertyValue("--chart-series-paint")
@@ -884,7 +890,8 @@ describe("Chart parts", () => {
   it("draws a Crosshair the view draws as a new node under a held keyboard slot", async () => {
     await mountScene("rekeyed-crosshair", rowsOf([1, 3, 3, 2, 4, 2]));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     const mark = () => document.querySelector<SVGRectElement>('[data-slot="chart-crosshair-mark"]');
     await pollFrames(() => (mark()?.getBBox().height ?? 0) > 0, true);
     const first = mark();
@@ -896,7 +903,8 @@ describe("Chart parts", () => {
     const rows = rowsOf([1, 3, 3, 2, 4, 2]);
     await mountScene("line-dot", rows, rows.slice(0, 5));
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}");
     const dot = document.querySelector('[data-slot="chart-active-dot"]');
     await pollFrames(() => dot?.hasAttribute("data-value"), true);
     document.querySelector<HTMLButtonElement>("#next")?.click();
@@ -972,7 +980,8 @@ describe("Chart parts", () => {
     const at = () => series?.style.getPropertyValue("--chart-active-x") ?? "";
     expect(at()).toBe("");
     document.querySelector<HTMLButtonElement>("#next")?.focus();
-    await userEvent.keyboard("{Tab}{Home}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{Home}{ArrowRight}");
     // The edge sits at the middle of the focused option, which covers the active slot's columns.
     const option = document.activeElement?.getBoundingClientRect();
     const middle =

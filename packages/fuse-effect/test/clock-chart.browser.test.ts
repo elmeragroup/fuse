@@ -22,6 +22,7 @@ import { ClockChart } from "../src/chart";
 import type { ChartConfig, ClockChartParts } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const HOUR = 3_600_000;
 
@@ -233,21 +234,21 @@ describe("the keys and the follower", () => {
   it("steps one slot with the arrows, wrapping, and six hours with PageDown and PageUp", async () => {
     const host = mountClock({ body: "line" });
     const active = () => figureOf(host).style.getPropertyValue("--chart-active");
-    await userEvent.tab();
-    expect(active()).toBe("0");
+    await tabIntoPlot();
+    await expect.poll(active).toBe("0");
     await userEvent.keyboard("{PageDown}");
-    expect(active()).toBe("6");
+    await expect.poll(active).toBe("6");
     await userEvent.keyboard("{PageUp}{PageUp}");
-    expect(active()).toBe("18");
+    await expect.poll(active).toBe("18");
     await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
-    expect(active()).toBe("0");
+    await expect.poll(active).toBe("0");
     expect(page.getByRole("listbox").element().getAttribute("aria-orientation")).toBe("horizontal");
   });
 
   it("turns a Scrubber that becomes a band on the same data half a slot back, to its slot's start", async () => {
     const host = mountClock({ body: "scrubber" });
     await nextFrames(1);
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     const hand = () =>
       clockLayer(host, "clock-chart-scrubber").querySelector<SVGGElement>('[data-part="hand"]');
@@ -265,7 +266,7 @@ describe("the keys and the follower", () => {
   ] as const)("shows an ActiveDot that %s under a held slot at once", async (_, parts, data, relabel) => {
     const host = mountClock({ body: parts, data, relabel });
     await nextFrames(1);
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     await nextFrames(1);
     document.querySelector<HTMLButtonElement>("#band")?.click();
@@ -273,7 +274,7 @@ describe("the keys and the follower", () => {
     // The dot shows on the kWh line at slot 2's middle, 37.5°, in its series' paint.
     const dot = clockLayer(host, "clock-chart-active-dot");
     const group = dot.querySelector<SVGGElement>(":scope > g");
-    expect(group?.hasAttribute("data-value")).toBe(true);
+    await expect.poll(() => group?.hasAttribute("data-value")).toBe(true);
     expect(group?.style.getPropertyValue("--_dot")).toBe("var(--chart-color-kwh, var(--chart-1))");
     const [point] = dotPoints(clockPath(dot, "dots"));
     const expected = rayPoint(37.5, radial(2));
@@ -287,16 +288,16 @@ describe("the keys and the follower", () => {
     const hand = clockLayer(host, "clock-chart-scrubber").querySelector<SVGGElement>('[data-part="hand"]');
     expect(hand?.hasAttribute("data-shown")).toBe(false);
     // A key step lands the follower at once.
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     await nextFrames(1);
-    expect(hand?.hasAttribute("data-shown")).toBe(true);
-    expect(hand?.style.getPropertyValue("rotate")).toBe("37.5deg");
+    await expect.poll(() => hand?.hasAttribute("data-shown")).toBe(true);
+    await expect.poll(() => hand?.style.getPropertyValue("rotate")).toBe("37.5deg");
     const dot = clockLayer(host, "clock-chart-active-dot");
-    const [point] = dotPoints(clockPath(dot, "dots"));
+    const point = () => dotPoints(clockPath(dot, "dots"))[0];
     const expected = rayPoint(37.5, radial(2));
-    expect(point?.x).toBeCloseTo(expected.x, 3);
-    expect(point?.y).toBeCloseTo(expected.y, 3);
+    await expect.poll(() => point()?.x).toBeCloseTo(expected.x, 3);
+    await expect.poll(() => point()?.y).toBeCloseTo(expected.y, 3);
     await userEvent.keyboard("{Escape}");
     await pollFrames(() => hand?.hasAttribute("data-shown"), false);
     // The first pointer angle after none lands at once, and a pointer step after it glides there
@@ -318,7 +319,7 @@ describe("the marks' readouts", () => {
     await nextFrames(2);
     const emphasis = clockLayer(host, "clock-chart-column").querySelector('[data-part="emphasis"]');
     expect(wedgeRadii(emphasis?.getAttribute("d") ?? "")).toHaveLength(1);
-    await userEvent.tab();
+    await tabIntoPlot();
     expect(document.activeElement?.getAttribute("aria-label")).toMatch(/uthevet/u);
     await userEvent.keyboard("{ArrowRight}");
     expect(document.activeElement?.getAttribute("aria-label")).not.toMatch(/uthevet/u);
@@ -341,9 +342,11 @@ describe("the marks' readouts", () => {
 
   it("adds one total row for a stack of two series", async () => {
     mountClock({ body: "total", data: "stack" });
-    await userEvent.tab();
+    await tabIntoPlot();
     await expect.poll(() => document.querySelectorAll('[data-slot="chart-tooltip-total"]').length).toBe(1);
-    expect(document.querySelector('[data-slot="chart-tooltip-total"]')?.textContent).toContain("3");
+    await expect
+      .poll(() => document.querySelector('[data-slot="chart-tooltip-total"]')?.textContent)
+      .toContain("3");
   });
 
   it("prints the value at Now in the center with nothing active, and the active slot's on hover", async () => {

@@ -24,6 +24,7 @@ import { LiveLineChart } from "../src/chart";
 import type { LiveLineChartPoint } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 import { shadowRoot } from "./shadow-root";
 
 const NBSP = " ";
@@ -249,7 +250,7 @@ const focused = (): readonly [string | null, string | null, string | null] => {
 
 const enterChart = async () => {
   await userEvent.click(page.getByRole("button", { name: "før" }));
-  await userEvent.keyboard("{Tab}");
+  await tabIntoPlot();
 };
 
 describe("LiveLineChart", () => {

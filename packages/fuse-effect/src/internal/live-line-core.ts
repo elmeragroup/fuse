@@ -122,7 +122,8 @@ export const LiveCore = Html.component({
             "aria-selected": "false",
             "data-slot": "live-line-chart-option",
             "data-focus-ring-control": "",
-            tabindex: option.n === current.n ? "0" : "-1",
+            // The option takes Tab from the first measured draw on, as React Fuse's does.
+            tabindex: option.n === current.n && model.measured ? "0" : "-1",
             "aria-label": label,
             "aria-describedby": option.entry ? `${id}-description ${id}-instructions` : undefined,
           },
@@ -161,6 +162,7 @@ export const LiveCore = Html.component({
             mode,
             measured: model.measured,
             focus: stepped,
+            current: current.n,
             widest: model.widest,
             issues: props.issues,
           })

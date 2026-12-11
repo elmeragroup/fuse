@@ -20,6 +20,8 @@
  *   frame's mirror.
  * - Server render: the view draws every ring at rest, so the first paint matches React Fuse's server
  *   HTML, and the stylesheet hides the rings until the entrance writes `data-drawn`.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox with
  *   one option per ring, named as React Fuse names them.
  *

@@ -135,11 +135,12 @@ export type ChartSlotScaleProps<TX> = {
    * over: a pointer pick, keyboard focus on the plot, even with the same slot still active, or a
    * pin.
    *
-   * The plot is one tab stop. ArrowRight and ArrowLeft move one slot, PageDown and PageUp a tenth
-   * of the window's slots and at least one, and Home and End go to the window's first and last
-   * slot. ArrowDown and ArrowUp move the series focus. Enter and Space select the focused series
-   * while a `LegendToggleGroup` is mounted, and pin the tooltip otherwise. Escape hides the
-   * tooltip and keeps focus, and a second Escape passes on.
+   * The plot is one tab stop. Its current option enters the tab order once the browser measures and
+   * draws the plot. ArrowRight and ArrowLeft move one slot, PageDown and PageUp a tenth of the
+   * window's slots and at least one, and Home and End go to the window's first and last slot.
+   * ArrowDown and ArrowUp move the series focus. Enter and Space select the focused series while a
+   * `LegendToggleGroup` is mounted, and pin the tooltip otherwise. Escape hides the tooltip and
+   * keeps focus, and a second Escape passes on.
    */
   defaultActiveX?: ChartXValue<TX>;
   xLabel?: never;

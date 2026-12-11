@@ -38,6 +38,7 @@ import { BarChart, PieChart } from "../src/chart";
 import type { ChartConfig, PieChartParts } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 /** Shares of 100: slice i spans 0 to 180, 180 to 288, 288 to 342 and 342 to 360. */
 const HALVES = [
@@ -426,23 +427,23 @@ describe("the slices, by d3's pie rule", () => {
 describe("the pie key map", () => {
   it("moves clockwise and wraps, with Home and End at the ends", async () => {
     mountPie();
-    await userEvent.tab();
+    await tabIntoPlot();
     expect(focused()).toEqual(["Strøm: 50, 50 prosent", "1", "4"]);
     await userEvent.keyboard("{ArrowLeft}");
-    expect(focused()[1]).toBe("4");
+    await expect.poll(() => focused()[1]).toBe("4");
     await userEvent.keyboard("{ArrowRight}");
-    expect(focused()[1]).toBe("1");
+    await expect.poll(() => focused()[1]).toBe("1");
     await userEvent.keyboard("{ArrowDown}");
-    expect(focused()).toEqual(["Nettleie: 30, 30 prosent", "2", "4"]);
+    await expect.poll(() => focused()).toEqual(["Nettleie: 30, 30 prosent", "2", "4"]);
     await userEvent.keyboard("{End}");
-    expect(focused()[1]).toBe("4");
+    await expect.poll(() => focused()[1]).toBe("4");
     await userEvent.keyboard("{Home}");
-    expect(focused()[1]).toBe("1");
+    await expect.poll(() => focused()[1]).toBe("1");
   });
 
   it("lets PageUp and PageDown propagate, and stops the first Escape after Enter pins", async () => {
     const host = mountPie();
-    await userEvent.tab();
+    await tabIntoPlot();
     const keys: string[] = [];
     const record = (event: KeyboardEvent) =>
       keys.push(`${event.key}${event.defaultPrevented ? " handled" : ""}`);
@@ -467,7 +468,7 @@ describe("the pie key map", () => {
 
   it("changes no slice's node on a key step, as the pop reads the figure's active place", async () => {
     const host = mountPie();
-    await userEvent.tab();
+    await tabIntoPlot();
     await nextFrames(1);
     const records: MutationRecord[] = [];
     const observer = new MutationObserver((list) => records.push(...list));
@@ -475,9 +476,9 @@ describe("the pie key map", () => {
     // Both keys land before the chart renders the first step.
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     await nextFrames(2);
+    await expect.poll(() => activeSlice(host)).toBe(2);
     records.push(...observer.takeRecords());
     observer.disconnect();
-    expect(activeSlice(host)).toBe(2);
     expect(records).toEqual([]);
   });
 });
@@ -602,18 +603,20 @@ describe("the legend", () => {
 
   it("selects the focused slice with Enter under a toggle group, and announces it", async () => {
     const host = mountPie({ body: "toggles" });
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{Enter}");
-    expect(page.getByRole("button", { name: "Strøm" }).element().getAttribute("aria-pressed")).toBe("true");
-    expect(page.getByRole("status").element().textContent.trim()).toBe("Strøm valgt");
+    await expect
+      .poll(() => page.getByRole("button", { name: "Strøm" }).element().getAttribute("aria-pressed"))
+      .toBe("true");
+    await expect.poll(() => page.getByRole("status").element().textContent.trim()).toBe("Strøm valgt");
     expect(figureOf(host).hasAttribute("data-pinned")).toBe(false);
   });
 
   it("ends every second announcement with a no-break space, as React Fuse's status region does", async () => {
     mountPie({ body: "toggles" });
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{Enter}");
-    expect(page.getByRole("status").element().textContent).toBe("Strøm valgt");
+    await expect.poll(() => page.getByRole("status").element().textContent).toBe("Strøm valgt");
     await userEvent.keyboard("{ArrowRight}{Enter}");
     await expect
       .poll(() => page.getByRole("button", { name: "Nettleie" }).element().getAttribute("aria-pressed"))
@@ -663,12 +666,14 @@ describe("the center", () => {
     expect(centerText(host, "pie-chart-center-value")).toBe("1 386 kr");
     expect(centerText(host, "pie-chart-center-share")).toBe("");
     expect(centerText(host, "pie-chart-center-max")).toBe("");
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowDown}");
-    expect(centerText(host, "pie-chart-center-value")).toBe("438 kr");
-    expect(centerText(host, "pie-chart-center-share")).toBe("32 %");
+    await expect.poll(() => centerText(host, "pie-chart-center-value")).toBe("438 kr");
+    await expect.poll(() => centerText(host, "pie-chart-center-share")).toBe("32 %");
     // The name line prints the active slice's label, and its idle text with nothing active.
-    expect(host.querySelector('[data-slot="pie-chart-center-name"]')?.textContent).toBe("Nettleie");
+    await expect
+      .poll(() => host.querySelector('[data-slot="pie-chart-center-name"]')?.textContent)
+      .toBe("Nettleie");
   });
 
   it("swaps its digits at once on a key step, and rolls them on a deliberate hover step", async () => {
@@ -678,7 +683,7 @@ describe("the center", () => {
       [...host.querySelectorAll('[data-slot="pie-chart-center-value"] [data-part="reel"]')].some(
         (reel) => reel.getAnimations().length > 0
       );
-    await userEvent.tab();
+    await tabIntoPlot();
     // Nettleie's 438 kr and Avgifter's 287 kr have one shape, so only the step decides the swap.
     await userEvent.keyboard("{ArrowDown}");
     await userEvent.keyboard("{ArrowDown}");
@@ -900,7 +905,7 @@ describe("the pie's tooltip", () => {
       },
       () => popup() !== null && shows()
     );
-    await userEvent.tab();
+    await tabIntoPlot();
     const frames = await opened;
     const shown = frames.filter((opacity) => opacity > 0);
     expect(shown.length).toBeGreaterThan(0);
@@ -919,7 +924,7 @@ describe("the pie's tooltip", () => {
   it("places a Tooltip that the view adds while a key holds a slice, with no other change", async () => {
     await wideViewport();
     mountPie({ width: 800 });
-    await userEvent.tab();
+    await tabIntoPlot();
     expect(popup()).toBe(null);
     // The click moves no pointer and no focus, so the active slice and the chart's args stay.
     press("add-tooltip");
@@ -1004,8 +1009,8 @@ describe("inside a chart of the other family", () => {
     );
     await nextFrames(2);
     // The outer chart's surface is the page's first tab stop.
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{Enter}");
-    expect(host.querySelector(outer)?.hasAttribute("data-pinned")).toBe(true);
+    await expect.poll(() => host.querySelector(outer)?.hasAttribute("data-pinned")).toBe(true);
   });
 });

@@ -1,8 +1,9 @@
 // A cartesian chart's hydration, in Chromium and WebKit, whose Intl data each format the axis and
 // the description. Units under test: Chart.Root and Chart.Bar from server HTML to the hydrated
 // figure. Oracles: the first paint, where the server sends the plot's hidden loader and no mark,
-// and the hydrated chart draws one bar per row and series; and React's own hydration contract, no
-// recoverable error, also when a series' Suspense boundary hydrates after the rest.
+// and the hydrated chart draws one bar per row and series and takes its one tab stop; and React's
+// own hydration contract, no recoverable error, also when a series' Suspense boundary hydrates
+// after the rest.
 import { Suspense, use, useEffect } from "react";
 import type { ReactNode } from "react";
 
@@ -113,8 +114,9 @@ describe("hydration", () => {
       <Fixture onHydrated={onHydrated} />
     ));
     try {
-      // 10 days in 2 series draw in the hydration commit's task.
+      // 10 days in 2 series draw in the hydration commit's task, and the plot's option takes Tab.
       expect(bars(host)).toHaveLength(20);
+      expect(host.querySelectorAll('[role="option"][tabindex="0"]')).toHaveLength(1);
       expect(recover).not.toHaveBeenCalled();
     } finally {
       root.unmount();

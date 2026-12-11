@@ -2,14 +2,16 @@
 // in `fuse-core/src/dom/chart/chart-entrance.ts` and `chart.css`: the server writes no
 // `data-entrance` and no marks, the plot holding its loader until measured; a hydrated chart out of
 // view waits with `data-entrance="waiting"`; coming into view it writes `"played"` once and drops it
-// when the wipe ends, and it never waits or plays again. And `ValueGlowFilter`'s markup: a series a
-// threshold paints glows inside a Glow through an SVG filter whose blur's deviation is PATH_GLOW's
-// 9.5 px, which `chart.css` applies through `--_glow`. The server draws no mark before the plot is
-// measured, so the hydrated chart builds the filter; Effect UI knows no `fe*` tag by name, so the
-// case holds the primitives it builds to the SVG DOM, case-sensitive attributes included, in each
-// engine. A Background draws on the server, so its pattern, mask and `feGaussianBlur` reach the
-// engine as HTML text: React Fuse's `Chart.Background` blurs its fade mask by 25 px in user space,
-// which the hydrated chart keeps without building the layer again.
+// when the wipe ends, and it never waits or plays again. React Fuse's tab stop rule: the hydrated
+// plot's option takes Tab once the plot is measured, before the entrance plays. And
+// `ValueGlowFilter`'s markup: a series a threshold paints glows inside a Glow through an SVG filter
+// whose blur's deviation is PATH_GLOW's 9.5 px, which `chart.css` applies through `--_glow`. The
+// server draws no mark before the plot is measured, so the hydrated chart builds the filter; Effect
+// UI knows no `fe*` tag by name, so the case holds the primitives it builds to the SVG DOM,
+// case-sensitive attributes included, in each engine. A Background draws on the server, so its
+// pattern, mask and `feGaussianBlur` reach the engine as HTML text: React Fuse's `Chart.Background`
+// blurs its fade mask by 25 px in user space, which the hydrated chart keeps without building the
+// layer again.
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
@@ -190,6 +192,8 @@ describe("the chart's entrance from server HTML", () => {
     // Hydration adopts the server's figure.
     expect(rebuilt().some((element) => element.matches('[data-slot="chart"]'))).toBe(false);
     await expect.poll(() => figure?.getAttribute("data-entrance")).toBe("waiting");
+    // The measured plot's option takes Tab while the entrance still waits out of view.
+    await expect.poll(() => host.querySelectorAll('[role="option"][tabindex="0"]').length).toBe(1);
 
     const entrances: (string | null)[] = [];
     const observer = new MutationObserver(() =>
@@ -199,7 +203,9 @@ describe("the chart's entrance from server HTML", () => {
     figure?.scrollIntoView();
     await expect.poll(() => entrances, { timeout: 3000 }).toEqual(["played", null]);
     // The line drew once the plot was measured.
-    expect(host.querySelector('[data-slot="chart-line"][data-part="solid"]')?.getAttribute("d")).not.toBe("");
+    expect(
+      host.querySelector('[data-slot="chart-line"][data-part="solid"]')?.getAttribute("d") ?? ""
+    ).not.toBe("");
 
     // Scrolled away and back, the chart neither waits nor plays again.
     document.querySelector("#spacer")?.scrollIntoView();

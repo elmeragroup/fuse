@@ -19,6 +19,7 @@ import { BarChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { Popover } from "../src/popover";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const Row = Schema.Struct({ name: Schema.String, v: Schema.Finite });
 
@@ -316,7 +317,7 @@ describe("the resting popup", () => {
       () => (paints() ? { label: label(), bottom: placed().bottom } : null),
       paints
     );
-    await userEvent.tab();
+    await tabIntoPlot();
     const first = (await frames).at(-1);
     expect(first?.label).toBe("a");
     expect(first?.bottom, "the first painted frame").toBeCloseTo(aTop - 8, 0);
@@ -382,11 +383,11 @@ describe("the popup over a data update", () => {
   it("rests 8 px above c's new top once the update's tween lands", async () => {
     await mountRest();
     // A key opens the popup on a, and two steps move it to c, so no pointer leaves the plot.
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.keyboard("{ArrowRight}");
     await nextFrames(2);
-    expect(label()).toBe("c");
+    await pollFrames(label, "c");
     const before = barTop(2);
     expect(placed().bottom).toBeCloseTo(before - 8, 0);
     document.querySelector<HTMLButtonElement>("#raise-c")?.click();
@@ -632,7 +633,7 @@ describe("a default point's popup", () => {
 describe("the active dot on a Bar", () => {
   it("rides the far end of c's bar in every frame of a data update's tween, under a popup that rests above it", async () => {
     await mountRest({ dot: true });
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.keyboard("{ArrowRight}");
     await nextFrames(2);
@@ -645,7 +646,7 @@ describe("the active dot on a Bar", () => {
     // The dot draws on the device pixel of the slot's crosshair column, within a pixel of the bar's
     // middle, and on its far end.
     const near = (a: number | null | undefined, b: number) => Math.abs((a ?? Number.NaN) - b);
-    expect(near(center()?.y, before)).toBeLessThanOrEqual(1);
+    await expect.poll(() => near(center()?.y, before)).toBeLessThanOrEqual(1);
     expect(near(center()?.x, barCenter(2))).toBeLessThanOrEqual(1);
     // The roof holds the track the dot rides, the straight line through the bars' far ends, as React
     // Fuse's riders hold it. That line rises toward b's taller bar under the popup's near edge, so

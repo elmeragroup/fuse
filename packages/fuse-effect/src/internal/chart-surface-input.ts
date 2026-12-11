@@ -162,6 +162,19 @@ export const listenPopupOut = (
 };
 
 /**
+ * The surface's option with the given number, or null while the surface does not hold it.
+ *
+ * @param surface - The surface.
+ * @param chart - The chart's id, which names its options.
+ * @param option - The option's number.
+ * @returns The option's element, or null.
+ */
+export const optionElement = (surface: Element, chart: string, option: number): HTMLElement | null => {
+  const found = surface.querySelector(`[id="${CSS.escape(`${chart}-option-${String(option)}`)}"]`);
+  return isHTMLElement(found) ? found : null;
+};
+
+/**
  * Moves focus to the option a keyboard step mounted, once the render that mounts it lands.
  *
  * @param surface - The surface.
@@ -176,6 +189,5 @@ export const focusOption = (
   last: number | null
 ): void => {
   if (focus === null || focus === last) return;
-  const option = surface.querySelector(`[id="${CSS.escape(`${chart}-option-${String(focus)}`)}"]`);
-  if (isHTMLElement(option)) option.focus({ preventScroll: true });
+  optionElement(surface, chart, focus)?.focus({ preventScroll: true });
 };
