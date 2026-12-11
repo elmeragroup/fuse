@@ -2,7 +2,7 @@
 // mark memory every drawer writes through.
 import * as Schema from "effect/Schema";
 
-import type { ChartCommit } from "@elmeragroup/fuse-core/components/chart/chart-commit";
+import type { ChartCommit, ChartUpdate } from "@elmeragroup/fuse-core/components/chart/chart-commit";
 import type {
   ChartMotion,
   FrameOwner,
@@ -13,6 +13,7 @@ import type { ChartPaths } from "@elmeragroup/fuse-core/components/chart/chart-p
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { stepSpring } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
 import type { StackSeat } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
 
 import type { ChartCoreMessage } from "./chart-model";
@@ -56,7 +57,7 @@ export type MarkMemory = {
   /** The commit it drew last. */
   drawn: DrawnCommit | null;
   /** The node it wrote last, found again when the view replaced it. */
-  node: SVGElement | null;
+  node: Element | null;
   /** What it wrote last, so a write of the same numbers onto the same node is skipped. */
   readonly values: number[];
   look: unknown;
@@ -80,10 +81,10 @@ export type DrawContext = {
   /** A mark's memory, made on first use. */
   readonly memory: (id: string) => MarkMemory;
   /** Writes a mark through its writer, skipping a write of the same numbers in the same look. */
-  readonly writer: <L>(
+  readonly writer: <N extends Element, L>(
     id: string,
-    resolve: () => SVGElement | null,
-    write: (node: SVGElement, look: L, values: MarkValues) => void,
+    resolve: () => N | null,
+    write: (node: N, look: L, values: MarkValues) => void,
     look: () => L
   ) => (values: MarkValues) => void;
   /** Forgets a mark: its loop entry, its stack seat, its memory and what its drawer keeps. */
@@ -91,6 +92,26 @@ export type DrawContext = {
   /** The intro each mark first drew with, which it keeps. */
   readonly intros: Map<string, "fade" | "none" | undefined>;
 };
+
+/**
+ * One kind of mark's drawer: it places its marks at each commit, adding each id it placed, and
+ * forgets what it keeps for a mark the runtime forgets.
+ */
+export type MarkDrawer = {
+  readonly place: (update: ChartUpdate, placed: Set<string>) => void;
+  readonly forget?: (id: string) => void;
+  readonly dispose?: () => void;
+};
+
+/**
+ * The spring a pointer step glides a follower on, which quickens with the pointer's speed as the
+ * model last heard it.
+ */
+export const pointerSpring = (pointer: DrawState["pointer"]) =>
+  stepSpring({
+    pointer: () =>
+      pointer === null ? null : { x: 0, y: 0, time: 0, type: pointer.type, speed: pointer.speed },
+  });
 
 /** The series element a part drew, found by its descriptor within the figure's own chart. */
 export const seriesElement = (figure: Element, part: string, owner: string, key: string): Element | null =>

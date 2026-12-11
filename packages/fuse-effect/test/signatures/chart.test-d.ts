@@ -94,6 +94,49 @@ Chart(h, { labelledBy: "heading", props, view: (chart) => chart.root(h.figure) }
 // @ts-expect-error -- a chart with neither `label` nor `labelledBy` has no name.
 Chart(h, { props, view: (chart) => chart.root(h.figure) });
 
+// Every series part names one of the config's series, and the plot's decorations sit beside them.
+Chart(h, {
+  label: "Consumption",
+  props,
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.headline().children(chart.headlineValue({ dataKey: "day" })),
+      chart.grid(),
+      chart.background(),
+      chart.area({ dataKey: "day" }),
+      chart.dots({ dataKey: "day" }),
+      chart.marker({ dataKey: "day", at: "max", valueLabel: {} }),
+      chart.referenceLine({ y: 1000, label: "Cap" }),
+      chart.referenceArea({ x1: "Jan", x2: "Jan" }),
+      chart.activeValue({ dataKey: "night" }),
+      chart.activeValueLine({ dataKey: "night", valueLabel: {} }),
+      chart.crosshair(),
+      chart.slotLabel(),
+      chart.empty(),
+      chart.glow().children(chart.line({ dataKey: "night" }))
+    ),
+});
+
+Chart(h, {
+  label: "Consumption",
+  props,
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      // @ts-expect-error -- "note" is a row key, not one of the config's series.
+      chart.area({ dataKey: "note" }),
+      // @ts-expect-error -- "note" is a row key, not one of the config's series.
+      chart.dots({ dataKey: "note" }),
+      // @ts-expect-error -- "note" is a row key, not one of the config's series.
+      chart.marker({ dataKey: "note", at: "max" }),
+      // @ts-expect-error -- "note" is a row key, not one of the config's series.
+      chart.activeValue({ dataKey: "note" }),
+      // @ts-expect-error -- "note" is a row key, not one of the config's series.
+      chart.activeValueLine({ dataKey: "note" })
+    ),
+});
+
 // Panels listed at run time take any declared key, and each body draws the list's series.
 declare const listedPanels: readonly ChartPanel<"day">[];
 Chart(h, {
@@ -106,6 +149,21 @@ Chart(h, {
         panel.bar({ dataKey: "day" }),
         // @ts-expect-error -- "night" is a series no listed Panel draws.
         panel.bar({ dataKey: "night" }),
+      ])
+    ),
+});
+
+// A Panel's value parts name only that Panel's series.
+Chart(h, {
+  label: "Consumption",
+  props: { ...props, panels: [{ key: "top", series: ["day"] }] },
+  view: (chart) =>
+    chart.root(
+      h.figure,
+      chart.panel("top", h.div, (panel) => [
+        panel.activeValue({ dataKey: "day" }),
+        // @ts-expect-error -- "night" is not one of the Panel's series.
+        panel.activeValue({ dataKey: "night" }),
       ])
     ),
 });

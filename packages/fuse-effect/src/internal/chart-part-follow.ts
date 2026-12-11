@@ -9,7 +9,7 @@ import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import type { SvgBuilder } from "./bespoke-svg";
 import type { MarkScope } from "./chart-mark-scope";
-import { KEY, OWNER, PART } from "./chart-parts";
+import { KEY, markId, OWNER, PART } from "./chart-parts";
 import { underStyle } from "./chart-style";
 
 /** Each ActiveDot look's radius, in CSS pixels, as React Fuse draws it. */
@@ -102,6 +102,7 @@ export const activeDotPart =
     const { h, derived } = scope;
     const { dataKey, variant = "default" } = options;
     assertKnownKey("Chart.ActiveDot", derived.config, dataKey);
+    scope.attached(owner, markId("active-dot", owner, dataKey));
     scope.plotLayout("Chart.ActiveDot", owner);
     scope.inLayout("Chart.ActiveDot", owner, dataKey);
     const series = seriesOf(derived.model, dataKey);

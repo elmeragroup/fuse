@@ -8,15 +8,16 @@ import {
 } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import type { SideFills } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import type { ChartUpdate } from "@elmeragroup/fuse-core/components/chart/chart-commit";
-import type { MarkValues, Placement } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { Placement } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { commitOf, placementOf } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
 import type { DrawnCommit } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
 import { readingPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import { introFor } from "@elmeragroup/fuse-core/components/chart/chart-store";
-import { barCellAt, barGeometry } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import { barCellAt, barForm, barGeometry } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
 import type { StackPlace } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import { valueAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 import { slotIds } from "@elmeragroup/fuse-core/components/chart/layout/slot-keys";
+import { overlayJoin } from "@elmeragroup/fuse-core/dom/chart/chart-bar-paths";
 import { drawBar, drawOverlay, drawTick } from "@elmeragroup/fuse-core/dom/chart/chart-bar-writers";
 import type { BarWriterLook, OverlayLook } from "@elmeragroup/fuse-core/dom/chart/chart-bar-writers";
 import { writeAttribute, writeAttributes, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
@@ -30,7 +31,7 @@ import { seriesElement, writeIntro } from "./chart-draw-context";
 import { MARK } from "./chart-marks";
 import type { BarPart } from "./chart-parts";
 import { markId } from "./chart-parts";
-import { barPlace, fillPrefix, frameOf, plotOf } from "./chart-place";
+import { barPlace, columnsPlace, fillPrefix, frameOf, plotOf } from "./chart-place";
 
 /**
  * Creates the Bars' drawer: each Bar's marks and missing ticks at each commit, and its active
@@ -40,7 +41,8 @@ import { barPlace, fillPrefix, frameOf, plotOf } from "./chart-place";
  * @returns The drawer.
  */
 export const createBarDrawer = (context: DrawContext) => {
-  const { figure, motion, followers, state, commit, ownerToken, memory, writer, forget, intros } = context;
+  const { figure, motion, followers, paths, state, commit, ownerToken, memory, writer, forget, intros } =
+    context;
   // Each Bar's active overlay, as React Fuse's `ActiveBar` follows the active slot.
   type Overlay = {
     readonly follower: Follower;
@@ -49,6 +51,10 @@ export const createBarDrawer = (context: DrawContext) => {
     readonly rest: { current: StackPlace };
     readonly drawn: { current: DrawnCommit | null };
     bar: BarPart;
+    /** The look it drew in last, which a move of its stack's floors redraws it in. */
+    look: OverlayLook | null;
+    /** The stack whose floors it watches, and how it stops watching them. */
+    watching: { readonly stack: string; readonly stop: () => void } | null;
   };
   const overlays = new Map<string, Overlay>();
   const overlayId = (bar: Pick<BarPart, "key" | "owner">) => markId("bar-active", bar.owner, bar.key);
@@ -60,10 +66,14 @@ export const createBarDrawer = (context: DrawContext) => {
     const node = element?.querySelector(partSelector("bar-active")) ?? null;
     if (frame === null || !isSVGElementNamed(node, "polygon")) return;
     const entering = derived.intro !== "none" && !state().reduced && drawnPhase === "waiting";
-    const place = barPlace(derived, frame, bar, entering, state().chart);
+    const { model } = derived;
+    const form = barForm(model, derived.orientation);
+    const place =
+      form === "path"
+        ? columnsPlace(derived, frame, bar, state().chart)
+        : barPlace(derived, frame, bar, entering, state().chart);
     if (place === null) return;
     const { series, paint, variant } = place;
-    const { model } = derived;
     const cell = active === null ? null : barCellAt(model, series, active.slot);
     const target = cell === null ? null : barGeometry(frame, cell, bar.metrics, place.sub, "whole");
     const update = commit()?.update;
@@ -79,13 +89,13 @@ export const createBarDrawer = (context: DrawContext) => {
       overlay.drawn.current = next;
       if (cause === "commit") placement = placementOf(decidedCommit);
     }
-    if (cell !== null && target !== null) {
-      const pick = (values: MarkValues) => values.map((value, index) => (index === 4 ? 0 : value));
-      placement = {
-        kind: "join",
-        leads: [{ anchor: barAnchor(series.seriesIndex, cell.slot), pick, size: target.length }],
-      };
-    }
+    // The overlay joins what draws its slot: in the element form the bar, its whole geometry with no
+    // seam, and in the path form the column, whose base and tip it takes.
+    const join =
+      cell === null || target === null
+        ? undefined
+        : overlayJoin(paths, series.seriesIndex, cell.slot, update?.keys[cell.slot] ?? "", target, form);
+    if (join !== undefined) placement = { kind: "join", leads: join.leads };
     if (cell === null) {
       writeAttribute(node, "visibility", "hidden");
       return;
@@ -100,7 +110,7 @@ export const createBarDrawer = (context: DrawContext) => {
       "data-projected": projected ? "" : null,
       "data-quality": quality,
     });
-    overlay.fills.current = overlayFills(fillPrefix(state().chart, bar), "bars", variant, paint, {
+    overlay.fills.current = overlayFills(fillPrefix(state().chart, bar), form, variant, paint, {
       own,
       projected,
     });
@@ -117,6 +127,8 @@ export const createBarDrawer = (context: DrawContext) => {
           ? null
           : { floors: stackFloorsOf(motion), stack: series.stack, series: series.key },
     };
+    overlay.look = look;
+    watchFloors(overlay, look);
     motion.place(
       id,
       target,
@@ -137,11 +149,37 @@ export const createBarDrawer = (context: DrawContext) => {
       { axes: barAxes(frame.orientation), owner: ownerToken(bar.owner) }
     );
   };
+  /**
+   * Redraws the overlay where it rests when its stack's floors change, even while its own numbers
+   * rest, as React Fuse's `ActiveBar` watches them.
+   */
+  const watchFloors = (overlay: Overlay, look: OverlayLook) => {
+    const stack = look.seat?.stack ?? null;
+    if (overlay.watching?.stack === stack) return;
+    overlay.watching?.stop();
+    overlay.watching = null;
+    if (look.seat === null || stack === null) return;
+    const id = overlayId(overlay.bar);
+    const stop = look.seat.floors.watch(stack, () => {
+      const node = seriesElement(figure, "bar", overlay.bar.owner, overlay.bar.key)?.querySelector(
+        partSelector("bar-active")
+      );
+      const values = motion.drawn(id);
+      if (isSVGElementNamed(node, "polygon") && values !== null && overlay.look !== null)
+        drawOverlay(node, overlay.look, values);
+    });
+    overlay.watching = { stack, stop };
+  };
+  const release = (overlay: Overlay) => {
+    overlay.remove();
+    overlay.watching?.stop();
+    overlay.watching = null;
+  };
   const syncOverlays = (bars: readonly BarPart[]) => {
     const keep = new Set(bars.map(overlayId));
     for (const [id, overlay] of overlays) {
       if (keep.has(id)) continue;
-      overlay.remove();
+      release(overlay);
       forget(id);
       overlays.delete(id);
     }
@@ -159,6 +197,8 @@ export const createBarDrawer = (context: DrawContext) => {
         rest: { current: "outer" },
         drawn: { current: null },
         bar,
+        look: null,
+        watching: null,
       };
       overlay.follower.paint = (active, cause) => {
         paintOverlay(overlay, active, cause);
@@ -174,6 +214,8 @@ export const createBarDrawer = (context: DrawContext) => {
     const entering = derived.intro !== "none" && !state().reduced && state().phase === "waiting";
     const ids = slotIds(derived.model.domain);
     const paired = new Map(ids.map((id, slot) => [id, update.keys[slot] ?? id]));
+    // Above 100 slots the columns drawer draws the Bars.
+    if (barForm(derived.model, derived.orientation) === "path") return;
     for (const bar of parts.bars) {
       const frame = frameOf(derived, plots, bar.owner);
       if (frame === null) continue;
@@ -263,7 +305,7 @@ export const createBarDrawer = (context: DrawContext) => {
     place,
     syncOverlays,
     dispose: () => {
-      for (const overlay of overlays.values()) overlay.remove();
+      for (const overlay of overlays.values()) release(overlay);
     },
   };
 };

@@ -1,11 +1,16 @@
-// Each Line's path, as `DrawPlot` places it.
+// Each Line's and Area's path, as `DrawPlot` places it.
 
 import type { ChartUpdate } from "@elmeragroup/fuse-core/components/chart/chart-commit";
 import type { MarkValues, ValueAxis } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { commitOf } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
 import type { DrawnCommit, PlacedMark } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
 import { introFor } from "@elmeragroup/fuse-core/components/chart/chart-store";
-import { LINE_STRIDE, linePaths } from "@elmeragroup/fuse-core/components/chart/layout/line-path";
+import {
+  AREA_STRIDE,
+  areaPaths,
+  LINE_STRIDE,
+  linePaths,
+} from "@elmeragroup/fuse-core/components/chart/layout/line-path";
 import type { PathTopology } from "@elmeragroup/fuse-core/components/chart/layout/line-path";
 import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import {
@@ -23,6 +28,7 @@ import { isSVGElementNamed } from "@elmeragroup/fuse-core/dom/dom-node";
 import type { DrawContext } from "./chart-draw-context";
 import { seriesElement } from "./chart-draw-context";
 import { LINE_MARK, MARK } from "./chart-marks";
+import { AREA_MARK } from "./chart-marks-area";
 import { ChartCoreMessage } from "./chart-model";
 import { markId } from "./chart-parts";
 import { frameOf, linePlace, plotOf, restingPath } from "./chart-place";
@@ -37,6 +43,12 @@ type LineMemory = {
   /** The look for each placement, so one placement draws in one look. */
   readonly looks: WeakMap<LinePlace, PathLook>;
   seriesIndex: number;
+  /** The placement the Line rests at, which its resting line draws from. */
+  resting: LinePlace;
+  /** Forgets the resting line an active dot rides. */
+  release: () => void;
+  /** What draws the path. */
+  readonly kind: "line" | "area";
 };
 
 /** Draws a line's frame from the loop's numbers: its path, and the dashed twin over its spans. */
@@ -45,6 +57,19 @@ const drawLine = (group: SVGGElement, look: PathLook, values: MarkValues): void 
   const { line, dashed } = linePaths(values, topology, placeOf(look));
   writePath(group, look, line, dashed, "replace");
 };
+
+/** Draws an area's frame from the loop's numbers: its fill, and the hatched twin over its spans. */
+const drawArea = (group: SVGGElement, look: PathLook, values: MarkValues): void => {
+  const topology = topologyAt(look.moving.current, look.topology, values.length / AREA_STRIDE);
+  const { area, dots, hatched } = areaPaths(values, topology, placeOf(look));
+  writePath(group, look, area, hatched, "overlay", dots);
+};
+
+/** What differs between a Line and an Area as the drawer places them. */
+const KINDS = {
+  line: { stride: LINE_STRIDE, mark: LINE_MARK, draw: drawLine },
+  area: { stride: AREA_STRIDE, mark: AREA_MARK, draw: drawArea },
+} as const;
 
 /** The width a Line strokes its solid path in, which a consumer's `--chart-stroke` or the look sets. */
 const readStroke = (element: Element): number | null => {
@@ -68,18 +93,27 @@ export const createLineDrawer = (context: DrawContext) => {
    */
   const placeLines = (update: ChartUpdate, placed: Set<string>) => {
     const { derived, parts, plots, strokes, chart } = state();
-    for (const line of parts.lines) {
+    const drawn = [
+      ...parts.lines.map((line) => ({ line, kind: "line" as const })),
+      ...parts.areas.map((line) => ({ line, kind: "area" as const })),
+    ];
+    for (const { line, kind } of drawn) {
+      const { stride, mark: markName, draw } = KINDS[kind];
       const frame = frameOf(derived, plots, line.owner);
-      const element = seriesElement(figure, "line", line.owner, line.key);
+      const element = seriesElement(figure, kind, line.owner, line.key);
       if (frame === null || element === null) continue;
-      const stroke = JSON.stringify([line.owner, line.key]);
-      const guess = element.getAttribute("data-variant") === "quiet" ? 1 : 2;
-      const width = readStroke(element) ?? strokes[stroke] ?? guess;
-      if ((strokes[stroke] ?? guess) !== width)
-        send(ChartCoreMessage.MeasuredStroke({ line: stroke, width }));
-      const place = linePlace(derived, frame, line, width, chart);
+      // An Area strokes nothing. A Line reads the width its solid path strokes in.
+      let width = 0;
+      if (kind === "line") {
+        const stroke = JSON.stringify([line.owner, line.key]);
+        const guess = element.getAttribute("data-variant") === "quiet" ? 1 : 2;
+        width = readStroke(element) ?? strokes[stroke] ?? guess;
+        if ((strokes[stroke] ?? guess) !== width)
+          send(ChartCoreMessage.MeasuredStroke({ line: stroke, width }));
+      }
+      const place = linePlace(derived, frame, line, width, chart, kind);
       if (place === null) continue;
-      const id = markId("line", line.owner, line.key);
+      const id = markId(kind, line.owner, line.key);
       placed.add(id);
       const mark = memory(id);
       // The view drew the rest of this placement, so the next write must not be skipped.
@@ -91,8 +125,17 @@ export const createLineDrawer = (context: DrawContext) => {
         moving: { current: null },
         looks: new WeakMap<LinePlace, PathLook>(),
         seriesIndex: place.series.seriesIndex,
+        resting: place,
+        release: () => undefined,
+        kind,
       };
       lines.set(id, own);
+      own.resting = place;
+      // An active dot rides the line as it rests.
+      if (kept === undefined || own.seriesIndex !== place.series.seriesIndex) {
+        own.release();
+        own.release = paths.setLine(place.series.seriesIndex, kind, () => own.resting.d);
+      }
       own.seriesIndex = place.series.seriesIndex;
       const look = own.looks.get(place) ?? { ...place.look, moving: own.moving };
       own.looks.set(place, look);
@@ -105,8 +148,8 @@ export const createLineDrawer = (context: DrawContext) => {
       const asked = commitOf(mark.drawn, next);
       mark.drawn = next;
       const resolve = () => {
-        const found = seriesElement(figure, "line", line.owner, line.key)?.querySelector(
-          `[${MARK}="${LINE_MARK}"]`
+        const found = seriesElement(figure, kind, line.owner, line.key)?.querySelector(
+          `[${MARK}="${markName}"]`
         );
         return isSVGElementNamed(found, "g") ? found : null;
       };
@@ -114,11 +157,11 @@ export const createLineDrawer = (context: DrawContext) => {
         id,
         resolve,
         (shown: SVGElement, drawnLook: PathLook, values) => {
-          if (isSVGElementNamed(shown, "g")) drawLine(shown, drawnLook, values);
+          if (isSVGElementNamed(shown, "g")) draw(shown, drawnLook, values);
         },
         () => look
       );
-      const axes = pathAxes(frame.orientation, LINE_STRIDE);
+      const axes = pathAxes(frame.orientation, stride);
       const owner = ownerToken(line.owner);
       const placedMark: PlacedMark<SVGGElement, ValueAxis[]> = {
         node: resolve,
@@ -143,8 +186,8 @@ export const createLineDrawer = (context: DrawContext) => {
         motion,
         paths,
         seriesIndex: place.series.seriesIndex,
-        drawn: "line",
-        kind: seriesPathKind(LINE_STRIDE, slotStep(frame)),
+        drawn: kind,
+        kind: seriesPathKind(stride, slotStep(frame)),
         look,
         path: restingPath(derived, place.series, frame, update.keys),
         topology: place.topology,
@@ -152,7 +195,7 @@ export const createLineDrawer = (context: DrawContext) => {
         memory: own.path,
         lastLook: own.lastLook,
         outgoing: element.querySelector('[data-part="outgoing"]'),
-        draw: drawLine,
+        draw,
       });
     }
   };
@@ -163,7 +206,8 @@ export const createLineDrawer = (context: DrawContext) => {
     forget: (id: string) => {
       const line = lines.get(id);
       if (line === undefined) return;
-      paths.delete(line.seriesIndex, "line", line.path);
+      paths.delete(line.seriesIndex, line.kind, line.path);
+      line.release();
       lines.delete(id);
     },
   };

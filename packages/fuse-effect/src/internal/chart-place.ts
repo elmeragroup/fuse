@@ -3,7 +3,7 @@
 // by the inputs' identity, so the view and the mount get the same object for one render.
 import * as Equal from "effect/Equal";
 
-import { layoutBars } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
+import { layoutBars, pastSpanEnd } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import type { BarsLayout } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
 import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
@@ -16,6 +16,9 @@ import type {
   SeriesModel,
 } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
 import {
+  AREA_STRIDE,
+  areaPaths,
+  areaTopPath,
   LINE_STRIDE,
   linePaths,
   pathValues,
@@ -39,6 +42,8 @@ import { seriesPathOf } from "@elmeragroup/fuse-core/components/chart/layout/ser
 import type { SeriesPath } from "@elmeragroup/fuse-core/components/chart/layout/series-path";
 import { slotIds } from "@elmeragroup/fuse-core/components/chart/layout/slot-keys";
 import type { ValueDomain } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
+import { layoutColumns } from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
+import type { ColumnsLayout } from "@elmeragroup/fuse-core/dom/chart/chart-bar-columns";
 import { centerAlong, placeOf } from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
 import type { PathLook } from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
 
@@ -214,8 +219,85 @@ export const barPlace = (
   });
 };
 
-/** One Line at rest: its series, paint, look, resting numbers and the path data they draw. */
+/** One Bar's path form at rest: its columns, its paint and the masks its marks draw through. */
+export type ColumnsPlace = {
+  readonly series: SeriesModel;
+  readonly paint: SeriesPaint;
+  readonly variant: ChartBarVariant;
+  readonly frame: PlotFrame;
+  readonly sub: SubBand;
+  readonly prefix: string;
+  readonly columns: ColumnsLayout;
+  /** The end of the past span `fade="past"` dims, or null. */
+  readonly pastEnd: number | null;
+};
+
+const columnPlaces = createFrameKept(
+  new WeakMap<Derived, WeakMap<PlotFrame, Map<string, ColumnsPlace | null>>>(),
+  8
+);
+
+/**
+ * One Bar's path form at rest in its frame, the same object for one chart, frame and Bar.
+ *
+ * @param derived - The chart.
+ * @param frame - The Bar's frame.
+ * @param bar - The Bar, as the parts snapshot holds it.
+ * @param chartId - The chart's own id, for the paint servers' ids.
+ * @param keys - The key each slot draws under: the commit's, or the slots' own at rest.
+ * @returns The columns, or null for a key with no series.
+ */
+export const columnsPlace = (
+  derived: Derived,
+  frame: PlotFrame,
+  bar: BarPart,
+  chartId: string,
+  keys: readonly string[] = slotIds(derived.model.domain)
+): ColumnsPlace | null => {
+  const id = JSON.stringify([bar.key, bar.owner, bar.sub, bar.metrics, bar.emphasis, chartId, keys]);
+  return columnPlaces(derived, frame, id, () => {
+    const { model, config, orientation } = derived;
+    const series = seriesOf(model, bar.key);
+    if (series === undefined) {
+      return null;
+    }
+    const entry = config[bar.key];
+    const variant = drawnBarVariant(entry?.barVariant ?? "default", barForm(model, orientation));
+    const paint = seriesPaintOf(bar.key, entry?.color ?? "chart-1", series);
+    const sub = bar.sub ?? WHOLE_BAND;
+    const columns = layoutColumns(
+      { model, update: { keys } },
+      series,
+      frame,
+      bar.metrics,
+      sub,
+      paint,
+      new Set(bar.emphasis)
+    );
+    const pastEnd = pastSpanEnd({ model, fade: derived.fade, now: derived.now }, series, frame);
+    // Marked by reference, so a props comparison of the same object never walks it.
+    const place: ColumnsPlace = Equal.byReferenceUnsafe({
+      series,
+      paint,
+      variant,
+      frame,
+      sub,
+      prefix: fillPrefix(chartId, bar),
+      columns,
+      pastEnd,
+    });
+    return place;
+  });
+};
+
+/**
+ * One Line or Area at rest: its series, paint, look, resting numbers and the path data they draw.
+ * An Area's resting line is its top edge, which an active dot rides, and it draws its fill and its
+ * lone readings' dots from `fill`.
+ */
 export type LinePlace = {
+  /** What draws the path. */
+  readonly kind: "line" | "area";
   readonly series: SeriesModel;
   readonly paint: SeriesPaint;
   readonly frame: PlotFrame;
@@ -226,8 +308,10 @@ export type LinePlace = {
   readonly look: PathLook;
   /** The resting numbers, `LINE_STRIDE` per vertex. */
   readonly rest: readonly number[];
-  /** The resting path data, as the writer draws the resting numbers. */
+  /** The resting line, as the writer draws the resting numbers: a Line's path, an Area's top edge. */
   readonly d: string;
+  /** An Area's resting fill and lone readings' dots, or null for a Line. */
+  readonly fill: { readonly area: string; readonly dots: string } | null;
   /** Its paint server's gradient, or null for one role. */
   readonly gradient: PathGradient | null;
   /** The slot run's margins, which clip a sliding path, as CSS lengths. */
@@ -244,8 +328,11 @@ const linePlaces = createFrameKept(new WeakMap<Derived, WeakMap<PlotFrame, Map<s
  * @param line - The Line.
  * @returns The prefix.
  */
-export const linePrefix = (chartId: string, line: Pick<LinePart, "key" | "owner">): string =>
-  svgIdOf(chartId, "line", line.owner, line.key);
+export const linePrefix = (
+  chartId: string,
+  line: Pick<LinePart, "key" | "owner">,
+  kind: "line" | "area" = "line"
+): string => svgIdOf(chartId, kind, line.owner, line.key);
 
 /**
  * One Line at rest in its frame, as React Fuse's `useSeriesPath` lays it out, the same object for
@@ -256,6 +343,7 @@ export const linePrefix = (chartId: string, line: Pick<LinePart, "key" | "owner"
  * @param line - The Line, as the parts snapshot holds it.
  * @param width - The width the Line strokes its path in, which places its vertices on pixels.
  * @param chartId - The chart's own id, for the clip paths' ids.
+ * @param kind - What draws the path: a Line, or an Area, which strokes nothing.
  * @returns The Line, or null for a key with no series.
  */
 export const linePlace = (
@@ -263,9 +351,10 @@ export const linePlace = (
   frame: PlotFrame,
   line: LinePart,
   width: number,
-  chartId: string
+  chartId: string,
+  kind: "line" | "area" = "line"
 ): LinePlace | null => {
-  const id = JSON.stringify([line.key, line.owner, line.curve, width, chartId]);
+  const id = JSON.stringify([kind, line.key, line.owner, line.curve, width, chartId]);
   return linePlaces(derived, frame, id, () => {
     const { model, config } = derived;
     const series = seriesOf(model, line.key);
@@ -276,7 +365,7 @@ export const linePlace = (
     const paint = seriesPaintOf(line.key, entry?.color ?? "chart-1", series);
     const path = restingPath(derived, series, frame);
     const topology = topologyOf(path.vertices, entry?.missing ?? "gap");
-    const prefix = linePrefix(chartId, line);
+    const prefix = linePrefix(chartId, line, kind);
     const look: PathLook = {
       frame,
       curve: line.curve,
@@ -285,9 +374,12 @@ export const linePlace = (
       clips: { solid: `${prefix}-solid`, marked: `${prefix}-marked` },
       stroke: { width },
     };
-    const rest = pathValues(path.vertices, LINE_STRIDE, centerAlong(frame), (value) => valueAt(frame, value));
+    const stride = kind === "area" ? AREA_STRIDE : LINE_STRIDE;
+    const rest = pathValues(path.vertices, stride, centerAlong(frame), (value) => valueAt(frame, value));
+    const drawn = kind === "area" ? areaPaths(rest, topology, placeOf(look)) : null;
     // Marked by reference, so a props comparison of the same object never walks it.
     const place: LinePlace = Equal.byReferenceUnsafe({
+      kind,
       series,
       paint,
       frame,
@@ -295,7 +387,11 @@ export const linePlace = (
       topology,
       look,
       rest,
-      d: linePaths(rest, topology, placeOf(look)).line,
+      d:
+        kind === "area"
+          ? areaTopPath(rest, topology, placeOf(look))
+          : linePaths(rest, topology, placeOf(look)).line,
+      fill: drawn === null ? null : { area: drawn.area, dots: drawn.dots },
       gradient: pathGradient(paint, frame),
       margins: runMargins(frame),
     });

@@ -13,6 +13,8 @@ const SLOTS = new Set([
   "chart-frame",
   "chart-surface",
   "chart-plot",
+  "chart-grid",
+  "chart-grid-line",
   "chart-point",
   "chart-description",
   "chart-instructions",
@@ -29,9 +31,31 @@ const SLOTS = new Set([
   "chart-bar-active",
   "chart-line-series",
   "chart-line",
+  "chart-area-series",
+  "chart-area",
+  "chart-dots",
+  "chart-marker",
+  "chart-value-label",
   "chart-series-label",
+  "chart-reference-line",
+  "chart-reference-area",
+  "chart-reference-label",
+  "chart-reference-text",
+  "chart-headline",
+  "chart-active-value",
+  "chart-active-value-line",
+  "chart-active-value-rule",
+  "chart-takeaway",
+  "chart-background",
+  "chart-empty",
+  "empty",
+  "empty-description",
+  "chart-skeleton",
+  "chart-skeleton-mark",
+  "loader",
   "chart-crosshair",
   "chart-crosshair-mark",
+  "chart-slot-label",
   "chart-active-dot",
   "chart-dot",
   "chart-legend",
@@ -66,6 +90,12 @@ const SLOTS = new Set([
 const DEMOS: ReadonlyArray<readonly [ChartFixtureOptions["demo"], string]> = [
   ["bar", '[data-slot="chart-bar"]'],
   ["line", '[data-slot="chart-tooltip-positioner"][data-side] [data-slot="chart-tooltip"][data-open]'],
+  ["area", '[data-slot="chart-active-dot"][data-value] [data-slot="chart-dot"][cx]'],
+  ["points", '[data-slot="chart-marker"] [data-slot="chart-value-label"]'],
+  ["figure", '[data-slot="chart-line"][d]:not([d=""])'],
+  ["empty", '[data-slot="chart-empty"]'],
+  ["skeleton", '[data-slot="loader"]'],
+  ["references", '[data-slot="chart-reference-line"] + [data-slot="chart-reference-line"] [data-stack]'],
 ];
 
 /**
@@ -113,6 +143,55 @@ const DESCRIPTORS: ReadonlyArray<string> = [
     `chart/line ${slot}: data-chart-owner="root"`,
   ]),
   'chart/line chart-line-series: data-chart-curve="monotone"',
+  ...["day", "night"].flatMap((key, index) => [
+    `chart/area chart-area-series #${String(index + 1)}: data-chart-curve="monotone"`,
+    `chart/area chart-area-series #${String(index + 1)}: data-chart-desc="area"`,
+    `chart/area chart-area-series #${String(index + 1)}: data-chart-key="${key}"`,
+    `chart/area chart-area-series #${String(index + 1)}: data-chart-owner="root"`,
+  ]),
+  'chart/points chart-dots: data-chart-desc="dots"',
+  'chart/points chart-dots: data-chart-key="day"',
+  'chart/points chart-dots: data-chart-owner="root"',
+  'chart/points chart-marker: data-chart-at=""min""',
+  'chart/points chart-marker: data-chart-desc="marker"',
+  'chart/points chart-marker: data-chart-key="day"',
+  'chart/points chart-marker: data-chart-owner="root"',
+  'chart/points chart-line-series: data-chart-curve="monotone"',
+  'chart/points chart-line-series: data-chart-desc="line"',
+  'chart/points chart-line-series: data-chart-key="day"',
+  'chart/points chart-line-series: data-chart-owner="root"',
+  'chart/references chart-bar-series: data-chart-desc="bar"',
+  'chart/references chart-bar-series: data-chart-key="day"',
+  'chart/references chart-bar-series: data-chart-owner="root"',
+  ...[
+    ["chart-reference-line #1", "0", '{"kind":"line","y":1000}'],
+    ["chart-reference-line #2", "1", '{"kind":"line","y":1050}'],
+    ["chart-reference-area", "2", '{"kind":"area","x1":"Feb","x2":"Mar"}'],
+  ].flatMap(([part, key, subject]) => [
+    `chart/references ${part}: data-chart-desc="reference"`,
+    `chart/references ${part}: data-chart-key="${key}"`,
+    `chart/references ${part}: data-chart-labelled=""`,
+    `chart/references ${part}: data-chart-owner="root"`,
+    `chart/references ${part}: data-chart-ref="${subject}"`,
+  ]),
+  'chart/line chart-slot-label: data-chart-desc="slot-label"',
+  'chart/line chart-slot-label: data-chart-format="null"',
+  'chart/line chart-slot-label: data-chart-key="0"',
+  'chart/line chart-slot-label: data-chart-owner="root"',
+  'chart/references chart-active-value: data-chart-at="last"',
+  'chart/references chart-active-value: data-chart-desc="active-value"',
+  'chart/references chart-active-value: data-chart-key="day"',
+  'chart/references chart-active-value: data-chart-owner="root"',
+  'chart/references chart-active-value-line: data-chart-desc="active-value-line"',
+  'chart/references chart-active-value-line: data-chart-key="day"',
+  'chart/references chart-active-value-line: data-chart-owner="root"',
+  'chart/figure chart-line-series: data-chart-curve="monotone"',
+  'chart/figure chart-line-series: data-chart-desc="line"',
+  'chart/figure chart-line-series: data-chart-key="night"',
+  'chart/figure chart-line-series: data-chart-owner="root"',
+  'chart/area chart-active-dot: data-chart-desc="active-dot"',
+  'chart/area chart-active-dot: data-chart-key="night"',
+  'chart/area chart-active-dot: data-chart-owner="root"',
 ];
 
 /** Each bar's month, in the order the two series draw them. */
@@ -120,7 +199,11 @@ const BAR_MARKS = [...CHART_ROWS, ...CHART_ROWS].map(({ month }) => month);
 
 /** Why a mark's elements sit in a group of Effect UI's own. */
 const MARK_GROUP =
-  "Effect UI's marks draw each series in a group the view keys, whose `data-mark` names the drawn element `DrawPlot` writes; a Line draws no outgoing copy, as it runs no crossfade";
+  "Effect UI's marks draw each series in a group the view keys, whose `data-mark` names the drawn element `DrawPlot` writes, before the outgoing group its crossfade copy fades out in";
+
+/** Why an attached mark's outgoing element names its mark. */
+const OUTGOING_FOR =
+  "An Effect UI part returns one builder, so each layout draws its attached marks' outgoing elements after its parts, each naming its mark; React Fuse draws each beside its mark";
 
 /** Why the tooltip's Base UI parts differ. */
 const BASE_UI_POPUP =
@@ -131,7 +214,7 @@ const frames = async (): Promise<void> => {
   for (const _ of [1, 2]) await new Promise((resolve) => requestAnimationFrame(resolve));
 };
 
-/** The bar chart with its legend, tooltip and table, and the line chart at its default point. */
+/** The bar chart with its legend, tooltip and table, and the line and area charts at their default point. */
 export const parity: ParityModule = {
   order: 1000,
   cases: DEMOS.map(([demo, ready]) =>
@@ -166,16 +249,41 @@ export const parity: ParityModule = {
       ])
     ),
     "chart/bar chart-bar-series > g: 0 in React, 2 in Effect": MARK_GROUP,
+    ...Object.fromEntries(
+      CHART_ROWS.map(({ month }, index) => [
+        `chart/references chart-bar #${String(index + 1)}: data-mark="${month}" only in Effect`,
+        MARK_GROUP,
+      ])
+    ),
+    "chart/references chart-bar-series > g: 0 in React, 1 in Effect": MARK_GROUP,
     'chart/line chart-line-series > g #2: data-mark="line" only in Effect': MARK_GROUP,
     'chart/line chart-line-series > g #2: data-part="outgoing" only in React': MARK_GROUP,
     "chart/line chart-line-series > g: 2 in React, 3 in Effect": MARK_GROUP,
+    'chart/area chart-area-series > g #2: data-mark="area" only in Effect': MARK_GROUP,
+    'chart/area chart-area-series > g #2: data-part="outgoing" only in React': MARK_GROUP,
+    'chart/area chart-area-series > g #3: data-part="outgoing" only in Effect': MARK_GROUP,
+    'chart/area chart-area-series > g #4: data-part="outgoing" only in React': MARK_GROUP,
+    "chart/area chart-area-series > g: 4 in React, 6 in Effect": MARK_GROUP,
+    'chart/line chart-frame > div: data-outgoing-for="active-dot:root:day" only in Effect': OUTGOING_FOR,
+    'chart/area chart-frame > div: data-outgoing-for="active-dot:root:night" only in Effect': OUTGOING_FOR,
+    'chart/points chart-frame > div: data-outgoing-for="marker:root:day:"min"" only in Effect': OUTGOING_FOR,
+    'chart/references chart-frame > div #1: data-outgoing-for="active-value:root:day" only in Effect':
+      OUTGOING_FOR,
+    'chart/references chart-frame > div #2: data-outgoing-for="active-value-line:root:day" only in Effect':
+      OUTGOING_FOR,
+    'chart/points chart-dots > g #1: data-mark="dots" only in Effect': MARK_GROUP,
+    'chart/figure chart-line-series > g #2: data-mark="line" only in Effect': MARK_GROUP,
+    'chart/figure chart-line-series > g #2: data-part="outgoing" only in React': MARK_GROUP,
+    "chart/figure chart-line-series > g: 2 in React, 3 in Effect": MARK_GROUP,
+    'chart/points chart-line-series > g #2: data-mark="line" only in Effect': MARK_GROUP,
+    'chart/points chart-line-series > g #2: data-part="outgoing" only in React': MARK_GROUP,
+    "chart/points chart-line-series > g: 2 in React, 3 in Effect": MARK_GROUP,
     ...Object.fromEntries(
-      ["bar", "line"].map((demo) => [
+      ["bar", "line", "area", "points", "references", "figure", "empty"].map((demo) => [
         `chart/${demo} chart: data-intro="none" only in React`,
         "React Fuse takes the entrance as the figure's `data-intro`; Effect UI takes it as the `intro` prop, which the figure does not carry",
       ])
     ),
-    "chart/line chart-frame > div: 1 in React, 0 in Effect": BASE_UI_POPUP,
     'chart/line chart-tooltip-positioner: data-align="center" only in React': BASE_UI_POPUP,
     'chart/line chart-tooltip-positioner: data-anchor="point" only in Effect': BASE_UI_POPUP,
     'chart/line chart-tooltip-positioner: data-open="" only in React': BASE_UI_POPUP,

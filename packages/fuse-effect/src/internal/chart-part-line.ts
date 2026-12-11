@@ -1,3 +1,4 @@
+import { valueGlowWiring } from "@elmeragroup/fuse-core/components/chart/chart-glow";
 // The Line part: one series as a line, drawn at rest from the same placement DrawPlot moves.
 import { seriesPaintOf, stackedScaleError } from "@elmeragroup/fuse-core/components/chart/chart-paint";
 import { hasPathPaint } from "@elmeragroup/fuse-core/components/chart/chart-path-paint";
@@ -89,6 +90,7 @@ export const linePart =
     const margins = place?.margins ?? { before: "0px", after: "0px" };
     const paintServer =
       hasPathPaint(paint) && place !== null ? `--_paint-server:url(#${place.prefix}-paint);` : "";
+    const glow = place === null ? null : valueGlowWiring(paint, place.prefix);
     return element
       .attrs({
         ...chartPart("line-series"),
@@ -99,13 +101,14 @@ export const linePart =
         "data-orientation": orientation,
         "data-variant": variant,
         "data-series": String(seriesIndex),
+        "data-paint": glow?.paint,
         "aria-hidden": "true",
       })
       .forward((node) =>
         node.attr(
           "style",
           underStyle(
-            `--chart-series-paint:${paint.base};--chart-series:${String(seriesIndex)};${paintServer}--_run-before:${margins.before};--_run-after:${margins.after}`,
+            `--chart-series-paint:${paint.base};--chart-series:${String(seriesIndex)};${paintServer}--_run-before:${margins.before};--_run-after:${margins.after}${glow === null ? "" : `;--_glow:${glow.url}`}`,
             node.elementAttrs.style
           )
         )

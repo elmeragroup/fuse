@@ -17,19 +17,37 @@ import {
   EMPHASIS,
   EMPHASIS_LABEL,
   KEY,
+  LABELLED,
+  MARKER_AT,
   NO_PARTS,
   OWNER,
   PART,
+  REFERENCE,
   sameParts,
   scanParts,
   SUB,
 } from "./chart-parts";
+import { SLOT_FORMAT } from "./chart-slot-labels";
 
 /**
  * The descriptor attributes a part writes, whose change the figure's observer reports: every one
  * the snapshot reads, so it stays true to the figure between measures.
  */
-const DESCRIPTORS = [PART, KEY, OWNER, SUB, EMPHASIS, EMPHASIS_LABEL, CURVE];
+const DESCRIPTORS = [
+  PART,
+  KEY,
+  OWNER,
+  SUB,
+  EMPHASIS,
+  EMPHASIS_LABEL,
+  CURVE,
+  MARKER_AT,
+  REFERENCE,
+  LABELLED,
+  SLOT_FORMAT,
+  // An ActiveDot's variant, which changes its circles, and a Line's, which changes its stroke.
+  "data-variant",
+];
 
 /** The tooltip's positioner and popup, whose arrival or removal changes the snapshot's popup. */
 const TOOLTIP_NODES = `[data-slot="${TOOLTIP_POSITIONER["data-slot"]}"], ${partSelector("tooltip")}`;
