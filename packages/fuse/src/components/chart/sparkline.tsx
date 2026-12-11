@@ -9,6 +9,12 @@ import type {
   SparklinePoint,
   SparklineReading,
 } from "@elmeragroup/fuse-core/components/chart/layout/sparkline-layout";
+import {
+  SPARKLINE_PART,
+  SPARKLINE_SLOT,
+  sparklineName,
+} from "@elmeragroup/fuse-core/components/chart/sparkline-marks";
+import type { SparklineMarkPlace } from "@elmeragroup/fuse-core/components/chart/sparkline-marks";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { definedProps } from "../../internal/defined-props";
@@ -21,8 +27,6 @@ import type {
   Interval,
   ValueFormat,
 } from "./chart-types";
-import { SPARKLINE_PART, SPARKLINE_SLOT } from "./sparkline-marks";
-import type { SparklineMarkPlace } from "./sparkline-marks";
 
 /**
  * Props for `Sparkline`, a closed part. `start`, `interval` and `timeZone` come together or not at
@@ -300,9 +304,7 @@ export function Sparkline(props: SparklineProps): ReactElement {
         };
   const paint = `var(--${color})`;
   const sentence = props.description ?? sparklineSentence(locale, data, format, slots);
-  // The name reads as two sentences, so a label without its own stop takes one.
-  const label = props["aria-label"];
-  const name = /[.!?:]$/u.test(label) ? `${label} ${sentence}` : `${label}. ${sentence}`;
+  const name = sparklineName(props["aria-label"], sentence);
   const hover =
     props["data-hover"] === "none" || layout.readings.length === 0 ? null : (
       <>
