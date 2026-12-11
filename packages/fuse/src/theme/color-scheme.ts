@@ -1,7 +1,7 @@
 import type { ScriptHTMLAttributes } from "react";
 
 import type { ColorSchemeOptions } from "@elmeragroup/fuse-core/theme/color-scheme";
-import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import type { ColorSchemeSnapshot } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
 
 // The axis lives in core's color-scheme-types so theme composition and CSS generation can read it
 // without depending on this React-facing bootstrap module, and the bootstrap's options, defaults
@@ -39,8 +39,5 @@ export type ColorSchemeScriptProps = ColorSchemeOptions & {
   scriptProps?: ColorSchemeScriptElementProps;
 };
 
-export type UseColorSchemeResult = {
-  colorScheme: ColorScheme;
-  resolvedColorScheme: ResolvedColorScheme | undefined;
-  setColorScheme: (value: ColorScheme) => void;
-};
+// The runtime's snapshot, which core declares for every renderer.
+export type UseColorSchemeResult = ColorSchemeSnapshot;

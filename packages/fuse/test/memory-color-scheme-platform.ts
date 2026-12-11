@@ -1,8 +1,12 @@
 import { runInNewContext } from "node:vm";
 
+import type { ColorSchemeHost } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+import type {
+  ColorSchemePlatform,
+  ColorSchemeTransition,
+} from "@elmeragroup/fuse-core/theme/color-scheme-platform";
+
 import type { ColorSchemeBootstrapManifest } from "../src/theme/color-scheme";
-import type { ColorSchemeHost } from "../src/theme/color-scheme-browser-platform";
-import type { ColorSchemePlatform, ColorSchemeTransition } from "../src/theme/color-scheme-platform";
 
 type ColorSchemeHostDocument = NonNullable<ColorSchemeHost["document"]>;
 type ColorSchemeMediaQuery = ReturnType<NonNullable<ColorSchemeHost["matchMedia"]>>;

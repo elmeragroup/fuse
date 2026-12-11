@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+
 import { resetThemeDocument } from "../../test/theme-browser-fixtures";
-import { createBrowserColorSchemePlatform } from "./color-scheme-browser-platform";
 
 afterEach(() => {
   resetThemeDocument();

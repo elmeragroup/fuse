@@ -1,8 +1,7 @@
-import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
-
 import { colorSchemeManifestsEqual, parseColorScheme } from "./color-scheme";
-import type { ColorSchemeBootstrapManifest, UseColorSchemeResult } from "./color-scheme";
+import type { ColorSchemeBootstrapManifest } from "./color-scheme";
 import type { ColorSchemePlatform } from "./color-scheme-platform";
+import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
 
 /** The bootstrap manifest plus the two runtime-only options, under the manifest's field names. */
 export type ColorSchemeRuntimeConfig = ColorSchemeBootstrapManifest & {
@@ -12,37 +11,55 @@ export type ColorSchemeRuntimeConfig = ColorSchemeBootstrapManifest & {
   nonce: string | undefined;
 };
 
-/** A ready-made `useColorScheme` value. Its identity is stable between changes, and its setter is stable. */
-type ColorSchemeRuntimeSnapshot = UseColorSchemeResult;
+/**
+ * What a reader of the color scheme sees. The runtime replaces the whole object on each change, so
+ * its identity is stable between changes, and `setColorScheme` keeps one identity for the runtime's
+ * life.
+ */
+export type ColorSchemeSnapshot = {
+  /** The preference: what the user chose, or the configured default. */
+  colorScheme: ColorScheme;
+  /** The scheme the root shows, or `undefined` until the runtime has read the platform. */
+  resolvedColorScheme: ResolvedColorScheme | undefined;
+  /** Writes a preference to storage, then to the root. */
+  setColorScheme: (value: ColorScheme) => void;
+};
 
 /**
  * The document's color-scheme state machine. It runs hydration, the platform subscriptions, the
- * force stack and every `data-theme` write. Callers only configure, connect and force.
+ * force stack and every `data-theme` write. Callers only configure, connect and force. It names no
+ * renderer: each renderer binds it to its own lifecycle.
+ *
+ * Changes notify in one of two ways. A change from `setColorScheme`, `connect` or the platform
+ * notifies at once. A change from `configure` or `force` notifies after a microtask, and such calls
+ * in one task share one notification, so a renderer may call them while it commits, when a
+ * synchronous re-render is not allowed. Either way the snapshot is already new when the call
+ * returns.
  */
 export type ColorSchemeRuntime = {
-  /** Registers a `useSyncExternalStore` listener and returns its unsubscribe. */
+  /** Registers a listener for snapshot changes and returns its unsubscribe. */
   subscribe: (listener: () => void) => () => void;
   /** The current snapshot. Makes no platform call and allocates nothing. */
-  getSnapshot: () => ColorSchemeRuntimeSnapshot;
+  getSnapshot: () => ColorSchemeSnapshot;
   /**
    * The hydration snapshot, which is what the server rendered. It is the initial config's default
    * with no resolution, whatever the platform stores or a later `configure` sets. A consumer can
    * hydrate after `connect`, such as inside a boundary that streamed in later from the same server
    * render, so this cannot be the live snapshot. It keeps one identity and makes no platform call.
    */
-  getServerSnapshot: () => ColorSchemeRuntimeSnapshot;
+  getServerSnapshot: () => ColorSchemeSnapshot;
   /**
-   * Commits a config. Call it in an insertion effect on every commit. A field-equal config changes
-   * nothing observable but still corrects an externally overwritten root. A changed config
-   * refreshes the snapshot at once and notifies after a microtask. While connected, it also
+   * Commits a config. A renderer whose options can change calls it on every commit. A field-equal
+   * config changes nothing observable but still corrects an externally overwritten root. A changed
+   * config refreshes the snapshot at once and notifies after a microtask. While connected, it also
    * re-reads the preference or the media query it depends on.
    */
   configure: (config: ColorSchemeRuntimeConfig) => void;
   /**
    * Hydrates from the platform, subscribes to storage, subscribes to the media query when the
    * config enables system, and corrects the root. Returns an idempotent disconnect that only
-   * unsubscribes. The hydrated state stays, so the StrictMode sequence of connect, disconnect and
-   * connect makes no extra write.
+   * unsubscribes. The hydrated state stays, so a sequence of connect, disconnect and connect, as a
+   * development double mount runs, makes no extra write.
    */
   connect: () => () => void;
   /**
@@ -88,8 +105,8 @@ function configsEqual(left: ColorSchemeRuntimeConfig, right: ColorSchemeRuntimeC
 }
 
 /**
- * Creates the runtime. Construction makes no platform call, so it is safe during a server render, a
- * StrictMode double render and a discarded state initializer.
+ * Creates the runtime. Construction makes no platform call, so it is safe during a server render
+ * and in a renderer's render that may run twice or be discarded.
  *
  * @param initialConfig - The config to use until the first `configure`, so an early `force` already
  *   writes with the right `forcedColorScheme` and nonce.
@@ -117,7 +134,7 @@ export function createColorSchemeRuntime(
     publish("event");
   };
 
-  let snapshot: ColorSchemeRuntimeSnapshot = {
+  let snapshot: ColorSchemeSnapshot = {
     colorScheme: preference,
     resolvedColorScheme: undefined,
     setColorScheme,
@@ -181,9 +198,9 @@ export function createColorSchemeRuntime(
     }
   }
 
-  // Refreshes the snapshot synchronously. Event-phase changes notify at once; commit-phase
-  // changes run in insertion effects, where a synchronous re-render is illegal, so they
-  // share one microtask.
+  // Refreshes the snapshot synchronously. Event-phase changes notify at once. Commit-phase changes
+  // come from `configure` and `force`, which a renderer may call while it commits, when a
+  // synchronous re-render is not allowed, so they share one microtask.
   function publish(phase: Phase): void {
     const resolvedColorScheme = lifecycle._tag === "hydrated" ? resolve() : undefined;
     if (snapshot.colorScheme === preference && snapshot.resolvedColorScheme === resolvedColorScheme) {

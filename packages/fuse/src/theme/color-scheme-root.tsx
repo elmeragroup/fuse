@@ -3,12 +3,16 @@
 import { createContext, useEffect, useInsertionEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+import { createColorSchemeRuntime } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
+import type {
+  ColorSchemeRuntime,
+  ColorSchemeRuntimeConfig,
+} from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
+
 import { resolveColorSchemeOptions } from "./color-scheme";
 import type { ColorSchemeOptions, ColorSchemeScriptElementProps } from "./color-scheme";
-import { createBrowserColorSchemePlatform } from "./color-scheme-browser-platform";
 import { diagnoseColorSchemeBootstrap } from "./color-scheme-diagnostics";
-import { createColorSchemeRuntime } from "./color-scheme-runtime";
-import type { ColorSchemeRuntime, ColorSchemeRuntimeConfig } from "./color-scheme-runtime";
 import { InjectedColorSchemeScript } from "./color-scheme-script";
 
 /**

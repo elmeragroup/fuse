@@ -1,4 +1,4 @@
-import type { ColorScheme, ResolvedColorScheme } from "@elmeragroup/fuse-core/theme/color-scheme-types";
+import type { ColorScheme, ResolvedColorScheme } from "./color-scheme-types";
 
 /** How a root write treats CSS transitions. `undefined` lets them run. */
 export type ColorSchemeTransition = { readonly nonce: string | undefined } | undefined;
@@ -15,7 +15,9 @@ export type ColorSchemeTransition = { readonly nonce: string | undefined } | und
  * - `storage.subscribe` never reports this document's own `write`.
  * - Constructing an adapter reads no globals, so a server render does nothing.
  *
- * The type has no React or DOM types on purpose, so the runtime has no platform dependency.
+ * The type names no renderer and no DOM type, so the runtime has no platform dependency and type-checks
+ * without the DOM. The browser adapter is `createBrowserColorSchemePlatform` in
+ * `dom/color-scheme-browser-platform.ts`.
  */
 export type ColorSchemePlatform = {
   /** The document root's `data-theme` attribute. */
