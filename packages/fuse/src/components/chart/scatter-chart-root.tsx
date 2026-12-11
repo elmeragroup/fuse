@@ -126,10 +126,11 @@ export type ScatterChartRootProps<
     /**
      * The chart's parts. Root never inspects them.
      *
-     * The plot is one tab stop. ArrowRight and ArrowLeft move to the next and previous point, by x
-     * and then y, and Home and End go to the first and last point. ArrowDown and ArrowUp move the
-     * series focus, all series first, and the walk then stays in the focused series. Enter and Space
-     * pin the tooltip, and Escape hides it.
+     * The plot is one tab stop. Its current option enters the tab order once the browser measures
+     * and draws the plot. ArrowRight and ArrowLeft move to the next and previous point, by x and
+     * then y, and Home and End go to the first and last point. ArrowDown and ArrowUp move the
+     * series focus, all series first, and the walk then stays in the focused series. Enter and
+     * Space pin the tooltip, and Escape hides it.
      */
     children?: ReactNode;
   };

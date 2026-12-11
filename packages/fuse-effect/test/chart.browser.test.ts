@@ -16,6 +16,7 @@ import { BarChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { serveAndHydrate } from "./hydrate";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 // Expectations come from React Fuse's chart browser tests (chart-bar, chart-keyboard, chart-panel)
 // and from the data each fixture draws: a bar's drawn height is its value over the axis's span, so
@@ -192,7 +193,8 @@ describe("BarChart", () => {
     // its store, whose press moves the active slot alone.
     const figure = await mountChart([1, 3]);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowDown}{Enter}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
     const pointedSeries = () => document.querySelector("#pointed-series")?.textContent;
     const near = () => figure?.getAttribute("data-near");
     await pollFrames(() => [pointedSeries(), near()], ["a", "0"]);
@@ -220,7 +222,8 @@ describe("BarChart", () => {
     const pointedSeries = () => document.querySelector("#pointed-series")?.textContent;
     const near = () => figure?.getAttribute("data-near");
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowDown}{Enter}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
     await pollFrames(selected, "a");
     await userEvent.keyboard("{ArrowDown}");
     await pollFrames(() => [pointedSeries(), near()], ["b", "1"]);
@@ -240,7 +243,8 @@ describe("BarChart", () => {
     // Oracle: React Fuse's Root, which clears the active slot when the rows leave no window.
     const figure = await mountChart([1, 3]);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowRight}{Enter}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowRight}{Enter}");
     const active = () => figure?.getAttribute("data-active");
     const pointed = () => document.querySelector("#pointed")?.textContent;
     await pollFrames(() => [active(), pointed()], ["keyboard", "1"]);
@@ -270,7 +274,7 @@ describe("BarChart", () => {
     expect(surface?.getAttribute("role")).toBe("listbox");
     expect(surface?.getAttribute("aria-label")).toBe("Energy, data points");
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     expect(document.activeElement?.getAttribute("role")).toBe("option");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("k1: A 1, B 0.5");
     await userEvent.keyboard("{ArrowRight}");
@@ -284,7 +288,7 @@ describe("BarChart", () => {
     await mountChart([1, 3, 3, 2]);
     await pollFrames(() => bars().length, 4);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("k1: A 1, B 0.5");
     // Two keydowns in one task, so the second steps before the first step's option renders.
     const step = () =>
@@ -360,7 +364,8 @@ describe("Chart crosshair", () => {
     await mountChart([1, 3, 3, 2]);
     await pollFrames(() => bars().length, 4);
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowRight}");
     await pollFrames(() => document.activeElement?.getAttribute("aria-label"), "k2: A 3, B 1.5");
     const mark = document.querySelector('[data-slot="chart-crosshair-mark"]');
     await pollFrames(() => mark?.getAttribute("width") !== null, true);
@@ -446,7 +451,7 @@ describe("Chart legend", () => {
     // Series b holds half of a at every slot, so its last reading is 1.
     expect(values()).toEqual(["2", "1"]);
     await userEvent.click(document.querySelector("#before") ?? document.body);
-    await userEvent.keyboard("{Tab}");
+    await tabIntoPlot();
     await expect.poll(values).toEqual(["1", "0.5"]);
   });
 });
@@ -735,7 +740,8 @@ describe("Chart window and active point", () => {
       ]
     );
     document.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.keyboard("{Tab}{ArrowRight}");
+    await tabIntoPlot();
+    await userEvent.keyboard("{ArrowRight}");
     await pollFrames(
       () => [document.activeElement?.getAttribute("aria-label"), textOf("#pointed")],
       ["b: V 2", "1"]

@@ -18,6 +18,7 @@ import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker
 import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
 import type { ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
 
+import { useDrawGateOpen } from "./chart-draw-gate";
 import { listboxProps, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
 import { PolarContext } from "./chart-polar-context";
 import { ChartSelectionContext } from "./chart-readout-port";
@@ -43,8 +44,9 @@ const NEAR_FIRM_MS = 150;
 type Gesture = { readonly pinned: boolean; readonly index: number | null };
 
 /**
- * The plot's single tab stop over a polar cell. A pointer picks the option under it by arithmetic
- * and never moves focus or changes the option.
+ * The plot's single tab stop over a polar cell. The option takes Tab once Root's draw gate opens,
+ * so the server and a hydrating chart write it with `tabIndex={-1}`. A pointer picks the option
+ * under it by arithmetic and never moves focus or changes the option.
  *
  * @returns The listbox, or null while nothing draws.
  */
@@ -63,6 +65,7 @@ export function PolarSurface(): ReactElement | null {
   const gesture = useRef<Gesture | null>(null);
   const lift = useTapLift();
   const pinned = useChartStore(store, (snapshot) => snapshot.pinned);
+  const drawn = useDrawGateOpen(store.drawing);
   // The slots a clock's Columns emphasize, whose options append the emphasis word.
   const emphasis = useChartStore(store, (snapshot) => snapshot.emphasis);
   const pick = kernel.usePick();
@@ -361,7 +364,7 @@ export function PolarSurface(): ReactElement | null {
           aria-selected={false}
           data-slot="chart-point"
           data-focus-ring-control=""
-          tabIndex={option === current ? 0 : -1}
+          tabIndex={option === current && drawn ? 0 : -1}
           aria-label={
             option === current ? label : model.optionName(option.index, option.focus, option.order, emphasis)
           }

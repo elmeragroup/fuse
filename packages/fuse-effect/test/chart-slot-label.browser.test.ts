@@ -15,6 +15,7 @@ import "../dist/styles.css";
 import "../dist/themes.css";
 import { BarChart, LineChart } from "../src/chart";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const ZONE = "Europe/Oslo";
 
@@ -141,7 +142,8 @@ const covers = (pill: DOMRect, tick: DOMRect): boolean | null => {
 /** Focuses the plot on its first slot. */
 const focusFirst = async () => {
   document.querySelector<HTMLButtonElement>("#before")?.focus();
-  await userEvent.keyboard("{Tab}{Home}");
+  await tabIntoPlot();
+  await userEvent.keyboard("{Home}");
   await nextFrames(2);
   settle();
 };

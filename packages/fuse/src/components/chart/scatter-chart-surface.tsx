@@ -79,10 +79,11 @@ function trackedPick(
 
 /**
  * The plot's single tab stop, the listbox of `chart-listbox.tsx`, whose one option names the walk's
- * place. The point and the focus it names live in the store, so a data update carries them in the
- * one transition Root runs, and an option is only its element. The surface is also the plot's one
- * pointer target. A pointer picks the nearest point through `pickPoint` and never moves focus or
- * the place.
+ * place. The option takes Tab from the first measured draw on, so the server and a chart that has
+ * not measured its plot write it with `tabIndex={-1}`. The point and the focus it names live in the
+ * store, so a data update carries them in the one transition Root runs, and an option is only its
+ * element. The surface is also the plot's one pointer target. A pointer picks the nearest point
+ * through `pickPoint` and never moves focus or the place.
  */
 export function ScatterSurface({
   labelledBy,
@@ -247,7 +248,7 @@ export function ScatterSurface({
           aria-selected={false}
           data-slot="chart-scatter-option"
           data-focus-ring-control=""
-          tabIndex={option === current ? 0 : -1}
+          tabIndex={option === current && frame !== null ? 0 : -1}
           aria-label={label}
           aria-posinset={position}
           aria-setsize={size}

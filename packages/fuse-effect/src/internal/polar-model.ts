@@ -91,6 +91,8 @@ export const PolarCoreModel = Schema.Struct({
   optionCount: Schema.Finite,
   /** Whether the entrance waits for the chart to come into view, or has started. */
   phase: Schema.Literals(["waiting", "started"]),
+  /** Whether the frame's mount has measured the cell, which the option's tab stop waits for. */
+  measured: Schema.Boolean,
   /** The pointer's type and speed when it last moved the active option, as React Fuse's store tracks it. */
   pointer: Schema.NullOr(Schema.Struct({ speed: Schema.Finite, type: Schema.String })),
   /** When the last hover step moved the active option, or null before any. */
@@ -126,6 +128,8 @@ export type PolarCoreModel = typeof PolarCoreModel.Type;
 export const PolarCoreMessage = UiSchema.TaggedEnum({
   /** The entrance started, which writes `data-drawn`. */
   Drew: {},
+  /** The frame's mount started and measured the cell, which it does on each mount. */
+  Measured: {},
   /** A pointer moved onto an option, or off every option for a null slot. */
   PointerMoved: {
     slot: Schema.NullOr(Schema.Finite),

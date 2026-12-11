@@ -21,6 +21,8 @@
  *   React Fuse's markup, `data-slot`s and `chart.css`, and `ClockChartSkeleton`.
  * - Server render: the view draws every mark at rest, so the first paint matches React Fuse's
  *   server HTML, and the stylesheet hides the series until the entrance writes `data-drawn`.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox with
  *   one option per slot, named as React Fuse names them, an emphasized Column slot's with the
  *   emphasis word. ArrowLeft and ArrowRight step one slot round the dial, PageUp and PageDown jump

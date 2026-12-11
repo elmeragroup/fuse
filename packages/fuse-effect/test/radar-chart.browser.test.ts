@@ -23,6 +23,7 @@ import { RadarChart } from "../src/chart";
 import type { ChartConfig, RadarChartParts } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const ONE = { a: { label: "A", color: "chart-1" } } as const satisfies ChartConfig;
 const TWO = { ...ONE, b: { label: "B", color: "chart-2" } } as const satisfies ChartConfig;
@@ -216,7 +217,7 @@ describe("the radar's names and keys", () => {
   it("moves between spokes with Left and Right, wrapping, and between series with Up and Down", async () => {
     mountRadar({ data: "letters", config: "spokes", body: "none" });
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     expect(focused()).toEqual(["a: Forbruk 1, Pris 3", "1", "3"]);
     await userEvent.keyboard("{ArrowLeft}");
     expect(focused()[1]).toBe("3");
@@ -277,27 +278,27 @@ describe("the radar's follower", () => {
   it("turns the hand to a key's spoke at once and puts the active dot on that vertex", async () => {
     const host = mountRadar({ body: "follow", max: 4 });
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowRight}");
     const hand = host.querySelector<SVGElement>('[data-slot="radar-chart-spoke"][data-part="hand"]');
-    expect(hand?.hasAttribute("data-shown")).toBe(true);
+    await expect.poll(() => hand?.hasAttribute("data-shown")).toBe(true);
     // A key step lands the follower at once: the second of four spokes points to 3 o'clock.
-    expect(hand?.style.getPropertyValue("rotate")).toBe("90deg");
+    await expect.poll(() => hand?.style.getPropertyValue("rotate")).toBe("90deg");
     const dot = radarLayer(host, "radar-chart-active-dot");
-    const point = firstPoint(layerPath(dot, "dots").getAttribute("d") ?? "");
+    const point = () => firstPoint(layerPath(dot, "dots").getAttribute("d") ?? "");
     // Spoke 1 reads 2 of 4, so its vertex sits half the radius out along 3 o'clock.
-    expect(point?.x).toBeCloseTo(0.5, 2);
-    expect(point?.y).toBeCloseTo(0, 2);
+    await expect.poll(() => point()?.x).toBeCloseTo(0.5, 2);
+    await expect.poll(() => point()?.y).toBeCloseTo(0, 2);
   });
 
   it("hides the hand once nothing is active", async () => {
     const host = mountRadar({ body: "follow" });
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     const hand = host.querySelector('[data-slot="radar-chart-spoke"][data-part="hand"]');
-    expect(hand?.hasAttribute("data-shown")).toBe(true);
+    await expect.poll(() => hand?.hasAttribute("data-shown")).toBe(true);
     await userEvent.keyboard("{Escape}");
-    expect(hand?.hasAttribute("data-shown")).toBe(false);
+    await expect.poll(() => hand?.hasAttribute("data-shown")).toBe(false);
   });
 });
 
@@ -359,7 +360,7 @@ describe("the radar's tooltip lane", () => {
     onTestFinished(() => page.viewport(414, 896));
     mountRadar({ data: "pick", config: "two", body: "turning", width: 800 });
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     const positioner = () => {
       const node = document.querySelector('[data-slot="chart-tooltip"]')?.parentElement;
       if (node == null) throw new Error("no popup");
@@ -386,7 +387,7 @@ describe("the radar's readers", () => {
   it("shows the focused spoke's label over one row per series in the tooltip", async () => {
     const host = mountRadar({ data: "letters", config: "spokes", body: "tooltip" });
     await userEvent.tab();
-    await userEvent.tab();
+    await tabIntoPlot();
     const popup = host.querySelector('[data-slot="chart-tooltip"]');
     await expect.poll(() => popup?.hasAttribute("data-open")).toBe(true);
     expect(popup?.querySelector('[data-slot="chart-tooltip-label"]')?.textContent).toBe("a");
@@ -413,7 +414,7 @@ describe("a default active spoke that the first data lacks", () => {
     // Root writes the active source on data-active, "default" for the default spoke.
     expect(figureOf(host).getAttribute("data-active")).toBe("default");
     host.querySelector<HTMLButtonElement>("#before")?.focus();
-    await userEvent.tab();
+    await tabIntoPlot();
     expect(focused()[1]).toBe("3");
     expect(focused()[0]?.startsWith("s2")).toBe(true);
   });

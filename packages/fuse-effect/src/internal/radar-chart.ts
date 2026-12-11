@@ -18,6 +18,8 @@
  *   `chart.css`, and `RadarChartSkeleton`.
  * - Server render: the view draws every layer at rest, so the first paint matches React Fuse's
  *   server HTML, and the stylesheet hides the series until the entrance writes `data-drawn`.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox with
  *   one option per spoke, named as React Fuse names them, and ArrowUp and ArrowDown focus a series.
  *

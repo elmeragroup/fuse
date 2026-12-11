@@ -26,6 +26,8 @@
  *   swaps them at once.
  * - Server render: the view draws every slice at rest, so the first paint matches React Fuse's
  *   server HTML, and the stylesheet hides the slices until the entrance writes `data-drawn`.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Names: the figure is named by the required `label` or `labelledBy`; the plot is one listbox with
  *   one option per keyboard step, named as React Fuse names them. A pointer anywhere in the cell
  *   picks the slice under its angle.

@@ -24,6 +24,8 @@
  *   fading out a copy of the old drawing while the new one fades in.
  * - Server render: the view draws every mark at rest from the same placement, so the first paint
  *   matches React Fuse's server HTML, and the mount hydrates it without replacing a node.
+ * - Tab stop: the current option enters the tab order once the browser measures and draws the
+ *   plot, as in React Fuse.
  * - Tooltip: the popup rests 8 px above the marks under it, glides between slots, places again when
  *   a tween lands, flips and shifts as React Fuse's does, and keeps a `defaultActiveX` popup shut
  *   while the plot is out of view. Its placement runs the kit's `Positioning` over React Fuse's

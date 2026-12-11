@@ -35,7 +35,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The chart's parts. Root never inspects them. The plot is one tab stop. Hover a slice, or focus the chart and use the arrow keys, to make it active. The active slice moves out along its bisector by `--chart-slice-pop`, 8 px by default, and the others dim. A pointer anywhere in the chart's cell picks the slice under its angle, the hole and the space past the rim included. On a touch screen a drag that starts on the dial scrubs round it, a tap pins the tooltip, and a second tap on the same slice releases it.",
+          "description": "The chart's parts. Root never inspects them. The plot is one tab stop. Its current option enters the tab order once the browser measures and draws the plot. Hover a slice, or focus the chart and use the arrow keys, to make it active. The active slice moves out along its bisector by `--chart-slice-pop`, 8 px by default, and the others dim. A pointer anywhere in the chart's cell picks the slice under its angle, the hole and the space past the rim included. On a touch screen a drag that starts on the dial scrubs round it, a tap pins the tooltip, and a second tap on the same slice releases it.",
           "required": false
         },
         {

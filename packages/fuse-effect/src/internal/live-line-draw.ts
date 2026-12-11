@@ -61,7 +61,7 @@ import { isElement, isHTMLElement, isNode, isSVGElement } from "@elmeragroup/fus
 import { motionHost } from "./chart-motion-host";
 import { ownedBy, ownElements, depthOf } from "./chart-own";
 import { CHART_CURVES, curveIn } from "./chart-parts";
-import { escapeDismisses, focusOption, optionKey } from "./chart-surface-input";
+import { escapeDismisses, focusOption, optionElement, optionKey } from "./chart-surface-input";
 import { createWarnOnce } from "./chart-warnings";
 import {
   LIVE_CURVE,
@@ -91,6 +91,8 @@ export const DrawLiveArgs = Schema.Struct({
   measured: Schema.Boolean,
   /** The option a keyboard step mounted, which takes focus, or null. */
   focus: Schema.NullOr(Schema.Finite),
+  /** The current option's number, the option the readout writes on. */
+  current: Schema.Finite,
   /** The widest label each sizer holds in the core, which the runtime keeps in step. */
   widest: Schema.Record(
     Schema.String,
@@ -253,8 +255,8 @@ export const DrawLive = Mount.makeStream(
             isHTMLElement
           ),
           option: (() => {
-            const option = surface()?.querySelector('[data-slot="live-line-chart-option"][tabindex="0"]');
-            return isHTMLElement(option) ? option : null;
+            const plane = surface();
+            return plane === null ? null : optionElement(plane, current.chart, current.current);
           })(),
         });
         const plotElement = () => frame.querySelector(':scope > [data-slot="chart-plot"]');

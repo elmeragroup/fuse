@@ -35,7 +35,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The chart's parts. Root never inspects them. The plot is one tab stop, and focus starts at the latest reading. ArrowLeft and ArrowRight step through the window's readings, Home and End go to the oldest and the latest, and Escape hides the tooltip until the pointer moves or a key steps. When the active reading scrolls out at the left edge, the oldest reading the window still shows becomes active.",
+          "description": "The chart's parts. Root never inspects them. The plot is one tab stop. Its current option enters the tab order once the browser measures and draws the plot. Focus starts at the latest reading. ArrowLeft and ArrowRight step through the window's readings, Home and End go to the oldest and the latest, and Escape hides the tooltip until the pointer moves or a key steps. When the active reading scrolls out at the left edge, the oldest reading the window still shows becomes active.",
           "required": false
         },
         {

@@ -29,6 +29,7 @@ import { RadialChart } from "../src/chart";
 import type { ChartConfig, RadialChartParts } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
 import { mountEffect } from "./mount";
+import { tabIntoPlot } from "./plot-tab";
 
 const BUDGETS = [
   { budget: "heating", kwh: 412, limit: 500 },
@@ -252,9 +253,9 @@ describe("the radial center", () => {
     expect(centerText(host, "pie-chart-center-value")).toBe("813 kWh");
     expect(centerText(host, "pie-chart-center-share")).toBe("92 %");
     expect(centerText(host, "pie-chart-center-max")).toBe("880 kWh");
-    await userEvent.tab();
+    await tabIntoPlot();
     await userEvent.keyboard("{ArrowDown}");
-    expect(centerText(host, "pie-chart-center-value")).toBe("168 kWh");
+    await pollFrames(() => centerText(host, "pie-chart-center-value"), "168 kWh");
     expect(centerText(host, "pie-chart-center-share")).toBe("84 %");
     expect(centerText(host, "pie-chart-center-max")).toBe("200 kWh");
   });

@@ -437,6 +437,7 @@ export const DrawPolar = Mount.makeStream(
             const cell = frame.querySelector(':scope > [data-slot="chart-polar-cell"]');
             if (cell !== null) cellSizes?.observe(cell);
             measureCell();
+            send(PolarCoreMessage.Measured());
             draw(args, true);
             watchPhase();
           }),
