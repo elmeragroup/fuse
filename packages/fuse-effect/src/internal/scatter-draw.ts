@@ -49,7 +49,7 @@ import {
 } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import type { ScatterMark } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import { scatterGlides } from "@elmeragroup/fuse-core/components/chart/scatter-chart-store";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { runEntrance } from "@elmeragroup/fuse-core/dom/chart/chart-entrance";
 import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { measureElement, samePlot } from "@elmeragroup/fuse-core/dom/chart/chart-plot-measure";
@@ -196,7 +196,7 @@ export const DrawScatter = Mount.makeStream(
         /** The chart's own elements under a selector, not a nested chart's. */
         const own = (selector: string): Element[] => ownElements(figure, frame, selector);
         const plotElement = () => frame.querySelector(':scope > [data-slot="chart-plot"]');
-        const surface = () => doc.getElementById(`${current.chart}-surface`);
+        const surface = () => chartSurface(figure, current.chart);
 
         /** The frame the marks draw in now, or null before the plot is measured. */
         const frameNow = (): ScatterFrame | null => {

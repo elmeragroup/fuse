@@ -20,6 +20,7 @@ import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layou
 import { ROOF_GAP } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
 import { dotOf, scatterPaint } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import { axisNames, yFormatOf } from "@elmeragroup/fuse-core/components/chart/scatter-chart-text";
+import { chartSurface } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
 
@@ -75,11 +76,6 @@ export type ScatterChartTooltipValueProps = ChartDomProps<"span"> & {
 /** How far a touch may move between down and up and still be a tap, in CSS pixels. */
 const TAP_SLOP = 10;
 
-/** The plot's surface, the element the pointer's pick measures against, or null before it mounts. */
-function plotSurface(id: string): HTMLElement | null {
-  return document.getElementById(`${id}-surface`);
-}
-
 /** The point a closing tooltip keeps showing, with the model its id belongs to. */
 type ScatterHeldPoint = { readonly model: ScatterModel; readonly id: number };
 
@@ -116,7 +112,7 @@ export function ScatterChartTooltip({
   children,
 }: ScatterChartTooltipProps): ReactElement {
   const context = useScatterRoot("ScatterChart.Tooltip");
-  const { store, model, id, marks } = context;
+  const { store, model, id, marks, root } = context;
   const active = useActive(context);
   const frame = useScatterFrame(context);
   const open = active !== null && frame !== null;
@@ -144,7 +140,7 @@ export function ScatterChartTooltip({
     const reach = diameter / 2 + ROOF_GAP;
     return {
       getBoundingClientRect: () => {
-        const surface = plotSurface(id)?.getBoundingClientRect();
+        const surface = chartSurface(root(), id)?.getBoundingClientRect();
         if (surface === undefined) return new DOMRect();
         const { box } = frame;
         const scaleX = box.width === 0 ? 1 : surface.width / box.width;
@@ -157,10 +153,10 @@ export function ScatterChartTooltip({
         );
       },
       get contextElement() {
-        return plotSurface(id) ?? undefined;
+        return chartSurface(root(), id) ?? undefined;
       },
     };
-  }, [placed, frame, model, diameter, id]);
+  }, [placed, frame, model, diameter, id, root]);
   const content = children ?? <DefaultTooltip />;
   // Whether the pointer entered the popup by moving straight toward it from the active point, as
   // Chart's tooltip rules it. Only that entry holds the point while the pointer crosses the popup,
@@ -207,7 +203,7 @@ export function ScatterChartTooltip({
               // beside the chart would. Otherwise the tap acts on the plot under it, as one there
               // does.
               if (event.currentTarget.hasAttribute("data-scrolls")) store.dismiss(model);
-              else tapPoint(context, plotSurface(id), event);
+              else tapPoint(context, chartSurface(root(), id), event);
             }}
             onPointerEnter={(event) => {
               const from = store.pointer();
@@ -216,7 +212,7 @@ export function ScatterChartTooltip({
               if (from === null || active === null) return;
               // The pointer must come from the active point and move along the axis that leads to
               // the popup, up or down to a popup above or below it.
-              const start = pickPoint(context, plotSurface(id), {
+              const start = pickPoint(context, chartSurface(root(), id), {
                 clientX: from.x,
                 clientY: from.y,
                 pointerType: from.type,
@@ -230,11 +226,11 @@ export function ScatterChartTooltip({
               // The popup lies over the plot, so a pointer that scrubs across it picks the points
               // under it, through the surface's own query.
               if (frozen.current || store.get().source === "keyboard") return;
-              store.hover(model, pickPoint(context, plotSurface(id), event));
+              store.hover(model, pickPoint(context, chartSurface(root(), id), event));
             }}
             onPointerLeave={(event) => {
               frozen.current = false;
-              const surface = plotSurface(id);
+              const surface = chartSurface(root(), id);
               if (
                 surface !== null &&
                 event.relatedTarget instanceof Node &&

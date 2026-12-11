@@ -16,6 +16,7 @@ import {
   tooltipInput,
   tooltipPopupClass,
 } from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
+import { chartSurface } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { createTooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
 import type { GlideRoute, TooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
@@ -257,7 +258,7 @@ export function ChartTooltipBody({
                 store.set({ active: next.slot, source: "pointer", near: next.near });
             }}
             onPointerLeave={(event) => {
-              const surface = document.getElementById(`${id}-surface`);
+              const surface = chartSurface(rootOf(), id);
               if (
                 surface !== null &&
                 event.relatedTarget instanceof Node &&

@@ -3,11 +3,14 @@
 // Chart.Root and ScatterChart.Root. Oracle: a reader who switches to another window and back
 // returns to the element they left, so the option keeps its node, its place and the keys. The
 // switch is the events a browser fires for it, which `switchWindowAndBack` plays.
+import { createPortal } from "react-dom";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import { nextFrames } from "../../../test/animation-frames";
+import { popup } from "../../../test/chart/marks";
+import { shadowRoot } from "../../../test/shadow-root";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { switchWindowAndBack } from "../../../test/window-focus";
 import { LocaleProvider } from "../../intl/locale-context";
@@ -31,8 +34,10 @@ const surfaces = [
         ]}
         config={{ v: { label: "Forbruk", color: "chart-1" }, w: { label: "Pris", color: "chart-2" } }}
         nameKey="area"
-        aria-label="Områder"
-      />
+        aria-label="Områder">
+        <RadarChart.Line dataKey="v" />
+        <RadarChart.Tooltip />
+      </RadarChart.Root>
     ),
   },
   {
@@ -46,6 +51,7 @@ const surfaces = [
         timeZone="Europe/Oslo"
         aria-label="Forbruk per dag">
         <Chart.Bar dataKey="p" />
+        <Chart.Tooltip />
       </Chart.Root>
     ),
   },
@@ -64,6 +70,7 @@ const surfaces = [
         seriesKey="s"
         aria-label="Forbruk mot temperatur">
         <ScatterChart.Points dataKey="now" />
+        <ScatterChart.Tooltip />
       </ScatterChart.Root>
     ),
   },
@@ -71,26 +78,37 @@ const surfaces = [
 
 describe("an option through a window switch", () => {
   it.each(surfaces)(
-    "keeps the $surface surface's focused option, its place and its keys when the window leaves and returns",
+    "keeps the $surface surface's focused option, its place and its keys in a shadow root when the window leaves and returns",
     async ({ chart }) => {
-      const { host } = renderThemed(
-        <LocaleProvider locale="nb-NO" timeZone="Europe/Oslo">
-          <button type="button">før</button>
-          {chart}
-        </LocaleProvider>
+      const host = shadowRoot();
+      renderThemed(
+        createPortal(
+          <div style={{ marginLeft: 240, width: 500, paddingTop: 120 }}>
+            <LocaleProvider locale="nb-NO" timeZone="Europe/Oslo">
+              <button type="button">før</button>
+              {chart}
+            </LocaleProvider>
+          </div>,
+          host
+        )
       );
       host.querySelector("button")?.focus();
       await userEvent.keyboard("{Tab}{ArrowRight}");
-      const left = document.activeElement;
+      const left = host.activeElement;
       expect(left?.getAttribute("role")).toBe("option");
       expect(left?.getAttribute("aria-posinset")).toBe("2");
       if (left === null) throw new Error("no focused option");
+      const figure = host.querySelector("figure");
+      if (figure === null) throw new Error("expected a chart figure");
+      await expect
+        .poll(() => popup()?.getBoundingClientRect().right)
+        .toBeGreaterThan(figure.getBoundingClientRect().left);
       switchWindowAndBack(left);
       await nextFrames(1);
-      expect(document.activeElement).toBe(left);
+      expect(host.activeElement).toBe(left);
       expect(left.isConnected).toBe(true);
       await userEvent.keyboard("{ArrowRight}");
-      expect(document.activeElement?.getAttribute("aria-posinset")).toBe("3");
+      expect(host.activeElement?.getAttribute("aria-posinset")).toBe("3");
     }
   );
 });

@@ -188,3 +188,14 @@ export function createTickList(parent: Element, make: (key: number) => TickNode)
     },
   };
 }
+
+/**
+ * Finds the chart's plot inside its figure, including when the figure sits in a shadow root.
+ *
+ * @param figure - The mounted figure, or `null` before it mounts.
+ * @param id - The chart's ID prefix.
+ * @returns The current plot surface, or `null` while it is absent.
+ */
+export function chartSurface(figure: HTMLElement | null, id: string): HTMLElement | null {
+  return figure?.querySelector<HTMLElement>(`#${CSS.escape(`${id}-surface`)}`) ?? null;
+}

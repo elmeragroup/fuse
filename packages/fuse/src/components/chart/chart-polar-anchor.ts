@@ -30,7 +30,7 @@ import {
   nearEdge,
 } from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
 import type { LaneSide } from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
-import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import {
   atOnce,
   changesContent,
@@ -94,7 +94,8 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
   const near = useChartStore(kernel.store, (snapshot) => snapshot.near);
   const ray = active === null ? null : model.ray(active, near);
   const angle = ray?.angle ?? null;
-  const surfaceOf = useCallback(() => document.getElementById(`${kernel.id}-surface`), [kernel.id]);
+  const { root, id } = kernel;
+  const surfaceOf = useCallback(() => chartSurface(root(), id), [root, id]);
   /** The dial's center and CSS pixels per unit of the outer radius, in client pixels. */
   const dialOf = useCallback(() => laneDialOf(surfaceOf(), box), [surfaceOf, box]);
   const [scene, setScene] = useState<Scene | null>(null);
@@ -116,9 +117,8 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
   // the popup changes size.
   useLayoutEffect(() => {
     if (!open) return undefined;
-    // A default active item opens the tooltip before React attaches the figure ref, so the figure is
-    // the dial's figure ancestor. While a chart's container is detached, the document lookup finds no
-    // dial, and a later measure finds the figure once the container is attached.
+    // The first layout effect can run before the figure ref attaches. Read it again when the
+    // positioner reports its size.
     let figure: HTMLElement | null = null;
     // The observer reports each target once as it starts; the figure's later reports are resizes.
     let figureSized = false;
@@ -131,7 +131,7 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
     });
     const measure = (): void => {
       if (figure === null) {
-        figure = surfaceOf()?.closest("figure") ?? null;
+        figure = root();
         if (figure !== null) sizes.observe(figure);
       }
       const dial = dialOf();
@@ -180,7 +180,7 @@ export function usePolarTooltipAnchor(input: AnchorInput): TooltipAnchor {
       window.visualViewport?.removeEventListener("scroll", soon);
       if (pending !== null) cancelAnimationFrame(pending);
     };
-  }, [open, measures, dialOf, surfaceOf, positioner, readout, model, labelledBy]);
+  }, [open, measures, dialOf, root, positioner, readout, model, labelledBy]);
   // The lane the popup is in, kept across steps until the ray turns 20° into the other half.
   // A radial chart's ray is a ring's value end, which jumps between unrelated angles as the pointer
   // crosses rings, so its popup keeps the lane it opened in until it closes. A pie's or a radial

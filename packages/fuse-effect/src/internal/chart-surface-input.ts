@@ -3,6 +3,7 @@
 // entering and leaving, the pointer leaving the popup, and the focus move to the option a keyboard
 // step mounts. Each family's
 // mount adds its own pick and press on top.
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import { isElement, isHTMLElement, isNode } from "@elmeragroup/fuse-core/dom/dom-node";
 
 /**
@@ -126,7 +127,7 @@ export const listenFocus = (
   surface.addEventListener(
     "focusout",
     (event) => {
-      if (within(event) || event.target === surface.ownerDocument.activeElement) return;
+      if (within(event) || (isElement(event.target) && hasFocus(event.target))) return;
       reports.blurred(pressing());
     },
     { signal }

@@ -19,7 +19,7 @@ import {
   laneWidth,
 } from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
 import type { LaneRest, LaneSide } from "@elmeragroup/fuse-core/components/chart/layout/polar-lane";
-import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { PolarFollow } from "@elmeragroup/fuse-core/dom/chart/chart-polar-follow";
 import {
   atOnce,
@@ -180,7 +180,7 @@ export const createPolarTooltipPlacement = (
   let watching: { readonly popup: HTMLElement; readonly watch: MutationObserver } | null = null;
   let sceneWatch: (() => void) | null = null;
 
-  const surfaceOf = () => doc.getElementById(`${drawn().chart}-surface`);
+  const surfaceOf = () => chartSurface(figure, drawn().chart);
 
   const measure = () => {
     const { polar, labelledBy } = drawn();

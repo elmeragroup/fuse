@@ -14,6 +14,7 @@ import { windowShowing } from "../dom-node";
  */
 import type { ClipRegion } from "./chart-clip-region";
 import { clipRegion, flatContains } from "./chart-clip-region";
+import { chartSurface } from "./chart-dom";
 
 /** Every 1% of the surface's area, so the observer reports close to where either axis crosses its cutoff. */
 const IN_VIEW_THRESHOLDS = Array.from({ length: 101 }, (_, step) => step / 100);
@@ -74,7 +75,6 @@ export function watchSurfaceInView(
   id: string,
   report: (inView: boolean, timing: InViewTiming) => void
 ): () => void {
-  const selector = `#${CSS.escape(`${id}-surface`)}`;
   let observed: Element | null = null;
   // An observer may still deliver a report it queued before cleanup, as WebKit does. Cleanup sets
   // this and clears `observed`, and every callback checks one of them, so such a report cannot
@@ -153,7 +153,7 @@ export function watchSurfaceInView(
   });
   const follow = (): void => {
     if (disposed) return;
-    const surface = root.querySelector(selector);
+    const surface = chartSurface(root, id);
     if (surface === observed) return;
     if (observed !== null) {
       visibility.unobserve(observed);

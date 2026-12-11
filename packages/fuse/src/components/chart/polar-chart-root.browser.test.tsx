@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -18,6 +19,7 @@ import {
   THREE_PART_BILL_CONFIG,
   viewport,
 } from "../../../test/chart/polar-root";
+import { shadowRoot } from "../../../test/shadow-root";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import "./chart.css";
@@ -246,12 +248,17 @@ describe("Escape and pinning", () => {
     expect(figureOf(host).hasAttribute("data-pinned")).toBe(false);
   });
 
-  it("picks the slice under the pointer by angle and pins it on click", async () => {
+  it("picks the slice under the pointer by angle and pins it on click in a shadow root", async () => {
     // Strøm sweeps 0° to 223.2° and Nettleie 223.2° to 345.6°.
-    const { host } = renderThemed(
-      <Pie>
-        <PieChart.Tooltip />
-      </Pie>
+    const host = document.createElement("div");
+    shadowRoot().append(host);
+    renderThemed(
+      createPortal(
+        <Pie>
+          <PieChart.Tooltip />
+        </Pie>,
+        host
+      )
     );
     await hover(...pointAt(host, 90, 0.5));
     await expect.poll(label).toBe("Strøm");
