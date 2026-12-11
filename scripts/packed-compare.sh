@@ -38,4 +38,13 @@ if [[ -n "${2:-}" ]] && ! git diff --quiet HEAD "$2"; then
 else
   pack
 fi
+# A budget failure still leaves head.json. Keep the PR report independent of the merge result.
+if [[ -n "${2:-}" ]]; then
+  node packages/fuse/scripts/size-limit.ts "$work/base"
+  if [[ "$head" == "$root" && -f packages/fuse/.cache/size/head.json ]]; then
+    cp packages/fuse/.cache/size/{head,pr}.json
+  else
+    node packages/fuse/scripts/size-limit.ts "$head" head
+  fi
+fi
 NODE_ENV=production TZ=UTC node scripts/packed-compare.ts "$work/base" "$head"

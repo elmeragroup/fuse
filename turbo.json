@@ -103,6 +103,10 @@
       "dependsOn": ["build"],
       "outputs": [".artifacts/**"]
     },
+    "@elmeragroup/fuse#size-limit": {
+      "dependsOn": ["pack"],
+      "outputs": [".cache/size/head.json"]
+    },
     "package:check": {
       "dependsOn": ["pack"]
     },
@@ -147,6 +151,7 @@
         "test:browser",
         "test:types",
         "build",
+        "@elmeragroup/fuse#size-limit",
         "api:report"
       ]
     }
