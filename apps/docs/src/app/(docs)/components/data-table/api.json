@@ -44,7 +44,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "Replaces the localized \"No results.\" text of the empty row.",
+          "description": "The empty row's content. Name what is missing. Defaults to the localized \"No results.\".",
           "required": false
         },
         {
@@ -167,7 +167,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "Replaces the localized \"No results.\" text of the empty row.",
+          "description": "The empty row's content. Name what is missing. Defaults to the localized \"No results.\".",
           "required": false
         },
         {
@@ -306,7 +306,7 @@
           "type": "readonly number[] | undefined",
           "shortType": null,
           "defaultValue": "DEFAULT_PAGE_SIZES",
-          "description": "The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50, 100. Picking one calls `table.setPageSize`, which keeps the page's top row in view and moves the page index to the page that holds it. Reset the index in `onPaginationChange` when the data needs that.",
+          "description": "The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50, 100. Picking one calls `table.setPageSize`, which keeps the page's top row in view and moves the page index to the page that holds it. To start at the first page after a size change, reset the index in `onPaginationChange`.",
           "required": false
         },
         {
@@ -363,7 +363,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The column label.",
+          "description": "The column label. Use a short noun and include any unit shared by the cells, such as \"Price per kWh (øre)\".",
           "required": true
         },
         {
@@ -410,7 +410,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Whether the button looks and announces disabled while it stays interactive. It stamps `aria-disabled`, and an explicit `aria-disabled` wins. Click, keyboard and focus still work, and a Tooltip on the button still opens. Use it for an action that explains on activation why it is unavailable.",
+          "description": "Whether the button looks and announces disabled while it stays interactive. It stamps `aria-disabled`, and an explicit `aria-disabled` wins. Click, keyboard and focus still work, and a Tooltip on the button still opens. Use it for an action that explains on activation why it is unavailable. Explain why beside the button too.",
           "required": false
         },
         {
@@ -479,7 +479,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"ghost\"",
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link.",
+          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
           "required": false,
           "values": [
             "default",
@@ -682,7 +682,7 @@
           "type": "ColumnToggleSource<TColumn>",
           "shortType": null,
           "defaultValue": null,
-          "description": "The table, from `useTable` with `columnVisibilityFeature`.",
+          "description": "The table, from `useTable` with `columnVisibilityFeature`. Set `enableHiding` to `false` on the column that names each row so it stays out of the menu.",
           "required": true
         },
         {

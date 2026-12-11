@@ -94,7 +94,7 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
    * The kind of confirmation, which sets the action button's variant and the fallback icon. A
    * `destructive` dialog opens with focus on Cancel. A `neutral` one opens with focus on the
    * action, or on Cancel while `isActionDisabled` is set. Pass `initialFocus` to focus another
-   * element; it wins over both.
+   * element. It wins over both. Keep `"destructive"` for an action the user cannot undo.
    */
   variant?: "destructive" | "neutral";
   /**
@@ -102,9 +102,12 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
    * names in `aria-describedby`.
    */
   children: ReactNode;
-  /** The action button's label. */
+  /** The action button's label. Repeat the verb and object from the question. */
   actionLabel: string;
-  /** The cancel button's label. Defaults to `alertDialog.cancel` from the locale dictionary. */
+  /**
+   * The cancel button's label. Defaults to `alertDialog.cancel` from the locale dictionary.
+   * Override it when a more specific label helps, such as "Keep the contract".
+   */
   cancelLabel?: string;
   /**
    * Called when the action button is clicked. The dialog stays open unless
@@ -130,7 +133,7 @@ export type AlertDialogContentProps = Omit<DialogContentProps, "showCloseButton"
   isPerformingAction?: boolean;
   /**
    * Whether the action button is disabled. Cancel stays enabled, unless `isPerformingAction` is
-   * also true.
+   * also true. Say in the description what the user must do to enable the action.
    */
   isActionDisabled?: boolean;
   /**

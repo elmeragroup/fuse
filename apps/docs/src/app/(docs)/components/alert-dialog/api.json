@@ -217,7 +217,7 @@
           "type": "string",
           "shortType": null,
           "defaultValue": null,
-          "description": "The action button's label.",
+          "description": "The action button's label. Repeat the verb and object from the question.",
           "required": true
         },
         {
@@ -235,7 +235,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The cancel button's label. Defaults to `alertDialog.cancel` from the locale dictionary.",
+          "description": "The cancel button's label. Defaults to `alertDialog.cancel` from the locale dictionary. Override it when a more specific label helps, such as \"Keep the contract\".",
           "required": false
         },
         {
@@ -313,7 +313,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the action button is disabled. Cancel stays enabled, unless `isPerformingAction` is also true.",
+          "description": "Whether the action button is disabled. Cancel stays enabled, unless `isPerformingAction` is also true. Say in the description what the user must do to enable the action.",
           "required": false
         },
         {
@@ -369,7 +369,7 @@
           "type": "\"10xl\" | \"2xl\" | \"3xl\" | \"4xl\" | \"5xl\" | \"6xl\" | \"7xl\" | \"8xl\" | \"9xl\" | \"lg\" | \"md\" | \"sm\" | \"xl\" | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The popup's maximum width. `sm` to `7xl` cap it at Tailwind's container width of the same name, and `8xl`, `9xl` and `10xl` at 1366px, 1536px and 1920px. The popup never grows past 90% of the viewport's width.",
+          "description": "The popup's maximum width. `sm` to `7xl` cap it at Tailwind's container width of the same name, and `8xl`, `9xl` and `10xl` at 1366px, 1536px and 1920px. The popup never grows past 90% of the viewport's width. Keep the default for a short task. Go wider for content such as a table.",
           "required": false,
           "values": [
             "10xl",
@@ -413,7 +413,7 @@
           "type": "\"destructive\" | \"neutral\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"destructive\"",
-          "description": "The kind of confirmation, which sets the action button's variant and the fallback icon. A `destructive` dialog opens with focus on Cancel. A `neutral` one opens with focus on the action, or on Cancel while `isActionDisabled` is set. Pass `initialFocus` to focus another element; it wins over both.",
+          "description": "The kind of confirmation, which sets the action button's variant and the fallback icon. A `destructive` dialog opens with focus on Cancel. A `neutral` one opens with focus on the action, or on Cancel while `isActionDisabled` is set. Pass `initialFocus` to focus another element. It wins over both. Keep `\"destructive\"` for an action the user cannot undo.",
           "required": false,
           "values": [
             "destructive",

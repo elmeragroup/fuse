@@ -54,22 +54,22 @@ button that had focus is gone.
 No invoice matches 2025. Choose **Clear filters** to empty the search and keep focus in it. The
 parts, top to bottom:
 
-1. **Media.** `Empty.Media` with `variant="icon"`, an icon that hints at the reason.
+1. **Media.** `Empty.Media` with [`variant="icon"`](/components/empty#api-empty-media), an icon that hints at the reason.
 2. **Title.** `Empty.Title`, what is missing, in people's own terms.
 3. **Description.** `Empty.Description`, one short sentence with a full stop.
 4. **Content.** `Empty.Content`, the next step as one action.
 
-The [`variant`](/components/empty#api-empty-root) prop of `Empty.Root` takes `default`, `outline` and
-`outline-dashed`. Inside a card or table that already has an edge, use the default.
+The [`variant`](/components/empty#api-empty-root) prop of `Empty.Root` takes `"default"`, `"outline"` and
+`"outline-dashed"`. Inside a card or table that already has an edge, use the default.
 
 <h2 id="behavior">Behavior</h2>
 
-| Moment                    | What happens                                                                                                                                      | Owner             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| A filter matches nothing  | Show Empty where the rows were. Keep the search and filters visible, so people can see why.                                                       | Your app          |
-| A load fails              | Show an `Alert.Root` with `variant="destructive"`, and `actionLabel` and `onAction` for Try again. Its default `alert` role announces it at once. | Fuse and your app |
-| People try again          | Show a Skeleton while it loads, and mark the region `aria-busy`. If it fails again, bring the Alert back.                                         | Your app          |
-| The first item is created | Replace Empty with the content. If the empty state's own action created it, move focus to the new item.                                           | Your app          |
+| Moment                    | What happens                                                                                                                                                                                                                                                    | Owner             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| A filter matches nothing  | Show Empty where the rows were. Keep the search and filters visible, so people can see why.                                                                                                                                                                     | Your app          |
+| A load fails              | Show an `Alert.Root` with [`variant="destructive"`](/components/alert#api-alert-root), and [`actionLabel`](/components/alert#api-alert-root) and [`onAction`](/components/alert#api-alert-root) for Try again. Its default `"alert"` role announces it at once. | Fuse and your app |
+| People try again          | Show a Skeleton while it loads, and mark the region `aria-busy`. If it fails again, bring the Alert back.                                                                                                                                                       | Your app          |
+| The first item is created | Replace Empty with the content. If the empty state's own action created it, move focus to the new item.                                                                                                                                                         | Your app          |
 
 <Demo
   page="/patterns/empty-and-error-states"
@@ -109,7 +109,7 @@ region first, because the button leaves with the Alert.
 <h3 id="what-fuse-handles">What Fuse handles</h3>
 
 - Announcing a failed load at once, through the Alert's default role.
-- A real Button for the Alert's action, named by `actionLabel`.
+- A real Button for the Alert's action, named by [`actionLabel`](/components/alert#api-alert-root).
 
 <h3 id="what-your-app-handles">What your app handles</h3>
 

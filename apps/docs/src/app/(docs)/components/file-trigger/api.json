@@ -117,7 +117,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link.",
+          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
           "required": false,
           "values": [
             "default",

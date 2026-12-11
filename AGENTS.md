@@ -168,7 +168,9 @@ manifest lists it. It opens with frontmatter: `title` and `description`, and on 
 the component slugs it uses, and an optional `order`. Every published page has sections, and
 generation fails a route with none. A guidance page links the API part that owns a fact with the
 prop as the link text, such as ``[`isPending`](/components/button#api-button)``, and keeps the rule
-in the prop's JSDoc. Generation fails a link that `read_doc` cannot resolve, and a prop the part has
+in the prop's JSDoc. Reserve lower camel case code spans for linked props, including
+assignments. Quote string values inside the span, write calls with parentheses and qualify option
+members such as `options.getRowName`. Generation fails a link that `read_doc` cannot resolve, and a prop the part has
 no row for. Each comparison is one demo in the page's `demos` folder, rendered as
 `<Demo page="/route">` with the `file` its children are imported from, staging real Fuse
 components, several instances where it compares them. The demo file holds the Fuse setup it shows, because Code view and

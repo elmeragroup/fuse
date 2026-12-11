@@ -86,13 +86,14 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Popup> & 
   /**
    * The popup's maximum width. `sm` to `7xl` cap it at Tailwind's container width of the same
    * name, and `8xl`, `9xl` and `10xl` at 1366px, 1536px and 1920px. The popup never grows
-   * past 90% of the viewport's width.
+   * past 90% of the viewport's width. Keep the default for a short task. Go wider for content
+   * such as a table.
    */
   size?: VariantProps<typeof dialogContentVariants>["size"];
   /**
    * Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner.
    * When it is `false`, keep another `Dialog.Close` inside the dialog, such as a Cancel button in
-   * `Dialog.Footer`.
+   * `Dialog.Footer`. Touch screen reader users need a control inside the dialog to leave.
    */
   showCloseButton?: boolean;
 } & BackdropBlurProps &
@@ -177,7 +178,7 @@ export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title> & {
   isFocusable?: boolean;
 };
 
-/** The dialog's title, which names the popup. */
+/** The dialog's title, which names the popup. Match the label of the button that opens it. */
 export function DialogTitle({
   className,
   isFocusable = false,

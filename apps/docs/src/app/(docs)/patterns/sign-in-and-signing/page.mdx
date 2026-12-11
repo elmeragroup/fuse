@@ -57,7 +57,7 @@ the other app. The steps:
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | A method is chosen | Hand off to the provider.                                                                                                                                                                                                          | Your app                                |
 | Waiting            | Open a Dialog whose title and description say what to do in the other app, with a Loader and a Cancel button. Dialog keeps focus inside while it is open.                                                                          | Your app opens it, and Fuse traps focus |
-| Canceled or failed | Close the dialog and show an Alert whose `actionLabel` is "Try again". Keep anything people typed before they started.                                                                                                             | Your app                                |
+| Canceled or failed | Close the dialog and show an Alert whose [`actionLabel`](/components/alert#api-alert-root) is "Try again". Keep anything people typed before they started.                                                                         | Your app                                |
 | Before signing     | Show exactly what will be signed, then hand off.                                                                                                                                                                                   | Your app                                |
 | Back in the app    | Move focus to the new step's heading. Pass it to `Dialog.Content`'s [`finalFocus`](/components/dialog#api-dialog-content), or see [App shell and navigation](/patterns/app-shell-and-navigation) when the result loads a new page. | Your app                                |
 
@@ -87,13 +87,13 @@ the other app. The steps:
 
 <h3 id="what-fuse-handles">What Fuse handles</h3>
 
-- Marks that are decorative without a `title`, so the button text names the button.
+- Marks that are decorative without a title, so the button text names the button.
 - Focus kept inside the waiting Dialog while it is open.
-- A Loader in a polite status region, announcing its `label`.
+- A Loader in a polite status region, announcing its [`label`](/components/loader#api-loader).
 
 <h3 id="what-your-app-handles">What your app handles</h3>
 
-- Give a mark a `title` only when it stands alone and carries meaning.
+- Give a mark a title only when it stands alone and carries meaning.
 - Say in the dialog's title and description what people do in the other app.
 - Move focus to the new heading when the result arrives.
 - Warn before a session times out, and let people extend it.

@@ -137,7 +137,7 @@ type BodyState = {
    * `Content`.
    */
   loading?: boolean;
-  /** Replaces the localized "No results." text of the empty row. */
+  /** The empty row's content. Name what is missing. Defaults to the localized "No results.". */
   empty?: ReactNode;
 };
 

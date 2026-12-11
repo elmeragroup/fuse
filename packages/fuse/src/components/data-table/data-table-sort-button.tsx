@@ -18,7 +18,10 @@ const { sortButton, sortIcon, sortLabel } = dataTableVariants();
 export type DataTableSortButtonProps = Omit<ButtonProps, "children" | "onClick" | "size" | "aria-label"> & {
   /** The header's column, from a table with `rowSortingFeature`. */
   column: SortColumnSource;
-  /** The column label. */
+  /**
+   * The column label. Use a short noun and include any unit shared by the cells, such as
+   * "Price per kWh (øre)".
+   */
   children: ReactNode;
 };
 

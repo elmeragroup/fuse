@@ -56,15 +56,15 @@ One settings screen uses each kind of feedback once:
 
 | Moment                  | What happens                                                                                                                                                                                   | Owner             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| A save succeeds         | Raise a success toast. If the change can be reversed, give it an Undo action through `actionProps`, which the toast renders as `Toast.Action`.                                                 | Your app          |
+| A save succeeds         | Raise a success toast. If the change can be reversed, give it an Undo action through `options.actionProps`, which the toast renders as `Toast.Action`.                                         | Your app          |
 | A save takes a while    | `toastManager.promise` shows a loading toast, then success or error. The error toast does not handle the rejection, so handle the promise it returns.                                          | Fuse and your app |
-| An error on the page    | An Alert is announced at once, because its [`role`](/components/alert#api-alert-root) defaults to `alert`.                                                                                     | Fuse              |
-| Information on the page | Pass `role="status"` so it is announced politely. Keep the Alert mounted and swap its children, or screen readers miss the change.                                                             | Your app          |
+| An error on the page    | An Alert is announced at once, because its [`role`](/components/alert#api-alert-root) defaults to `"alert"`.                                                                                   | Fuse              |
+| Information on the page | Pass [`role="status"`](/components/alert#api-alert-root) so it is announced politely. Keep the Alert mounted and swap its children, or screen readers miss the change.                         | Your app          |
 | Confirming a removal    | The destructive AlertDialog focuses Cancel. [`isPerformingAction`](/components/alert-dialog#api-alertdialog-content) shows the action as pending. Close the dialog after the removal succeeds. | Fuse and your app |
 
 Mount one `Toast.Provider` and one `Toast.Viewport` at the root. Code outside React, such as a
 query-cache listener, raises toasts through a manager from `Toast.createToastManager()`, passed to
-the provider's `toastManager`.
+the provider's [`toastManager`](/components/toast#api-toast-provider).
 
 <h2 id="do-and-dont">Do and don't</h2>
 
@@ -92,15 +92,15 @@ the provider's `toastManager`.
 
 <h3 id="what-fuse-handles">What Fuse handles</h3>
 
-- Announcing an Alert at once, through its default `alert` role.
+- Announcing an Alert at once, through its default `"alert"` role.
 - Focusing Cancel when a destructive AlertDialog opens.
-- Giving error toasts `high` priority, which screen readers announce at once.
+- Giving error toasts `"high"` priority, which screen readers announce at once.
 - A close button on every built-in toast, and swiping a toast away toward its edge.
 - Naming the toast stack as a landmark, "Notifications" from the locale dictionary.
 
 <h3 id="what-your-app-handles">What your app handles</h3>
 
-- Pass `role="status"` for information, and keep that Alert mounted.
+- Pass [`role="status"`](/components/alert#api-alert-root) for information, and keep that Alert mounted.
 - Never make a toast the only way to reach an action.
 - Write an Alert [`actionLabel`](/components/alert#api-alert-root) that makes sense without
   the alert text.

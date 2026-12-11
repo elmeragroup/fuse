@@ -304,6 +304,23 @@ describe("docs catalog checks", () => {
       ],
     },
     {
+      rule: "a guidance prop linked to Usage instead of its part",
+      catalog: withGuidance("Set [`readOnly`](/components/widget#usage)."),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview links to /components/widget#usage, which must name the API part for readOnly",
+      ],
+    },
+    {
+      rule: "bare props in guidance prose and table cells",
+      catalog: withGuidance('Set `readOnly`.\n\n| Option |\n| --- |\n| `filter="numeric"` |'),
+      components: GUIDANCE_ROUTES,
+      problems: [
+        "/patterns/waiting#overview must link readOnly to its API part",
+        "/patterns/waiting#overview must link filter to its API part",
+      ],
+    },
+    {
       rule: "a guidance page's link to a part whose text names a prop the part does not have",
       catalog: withGuidance("Set [`isPendng`](/components/widget#api-widget)."),
       components: GUIDANCE_ROUTES,
@@ -336,6 +353,11 @@ describe("docs catalog checks", () => {
   });
 
   it.each([
+    {
+      link: "a prop assignment beside values, native attributes, qualified options and a fence",
+      markdown:
+        'Use [`isPending={true}`](/components/widget#api-widget), `"small"`, `aria-busy` and `options.type`.\n\n```tsx\nreadOnly\n```',
+    },
     {
       link: "a link to a part whose text names a prop the part renders a row for",
       markdown: "Set [`isPending`](/components/widget#api-widget) while it saves.",

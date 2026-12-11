@@ -54,7 +54,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The error message, rendered as `Field.Error` under the trigger, ahead of the description, while it is truthy. Pass `isInvalid` with it, so the field marks the trigger invalid too. Without it, the field shows its own error, such as one `Form` holds under its `name` or the required message.",
+          "description": "The error message, rendered as `Field.Error` under the trigger, ahead of the description, while it is truthy. Pass `isInvalid` with it, so the field marks the trigger invalid too. Without it, the field shows its own error, such as one `Form` holds under its `name` or the required message. Say how to fix the selection in a full sentence.",
           "required": false
         },
         {
@@ -99,7 +99,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "false",
-          "description": "Whether the select is read-only, with the muted read-only fill. The trigger stays focusable and its popup still opens to show the options, but no choice changes the value. The value still submits under `name`.",
+          "description": "Whether the select is read-only, with the muted read-only fill. The trigger stays focusable and its popup still opens to show the options, but no choice changes the value. The value still submits under `name`. Prefer this to `isDisabled` for a value the user needs to review.",
           "required": false
         },
         {
@@ -144,7 +144,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The visible label, rendered as `Field.Label` above the trigger. For a label row with an info button, or a label beside the trigger, compose `Field.Root` and the `Select` parts instead.",
+          "description": "The visible label, rendered as `Field.Label` above the trigger. For a label row with an info button or a label beside the trigger, compose `Field.Root` and the `Select` parts instead. Use `Select` for a trigger without a visible label.",
           "required": false
         },
         {

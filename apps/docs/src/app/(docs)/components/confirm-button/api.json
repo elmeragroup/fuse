@@ -18,7 +18,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Defines a string value that labels the current element.",
+          "description": "The name of the icon-only button. Give its Tooltip the same text.",
           "required": false
         },
         {
@@ -150,7 +150,7 @@
           "type": "IconButtonSize | LabelButtonSize | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The height and padding. The `icon*` sizes are square and require an `aria-label`.",
+          "description": "The height and padding. Use small sizes for dense rows. The square `icon*` sizes require an `aria-label`.",
           "required": false,
           "values": [
             "default",
@@ -208,7 +208,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link.",
+          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
           "required": false,
           "values": [
             "default",

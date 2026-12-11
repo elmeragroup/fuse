@@ -105,13 +105,20 @@ type Link = { readonly destination: string; readonly prop: string | null };
 /** A prop name, as an inline code span gives it: a lower camel case name, with any `=value` after. */
 const PROP_TEXT = /^([a-z][A-Za-z0-9]*)(?:=.*)?$/su;
 
-/** The links in a parsed section: each inline link and each reference definition. */
-function links(node: Nodes): readonly Link[] {
+/** A bare lower camel case span in guidance must identify its API part. */
+type Reference = Link | { readonly destination: null; readonly prop: string };
+
+function links(node: Nodes): readonly Reference[] {
+  if (node.type === "inlineCode") {
+    const prop = PROP_TEXT.exec(node.value)?.[1];
+    return prop === undefined ? [] : [{ destination: null, prop }];
+  }
   if (node.type === "definition") return [{ destination: node.url, prop: null }];
   if (node.type === "link") {
     const [only, ...rest] = node.children;
     const text = only?.type === "inlineCode" && rest.length === 0 ? only.value : "";
-    return [{ destination: node.url, prop: PROP_TEXT.exec(text)?.[1] ?? null }];
+    const prop = PROP_TEXT.exec(text)?.[1] ?? null;
+    return [{ destination: node.url, prop }, ...(prop === null ? node.children.flatMap(links) : [])];
   }
   return "children" in node ? node.children.flatMap(links) : [];
 }
@@ -144,6 +151,13 @@ function brokenLink(
   { documents, siteFiles, propAnchors }: LinkTargets
 ): string | null {
   const site = parseSiteHref(destination, new URL(from, SITE), SITE_ORIGINS);
+  if (
+    kind === "guidance" &&
+    prop !== null &&
+    (site._tag === "Invalid" || !site.fragment.startsWith("api-") || site.fragment === API_SECTION_ID)
+  ) {
+    return `${destination}, which must name the API part for ${prop}`;
+  }
   if (site._tag === "Invalid") return site.reason === "malformed" ? `${destination}, which is no URL` : null;
   const { path: href, markdown, fragment } = site;
   if (siteFiles.has(markdown ? `${href}.md` : href)) return null;
@@ -155,7 +169,7 @@ function brokenLink(
   const rows = propAnchors.get(href);
   const section = document.sections.some(({ id }) => id === fragment);
   const propRow = rows?.has(fragment) ?? false;
-  if (section && kind === "guidance" && prop !== null && !namesProp(fragment, prop, rows)) {
+  if (section && kind === "guidance" && prop !== null && !rows?.has(`${fragment}-${prop}`)) {
     return `${destination}, whose text names the prop ${prop}, which ${fragment} renders no row for`;
   }
   if (fragment === "" || document.sections.length === 0 || section) return null;
@@ -163,17 +177,6 @@ function brokenLink(
     return `${destination}, a prop row that read_doc cannot resolve; link its API part section and name the prop`;
   }
   return propRow ? null : `${destination}, which names no section of ${href}`;
-}
-
-/**
- * Whether a section documents the prop a link's text names: an API part's section renders a row
- * for it, or the section is the part the text names, such as a hook's own section. A section that
- * is no API part, such as `usage` or `api-reference`, names no prop to check.
- */
-function namesProp(fragment: string, prop: string, rows: ReadonlySet<string> | undefined): boolean {
-  const part = fragment.startsWith("api-") && fragment !== API_SECTION_ID;
-  if (!part || fragment.endsWith(`-${prop.toLowerCase()}`)) return true;
-  return rows?.has(`${fragment}-${prop}`) ?? false;
 }
 
 /** The problems of one document's sections: repeated ids, oversized sections and broken links. */
@@ -190,6 +193,10 @@ function sectionProblems(document: CatalogDocument, targets: LinkTargets): reado
       );
     }
     for (const link of links(fromMarkdown(section.markdown, MARKDOWN_GRAMMAR))) {
+      if (link.destination === null) {
+        if (document.kind === "guidance") problems.push(`${at} must link ${link.prop} to its API part`);
+        continue;
+      }
       const broken = brokenLink(link, document, targets);
       if (broken !== null) problems.push(`${at} links to ${broken}`);
     }

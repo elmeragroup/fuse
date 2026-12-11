@@ -12,13 +12,15 @@ export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
   /**
    * The fill and text color. The status colors come filled, as `soft-*` on a tinted surface,
    * and as `outline-*` in the border and text. `destructive` draws the theme's error color.
+   * Use one strength per list or table and the same color for a status throughout the app.
    */
   variant?: VariantProps<typeof badgeVariants>["variant"];
-  /** The text size and padding. */
+  /** The text size and padding. Use `"sm"` in dense rows and `"lg"` beside larger text. */
   size?: VariantProps<typeof badgeVariants>["size"];
   /**
    * The label. Badge is a `<span>` and takes no focus or hover state, so it can sit inside a
-   * sentence's `<p>`, such as `Item.Description`.
+   * sentence's `<p>`, such as `Item.Description`. Name the status in words or pair a count with
+   * its noun. For an action, use a button.
    */
   children?: ReactNode;
 };

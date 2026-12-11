@@ -83,10 +83,10 @@ Put the main action last, with its alternative beside it.
 
 - While an action runs, set [`isPending`](/components/button#api-button). The button
   shows a spinner, blocks a second click and keeps focus. Keep its label, and say what is happening
-  in a `role="status"` region beside it, because `aria-busy` announces nothing.
+  in a `<div role="status">` region beside it, because `aria-busy` announces nothing.
 - When an action is unavailable, prefer
   [`isVisuallyDisabled`](/components/button#api-button) and say why next to the
-  button. It stays focusable, so people can still reach it and learn why. A `disabled` button leaves
+  button. It stays focusable, so people can still reach it and learn why. A natively disabled button leaves
   the focus order.
 - Every button shows a focus ring when reached by keyboard. Never hide it.
 

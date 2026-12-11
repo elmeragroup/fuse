@@ -53,7 +53,9 @@ export type { ToastStatus };
 export type ToastManagerAddOptions<Data extends object = object> = Omit<PrimitiveAddOptions<Data>, "type"> & {
   /**
    * The toast's status, which sets its colors and icon. Unset, the toast is neutral. It also
-   * sets the default `priority`: `error` is `high`, and every other status is `low`.
+   * sets the default `priority`. Only `"error"` is `"high"`, so reserve it for failures that should
+   * interrupt a screen reader. Use `"loading"` for work the user is waiting for, then update it
+   * with the result.
    */
   type?: ToastStatus;
 };
@@ -265,6 +267,9 @@ function wrapManagerMethods(manager: PrimitiveManager): CreateToastManagerReturn
  * `high` priority. A state's own `priority` wins over its status. A `success` function that
  * throws shows the error toast. If the user or `close` closes the loading toast before the
  * promise settles, no settled toast appears.
+ *
+ * Name what changed in the title and keep the description to one short sentence. Offer a
+ * shortcut such as Undo through `actionProps` only if the action is available elsewhere too.
  *
  * `promise` returns a new promise, not the one passed in. It resolves with that promise's
  * value, or rejects with its error or with the error a `success` or `error` function threw.

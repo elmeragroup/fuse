@@ -212,7 +212,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The label. Badge is a `<span>` and takes no focus or hover state, so it can sit inside a sentence's `<p>`, such as `Item.Description`.",
+          "description": "The label. Badge is a `<span>` and takes no focus or hover state, so it can sit inside a sentence's `<p>`, such as `Item.Description`. Name the status in words or pair a count with its noun. For an action, use a button.",
           "required": false
         },
         {
@@ -235,7 +235,7 @@
           "type": "\"accent\" | \"card\" | \"default\" | \"destructive\" | \"info\" | \"muted\" | \"outline\" | \"outline-destructive\" | \"outline-info\" | \"outline-secondary\" | \"outline-success\" | \"outline-warning\" | \"secondary\" | \"soft-destructive\" | \"soft-info\" | \"soft-success\" | \"soft-warning\" | \"success\" | \"warning\" | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The fill and text color. The status colors come filled, as `soft-*` on a tinted surface, and as `outline-*` in the border and text. `destructive` draws the theme's error color.",
+          "description": "The fill and text color. The status colors come filled, as `soft-*` on a tinted surface, and as `outline-*` in the border and text. `destructive` draws the theme's error color. Use one strength per list or table and the same color for a status throughout the app.",
           "required": false,
           "values": [
             "accent",

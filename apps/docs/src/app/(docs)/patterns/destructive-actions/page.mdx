@@ -32,7 +32,7 @@ loss, and a dialog for what cannot be undone.
 </Demo>
 
 Choose **Remove** on a reading. It goes at once, and a toast offers **Undo**, which puts it back. The
-toast's `actionProps` render as `Toast.Action`.
+toast's `options.actionProps` render as `Toast.Action`.
 
 <Demo
   page="/patterns/destructive-actions"
@@ -56,21 +56,21 @@ removes the recipient. Escape, or moving focus away, disarms it without removing
 Choose **End agreement**. The dialog opens with focus on Cancel. Confirm, and the action stays
 pending until the request succeeds. The parts, top to bottom:
 
-1. **Title.** The `title` prop: the question, with the object it acts on. Never "Are you sure?".
+1. **Title.** The [`title`](/components/alert-dialog#api-alertdialog-content) prop: the question, with the object it acts on. Never "Are you sure?".
 2. **Consequence.** The children, rendered as the dialog's description: what happens, when, and
    whether it can be undone.
-3. **Actions.** Cancel has focus when the dialog opens. `actionLabel` repeats the verb and object
+3. **Actions.** Cancel has focus when the dialog opens. [`actionLabel`](/components/alert-dialog#api-alertdialog-content) repeats the verb and object
    from the title.
 
 <h2 id="behavior">Behavior</h2>
 
-| Moment               | What happens                                                                                                                                                                  | Owner             |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| A reversible removal | Remove the item at once and raise a toast whose `actionProps` make an Undo `Toast.Action`. Restore the item if Undo is pressed.                                               | Your app          |
-| First press          | ConfirmButton arms and shows `armedChildren`. It calls `onConfirm` on the second press only.                                                                                  | Fuse              |
-| The dialog opens     | A destructive AlertDialog focuses Cancel, so an Enter press cancels. A click on the backdrop does not close it, and Escape does.                                              | Fuse              |
-| The action runs      | `isPerformingAction` shows it pending. The dialog stays open by default. Close it once the removal succeeds.                                                                  | Fuse and your app |
-| The item is gone     | If the trigger went with the item, pass [`finalFocus`](/components/alert-dialog#api-alertdialog-content) to `AlertDialog.Content` so focus lands on the next row or the list. | Your app          |
+| Moment               | What happens                                                                                                                                                                                 | Owner             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| A reversible removal | Remove the item at once and raise a toast whose `options.actionProps` make an Undo `Toast.Action`. Restore the item if Undo is pressed.                                                      | Your app          |
+| First press          | ConfirmButton arms and shows [`armedChildren`](/components/confirm-button#api-confirmbutton). It calls [`onConfirm`](/components/confirm-button#api-confirmbutton) on the second press only. | Fuse              |
+| The dialog opens     | A destructive AlertDialog focuses Cancel, so an Enter press cancels. A click on the backdrop does not close it, and Escape does.                                                             | Fuse              |
+| The action runs      | [`isPerformingAction`](/components/alert-dialog#api-alertdialog-content) shows it pending. The dialog stays open by default. Close it once the removal succeeds.                             | Fuse and your app |
+| The item is gone     | If the trigger went with the item, pass [`finalFocus`](/components/alert-dialog#api-alertdialog-content) to `AlertDialog.Content` so focus lands on the next row or the list.                | Your app          |
 
 <h2 id="do-and-dont">Do and don't</h2>
 
@@ -97,14 +97,14 @@ pending until the request succeeds. The parts, top to bottom:
 <h3 id="what-fuse-handles">What Fuse handles</h3>
 
 - Focusing Cancel when a destructive AlertDialog opens.
-- Announcing ConfirmButton's armed state, which `armedAriaLabel` overrides.
+- Announcing ConfirmButton's armed state, which [`armedAriaLabel`](/components/confirm-button#api-confirmbutton) overrides.
 - Keeping a pending action focusable.
 
 <h3 id="what-your-app-handles">What your app handles</h3>
 
 - State the consequence in words, not only in red.
 - Send focus somewhere sensible when the removed item took the trigger with it.
-- Keep the Undo window long enough to reach by keyboard, through the toast's `timeout`.
+- Keep the Undo window long enough to reach by keyboard, through the toast's `options.timeout`.
 
 <ComponentsUsed />
 

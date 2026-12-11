@@ -51,13 +51,13 @@ the empty state. The parts:
    signal.
 4. **Amounts.** `cell.CurrencyCell` formats for the locale with tabular figures. Right-align the cell
    and its header, so the digits line up.
-5. **Row actions.** `actionsColumn` puts a menu in each row, named after the row through
-   `getRowName`.
+5. **Row actions.** `actionsColumn()` puts a menu in each row, named after the row through
+   `options.getRowName`.
 6. **Pagination.** `table.Pagination` reads "Page N of M" and offers the page sizes you pass.
-7. **Empty state.** Content's `empty` replaces the "No results." row, here with an
+7. **Empty state.** Content's [`empty`](/components/data-table#api-datatable-content) replaces the "No results." row, here with an
    [Empty](/components/empty) and a way back.
 
-For selection and column visibility, add `selectColumn`, which draws a checkbox in each row, and
+For selection and column visibility, add `selectColumn()`, which draws a checkbox in each row, and
 `table.ColumnToggle`, which hides and shows columns.
 
 <h2 id="behavior">Behavior</h2>
@@ -65,14 +65,14 @@ For selection and column visibility, add `selectColumn`, which draws a checkbox 
 Fuse draws the markup, the sort buttons, pagination, the column menu, selection and the default
 cells. Your app chooses the TanStack features, holds the state and fetches the data.
 
-| Moment                    | What happens                                                                                                                                                            | Owner             |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| The server pages the rows | Pass `total` to `table.Pagination`. A known `pageCount` reads "Page N of M". An unknown total with `hasMore`, for a cursor API, reads "Page N" and keeps Last disabled. | Fuse and your app |
-| A row is clicked          | `table.Row`'s `onPress` ignores clicks on links, buttons, inputs and open menus in the row. Give keyboard users the same action as a link or button in the row.         | Fuse and your app |
-| The data changes identity | TanStack resets the page index, so keep `data` stable between renders: at module level, or memoized on what filters it.                                                 | Your app          |
-| Rendered on the server    | Pass `timeZone` to date cells, or to `LocaleProvider`. Without one, the server and the browser each use their own zone, and the text can differ.                        | Your app          |
-| A narrow screen           | The table scrolls sideways inside its own box, and the page size, page status and page buttons wrap onto more lines.                                                    | Fuse              |
-| Nothing matches           | The table shows one row with `empty`, or "No results.". Say why, and offer a way back. See [Empty and error states](/patterns/empty-and-error-states).                  | Fuse and your app |
+| Moment                    | What happens                                                                                                                                                                                                                           | Owner             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| The server pages the rows | Pass [`total`](/components/data-table#api-datatable-pagination) to `table.Pagination`. A known `total.pageCount` reads "Page N of M". An unknown total with `total.hasMore`, for a cursor API, reads "Page N" and keeps Last disabled. | Fuse and your app |
+| A row is clicked          | `table.Row`'s [`onPress`](/components/data-table#api-datatable-row) ignores clicks on links, buttons, inputs and open menus in the row. Give keyboard users the same action as a link or button in the row.                            | Fuse and your app |
+| The data changes identity | TanStack resets the page index, so keep `options.data` stable between renders: at module level, or memoized on what filters it.                                                                                                        | Your app          |
+| Rendered on the server    | Pass [`timeZone`](/components/data-table#api-datatable-date) to date cells, or to `LocaleProvider`. Without one, the server and the browser each use their own zone, and the text can differ.                                          | Your app          |
+| A narrow screen           | The table scrolls sideways inside its own box, and the page size, page status and page buttons wrap onto more lines.                                                                                                                   | Fuse              |
+| Nothing matches           | The table shows one row with [`empty`](/components/data-table#api-datatable-content), or "No results.". Say why, and offer a way back. See [Empty and error states](/patterns/empty-and-error-states).                                 | Fuse and your app |
 
 <h2 id="do-and-dont">Do and don't</h2>
 
