@@ -14,11 +14,11 @@ import {
   referenceInDomains,
 } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
 import { domainShare, thinValueTicks } from "@elmeragroup/fuse-core/components/chart/layout/tick-fit";
+import { xValueText, yFormatOf } from "@elmeragroup/fuse-core/components/chart/scatter-chart-text";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import type { ChartLayerProps, ChartTone, ValueFormat } from "./chart-types";
 import { useScatterDomains, useScatterFrame, useScatterRoot } from "./scatter-chart-context";
-import { xValueText, yFormatOf } from "./scatter-chart-text";
 
 /**
  * Props for `ScatterChart.Grid`, a closed part.

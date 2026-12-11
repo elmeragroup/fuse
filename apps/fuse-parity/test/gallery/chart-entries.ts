@@ -2,16 +2,20 @@
 import { mountChart } from "../fixtures/effect/chart";
 import { mountClockChart } from "../fixtures/effect/clock-chart";
 import { mountGaugeChart } from "../fixtures/effect/gauge-chart";
+import { mountLiveLineChart } from "../fixtures/effect/live-line-chart";
 import { mountPieChart } from "../fixtures/effect/pie-chart";
 import { mountRadarChart } from "../fixtures/effect/radar-chart";
 import { mountRadialChart } from "../fixtures/effect/radial-chart";
+import { mountScatterChart } from "../fixtures/effect/scatter-chart";
 import { mountSparkline } from "../fixtures/effect/sparkline";
 import { renderChartOracle } from "../fixtures/react/chart";
 import { renderClockChartOracle } from "../fixtures/react/clock-chart";
 import { renderGaugeChartOracle } from "../fixtures/react/gauge-chart";
+import { renderLiveLineChartOracle } from "../fixtures/react/live-line-chart";
 import { renderPieChartOracle } from "../fixtures/react/pie-chart";
 import { renderRadarChartOracle } from "../fixtures/react/radar-chart";
 import { renderRadialChartOracle } from "../fixtures/react/radial-chart";
+import { renderScatterChartOracle } from "../fixtures/react/scatter-chart";
 import { renderSparklineOracle } from "../fixtures/react/sparkline";
 import { each, entry } from "./gallery-entry";
 
@@ -43,6 +47,17 @@ export const GAUGE_CHART_ENTRY = entry(
     ["sector", { state: "sector" }],
     ["empty", { state: "empty" }],
     ["over", { state: "over" }],
+  ])
+);
+
+export const LIVE_LINE_CHART_ENTRY = entry(
+  "live-line-chart",
+  "LiveLineChart",
+  ...each(renderLiveLineChartOracle, mountLiveLineChart, [
+    ["marks", { state: "marks" }],
+    ["readouts", { state: "readouts" }],
+    ["decor", { state: "decor" }],
+    ["empty", { state: "empty" }],
   ])
 );
 
@@ -79,6 +94,19 @@ export const RADIAL_CHART_ENTRY = entry(
     ["readouts", { state: "readouts" }],
     ["tooltip", { state: "tooltip" }],
     ["decor", { state: "decor" }],
+    ["skeleton", { state: "skeleton" }],
+  ])
+);
+
+export const SCATTER_CHART_ENTRY = entry(
+  "scatter-chart",
+  "ScatterChart",
+  ...each(renderScatterChartOracle, mountScatterChart, [
+    ["marks", { state: "marks" }],
+    ["guides", { state: "guides" }],
+    ["readouts", { state: "readouts" }],
+    ["decor", { state: "decor" }],
+    ["empty", { state: "empty" }],
     ["skeleton", { state: "skeleton" }],
   ])
 );

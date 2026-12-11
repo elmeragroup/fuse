@@ -3,6 +3,7 @@
 import type * as Html from "effect/ui/html/Html";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { SCATTER_SKELETON_DOTS } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { Loader } from "../loader";
@@ -61,12 +62,21 @@ const skeletonOf = <Msg, R>(
               element: h.div.key(String(index)).attr("style", `--chart-skeleton-height:${String(height)}%`),
             }).attr("data-slot", "chart-skeleton-mark")
           )
-        : [
-            (hole === undefined
-              ? Skeleton(h)
-              : Skeleton(h, { element: h.div.attr("style", `--chart-skeleton-hole:${String(hole)}`) })
-            ).attr("data-slot", "chart-skeleton-mark"),
-          ]),
+        : variant === "points"
+          ? SCATTER_SKELETON_DOTS.map(([left, top], index) =>
+              // The dots never reorder, so the position is their identity.
+              Skeleton(h, {
+                element: h.div
+                  .key(String(index))
+                  .attr("style", `--chart-skeleton-x:${String(left)};--chart-skeleton-y:${String(top)}`),
+              }).attr("data-slot", "chart-skeleton-mark")
+            )
+          : [
+              (hole === undefined
+                ? Skeleton(h)
+                : Skeleton(h, { element: h.div.attr("style", `--chart-skeleton-hole:${String(hole)}`) })
+              ).attr("data-slot", "chart-skeleton-mark"),
+            ]),
       Loader(h, { element: h.div.attr("aria-label", name) })
     );
   const known = label ?? (locale === undefined ? undefined : CHART_STRINGS[locale].loading);
@@ -143,3 +153,16 @@ export const RadialChartSkeleton = <Msg, R = never>(
   h: Html.H<Msg>,
   options: RingChartSkeletonOptions<Msg, R> = {}
 ) => skeletonOf(h, "radial", options, options.innerRadius ?? 0.3);
+
+/**
+ * A loading placeholder that renders in place of a ScatterChart, such as while its data loads. Its
+ * dots are Fuse Skeleton shapes that readers skip, and one Fuse Loader names the wait.
+ *
+ * @param h - The consumer's view helper.
+ * @param options - The name and its language, and the element.
+ * @returns The placeholder, or the reader that draws it in the nearest provider's language.
+ */
+export const ScatterChartSkeleton = <Msg, R = never>(
+  h: Html.H<Msg>,
+  options: PolarChartSkeletonOptions<Msg, R> = {}
+) => skeletonOf(h, "points", options);

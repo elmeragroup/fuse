@@ -171,9 +171,11 @@ import {
   CHART_ENTRY,
   CLOCK_CHART_ENTRY,
   GAUGE_CHART_ENTRY,
+  LIVE_LINE_CHART_ENTRY,
   PIE_CHART_ENTRY,
   RADAR_CHART_ENTRY,
   RADIAL_CHART_ENTRY,
+  SCATTER_CHART_ENTRY,
   SPARKLINE_ENTRY,
 } from "./chart-entries";
 import { each, entry, only } from "./gallery-entry";
@@ -503,6 +505,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       true
     )
   ),
+  LIVE_LINE_CHART_ENTRY,
   entry("loader", "Loader", only("default", renderLoaderOracle, mountLoader)),
   entry(
     "meter",
@@ -617,6 +620,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       ["invalid", { ...CALENDAR_DEFAULTS, start: "2021-10-12", end: "2021-10-20", min: "2021-10-14" }],
     ])
   ),
+  SCATTER_CHART_ENTRY,
   entry(
     "scroll-area",
     "ScrollArea",

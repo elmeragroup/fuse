@@ -36,7 +36,9 @@ import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRoot, 
 import type { ChartCore } from "./chart-core";
 import type { Derived } from "./chart-derive";
 import { own } from "./chart-model";
+import type { LiveCore } from "./live-line-core";
 import type { PolarCore } from "./polar-core";
+import type { ScatterCore } from "./scatter-core";
 import type { TagBuilder } from "./styled";
 
 /**
@@ -78,6 +80,8 @@ export type ChartTableOptions<Msg, R> = {
 
 type Core = Component.Headless.Parts<typeof ChartCore>;
 type PolarParts = Component.Headless.Parts<typeof PolarCore>;
+type ScatterParts = Component.Headless.Parts<typeof ScatterCore>;
+type LiveParts = Component.Headless.Parts<typeof LiveCore>;
 
 /** What a chart core gives the shared Table part: its table model, its state and its buttons. */
 export type ChartTablePort = {
@@ -95,7 +99,11 @@ export type ChartTablePort = {
   /** The table's behavior, which takes focus when the table shows. */
   readonly tableContent: Core["tableContent"];
   /** A page button's behavior. */
-  readonly tablePage: Core["tablePage"] | PolarParts["tablePage"];
+  readonly tablePage:
+    | Core["tablePage"]
+    | PolarParts["tablePage"]
+    | ScatterParts["tablePage"]
+    | LiveParts["tablePage"];
 };
 
 /** A table model, compared by identity: `tableOf` returns one per derived chart. */

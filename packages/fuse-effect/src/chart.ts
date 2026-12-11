@@ -74,7 +74,7 @@
  *   `format`; pass the same format to both.
  *
  * The entry also holds the chart families beside the cartesian chart: `GaugeChart`, `PieChart`,
- * `RadialChart`, `RadarChart`, `ClockChart`, `Sparkline` and `SparklineHover`. Each keeps its compatibility record
+ * `RadialChart`, `RadarChart`, `ClockChart`, `ScatterChart`, `LiveLineChart`, `Sparkline` and `SparklineHover`. Each keeps its compatibility record
  * with React Fuse in its own JSDoc.
  *
  * @module
@@ -225,6 +225,47 @@ export type {
   RadialChartParts,
   RadialChartProps,
 } from "./internal/radial-chart";
+export { LiveLineChart } from "./internal/live-line-chart";
+export type {
+  LiveLineChartAreaOptions,
+  LiveLineChartBadgeOptions,
+  LiveLineChartGridOptions,
+  LiveLineChartLineOptions,
+  LiveLineChartLiveDotOptions,
+  LiveLineChartName,
+  LiveLineChartOptions,
+  LiveLineChartParts,
+  LiveLineChartPoint,
+  LiveLineChartProps,
+  LiveLineChartTableOptions,
+  LiveLineChartTooltipOptions,
+  LiveLineChartXAxisOptions,
+  LiveLineChartYAxisOptions,
+} from "./internal/live-line-chart";
+export type { LiveLineChartTimeFormat } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
+export type { LiveLineChartCurve } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+export { ScatterChart } from "./internal/scatter-chart";
+export type {
+  ScatterChartActiveDotOptions,
+  ScatterChartGridOptions,
+  ScatterChartLegendEntry,
+  ScatterChartLegendOptions,
+  ScatterChartLineOptions,
+  ScatterChartName,
+  ScatterChartOptions,
+  ScatterChartParts,
+  ScatterChartPointsOptions,
+  ScatterChartProps,
+  ScatterChartReferenceLineOptions,
+  ScatterChartTableOptions,
+  ScatterChartTooltipContent,
+  ScatterChartTooltipLabelOptions,
+  ScatterChartTooltipOptions,
+  ScatterChartTooltipValueOptions,
+  ScatterChartXAxisOptions,
+  ScatterChartYAxisOptions,
+} from "./internal/scatter-chart";
+export type { ScatterCurve } from "@elmeragroup/fuse-core/components/chart/chart-types";
 export { Sparkline } from "./internal/sparkline";
 export type { SparklineOptions } from "./internal/sparkline";
 export { SparklineHover } from "./internal/sparkline-hover";
@@ -235,6 +276,7 @@ export {
   PieChartSkeleton,
   RadarChartSkeleton,
   RadialChartSkeleton,
+  ScatterChartSkeleton,
 } from "./internal/chart-skeleton";
 export type {
   ChartSkeletonOptions,

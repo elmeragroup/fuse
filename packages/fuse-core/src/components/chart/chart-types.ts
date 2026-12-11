@@ -489,6 +489,14 @@ export type ChartCurve =
   | "basis";
 
 /**
+ * The curves `ScatterChart.Line` takes: `ChartCurve` without `"monotone-y"`, which has no meaning over
+ * an x-sorted series.
+ *
+ * @beta
+ */
+export type ScatterCurve = Exclude<ChartCurve, "monotone-y">;
+
+/**
  * The datum a part draws when nothing is active, which is the first or last reading of its series,
  * the lowest or highest, or the slot that contains Root's `now`.
  *

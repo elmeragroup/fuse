@@ -8,11 +8,12 @@ import { useRender } from "@base-ui/react/use-render";
 
 import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
 import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { scatterPaint } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
+import type { ScatterMark } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import type { ChartDomProps } from "./chart-types";
-import { scatterPaint, useScatterRoot } from "./scatter-chart-context";
-import type { ScatterMark } from "./scatter-chart-context";
+import { useScatterRoot } from "./scatter-chart-context";
 
 /**
  * Props for `ScatterChart.Legend`, a `ul` with Base UI's `render`.

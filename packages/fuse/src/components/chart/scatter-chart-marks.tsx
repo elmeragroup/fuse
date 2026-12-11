@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
+import type { ScatterCurve } from "@elmeragroup/fuse-core/components/chart/chart-types";
 import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
 import {
   dotCenter,
@@ -10,18 +11,21 @@ import {
   linePath,
   pointsPath,
 } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
-import type {
-  ScatterCurve,
-  ScatterFrame,
-} from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import type { ScatterFrame } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
 import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import type { ScatterSeries } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import {
+  POINT_SIZE,
+  activeDotRadius,
+  dotOf,
+  scatterPaint,
+} from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 import { useIntro } from "./chart-store";
 import type { ChartLayerProps } from "./chart-types";
-import { dotOf, scatterPaint, useScatterFrame, useScatterRoot, walkOf } from "./scatter-chart-context";
+import { useScatterFrame, useScatterRoot, walkOf } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 
 /**
@@ -78,15 +82,6 @@ export type ScatterChartActiveDotProps = ChartLayerProps & {
    */
   variant?: "ring" | "dot";
 };
-
-/** Each size step's diameter in CSS pixels. */
-const POINT_SIZE = { sm: 5, md: 8, lg: 11 } as const;
-
-/** The gap between a point's edge and the active ring, in CSS pixels. */
-const RING_GAP = 3;
-
-/** The active dot's radius over a line's vertex, as Chart.ActiveDot draws it. */
-const VERTEX_RADIUS = 4;
 
 /** What a series mark reads: its Root, its series, the frame it draws in, its intro and its paint. */
 type SeriesSetup = {
@@ -229,7 +224,7 @@ export function ScatterChartActiveDot({
       }
       const point = pointOf(model, active);
       const diameter = dotOf(marks.of(point.key));
-      const radius = variant === "ring" ? Math.max(diameter / 2 + RING_GAP, VERTEX_RADIUS) : VERTEX_RADIUS;
+      const radius = activeDotRadius(variant, diameter);
       const center = dotCenter(frame, point.x, point.y, diameter);
       circle.setAttribute("cx", String(center.x));
       circle.setAttribute("cy", String(center.y));

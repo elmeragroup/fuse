@@ -9,39 +9,32 @@
  */
 import { useSyncExternalStore } from "react";
 
-import { carryWalk } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import {
+  scatterCarry,
+  scatterDismiss,
+  scatterEnter,
+  scatterHover,
+  scatterLeave,
+  scatterPress,
+  scatterRelease,
+  scatterReopen,
+  scatterStep,
+  scatterTogglePin,
+  scatterWalkStart,
+} from "@elmeragroup/fuse-core/components/chart/scatter-chart-store";
+import type { ScatterWalk } from "@elmeragroup/fuse-core/components/chart/scatter-chart-store";
 
 import type { DrawGate } from "./chart-draw-gate";
 import { createDrawGate } from "./chart-draw-gate";
-
-/** Who moved the active point. */
-export type ScatterSource = "pointer" | "keyboard";
 
 /**
  * The pointer and key rate state. Every point is an id in `model`, the model the store last
  * carried its state into, and a reader in a later model's render carries it through `carryWalk`.
  */
-export type ScatterSnapshot = {
+export type ScatterSnapshot = ScatterWalk & {
   /** Where Root's entrance is, which `chart-entrance.ts` moves on. */
   readonly phase: "waiting" | "started";
-  /** The model the snapshot's ids belong to. */
-  readonly model: ScatterModel;
-  /** The active point's id, or null when nothing shows. */
-  readonly active: number | null;
-  /** The point the plot's option names, the keyboard's place, or null for an empty model. */
-  readonly place: number | null;
-  readonly source: ScatterSource | null;
-  /** The focused series' index in config order, or -1 for all series. */
-  readonly focus: number;
-  /** Whether the tooltip and the active dot are pinned. */
-  readonly pinned: boolean;
-  /**
-   * The point whose tooltip a dismissal closed, which a pointer over the same point does not
-   * reopen, or null. Showing any point clears it, and a pointer that leaves the plot or a new touch
-   * ends it.
-   */
-  readonly dismissed: number | null;
   /** The latest status message, with a counter so a repeat announces again. */
   readonly announcement: { readonly text: string; readonly count: number };
   /**
@@ -122,14 +115,8 @@ export type ScatterStore = {
  */
 export function createScatterStore(model: ScatterModel): ScatterStore {
   const initial: ScatterSnapshot = {
+    ...scatterWalkStart(model),
     phase: "waiting",
-    model,
-    active: null,
-    place: model.empty ? null : (model.order[0] ?? null),
-    source: null,
-    focus: -1,
-    pinned: false,
-    dismissed: null,
     announcement: { text: "", count: 0 },
     input: null,
   };
@@ -144,29 +131,6 @@ export function createScatterStore(model: ScatterModel): ScatterStore {
     state = next;
     for (const listener of listeners) listener();
   };
-  /** The current snapshot in a model's ids, through the carry transition. */
-  const carried = (to: ScatterModel): ScatterSnapshot => {
-    if (state.model === to) return state;
-    const walk = carryWalk(state.model, to, state);
-    const lost = walk.active === null;
-    return {
-      ...state,
-      ...walk,
-      model: to,
-      source: lost ? null : state.source,
-      pinned: lost ? false : state.pinned,
-    };
-  };
-  const shown = (now: ScatterSnapshot, active: number, source: ScatterSource): ScatterSnapshot => ({
-    ...now,
-    active,
-    source,
-    dismissed: null,
-  });
-  const dismissed = (now: ScatterSnapshot): ScatterSnapshot =>
-    now.active === null && !now.pinned
-      ? now
-      : { ...now, active: null, source: null, pinned: false, dismissed: now.active };
   const store: ScatterStore = {
     initial,
     drawing: createDrawGate(),
@@ -182,50 +146,34 @@ export function createScatterStore(model: ScatterModel): ScatterStore {
       write({ ...state, phase });
     },
     carry(to) {
-      write(carried(to));
+      write(scatterCarry(state, to));
     },
     hover(to, point) {
-      const now = carried(to);
-      if (now.pinned) write(now);
-      else if (point === -1) write(now.source === "pointer" ? { ...now, active: null, source: null } : now);
-      else if (point === now.dismissed) write(now);
-      else write(shown(now, point, "pointer"));
+      write(scatterHover(state, to, point));
     },
     leave() {
-      const cleared = state.source === "pointer" && !state.pinned;
-      write({
-        ...state,
-        active: cleared ? null : state.active,
-        source: cleared ? null : state.source,
-        dismissed: null,
-      });
+      write(scatterLeave(state));
     },
     step(to, place, focus) {
-      write({ ...shown(carried(to), place, "keyboard"), place, focus });
+      write(scatterStep(state, to, place, focus));
     },
     enter(to) {
-      const now = carried(to);
-      write(now.place === null ? now : shown(now, now.place, "keyboard"));
+      write(scatterEnter(state, to));
     },
     togglePin(to) {
-      const now = carried(to);
-      write(now.place === null ? now : { ...shown(now, now.place, "keyboard"), pinned: !now.pinned });
+      write(scatterTogglePin(state, to));
     },
     press(to, point) {
-      const now = carried(to);
-      if (point === -1 || (now.pinned && now.active === point)) write(dismissed(now));
-      else write({ ...shown(now, point, "pointer"), pinned: true });
+      write(scatterPress(state, to, point));
     },
     dismiss(to) {
-      write(dismissed(carried(to)));
+      write(scatterDismiss(state, to));
     },
     release() {
-      if (state.source === "keyboard" || state.pinned) {
-        write({ ...state, active: null, source: null, pinned: false });
-      }
+      write(scatterRelease(state));
     },
     reopen() {
-      write({ ...state, dismissed: null });
+      write(scatterReopen(state));
     },
     track(x, y, type) {
       last = { x, y, type };

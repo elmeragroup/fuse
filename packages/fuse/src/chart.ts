@@ -218,7 +218,7 @@ export type {
   ScatterChartEmptyProps,
   ScatterChartSkeletonProps,
 } from "./components/chart/scatter-chart-empty";
-export type { ScatterCurve } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+export type { ScatterCurve } from "@elmeragroup/fuse-core/components/chart/chart-types";
 export type { GaugeChartRootProps } from "./components/chart/gauge-chart-root";
 export type { GaugeChartZoneProps } from "./components/chart/gauge-chart-zone";
 export type {
@@ -254,7 +254,7 @@ export type {
   LiveLineChartTooltipProps,
 } from "./components/chart/live-line-chart-readout";
 export type { LiveLineChartTableProps } from "./components/chart/live-line-chart-table";
-export type { LiveLineChartTimeFormat } from "./components/chart/live-line-chart-text";
+export type { LiveLineChartTimeFormat } from "@elmeragroup/fuse-core/components/chart/live-line-chart-text";
 export type { LiveLineChartCurve } from "@elmeragroup/fuse-core/components/chart/layout/live-window";
 export type { SparklineProps } from "./components/chart/sparkline";
 export type { SparklineHoverProps } from "./components/chart/sparkline-hover";

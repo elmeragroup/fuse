@@ -7,7 +7,6 @@
  */
 import { use, useMemo, useSyncExternalStore } from "react";
 
-import { seriesPaint, singleRole } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
 import type {
   DomainGlide,
   ScatterDomains,
@@ -16,6 +15,8 @@ import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/l
 import type { ScatterFrame } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
 import { carryWalk } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
 import type { ScatterModel, WalkState } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { markOf } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
+import type { ScatterMark } from "@elmeragroup/fuse-core/components/chart/scatter-chart-marks";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 
 import { useDrawGateOpen } from "./chart-draw-gate";
@@ -23,21 +24,6 @@ import { ScatterPlotContext, ScatterRootContext } from "./chart-scope-contexts";
 import type { ChartConfig, ValueFormat } from "./chart-types";
 import type { ScatterSnapshot, ScatterStore } from "./scatter-chart-store";
 import { useScatterStore } from "./scatter-chart-store";
-
-/** How a part draws a series, which the legend's swatch and the active dot's ring read. */
-export type ScatterMark =
-  | { readonly kind: "points"; readonly diameter: number; readonly variant: "default" | "quiet" }
-  | { readonly kind: "line"; readonly variant: "default" | "dashed" | "flowing" | "quiet" };
-
-/**
- * A mark's dot diameter: a Points part's, or 0 for a line or no mark.
- *
- * @param mark - The mark a series draws, or undefined.
- * @returns The diameter in CSS pixels.
- */
-export function dotOf(mark: ScatterMark | undefined): number {
-  return mark?.kind === "points" ? mark.diameter : 0;
-}
 
 /**
  * The marks the mounted parts draw, by config key. A part registers after it mounts, so the
@@ -70,14 +56,7 @@ export function createScatterMarks(): ScatterMarks {
       };
     },
     of(key) {
-      // A series that Points and Line both draw reads as points, whose dots the ring circles.
-      let line: ScatterMark | undefined;
-      for (const entry of entries.values()) {
-        if (entry.key !== key) continue;
-        if (entry.mark.kind === "points") return entry.mark;
-        line ??= entry.mark;
-      }
-      return line;
+      return markOf(entries.values(), key);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -165,18 +144,6 @@ export function useScatterFrame(context: ScatterRootContextValue): ScatterFrame 
   const plot = open ? measured : null;
   const { x, y } = useScatterDomains(context);
   return useMemo(() => (plot === null ? null : { box: plot.box, x, y }), [plot, x, y]);
-}
-
-/**
- * A series' paint, with the consumer's `--chart-color-<key>` first, which its marks, its swatches
- * and the active dot share.
- *
- * @param config - The Root's config.
- * @param key - A config key.
- * @returns A CSS color.
- */
-export function scatterPaint(config: ChartConfig, key: string): string {
-  return seriesPaint(key, singleRole(config[key]?.color));
 }
 
 /**
