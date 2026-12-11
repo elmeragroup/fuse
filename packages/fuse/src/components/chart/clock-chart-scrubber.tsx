@@ -7,13 +7,14 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
+import { sectorPath } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useChartFollower } from "./chart-followers";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ChartLayerProps } from "./chart-types";
 import { spokePath } from "./clock-chart-dial";
-import { sectorPath } from "./layout/clock-path";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `ClockChart.Scrubber`, a closed part.

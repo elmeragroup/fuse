@@ -9,10 +9,11 @@
 // 23-hour day. The dial reads the market's zone, so the result must not change with the process's.
 import { describe, expect, it } from "vitest";
 
+import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+
+import slots from "../../../../fuse-core/src/components/chart/format/fixtures/slots.json" with { type: "json" };
 import { clockModel } from "./chart-polar-clock";
 import type { ClockDrawing } from "./chart-polar-context";
-import slots from "./format/fixtures/slots.json" with { type: "json" };
-import { buildCartesianModel } from "./layout/cartesian-model";
 
 const OSLO = "Europe/Oslo";
 

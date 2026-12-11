@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { JUDGES } from "./fixtures/judges";
+import { JUDGES } from "@elmeragroup/fuse-core/components/chart/format/fixtures/judges";
 
 describe("chart formats in this engine", () => {
   it.each(JUDGES)("match the judges of %s", (_, judge) => {

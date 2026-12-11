@@ -11,10 +11,19 @@ import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { flushSync } from "react-dom";
 
+import {
+  TOOLTIP_POSITIONER,
+  tooltipInput,
+  tooltipPopupClass,
+} from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { createTooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
+import type { GlideRoute, TooltipGlider } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-glide";
+import { watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
+
 import { OverlayPortal } from "../overlay/overlay-portal";
 import { useActivePoint } from "./chart-active-point";
 import { useChartFollower } from "./chart-followers";
-import { chartPart } from "./chart-part-marker";
 import { useChartReadout } from "./chart-readout";
 import type { TooltipPlacer } from "./chart-readout-port";
 import { ChartHeldPointContext, ChartLiveContext } from "./chart-scope-contexts";
@@ -22,16 +31,7 @@ import type { HeldPoint } from "./chart-scope-contexts";
 import { useChartStore } from "./chart-store";
 import { useSurfaceInView } from "./chart-surface-in-view";
 import { shareCorridor } from "./chart-tooltip-corridor";
-import { createTooltipGlider } from "./chart-tooltip-glide";
-import type { GlideRoute, TooltipGlider } from "./chart-tooltip-glide";
-import {
-  chartTakesPress,
-  TOOLTIP_POSITIONER,
-  tooltipInput,
-  tooltipPopupClass,
-  watchOverflow,
-  useTooltipOpenedBy,
-} from "./chart-tooltip-popup";
+import { chartTakesPress, useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartLayerProps } from "./chart-types";
 
 /** What a family's Tooltip part passes the shared body. */

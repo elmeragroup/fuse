@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { nextFrames, useFakeFramesAt } from "../../../test/animation-frames";
@@ -20,7 +22,6 @@ import { CaughtError, caughtError } from "../../../test/caught-error";
 import { pointerAt } from "../../../test/chart/marks";
 import { emulateReducedMotion } from "../../../test/reduced-motion";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
-import type { SupportedLocale } from "../../intl/locale-context";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import "./chart.css";

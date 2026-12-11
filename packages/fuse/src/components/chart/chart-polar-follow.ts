@@ -1,5 +1,13 @@
 "use client";
 
+import type { MotionHost } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import {
+  followSettled,
+  followStep,
+  shortTarget,
+} from "@elmeragroup/fuse-core/components/chart/layout/angle-follow";
+import type { AngleFollow } from "@elmeragroup/fuse-core/components/chart/layout/angle-follow";
+import type { Spring } from "@elmeragroup/fuse-core/components/chart/layout/spring";
 /**
  * A polar Root's one angle follower, which turns the clock's Scrubber, the radar's hand, every
  * ActiveDot and the tooltip's lane offset together. A pointer step retargets it, and it keeps its
@@ -13,12 +21,8 @@
  * Each frame it calls its subscribers with the angle it shows, and each one writes attributes and
  * styles. It renders nothing and commits nothing.
  */
-import type { FollowerCause } from "./chart-followers";
-import type { MotionHost } from "./chart-motion";
-import { springTiming } from "./chart-spring";
-import { followSettled, followStep, shortTarget } from "./layout/angle-follow";
-import type { AngleFollow } from "./layout/angle-follow";
-import type { Spring } from "./layout/spring";
+import type { FollowerCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import { springTiming } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
 
 /** The longest frame the follower advances by, so a frame after a stall never leaps. */
 const LONGEST_FRAME_MS = 64;

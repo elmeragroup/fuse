@@ -6,7 +6,8 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
-import { chartPart } from "./chart-part-marker";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import type { LabelPlace } from "./clock-chart-dial";
 
 /**

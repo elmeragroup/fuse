@@ -9,19 +9,21 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref, RefObject } from "react";
 
+import { createChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { IntroPace, PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { writeAttribute } from "./chart-dom";
+import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useClientMount } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
-import { BROWSER_FRAMES, createChartMotion } from "./chart-motion";
-import type { ChartMotion } from "./chart-motion";
 import type { PolarUpdate } from "./chart-polar-context";
 import { introPace } from "./chart-polar-motion";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import { createChartStore } from "./chart-store";
 import type { ChartStore } from "./chart-store";
-import type { IntroPace, PolarIntro } from "./layout/polar-motion";
 
 /** What a polar figure's lifecycle reads from its Root. */
 export type PolarLifecycleInput = {

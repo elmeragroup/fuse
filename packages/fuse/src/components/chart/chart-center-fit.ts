@@ -11,7 +11,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-import { writeAttribute } from "./chart-dom";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 /** How far, in CSS pixels, text may reach past the square before it counts as overflowing. */
 const SLACK = 0.5;

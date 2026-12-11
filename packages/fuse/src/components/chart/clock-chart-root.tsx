@@ -3,8 +3,25 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { colorFamilyError, nonFiniteThresholds } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { nextSlotStart, slotStart } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import type { Interval } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import { buildCartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import { intervalNests } from "@elmeragroup/fuse-core/components/chart/layout/coarse-slots";
+import {
+  ChartCompositionError,
+  ChartDataError,
+  DATA_MESSAGES,
+  dataMessage,
+  isChartDevelopment,
+  issueRecords,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { sameItems as sameList } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import { instantOf } from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
+
 import { useLocale } from "../../intl/locale-context";
-import { colorFamilyError, nonFiniteThresholds } from "./chart-paint";
 import { clockModel } from "./chart-polar-clock";
 import { PolarRoot } from "./chart-polar-root";
 import { sameConfig, sameShallow, useSteady } from "./chart-steady";
@@ -25,22 +42,6 @@ import type {
   ChartXValue,
   XFormat,
 } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { nextSlotStart, slotStart } from "./format/time-format";
-import type { Interval } from "./format/time-format";
-import { buildCartesianModel } from "./layout/cartesian-model";
-import { intervalNests } from "./layout/coarse-slots";
-import {
-  ChartCompositionError,
-  ChartDataError,
-  DATA_MESSAGES,
-  dataMessage,
-  isChartDevelopment,
-  issueRecords,
-} from "./layout/errors";
-import type { IssueRecord } from "./layout/errors";
-import { sameItems as sameList } from "./layout/same-items";
-import { instantOf } from "./layout/x-domain";
 
 /**
  * Props for `ClockChart.Root`, the root of clock charts, one cycle round a calendar dial.

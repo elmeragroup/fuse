@@ -12,7 +12,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-import { writeStyle } from "./chart-dom";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 
 /** Whether the engine trims a text box, as the stylesheet asks it to. */
 let trimmed: boolean | undefined;

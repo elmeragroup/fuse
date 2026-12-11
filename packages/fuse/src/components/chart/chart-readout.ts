@@ -8,14 +8,13 @@
  */
 import { use } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+
 import { useActivePoint } from "./chart-active-point";
 import { ChartReadoutContext } from "./chart-readout-port";
 import type { ChartReadout } from "./chart-readout-port";
 import { ChartLegendSideContext, ChartRowContext } from "./chart-scope-contexts";
-import type { ChartFractionDigits, ChartThresholdSide } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { ChartCompositionError } from "./layout/errors";
+import type { ChartThresholdSide } from "./chart-types";
 
 /**
  * The threshold side a Swatch or a SeriesLabel of one series shows: its legend entry's side, or
@@ -87,40 +86,4 @@ export type ActiveItem = { readonly index: number | null; readonly key: string |
 export function useActiveItem(readout: ChartReadout, live?: boolean): ActiveItem {
   const { index, near } = useActivePoint(readout, live);
   return { index, key: readout.pointKey(index, near) };
-}
-
-/**
- * A share as a percentage at the format's digits, or the dictionary dash.
- *
- * @param locale - The Root's locale.
- * @param share - The share in percent, or null for a zero denominator.
- * @param format - The share's digits.
- * @returns The visual text.
- */
-export function shareText(
-  locale: SupportedLocale,
-  share: number | null,
-  format: ChartFractionDigits | undefined
-): string {
-  if (share === null) return "–";
-  return formatValue(
-    locale,
-    share / 100,
-    {
-      style: "percent",
-      minimumFractionDigits: format?.minimumFractionDigits ?? 0,
-      maximumFractionDigits: shareDigits(format),
-    },
-    "full"
-  ).text;
-}
-
-/**
- * The share digits of a format, which decide how a share set rounds together.
- *
- * @param format - The share's digits.
- * @returns The fraction digits of the printed percentage.
- */
-export function shareDigits(format: ChartFractionDigits | undefined): number {
-  return format?.maximumFractionDigits ?? format?.minimumFractionDigits ?? 0;
 }

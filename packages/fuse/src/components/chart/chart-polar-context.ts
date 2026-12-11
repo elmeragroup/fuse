@@ -5,27 +5,31 @@
  * kernel's, and the context the parts read. A light leaf, so a part reaches its Root without the
  * Root's module.
  */
+import type { ReactElement } from "react";
 import { createContext, use } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
-import type { ChartFollowers } from "./chart-followers";
-import type { ChartMotion } from "./chart-motion";
+import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { SeriesTableContext } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import type { EmphasisEntry } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import type { OptionOrder, TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import type { ClockSlots } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord, WarnOnce } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import type { PolarPoint, Sweep, SweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { RingBand } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import type { ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { PolarFollow } from "./chart-polar-follow";
 import type { ItemSource } from "./chart-polar-item";
 import type { PolarCommitSource } from "./chart-polar-motion";
 import type { PaintedAngles } from "./chart-polar-painted";
-import type { ChartReadout, PointerSlot } from "./chart-readout-port";
-import type { SeriesTableContext } from "./chart-series-readout";
-import type { ChartStore, EmphasisEntry } from "./chart-store";
-import type { OptionOrder, TextContext } from "./chart-text";
+import type { ChartReadout } from "./chart-readout-port";
+import type { ChartStore } from "./chart-store";
 import type { ChartSelectionChangeReason, ChartX, ValueFormat } from "./chart-types";
-import type { FormattedText } from "./format/formatted-text";
-import type { ClockSlots } from "./layout/clock-path";
-import { ChartCompositionError } from "./layout/errors";
-import type { IssueRecord, WarnOnce } from "./layout/errors";
-import type { SliceAngles } from "./layout/pie";
-import type { PolarPoint, Sweep, SweepBox } from "./layout/polar-angle";
-import type { RingBand } from "./layout/rings";
 
 /**
  * What a polar Table builds its table from: a series model's words over its keys, as the radar and
@@ -217,7 +221,7 @@ export type ClockDrawing = {
   /** Root's `yBaseline`, which a Column and an Area need at "zero". */
   readonly baseline: "zero" | "none";
   /** The series model and its words, which the value parts read. */
-  readonly text: TextContext;
+  readonly text: TextContext<ReactElement>;
   /** The slot of an x, or -1 when no slot holds it. */
   readonly slotOf: (x: ChartX) => number;
 };

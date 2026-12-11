@@ -6,21 +6,22 @@
  */
 import type { ReactElement } from "react";
 
-import { chartPart } from "./chart-part-marker";
+import { referenceSentence } from "@elmeragroup/fuse-core/components/chart/chart-reference-text";
+import { slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { formatSlot, isClockInterval } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { slotAngles } from "@elmeragroup/fuse-core/components/chart/layout/clock";
+import { ringPath } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
-import { referenceSentence } from "./chart-reference-text";
-import { slotLabel } from "./chart-text";
 import type { ChartLayerProps, ChartTone, ChartX, ValueFormat, XFormat } from "./chart-types";
 import { labelPlace, slotOfX, spokePath } from "./clock-chart-dial";
 import type { LabelPlace } from "./clock-chart-dial";
 import { PlacedLabel } from "./clock-chart-placed-label";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { formatSlot, isClockInterval } from "./format/time-format";
-import { formatValue } from "./format/value-format";
-import { slotAngles } from "./layout/clock";
-import { ringPath } from "./layout/clock-path";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `ClockChart.ReferenceLine`, a closed part. It takes either `y` or `x`.

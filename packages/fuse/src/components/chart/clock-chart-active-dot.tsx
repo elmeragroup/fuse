@@ -7,16 +7,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
-import { useChartFollower } from "./chart-followers";
-import type { ActiveSlot } from "./chart-followers";
-import type { ChartMotion, MarkValues } from "./chart-motion";
-import type { ClockSeries } from "./chart-polar-context";
-import { STRETCH_SPAN } from "./chart-polar-follow";
-import type { PolarFollow } from "./chart-polar-follow";
-import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
-import type { ChartCurve, ChartLayerProps } from "./chart-types";
-import { seriesCurve, useClockPlacement, useClockSeries } from "./clock-chart-part";
+import type { ChartMotion, MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import {
   clockXY,
   curveIndex,
@@ -24,10 +15,20 @@ import {
   ownerSlot,
   radiusInCurve,
   slotVertex,
-} from "./layout/clock-path";
-import type { CurveIndex } from "./layout/clock-path";
-import { turnOf, viewBoxOf } from "./layout/polar-angle";
-import { pathNumber } from "./layout/rounding";
+} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import type { CurveIndex } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { turnOf, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+
+import { useChartFollower } from "./chart-followers";
+import type { ClockSeries } from "./chart-polar-context";
+import { STRETCH_SPAN } from "./chart-polar-follow";
+import type { PolarFollow } from "./chart-polar-follow";
+import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
+import type { ChartCurve, ChartLayerProps } from "./chart-types";
+import { seriesCurve, useClockPlacement, useClockSeries } from "./clock-chart-part";
 
 /**
  * Props for `ClockChart.ActiveDot`, a closed part.

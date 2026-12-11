@@ -10,29 +10,41 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefCallback, RefObject } from "react";
 
+import type { ValueAxis } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { MotionWriter, WriterLook } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
+import { seriesPaintOf, stackedScaleError } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import type { ChartPaths, PathKind as RouteKind } from "@elmeragroup/fuse-core/components/chart/chart-paths";
+import type { SeriesModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { pathValues, topologyOf } from "@elmeragroup/fuse-core/components/chart/layout/line-path";
+import type { PathTopology } from "@elmeragroup/fuse-core/components/chart/layout/line-path";
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { alongLength, valueAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
+import { seriesPathOf } from "@elmeragroup/fuse-core/components/chart/layout/series-path";
+import {
+  centerAlong,
+  pathAxes,
+  placePath,
+  seriesPathKind,
+  slotStep,
+} from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
+import type {
+  Counted,
+  PathDraw,
+  PathLook,
+  PathMemory,
+} from "@elmeragroup/fuse-core/dom/chart/chart-path-draw";
+
 import type { ChartLayoutContextValue, ChartRootContextValue } from "./chart-context";
-import { useSvgIdPrefix } from "./chart-dom";
-import type { ValueAxis } from "./chart-motion";
 import { useCommitMotion, useMotionMark } from "./chart-motion-mark";
-import type { MotionWriter, WriterLook } from "./chart-motion-mark";
-import { seriesPaintOf, stackedScaleError } from "./chart-paint";
-import type { SeriesPaint } from "./chart-paint";
-import { centerAlong, pathAxes, placePath, seriesPathKind, slotStep } from "./chart-path-draw";
-import type { Counted, PathDraw, PathLook, PathMemory } from "./chart-path-draw";
-import type { ChartPaths, PathKind as RouteKind } from "./chart-paths";
 import { useChartFrame } from "./chart-plot";
 import { usePlotRead } from "./chart-plot-measure";
-import type { ChartPlot } from "./chart-plot-measure";
 import { useIntro } from "./chart-store";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartCurve } from "./chart-types";
-import type { SeriesModel } from "./layout/cartesian-model";
-import { ChartCompositionError } from "./layout/errors";
-import { pathValues, topologyOf } from "./layout/line-path";
-import type { PathTopology } from "./layout/line-path";
-import { alongLength, valueAt } from "./layout/plot-frame";
-import type { PlotFrame } from "./layout/plot-frame";
-import { seriesOf } from "./layout/series-of";
-import { seriesPathOf } from "./layout/series-path";
 
 /** A path mark's handles: its node's ref and the crossfade's group. */
 export type PathMark = {

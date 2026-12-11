@@ -7,23 +7,23 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { useRender } from "@base-ui/react/use-render";
 
-import { OverlayPortal } from "../overlay/overlay-portal";
-import { chartPart } from "./chart-part-marker";
 import {
-  chartTakesPress,
   TOOLTIP_POSITIONER,
   tooltipInput,
   tooltipPopupClass,
-  watchOverflow,
-  useTooltipOpenedBy,
-} from "./chart-tooltip-popup";
+} from "@elmeragroup/fuse-core/components/chart/chart-tooltip-popup";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { dotCenter } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { ROOF_GAP } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { watchOverflow } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-popup";
+
+import { OverlayPortal } from "../overlay/overlay-portal";
+import { chartTakesPress, useTooltipOpenedBy } from "./chart-tooltip-popup";
 import type { ChartDomProps, ChartLayerProps, ValueFormat } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { formatValue } from "./format/value-format";
-import { dotCenter } from "./layout/scatter-frame";
-import { pointOf } from "./layout/scatter-model";
-import type { ScatterModel } from "./layout/scatter-model";
-import { ROOF_GAP } from "./layout/tooltip-place";
 import {
   dotOf,
   scatterPaint,

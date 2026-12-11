@@ -7,9 +7,10 @@
  */
 import { useState } from "react";
 
+import { isThresholdColor } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+
 import type { ChartColor, ChartConfig, ChartSeriesConfig } from "./chart-types";
-import { isThresholdColor } from "./layout/color-key";
-import { sameItems } from "./layout/same-items";
 
 /**
  * Whether two prop values say the same thing, one level deep, as an inline literal rebuilds them:

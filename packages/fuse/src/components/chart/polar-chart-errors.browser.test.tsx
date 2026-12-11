@@ -8,12 +8,13 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
+import { OTHER_KEY } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import type { ChartConfig } from "./chart-types";
 import { ClockChart } from "./clock-chart-namespace";
 import { GaugeChart } from "./gauge-chart-namespace";
-import { OTHER_KEY } from "./layout/pie";
 import { PieChart } from "./pie-chart-namespace";
 import { RadarChart } from "./radar-chart-namespace";
 import { RadialChart } from "./radial-chart-namespace";

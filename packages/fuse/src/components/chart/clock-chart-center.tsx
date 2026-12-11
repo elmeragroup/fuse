@@ -10,17 +10,18 @@
 import { use } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { fallbackSlot, readingAt } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { slotLabel } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { formatValueRun } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+
 import { useActiveIndex } from "./chart-active-point";
 import { useCenterFit } from "./chart-center-fit";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ClockDrawing } from "./chart-polar-context";
 import { ChartHeadlineContext } from "./chart-scope-contexts";
-import { fallbackSlot, readingAt } from "./chart-series-readout";
-import { slotLabel } from "./chart-text";
 import type { ChartFallback, ChartLayerProps, ValueFormat } from "./chart-types";
 import { ChartValueRun } from "./chart-value-run";
-import { formatValueRun } from "./format/value-format";
-import { assertKnownKey } from "./layout/errors";
 
 /**
  * Props for `ClockChart.Center`, a closed part.

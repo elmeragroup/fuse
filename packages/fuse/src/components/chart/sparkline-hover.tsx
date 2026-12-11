@@ -6,13 +6,14 @@ import type { PointerEvent, ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { trackPointer } from "@elmeragroup/fuse-core/components/chart/layout/pointer-speed";
+import type { TrackedPointer } from "@elmeragroup/fuse-core/components/chart/layout/pointer-speed";
+import { followSpring } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import type { Spring } from "@elmeragroup/fuse-core/components/chart/layout/spring";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { glideFrom, snapGlide } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
-import { writeStyle } from "./chart-dom";
-import { glideFrom, snapGlide } from "./chart-spring";
-import { trackPointer } from "./layout/pointer-speed";
-import type { TrackedPointer } from "./layout/pointer-speed";
-import { followSpring } from "./layout/spring";
-import type { Spring } from "./layout/spring";
 import { readPlace, SPARKLINE_MARKER, SPARKLINE_PART } from "./sparkline-marks";
 import type { SparklineMarkPlace } from "./sparkline-marks";
 

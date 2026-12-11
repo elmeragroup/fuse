@@ -8,17 +8,18 @@
  */
 import type { ReactElement } from "react";
 
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
+import { boxPercent, polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { radarRadius, spokeAngle } from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { ringAnchor } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import type { MarkCover } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useLocale } from "../../intl/locale-context";
-import { chartPart } from "./chart-part-marker";
 import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { RadarDrawing } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { labelBound } from "./layout/label-bound";
-import { boxPercent, polarPoint } from "./layout/polar-angle";
-import { radarRadius, spokeAngle } from "./layout/radar";
-import { ringAnchor } from "./layout/ring-labels";
-import type { MarkCover } from "./layout/ring-labels";
 import { spokeLabelFit } from "./radar-chart-dial";
 
 /**

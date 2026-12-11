@@ -8,9 +8,9 @@
  * also keeps what Root measured, CSS pixels per unit of the track's radius and the device pixel
  * ratio, which the notches and a solid fill snap to.
  */
-import type { MarkValues } from "./chart-motion";
-import { NOMINAL_PIXELS } from "./layout/gauge";
-import type { DialPixels } from "./layout/gauge";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { NOMINAL_PIXELS } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { DialPixels } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 
 /** One part's drawing on the frame: a layout, a paint, or both. */
 export type GaugePainter = {

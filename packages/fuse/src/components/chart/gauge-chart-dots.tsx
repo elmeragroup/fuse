@@ -7,15 +7,21 @@
 import { useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
+import {
+  dotRings,
+  GAUGE_RADII,
+  gaugeAngle,
+  reached,
+} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import type { DotRing } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
 import { lightReached, useGaugePainter } from "./gauge-chart-painter";
 import type { GaugeDrawing } from "./gauge-chart-painter";
-import { dotRings, GAUGE_RADII, gaugeAngle, reached } from "./layout/gauge";
-import type { DotRing } from "./layout/gauge";
-import { polarPoint, viewBoxOf } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { pathNumber } from "./layout/rounding";
 
 /**
  * Props for `GaugeChart.Dots`, a closed part.

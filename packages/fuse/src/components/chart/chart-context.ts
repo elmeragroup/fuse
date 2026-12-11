@@ -7,105 +7,32 @@
  * provides its own, so a mark reads the nearest layout without knowing which: its value domain,
  * the frame its motion maps under on a resize, and the registry its reference labels stack in.
  */
+import type { ReactElement } from "react";
 import { use, useLayoutEffect } from "react";
 
+import type { ChartUpdate } from "@elmeragroup/fuse-core/components/chart/chart-commit";
+import type { ChartMotion, FrameOwner } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { ChartPaths } from "@elmeragroup/fuse-core/components/chart/chart-paths";
+import type { EmphasisEntry } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import type { TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { assertKnownKey, ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { WarnOnce } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { SlotScale } from "@elmeragroup/fuse-core/components/chart/layout/slot-scale";
+import type { ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { ChartLabels } from "@elmeragroup/fuse-core/dom/chart/chart-labels";
+import type { PanelEntry } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import type { ChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
+
 import type { AxisRecord } from "./chart-axis-format";
-import type { ChartFollowers } from "./chart-followers";
-import type { ChartLabels } from "./chart-labels";
-import type { ChartMotion, FrameOwner } from "./chart-motion";
-import type { ChartPaths } from "./chart-paths";
-import type { ChartRiders } from "./chart-riders";
 import { ChartLayoutContext, ChartRootContext } from "./chart-scope-contexts";
-import type { ChartStore, EmphasisEntry } from "./chart-store";
-import type { TextContext } from "./chart-text";
+import type { ChartStore } from "./chart-store";
 import type { ChartIntro, ChartRow, ChartSelectionChangeReason } from "./chart-types";
-import type { LayoutInput } from "./layout/cartesian-model";
-import { assertKnownKey, ChartCompositionError } from "./layout/errors";
-import type { WarnOnce } from "./layout/errors";
-import type { PathMotion } from "./layout/path-motion";
-import type { SlotScale } from "./layout/slot-scale";
 
-export { assertKnownKey } from "./layout/errors";
-import type { ValueDomain } from "./layout/value-domain";
-
-/**
- * What produced Root's current model. "initial" is the first render, "range" a commit that changed
- * `xRange` alone, and "data" any other change, which moves the marks that stay.
- */
-export type CommitKind = "initial" | "data" | "range";
-
-/**
- * One change of Root's model. A new object stands for each change, so a mark compares identities
- * to tell a data update it has not drawn yet from a re-render.
- */
-export type ChartUpdate = {
-  readonly kind: CommitKind;
-  /** The key each domain slot's marks render under, by slot index. */
-  readonly keys: readonly string[];
-  /**
-   * Whether a data update relays the plot, as `relaysPlot` decides for what Root sees: it mounts
-   * marks at their targets in coordinates the marks that stay share, so every mark snaps with it.
-   */
-  readonly relays: boolean;
-  /** The value domain each config key drew in before the update. */
-  readonly from: ReadonlyMap<string, readonly [number, number]>;
-  /** The series whose element-form bars or missing ticks the update mounts. */
-  readonly mounted: ReadonlySet<string>;
-  /** The config keys whose marks still glide from an earlier domain as the update starts. */
-  readonly gliding: ReadonlySet<string>;
-  /** What the Panels decide about their own domains, before any mark places. */
-  readonly layouts: LayoutReports;
-  /**
-   * How the update moves the window's slots, as a series path moves along them: a tween, a slide,
-   * a pairing or a crossfade, decided once for every mark that reads it.
-   */
-  readonly window: PathMotion;
-  /**
-   * Whether the update brings a new `data`, compared by identity, or keeps the rows of the commit
-   * before it, as a config change does. Only a new `data` counts toward the cadence a slide is paced
-   * to.
-   */
-  readonly rows: "new" | "same";
-};
-
-/**
- * The decisions the Panels add to a data update as they commit. Root sees a Panel's inputs only
- * once it registers, after the marks place, so each Panel decides whether the update moves its
- * domain in an insertion effect, which runs before any mark's layout effect asks how to place.
- */
-export type LayoutReports = {
-  /** Whether a Panel relays the plot, which snaps every mark of the Root with Root's own decision. */
-  relays: boolean;
-  /** The config keys whose Panel's domain the update moves, so their marks glide between two. */
-  readonly moved: Set<string>;
-};
-
-/**
- * Decides, for a Panel as it commits, whether a data update moves its value domain. A moved
- * domain marks its keys as gliding, and a moved or still gliding domain under which the update
- * mounts a bar relays the plot, as `relaysPlot` rules for Root's default layout.
- *
- * @param update - The update the Panel renders first.
- * @param keys - The Panel's series.
- * @param domain - The Panel's value domain under the update.
- */
-export function reportLayoutDomain(
-  update: ChartUpdate,
-  keys: readonly string[],
-  domain: readonly [number, number]
-): void {
-  if (update.kind !== "data") return;
-  const moved = keys.some((key) => {
-    const from = update.from.get(key);
-    return from !== undefined && (from[0] !== domain[0] || from[1] !== domain[1]);
-  });
-  if (moved) for (const key of keys) update.layouts.moved.add(key);
-  const glides = moved || keys.some((key) => update.gliding.has(key));
-  if (glides && keys.some((key) => update.mounted.has(key))) update.layouts.relays = true;
-}
+export { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { ValueDomain } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
 
 /** What every cartesian part reads from Root. */
-export type ChartRootContextValue = TextContext & {
+export type ChartRootContextValue = TextContext<ReactElement> & {
   /**
    * Root's `xScale`, where the window's slots sit along the slot axis. A linear axis carries each
    * window slot's share of the x domain.
@@ -201,14 +128,6 @@ export type ChartRootContextValue = TextContext & {
    * family renders.
    */
   readonly colorRule: ChartCompositionError | null;
-};
-
-/** What a mounted Panel tells Root: the layout it draws, and its plot for the pointer's pick. */
-export type PanelEntry = {
-  /** The Panel's series, baseline and `yInclude`, from which Root computes its domain as the Panel does. */
-  readonly layout: LayoutInput;
-  /** The Panel's plot element, whose box the pointer's y picks the Panel by. */
-  readonly plot: () => HTMLElement | null;
 };
 
 /** One layout: the y domain, the config keys it covers, its frame and its reference labels. */

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { ValueFormat } from "./chart-types";
-import { labelWidth } from "./layout/label-width";
 
 /** The widest label a sizer has held, and the locale and format it printed in. */
 type Held = { readonly text: string | null; readonly locale: SupportedLocale; readonly format: ValueFormat };

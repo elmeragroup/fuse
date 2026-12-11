@@ -18,22 +18,23 @@
 import { createContext } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
-import type { ChartFollowers } from "./chart-followers";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import type { WarnOnce } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { SlotWindow } from "@elmeragroup/fuse-core/components/chart/layout/slot-window";
+import type { ChartFollowers } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
+import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
+import type { AnchorMeasure, ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { ChartStore } from "./chart-store";
-import type { GlideRoute } from "./chart-tooltip-glide";
 import type {
   ChartFallback,
   ChartPoint,
-  ChartScalar,
   ChartSelectionChangeReason,
   ChartThresholdSide,
   ValueFormat,
   XFormat,
 } from "./chart-types";
-import type { FormattedText } from "./format/formatted-text";
-import type { WarnOnce } from "./layout/errors";
-import type { SlotWindow } from "./layout/slot-window";
 
 /** One legend entry or tooltip row's subject: a series on a cartesian Root, a category on a polar one. */
 export type ReadoutItem = {
@@ -53,19 +54,6 @@ export type ReadoutItem = {
    * legend entry, or null for every other color, which has one entry with no side.
    */
   readonly sides: readonly [ChartThresholdSide, ChartThresholdSide] | null;
-};
-
-/** The index under a pointer and the series nearest to it, or null when none draws there. */
-export type PointerSlot = { readonly slot: number; readonly near: number | null };
-
-/** One measure of a tooltip anchor, in client pixels. */
-export type AnchorMeasure = {
-  /** The box the popup touches. */
-  readonly box: DOMRect;
-  /** How far the popup moves along its side from the box's center to stay inside the Root's box. */
-  readonly shift: number;
-  /** How a step's glide travels to this place. */
-  readonly route: GlideRoute;
 };
 
 /**
@@ -88,9 +76,6 @@ export type AnchorInput = {
   /** A count the tooltip raises to ask Base UI to place the popup again over a fresh measure. */
   readonly measures: number;
 };
-
-/** A point in client pixels. */
-export type ClientPoint = { readonly x: number; readonly y: number };
 
 /** How a family places its tooltip: the anchor, its side, and what the anchor remembers. */
 export type TooltipAnchor = {
@@ -128,58 +113,6 @@ export type TooltipAnchor = {
   readonly sideOffset: (side: string, size: { readonly width: number; readonly height: number }) => number;
   /** How far the popup moves along that side, in the positioner's own pixels. */
   readonly alignOffset: (side: string, positioner: HTMLElement) => number;
-};
-
-/** One table page: its key, the indexes it lists, and its period as the pagination shows and speaks it. */
-export type ChartTablePage = {
-  readonly key: number;
-  readonly slots: readonly number[];
-  readonly label: string;
-  readonly spoken: string;
-};
-
-/**
- * One body cell under its column's key. A "value" cell shows its text with each word in parentheses
- * after it, a "silent" one speaks its words to screen readers alone, as a pending reading does, and
- * a "covered" one renders nothing under a span from a row above. A cell spans `rows` rows.
- */
-export type ChartTableCell =
-  | {
-      readonly kind: "value";
-      readonly key: string;
-      readonly text: FormattedText;
-      readonly words: readonly string[];
-      readonly rows: number;
-    }
-  | { readonly kind: "silent"; readonly key: string; readonly spoken: string; readonly rows: number }
-  | { readonly kind: "covered"; readonly key: string };
-
-/** One body row: its React key, the index it lists, its head cell and its cells. */
-export type ChartTableRow = {
-  readonly key: string | number;
-  readonly slot: number;
-  readonly head: FormattedText;
-  readonly cells: readonly ChartTableCell[];
-};
-
-/** The rows a family's Table part hands the shared table, built a page at a time. */
-export type ChartTableModel = {
-  /** The pages, built on first read. */
-  readonly pages: () => readonly ChartTablePage[];
-  /** The generated caption, the chart name and the period the rows span, as shown and as heard. */
-  readonly caption: () => FormattedText;
-  /** The first column's header. */
-  readonly xHeader: () => string;
-  /** The column headers after the first. */
-  readonly heads: () => readonly FormattedText[];
-  /** The rows of one page. */
-  readonly rows: (page: ChartTablePage) => readonly ChartTableRow[];
-  /** A TableColumn's cell: the Root's own row column at an index. */
-  readonly cell: (slot: number, column: string) => ChartScalar;
-  /** Whether any of the Root's rows holds a column. */
-  readonly hasColumn: (column: string) => boolean;
-  /** The zone a TableColumn's `Date` cells print in. */
-  readonly timeZone: string;
 };
 
 /** What a Root's readout gives the shared parts. */

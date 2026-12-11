@@ -1,5 +1,11 @@
 "use client";
 
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { boxPercent, polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { SweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { angleLabel, rayLabelOffset } from "@elmeragroup/fuse-core/components/chart/layout/polar-labels";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+
 /**
  * The dial geometry the clock's grid, axes, references and hands share: a spoke from the hole to
  * the rim, a label's place past the rim, and the slot of a reference's instant. Each part keeps its
@@ -8,11 +14,6 @@
  */
 import type { ClockDrawing } from "./chart-polar-context";
 import type { ChartX } from "./chart-types";
-import { ChartCompositionError } from "./layout/errors";
-import { boxPercent, polarPoint } from "./layout/polar-angle";
-import type { SweepBox } from "./layout/polar-angle";
-import { angleLabel, rayLabelOffset } from "./layout/polar-labels";
-import { pathNumber } from "./layout/rounding";
 
 /** A label's place past the rim at an angle, reading away from the center, as its point and its alignment. */
 export type LabelPlace = {

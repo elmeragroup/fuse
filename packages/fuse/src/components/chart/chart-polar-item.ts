@@ -9,18 +9,16 @@
  */
 import type { ReactNode } from "react";
 
-import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
-
-import type { SupportedLocale } from "../../intl/locale-context";
-import type { CenterModel, PolarKernel, PolarModel } from "./chart-polar-context";
-import type { ChartReadout, ReadoutItem } from "./chart-readout-port";
-import type { ChartConfig, ChartQuality, ChartRow, ValueFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { POLAR_STRINGS } from "./format/polar-strings";
-import { seriesLabel } from "./format/series-label";
-import { formatValue, sameFormat } from "./format/value-format";
-import { isRoleList, seriesPaint, singleRole } from "./layout/color-key";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { formatValue, sameFormat } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import {
+  isRoleList,
+  seriesPaint,
+  singleRole,
+} from "@elmeragroup/fuse-core/components/chart/layout/color-key";
 import {
   assertKnownKey,
   ChartDataError,
@@ -28,18 +26,35 @@ import {
   dataMessage,
   isChartDevelopment,
   issueRecords,
-} from "./layout/errors";
-import type { IssueRecord } from "./layout/errors";
-import { foldPie, gaugeFill, OTHER_KEY, pieAngles, sliceAt } from "./layout/pie";
-import type { PieRole, SliceAngles } from "./layout/pie";
-import { angleInSweep, pointerAngle } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { readSeries } from "./layout/readings";
-import type { Reading } from "./layout/readings";
-import { ringAngle, ringAt, ringBands, ringFills } from "./layout/rings";
-import type { RingBand, RingFill, RingMaxima } from "./layout/rings";
-import { stringOf } from "./layout/scalar";
-import { roundShares } from "./layout/shares";
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  foldPie,
+  gaugeFill,
+  OTHER_KEY,
+  pieAngles,
+  sliceAt,
+} from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import type { PieRole, SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import { angleInSweep, pointerAngle } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { readSeries } from "@elmeragroup/fuse-core/components/chart/layout/readings";
+import type { Reading } from "@elmeragroup/fuse-core/components/chart/layout/readings";
+import {
+  ringAngle,
+  ringAt,
+  ringBands,
+  ringFills,
+} from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import type { RingBand, RingFill, RingMaxima } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import { stringOf } from "@elmeragroup/fuse-core/components/chart/layout/scalar";
+import { roundShares } from "@elmeragroup/fuse-core/components/chart/layout/shares";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
+import type { CenterModel, PolarKernel, PolarModel } from "./chart-polar-context";
+import type { ChartReadout, ReadoutItem } from "./chart-readout-port";
+import type { ChartConfig, ChartQuality, ChartRow, ValueFormat } from "./chart-types";
 
 /** One item the readout steps through: a kept category, Other or a ring. */
 export type PolarItem = {

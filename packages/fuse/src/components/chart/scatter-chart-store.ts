@@ -9,10 +9,11 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { carryWalk } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+
 import type { DrawGate } from "./chart-draw-gate";
 import { createDrawGate } from "./chart-draw-gate";
-import { carryWalk } from "./layout/scatter-model";
-import type { ScatterModel } from "./layout/scatter-model";
 
 /** Who moved the active point. */
 export type ScatterSource = "pointer" | "keyboard";

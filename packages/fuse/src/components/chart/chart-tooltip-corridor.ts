@@ -6,7 +6,8 @@
  * popup: over the parts it crosses on the way, and across the gap between the plot and the popup,
  * where no plot event reaches it.
  */
-import type { ClientPoint } from "./chart-readout-port";
+import type { ClientPoint } from "@elmeragroup/fuse-core/dom/chart/chart-tooltip-anchor";
+
 import type { ChartStore } from "./chart-store";
 
 /** Whether a pointer that moved from one point to another heads for the open popup. */

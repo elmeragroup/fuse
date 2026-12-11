@@ -3,17 +3,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { coarsestOf, ownSlot } from "@elmeragroup/fuse-core/components/chart/layout/coarse-slots";
+import { optionBand, slotLine, wholeWidth } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { glideFrom, snapGlide, stepSpring } from "@elmeragroup/fuse-core/dom/chart/chart-spring";
+
 import { useChartRoot, usePlotLayout } from "./chart-context";
-import { writeAttribute } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
 import { useChartFrame } from "./chart-plot";
 import { usePlotRead } from "./chart-plot-measure";
 import { ChartCrosshairContext } from "./chart-scope-contexts";
-import { glideFrom, snapGlide, stepSpring } from "./chart-spring";
 import { sameShallow, useSteady } from "./chart-steady";
 import type { ChartLayerProps } from "./chart-types";
-import { coarsestOf, ownSlot } from "./layout/coarse-slots";
-import { optionBand, slotLine, wholeWidth } from "./layout/plot-frame";
 
 /**
  * Props for `Chart.Crosshair`, a closed part. The Crosshairs of several Panels share one active

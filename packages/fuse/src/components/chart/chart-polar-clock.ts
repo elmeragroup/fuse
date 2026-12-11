@@ -1,7 +1,29 @@
 "use client";
 
-import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
+import type { ReactElement } from "react";
 
+import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { chartDescription, optionName } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import type { TextContext } from "@elmeragroup/fuse-core/components/chart/chart-text";
+import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
+import { formatSlot, wallTimes } from "@elmeragroup/fuse-core/components/chart/format/time-format";
+import type { CartesianModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import { clockRadius, instantAngle, slotAngles } from "@elmeragroup/fuse-core/components/chart/layout/clock";
+import type { ClockCycle, RadiusScale } from "@elmeragroup/fuse-core/components/chart/layout/clock";
+import {
+  clockLabelSlots,
+  clockTier,
+  fitClockLabels,
+  pageSlot,
+} from "@elmeragroup/fuse-core/components/chart/layout/clock-labels";
+import { ownerSlot, slotAt } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { isRoleList } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
+import type { IssueRecord } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { labelWidth } from "@elmeragroup/fuse-core/components/chart/layout/label-width";
+import { nearestHeld } from "@elmeragroup/fuse-core/components/chart/layout/near-series";
+import { pointerAngle, sweepOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { slotOf } from "@elmeragroup/fuse-core/components/chart/layout/x-domain";
+import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
 /**
  * A clock's model: the series adapter over the zoned time domain of one cycle. Each slot takes an
  * equal angle from the cycle's start at 12 o'clock, each value its radius under the
@@ -9,26 +31,11 @@ import { countOf } from "@elmeragroup/fuse-core/intl/count-of";
  * the option grammar, the description and the table are the cartesian series ones, and the pick is
  * by angle, then by the nearest series' tip. It reads no plot geometry.
  */
-import type { SupportedLocale } from "../../intl/locale-context";
-import { seriesPaintOf } from "./chart-paint";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import type { ClockDrawing, ClockSeries, PolarModel } from "./chart-polar-context";
 import { seriesReadout } from "./chart-polar-series";
-import { chartDescription, optionName } from "./chart-text";
-import type { TextContext } from "./chart-text";
 import type { ChartConfig, ChartRow, XFormat } from "./chart-types";
-import { POLAR_STRINGS } from "./format/polar-strings";
-import { formatSlot, wallTimes } from "./format/time-format";
-import type { CartesianModel } from "./layout/cartesian-model";
-import { clockRadius, instantAngle, slotAngles } from "./layout/clock";
-import type { ClockCycle, RadiusScale } from "./layout/clock";
-import { clockLabelSlots, clockTier, fitClockLabels, pageSlot } from "./layout/clock-labels";
-import { ownerSlot, slotAt } from "./layout/clock-path";
-import { isRoleList } from "./layout/color-key";
-import type { IssueRecord } from "./layout/errors";
-import { labelWidth } from "./layout/label-width";
-import { nearestHeld } from "./layout/near-series";
-import { pointerAngle, sweepOf } from "./layout/polar-angle";
-import { slotOf } from "./layout/x-domain";
 
 /** The radius a spoke label sits at, as a share of the outer radius. */
 const CLOCK_LABEL_REACH = 1.1;
@@ -57,7 +64,7 @@ export type ClockInput = {
 
 /** A series' numbers at rest and what its slots hold. */
 function clockSeries(
-  context: TextContext,
+  context: TextContext<ReactElement>,
   key: string,
   count: number,
   radius: (value: number) => number,
@@ -161,7 +168,13 @@ function labelsOf(
  */
 export function clockModel(input: ClockInput): PolarModel {
   const { model, config, locale, timeZone, cycle, inner, scale } = input;
-  const context: TextContext = { config, locale, model, xFormat: input.xFormat, now: input.now };
+  const context: TextContext<ReactElement> = {
+    config,
+    locale,
+    model,
+    xFormat: input.xFormat,
+    now: input.now,
+  };
   const starts = model.domain.kind === "time" ? model.domain.starts : [];
   const ends = model.domain.kind === "time" ? model.domain.ends : [];
   const count = starts.length;

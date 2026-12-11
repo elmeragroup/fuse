@@ -9,8 +9,12 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode, RefObject } from "react";
 
+import { PAGE_ROWS } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import type { ChartStrings } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
 import { pageStatus } from "@elmeragroup/fuse-core/components/data-table/data-table-pagination-status";
 import { dataTableStrings } from "@elmeragroup/fuse-core/components/data-table/intl/index";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { useLocalizedStrings } from "../../hooks/use-localized-strings";
@@ -20,12 +24,6 @@ import { CaretLeft } from "../../icons/generated/caret-left";
 import { CaretRight } from "../../icons/generated/caret-right";
 import { Button } from "../button/button";
 import { Table } from "../table/table";
-import { chartPart } from "./chart-part-marker";
-import type { ChartStrings } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-
-/** Above this many rows a chart's table pages. */
-export const PAGE_ROWS = 500;
 
 /**
  * The words a twin cell shows and speaks.

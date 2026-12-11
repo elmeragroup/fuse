@@ -2,13 +2,20 @@
 
 import type { ReactElement } from "react";
 
+import {
+  alongLength,
+  hairline,
+  ruleAcross,
+  slotBand,
+  valueAt,
+} from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { PlotFrame } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { domainShare } from "@elmeragroup/fuse-core/components/chart/layout/tick-fit";
+import type { ValueDomain } from "@elmeragroup/fuse-core/components/chart/layout/value-domain";
+
 import { usePlotLayout, useChartRoot } from "./chart-context";
 import { useChartFrame } from "./chart-plot";
 import type { ChartLayerProps } from "./chart-types";
-import { alongLength, hairline, ruleAcross, slotBand, valueAt } from "./layout/plot-frame";
-import type { PlotFrame } from "./layout/plot-frame";
-import { domainShare } from "./layout/tick-fit";
-import type { ValueDomain } from "./layout/value-domain";
 
 /**
  * Props for `Chart.Grid`, a closed part.

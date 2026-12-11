@@ -8,14 +8,34 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 
-import { useSvgIdPrefix, writeAttribute } from "./chart-dom";
-import { BAR_GLOW, valueGlow } from "./chart-glow-filter";
-import type { MarkValues } from "./chart-motion";
+import { BAR_GLOW } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import {
+  columnAxis,
+  columnFloorSpan,
+  columnSpan,
+  wedgePad,
+} from "@elmeragroup/fuse-core/components/chart/layout/clock";
+import {
+  clockWedges,
+  entranceFrame,
+  slotAt,
+} from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import {
+  DECIMATE_ABOVE,
+  bucketEdges,
+  m4Indexes,
+} from "@elmeragroup/fuse-core/components/chart/layout/decimate";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import type { StackSeat } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
+
+import { valueGlow } from "./chart-glow-filter";
 import type { ClockDrawing, ClockSeries } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useStackSeat } from "./chart-stack-floors";
-import type { StackSeat } from "./chart-stack-floors";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartDatum, ChartLayerProps } from "./chart-types";
 import {
   DIAL_REGION,
@@ -29,10 +49,6 @@ import {
   useClockSeries,
   writeReveal,
 } from "./clock-chart-part";
-import { columnAxis, columnFloorSpan, columnSpan, wedgePad } from "./layout/clock";
-import { clockWedges, entranceFrame, slotAt } from "./layout/clock-path";
-import { DECIMATE_ABOVE, bucketEdges, m4Indexes } from "./layout/decimate";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `ClockChart.Column`, a closed part.

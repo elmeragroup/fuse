@@ -7,7 +7,10 @@
  * Each slot is an attribute object a part spreads, so the density lint and the theme studio read
  * the slot here as a literal `data-slot`.
  */
-import type { SparklinePoint, SparklineSpan } from "./layout/sparkline-layout";
+import type {
+  SparklinePoint,
+  SparklineSpan,
+} from "@elmeragroup/fuse-core/components/chart/layout/sparkline-layout";
 
 /**
  * The private attributes `SparklineHover` finds the svg, each value group and the glide group by.

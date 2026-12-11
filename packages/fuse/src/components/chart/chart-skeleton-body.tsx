@@ -6,10 +6,11 @@
  */
 import type { ReactElement, ReactNode } from "react";
 
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+
 import { useLocale } from "../../intl/locale-context";
 import { Loader } from "../loader/loader";
 import type { ChartDomProps } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
 
 /** What a Skeleton part passes: its variant, its loader's name and the shapes it sketches. */
 export type ChartSkeletonBodyProps = Omit<ChartDomProps<"div">, "children" | "render"> & {

@@ -14,18 +14,26 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { crossfade } from "./chart-crossfade";
-import { useSvgIdPrefix, writeAttribute } from "./chart-dom";
-import type { MarkValues } from "./chart-motion";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { PolarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import {
+  dotsPath,
+  loneVertices,
+  radarAreas,
+  radarEdges,
+  zeroPolygon,
+} from "@elmeragroup/fuse-core/components/chart/layout/radar";
+import { crossfade } from "@elmeragroup/fuse-core/dom/chart/chart-crossfade";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { radarDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { PolarContextValue } from "./chart-polar-context";
 import { PolarHatch } from "./chart-polar-hatch";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { useChartReadout } from "./chart-readout";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartLayerProps } from "./chart-types";
-import type { PolarPoint } from "./layout/polar-angle";
-import { viewBoxOf } from "./layout/polar-angle";
-import { dotsPath, loneVertices, radarAreas, radarEdges, zeroPolygon } from "./layout/radar";
 import { radiiOf, spokeStatesOf, verticesAt } from "./radar-chart-part";
 import type { SpokeStates } from "./radar-chart-part";
 

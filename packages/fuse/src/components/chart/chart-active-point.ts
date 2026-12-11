@@ -10,11 +10,12 @@
  */
 import { use } from "react";
 
+import type { SlotWindow } from "@elmeragroup/fuse-core/components/chart/layout/slot-window";
+
 import { ChartHeldPointContext, ChartLiveContext } from "./chart-scope-contexts";
 import type { HeldPoint } from "./chart-scope-contexts";
 import { useChartStore } from "./chart-store";
 import type { ChartStore } from "./chart-store";
-import type { SlotWindow } from "./layout/slot-window";
 
 /** Where a part reads its active point: the Root's store and its effective window. */
 export type ActiveSource = { readonly store: ChartStore; readonly window: SlotWindow | null };

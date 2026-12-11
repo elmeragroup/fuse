@@ -16,11 +16,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, ReactElement, RefObject } from "react";
 
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
-import type { SupportedLocale } from "../../intl/locale-context";
 import type { TapLift } from "./chart-tap-lift";
-import { CHART_STRINGS } from "./format/chart-strings";
 
 /** One rendered option: the family's own state, its element id, and whether it carries the description. */
 export type HandoffOption<T extends object> = T & {
@@ -134,31 +134,6 @@ export function useGestureEnd<G>(shown: boolean, lift: TapLift, gesture: RefObje
         : undefined,
     [shown, lift, gesture, idle]
   );
-}
-
-/** A step through a surface's data: one either way along the axis, or to either end. */
-export type ListboxStep = "next" | "previous" | "first" | "last";
-
-/**
- * The step a key makes. Arrow directions are physical, so the axis runs left to right under RTL
- * too.
- *
- * @param key - The `KeyboardEvent.key`.
- * @returns The step, or undefined for a key that steps nowhere.
- */
-export function stepOf(key: string): ListboxStep | undefined {
-  switch (key) {
-    case "ArrowRight":
-      return "next";
-    case "ArrowLeft":
-      return "previous";
-    case "Home":
-      return "first";
-    case "End":
-      return "last";
-    default:
-      return undefined;
-  }
 }
 
 /** What names a surface: its Root's id prefix, `aria-label` or `aria-labelledby`, and locale. */

@@ -7,17 +7,18 @@
 import { virtual } from "@guidepup/virtual-screen-reader";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { TIME_CASES } from "@elmeragroup/fuse-core/components/chart/format/fixtures/time-literals";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
+import lastOctober from "../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-daily-2024-10.json" with { type: "json" };
+import thisOctober from "../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-daily-2025-10.json" with { type: "json" };
 import "../../../dist/styles.css";
 import { phrasesAfter, startReader as start } from "../../../test/chart/spoken";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
-import type { SupportedLocale } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import type { ChartQuality } from "./chart-types";
 import "./chart.css";
-import lastOctober from "./format/fixtures/elhub/no1-household-daily-2024-10.json" with { type: "json" };
-import thisOctober from "./format/fixtures/elhub/no1-household-daily-2025-10.json" with { type: "json" };
-import { TIME_CASES } from "./format/fixtures/time-literals";
 
 const LOCALES = ["nb-NO"] as const;
 

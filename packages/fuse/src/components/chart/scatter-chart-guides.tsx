@@ -3,15 +3,20 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
-import { chartPart } from "./chart-part-marker";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { FormattedText } from "@elmeragroup/fuse-core/components/chart/format/formatted-text";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { hairline, ruleAcross } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { valueTop } from "@elmeragroup/fuse-core/components/chart/layout/plot-geometry";
+import {
+  frameX,
+  frameY,
+  referenceInDomains,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import { domainShare, thinValueTicks } from "@elmeragroup/fuse-core/components/chart/layout/tick-fit";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import type { ChartLayerProps, ChartTone, ValueFormat } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import type { FormattedText } from "./format/formatted-text";
-import { formatValue } from "./format/value-format";
-import { hairline, ruleAcross } from "./layout/plot-frame";
-import { valueTop } from "./layout/plot-geometry";
-import { frameX, frameY, referenceInDomains } from "./layout/scatter-frame";
-import { domainShare, thinValueTicks } from "./layout/tick-fit";
 import { useScatterDomains, useScatterFrame, useScatterRoot } from "./scatter-chart-context";
 import { xValueText, yFormatOf } from "./scatter-chart-text";
 

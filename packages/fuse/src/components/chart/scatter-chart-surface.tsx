@@ -3,23 +3,24 @@
 import { useEffect, useRef } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
-import { afterNextPaint } from "./chart-after-paint";
+import type { ScatterDomains } from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
+import { buildPointIndex, nearestPoint } from "@elmeragroup/fuse-core/components/chart/layout/point-index";
+import type { PointIndex } from "@elmeragroup/fuse-core/components/chart/layout/point-index";
+import { dotCenter } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
 import {
-  listboxProps,
-  StatusRegion,
-  stepOf,
-  SurfaceName,
-  useGestureEnd,
-  useOptionHandoff,
-} from "./chart-listbox";
-import { partSelector } from "./chart-part-marker";
+  focusPoint,
+  pointOf,
+  pointShares,
+  stepPoint,
+  walkPosition,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterModel } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { walkStepOf } from "@elmeragroup/fuse-core/components/chart/layout/walk-step";
+import { afterNextPaint } from "@elmeragroup/fuse-core/dom/chart/chart-after-paint";
+import { partSelector } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
+import { listboxProps, StatusRegion, SurfaceName, useGestureEnd, useOptionHandoff } from "./chart-listbox";
 import { useTapLift } from "./chart-tap-lift";
-import type { ScatterDomains } from "./layout/domain-glide";
-import { buildPointIndex, nearestPoint } from "./layout/point-index";
-import type { PointIndex } from "./layout/point-index";
-import { dotCenter } from "./layout/scatter-frame";
-import { focusPoint, pointOf, pointShares, stepPoint, walkPosition } from "./layout/scatter-model";
-import type { ScatterModel } from "./layout/scatter-model";
 import { useScatterFrame, useScatterRoot, useWalkPlace, walkOf } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { useScatterStore } from "./scatter-chart-store";
@@ -185,7 +186,7 @@ export function ScatterSurface({
     if (!(event.target instanceof HTMLElement) || event.target.getAttribute("role") !== "option") return;
     const now = walk();
     const at = now.place ?? place;
-    const step = stepOf(event.key);
+    const step = walkStepOf(event.key);
     const seriesStep = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (step !== undefined) {
       move(stepPoint(model, at, now.focus, step), now.focus);

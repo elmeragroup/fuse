@@ -3,16 +3,31 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { createChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { createDomainGlide } from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
+import type { ScatterDomains } from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
+import { issueMessage, issueRecords } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import {
+  SCATTER_DATA_MESSAGES,
+  buildScatterModel,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type {
+  ScatterIssue,
+  ScatterModel,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { useReducedMotion } from "../../hooks/use-reduced-motion";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { writeAttribute } from "./chart-dom";
+import { BROWSER_FRAMES } from "./chart-browser-frames";
 import { useOpenDrawing } from "./chart-draw-gate";
 import { useEntrance } from "./chart-entrance";
 import { useIssueWarnings } from "./chart-issue-warnings";
-import { BROWSER_FRAMES, createChartMotion } from "./chart-motion";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { useMeasuredPlot } from "./chart-plot-measure";
 import { PlotReadsContext, ScatterPlotContext, ScatterRootContext } from "./chart-scope-contexts";
@@ -28,13 +43,6 @@ import type {
   ChartSeriesKey,
   ValueFormat,
 } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
-import { createDomainGlide } from "./layout/domain-glide";
-import type { ScatterDomains } from "./layout/domain-glide";
-import { issueMessage, issueRecords } from "./layout/errors";
-import { sameItems } from "./layout/same-items";
-import { SCATTER_DATA_MESSAGES, buildScatterModel } from "./layout/scatter-model";
-import type { ScatterIssue, ScatterModel } from "./layout/scatter-model";
 import { createScatterMarks } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 import { createScatterStore } from "./scatter-chart-store";

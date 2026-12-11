@@ -1051,8 +1051,8 @@ export default defineConfig({
         "packages/fuse/src/components/chart/*-namespace.ts",
         "packages/fuse/src/components/chart/*-parts.ts",
         "packages/fuse/src/components/tour/tour-namespace*.ts",
-        "packages/fuse/src/components/chart/format/**/*.ts",
-        "packages/fuse/src/components/chart/layout/**/*.ts",
+        "packages/fuse-core/src/components/chart/**/*.ts",
+        "packages/fuse-core/src/dom/chart/**/*.ts",
         "packages/fuse/src/components/checkbox/checkbox-item.tsx",
         "packages/fuse/src/components/radio-group/radio-item.tsx",
         "packages/fuse/src/components/selection-item/selection-item-sub-section.tsx",
@@ -1063,7 +1063,11 @@ export default defineConfig({
     },
     {
       // A chart warns through its Root's `useIssueWarnings`, which warns once per rule and subject.
-      files: ["packages/fuse/src/components/chart/**/*.{ts,tsx}"],
+      files: [
+        "packages/fuse/src/components/chart/**/*.{ts,tsx}",
+        "packages/fuse-core/src/components/chart/**/*.ts",
+        "packages/fuse-core/src/dom/chart/**/*.ts",
+      ],
       rules: {
         "no-console": "error",
       },
@@ -1095,7 +1099,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/fuse/src/components/chart/**/*.{ts,tsx}"],
+      files: [
+        "packages/fuse/src/components/chart/**/*.{ts,tsx}",
+        "packages/fuse-core/src/components/chart/**/*.ts",
+        "packages/fuse-core/src/dom/chart/**/*.ts",
+      ],
       rules: {
         "fuse/no-color-literal": "error",
         "fuse/no-display-name-assignment": "error",

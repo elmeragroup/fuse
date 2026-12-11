@@ -3,6 +3,10 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { OTHER_KEY } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import { parseSweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { useLocale } from "../../intl/locale-context";
 import { pieModel } from "./chart-polar-item";
 import { PolarRoot } from "./chart-polar-root";
@@ -20,9 +24,6 @@ import type {
   ChartSeriesKey,
   ValueFormat,
 } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { OTHER_KEY } from "./layout/pie";
-import { parseSweep } from "./layout/polar-angle";
 
 /**
  * Props for `PieChart.Root`, the root of pie and donut charts and of gauge pies.

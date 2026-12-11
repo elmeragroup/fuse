@@ -6,10 +6,12 @@ import type { ReactElement, ReactNode } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { shareDigits, shareText } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { ToggleGroupItem, ToggleGroupRoot } from "../toggle-group/toggle-group";
 import { useActiveIndex } from "./chart-active-point";
-import { chartPart } from "./chart-part-marker";
-import { shareDigits, shareText, useChartReadout, useReadoutKey } from "./chart-readout";
+import { useChartReadout, useReadoutKey } from "./chart-readout";
 import { ChartSelectionContext } from "./chart-readout-port";
 import type { ChartReadout } from "./chart-readout-port";
 import { ChartLegendSideContext, ChartRowContext } from "./chart-scope-contexts";

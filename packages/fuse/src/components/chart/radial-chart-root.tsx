@@ -3,6 +3,11 @@
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { seriesLabel } from "@elmeragroup/fuse-core/components/chart/format/series-label";
+import { parseSweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { RingMaxima } from "@elmeragroup/fuse-core/components/chart/layout/rings";
+import { numberOf } from "@elmeragroup/fuse-core/components/chart/layout/scalar";
+
 import { useLocale } from "../../intl/locale-context";
 import { radialModel } from "./chart-polar-item";
 import { PolarRoot } from "./chart-polar-root";
@@ -20,10 +25,6 @@ import type {
   ChartSeriesKey,
   ValueFormat,
 } from "./chart-types";
-import { seriesLabel } from "./format/series-label";
-import { parseSweep } from "./layout/polar-angle";
-import type { RingMaxima } from "./layout/rings";
-import { numberOf } from "./layout/scalar";
 
 /**
  * Props for `RadialChart.Root`, the root of radial bar charts, one ring per row.

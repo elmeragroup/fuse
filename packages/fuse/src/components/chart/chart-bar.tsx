@@ -3,27 +3,32 @@
 import { createContext, use, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { datumSlots, drawnValues } from "@elmeragroup/fuse-core/components/chart/chart-datum";
+import { BAR_GLOW, plotGlowRegion } from "@elmeragroup/fuse-core/components/chart/chart-glow";
+import { seriesPaintOf } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { barForm, drawnBarVariant } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import type { SeriesModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import {
+  ChartCompositionError,
+  isChartDevelopment,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { WHOLE_BAND } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type { BarMetrics, SubBand } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { SeriesPaths } from "./chart-bar-paths";
 import { ActiveBar, SeriesBars } from "./chart-bar-series";
 import { assertKnownKey, assertLayoutKey, usePlotLayout, useChartRoot, useSeriesPart } from "./chart-context";
 import type { ChartRootContextValue } from "./chart-context";
-import { datumSlots } from "./chart-datum";
-import { useSvgIdPrefix } from "./chart-dom";
-import { BAR_GLOW, plotGlowRegion, valueGlow } from "./chart-glow-filter";
-import { seriesPaintOf } from "./chart-paint";
-import { chartPart } from "./chart-part-marker";
+import { valueGlow } from "./chart-glow-filter";
 import { useBarMetrics, useChartFrame } from "./chart-plot";
 import { useSeriesOwner } from "./chart-series-path";
 import { sameShallow, useSteady } from "./chart-steady";
 import { usePhase } from "./chart-store";
+import { useSvgIdPrefix } from "./chart-svg-id";
 import type { ChartDatum, ChartLayerProps } from "./chart-types";
-import { barForm, drawnBarVariant } from "./layout/bar-geometry";
-import type { SeriesModel } from "./layout/cartesian-model";
-import { ChartCompositionError, isChartDevelopment } from "./layout/errors";
-import { WHOLE_BAND } from "./layout/plot-frame";
-import type { BarMetrics, SubBand } from "./layout/plot-frame";
-import { sameItems } from "./layout/same-items";
-import { seriesOf } from "./layout/series-of";
 
 /**
  * Props for `Chart.Bar`, a closed part.
@@ -82,21 +87,6 @@ type BarGroupValue = {
 
 const ChartBarGroupContext = createContext<BarGroupValue | null>(null);
 
-/** The value a Bar draws at each slot, the stack total for a stacked key. */
-function drawnValues(context: ChartRootContextValue, series: SeriesModel): (number | null)[] {
-  const keys = context.model.stacks.find(({ id }) => id === series.stack)?.keys ?? [series.key];
-  const members = context.model.series.filter(({ key }) => keys.includes(key));
-  return series.readings.map((reading, slot) => {
-    if (reading.kind !== "reading") return null;
-    let total = 0;
-    for (const member of members) {
-      const other = member.readings[slot];
-      if (other?.kind === "reading") total += other.value;
-    }
-    return total;
-  });
-}
-
 /** The slots a Bar's `emphasis` selects, compared on the values it draws. */
 function emphasisSlots(
   context: ChartRootContextValue,
@@ -104,7 +94,7 @@ function emphasisSlots(
   emphasis: ChartDatum | undefined
 ): number[] {
   if (emphasis === undefined || series === undefined) return [];
-  return datumSlots(context, "Chart.Bar", series, emphasis, drawnValues(context, series));
+  return datumSlots(context, "Chart.Bar", series, emphasis, drawnValues(context.model, series));
 }
 
 /**

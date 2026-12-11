@@ -5,13 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import year from "../../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 import "../../../dist/styles.css";
 import { renderThemed } from "../../../test/themed-browser-render";
 import { LocaleProvider } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import type { ChartConfig } from "./chart-types";
 import "./chart.css";
-import year from "./format/fixtures/elhub/no1-household-hourly-2025-10_2026-09.json" with { type: "json" };
 
 const CONFIG = {
   kwh: { label: "Forbruk", color: "chart-1", format: { preset: "energy", unit: "kWh" } },

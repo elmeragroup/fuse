@@ -9,10 +9,11 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import { Empty } from "../empty/empty";
 import type { ChartDomProps } from "./chart-types";
-import { CHART_STRINGS } from "./format/chart-strings";
 
 /** What an Empty part passes from its Root: the locale its default words read and whether no datum draws. */
 export type ChartEmptyBodyProps = ChartDomProps<"div"> & {

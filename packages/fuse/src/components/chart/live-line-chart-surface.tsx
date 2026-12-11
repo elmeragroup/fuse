@@ -8,9 +8,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { FocusEvent, KeyboardEvent, PointerEvent, ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
-import { listboxProps, stepOf, SurfaceName, useOptionHandoff } from "./chart-listbox";
-import type { LiveClock, LiveFrame } from "./layout/live-clock";
+import type { LiveClock, LiveFrame } from "@elmeragroup/fuse-core/components/chart/layout/live-clock";
 import {
   indexAt,
   lineValueAt,
@@ -21,8 +19,16 @@ import {
   nearestIndex,
   stepIndex,
   walkRange,
-} from "./layout/live-window";
-import type { LiveGeometry, LivePoint, LiveStep } from "./layout/live-window";
+} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import type {
+  LiveGeometry,
+  LivePoint,
+  LiveStep,
+} from "@elmeragroup/fuse-core/components/chart/layout/live-window";
+import { walkStepOf } from "@elmeragroup/fuse-core/components/chart/layout/walk-step";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
+import { listboxProps, SurfaceName, useOptionHandoff } from "./chart-listbox";
 import {
   useLiveActive,
   useLiveFrame,
@@ -222,7 +228,7 @@ export function LiveSurface({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (!(event.target instanceof HTMLElement) || event.target.getAttribute("role") !== "option") return;
-    const to = stepOf(event.key);
+    const to = walkStepOf(event.key);
     if (to !== undefined) step(to);
     else if (event.key === "Escape") {
       if (store.active() === null) return;

@@ -11,8 +11,10 @@
  */
 import { createContext } from "react";
 
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+
 import type { ChartLayoutContextValue, ChartRootContextValue } from "./chart-context";
-import type { ChartPlot, PlotReads } from "./chart-plot-measure";
+import type { PlotReads } from "./chart-plot-measure";
 import type { ChartThresholdSide } from "./chart-types";
 import type { LiveLineRootContextValue } from "./live-line-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";

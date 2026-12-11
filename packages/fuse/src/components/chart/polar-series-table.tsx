@@ -8,9 +8,10 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
+import type { ChartTableModel } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { seriesTable } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+
 import { usePolarContext } from "./chart-polar-context";
-import type { ChartTableModel } from "./chart-readout-port";
-import { seriesTable } from "./chart-series-readout";
 import { ChartTableBody } from "./chart-table-body";
 import type { ChartTableProps } from "./chart-table-body";
 

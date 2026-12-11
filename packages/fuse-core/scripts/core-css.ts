@@ -3,7 +3,8 @@
  * `fuse.css` with the private sheets it imports, and the standalone `styles.css` compiled from the
  * renderer's built JS.
  */
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { Features, browserslistToTargets, transform } from "lightningcss";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { generateThemesCss } from "../src/theme/generate-css.ts";
@@ -31,6 +32,44 @@ export function writeCoreSheets(packageRoot: string, distDir: string): void {
   for (const sheet of ["fuse.css", ...FUSE_CSS_PRIVATE_SHEETS]) {
     copyFileSync(join(coreStyles, sheet), join(distDir, "styles", sheet));
   }
+}
+
+/** A renderer's browser floor: the oldest version of each engine its shipped CSS must work in. */
+export type BrowserFloor = { readonly chrome: string; readonly safari: string; readonly firefox: string };
+
+/**
+ * The lowerings Tailwind's `--optimize` pass leaves out, so a sheet compiled at a floor keeps
+ * logical properties, `:dir()` and `light-dark()` as written, as `styles.css` does, and the
+ * browser-floor gate still sees them.
+ */
+const FLOOR_EXCLUDE = Features.LogicalProperties | Features.DirSelector | Features.LightDark;
+
+/**
+ * Compiles core's chart sheet to a renderer's `chart.css` at that renderer's floor, as Lightning CSS
+ * targets, the same ones Tailwind's `--optimize` pass uses. iOS Safari takes the Safari version, as
+ * it does in Tailwind's list. The pass runs unminified: it adds the `-webkit-` prefixes the floor
+ * needs, such as `-webkit-mask-image` below Chrome 120 and `-webkit-print-color-adjust` below
+ * Chrome 136, and drops the source's comments. The sheet's rules key on `data-slot` and the
+ * chart's data attributes, so both renderers' markup reads it.
+ *
+ * @param packageRoot - The renderer's directory, which links core.
+ * @param output - The `chart.css` to write.
+ * @param floor - The renderer's browser floor.
+ */
+export function compileChartCss(packageRoot: string, output: string, floor: BrowserFloor): void {
+  const source = join(coreSourceRoot(packageRoot), "components/chart/chart.css");
+  const compiled = transform({
+    filename: source,
+    code: readFileSync(source),
+    targets: browserslistToTargets([
+      `chrome ${floor.chrome}`,
+      `safari ${floor.safari}`,
+      `ios_saf ${floor.safari}`,
+      `firefox ${floor.firefox}`,
+    ]),
+    exclude: FLOOR_EXCLUDE,
+  });
+  writeFileSync(output, compiled.code);
 }
 
 /**

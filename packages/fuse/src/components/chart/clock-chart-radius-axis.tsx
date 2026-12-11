@@ -8,17 +8,18 @@
 import { useMemo } from "react";
 import type { ReactElement } from "react";
 
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { ownerSlot, slotAt } from "@elmeragroup/fuse-core/components/chart/layout/clock-path";
+import { labelBound } from "@elmeragroup/fuse-core/components/chart/layout/label-bound";
+import { boxPercent, turnOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { ringAnchor } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import type { MarkCover } from "@elmeragroup/fuse-core/components/chart/layout/ring-labels";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useLocale } from "../../intl/locale-context";
-import { chartPart } from "./chart-part-marker";
 import { clockDrawingIn, usePolarContext } from "./chart-polar-context";
 import type { ClockDrawing } from "./chart-polar-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { ownerSlot, slotAt } from "./layout/clock-path";
-import { labelBound } from "./layout/label-bound";
-import { boxPercent, turnOf } from "./layout/polar-angle";
-import { ringAnchor } from "./layout/ring-labels";
-import type { MarkCover } from "./layout/ring-labels";
 
 /**
  * Props for `ClockChart.RadiusAxis`, a closed part.

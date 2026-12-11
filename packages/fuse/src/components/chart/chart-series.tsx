@@ -5,9 +5,10 @@ import type { ReactElement } from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 
+import { seriesPaint } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
+
 import { useActiveItem, useChartReadout, useLegendSide, useReadoutKey } from "./chart-readout";
 import type { ChartDomProps } from "./chart-types";
-import { seriesPaint } from "./layout/color-key";
 
 /**
  * Props for `Chart.Swatch`, a `span` with Base UI's `render`.

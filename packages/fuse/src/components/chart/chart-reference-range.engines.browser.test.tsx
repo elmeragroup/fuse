@@ -14,11 +14,12 @@
 // template, the range words and the dictionary's join of a date and a time write ordinary spaces.
 import { describe, expect, it } from "vitest";
 
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import "../../../dist/styles.css";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
 import { expectVisuallyHidden } from "../../../test/visually-hidden";
 import { LocaleProvider } from "../../intl/locale-context";
-import type { SupportedLocale } from "../../intl/locale-context";
 import { Chart } from "./chart-namespace";
 import type { Interval, XFormat } from "./chart-types";
 import "./chart.css";

@@ -3,22 +3,24 @@
 import { use, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { reportLayoutDomain } from "@elmeragroup/fuse-core/components/chart/chart-commit";
+import { createFrameOwner } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { colorFamilyError } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { layoutDomain } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import type { LayoutInput } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import { createChartLabels } from "@elmeragroup/fuse-core/dom/chart/chart-labels";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import type { SkeletonPart } from "../../theme/tokens/skeleton-roles";
-import { assertKnownKey, reportLayoutDomain, useChartRoot } from "./chart-context";
+import { assertKnownKey, useChartRoot } from "./chart-context";
 import type { ChartLayoutContextValue } from "./chart-context";
-import { createChartLabels } from "./chart-labels";
-import { createFrameOwner } from "./chart-motion";
-import { colorFamilyError } from "./chart-paint";
-import { chartPart } from "./chart-part-marker";
 import { usePanelPlot } from "./chart-plot";
 import { ChartLayoutContext, ChartPlotContext, PlotReadsContext } from "./chart-scope-contexts";
 import { PlotLoader } from "./chart-skeleton";
 import { useSteady } from "./chart-steady";
 import type { ChartConfig, ChartLayerProps } from "./chart-types";
-import { layoutDomain } from "./layout/cartesian-model";
-import type { LayoutInput } from "./layout/cartesian-model";
-import { ChartCompositionError } from "./layout/errors";
-import { sameItems } from "./layout/same-items";
 
 /**
  * Props for `Chart.Panel`, a closed part.

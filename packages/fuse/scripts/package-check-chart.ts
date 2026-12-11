@@ -314,7 +314,7 @@ function partsSource(parts: string): string {
 }
 
 /** The cartesian parts whose route ships everything the clock rule names, its control. */
-const CLOCK_CONTROL_PARTS = "Chart.Root, Chart.Line, Chart.Bar, Chart.Tooltip, Chart.Table";
+const CLOCK_CONTROL_PARTS = "Chart.Root, Chart.XAxis, Chart.Line, Chart.Bar, Chart.Tooltip, Chart.Table";
 
 /** What an item route, Pie or Radial, must not ship: the polar rule and the series model. */
 const ITEM_ROUTE_FORBIDDEN: readonly Forbidden[] = [...POLAR_ROUTE_FORBIDDEN, ...SERIES_MODEL];
@@ -361,8 +361,8 @@ const BAR_PARTS = "Chart.Root, Chart.Grid, Chart.XAxis, Chart.YAxis, Chart.Bar";
  * and Pie's and Radial's ship no series model either. A control route that adds Tooltip,
  * Table and LegendToggleGroup to the bar route must trip each of the bar route's rules, the
  * scatter rules and the polar rules, so a detector that stops seeing them fails too. A clock route
- * also ships no cartesian plot geometry or path code, which a route of Chart's Line, Bar, Tooltip
- * and Table must trip. The radar namespace, which reads the series model, is the control for the
+ * also ships no cartesian plot geometry or path code, which a route of Chart's XAxis, Line, Bar,
+ * Tooltip and Table must trip. The radar namespace, which reads the series model, is the control for the
  * item rules' series model. A route of one polar part alone ships none of its siblings, and the
  * siblings' route trips each of its rules. The oracle is rolldown's module and import lists
  * per chunk and the package's `sideEffects` field, which lets a bundler drop every module a route
@@ -532,8 +532,8 @@ export async function checkPackedChartBundles(extracted: string): Promise<string
     if (polarBlind.length > 0) {
       throw new Error(`the bar control route trips no polar rule for ${polarBlind.join(", ")}`);
     }
-    // A cartesian route with a Line, a Bar, the Tooltip and the Table ships every module the clock
-    // rule names, so it must trip each of them.
+    // A cartesian route with an XAxis, a Line, a Bar, the Tooltip and the Table ships every module
+    // the clock rule names, so it must trip each of them.
     const clockBlind = blindRules(clockControl, CLOCK_ROUTE_FORBIDDEN);
     if (clockBlind.length > 0) {
       throw new Error(`the clock control route trips no clock rule for ${clockBlind.join(", ")}`);

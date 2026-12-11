@@ -13,13 +13,23 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefCallback } from "react";
 
-import { SAME_PLOT } from "./chart-motion";
-import type { ChartMotion, MarkValues, Placement } from "./chart-motion";
+import { SAME_PLOT } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type {
+  ChartMotion,
+  MarkValues,
+  Placement,
+} from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import {
+  cssTime,
+  DEFAULT_PACE,
+  introDelay,
+  introTiming,
+} from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import type { IntroPace, PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+
 import type { PolarUpdate } from "./chart-polar-context";
 import type { ChartStore } from "./chart-store";
-import { cssTime, DEFAULT_PACE, introDelay, introTiming } from "./layout/polar-motion";
-import type { IntroPace, PolarIntro } from "./layout/polar-motion";
-import { sameItems } from "./layout/same-items";
 
 /** Writes the loop's numbers onto a polar mark's node, in the look it draws. */
 export type PolarWriter<T extends Element, L> = (node: T, look: L, values: MarkValues) => void;

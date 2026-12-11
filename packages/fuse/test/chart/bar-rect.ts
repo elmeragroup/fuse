@@ -1,9 +1,14 @@
 /**
  * A bar's drawn rectangle in plot pixels, which the bar layout's unit suites share.
  */
-import { barGeometry, geometryRect } from "../../src/components/chart/layout/bar-geometry";
-import type { BarCell } from "../../src/components/chart/layout/bar-geometry";
-import type { BarMetrics, PlotFrame, PlotRect, SubBand } from "../../src/components/chart/layout/plot-frame";
+import { barGeometry, geometryRect } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import type { BarCell } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import type {
+  BarMetrics,
+  PlotFrame,
+  PlotRect,
+  SubBand,
+} from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
 
 /**
  * The rectangle a bar cell draws.

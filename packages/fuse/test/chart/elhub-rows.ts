@@ -3,8 +3,8 @@
  * `meteringPointCount`, the per-meter consumption SCENARIOS.md's household rule names. The rows are
  * inputs, never expectations.
  */
-import fallBack from "../../src/components/chart/format/fixtures/elhub/no1-consumption-2025-10-26.json" with { type: "json" };
-import normalDay from "../../src/components/chart/format/fixtures/elhub/no1-consumption-2026-10-16.json" with { type: "json" };
+import fallBack from "../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-consumption-2025-10-26.json" with { type: "json" };
+import normalDay from "../../../fuse-core/src/components/chart/format/fixtures/elhub/no1-consumption-2026-10-16.json" with { type: "json" };
 
 /** One hour of NO1 consumption per metering point. */
 export type HourRow = { readonly start: Date; readonly household: number; readonly cabin: number };

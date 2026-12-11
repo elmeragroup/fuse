@@ -3,9 +3,26 @@
 import { use, useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { pointAxes } from "@elmeragroup/fuse-core/components/chart/chart-attached";
+import { fallbackSlot, readingAt } from "@elmeragroup/fuse-core/components/chart/chart-series-table";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { barEndValue, barTip } from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import { centerOf } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { slotCenter, valueTop } from "@elmeragroup/fuse-core/components/chart/layout/plot-geometry";
+import { seriesOf } from "@elmeragroup/fuse-core/components/chart/layout/series-of";
+import {
+  cellAt,
+  drawValue,
+  drawValueLine,
+  joinValue,
+  PILL_COPY,
+} from "@elmeragroup/fuse-core/dom/chart/chart-active-value";
+import type { FollowerLook } from "@elmeragroup/fuse-core/dom/chart/chart-active-value";
+import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useActiveIndex } from "./chart-active-point";
-import { attachJoin, copyBefore, pointAxes, useAttachedMark } from "./chart-attached";
-import type { AttachedCopy, FollowerJoin } from "./chart-attached";
+import { useAttachedMark } from "./chart-attached";
 import {
   assertKnownKey,
   assertLayoutKey,
@@ -15,22 +32,11 @@ import {
   useSeriesPart,
 } from "./chart-context";
 import type { ChartRootContextValue } from "./chart-context";
-import { partsCache, writeAttribute, writeAttributes, writeStyle } from "./chart-dom";
 import { useChartFollower } from "./chart-followers";
-import type { JoinLead, MarkValues } from "./chart-motion";
 import { useFirstDraw } from "./chart-motion-mark";
-import { chartPart, partSelector } from "./chart-part-marker";
 import { useChartFrame } from "./chart-plot";
 import { ChartDatumContext, ChartHeadlineContext } from "./chart-scope-contexts";
-import { fallbackSlot, readingAt } from "./chart-series-readout";
 import type { ChartFallback, ChartLayerProps, ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { barCellAt, barEndValue, barTip } from "./layout/bar-geometry";
-import type { BarCell } from "./layout/bar-geometry";
-import { centerOf, hairline, ruleAcross, slotShare, snapAcross, valueShare } from "./layout/plot-frame";
-import type { PlotFrame } from "./layout/plot-frame";
-import { slotCenter, valueTop } from "./layout/plot-geometry";
-import { seriesOf } from "./layout/series-of";
 
 /**
  * Props for `Chart.ActiveValue`, a closed part.
@@ -60,12 +66,6 @@ export type ChartActiveValueLineProps = ChartLayerProps & {
   /** A `ValueLabel` adds the value as a pill at the value axis. */
   children?: ReactNode;
 };
-
-/** The bar a series draws at a slot, whose end the value followers sit at. Null where it draws none. */
-function cellAt(context: ChartRootContextValue, dataKey: string, slot: number | null): BarCell | null {
-  const series = seriesOf(context.model, dataKey);
-  return series === undefined || slot === null ? null : barCellAt(context.model, series, slot);
-}
 
 /**
  * The value at the active slot, or the `fallback` value when nothing is active.
@@ -120,73 +120,6 @@ export function ChartActiveValue({
 }
 
 /**
- * How a value follower joins what it marks: the bar at its series and slot, or a Bar's columns in
- * the path form, and the series' line where no Bar draws it, so every coordinate it draws is the
- * bar's or the vertex's, at rest and in a tween. Inside a BarGroup it centers over its own bar, as
- * a Marker does.
- */
-function joinValue(
-  context: ChartRootContextValue,
-  dataKey: string,
-  slot: number | null,
-  fromPoint: (point: MarkValues) => MarkValues,
-  rest: MarkValues
-): FollowerJoin | undefined {
-  const series = seriesOf(context.model, dataKey);
-  if (series === undefined || slot === null) return undefined;
-  const join = attachJoin(context, series, [slot], rest, "bar");
-  return join === undefined
-    ? undefined
-    : {
-        leads: join.leads.map((lead): JoinLead => {
-          // Each lead reads or moves as many of the follower's numbers as one point gives it.
-          const size = fromPoint([0, 0]).length;
-          if ("clock" in lead) return { anchor: lead.anchor, clock: size };
-          const { anchor, pick, rest: resting } = lead;
-          return {
-            anchor,
-            size,
-            pick: (values: MarkValues) => fromPoint(pick(values)),
-            rest: resting === undefined ? undefined : (values: MarkValues) => fromPoint(resting(values)),
-          };
-        }),
-        crossfade: join.crossfade,
-      };
-}
-
-/** What a value follower's writer reads: the frame it draws in, or null before Root measures it. */
-type FollowerLook = { readonly frame: PlotFrame | null };
-
-/** Draws ActiveValue at the loop's numbers, its center along the slot axis and its tip. */
-function drawValue(span: HTMLSpanElement, look: FollowerLook, values: MarkValues): void {
-  const { frame } = look;
-  if (frame === null) return;
-  const [center = 0, end = 0] = values;
-  writeStyle(span, "--chart-value-at", String(slotShare(frame, center) / 100));
-  // The tip tweens unsnapped, as the bar's does, and draws on the pixel the bar's edge takes.
-  writeStyle(span, "--chart-value-top", `${String(valueShare(frame, snapAcross(frame, end)))}%`);
-}
-
-/** The active value line's rule, found once per commit of its mark. */
-const valueRule = partsCache((box) =>
-  box.querySelector<SVGLineElement>(`:scope > svg > ${partSelector("active-value-rule")}`)
-);
-
-/** Draws the active value line at the loop's number, the tip, across the whole plot. */
-function drawValueLine(box: HTMLDivElement, look: FollowerLook, values: MarkValues): void {
-  const { frame } = look;
-  if (frame === null) return;
-  const [end = 0] = values;
-  // The pill reads the drawn end as its share of the plot from the value axis's maximum. The tip
-  // tweens unsnapped, as the bar's does, and draws on the pixel the bar's edge takes.
-  writeStyle(box, "--chart-line-top", `${String(valueShare(frame, snapAcross(frame, end)))}%`);
-  // The rule's width, which its stroke and the pill's centering read.
-  writeStyle(box, "--_rule-width", `${String(hairline(frame.box))}px`);
-  const direction = frame.orientation === "vertical" ? "horizontal" : "vertical";
-  writeAttributes(valueRule(box), ruleAcross(frame.box, direction, end));
-}
-
-/**
  * An ActiveValue placed directly in Root: plot output above the active bar's far end, or above the
  * fallback datum while nothing is active. Root moves it with the pointer, and it moves with the
  * bars on a data update.
@@ -227,12 +160,12 @@ function PlotValue({
     const center =
       drawn === null || window === null || shown === null ? 0 : centerOf(drawn.frame, shown - window.first);
     // The value joins what draws its slot, so a step onto a bar mid-update draws at that bar's tip.
-    const cell = cellAt(context, dataKey, shown);
+    const cell = cellAt(context.model, dataKey, shown);
     const tip = drawn === null || cell === null ? 0 : barTip(drawn.frame, cell);
     // The value crossfades with the path it sits on, its old text included.
     attach(
       cause,
-      joinValue(context, dataKey, shown, (point) => point, [center, tip]),
+      joinValue(context, seriesOf(context.model, dataKey), shown, (point) => point, [center, tip]),
       drawn === null || window === null || shown === null || cell === null ? null : [center, tip]
     );
   });
@@ -240,7 +173,7 @@ function PlotValue({
   // plot. The loop draws it from its first placement on, so React writes the first measured shares
   // once.
   const shares = () => {
-    const resting = cellAt(context, dataKey, slot);
+    const resting = cellAt(context.model, dataKey, slot);
     const at = window === null || slot === null ? 0 : slotCenter(window, slot, context.xScale);
     const top = resting === null ? 0 : valueTop(y, barEndValue(resting));
     return { "--chart-value-at": at, "--chart-value-top": `${String(top)}%` };
@@ -265,16 +198,6 @@ function PlotValue({
     </>
   );
 }
-
-/**
- * The value line's pill text follows the active slot, which a pointer step changes, so the line
- * keeps no copy of its own. A crossfade copies the live line and gives its pill the text it showed
- * before the update.
- */
-const PILL_COPY: AttachedCopy = {
-  keep: (live) => live,
-  outgoing: (live, _before, update) => copyBefore(live, update),
-};
 
 /**
  * A line across the plot at the active value. A `ValueLabel` child adds the value as a pill at the
@@ -308,7 +231,7 @@ export function ChartActiveValueLine({
   );
   useChartFollower("Chart.ActiveValueLine", (active, cause) => {
     // The line joins what draws its slot, so a step onto a bar mid-update draws at that bar's tip.
-    const cell = active === null ? null : cellAt(context, dataKey, active.slot);
+    const cell = active === null ? null : cellAt(context.model, dataKey, active.slot);
     const tip = drawn === null || cell === null ? 0 : barTip(drawn.frame, cell);
     const box = markNode();
     const shows = box !== null && cell !== null && drawn !== null;
@@ -317,7 +240,10 @@ export function ChartActiveValueLine({
     // The line and its pill crossfade with the path they sit on, the pill's old text included.
     attach(
       cause,
-      joinValue(context, dataKey, active?.slot ?? null, (point) => [point[1] ?? 0], [0, tip]),
+      joinValue(context, seriesOf(context.model, dataKey), active?.slot ?? null, (point) => [point[1] ?? 0], [
+        0,
+        tip,
+      ]),
       shows ? [tip] : null
     );
   });

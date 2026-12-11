@@ -7,16 +7,20 @@
  */
 import { use, useMemo, useSyncExternalStore } from "react";
 
-import type { SupportedLocale } from "../../intl/locale-context";
+import { seriesPaint, singleRole } from "@elmeragroup/fuse-core/components/chart/layout/color-key";
+import type {
+  DomainGlide,
+  ScatterDomains,
+} from "@elmeragroup/fuse-core/components/chart/layout/domain-glide";
+import { ChartCompositionError } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import type { ScatterFrame } from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import { carryWalk } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterModel, WalkState } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
+
 import { useDrawGateOpen } from "./chart-draw-gate";
 import { ScatterPlotContext, ScatterRootContext } from "./chart-scope-contexts";
 import type { ChartConfig, ValueFormat } from "./chart-types";
-import { seriesPaint, singleRole } from "./layout/color-key";
-import type { DomainGlide, ScatterDomains } from "./layout/domain-glide";
-import { ChartCompositionError } from "./layout/errors";
-import type { ScatterFrame } from "./layout/scatter-frame";
-import { carryWalk } from "./layout/scatter-model";
-import type { ScatterModel, WalkState } from "./layout/scatter-model";
 import type { ScatterSnapshot, ScatterStore } from "./scatter-chart-store";
 import { useScatterStore } from "./scatter-chart-store";
 

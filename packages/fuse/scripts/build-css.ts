@@ -1,12 +1,15 @@
-import { transform } from "lightningcss";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { compileStandaloneCss, writeCoreSheets } from "@elmeragroup/fuse-core/scripts/core-css";
+import {
+  compileChartCss,
+  compileStandaloneCss,
+  writeCoreSheets,
+} from "@elmeragroup/fuse-core/scripts/core-css";
 import { generateDemoStageDensityCss } from "@elmeragroup/fuse-core/theme/generate-demo-stage-css";
 
-import { BROWSER_FLOOR_EXCLUDE, BROWSER_FLOOR_TARGETS } from "./browser-floor";
-import { CHART_CSS_SOURCE, TOOLING_ONLY_CSS_ENTRIES } from "./entries";
+import { BROWSER_FLOOR } from "./browser-floor";
+import { TOOLING_ONLY_CSS_ENTRIES } from "./entries";
 import { packageRootFromScript } from "./paths";
 
 type ToolingOnlyCssFile = (typeof TOOLING_ONLY_CSS_ENTRIES)[number]["distFile"];
@@ -25,16 +28,7 @@ export function buildCss(packageRoot: string): void {
   for (const entry of TOOLING_ONLY_CSS_ENTRIES) {
     writeFileSync(join(distDir, entry.distFile), TOOLING_ONLY_CSS_GENERATORS[entry.distFile]());
   }
-  // Lightning CSS runs on the chart sheet unminified. It adds the `-webkit-` prefixes the floor
-  // needs, such as `-webkit-mask-image` below Chrome 120 and `-webkit-print-color-adjust` below
-  // Chrome 136, and drops the source's comments.
-  const chartCss = transform({
-    filename: CHART_CSS_SOURCE,
-    code: readFileSync(join(packageRoot, CHART_CSS_SOURCE)),
-    targets: BROWSER_FLOOR_TARGETS,
-    exclude: BROWSER_FLOOR_EXCLUDE,
-  });
-  writeFileSync(join(distDir, "chart.css"), chartCss.code);
+  compileChartCss(packageRoot, join(distDir, "chart.css"), BROWSER_FLOOR);
   compileStandaloneCss(packageRoot, join(packageRoot, "scripts/standalone.css"), join(distDir, "styles.css"));
 }
 

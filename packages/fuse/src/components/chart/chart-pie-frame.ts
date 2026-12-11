@@ -1,5 +1,13 @@
 "use client";
 
+import type { ChartMotion, MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { CHART_SPRINGS } from "@elmeragroup/fuse-core/components/chart/layout/motion";
+import { floorSlices } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import type { SliceAngles } from "@elmeragroup/fuse-core/components/chart/layout/pie";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { polarPoint } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { springEasing } from "@elmeragroup/fuse-core/components/chart/layout/spring";
 /**
  * One pie's frame: the slices its loop draws, painted together. Each slice is a mark of its own on
  * the loop, so it can enter on its own stagger and leave as a ghost, but the rim floor takes
@@ -14,16 +22,9 @@
  * `PieChart.Labels`, hears every slice's angles once each frame paints. One loop holds one pie's
  * frame, which the Pie, the Glow and the Labels reach through `pieFrameOf`.
  */
-import { writeStyle } from "./chart-dom";
-import type { ChartMotion, MarkValues } from "./chart-motion";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { sharePainted } from "./chart-polar-painted";
-import { arcPath } from "./layout/arc-path";
-import { CHART_SPRINGS } from "./layout/motion";
-import { floorSlices } from "./layout/pie";
-import type { SliceAngles } from "./layout/pie";
-import type { Sweep } from "./layout/polar-angle";
-import { polarPoint } from "./layout/polar-angle";
-import { springEasing } from "./layout/spring";
 
 /** What every slice of a frame shares: the radii, the corner, the sweep and the measured scale. */
 export type PieLook = {

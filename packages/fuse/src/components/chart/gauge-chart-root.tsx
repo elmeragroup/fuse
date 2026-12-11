@@ -13,6 +13,30 @@ import type { ReactElement, ReactNode } from "react";
 
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";
 
+import { SAME_PLOT } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import type { MarkValues } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { formatValue } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import {
+  ChartCompositionError,
+  ChartDataError,
+  DATA_MESSAGES,
+  isChartDevelopment,
+} from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  GAUGE_RADII,
+  GAUGE_SWEEP,
+  gaugePlace,
+  gaugeShare,
+} from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { parseSweep, sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import {
+  GAUGE_INTRO_START_MS,
+  introDelay,
+  TRACK_GROW,
+  TRACK_GROW_DURATION,
+} from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import type { IntroPace } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+
 import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { definedProps } from "../../internal/defined-props";
 import { useLocale } from "../../intl/locale-context";
@@ -20,19 +44,11 @@ import { GaugeContext } from "./chart-gauge-context";
 import type { GaugeContextValue, GaugeGeometry, GaugeModel, GaugeReading } from "./chart-gauge-context";
 import { createGaugeFrame } from "./chart-gauge-frame";
 import type { GaugeFrame } from "./chart-gauge-frame";
-import { SAME_PLOT } from "./chart-motion";
-import type { MarkValues } from "./chart-motion";
 import { ChartOwnScope, useChartDepth } from "./chart-own-scope";
 import { usePolarLifecycle } from "./chart-polar-lifecycle";
 import { usePolarCommit, usePolarMark } from "./chart-polar-motion";
 import { sameShallow, useSteady } from "./chart-steady";
 import type { ChartAccessibleName, ChartFigureProps, ValueFormat } from "./chart-types";
-import { formatValue } from "./format/value-format";
-import { ChartCompositionError, ChartDataError, DATA_MESSAGES, isChartDevelopment } from "./layout/errors";
-import { GAUGE_RADII, GAUGE_SWEEP, gaugePlace, gaugeShare } from "./layout/gauge";
-import { parseSweep, sweepBox } from "./layout/polar-angle";
-import { GAUGE_INTRO_START_MS, introDelay, TRACK_GROW, TRACK_GROW_DURATION } from "./layout/polar-motion";
-import type { IntroPace } from "./layout/polar-motion";
 
 /**
  * Props for `GaugeChart.Root`, the root of a gauge: one reading on a dial from `min` to `max`.

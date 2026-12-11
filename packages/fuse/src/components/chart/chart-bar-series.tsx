@@ -8,7 +8,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
-import { columnOverlay } from "./chart-bar-columns";
 import {
   barAnchor,
   barAxes,
@@ -17,189 +16,54 @@ import {
   layoutBars,
   tickEnds,
   overlayFills,
-} from "./chart-bar-draw";
-import type { BarDraw, BarLook, SideFills } from "./chart-bar-draw";
-import { BarFills, ListFills } from "./chart-bar-fills";
-import type { ChartRootContextValue, ChartUpdate } from "./chart-context";
-import { partsCache, writeAttribute, writeAttributes, writeStyle } from "./chart-dom";
-import { useChartFollower } from "./chart-followers";
-import type { ChartMotion, JoinLead, MarkValues } from "./chart-motion";
-import {
-  placementOf,
-  useCommitMotion,
-  useFirstDraw,
-  useFollowerPlacement,
-  useMotionMark,
-} from "./chart-motion-mark";
-import type { SeriesPaint } from "./chart-paint";
-import { readingPaint } from "./chart-paint";
-import { chartPart, partSelector } from "./chart-part-marker";
-import { pathAnchor, routeIndex } from "./chart-paths";
-import type { ChartPlot } from "./chart-plot-measure";
-import { stackFloorsOf, useStackSeat } from "./chart-stack-floors";
-import type { StackFloors, StackSeat } from "./chart-stack-floors";
-import { introFor } from "./chart-store";
-import type { EntrancePhase } from "./chart-store";
-import type { ChartBarVariant } from "./chart-types";
+} from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
+import type { BarDraw, BarLook, SideFills } from "@elmeragroup/fuse-core/components/chart/chart-bar-draw";
+import type { ChartUpdate } from "@elmeragroup/fuse-core/components/chart/chart-commit";
+import type { ChartMotion } from "@elmeragroup/fuse-core/components/chart/chart-motion";
+import { placementOf } from "@elmeragroup/fuse-core/components/chart/chart-motion-mark";
+import type { SeriesPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { readingPaint } from "@elmeragroup/fuse-core/components/chart/chart-paint";
+import { introFor } from "@elmeragroup/fuse-core/components/chart/chart-store";
+import type { EntrancePhase } from "@elmeragroup/fuse-core/components/chart/chart-store";
 import {
   barCellAt,
   barGeometry,
-  geometryOf,
-  geometryRect,
   hangs,
-  plainRect,
   rectsPath,
-} from "./layout/bar-geometry";
-import type { BarGeometry } from "./layout/bar-geometry";
-import { DETAIL_PARTS, boxPoints, detailParts, drawnBar } from "./layout/bar-shapes";
-import type { SeriesModel } from "./layout/cartesian-model";
-import { floorSpanOf } from "./layout/floor-settle";
-import { floorAxisOf, tickWidth, valueAt } from "./layout/plot-frame";
-import type { BarMetrics, PlotFrame, PlotRect, StackPlace, SubBand } from "./layout/plot-frame";
+} from "@elmeragroup/fuse-core/components/chart/layout/bar-geometry";
+import {
+  DETAIL_PARTS,
+  boxPoints,
+  detailParts,
+  drawnBar,
+} from "@elmeragroup/fuse-core/components/chart/layout/bar-shapes";
+import type { SeriesModel } from "@elmeragroup/fuse-core/components/chart/layout/cartesian-model";
+import type { ChartPlot } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { tickWidth, valueAt } from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import type {
+  BarMetrics,
+  PlotFrame,
+  StackPlace,
+  SubBand,
+} from "@elmeragroup/fuse-core/components/chart/layout/plot-frame";
+import { overlayJoin } from "@elmeragroup/fuse-core/dom/chart/chart-bar-paths";
+import {
+  drawBar,
+  drawOverlay,
+  drawTick,
+  topWeight,
+} from "@elmeragroup/fuse-core/dom/chart/chart-bar-writers";
+import type { BarWriterLook, OverlayLook } from "@elmeragroup/fuse-core/dom/chart/chart-bar-writers";
+import { writeAttribute, writeAttributes, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+import { stackFloorsOf } from "@elmeragroup/fuse-core/dom/chart/chart-stack-floors";
 
-/**
- * Marks a drawn bar's body, or the active overlay, with what its drawn geometry says now: the side
- * its tip lies on, which turns its far end over, and its top weight, which scales its rounded end.
- */
-function writeSide(body: SVGElement | null, negative: boolean, top: number): void {
-  if (body === null) return;
-  writeAttribute(body, "data-negative", negative ? "" : null);
-  writeStyle(body, "--_top", String(top));
-}
-
-/** A bar's top weight, from its drawn geometry, between 0 and 1. */
-function topWeight(geometry: MarkValues): number {
-  return Math.min(1, Math.max(0, geometry[5] ?? 0));
-}
-
-/** Writes a rectangle onto a polygon's points, as a bar's JSX writes them. */
-function writeBox(node: Element, rect: PlotRect): void {
-  writeAttribute(node, "points", boxPoints(rect));
-}
-
-/**
- * What a bar's writer reads besides the numbers: the frame, the look, the fills by side, and for a
- * stacked bar its seat among the stack floors, which decide in each frame whether it owns its
- * side's pixel floor. A loose bar always owns its own.
- */
-type BarWriterLook = {
-  readonly frame: PlotFrame;
-  readonly variant: ChartBarVariant;
-  readonly fills: SideFills;
-  readonly seat: StackSeat | null;
-};
-
-/** The elements a bar draws into: its body, and the details of a look that adds parts. */
-type BarElements = { readonly body: Element | null; readonly details: readonly Element[] };
-
-/**
- * A bar's elements, found once per commit of its mark. A plain bar is its polygon alone, whatever
- * it holds, such as a title. A look with details renders a group, whose body and details carry
- * their part markers.
- */
-const barElements = partsCache((node): BarElements =>
-  node.tagName === "polygon"
-    ? { body: node, details: [] }
-    : {
-        body: node.querySelector(`:scope > ${partSelector("bar")}`),
-        details: [...node.querySelectorAll(`:scope > ${partSelector("bar-detail")}`)],
-      }
-);
-
-/**
- * Draws one bar from the loop's numbers. Every shape it draws comes from the numbers: its rectangle,
- * seam, side, rounded end, cap and blocks track, and which side's fill it takes. A stacked bar
- * records its segment with the stack floors, which paint it with the place they decide.
- */
-function drawBar(node: SVGElement, look: BarWriterLook, values: MarkValues): void {
-  const { frame, seat } = look;
-  // The geometry is a copy of the numbers, which the loop draws a tween's frames into and reuses.
-  const geometry = geometryOf(values);
-  // The bar's span: the device pixel columns it covers along the slot axis, a coarse bar's whole
-  // run among them, and the pixels it covers along the value axis with no floor.
-  const plain = plainRect(frame, geometry);
-  if (seat === null) {
-    paintBar(node, look, geometry, "outer", plain);
-    return;
-  }
-  const [, , base, tip] = geometry;
-  seat.floors.draw(
-    seat.mark,
-    seat.stack,
-    [floorSpanOf(frame, plain, seat.series, [base, tip])],
-    floorAxisOf(frame),
-    (kept) => paintBar(node, look, geometry, kept[0] === 1 ? "outer" : "inner", plain)
-  );
-}
-
-/** Paints one bar from its geometry and plain rectangle, owning its stack side's pixel floor or not. */
-function paintBar(
-  node: SVGElement,
-  look: BarWriterLook,
-  geometry: BarGeometry,
-  place: StackPlace,
-  plain: PlotRect
-): void {
-  const { frame, variant, fills } = look;
-  const negative = hangs(frame, geometry);
-  const top = topWeight(geometry);
-  const drawn = drawnBar(frame, variant, geometryRect(frame, geometry, place, plain), {
-    negative,
-    top,
-    place,
-  });
-  const { body, details } = barElements(node);
-  if (body instanceof SVGElement) {
-    writeBox(body, drawn.body);
-    writeSide(body, negative, top);
-  }
-  for (const detail of details) {
-    const part = detail.getAttribute("data-part");
-    if (part === "top" || part === "side") writeAttribute(detail, "points", drawn[part] ?? "");
-    else if (part === "track" || part === "blocks") writeAttribute(detail, "d", rectsPath(drawn[part] ?? []));
-    else if (part === "cap" && drawn.cap !== undefined) writeBox(detail, drawn.cap);
-    if (part === "track" && detail instanceof SVGElement) writeStyle(detail, "--_top", String(top));
-  }
-  writeStyle(node, "--_fill", (negative ? fills.negative : fills.positive) ?? null);
-}
-
-/**
- * What the overlay's writer reads: the frame, the active reading's fills and resting place, which
- * each paint sets, and on a stack where its series reads the stack floors. The overlay draws after
- * the marks it joins in every frame, so it takes the floor owner they decided, and the stack floors
- * redraw it where it rests when that owner changes.
- */
-type OverlayLook = {
-  readonly frame: PlotFrame;
-  readonly fills: { readonly current: SideFills };
-  /** The active reading's place at rest, where its series draws no span under the overlay. */
-  readonly rest: { readonly current: StackPlace };
-  readonly seat: { readonly floors: StackFloors; readonly stack: string; readonly series: string } | null;
-};
-
-/** Draws the active overlay from the loop's numbers, as `drawBar` draws a bar, with no seam. */
-function drawOverlay(overlay: SVGPolygonElement, look: OverlayLook, values: MarkValues): void {
-  const { frame, seat } = look;
-  const fills = look.fills.current;
-  const geometry = geometryOf(values);
-  const negative = hangs(frame, geometry);
-  const plain = plainRect(frame, geometry);
-  // On a stack the overlay takes the place of its series' spans under the device pixel columns it
-  // covers, on the side of zero its drawn tip lies in this frame, whether a bar, a path column or
-  // a decimated bucket's column draws them.
-  const [, , base, tip] = geometry;
-  const place =
-    seat === null
-      ? "outer"
-      : (seat.floors.placeOver(
-          seat.stack,
-          floorSpanOf(frame, plain, seat.series, [base, tip]),
-          floorAxisOf(frame)
-        ) ?? look.rest.current);
-  writeBox(overlay, geometryRect(frame, geometry, place, plain));
-  writeSide(overlay, negative, topWeight(geometry));
-  writeStyle(overlay, "--_fill", (negative ? fills.negative : fills.positive) ?? null);
-}
+import { BarFills, ListFills } from "./chart-bar-fills";
+import type { ChartRootContextValue } from "./chart-context";
+import { useChartFollower } from "./chart-followers";
+import { useCommitMotion, useFirstDraw, useFollowerPlacement, useMotionMark } from "./chart-motion-mark";
+import { useStackSeat } from "./chart-stack-floors";
+import type { ChartBarVariant } from "./chart-types";
 
 /**
  * One bar. It keys by its slot, so an `xRange` change keeps every surviving node, and it keeps the
@@ -322,12 +186,6 @@ const BarMark = memo(function BarMark({
     </g>
   );
 });
-
-/** Draws a missing tick from the loop's numbers: its span along the slot axis and its zero line. */
-function drawTick(line: SVGLineElement, look: { readonly frame: PlotFrame }, values: MarkValues): void {
-  const [start = 0, end = 0, base = 0] = values;
-  writeAttributes(line, tickEnds(look.frame, [start, end], base));
-}
 
 /**
  * One missing reading's tick on the zero line. It moves with the bars on a data update, its zero
@@ -478,36 +336,6 @@ export function SeriesBars({
 }
 
 /**
- * How the active overlay joins the mark that draws its slot: the bar at the series and slot in the
- * element form, and the series' columns in the path form, whose route the paths record keeps.
- */
-function overlayJoin(
-  context: ChartRootContextValue,
-  series: SeriesModel,
-  slot: number,
-  target: readonly number[],
-  form: "bars" | "path"
-): { readonly leads: readonly JoinLead[] } | undefined {
-  if (form === "bars") {
-    const pick = (values: MarkValues) => values.map((value, index) => (index === 4 ? 0 : value));
-    return { leads: [{ anchor: barAnchor(series.seriesIndex, slot), pick, size: target.length }] };
-  }
-  const route = context.paths.get(series.seriesIndex, "columns");
-  const index = route === undefined ? undefined : routeIndex(route, context.update.keys[slot] ?? "");
-  if (route === undefined || index === undefined) return undefined;
-  // The column's owner projects the overlay from the route's numbers, so it slides with the column.
-  return {
-    leads: [
-      {
-        anchor: pathAnchor(series.seriesIndex, "columns"),
-        pick: (values: MarkValues) => columnOverlay(values, index, target[5] ?? 1),
-        size: target.length,
-      },
-    ],
-  };
-}
-
-/**
  * The series' bar over the active slot, drawn over the dimmed bars at full strength. Root paints
  * it at pointer rate, so a pointer move renders nothing in React.
  */
@@ -566,7 +394,16 @@ export function ActiveBar({
     const target = cell === null ? null : barGeometry(frame, cell, metrics, sub, "whole");
     const placement = placeFor(
       cause,
-      cell === null || target === null ? undefined : overlayJoin(context, series, cell.slot, target, form)
+      cell === null || target === null
+        ? undefined
+        : overlayJoin(
+            context.paths,
+            series.seriesIndex,
+            cell.slot,
+            context.update.keys[cell.slot] ?? "",
+            target,
+            form
+          )
     );
     const overlay = node();
     if (overlay === null) return;

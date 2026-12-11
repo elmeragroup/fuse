@@ -3,15 +3,24 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeAttribute, writeStyle } from "./chart-dom";
-import { chartPart } from "./chart-part-marker";
+import { assertKnownKey } from "@elmeragroup/fuse-core/components/chart/layout/errors";
+import {
+  dotCenter,
+  dotDiameter,
+  linePath,
+  pointsPath,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import type {
+  ScatterCurve,
+  ScatterFrame,
+} from "@elmeragroup/fuse-core/components/chart/layout/scatter-frame";
+import { pointOf } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import type { ScatterSeries } from "@elmeragroup/fuse-core/components/chart/layout/scatter-model";
+import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
+
 import { useIntro } from "./chart-store";
 import type { ChartLayerProps } from "./chart-types";
-import { assertKnownKey } from "./layout/errors";
-import { dotCenter, dotDiameter, linePath, pointsPath } from "./layout/scatter-frame";
-import type { ScatterCurve, ScatterFrame } from "./layout/scatter-frame";
-import { pointOf } from "./layout/scatter-model";
-import type { ScatterSeries } from "./layout/scatter-model";
 import { dotOf, scatterPaint, useScatterFrame, useScatterRoot, walkOf } from "./scatter-chart-context";
 import type { ScatterRootContextValue } from "./scatter-chart-context";
 

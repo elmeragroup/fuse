@@ -3,7 +3,7 @@
 // anything, `undefined` included.
 import { expectTypeOf, test } from "vitest";
 
-import { chartPart } from "../components/chart/chart-part-marker";
+import { chartPart } from "@elmeragroup/fuse-core/dom/chart/chart-part-marker";
 
 test("without given props, the part's exact slot and marker", () => {
   expectTypeOf(chartPart("headline")).branded.toEqualTypeOf<{

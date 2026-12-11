@@ -9,16 +9,17 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
-import { writeStyle } from "./chart-dom";
+import { GAUGE_RADII } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { boxPercent } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
 import type { GaugeDrawing } from "./gauge-chart-painter";
-import { GAUGE_RADII } from "./layout/gauge";
-import { boxPercent } from "./layout/polar-angle";
-import type { Sweep } from "./layout/polar-angle";
-import { pathNumber } from "./layout/rounding";
 
 /**
  * Props for `GaugeChart.Sector`, a closed part.

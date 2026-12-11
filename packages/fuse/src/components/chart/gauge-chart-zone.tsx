@@ -7,11 +7,12 @@
  */
 import type { ReactElement } from "react";
 
+import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
+import { GAUGE_RADII, gaugeAngle, rangeOffsets } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
+
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
-import { arcPath } from "./layout/arc-path";
-import { GAUGE_RADII, gaugeAngle, rangeOffsets } from "./layout/gauge";
-import { viewBoxOf } from "./layout/polar-angle";
 
 /**
  * Props for `GaugeChart.Zone`, a closed part.
