@@ -9,6 +9,7 @@ import { useMemo, useRef } from "react";
 import type { ReactElement } from "react";
 
 import { formatUnitless } from "@elmeragroup/fuse-core/components/chart/format/value-format";
+import { GAUGE_INSIDE_LABEL } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
 import {
   GAUGE_RADII,
   gaugeAngle,
@@ -20,11 +21,12 @@ import type { RulerTick } from "@elmeragroup/fuse-core/components/chart/layout/g
 import { polarPoint, viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
 import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
+import { rulerDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
 import type { ChartLayerProps, ValueFormat } from "./chart-types";
-import { lightReached, useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
+import { useGaugePainter } from "./gauge-chart-painter";
 
 /**
  * Props for `GaugeChart.Ruler`, a closed part.
@@ -49,24 +51,11 @@ export type GaugeChartRulerProps = ChartLayerProps & {
   format?: ValueFormat;
 };
 
-/** Where an inside ruler's labels sit, inside its major ticks and a gap. */
-const INSIDE_LABEL = GAUGE_RADII.rulerInside - GAUGE_RADII.majorTick - 0.03;
-
 /** What the ruler lays out from: the sweep and its ticks. */
 type RulerLayout = { readonly sweep: Sweep; readonly marks: readonly RulerTick[] };
 
-/** The ruler's drawing: every tick and label the offset has passed brightened. */
-function rulerDrawing(layer: HTMLDivElement, { marks }: RulerLayout): GaugeDrawing {
-  const reachable = [...layer.querySelectorAll("[data-tick]")].map((node) => ({
-    node,
-    offset: marks[Number(node.getAttribute("data-tick"))]?.offset ?? Number.POSITIVE_INFINITY,
-  }));
-  return {
-    paint: (offset) => {
-      lightReached(reachable, "data-passed", offset);
-    },
-  };
-}
+/** The ruler's drawing on the frame: every tick and label the offset has passed brightened. */
+const drawRuler = (layer: HTMLDivElement, { marks }: RulerLayout): GaugeDrawing => rulerDrawing(layer, marks);
 
 /**
  * The ruler: a tick each interval from `min` to `max`, a longer one and a label at each major, and
@@ -99,7 +88,7 @@ export function GaugeChartRuler({
   const { marks } = layout;
   const labelFormat = format ?? model.format;
   const layer = useRef<HTMLDivElement>(null);
-  const firstRest = useGaugePainter(gauge, layer, layout, rulerDrawing);
+  const firstRest = useGaugePainter(gauge, layer, layout, drawRuler);
   const outside = variant === "outside";
   // The outside ticks start at the rim and the inside ticks start inside the track, and both run inward.
   const top = outside ? 1 : GAUGE_RADII.rulerInside;
@@ -146,7 +135,7 @@ export function GaugeChartRuler({
       {marks.map((mark, index) => {
         if (!mark.major) return null;
         const angle = gaugeAngle(sweep, mark.offset);
-        const at = polarPoint(angle, outside ? 1 : INSIDE_LABEL);
+        const at = polarPoint(angle, outside ? 1 : GAUGE_INSIDE_LABEL);
         // The label extends from its anchor outward past the rim, or inward inside the track.
         const away = polarPoint(angle, outside ? 1 : -1);
         return (

@@ -7,6 +7,7 @@
  */
 import type { ReactElement } from "react";
 
+import { GAUGE_ZONE_CORNER } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
 import { arcPath } from "@elmeragroup/fuse-core/components/chart/layout/arc-path";
 import { GAUGE_RADII, gaugeAngle, rangeOffsets } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
@@ -30,9 +31,6 @@ export type GaugeChartZoneProps = ChartLayerProps & {
   /** The band's color role, such as `chart-sentiment-negative` for the step above a limit. */
   color: ChartGaugeRole;
 };
-
-/** A zone band's corner radius, in units of its layer's radius. */
-const ZONE_CORNER = 0.012;
 
 /**
  * A band at the rim over a value range, in a color role. Repeat it for several ranges: each draws
@@ -65,7 +63,7 @@ export function GaugeChartZone({ from, to, color, className, style }: GaugeChart
               outerRadius: 1,
               startAngle: Math.min(start, end),
               endAngle: Math.max(start, end),
-              cornerRadius: ZONE_CORNER,
+              cornerRadius: GAUGE_ZONE_CORNER,
             })}
           />
         )}

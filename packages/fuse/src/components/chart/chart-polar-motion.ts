@@ -19,14 +19,10 @@ import type {
   MarkValues,
   Placement,
 } from "@elmeragroup/fuse-core/components/chart/chart-motion";
-import {
-  cssTime,
-  DEFAULT_PACE,
-  introDelay,
-  introTiming,
-} from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
-import type { IntroPace, PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import { introDelay, introTiming } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
+import type { PolarIntro } from "@elmeragroup/fuse-core/components/chart/layout/polar-motion";
 import { sameItems } from "@elmeragroup/fuse-core/components/chart/layout/same-items";
+import { introPace } from "@elmeragroup/fuse-core/dom/chart/polar-pace";
 
 import type { PolarUpdate } from "./chart-polar-context";
 import type { ChartStore } from "./chart-store";
@@ -185,31 +181,6 @@ export function usePolarCommit(
     },
     [update, entrance, store, hidden, root, family, anchor, born]
   );
-}
-
-/** Each commit's pace, read once from the figure for every mark the commit places. */
-const paces = new WeakMap<PolarUpdate, IntroPace>();
-
-/**
- * The entrance's pace as the figure's style sets it: `--chart-intro` and `--chart-stagger`, so a
- * consumer's override changes the entrance. A commit reads it once, from the first element that
- * reaches it, and an entrance placed with no element yet takes the stylesheet's pace unread.
- *
- * @param figure - The Root's figure, or any element inside it, whose custom properties it inherits.
- * @param update - The commit, which keys the reading.
- * @returns The pace.
- */
-export function introPace(figure: Element | null, update: PolarUpdate): IntroPace {
-  const known = paces.get(update);
-  if (known !== undefined) return known;
-  if (figure === null) return DEFAULT_PACE;
-  const style = getComputedStyle(figure);
-  const pace = {
-    intro: cssTime(style.getPropertyValue("--chart-intro")) ?? DEFAULT_PACE.intro,
-    stagger: cssTime(style.getPropertyValue("--chart-stagger")) ?? DEFAULT_PACE.stagger,
-  };
-  paces.set(update, pace);
-  return pace;
 }
 
 /** Draws a ghost's numbers onto its path. */

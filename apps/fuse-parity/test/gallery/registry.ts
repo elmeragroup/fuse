@@ -167,7 +167,7 @@ import { renderToggleOracle } from "../fixtures/react/toggle";
 import { renderToggleGroupOracle } from "../fixtures/react/toggle-group";
 import { renderComposedToolbarOracle, renderToolbarOracle } from "../fixtures/react/toolbar";
 import { renderTourOracle, renderTourTipOracle } from "../fixtures/react/tour";
-import { CHART_ENTRY, SPARKLINE_ENTRY } from "./chart-entries";
+import { CHART_ENTRY, GAUGE_CHART_ENTRY, SPARKLINE_ENTRY } from "./chart-entries";
 import { each, entry, only } from "./gallery-entry";
 import type { GalleryEntry, GalleryState, Mounted, Rendered } from "./gallery-entry";
 
@@ -460,6 +460,7 @@ export const ENTRIES: ReadonlyArray<GalleryEntry> = [
       ["flush", { layout: "flush" }],
     ])
   ),
+  GAUGE_CHART_ENTRY,
   entry("heading", "Heading", only("default", renderHeadingOracle, mountHeading)),
   entry(
     "input-group",

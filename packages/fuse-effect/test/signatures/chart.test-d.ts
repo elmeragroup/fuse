@@ -1,6 +1,6 @@
 import type * as Html from "effect/ui/html/Html";
 
-import { Chart, Sparkline, SparklineHover } from "../../src/chart";
+import { Chart, GaugeChart, GaugeChartSkeleton, Sparkline, SparklineHover } from "../../src/chart";
 import type { ChartConfig, ChartPanel } from "../../src/chart";
 
 type Msg = "selected";
@@ -190,3 +190,49 @@ Sparkline(h, { label: "Spot", data: [1, 2], locale: "en-US", emphasis: "last" })
 SparklineHover(h, { element: h.section });
 // @ts-expect-error -- the wrapper is an HTML element around the Sparklines.
 SparklineHover(h, { element: h.svg });
+
+// A gauge is named by a label or a heading's id, and draws its parts inside its figure.
+GaugeChart(h, {
+  label: "Consumption this hour",
+  props: { value: 3.9, max: 5 },
+  view: (gauge) =>
+    gauge.root(
+      h.figure,
+      gauge.track({ variant: "solid" }),
+      gauge.fill({ color: "chart-2" }),
+      gauge.zone({ from: 4, to: 5, color: "chart-sentiment-negative" }),
+      gauge.ruler({ element: h.div.class("ruler"), variant: "outside" }),
+      gauge.center(h.div, gauge.centerValue(), gauge.centerLabel(h.span).children("kWh")),
+      gauge.empty()
+    ),
+});
+GaugeChart(h, { labelledBy: "peak", props: { value: null, max: 5 }, view: (gauge) => gauge.root(h.figure) });
+// @ts-expect-error -- a gauge needs a name.
+GaugeChart(h, { props: { value: 1, max: 5 }, view: (gauge) => gauge.root(h.figure) });
+GaugeChart(h, {
+  label: "Gauge",
+  props: { value: 1, max: 5 },
+  view: (gauge) =>
+    gauge.root(
+      h.figure,
+      // @ts-expect-error -- a Zone needs its range and its color role.
+      gauge.zone({ from: 4 }),
+      // @ts-expect-error -- the Track draws notches or a solid band.
+      gauge.track({ variant: "dashed" }),
+      // @ts-expect-error -- a color is a gauge role, such as `chart-1`.
+      gauge.fill({ color: "red" })
+    ),
+});
+GaugeChart(h, {
+  label: "Gauge",
+  props: { value: 1, max: 5 },
+  // @ts-expect-error -- the gauge's root is a figure.
+  view: (gauge) => gauge.root(h.div),
+});
+GaugeChart(h, {
+  label: "Gauge",
+  props: { value: 1, max: 5 },
+  // @ts-expect-error -- the dial layers are svgs.
+  view: (gauge) => gauge.root(h.figure, gauge.needle({ element: h.div })),
+});
+GaugeChartSkeleton(h, { startAngle: -90, endAngle: 90 });

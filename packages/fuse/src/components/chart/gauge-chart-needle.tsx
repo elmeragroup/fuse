@@ -7,17 +7,15 @@
 import { useRef } from "react";
 import type { ReactElement } from "react";
 
-import { GAUGE_RADII, gaugeAngle } from "@elmeragroup/fuse-core/components/chart/layout/gauge";
+import { GAUGE_NEEDLE, needleTurn } from "@elmeragroup/fuse-core/components/chart/gauge-marks";
+import type { GaugeGeometry } from "@elmeragroup/fuse-core/components/chart/gauge-model";
 import { viewBoxOf } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import type { Sweep } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { pathNumber } from "@elmeragroup/fuse-core/components/chart/layout/rounding";
-import { writeAttribute } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { needleDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
+import type { GaugeDrawing } from "@elmeragroup/fuse-core/dom/chart/gauge-drawings";
 
 import { useGaugeContext } from "./chart-gauge-context";
-import type { GaugeGeometry } from "./chart-gauge-context";
 import type { ChartLayerProps } from "./chart-types";
 import { useGaugePainter } from "./gauge-chart-painter";
-import type { GaugeDrawing } from "./gauge-chart-painter";
 
 /**
  * Props for `GaugeChart.Needle`, a closed part.
@@ -29,24 +27,8 @@ export type GaugeChartNeedleProps = ChartLayerProps & {
   variant?: "line" | "triangle";
 };
 
-/** The turn that carries the needle from 12 o'clock to an offset. */
-function needleTurn(sweep: Sweep, offset: number): string {
-  return `rotate(${pathNumber(gaugeAngle(sweep, offset))})`;
-}
-
-/** The needle's drawing: its hand turned to the offset. */
-function needleDrawing(hand: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing {
-  return {
-    paint: (offset) => {
-      writeAttribute(hand, "transform", needleTurn(sweep, offset));
-    },
-  };
-}
-
-/** The needle's points at 12 o'clock, its base nearer the center. */
-const BASE = -GAUGE_RADII.needleBase;
-const TIP = -GAUGE_RADII.needleTip;
-const HALF = GAUGE_RADII.needleHalfWidth;
+/** The needle's drawing on the frame: its hand turned to the offset. */
+const drawNeedle = (hand: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing => needleDrawing(hand, sweep);
 
 /**
  * The needle, in the foreground role. It floats from inside the track toward the center, clear of
@@ -64,7 +46,7 @@ export function GaugeChartNeedle({
   const { geometry } = gauge.model;
   const { sweep, box } = geometry;
   const hand = useRef<SVGGElement>(null);
-  const rest = useGaugePainter(gauge, hand, geometry, needleDrawing);
+  const rest = useGaugePainter(gauge, hand, geometry, drawNeedle);
   return (
     <svg
       data-slot="gauge-chart-needle"
@@ -79,11 +61,9 @@ export function GaugeChartNeedle({
       <g data-part="gauge-dial">
         <g ref={hand} data-part="hand" transform={needleTurn(sweep, rest)}>
           {variant === "line" ? (
-            <line x1="0" y1={pathNumber(BASE)} x2="0" y2={pathNumber(TIP)} />
+            <line x1="0" y1={GAUGE_NEEDLE.base} x2="0" y2={GAUGE_NEEDLE.tip} />
           ) : (
-            <polygon
-              points={`${pathNumber(-HALF)},${pathNumber(BASE)} ${pathNumber(HALF)},${pathNumber(BASE)} 0,${pathNumber(TIP)}`}
-            />
+            <polygon points={GAUGE_NEEDLE.points} />
           )}
         </g>
       </g>
