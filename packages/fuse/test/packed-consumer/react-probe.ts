@@ -23,6 +23,10 @@ assert.equal(require.resolve("react-dom"), packedRequire.resolve("react-dom"));
 // One shared copy: TanStack's contexts and feature objects must be the consumer's instances.
 assert.equal(require.resolve("@tanstack/react-table"), packedRequire.resolve("@tanstack/react-table"));
 assert.equal(require.resolve("@tanstack/react-virtual"), packedRequire.resolve("@tanstack/react-virtual"));
+// Unit under test: installed wildcard resolution. Oracle: the public Norwegian flag URL and SVG.
+const norwegianFlag = new URL(import.meta.resolve("@elmeragroup/fuse/flags/NO.svg"));
+assert.match(norwegianFlag.pathname, /\/flags\/NO\.svg$/u);
+assert.match(readFileSync(norwegianFlag, "utf8"), /<svg\s/u);
 assert.equal(React.version, expectedReact);
 // SAFETY: the resolved file is react-dom's own package manifest.
 const reactDomManifest = JSON.parse(readFileSync(require.resolve("react-dom/package.json"), "utf8")) as {
