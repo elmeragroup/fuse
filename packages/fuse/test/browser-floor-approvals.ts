@@ -135,6 +135,38 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
   },
   {
     sheet: "styles.css",
+    within: ["@media (prefers-reduced-motion:no-preference)"],
+    where:
+      '.motion-safe\\:data-starting-style\\:data-\\[side\\=inline-end\\]\\:\\[\\&\\:dir\\(rtl\\)\\]\\:translate-x-2[data-starting-style][data-side="inline-end"]:dir(rtl)',
+    features: ["css.selectors.dir"],
+    fallback: {
+      kind: "rule",
+      within: ["@media (prefers-reduced-motion:no-preference)"],
+      where:
+        '.motion-safe\\:data-starting-style\\:data-\\[side\\=inline-end\\]\\:-translate-x-2[data-starting-style][data-side="inline-end"]',
+      property: "--tw-translate-x",
+      value: "calc(.25rem*-2)",
+    },
+    reason: "Chrome before 120 keeps the LTR entry slide in both directions (#1407).",
+  },
+  {
+    sheet: "styles.css",
+    within: ["@media (prefers-reduced-motion:no-preference)"],
+    where:
+      '.motion-safe\\:data-starting-style\\:data-\\[side\\=inline-start\\]\\:\\[\\&\\:dir\\(rtl\\)\\]\\:-translate-x-2[data-starting-style][data-side="inline-start"]:dir(rtl)',
+    features: ["css.selectors.dir"],
+    fallback: {
+      kind: "rule",
+      within: ["@media (prefers-reduced-motion:no-preference)"],
+      where:
+        '.motion-safe\\:data-starting-style\\:data-\\[side\\=inline-start\\]\\:translate-x-2[data-starting-style][data-side="inline-start"]',
+      property: "--tw-translate-x",
+      value: "calc(.25rem*2)",
+    },
+    reason: "Chrome before 120 keeps the LTR entry slide in both directions (#1407).",
+  },
+  {
+    sheet: "styles.css",
     where: ".scroll-fade-inline:dir(ltr)",
     features: ["css.selectors.dir"],
     fallback: {
