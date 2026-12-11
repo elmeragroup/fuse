@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -54,21 +54,22 @@ async function settleOpen(dialog: HTMLElement): Promise<void> {
   for (const animation of dialog.getAnimations()) animation.finish();
 }
 
-/**
- * A sheet that rests at the snap point `0.5` of `[0.5, 1]`, with a body taller than half the
- * viewport and the built-in corner close button.
- */
-function SnappedSheet({ side }: { side: "top" | "bottom" }) {
+function SnappedSheet({ side, snap = 0.5 }: { side: "top" | "bottom"; snap?: number }) {
   return (
-    <Sheet.Root side={side} snapPoints={[0.5, 1]} defaultSnapPoint={0.5}>
+    <Sheet.Root side={side} snapPoints={[snap, 1]} defaultSnapPoint={snap}>
       <Sheet.Trigger>Open details</Sheet.Trigger>
       <Sheet.Content>
         <Sheet.Header>
           <Sheet.Title>Meter details</Sheet.Title>
+          <button>Edit</button>
         </Sheet.Header>
         <Sheet.Body>
           <div style={{ height: "70vh" }}>Usage history.</div>
+          <button>History</button>
         </Sheet.Body>
+        <Sheet.Footer>
+          <button>Done</button>
+        </Sheet.Footer>
       </Sheet.Content>
     </Sheet.Root>
   );
@@ -149,13 +150,23 @@ describe("Sheet", () => {
     }
   );
 
-  it.each(["top", "bottom"] as const)(
-    "keeps a %s sheet's corner close button in view and reachable by Tab at a partial snap point",
-    async (side) => {
+  it.each([
+    ["top", 0.5],
+    ["bottom", 0.5],
+    ["top", 0.25],
+    ["bottom", 0.25],
+  ] as const)(
+    "keeps a %s sheet's focused actions in view through Tab at snap point %s",
+    async (side, snap) => {
+      if (snap === 0.25) {
+        const { innerWidth, innerHeight } = window;
+        onTestFinished(() => page.viewport(innerWidth, innerHeight));
+        await page.viewport(390, 568);
+      }
       // At a partial snap point part of the panel sits past the viewport's edge. The built-in close
       // button must stay where the eye and the pointer reach it: inside the viewport, the top hit at
-      // its own center, and next in Tab order from the panel.
-      renderThemed(withLocale("en-US", <SnappedSheet side={side} />));
+      // its own center, and reachable in Tab order.
+      renderThemed(withLocale("en-US", <SnappedSheet side={side} snap={snap} />));
       const dialog = await openSheet();
       const close = page.getByRole("button", { name: "Close", exact: true }).element();
       if (!(close instanceof HTMLElement)) throw new Error("Expected the corner close button");
@@ -174,8 +185,19 @@ describe("Sheet", () => {
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       expect(hit?.closest("button")).toBe(close);
       dialog.focus();
-      await userEvent.keyboard("{Tab}");
-      expect(document.activeElement).toBe(close);
+      for (const name of ["Edit", "History", "Done", "Close"]) {
+        await userEvent.keyboard("{Tab}");
+        const action = page.getByRole("button", { name, exact: true }).element();
+        expect(document.activeElement).toBe(action);
+        const bounds = action.getBoundingClientRect();
+        expect(bounds.top, name).toBeGreaterThanOrEqual(0);
+        expect(bounds.bottom, name).toBeLessThanOrEqual(window.innerHeight);
+        const center = document.elementFromPoint(
+          bounds.left + bounds.width / 2,
+          bounds.top + bounds.height / 2
+        );
+        expect(center?.closest("button"), name).toBe(action);
+      }
     }
   );
 

@@ -29,6 +29,10 @@ export const sheetContentVariants = tv({
     // The `size` axis below sets `--overlay-width`. These two selectors apply the cap to the
     // left and right sides from `sm` up, so the axis needs no per-side copy of each size.
     "data-[side=left]:sm:max-w-(--overlay-width) data-[side=right]:sm:max-w-(--overlay-width)",
+    // A grid measures the full column before resolving its percentage height. The column can
+    // then fit the visible part without changing the height the drawer measures for snapping.
+    "data-[side=bottom]:grid data-[side=top]:grid",
+    "data-[side=bottom]:[--sheet-hidden-height:var(--drawer-snap-point-offset,0px)]",
     // Base UI registers `--drawer-snap-point-offset` without inheritance, so a top panel copies
     // its size into a variable its children read, as the kit's Drawer docs alias its variables.
     // `sheetTopCloseClass` reads it.
@@ -65,17 +69,24 @@ export const sheetOverlayMotionClass = cn(
 export const sheetViewportClass = cn("pointer-events-none fixed inset-0");
 
 /** The panel's inner column, which stacks the header, body and footer. */
-export const sheetContentInnerClass = cn("flex h-full w-full flex-col gap-(--surface-gap-lg)");
+export const sheetContentInnerClass = cn(
+  "flex h-full w-full flex-col gap-(--surface-gap-lg)",
+  "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))] [:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto [[data-side=top]>&]:self-end"
+);
 
 /** The header that stacks the title and description at the top of the panel. */
+// oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- keep the title and description 0.375rem apart at both densities
 export const sheetHeaderClass = cn("flex flex-col gap-1.5 px-(--surface-pad-lg) pt-(--surface-pad-lg)");
 
 /** The scrolling body, which takes the height the header and footer leave. */
 export const sheetBodyClass = cn(
-  "min-h-0 flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg)"
+  // At a small snap the header and footer can take the entire column. Keep room for a
+  // focused control and let the column scroll. At full height the hidden portion is zero.
+  "min-h-[min(var(--control-h-lg),var(--sheet-hidden-height,0px))] flex-1 space-y-(--surface-gap-xl) overflow-y-auto px-(--surface-pad-lg)"
 );
 
 /** The footer that stacks the actions at the bottom of the panel. */
+// oxlint-disable-next-line elmera/no-hardcoded-density-metrics -- the 0.5rem space between actions is independent of each control's internal gap
 export const sheetFooterClass = cn("mt-auto flex flex-col gap-2 p-(--surface-pad-lg)");
 
 /** The description under the title. */

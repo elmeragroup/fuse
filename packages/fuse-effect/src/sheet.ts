@@ -32,9 +32,8 @@
  *   panel to the end of its theme scope.
  * - Software keyboard: `virtualKeyboard` is on unless the props turn it off, so the viewport
  *   follows the keyboard, as React Fuse's `VirtualKeyboardProvider` does.
- * - Partial snap points: a bottom sheet resting at one draws the rest of its panel, the footer
- *   included, below the screen, and the user expands the sheet to reach it, as in React Fuse and
- *   in Base UI's own snap-point examples.
+ * - Partial snap points: the body scrolls within the visible part of a top or bottom panel.
+ *   At a small snap point, the whole column can scroll to reveal focused controls, as in React Fuse.
  * - Strings: the close button's name is `closeLabel` when given, else the `close` string in the
  *   `locale` option, else in the nearest `LocaleProvider`'s locale, else in `en-US`.
  * - Moved content: inside a ListDetail's detail, a sheet the consumer's model holds open when the
