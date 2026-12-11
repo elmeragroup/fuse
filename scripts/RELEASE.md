@@ -75,19 +75,24 @@ version until a maintainer approves it with 2FA.
 
 1. From a directory outside the repository, check that `npm view <name>` answers 404.
 2. From an npm account in the `@elmeragroup` organization with 2FA, publish a placeholder: a
-   directory holding only a `package.json` with the package's `name`, the version `0.0.0-stage`
+   directory holding only a `package.json` with the package's `name`, the version `0.0.0-reserve`
    and a description saying it reserves the name. Run
-   `npm publish --access public --tag bootstrap` in it, then
-   `npm deprecate <name>@0.0.0-stage "Placeholder that reserved the name"`. Use exactly that
-   version, the one staged publishing gives a new name's placeholder: the release engine lets a
-   stable release take `latest` from it. Any other version on `latest` that is neither a stable
-   nor a canary makes the engine refuse every stable release of the package.
-3. Run `npm view <name> dist-tags`. If `latest` names the placeholder, the first stable release
-   moves it; until then, document the install as `<name>@canary`, as step 5 of
-   [Activate publishing](#activate-publishing) does for Fuse.
-4. In the package's npm settings, set publishing access to "Require two-factor authentication and
-   disallow bypass 2fa tokens", and add the `merge.yml` trusted-publisher entry that
-   [Authentication](#authentication-and-pending-work) describes.
+   `npm publish --access public --tag bootstrap` in it. npm refuses a direct publish of
+   `0.0.0-stage`. For a new name it creates that version itself, as a stub with `latest` on it,
+   and lands the placeholder a few minutes later. Then it moves `latest` to the placeholder,
+   whatever `--tag` said. An account that signs in with a passkey gets its approval link only
+   when npm runs in a terminal; without one, npm asks for a one-time password instead.
+3. Once `npm view <name> versions` lists both, run
+   `npm dist-tag add <name>@0.0.0-stage latest` and
+   `npm deprecate "<name>@0.0.0-reserve || 0.0.0-stage" "Placeholder that reserved the name"`.
+   The release engine lets a stable release take `latest` from `0.0.0-stage`. Any other version
+   on `latest` that is neither a stable nor a canary makes the engine refuse every stable release
+   of the package. Until the first stable release moves `latest`, document the install as
+   `<name>@canary`, as step 5 of [Activate publishing](#activate-publishing) does for Fuse.
+4. Set the package's publishing access to "Require two-factor authentication and disallow bypass
+   2fa tokens", which `npm access set mfa=publish <name>` does, and add the `merge.yml`
+   trusted-publisher entry that [Authentication](#authentication-and-pending-work) describes in
+   the package's npm settings.
 5. Drop `"private": true` from the package's `package.json` in a PR, with a changeset if its
    version should publish as stable. From then on each eligible push to `main` attempts the
    package, subject to the merge gates and the `no-canary` opt-out; the engine decides whether the
