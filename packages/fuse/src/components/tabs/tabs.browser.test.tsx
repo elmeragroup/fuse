@@ -94,6 +94,35 @@ function AccountPassword({
 }
 
 describe("Tabs", () => {
+  it("reveals tabs relative to a scrolling list inset from its parent", async () => {
+    renderThemed(
+      <div style={{ position: "relative", paddingLeft: 240 }}>
+        <Tabs.Root defaultValue="Account">
+          <Tabs.List style={{ width: 160, overflowX: "auto", justifyContent: "start" }}>
+            {["Account", "Password", "Billing", "Notifications"].map((name) => (
+              <Tabs.Trigger key={name} value={name} style={{ minWidth: 120 }}>
+                {name}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        </Tabs.Root>
+      </div>
+    );
+    const list = htmlTablist();
+    expect(list.scrollLeft).toBe(0);
+    htmlTab("Account").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const tab = htmlTab("Password");
+    expect(document.activeElement).toBe(tab);
+    await expect
+      .poll(() => {
+        const bounds = list.getBoundingClientRect();
+        const box = tab.getBoundingClientRect();
+        return box.left >= bounds.left && box.right <= bounds.right;
+      })
+      .toBe(true);
+  });
+
   it("moves and activates tabs with Arrow keys, Home, and End", async () => {
     renderThemed(<AccountPassword />);
 

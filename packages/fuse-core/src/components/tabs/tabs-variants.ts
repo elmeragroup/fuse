@@ -12,7 +12,8 @@ import { tv } from "@elmeragroup/fuse-core/styles/tv";
 export const tabsListVariants = tv({
   base: [
     tabsListShellClass,
-    "group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-horizontal/tabs:h-(--control-h-md) group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
+    // Base UI reads tab offsets from the list when it scrolls the active tab into view.
+    "group/tabs-list relative inline-flex w-fit items-center justify-center text-muted-foreground group-data-horizontal/tabs:h-(--control-h-md) group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
   ],
   variants: {
     variant: {
