@@ -4,7 +4,9 @@ import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { Children, Fragment, cloneElement, isValidElement, useState } from "react";
 
 import { confirmButtonVariants } from "@elmeragroup/fuse-core/components/confirm-button/confirm-button-variants";
+import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit";
 
+import { useMergedRefs } from "../../hooks/use-merged-refs";
 import { isTextNode, isTextValueNode } from "../../internal/is-text-node";
 import type { ButtonProps } from "../button/button";
 import { Button } from "../button/button";
@@ -29,7 +31,8 @@ export type ConfirmButtonProps = DistributiveOmit<
    * `isVisuallyDisabled`. While armed, the button consumes Escape, so inside a Dialog, Sheet or
    * Popover the first Escape disarms the button and a second one closes the overlay. Only the
    * confirming press runs the button's default action, so a `type="submit"` button submits its
-   * form then. Holding Enter arms the button once and does not confirm it.
+   * form then. Holding Enter on the button or in a form input arms the button once
+   * and does not confirm it.
    */
   onConfirm: () => void;
   /** The label at rest. */
@@ -114,10 +117,12 @@ export function ConfirmButton({
   className,
   children,
   "aria-label": ariaLabel,
+  ref,
   onKeyDown,
   onBlur,
   ...rest
 }: ConfirmButtonProps): ReactElement {
+  const mergedRef = useMergedRefs(ref, guardImplicitSubmit);
   const [isArmedRaw, setIsArmedRaw] = useState(false);
 
   // `isVisuallyDisabled` keeps Button activatable, so it must gate arming here too.
@@ -153,6 +158,7 @@ export function ConfirmButton({
   // props are the same Button surface plus the owned onClick.
   const buttonProps = {
     ...rest,
+    ref: mergedRef,
     variant,
     size,
     disabled,

@@ -202,6 +202,7 @@ const SubmitForm = Html.component({
       .attr("aria-label", "Removal")
       .on("submit", () => SubmitMessage.Submitted(), { preventDefault: true })
       .children(
+        h.input.attr("aria-label", "Name"),
         ConfirmButton(h, {
           armed: model.armed,
           onArm: SubmitMessage.Armed(),
@@ -358,6 +359,18 @@ describe("ConfirmButton", () => {
     await userEvent.click(await buttonNamed("Block"));
     await expect.element(button).not.toHaveAttribute("aria-busy");
     expect(record()).toBe("armed=false confirms=0 disarms=0");
+  });
+
+  it("requires a fresh Enter to confirm an implicit form submission", async () => {
+    mountEffect((container, key) => BrowserHost.mount(SubmitForm, {}, container, { key }));
+    await userEvent.click(page.getByRole("textbox", { name: "Name" }));
+    await whileKeyHeld("Enter", async (repeat) => {
+      await buttonNamed("Confirm delete");
+      await repeat();
+    });
+    expect(record()).toBe("confirms=0 submits=0");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(record).toBe("confirms=1 submits=1");
   });
 
   it("submits its form only on the confirming press when it is a submit button that stays focusable while disabled", async () => {

@@ -161,22 +161,34 @@ describe("ConfirmButton", () => {
     expect(wrapped?.getBoundingClientRect().width).toBe(expected?.getBoundingClientRect().width);
   });
 
-  it("arms once and never confirms while Enter is held and repeats", async () => {
+  it.each([
+    ["button", "button"],
+    ["text", "textbox"],
+    ["checkbox", "checkbox"],
+    ["radio", "radio"],
+    ["range", "slider"],
+  ] as const)("arms once while Enter repeats on the %s", async (target, role) => {
     const onConfirm = vi.fn();
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
     renderThemed(
-      <ConfirmButton onConfirm={onConfirm} armedChildren="Confirm delete">
-        Delete
-      </ConfirmButton>
+      <form onSubmit={onSubmit}>
+        <input type={target === "button" ? "text" : target} aria-label="Name" />
+        <ConfirmButton type="submit" onConfirm={onConfirm} armedChildren="Confirm delete">
+          Delete
+        </ConfirmButton>
+      </form>
     );
 
-    buttonNamed("Delete").focus();
+    (target === "button" ? buttonNamed("Delete") : roleNamed(role, "Name")).focus();
     await userEvent.keyboard("{Enter>4}{/Enter}");
 
+    expect(onSubmit).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
     expect(buttonNamed("Confirm delete").getAttribute("data-armed")).toBe("true");
 
     await userEvent.keyboard("{Enter}");
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it.each([
