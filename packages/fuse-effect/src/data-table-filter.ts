@@ -36,8 +36,8 @@
  *   the Trigger, each chip's segments and Clear, wrapping. Delete and Backspace on a segment remove
  *   its chip. A vertical wheel turn scrolls the strip sideways until it reaches an end, and a control
  *   that keyboard focus reaches scrolls into view clear of the faded ends. A pointer press focuses
- *   its segment where it is, and holds the other chips at their widths until its click, so a draft
- *   that applies as the press blurs its editor never moves the pressed segment.
+ *   its segment where it is. Until the click, the pressed chip keeps its minimum width, the other
+ *   chips keep their widths and a ghost that leaves keeps its place in the strip.
  * - Add menu: the Trigger opens the kit's `Menu`, which is not modal, around a `dialog` named "Add
  *   filter" with its field search. An option, multi-option or boolean field's row opens a submenu
  *   of its values with their counts, its own search and the shared 50-row cap, each tick applying
