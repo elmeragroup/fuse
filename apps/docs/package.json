@@ -6,8 +6,8 @@
   "scripts": {
     "build": "next build",
     "build:e2e": "TZ=America/New_York DOCS_E2E_BUILD=1 next build",
-    "dev": "([ -n \"$TURBO_HASH\" ] || pnpm run generate) && next dev --port 3000",
-    "generate": "node --import ../../packages/fuse/scripts/ts-resolve.mjs scripts/generate.ts",
+    "dev": "([ -n \"$TURBO_HASH\" ] || turbo run dev:prepare --filter=docs --output-logs=errors-only) && next dev --port 3000",
+    "generate": "([ -n \"$TURBO_HASH\" ] || turbo run generate:prepare --filter=docs --output-logs=errors-only) && node --import ../../packages/fuse/scripts/ts-resolve.mjs scripts/generate.ts",
     "reconcile-markdown": "node --import ../../packages/fuse/scripts/ts-resolve.mjs scripts/reconcile-markdown.ts",
     "start": "pnpm run reconcile-markdown && next start --port 3000",
     "test": "vitest run --project unit --project server",

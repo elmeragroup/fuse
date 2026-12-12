@@ -34,7 +34,8 @@ pnpm install
 pnpm dev
 ```
 
-Docs: `pnpm --filter docs dev` → http://localhost:3000.
+For docs alone, run `pnpm --filter docs dev` and open http://localhost:3000.
+Both this command and `pnpm --filter docs generate` build or restore the current Fuse CSS first.
 
 ## Scripts
 

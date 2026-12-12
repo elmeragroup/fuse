@@ -24,7 +24,9 @@ it("puts everything the docs dev server needs before Next starts in docs#dev:pre
   expect(graph.get("docs#dev"), "docs#dev must depend only on docs#dev:prepare").toEqual([
     "docs#dev:prepare",
   ]);
-  expect(graph.get("docs#dev:prepare")).toEqual(
-    expect.arrayContaining(["@elmeragroup/fuse#build", "docs#generate", "docs#reconcile-markdown"])
-  );
+  expect(graph.get("docs#dev:prepare")).toContain("docs#reconcile-markdown");
+  expect(graph.get("docs#reconcile-markdown")).toContain("docs#generate");
+  // Direct generation stops at this prerequisite before it runs the generator itself.
+  expect(graph.get("docs#generate")).toContain("docs#generate:prepare");
+  expect(graph.get("docs#generate:prepare")).toContain("@elmeragroup/fuse#build");
 }, 30_000);

@@ -1,9 +1,11 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import manifest from "../package.json" with { type: "json" };
 import { resolveComponentPaths } from "../scripts/lib/components.ts";
 import { inspectComponentDemos } from "../scripts/lib/docs-inspection.ts";
 import { ProblemLog } from "../scripts/lib/errors.ts";
@@ -34,13 +36,35 @@ const colors = readColorTokenMap(fuseCss);
 const utilities = readUtilityTokenMap(fuseCss, readFileSync(tailwindThemeCss(), "utf8"));
 
 describe("docs generation ownership", () => {
-  const parsed: unknown = JSON.parse(readFileSync(join(docsRoot, "package.json"), "utf8"));
-  if (parsed === null || Array.isArray(parsed)) {
-    throw new Error("apps/docs/package.json is not an object");
-  }
-  // SAFETY: this test only reads the three script strings that define generate ownership.
-  const scripts = (parsed as { scripts: { build: string; "type-check": string; dev: string } }).scripts;
+  const { scripts } = manifest;
   const turbo = readFileSync(join(docsRoot, "turbo.json"), "utf8");
+
+  // Unit under test: the actual package scripts, evaluated by sh. Oracle: the preparation
+  // graph shared with pr-shots. Record the process boundary without building or starting Next.
+  it.each([
+    { script: "dev", start: /^next dev\b/ },
+    { script: "generate", start: /^node .*scripts\/generate\.ts\b/ },
+  ] as const)("prepares $script once and stops on a failed prerequisite", ({ script, start }) => {
+    const run = (hash: string, prepareStatus: number) => {
+      const shell = `
+        turbo() { echo "turbo $*"; return "$PREPARE_STATUS"; }
+        next() { echo "next $*"; }
+        node() { echo "node $*"; }
+        ${scripts[script]}
+      `;
+      const result = spawnSync("/bin/sh", ["-c", shell], {
+        encoding: "utf8",
+        env: { NODE_ENV: "test", PATH: "/dev/null", TURBO_HASH: hash, PREPARE_STATUS: String(prepareStatus) },
+      });
+      expect(result.stderr).toBe("");
+      return { status: result.status, commands: result.stdout.trim().split("\n") };
+    };
+    const prepare: unknown = expect.stringContaining(`turbo run ${script}:prepare --filter=docs`);
+    const launch: unknown = expect.stringMatching(start);
+    expect(run("", 0)).toEqual({ status: 0, commands: [prepare, launch] });
+    expect(run("", 1)).toEqual({ status: 1, commands: [prepare] });
+    expect(run("task-hash", 1)).toEqual({ status: 0, commands: [launch] });
+  });
 
   it("lets Turbo own generate before build and type-check, never nesting it in the package scripts", () => {
     expect(scripts.build).toBe("next build");
@@ -49,7 +73,6 @@ describe("docs generation ownership", () => {
     );
     expect(scripts.build).not.toContain("pnpm run generate");
     expect(scripts["type-check"]).not.toContain("pnpm run generate");
-    expect(scripts.dev).toContain("pnpm run generate");
 
     const build = /"build":\s*\{([^{}]*)\}/s.exec(turbo)?.[1];
     const typeCheck = /"type-check":\s*\{([^{}]*)\}/s.exec(turbo)?.[1];
