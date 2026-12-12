@@ -154,7 +154,8 @@ const overlayPopupVariants = tv({
     /**
      * The anchored half of the popup motion: the transform origin Base UI publishes, and a 2-unit
      * slide in from the side the trigger sits on. A logical side, `inline-start` or `inline-end`,
-     * slides in from the physical side it resolves to, which flips under `dir="rtl"`. Only
+     * slides in from the physical side it resolves to, which flips under `dir="rtl"`. Use
+     * `:dir(rtl)` because Tailwind's `rtl:` matches any RTL ancestor across a nested LTR override. Only
      * `data-starting-style` sets a slide offset, so a close after the entry finishes fades and
      * zooms in place. Only a popup that a trigger
      * anchors takes it, through {@link overlayPopupMotionClass}. That class composes it after the
@@ -163,7 +164,7 @@ const overlayPopupVariants = tv({
      * `styles/fuse.css` asks.
      */
     anchor:
-      "origin-(--transform-origin) motion-safe:transition-[opacity,scale,translate] motion-safe:data-starting-style:data-[side=bottom]:-translate-y-2 motion-safe:data-starting-style:data-[side=inline-end]:-translate-x-2 motion-safe:data-starting-style:data-[side=inline-start]:translate-x-2 motion-safe:data-starting-style:data-[side=left]:translate-x-2 motion-safe:data-starting-style:data-[side=right]:-translate-x-2 motion-safe:data-starting-style:data-[side=top]:translate-y-2 motion-safe:data-starting-style:data-[side=inline-end]:rtl:translate-x-2 motion-safe:data-starting-style:data-[side=inline-start]:rtl:-translate-x-2",
+      "origin-(--transform-origin) motion-safe:transition-[opacity,scale,translate] motion-safe:data-starting-style:data-[side=bottom]:-translate-y-2 motion-safe:data-starting-style:data-[side=inline-end]:-translate-x-2 motion-safe:data-starting-style:data-[side=inline-start]:translate-x-2 motion-safe:data-starting-style:data-[side=left]:translate-x-2 motion-safe:data-starting-style:data-[side=right]:-translate-x-2 motion-safe:data-starting-style:data-[side=top]:translate-y-2 motion-safe:data-starting-style:data-[side=inline-end]:[&:dir(rtl)]:translate-x-2 motion-safe:data-starting-style:data-[side=inline-start]:[&:dir(rtl)]:-translate-x-2",
     /**
      * The opacity fade that {@link overlayPopupMotionClass}, {@link overlayModalPopupClass} and
      * {@link overlayBackdropMotionClass} share. Base UI's `data-starting-style` and

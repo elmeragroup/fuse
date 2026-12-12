@@ -268,13 +268,13 @@ describe("Tooltip", () => {
 
 describe("Tooltip on a logical side", () => {
   it.each([
-    ["inline-start", "ltr"],
-    ["inline-end", "ltr"],
-    ["inline-start", "rtl"],
-    ["inline-end", "rtl"],
+    ["inline-start", "ltr", "rtl"],
+    ["inline-end", "ltr", "rtl"],
+    ["inline-start", "rtl", "ltr"],
+    ["inline-end", "rtl", "ltr"],
   ] as const)(
-    "draws a %s tooltip in %s as it draws the physical side it resolves to, and slides it in from the trigger",
-    async (side, direction) => {
+    "draws a %s tooltip in %s inside %s as it draws the physical side it resolves to, and slides it in from the trigger",
+    async (side, direction, outer) => {
       // Unit under test: the arrow and the enter slide on a logical side. Oracles: the arrow of the
       // physical side the writing direction maps it to, `inline-start` to `left` in LTR and `right`
       // in RTL, drawn in LTR; and an 8px slide in from the trigger, from the left for a tooltip on
@@ -285,7 +285,8 @@ describe("Tooltip on a logical side", () => {
       expect(expected.popupSide).toBe(physical);
       twin.unmount();
 
-      document.documentElement.dir = direction;
+      document.documentElement.dir = outer;
+      document.body.dir = direction;
       try {
         renderThemed(<CenteredTooltip side={side} direction={direction} />);
         const { tooltip, startX } = await openSettled();
@@ -293,6 +294,7 @@ describe("Tooltip on a logical side", () => {
         expect(arrowFacing(tooltip)).toEqual(expected);
         expect(startX).toBe(SLIDE_START_X[physical]);
       } finally {
+        document.body.removeAttribute("dir");
         document.documentElement.removeAttribute("dir");
       }
     }

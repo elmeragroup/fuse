@@ -94,8 +94,8 @@ describe("overlayTimedPopupClass", () => {
         "motion-safe:data-starting-style:data-[side=right]:-translate-x-2",
         "motion-safe:data-starting-style:data-[side=inline-start]:translate-x-2",
         "motion-safe:data-starting-style:data-[side=inline-end]:-translate-x-2",
-        "motion-safe:data-starting-style:data-[side=inline-start]:rtl:-translate-x-2",
-        "motion-safe:data-starting-style:data-[side=inline-end]:rtl:translate-x-2",
+        "motion-safe:data-starting-style:data-[side=inline-start]:[&:dir(rtl)]:-translate-x-2",
+        "motion-safe:data-starting-style:data-[side=inline-end]:[&:dir(rtl)]:translate-x-2",
         "duration-100",
       ])
     );
