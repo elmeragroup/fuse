@@ -19,6 +19,7 @@ import "../dist/themes.css";
 import { BarChart, ScatterChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
+import { expectShadowTooltip } from "./chart-shadow";
 import { mountEffect } from "./mount";
 import { tabIntoPlot } from "./plot-tab";
 
@@ -168,10 +169,11 @@ const ScatterScene = Html.component({
     ),
 });
 
-const mountScatter = (scene: Partial<SceneProps> = {}) => {
+const mountScatter = (scene: Partial<SceneProps> = {}, parent?: ParentNode) => {
   const props: SceneProps = { body: "marks", swaps: [], data: "rows", ...scene };
-  const { host } = mountEffect((container, key) =>
-    BrowserHost.mount(ScatterScene, props, container, { key })
+  const { host } = mountEffect(
+    (container, key) => BrowserHost.mount(ScatterScene, props, container, { key }),
+    parent
   );
   return host;
 };
@@ -205,6 +207,12 @@ const ring = (): readonly [string | null, string | null, string | null] | null =
   const dot = document.querySelector('[data-slot="chart-active-dot"][data-value] [data-slot="chart-dot"]');
   return dot === null ? null : [dot.getAttribute("cx"), dot.getAttribute("cy"), dot.getAttribute("r")];
 };
+
+it("anchors the tooltip in a shadow root and keeps the option focused across a window switch", async () => {
+  await expectShadowTooltip((box) => {
+    mountScatter({}, box);
+  });
+});
 
 describe("the marks", () => {
   it("draws each series' points as one path at the measured plot, and joins a Line's in x order", async () => {

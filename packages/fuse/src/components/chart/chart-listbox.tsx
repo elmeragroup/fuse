@@ -17,6 +17,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, ReactElement, RefObject } from "react";
 
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
+import { hasFocus } from "@elmeragroup/fuse-core/dom/active-element";
 import type { SupportedLocale } from "@elmeragroup/fuse-core/intl/supported-locale";
 import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
@@ -103,7 +104,7 @@ export function useOptionHandoff<T extends object>(
     },
     within: (event) =>
       event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget),
-    kept: (event) => event.target === event.currentTarget.ownerDocument.activeElement,
+    kept: (event) => hasFocus(event.target),
     prune: () => {
       if (options.length > 1) setOptions((list) => list.slice(-1));
     },

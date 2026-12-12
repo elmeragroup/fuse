@@ -26,7 +26,7 @@ import { paintedOf } from "@elmeragroup/fuse-core/components/chart/chart-polar-p
 import { CHART_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/chart-strings";
 import { POLAR_STRINGS } from "@elmeragroup/fuse-core/components/chart/format/polar-strings";
 import { sweepBox } from "@elmeragroup/fuse-core/components/chart/layout/polar-angle";
-import { writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, writeAttribute, writeStyle } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { createChartFollowers, stepCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import type { ActiveSlot } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { markActive } from "@elmeragroup/fuse-core/dom/chart/chart-polar-active";
@@ -382,7 +382,7 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
   useLayoutEffect(() => {
     modelRef.current = model;
   });
-  const usePick = useCallback(() => polarPick(id, modelRef, motion), [id, motion]);
+  const usePick = useCallback(() => polarPick(getRoot, id, modelRef, motion), [getRoot, id, motion]);
   const kernel = useMemo(
     (): PolarKernel => ({
       id,
@@ -436,14 +436,20 @@ function usePolarRoot(props: PolarRootProps): PolarRootState {
 /**
  * The pick over a polar cell, through the surface the Root names by its id.
  *
+ * @param root - The chart's figure once it mounts.
  * @param id - The Root's id prefix.
  * @param model - The latest model.
  * @param motion - The Root's loop, whose frame shares the angles it painted once it rests.
  * @returns The pick, null before the listbox mounts.
  */
-function polarPick(id: string, model: { readonly current: PolarModel }, motion: ChartMotion): PolarPickAt {
+function polarPick(
+  root: () => HTMLElement | null,
+  id: string,
+  model: { readonly current: PolarModel },
+  motion: ChartMotion
+): PolarPickAt {
   return (clientX, clientY, held) => {
-    const surface = document.getElementById(`${id}-surface`);
+    const surface = chartSurface(root(), id);
     if (surface === null) return null;
     // While a mark tweens, an entrance's slices among them, the pick reads the model, as every
     // family's and the cartesian pick do. At rest it reads the floored, seamed angles the frame

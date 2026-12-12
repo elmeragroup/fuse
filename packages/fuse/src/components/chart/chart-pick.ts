@@ -1,5 +1,6 @@
 "use client";
 
+import { chartSurface } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import { pointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
 import type { PointerSlot } from "@elmeragroup/fuse-core/dom/chart/chart-pick";
 
@@ -24,7 +25,7 @@ export function useCartesianPick(
 ): (clientX: number, clientY: number) => PointerSlot | null {
   const drawn = useRootFrame(part);
   return (clientX, clientY) => {
-    const surface = document.getElementById(`${context.id}-surface`);
+    const surface = chartSurface(context.root(), context.id);
     return surface === null
       ? null
       : pointerSlot(context, drawn?.frame ?? null, surface.getBoundingClientRect(), clientX, clientY);

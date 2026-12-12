@@ -37,6 +37,7 @@ import "../dist/themes.css";
 import { BarChart, PieChart } from "../src/chart";
 import type { ChartConfig, PieChartParts } from "../src/chart";
 import { LocaleProvider } from "../src/locale-provider";
+import { expectShadowTooltip } from "./chart-shadow";
 import { mountEffect } from "./mount";
 import { tabIntoPlot } from "./plot-tab";
 
@@ -300,7 +301,7 @@ const PieScene = Html.component({
 });
 
 /** Mounts a scene, the four halves as a donut with no entrance unless told. */
-const mountPie = (scene: Partial<SceneProps> = {}) => {
+const mountPie = (scene: Partial<SceneProps> = {}, parent?: ParentNode) => {
   const props: SceneProps = {
     data: "halves",
     body: "pie",
@@ -314,7 +315,10 @@ const mountPie = (scene: Partial<SceneProps> = {}) => {
     corner: 0,
     ...scene,
   };
-  const { host } = mountEffect((container, key) => BrowserHost.mount(PieScene, props, container, { key }));
+  const { host } = mountEffect(
+    (container, key) => BrowserHost.mount(PieScene, props, container, { key }),
+    parent
+  );
   return host;
 };
 
@@ -341,6 +345,12 @@ const focused = () => {
     element?.getAttribute("aria-setsize") ?? null,
   ];
 };
+
+it("anchors the tooltip in a shadow root and keeps the option focused across a window switch", async () => {
+  await expectShadowTooltip((box) => {
+    mountPie({ body: "tooltip" }, box);
+  });
+});
 
 describe("the polar Root's structure", () => {
   it("renders the description, the instructions, the listbox and the status in order", () => {

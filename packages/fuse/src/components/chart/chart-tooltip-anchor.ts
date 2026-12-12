@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { tooltipSideOffset } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
-import { clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import {
   createRestMemory,
   entersToward,
@@ -74,7 +74,7 @@ function useCartesianTooltipAnchor(input: AnchorInput, placement: "point" | "top
   const roofed = placement === "point" && orientation === "vertical" && context.panels.length === 0;
   const virtual = useMemo(() => {
     if (slot === null || window === null || drawn === null) return null;
-    const surfaceOf = () => document.getElementById(`${id}-surface`);
+    const surfaceOf = () => chartSurface(rootOf(), id);
     const measure = (): AnchorMeasure =>
       measureCartesianAnchor({
         slot,

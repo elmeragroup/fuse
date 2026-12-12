@@ -18,6 +18,7 @@ import "../dist/themes.css";
 import { BarChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { Popover } from "../src/popover";
+import { expectShadowTooltip } from "./chart-shadow";
 import { mountEffect } from "./mount";
 import { tabIntoPlot } from "./plot-tab";
 
@@ -137,7 +138,8 @@ const mountRest = async (
     defaultX?: string;
     showTooltip?: boolean;
     popover?: boolean;
-  } = {}
+  } = {},
+  parent?: ParentNode
 ) => {
   const {
     top = 160,
@@ -148,10 +150,12 @@ const mountRest = async (
     showTooltip = true,
     popover = false,
   } = options;
-  mountEffect((container, key) =>
-    BrowserHost.mount(TooltipFixture, { top, dir, width, dot, defaultX, showTooltip, popover }, container, {
-      key,
-    })
+  mountEffect(
+    (container, key) =>
+      BrowserHost.mount(TooltipFixture, { top, dir, width, dot, defaultX, showTooltip, popover }, container, {
+        key,
+      }),
+    parent
   );
   await nextFrames(2);
 };
@@ -249,6 +253,10 @@ const pauseGlides = (node: HTMLElement): Animation[] => {
 
 beforeEach(async () => {
   await page.viewport(1024, 768);
+});
+
+it("anchors the tooltip in a shadow root and keeps the option focused across a window switch", async () => {
+  await expectShadowTooltip((box) => mountRest({ width: 480 }, box));
 });
 
 describe("the resting popup", () => {

@@ -5,7 +5,7 @@ import * as Positioning from "effect/ui/kit/Positioning";
 
 import type { ChartMotion, MotionHost } from "@elmeragroup/fuse-core/components/chart/chart-motion";
 import { tooltipSideOffset } from "@elmeragroup/fuse-core/components/chart/layout/tooltip-place";
-import { clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
+import { chartSurface, clientScale } from "@elmeragroup/fuse-core/dom/chart/chart-dom";
 import type { ActiveSlot, Follower, FollowerCause } from "@elmeragroup/fuse-core/dom/chart/chart-followers";
 import { createChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
 import type { ChartRiders } from "@elmeragroup/fuse-core/dom/chart/chart-riders";
@@ -114,7 +114,7 @@ export const createTooltipPlacement = (
       positioner.getAttribute("data-anchor") !== "top" &&
       derived.orientation === "vertical" &&
       derived.panels.length === 0;
-    const surface = figure.ownerDocument.getElementById(`${chart}-surface`);
+    const surface = chartSurface(figure, chart);
     const measure = measureCartesianAnchor({
       slot: active.slot,
       position: active.slot - window.first,
