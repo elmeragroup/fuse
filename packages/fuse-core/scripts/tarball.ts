@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { runCommand } from "./run-command.ts";
 
 /** The folder under a package where its pack task writes its one tarball. */
-export const ARTIFACTS_DIR = ".artifacts";
+export const ARTIFACTS_DIR = ".artifacts/pack";
 
 /**
  * The package's one packed tarball.
@@ -19,21 +19,23 @@ export const ARTIFACTS_DIR = ".artifacts";
  * @throws When the pack task has not run, or left more than one tarball.
  */
 export function findTarball(packageRoot: string): string {
-  const artifactsDir = join(packageRoot, ARTIFACTS_DIR);
+  // Packed comparison also opens archived revisions that wrote straight to .artifacts.
+  const current = join(packageRoot, ARTIFACTS_DIR);
+  const artifactsDir = existsSync(current) ? current : join(packageRoot, ".artifacts");
   if (!existsSync(artifactsDir)) {
     throw new Error(`No ${ARTIFACTS_DIR} directory. Run the pack task first.`);
   }
   const tarballs = readdirSync(artifactsDir).filter((name) => name.endsWith(".tgz"));
   if (tarballs.length !== 1 || tarballs[0] === undefined) {
     throw new Error(
-      `Expected exactly one tarball in ${ARTIFACTS_DIR}, found ${tarballs.join(", ") || "none"}`
+      `Expected exactly one tarball in ${artifactsDir}, found ${tarballs.join(", ") || "none"}`
     );
   }
   return join(artifactsDir, tarballs[0]);
 }
 
 /**
- * Packs the package's `dist/` into a fresh `.artifacts/`.
+ * Packs the package's `dist/` into its own directory beside API Extractor’s scratch files.
  *
  * @param packageRoot - The package directory.
  * @returns The tarball's path.
@@ -42,7 +44,8 @@ export function packTarball(packageRoot: string): string {
   const artifacts = join(packageRoot, ARTIFACTS_DIR);
   rmSync(artifacts, { recursive: true, force: true });
   mkdirSync(artifacts, { recursive: true });
-  runCommand("pnpm", ["pack", "--pack-destination", artifacts], join(packageRoot, "dist"));
+  // Turbo restores files over the previous pack. Every version must replace the same file.
+  runCommand("pnpm", ["pack", "--out", join(artifacts, "package.tgz")], join(packageRoot, "dist"));
   return findTarball(packageRoot);
 }
 
