@@ -846,9 +846,7 @@ export function CommandItem({ className, ref, style, ...props }: CommandItemProp
 }
 
 /** Props for `Command.PageTrigger`, which takes `Command.Item`'s props plus the page it opens. */
-// `Omit` removes `children` from `CommandItemProps` before the redeclaration, because the API
-// extractor joins two Fuse blocks on one prop of an intersection (#1224).
-export type CommandPageTriggerProps = Omit<CommandItemProps, "children"> & {
+export type CommandPageTriggerProps = CommandItemProps & {
   /**
    * The id of the `Command.Page` this row opens on click or Enter. Call `preventDefault()` in
    * `onClick` to keep the page closed.
