@@ -2,6 +2,9 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
+import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
+import { guardImplicitSubmit } from "@elmeragroup/fuse-core/dom/implicit-submit";
+
 import { mountPart } from "./element-mount";
 
 /** Cancels the default action of an auto-repeated Enter, so a held key cannot press a button. */
@@ -11,8 +14,7 @@ const cancelRepeatedEnter = (event: KeyboardEvent): void => {
 
 /**
  * Listens in the capture phase on the element while it is in the page, so a control inside that
- * handles the keydown itself cannot skip the guard. ConfirmButton puts it on its button as the
- * element's own mount, since it returns the button's builder rather than a component.
+ * handles the keydown itself cannot skip the guard. A submit button also guards implicit clicks.
  */
 // A part's decoration builder has no element type, so the mount takes any node and guards only an
 // HTML element, which a popup or a button always is in a browser host. A stream mount holds its own
@@ -25,9 +27,15 @@ export const GuardRepeatedEnter = Mount.makeStream(
     isHTMLElement(root)
       ? Stream.callback<never>(() =>
           Effect.acquireRelease(
-            Effect.sync(() => root.addEventListener("keydown", cancelRepeatedEnter, { capture: true })),
-            () =>
-              Effect.sync(() => root.removeEventListener("keydown", cancelRepeatedEnter, { capture: true }))
+            Effect.sync(() => {
+              root.addEventListener("keydown", cancelRepeatedEnter, true);
+              return guardImplicitSubmit(root);
+            }),
+            (stop) =>
+              Effect.sync(() => {
+                stop?.();
+                root.removeEventListener("keydown", cancelRepeatedEnter, true);
+              })
           )
         )
       : Stream.empty
@@ -42,4 +50,3 @@ export const GuardRepeatedEnter = Mount.makeStream(
  * kit's `onMount` on the same builder keeps its slot and both run.
  */
 export const EnterRepeatGuard = mountPart("FuseEnterRepeatGuard", GuardRepeatedEnter);
-import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";

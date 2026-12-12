@@ -31,7 +31,7 @@
  *   and ignore presses. A pending button, and a disabled one with `focusableWhenDisabled`, keeps
  *   focus with `aria-disabled` and cancels its clicks, as Button's does.
  * - Held Enter: the button cancels each auto-repeat of a held Enter and sends nothing for it, so
- *   holding Enter arms the button once and never confirms it.
+ *   holding Enter on the button or in a form input arms it once and never confirms it.
  *
  * **Decided differences from React Fuse**
  *
