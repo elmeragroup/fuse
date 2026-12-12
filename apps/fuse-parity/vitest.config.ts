@@ -38,6 +38,13 @@ const looksCommands = {
   movePointerTo: pointerCommands.movePointerTo,
 };
 
+// Match the renderer build inputs. Parity imports the helpers alongside the renderers'
+// browser cases, but only this app's own browser cases run here.
+const rendererSources = (path: string) => ({
+  directory: join(import.meta.dirname, "../../packages", path),
+  exclude: ["**/*.browser.test.*"],
+});
+
 const optimizeDeps = {
   include: [
     "react",
@@ -46,7 +53,7 @@ const optimizeDeps = {
     "react/jsx-runtime",
     // Every Base UI module React Fuse imports, read when the config loads, so a React fixture that
     // reaches a new one cannot make Vite optimize again mid-run and reload the running file.
-    ...packageSpecifiers([join(import.meta.dirname, "../../packages/fuse/src")], "@base-ui/react").map(
+    ...packageSpecifiers([rendererSources("fuse/src")], "@base-ui/react").map(
       (specifier) => `@elmeragroup/fuse > ${specifier}`
     ),
     "axe-core",
@@ -65,14 +72,12 @@ const optimizeDeps = {
     "@elmeragroup/fuse-effect > @tanstack/table-core/store-reactivity-bindings",
     // Every `effect` module the two renderers' Effect sources, this app and its tests import, read
     // when the config loads, so a component's new import needs no edit here.
-    ...effectSpecifiers(
-      [
-        "packages/fuse-effect/src",
-        "packages/fuse-effect/test",
-        "apps/fuse-parity/src",
-        "apps/fuse-parity/test",
-      ].map((root) => join(import.meta.dirname, "../..", root))
-    ),
+    ...effectSpecifiers([
+      join(import.meta.dirname, "../../packages/fuse-effect/src"),
+      rendererSources("fuse-effect/test"),
+      join(import.meta.dirname, "src"),
+      join(import.meta.dirname, "test"),
+    ]),
     "effect",
   ],
 };

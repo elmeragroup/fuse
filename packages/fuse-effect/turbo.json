@@ -3,7 +3,11 @@
   "tasks": {
     // The build runs under Fuse's TypeScript loader, which lives in packages/fuse/scripts.
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**/*.browser.test.*",
+        "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"
+      ]
     },
     // The unit suite holds this package's floor to Fuse's, which it reads from Fuse's scripts, and
     // holds the built `dist/styles.css` to that floor through Fuse's gate and approvals.

@@ -1,3 +1,4 @@
+import * as Predicate from "effect/Predicate";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -13,6 +14,9 @@ function specifierPattern(pkg: string): RegExp {
   );
 }
 
+/** A project can share another suite's helpers without loading that suite's cases. */
+type SourceRoot = string | { readonly directory: string; readonly exclude: readonly string[] };
+
 /**
  * Every module of `pkg` that the TypeScript sources under `roots` import as values, sorted. A
  * browser project lists them in `optimizeDeps.include`, so Vite bundles each one before the first
@@ -24,12 +28,16 @@ function specifierPattern(pkg: string): RegExp {
  * @param pkg - The package whose root and subpaths to collect, such as `effect`.
  * @returns The specifiers, such as `effect/Schema` or `@base-ui/react/checkbox`.
  */
-export function packageSpecifiers(roots: ReadonlyArray<string>, pkg: string): ReadonlyArray<string> {
+export function packageSpecifiers(roots: ReadonlyArray<SourceRoot>, pkg: string): ReadonlyArray<string> {
   const pattern = specifierPattern(pkg);
   const specifiers = new Set<string>();
   for (const root of roots) {
-    for (const file of globSync("**/*.{ts,tsx}", { cwd: root, exclude: ["**/node_modules/**"] })) {
-      for (const match of readFileSync(join(root, file), "utf8").matchAll(pattern)) {
+    const { directory, exclude } = Predicate.isString(root) ? { directory: root, exclude: [] } : root;
+    for (const file of globSync("**/*.{ts,tsx}", {
+      cwd: directory,
+      exclude: ["**/node_modules/**", ...exclude],
+    })) {
+      for (const match of readFileSync(join(directory, file), "utf8").matchAll(pattern)) {
         const specifier = match[1];
         if (specifier !== undefined) specifiers.add(specifier);
       }
@@ -44,6 +52,6 @@ export function packageSpecifiers(roots: ReadonlyArray<string>, pkg: string): Re
  * @param roots - Folders to read, each searched for `.ts` and `.tsx` files at any depth.
  * @returns The specifiers, such as `effect/Schema` or `effect/ui/kit`.
  */
-export function effectSpecifiers(roots: ReadonlyArray<string>): ReadonlyArray<string> {
+export function effectSpecifiers(roots: ReadonlyArray<SourceRoot>): ReadonlyArray<string> {
   return packageSpecifiers(roots, "effect");
 }

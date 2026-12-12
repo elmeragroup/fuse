@@ -1,0 +1,10 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // Docs and parity exclude browser cases from Tailwind. Keep the rest of the tree,
+    // including test/chart and test/tour's API facades, in the hash generation inherits.
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!src/**/*.browser.test.*"]
+    }
+  }
+}

@@ -33,7 +33,7 @@ export function tailwindThemeCss(): string {
 }
 
 /** The tsconfig the generator opens to resolve library types. */
-export const fuseTsconfig = path.join(fuseRoot, "tsconfig.json");
+export const fuseTsconfig = path.join(fuseRoot, "tsconfig.library.json");
 
 /** Everything the generator writes under `src`. */
 export const generatedDir = path.join(docsRoot, "src/generated");
