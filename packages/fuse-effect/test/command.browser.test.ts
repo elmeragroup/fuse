@@ -67,6 +67,8 @@ const AppProps = Schema.Struct({
   palette: Schema.Literals(["inline", "dialog"]),
   /** The dialog's `modal`, true when left out. */
   modal: Schema.optional(Schema.Boolean),
+  /** Keep the popup in its ending state until the next opening. */
+  holdExit: Schema.optional(Schema.Boolean),
   /** Whether the palette has a stack of pages. */
   paged: Schema.Boolean,
   /** `none` shows the items as given, as for a server's results, with a status line. */
@@ -165,7 +167,7 @@ const App = Html.component({
     if (h.props.palette === "inline") return h.div.children(palette, ran);
     return h.div.children(
       CommandDialog(h, {
-        props: { open: model.open, modal: h.props.modal },
+        props: { open: model.open, modal: h.props.modal, holdExit: h.props.holdExit },
         locale: h.props.locale,
         onEmit: {
           RequestedOpen: () => AppMessage.Requested({ open: true }),
@@ -438,27 +440,18 @@ describe("CommandDialog", () => {
   });
 
   it("starts fresh on an opening that interrupts the close, when the palette is keyed by the opening", async () => {
-    mount({ palette: "dialog" });
+    // Hold the exit through the kit. A CSS transition paused at the first ending style
+    // can be replaced before the Escape command returns.
+    mount({ palette: "dialog", holdExit: true });
     const trigger = page.getByRole("button", { name: "Open palette" });
     await userEvent.click(trigger);
     await expect.element(combobox("Search commands")).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     await expect.poll(highlightedLabel).toBe("Register meter reading");
     const closing = page.getByRole("dialog", { name: "Command palette" }).element();
-    const held = new Promise<ReadonlyArray<Animation>>((resolve) => {
-      const observer = new MutationObserver(() => {
-        if (!closing.hasAttribute("data-ending-style")) return;
-        observer.disconnect();
-        // Reading them computes the ending style, which creates the close's animations.
-        const animations = closing.getAnimations({ subtree: true });
-        for (const animation of animations) animation.pause();
-        resolve(animations);
-      });
-      observer.observe(closing, { attributes: true, attributeFilter: ["data-ending-style"] });
-    });
     await userEvent.keyboard("{Escape}");
-    const animations = await held;
-    expect(animations.map((animation) => animation.playState)).toContain("paused");
+    await expect.poll(() => closing.hasAttribute("data-ending-style")).toBe(true);
+    expect(closing.isConnected).toBe(true);
     // A DOM click, since the closing dialog's scrim still covers the trigger.
     const opener = trigger.element();
     if (!(opener instanceof HTMLElement)) throw new Error("expected the trigger button");
