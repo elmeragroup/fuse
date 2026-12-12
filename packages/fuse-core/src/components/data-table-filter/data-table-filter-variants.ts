@@ -35,10 +35,11 @@ export const dataTableFilterVariants = tv({
      * writes a chip during a press on another chip marks it with `data-press-held`, as
      * `strip-press.ts` describes. A marked chip keeps the width in
      * `--data-table-filter-held-width` and clips what outgrows it horizontally only, so its
-     * segments' vertical hit areas stay whole.
+     * segments' vertical hit areas stay whole. The pressed chip keeps only a minimum width. A
+     * ghost that leaves passes its space to the adjacent chip until the press ends.
      */
     chips:
-      "-m-0.5 no-scrollbar flex scroll-fade-inline scroll-px-8 gap-(--surface-gap-sm) overflow-x-auto overscroll-x-contain p-0.5 not-supports-[animation-timeline:scroll()]:pe-(--scroll-fade-size) *:data-press-held:w-(--data-table-filter-held-width)! *:data-press-held:max-w-(--data-table-filter-held-width)! *:data-press-held:min-w-(--data-table-filter-held-width)! *:data-press-held:overflow-x-clip pointer-coarse:-my-[max(2px,calc((44px-var(--control-h-sm))/2))] pointer-coarse:py-[max(2px,calc((44px-var(--control-h-sm))/2))]",
+      "-m-0.5 no-scrollbar flex scroll-fade-inline scroll-px-8 gap-(--surface-gap-sm) overflow-x-auto overscroll-x-contain p-0.5 not-supports-[animation-timeline:scroll()]:pe-(--scroll-fade-size) *:data-press-held:min-w-(--data-table-filter-held-width)! *:data-[press-gap=end]:me-[calc(var(--data-table-filter-ghost-width)+var(--surface-gap-sm))] *:data-[press-gap=start]:ms-[calc(var(--data-table-filter-ghost-width)+var(--surface-gap-sm))] *:data-[press-held=fixed]:w-(--data-table-filter-held-width)! *:data-[press-held=fixed]:max-w-(--data-table-filter-held-width)! *:data-[press-held=fixed]:overflow-x-clip pointer-coarse:-my-[max(2px,calc((44px-var(--control-h-sm))/2))] pointer-coarse:py-[max(2px,calc((44px-var(--control-h-sm))/2))]",
     /**
      * layout. A sentence of segments in one hairline border at the `rounded-md` rung. Outside a
      * press that marks it, as `chips` describes, it never clips, so a segment's focus ring stays

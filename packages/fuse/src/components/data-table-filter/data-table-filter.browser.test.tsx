@@ -10,7 +10,7 @@ import { page, userEvent } from "vitest/browser";
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
 
 import "../../../dist/styles.css";
-import { nextFrames, recordFrames, useFakeTimeouts } from "../../../test/animation-frames";
+import { nextFrames, pollFrames, recordFrames, useFakeTimeouts } from "../../../test/animation-frames";
 import { CaughtError, caughtError } from "../../../test/caught-error";
 import { clickHeld, fillHeld } from "../../../test/clock-neutral-input";
 import {
@@ -209,7 +209,7 @@ describe("DataTableFilter value popover", () => {
     await expect.poll(active).toBe(roleNamed("button", "Paid, Pending +1"));
   });
 
-  it("moves focus to the next chip when a press on an emptied chip's Value closes its editor", async () => {
+  async function emptyStatus() {
     renderOrders({ initial: [...STATUS_THREE, ...CUSTOMER_NORD] });
     await userEvent.click(roleNamed("button", "Paid, Pending +1"));
     await finishMotion();
@@ -218,6 +218,26 @@ describe("DataTableFilter value popover", () => {
     }
     const chip = page.getByRole("group", { name: "Status filter" });
     await expect.poll(() => chip.element().hasAttribute("data-ghost")).toBe(true);
+    return chip;
+  }
+
+  it("removes Customer when Status leaves during the press", async () => {
+    await emulateReducedMotion("reduce");
+    await page.viewport(440, 896);
+    const status = await emptyStatus();
+    const strip = chipStrip();
+    strip.scrollLeft = strip.scrollWidth;
+    const scrollLeft = strip.scrollLeft;
+    expect(scrollLeft).toBeGreaterThan(0);
+    await pressShownStart(roleNamed("button", "Remove Customer filter"), async () => {
+      await expect.poll(() => status.query()).toBeNull();
+      expect(strip.scrollLeft).toBe(scrollLeft);
+    });
+    await expect.poll(columnFilters).toEqual([]);
+  });
+
+  it("moves focus to the next chip when a press on an emptied chip's Value closes its editor", async () => {
+    const chip = await emptyStatus();
     // The chip's buttons are its Value, then its Remove.
     await userEvent.click(chip.getByRole("button").first());
     await expect.poll(() => chip.query()).toBeNull();
@@ -858,36 +878,51 @@ describe("DataTableFilter value popover", () => {
   // On a strip scrolled to its end, a later chip that shrinks shrinks the scroll range, and the
   // strip's scroll position drops with it. That moves an earlier chip's Value out from under the
   // pointer. Holding Amount's width keeps the range and the scroll position.
-  it("A press on Customer's Value lands when Amount's draft shrinks Amount on a strip scrolled to its end", async () => {
-    renderOrders({ initial: [...CUSTOMER_NORD, AMOUNT_WIDE] });
-    const strip = chipStrip();
-    // Widens the page until the strip hides 30px of its chips, so Customer's Value stays in view.
-    await page.viewport(window.innerWidth + strip.scrollWidth - strip.clientWidth - 30, 896);
-    await userEvent.click(roleNamed("button", "1,234,567,890"));
-    await finishMotion();
-    await userEvent.fill(roleNamed("textbox", "Amount"), "5");
-    strip.scrollLeft = strip.scrollWidth;
-    const scrolled = strip.scrollLeft;
-    const customerValue = roleNamed("button", "“nord”");
-    expect(scrolled).toBeGreaterThan(0);
-    expect(insideStrip(strip, customerValue)).toBe(true);
+  it.each([
+    {
+      segment: "Customer's Value",
+      press: () => roleNamed("button", "“nord”"),
+      opened: () => popoverOpen("Customer"),
+    },
+    {
+      segment: "Amount's Operator",
+      press: () =>
+        page
+          .getByRole("group", { name: "Amount filter" })
+          .getByRole("combobox", { name: "Amount operator" })
+          .element(),
+      opened: () => page.getByRole("listbox").query() !== null,
+    },
+  ])(
+    "A press on $segment lands when Amount's draft shrinks Amount on a strip scrolled to its end",
+    async ({ press, opened }) => {
+      renderOrders({ initial: [...CUSTOMER_NORD, AMOUNT_WIDE] });
+      const strip = chipStrip();
+      // Leave enough overflow for the strip to stay scrolled even after Amount shrinks.
+      await page.viewport(window.innerWidth + strip.scrollWidth - strip.clientWidth - 105, 896);
+      await clickHeld(roleNamed("button", "1,234,567,890"));
+      await finishMotion();
+      // Keep the typing timeout from applying the draft before the press blurs the editor.
+      useFakeTimeouts();
+      await fillHeld(inputNamed("Amount"), "5");
+      strip.scrollLeft = strip.scrollWidth;
+      const scrolled = strip.scrollLeft;
+      const target = press();
+      expect(scrolled).toBeGreaterThan(0);
+      expect(insideStrip(strip, target)).toBe(true);
 
-    let scrolledWhileDown = -1;
-    await pressShownStart(customerValue, async () => {
-      await nextFrames(3);
-      scrolledWhileDown = strip.scrollLeft;
-    });
-    await finishMotion();
-    expect({
-      opened: popoverOpen("Customer"),
-      amount: page.getByRole("button", { name: "5" }).query() !== null,
-      scrolledWhileDown,
-    }).toEqual({
-      opened: true,
-      amount: true,
-      scrolledWhileDown: scrolled,
-    });
-  });
+      let scrolledWhileDown = -1;
+      await pressShownStart(target, async () => {
+        await pollFrames(() => page.getByRole("button", { name: "5", exact: true }).query() !== null, true);
+        // Select starts listening for a release outside the trigger on the next task.
+        await vi.advanceTimersByTimeAsync(0);
+        scrolledWhileDown = strip.scrollLeft;
+      });
+      vi.useRealTimers();
+      await finishMotion();
+      expect({ opened: opened(), scrolledWhileDown }).toEqual({ opened: true, scrolledWhileDown: scrolled });
+    }
+  );
 
   // A date field keeps a date it cannot form until it blurs, so the draft is unchanged when the
   // press starts, and the blur writes February 28 over a one-day range, which widens Created's

@@ -5638,19 +5638,27 @@
       },
       {
         "part": "data-table-filter-chips",
-        "className": "*:data-press-held:max-w-(--data-table-filter-held-width)!"
+        "className": "*:data-[press-gap=end]:me-[calc(var(--data-table-filter-ghost-width)+var(--surface-gap-sm))]"
+      },
+      {
+        "part": "data-table-filter-chips",
+        "className": "*:data-[press-gap=start]:ms-[calc(var(--data-table-filter-ghost-width)+var(--surface-gap-sm))]"
+      },
+      {
+        "part": "data-table-filter-chips",
+        "className": "*:data-[press-held=fixed]:max-w-(--data-table-filter-held-width)!"
+      },
+      {
+        "part": "data-table-filter-chips",
+        "className": "*:data-[press-held=fixed]:overflow-x-clip"
+      },
+      {
+        "part": "data-table-filter-chips",
+        "className": "*:data-[press-held=fixed]:w-(--data-table-filter-held-width)!"
       },
       {
         "part": "data-table-filter-chips",
         "className": "*:data-press-held:min-w-(--data-table-filter-held-width)!"
-      },
-      {
-        "part": "data-table-filter-chips",
-        "className": "*:data-press-held:overflow-x-clip"
-      },
-      {
-        "part": "data-table-filter-chips",
-        "className": "*:data-press-held:w-(--data-table-filter-held-width)!"
       },
       {
         "part": "data-table-filter-chips",

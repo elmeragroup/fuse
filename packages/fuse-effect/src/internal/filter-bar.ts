@@ -244,8 +244,8 @@ const defaultChip = <Row, Msg>(parts: ChipParts<Row, Msg>): View.Input<Msg, neve
  * The chip strip's press and scrolling, as a headless part, as React Fuse's
  * `DataTableFilter.Chips` handles them: a vertical wheel turn scrolls the strip sideways until it
  * reaches an end, a control that keyboard focus reaches scrolls into view clear of the faded ends,
- * and a pointer press holds the other chips at their widths until its click, so an editor's draft
- * that applies as the press blurs it cannot move the pressed segment from under the pointer.
+ * and a pointer press reserves space for each chip until its click, even if an editor closes
+ * and removes a ghost or applies a draft that shrinks the pressed chip.
  */
 const ChipStrip = mountPart(
   "FuseDataTableFilterChipStrip",

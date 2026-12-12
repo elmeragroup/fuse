@@ -4,6 +4,7 @@
  * listeners, passing each native event with the strip it was captured on.
  */
 import { activeElementFrom } from "../active-element";
+import { isHTMLElement } from "../dom-node";
 import { isPressClick, leavesDocument, TAP_CLICK_WAIT_MS } from "../press-release";
 
 /**
@@ -55,6 +56,8 @@ type LayoutHold = {
   readonly elements: ReadonlyArray<EventTarget>;
   /** The chips the press holds at their width, which the release unmarks. */
   readonly held: Array<HTMLElement>;
+  /** Releases the space reserved for a ghost that left during the press. */
+  readonly releaseGhost: (() => void) | undefined;
   readonly phase:
     | { readonly _tag: "down" }
     | { readonly _tag: "up"; readonly timer: ReturnType<typeof setTimeout> };
@@ -67,6 +70,33 @@ function stripChild(strip: HTMLElement, element: HTMLElement): HTMLElement | nul
     child = child.parentElement;
   }
   return child;
+}
+
+// Closing an empty editor removes its ghost before the click. Reserve the missing chip and gap
+// on its neighbor, including a trailing ghost whose removal would clamp a scrolled strip.
+function holdGhost(strip: HTMLElement): (() => void) | undefined {
+  const ghost = strip.querySelector(":scope > [data-ghost]");
+  if (!ghost) return;
+  const neighbor = ghost.nextElementSibling ?? ghost.previousElementSibling;
+  if (!isHTMLElement(neighbor)) return;
+  const edge = ghost.nextElementSibling ? "start" : "end";
+  const scrollLeft = strip.scrollLeft;
+  const width = ghost.getBoundingClientRect().width;
+  const observer = new MutationObserver(() => {
+    if (ghost.parentElement === strip) return;
+    observer.disconnect();
+    neighbor.style.setProperty("--data-table-filter-ghost-width", `${width}px`);
+    neighbor.setAttribute("data-press-gap", edge);
+    // Layout can clamp the offset before the observer runs. Restore it after the gap
+    // extends the scroll range, keeping the browser's signed offset for RTL.
+    strip.scrollLeft = scrollLeft;
+  });
+  observer.observe(strip, { childList: true });
+  return () => {
+    observer.disconnect();
+    neighbor.style.removeProperty("--data-table-filter-ghost-width");
+    neighbor.removeAttribute("data-press-gap");
+  };
 }
 
 /** A chip strip's press tracking, which the strip's handlers drive. */
@@ -96,7 +126,8 @@ export type StripPress = {
   /**
    * Holds the width of the strip's child that holds `element`, a chip or one of its segments, as
    * a draft write is about to resize that chip, until the press ends. It does nothing outside a
-   * press, for an element outside the strip, or for the chip the press started in.
+   * press or for an element outside the strip. The pressed chip keeps only its minimum width,
+   * so shrinking it cannot clamp the scroll and growing it cannot clip the pressed segment.
    *
    * A press moves focus out of an open editor before its click, and that blur applies the editor's
    * draft. A draft that resizes an earlier chip would move the pressed segment before the release,
@@ -172,6 +203,7 @@ export function createStripPress(): StripPress {
     if (hold.phase._tag === "up") {
       clearTimeout(hold.phase.timer);
     }
+    hold.releaseGhost?.();
     for (const chip of hold.held) {
       chip.removeAttribute(HELD);
       chip.style.removeProperty(HELD_WIDTH);
@@ -247,6 +279,7 @@ export function createStripPress(): StripPress {
         strip,
         elements,
         held: [],
+        releaseGhost: holdGhost(strip),
         phase: { _tag: "down" },
       };
       ownerDocument.addEventListener("pointerup", onEnd, true);
@@ -299,11 +332,15 @@ export function createStripPress(): StripPress {
         return;
       }
       const child = stripChild(hold.strip, element);
-      if (child === null || hold.elements.includes(child) || hold.held.includes(child)) {
+      if (child === null || hold.held.includes(child)) {
         return;
       }
-      child.style.setProperty(HELD_WIDTH, getComputedStyle(child).width);
-      child.setAttribute(HELD, "");
+      const style = getComputedStyle(child);
+      child.style.setProperty(HELD_WIDTH, style.width);
+      child.setAttribute(HELD, hold.elements.includes(child) ? "minimum" : "fixed");
+      // Commit the minimum before the draft changes the text. If both changes land together,
+      // WebKit can clamp the strip's scroll offset to the shorter text despite the held width.
+      void style.minWidth;
       hold.held.push(child);
     },
     releaseHold,
