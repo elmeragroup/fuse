@@ -581,12 +581,45 @@ it("runs the color package's unit tests without waiting on any other task", () =
   expect(directDependencies(resolvedTasks(TEST_GRAPH), "@elmeragroup/color#test")).toEqual([]);
 }, 30_000);
 
-it("runs the MCP server's unit tests without waiting on the Fuse build or the docs catalog", () => {
-  // apps/mcp/turbo.json clears the root test edge: the suites read a fixture catalog under
-  // apps/mcp/test and skill folders that need no build, so neither the Fuse build nor
-  // docs#generate may order them. The check against the generated catalog is test:catalog.
-  expect(directDependencies(resolvedTasks(TEST_GRAPH), "mcp#test")).toEqual([]);
-}, 30_000);
+/**
+ * Turbo reports input paths relative to the package owning the task.
+ * @param {string} id
+ */
+function checkInputs(id) {
+  const task = asRecord(
+    resolvedTasks(["run", "check"]).find((entry) => entry.taskId === id),
+    id
+  );
+  return Object.keys(asRecord(task.inputs, "inputs")).map((path) =>
+    posix.join(asString(task.directory, "directory"), path)
+  );
+}
+
+// Unit under test: Turbo's resolved cache inputs. Oracle: sources the suites import directly
+// from other packages, even when they use fixture catalogs or in-memory infrastructure.
+it.each([
+  ["mcp#test", "packages/docs-catalog/src/href.ts"],
+  ["@elmeragroup/deploy#test", "tooling/infra/src/azure/container-app-fields.ts"],
+])(
+  "%s tracks %s without waiting for docs or a renderer",
+  (id, source) => {
+    expect(checkInputs(id)).toContain(source);
+    for (const task of ["docs#generate", "@elmeragroup/fuse#build", "@elmeragroup/fuse-effect#build"]) {
+      expect(reaches(resolvedTasks(["run", "check"]), id, task), task).toBe(false);
+    }
+  },
+  30_000
+);
+
+it.each(["test:browser", "type-check"])(
+  "Effect %s tracks the React helpers its suites import",
+  (task) => {
+    const inputs = checkInputs(`@elmeragroup/fuse-effect#${task}`);
+    expect(inputs).toContain("packages/fuse/test/chart/pie.ts");
+    if (task === "type-check") expect(inputs).toContain("packages/fuse/scripts/browser-floor.ts");
+  },
+  30_000
+);
 
 it("runs docs build before type-check, not against the same .next", () => {
   const tasks = scheduledTasks("checks");
