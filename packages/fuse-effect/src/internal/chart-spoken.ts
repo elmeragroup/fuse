@@ -23,3 +23,24 @@ export const statusText = (status: { readonly text: string; readonly count: numb
  */
 export const surfaceNameOf = <Msg>(h: Html.H<Msg>, id: string, surfaceName: (label: string) => string) =>
   h.span.attrs({ id: `${id}-surface-name`, hidden: "" }).children(surfaceName("").replace(/^,\s*/u, ""));
+
+/**
+ * The plot's focus and accessibility attributes and its keyboard instructions. Before measurement,
+ * `inert` keeps a click from focusing even an option with `tabindex="-1"`. Readers that query
+ * ARIA roles alone also need `aria-hidden`. The figure's summary stays outside the listbox.
+ *
+ * @param id - The chart's id.
+ * @param ready - Whether the chart has a measured plot with data to explore.
+ * @returns The listbox and instruction attributes and the entry option's description.
+ */
+export const plotInteraction = (id: string, ready: boolean) => ({
+  surface: ready ? {} : ({ inert: "", "aria-hidden": "true" } as const),
+  // Keep the server's text through hydration. A hidden paragraph can still name an option
+  // through aria-describedby, so the reference waits for measurement too.
+  instructions: {
+    id: `${id}-instructions`,
+    "data-slot": "chart-instructions",
+    hidden: ready ? undefined : "",
+  },
+  describedBy: ready ? `${id}-description ${id}-instructions` : undefined,
+});

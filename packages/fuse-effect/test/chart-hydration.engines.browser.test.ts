@@ -17,14 +17,17 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { nextFrames } from "../../fuse/test/animation-frames";
+import { clickHeld } from "../../fuse/test/clock-neutral-input";
 import "../dist/chart.css";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { LineChart } from "../src/chart";
 import type { ChartConfig } from "../src/chart";
 import { serveAndHydrate } from "./hydrate";
+import { tabIntoPlot } from "./plot-tab";
 
 const CONFIG = { a: { label: "A", color: "chart-1" } } as const satisfies ChartConfig;
 
@@ -217,4 +220,37 @@ describe("the chart's entrance from server HTML", () => {
     expect(entrances).toEqual(["played", null]);
     await stop();
   });
+});
+
+it("keeps the plot unfocusable and its keyboard instructions silent until measurement", async () => {
+  const instructions = /Use the left and right arrows/u;
+  let served: { focused: boolean; advertised: boolean; text: string; listboxes: number } | undefined;
+  const { host, stop } = await serveAndHydrate(
+    (key) => HtmlServer.renderToHtml(GlowPage, {}, { key }),
+    (container, state) => HtmlHydrate.hydrateEffect(GlowPage, {}, container, state),
+    async (container) => {
+      const point = container.querySelector('[role="option"]');
+      if (point === null) return;
+      await clickHeld(point);
+      served = {
+        focused: document.activeElement === point,
+        advertised: instructions.test(container.innerText),
+        text: container.textContent,
+        listboxes: page.getByRole("listbox").elements().length,
+      };
+    }
+  );
+  expect(served).toMatchObject({ focused: false, advertised: false, listboxes: 0 });
+  host.tabIndex = -1;
+  host.focus();
+  await tabIntoPlot();
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("k1: A 1");
+  await expect.element(page.getByRole("listbox", { name: "Energy, data points" })).toBeInTheDocument();
+  await expect
+    .element(page.getByRole("option", { name: "k1: A 1" }))
+    .toHaveAccessibleDescription(instructions);
+  expect(served?.text).toBe(host.textContent);
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("k2: A 3");
+  await stop();
 });

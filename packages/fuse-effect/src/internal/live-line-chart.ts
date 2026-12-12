@@ -542,9 +542,7 @@ export const LiveLineChart = <Msg, RV = never>(h: Html.H<Msg>, options: LiveLine
                 h.p
                   .attrs({ id: core.description, "data-slot": "chart-description" })
                   .children(core.descriptionText),
-                h.p
-                  .attrs({ id: core.instructions, "data-slot": "chart-instructions" })
-                  .children(core.instructionsText),
+                h.p.attrs(core.instructions).children(core.instructionsText),
                 core
                   .frame(h.div)
                   .children(

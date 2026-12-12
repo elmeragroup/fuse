@@ -30,6 +30,7 @@ import {
 } from "./chart-core-steps";
 import { LabelBox, LabelInk } from "./chart-label-ink";
 import { FocusTable } from "./chart-measure";
+import { plotInteraction } from "./chart-spoken";
 import { styleOf, underStyle } from "./chart-style";
 import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
 import { DrawPolar } from "./polar-draw";
@@ -438,6 +439,7 @@ export const PolarCore = Html.component({
     const width = box.right - box.left;
     const height = box.bottom - box.top;
     const listed = !polar.empty && polar.count > 0;
+    const interaction = plotInteraction(id, model.measured && listed);
     const options = model.options.length === 0 ? [currentOption(model, polar)] : model.options;
     const current = currentOption(model, polar);
     const stepped = model.options.length > 1 ? (model.options.at(-1)?.n ?? null) : null;
@@ -462,7 +464,7 @@ export const PolarCore = Html.component({
             "aria-label": polar.optionName(option.index, option.focus, option.order, model.emphasis),
             "aria-posinset": String(option.index + 1),
             "aria-setsize": String(polar.count),
-            "aria-describedby": option.entry ? `${id}-description ${id}-instructions` : undefined,
+            "aria-describedby": option.entry ? interaction.describedBy : undefined,
           },
         };
       });
@@ -488,7 +490,7 @@ export const PolarCore = Html.component({
       optionViews,
       description: `${id}-description`,
       descriptionText: props.description ?? polar.description,
-      instructions: `${id}-instructions`,
+      instructions: interaction.instructions,
       instructionsText: instructions,
       box,
       root: p.part("figure", (b) =>
@@ -546,6 +548,7 @@ export const PolarCore = Html.component({
           .attrs({
             id: `${id}-surface`,
             role: "listbox",
+            ...interaction.surface,
             "data-slot": "chart-surface",
             "data-pinned": model.pinned ? "" : undefined,
             "aria-orientation": polar.orientation,
