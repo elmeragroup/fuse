@@ -84,6 +84,9 @@ export const TrackFigure = Mount.makeStream(
       const figure = node;
       const send = (message: ChartCoreMessage) => {
         Queue.offerUnsafe(queue, message);
+        // Wake the mount in this beforeCommit flush. The queue's scheduled release can run
+        // after the browser paints the new series without its marks.
+        Queue.flushUnsafe(queue);
       };
       const view = figure.ownerDocument.defaultView;
       let sent: ChartParts = NO_PARTS;
