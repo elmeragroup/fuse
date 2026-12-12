@@ -18,6 +18,7 @@ import { menuPopupShellClass } from "@elmeragroup/fuse-core/styles/inner-corner/
 import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { CaretRight } from "../icons";
+import { listenerMount } from "./element-mount";
 import type { FilterContext } from "./filter-context";
 import type { Field, FilterIcon } from "./filter-fields";
 import { drawValuesFooter, hasValuesFooter } from "./filter-footer";
@@ -58,7 +59,7 @@ export const drawSubmenu = <Row, Msg>(
   field: ListField<FilterIcon> & Field<Row>,
   active: boolean
 ) =>
-  submenuOf(ctx, fieldId, field, (submenu, list) =>
+  submenuOf(ctx, menu, fieldId, field, (submenu, list) =>
     ctx.h.div
       .class("contents")
       .children(
@@ -86,6 +87,7 @@ const sessionOf = <Row, Msg>(ctx: FilterContext<Row, Msg>, fieldId: string) => {
  */
 const submenuOf = <Row, Msg>(
   ctx: FilterContext<Row, Msg>,
+  parent: MenuParts,
   fieldId: string,
   field: ListField<FilterIcon> & Field<Row>,
   view: (submenu: MenuParts, list: ValueList) => View.Content<Msg, never>
@@ -122,8 +124,11 @@ const submenuOf = <Row, Msg>(
       collisionPadding: 8,
     },
     onEmit: {
+      // The parent keeps its rows through its exit. A pending hover must not reopen it.
       RequestedOpen: () =>
-        toMsg(Intent.OpenChanged({ open: { kind: "field", fieldId, operatorOpen: false } })),
+        parent.open
+          ? toMsg(Intent.OpenChanged({ open: { kind: "field", fieldId, operatorOpen: false } }))
+          : undefined,
       RequestedClose: () =>
         session === null ? undefined : toMsg(Intent.OpenChanged({ open: { kind: "add" } })),
       Picked: ({ value }) => toMsg(Intent.OptionToggled({ fieldId, value: value.slice("value:".length) })),
@@ -135,6 +140,36 @@ const submenuOf = <Row, Msg>(
     view: (submenu) => view(submenu, list),
   });
 };
+
+// A hoverable kit submenu opens for a mouse only on pointerenter. The still-pointer guard
+// can hold that event back, and Escape can close a submenu under the pointer. While the row
+// is closed, supply a missing enter on press without restarting an existing hover delay.
+const EnterOnPress = listenerMount("Fuse.DataTableFilter.EnterOnPress", (row) => {
+  let entered = false;
+  const onBoundary = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") entered = event.type === "pointerenter";
+  };
+  const onPress = (event: PointerEvent) => {
+    if (entered || event.pointerType !== "mouse" || event.button !== 0) return;
+    row.dispatchEvent(
+      new PointerEvent("pointerenter", {
+        pointerType: event.pointerType,
+        pointerId: event.pointerId,
+        isPrimary: event.isPrimary,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      })
+    );
+  };
+  row.addEventListener("pointerenter", onBoundary);
+  row.addEventListener("pointerleave", onBoundary);
+  row.addEventListener("pointerdown", onPress);
+  return () => {
+    row.removeEventListener("pointerenter", onBoundary);
+    row.removeEventListener("pointerleave", onBoundary);
+    row.removeEventListener("pointerdown", onPress);
+  };
+});
 
 /**
  * A list field's row in the add menu, which opens its value submenu.
@@ -160,7 +195,7 @@ const drawSubmenuRow = <Row, Msg>(
   menu
     .item({
       element: submenu.submenuTrigger(
-        ctx.h.div
+        (submenu.open ? ctx.h.div : ctx.h.div.onMount(EnterOnPress()))
           .attrs({ "data-slot": "data-table-filter-field", "data-field": fieldId })
           .class(cn(menuItemClass, slots.row(), slots.fieldRow()))
       ),
