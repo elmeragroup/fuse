@@ -36,6 +36,7 @@ import { overlayRootOverrideLast } from "./rules/overlay-root-override-last.ts";
 import { ownedClassTokens } from "./rules/owned-class-tokens.ts";
 import { packedCheckRoot } from "./rules/packed-check-root.ts";
 import { readerFamily } from "./rules/reader-family.ts";
+import { redeclaredProps } from "./rules/redeclared-props.ts";
 import { renderElementWiring } from "./rules/render-element-wiring.ts";
 import { restrictedImports } from "./rules/restricted-imports.ts";
 import { sideOverlayState } from "./rules/side-overlay-state.ts";
@@ -88,6 +89,7 @@ const plugin: Plugin = {
     "packed-check-root": packedCheckRoot,
     "reader-family": readerFamily,
     "owned-class-tokens": ownedClassTokens,
+    "redeclared-props": redeclaredProps,
     "render-element-wiring": renderElementWiring,
     "restricted-imports": restrictedImports,
     "side-overlay-state": sideOverlayState,

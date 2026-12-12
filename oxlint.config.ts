@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "oxlint";
 
+import props from "./oxlint.props.config.ts";
 import { outsideDirectory } from "./tooling/oxlint-plugin-fuse/src/rules/restricted-imports.ts";
 import type {
   RestrictedImportsOptions,
@@ -440,7 +441,12 @@ const NO_WALL_CLOCK: ["error", { fakeClockHelpers: FakeClockHelper[] }] = [
   { fakeClockHelpers: FAKE_CLOCK_HELPERS },
 ];
 
-export default defineConfig({
+/**
+ * The repository pass runs separately from the inherited-props checker. Starting
+ * its native TypeScript process from a whole-workspace type-aware run can fail
+ * with ENOMEM on Linux (#1467).
+ */
+export const repository = defineConfig({
   plugins: ["typescript", "oxc", "import", "unicorn"],
   jsPlugins: [
     "eslint-plugin-turbo",
@@ -1289,4 +1295,10 @@ export default defineConfig({
       },
     },
   ],
+});
+
+// Editors and direct Oxlint invocations still check both sets of rules.
+export default defineConfig({
+  ...repository,
+  overrides: [...repository.overrides, ...props.overrides],
 });
