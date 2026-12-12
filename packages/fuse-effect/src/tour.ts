@@ -102,14 +102,9 @@
  *   can tell the owner which document or shadow root it is in.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
-import * as Clock from "effect/Clock";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
-import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 
@@ -595,8 +590,6 @@ export const TourAutoStartProps = Schema.Struct({
   enabled: Schema.optional(Schema.Boolean),
 });
 
-const TourAutoStartMessage = UiSchema.TaggedEnum({ BecameDue: { now: Schema.Finite } });
-
 /**
  * Starts a tour on its own once it is due: `delayMs` after it mounts, 500 when left out, once
  * storage answered, while no other tour runs and the `Tour`'s cooldown has passed. It never starts a
@@ -609,35 +602,21 @@ const TourAutoStartMessage = UiSchema.TaggedEnum({ BecameDue: { now: Schema.Fini
 export const TourAutoStart = Html.component({
   name: "FuseTourAutoStart",
   props: TourAutoStartProps,
-  model: Schema.Struct({ dueAt: Schema.NullOr(Schema.Finite) }),
-  message: TourAutoStartMessage,
+  model: Schema.Struct({}),
+  message: Schema.Never,
   reads: {
     tour: {
       owner: Tour,
-      report: (model, props, id) => ({
+      report: (_model, props, id) => ({
         reader: id("auto"),
         tour: props.tour,
         candidate: props.enabled !== false,
-        dueAt: model.dueAt,
+        delayMs: props.delayMs ?? 500,
       }),
     },
   },
 }).make({
-  init: () => ({ dueAt: null }),
-  update: {
-    BecameDue: ($, { now }) => $.evolve({ dueAt: now }),
-  },
-  subscriptions: ({ model, props }) => [
-    model.dueAt === null &&
-      props.enabled !== false &&
-      Subscription.make("FuseTourAutoStartDelay", props.delayMs ?? 500, (delayMs) =>
-        Stream.fromEffect(
-          Effect.sleep(Duration.millis(delayMs)).pipe(
-            Effect.andThen(Clock.currentTimeMillis),
-            Effect.map((now) => TourAutoStartMessage.BecameDue({ now }))
-          )
-        )
-      ),
-  ],
+  init: () => ({}),
+  update: ($) => $.model,
   view: (h) => h.span.attr("hidden", "").onMount(MarkTourTree({ tree: h.reads.tour.tree })),
 });

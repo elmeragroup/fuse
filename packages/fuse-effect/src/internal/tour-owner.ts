@@ -155,14 +155,14 @@ export const TourProps = Schema.Struct({
 export type TourProps = typeof TourProps.Type;
 
 /**
- * What each reader reports: the tour it names, and for a `TourAutoStart`, when its tour became
- * due, `null` before then. Other readers report `candidate: false`.
+ * What each reader reports: the tour it names, and for a `TourAutoStart`, its delay before it
+ * can start. Other readers report `candidate: false`.
  */
 const TourReport = Schema.Struct({
   reader: Schema.String,
   tour: TourDefinitionSchema,
   candidate: Schema.Boolean,
-  dueAt: Schema.NullOr(Schema.Finite),
+  delayMs: Schema.NullOr(Schema.Finite),
 });
 
 type TourReport = typeof TourReport.Type;
@@ -171,7 +171,7 @@ type TourReport = typeof TourReport.Type;
 export const tourReaderReport = (
   tour: typeof TourDefinitionSchema.Type,
   id: (name: string) => string
-): TourReport => ({ reader: id("tour"), tour, candidate: false, dueAt: null });
+): TourReport => ({ reader: id("tour"), tour, candidate: false, delayMs: null });
 
 /** The element a shown step resolved to: its `id`, or `null` for a centered step. */
 const TourTarget = Schema.Struct({
@@ -181,12 +181,15 @@ const TourTarget = Schema.Struct({
   id: Schema.NullOr(Schema.String),
 });
 
+const Deadline = Schema.Struct({ delayMs: Schema.Finite, dueAt: Schema.Finite });
+
 const TourModel = Schema.Struct({
   /** The name the tour's tree is marked under, `tour-tree.ts`'s. */
   tree: Schema.String,
   memory: Schema.Boolean,
   known: Schema.Record(Schema.String, TourDefinitionSchema),
   attempted: Schema.Array(Schema.String),
+  deadlines: Schema.Record(Schema.String, Deadline),
   wakeAt: Schema.NullOr(Schema.Finite),
   target: Schema.NullOr(TourTarget),
 });
@@ -442,25 +445,47 @@ const start = (
       );
 };
 
-// Starts the due tour of highest priority, once per `TourAutoStart` mount, or waits out the
-// cooldown of the soonest one.
+// Stamp readers collected together from one clock reading. Independent sleeps let the first reader
+// start a run before its higher-priority neighbor reports the same deadline. Keep elapsed delays
+// through a busy session or a storage read, and restart only a pending delay that changes.
 const autoStart = (
-  outcome: Outcome,
+  before: Outcome,
   collected: ReadonlyArray<TourReport>,
   now: number,
-  cooldownMs: number
+  cooldownMs: number,
+  records?: TourRecords
 ): Outcome => {
-  const { state, model } = outcome;
-  if (tourRunStep(state) !== null || !state.ready) {
-    return { ...outcome, model: { ...model, wakeAt: null } };
+  // Storage can answer before the first evaluation. A saved checklist needs its definition
+  // to count as completed before any due reader can start it.
+  const tours = collected.map((report) => report.tour);
+  const registered = knowing(before.model, tours);
+  const outcome = apply(
+    { ...before, model: registered },
+    records === undefined
+      ? reconcileTours(before.state, tours, now)
+      : receiveTourRecords(before.state, records, Object.values(registered.known), now)
+  );
+  const { state } = outcome;
+  const deadlines: Record<string, typeof Deadline.Type> = {};
+  let wakeAt: number | null = null;
+  const due: Array<TourReport & { readonly dueAt: number }> = [];
+  for (const report of collected) {
+    const { reader, candidate, delayMs } = report;
+    if (delayMs === null || outcome.model.attempted.includes(reader)) continue;
+    const previous = outcome.model.deadlines[reader];
+    const elapsed = previous !== undefined && previous.dueAt <= now;
+    if (!candidate && !elapsed) continue;
+    const deadline =
+      elapsed || previous?.delayMs === delayMs ? previous : { delayMs, dueAt: now + Math.max(0, delayMs) };
+    deadlines[reader] = deadline;
+    if (!candidate) continue;
+    const { dueAt } = deadline;
+    if (dueAt <= now) due.push({ ...report, dueAt });
+    else wakeAt = wakeAt === null ? dueAt : Math.min(wakeAt, dueAt);
   }
-  const due = collected
-    .flatMap((report) =>
-      report.candidate && report.dueAt !== null && !model.attempted.includes(report.reader)
-        ? [{ ...report, dueAt: report.dueAt }]
-        : []
-    )
-    .sort((a, b) => a.dueAt - b.dueAt);
+  const model = { ...outcome.model, deadlines, wakeAt: null };
+  if (tourRunStep(state) !== null || !state.ready) return { ...outcome, model };
+  due.sort((a, b) => a.dueAt - b.dueAt);
   const definitions = [...new Map(due.map((report) => [report.tour.id, report.tour])).values()];
   const picked = pickAutoStartTour(state, definitions, now, cooldownMs);
   if (picked !== null) {
@@ -470,9 +495,8 @@ const autoStart = (
       ...model.attempted,
       ...due.filter((report) => report.tour.id === picked.id).map((report) => report.reader),
     ];
-    return start({ ...outcome, model: { ...model, attempted, wakeAt: null } }, picked, { origin: "auto" });
+    return start({ ...outcome, model: { ...model, attempted } }, picked, { origin: "auto" });
   }
-  let wakeAt: number | null = null;
   for (const definition of definitions) {
     const endsAt = tourCooldownEndsAt(state, definition.id, cooldownMs);
     if (tourAutoStartRefusal(state, definition, now, cooldownMs) === "cooldown" && endsAt !== null) {
@@ -548,9 +572,15 @@ export const Tour = Html.component({
 }).make({
   init: ($) => {
     const tree = nextTourTree();
-    return $.set({ tree, memory: false, known: {}, attempted: [], wakeAt: null, target: null }).run(
-      ReadStorage.make({ owner: tree })
-    );
+    return $.set({
+      tree,
+      memory: false,
+      known: {},
+      attempted: [],
+      deadlines: {},
+      wakeAt: null,
+      target: null,
+    }).run(ReadStorage.make({ owner: tree }));
   },
   update: {
     Requested: ($, { request }) => $.set(knowing($.model, [request.tour])).run(Stamp.make({ request })),
@@ -561,25 +591,16 @@ export const Tour = Html.component({
     },
     ChangedReaders: ($) => $.run(StampEvaluation.make()),
     Evaluated: ($, { now }) => {
-      const tours = $.collected.map((report) => report.tour);
       // A `TourAutoStart` that leaves the view gives up its attempt, so one drawn again under the same
       // id tries once more, as React Fuse's hook does when it mounts again.
       const drawn = new Set($.collected.map((report) => report.reader));
       const attempted = $.model.attempted.filter((reader) => drawn.has(reader));
-      const known = outcomeOf($, knowing({ ...$.model, attempted }, tours));
-      return finish(
-        $,
-        autoStart(apply(known, reconcileTours(known.state, tours, now)), $.collected, now, cooldownOf($))
-      );
+      const outcome = outcomeOf($, { ...$.model, attempted });
+      return finish($, autoStart(outcome, $.collected, now, cooldownOf($)));
     },
     ReadRecords: ($, { records, now }) => {
       if ($.model.memory) return $.model;
-      const outcome = outcomeOf($);
-      const received = apply(
-        outcome,
-        receiveTourRecords(outcome.state, records, Object.values($.model.known), now)
-      );
-      return finish($, autoStart(received, $.collected, now, cooldownOf($)));
+      return finish($, autoStart(outcomeOf($), $.collected, now, cooldownOf($), records));
     },
     FailedStorage: ($, { operation, cause, now }) => {
       // A failed storage's later answers are dropped: the session keeps its records in memory. The
@@ -645,7 +666,7 @@ export const Tour = Html.component({
             Stream.fromEffect(resolveStep(tree, tourId, stepId, index, timeoutMs, center))
         ),
       model.wakeAt !== null &&
-        Subscription.make("FuseTourCooldown", model.wakeAt, (at) => Stream.fromEffect(waitUntil(at))),
+        Subscription.make("FuseTourWake", model.wakeAt, (at) => Stream.fromEffect(waitUntil(at))),
     ];
   },
   parts: (p, model) => ({
