@@ -24,7 +24,10 @@ export type DataTableColumnToggleProps<TColumn extends VisibilityColumnSource> =
 > & {
   /** The trigger button's look. */
   variant?: ButtonProps["variant"];
-  /** The table, from `useTable` with `columnVisibilityFeature`. */
+  /**
+   * The table, from `useTable` with `columnVisibilityFeature`. Set `enableHiding` to `false`
+   * on the column that names each row so it stays out of the menu.
+   */
   table: ColumnToggleSource<TColumn>;
   /**
    * A column's menu label. Defaults to the column id. Fuse reads no `columnDef.meta` field, since

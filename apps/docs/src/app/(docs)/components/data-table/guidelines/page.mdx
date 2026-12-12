@@ -146,7 +146,7 @@ People hide columns from the Columns menu, and drag a column's edge to make it w
 - Give keyboard users the same way in, such as a link on the name in the first cell. A row itself
   takes no focus.
 - Each row's actions button has its own name, such as “Actions for Wireless Headphones”.
-  TypeScript requires `getRowName` on `actionsColumn`.
+  TypeScript requires `options.getRowName` on `actionsColumn()`.
 - Show an action a row cannot take as unavailable rather than hiding it, so the menu keeps its
   shape.
 - Put a destructive action last, after a separator.
@@ -182,8 +182,8 @@ People hide columns from the Columns menu, and drag a column's edge to make it w
   its width in pixels.
 - Every checkbox, actions button and resize handle has a name of its own.
 - Its buttons and checkboxes keep the 24 by 24 pixel target at both densities.
-- Each row checkbox names its row, such as “Select order 4711”. TypeScript requires `getRowLabel`
-  on `selectColumn`.
+- Each row checkbox names its row, such as “Select order 4711”. TypeScript requires `options.getRowLabel`
+  on `selectColumn()`.
 - Give the table a name that says what it lists, such as “Invoices”.
 
 </DocsPage>

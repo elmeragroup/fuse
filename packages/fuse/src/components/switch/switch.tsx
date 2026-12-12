@@ -22,7 +22,7 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "cla
   /**
    * The size of the track and thumb, which the Switch also writes as `data-size`. `default` is a
    * 32px by 18.4px track, and `sm` a 24px by 14px one. The pixel sizes stay the same at both densities, since
-   * the switch takes no control size.
+   * the switch takes no control size. Reserve `"sm"` for dense rows.
    */
   size?: "sm" | "default";
 };
@@ -30,7 +30,8 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "cla
 /**
  * An on and off switch with no label, built on Base UI's switch, which owns the checked state.
  * The track takes `switchVariants`' `root` and `control` classes, and the thumb its `thumb`
- * classes. Label it with `Field.Root` and `Field.Label`. A native form reset, including React's
+ * classes. Label it with `Field.Root` and `Field.Label`. Name the setting with a short noun that
+ * fits both states. Explain a disabled switch beside it. A native form reset, including React's
  * reset after a form action, keeps the shown state and the submitted value in step. An
  * uncontrolled switch does not return to `defaultChecked`.
  */

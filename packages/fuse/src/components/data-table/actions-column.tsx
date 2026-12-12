@@ -38,7 +38,8 @@ export type ActionsColumnOptions<TData> = {
   getRowName: (row: TData) => string;
   /**
    * The menu items for a row: `DropdownMenu.Item`, including `variant="destructive"`, and
-   * `DropdownMenu.Separator`.
+   * `DropdownMenu.Separator`. Disable unavailable actions so the menu keeps its order. Put a
+   * destructive action last, after a separator.
    */
   items: (row: TData) => ReactNode;
 };

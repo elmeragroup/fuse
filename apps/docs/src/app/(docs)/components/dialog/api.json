@@ -498,7 +498,7 @@
           "type": "boolean | undefined",
           "shortType": null,
           "defaultValue": "true",
-          "description": "Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner. When it is `false`, keep another `Dialog.Close` inside the dialog, such as a Cancel button in `Dialog.Footer`.",
+          "description": "Whether the popup shows a close button, a ghost icon `Dialog.Close`, in its top-right corner. When it is `false`, keep another `Dialog.Close` inside the dialog, such as a Cancel button in `Dialog.Footer`. Touch screen reader users need a control inside the dialog to leave.",
           "required": false
         },
         {
@@ -507,7 +507,7 @@
           "type": "\"10xl\" | \"2xl\" | \"3xl\" | \"4xl\" | \"5xl\" | \"6xl\" | \"7xl\" | \"8xl\" | \"9xl\" | \"lg\" | \"md\" | \"sm\" | \"xl\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"md\"",
-          "description": "The popup's maximum width. `sm` to `7xl` cap it at Tailwind's container width of the same name, and `8xl`, `9xl` and `10xl` at 1366px, 1536px and 1920px. The popup never grows past 90% of the viewport's width.",
+          "description": "The popup's maximum width. `sm` to `7xl` cap it at Tailwind's container width of the same name, and `8xl`, `9xl` and `10xl` at 1366px, 1536px and 1920px. The popup never grows past 90% of the viewport's width. Keep the default for a short task. Go wider for content such as a table.",
           "required": false,
           "values": [
             "10xl",

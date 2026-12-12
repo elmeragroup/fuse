@@ -26,7 +26,7 @@
           "type": "ReactNode",
           "shortType": null,
           "defaultValue": null,
-          "description": "The alert's text, an `Alert.Title` and an optional `Alert.Description`. Render both as direct children of `Alert.Root`, where the density catalog finds them.",
+          "description": "The alert's text, an `Alert.Title` and an optional `Alert.Description`. Render both as direct children of `Alert.Root`, where the density catalog finds them. State the problem in the title, since screen readers skip the icon. Use the description for the consequences.",
           "required": false
         },
         {
@@ -53,7 +53,7 @@
           "type": "\"default\" | \"destructive\" | \"info\" | \"success\" | \"warning\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"default\"",
-          "description": "The status. It sets the alert's colors and its icon.",
+          "description": "The status. Choose it for the message's meaning. It sets the colors and icon.",
           "required": false,
           "values": [
             "default",

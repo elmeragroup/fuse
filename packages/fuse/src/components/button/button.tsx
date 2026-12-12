@@ -27,7 +27,8 @@ type ButtonPrimitiveProps = Omit<ComponentProps<typeof ButtonPrimitive>, "classN
 
 type ButtonSharedProps = ButtonPrimitiveProps & {
   /**
-   * The label and icons. Mark a leading icon with `data-icon="inline-start"` and a trailing one
+   * The label and icons. Name the action with a verb and its object. Mark a leading icon
+   * with `data-icon="inline-start"` and a trailing one
    * with `data-icon="inline-end"`, and that side takes the narrower icon padding. A custom icon
    * component must pass `data-icon` through to the element it renders. An SVG without a `size-*`
    * class renders at 16px, or 12px at the `xs` and `icon-xs` sizes. Any `size-*` class opts out,
@@ -38,7 +39,7 @@ type ButtonSharedProps = ButtonPrimitiveProps & {
   children?: ReactNode;
   /**
    * The fill and text color. The theme sets the `outline` border. `link` looks like an inline text
-   * link.
+   * link. Give a view or dialog one main action and place it last.
    */
   variant?: VariantProps<typeof buttonVariants>["variant"];
   /**
@@ -51,7 +52,7 @@ type ButtonSharedProps = ButtonPrimitiveProps & {
    * Whether the button looks and announces disabled while it stays interactive. It stamps
    * `aria-disabled`, and an explicit `aria-disabled` wins. Click, keyboard and focus still work,
    * and a Tooltip on the button still opens. Use it for an action that explains on activation why
-   * it is unavailable.
+   * it is unavailable. Explain why beside the button too.
    */
   isVisuallyDisabled?: boolean;
   /**
@@ -87,14 +88,15 @@ type ButtonSharedProps = ButtonPrimitiveProps & {
  * types its props as `Omit<LabelButtonProps, "children">`.
  */
 export type LabelButtonProps = ButtonSharedProps & {
-  /** The height and padding. The `icon*` sizes are square and require an `aria-label`. */
+  /** The height and padding. Use small sizes for dense rows. The square `icon*` sizes require an `aria-label`. */
   size?: LabelButtonSize;
 };
 
 /** Props for a square icon-only `Button`: an `icon*` size and the `aria-label` that names it. */
 export type IconButtonProps = ButtonSharedProps & {
-  /** The height and padding. The `icon*` sizes are square and require an `aria-label`. */
+  /** The height and padding. Use small sizes for dense rows. The square `icon*` sizes require an `aria-label`. */
   size: IconButtonSize;
+  /** The name of the icon-only button. Give its Tooltip the same text. */
   "aria-label": string;
 };
 

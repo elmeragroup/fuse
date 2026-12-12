@@ -47,7 +47,7 @@ const ALERT_ICONS = {
 
 export type AlertRootProps = ComponentProps<"div"> &
   AlertActionProps & {
-    /** The status. It sets the alert's colors and its icon. */
+    /** The status. Choose it for the message's meaning. It sets the colors and icon. */
     variant?: VariantProps<typeof alertVariants>["variant"];
     /**
      * The live-region role. A screen reader announces an `alert` at once, interrupting the user,
@@ -60,7 +60,8 @@ export type AlertRootProps = ComponentProps<"div"> &
     role?: AriaRole;
     /**
      * The alert's text, an `Alert.Title` and an optional `Alert.Description`. Render both as
-     * direct children of `Alert.Root`, where the density catalog finds them.
+     * direct children of `Alert.Root`, where the density catalog finds them. State the problem in
+     * the title, since screen readers skip the icon. Use the description for the consequences.
      */
     children?: ReactNode;
   };

@@ -49,7 +49,8 @@ type CheckboxProps = Omit<CheckboxPrimitiveProps, "required"> & {
 
 /**
  * A 16px checkbox with no label, built on Base UI's checkbox, which owns the checked state. It
- * shows a `Minus` while indeterminate and a `Check` otherwise. Label it with `Field.Root` and
+ * shows a `Minus` while indeterminate and a `Check` otherwise. Describe what checking the box
+ * does in positive terms. Label it with `Field.Root` and
  * `Field.Label`, or use `CheckboxItem`. A disabled checkbox dims to 50% inside or outside a
  * field. The box rounds with `rounded-md`, capped at 4px in every theme. A native form reset,
  * including React's reset after a form action, keeps the shown state and the submitted value in

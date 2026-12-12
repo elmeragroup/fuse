@@ -46,8 +46,8 @@ export type DataTablePaginationProps = Omit<ComponentProps<"div">, "children"> &
   /**
    * The rows-per-page choices. The current page size is always offered. Defaults to 10, 25, 50,
    * 100. Picking one calls `table.setPageSize`, which keeps the page's top row in view and moves
-   * the page index to the page that holds it. Reset the index in `onPaginationChange` when the data
-   * needs that.
+   * the page index to the page that holds it. To start at the first page after a size change,
+   * reset the index in `onPaginationChange`.
    */
   pageSizes?: readonly number[];
   /** Label of the rows-per-page select. Defaults to the locale dictionary. */

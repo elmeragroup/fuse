@@ -54,12 +54,12 @@ field clears the error. The parts, top to bottom:
 
 Form validates on submit by default. This is what happens at each step, and who owns it.
 
-| Moment                  | What happens                                                                                                                                  | Owner    |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Submit                  | Form checks every enabled Field. While any is invalid, it skips `onFormSubmit` and focuses the first invalid field.                           | Fuse     |
-| Editing after a submit  | Fields check their native constraints again on every change, so such an error clears as soon as the value is fixed.                           | Fuse     |
-| Schema or server errors | Pass them to [`errors`](/components/form#api-form), keyed by control name. Each shows under its control and clears when that field is edited. | Your app |
-| Errors with no field    | Show them in an [Alert](/components/alert) above the actions, such as a payment the bank declined.                                            | Your app |
+| Moment                  | What happens                                                                                                                                     | Owner    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| Submit                  | Form checks every enabled Field. While any is invalid, it skips [`onFormSubmit`](/components/form#api-form) and focuses the first invalid field. | Fuse     |
+| Editing after a submit  | Fields check their native constraints again on every change, so such an error clears as soon as the value is fixed.                              | Fuse     |
+| Schema or server errors | Pass them to [`errors`](/components/form#api-form), keyed by control name. Each shows under its control and clears when that field is edited.    | Your app |
+| Errors with no field    | Show them in an [Alert](/components/alert) above the actions, such as a payment the bank declined.                                               | Your app |
 
 <h2 id="do-and-dont">Do and don't</h2>
 

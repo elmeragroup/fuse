@@ -40,19 +40,19 @@ app, in reading order:
    `aria-current="page"`.
 3. **Breadcrumb.** The path to the page. `Breadcrumb.Page` marks the current page, which is not a
    link.
-4. **Page title.** One `h1` in `<main>`, which takes focus after a route change. It names the same
+4. **Page title.** One `<h1>` in `<main>`, which takes focus after a route change. It names the same
    page as the marked link and the breadcrumb.
 5. **Tabs.** Views of this page, not other pages.
 
 <h2 id="behavior">Behavior</h2>
 
-| Moment            | What happens                                                                                                                                                                                | Owner             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| First paint       | `Sidebar.Provider` writes its open state to the `sidebar:state` cookie (`SIDEBAR_COOKIE_NAME`). Read it in the server layout and pass `defaultOpen`, so the sidebar does not jump.          | Fuse and your app |
-| On a phone        | Below 768px the Sidebar shows in a Sheet, with a visible close button above its content.                                                                                                    | Fuse              |
-| A site menu opens | A `NavigationMenu.Trigger` opens its panel on hover, click, Enter or ArrowDown. Escape closes it and returns focus to the trigger.                                                          | Fuse              |
-| The current page  | `NavigationMenu.Link`'s `active` sets `aria-current="page"`. `Sidebar.MenuButton`'s `isActive` only styles the row, so pass `aria-current` on its link. Pass router links through `render`. | Fuse and your app |
-| A route changes   | Move focus to the new page's title or `<main>`, and update the document title.                                                                                                              | Your app          |
+| Moment            | What happens                                                                                                                                                                                                                                                                                                                                   | Owner             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| First paint       | `Sidebar.Provider` writes its open state to the `sidebar:state` cookie (`SIDEBAR_COOKIE_NAME`). Read it in the server layout and pass [`defaultOpen`](/components/sidebar#api-sidebar-provider), so the sidebar does not jump.                                                                                                                 | Fuse and your app |
+| On a phone        | Below 768px the Sidebar shows in a Sheet, with a visible close button above its content.                                                                                                                                                                                                                                                       | Fuse              |
+| A site menu opens | A `NavigationMenu.Trigger` opens its panel on hover, click, Enter or ArrowDown. Escape closes it and returns focus to the trigger.                                                                                                                                                                                                             | Fuse              |
+| The current page  | `NavigationMenu.Link`'s [`active`](/components/navigation-menu#api-navigationmenu-link) sets `aria-current="page"`. `Sidebar.MenuButton`'s [`isActive`](/components/sidebar#api-sidebar-menubutton) only styles the row, so pass `aria-current` on its link. Pass router links through [`render`](/components/sidebar#api-sidebar-menubutton). | Fuse and your app |
+| A route changes   | Move focus to the new page's title or `<main>`, and update the document title.                                                                                                                                                                                                                                                                 | Your app          |
 
 <h2 id="do-and-dont">Do and don't</h2>
 
@@ -89,7 +89,7 @@ app, in reading order:
 
 <h3 id="what-your-app-handles">What your app handles</h3>
 
-- Add the skip link, one `<main>` and `lang`, as the [quick start](/quick-start) shows.
+- Add the skip link, one `<main>` and the language on `<html>`, as the [quick start](/quick-start) shows.
 - Name every `<nav>` with `aria-label`.
 - Mark the current Sidebar link with `aria-current="page"`.
 - Move focus after each client-side route change.

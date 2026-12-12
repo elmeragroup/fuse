@@ -14,13 +14,13 @@ import type { InputProps } from "../input/input";
 export type TextFieldProps = RequiredMessageProps & {
   /** The visible label, rendered as `Field.Label`. Without it, name the field with `aria-label`. */
   label?: string;
-  /** Supporting text, rendered as `Field.Description`. */
+  /** Supporting text, rendered as `Field.Description`. Give the format and where to find the answer. */
   description?: string;
   /**
    * The error message, rendered as `Field.Error` while it is truthy. Pass `isInvalid` with it, so
    * the input is marked invalid too. Without it, the field shows its own error, such as one `Form`
    * holds under its `name` or the message for a failed constraint. With a `LocaleProvider`, that
-   * message is Fuse's, in its locale.
+   * message is Fuse's, in its locale. Say how to fix the answer.
    */
   errorMessage?: ReactNode;
   /** The value, for a controlled field. */
@@ -31,7 +31,7 @@ export type TextFieldProps = RequiredMessageProps & {
   onChange?: (value: string) => void;
   /** The input's `name`, which it submits under, and under which `Form` routes its errors. */
   name?: string;
-  /** The input's placeholder text. */
+  /** The input's placeholder text. Keep the label visible when the placeholder disappears. */
   placeholder?: string;
   /** The inner `<input>`'s `type`, such as `"email"` or `"password"`. */
   type?: ComponentProps<"input">["type"];
@@ -39,9 +39,9 @@ export type TextFieldProps = RequiredMessageProps & {
   autoComplete?: ComponentProps<"input">["autoComplete"];
   /** Whether the whole field and the input are hidden. */
   hidden?: boolean;
-  /** Whether the input is read-only, with the muted read-only fill. */
+  /** Whether the input is read-only, with a muted fill. Prefer it when the user needs to copy the value. */
   isReadOnly?: boolean;
-  /** Whether the field and the input are disabled. */
+  /** Whether the field and the input are disabled. Explain why nearby or hide the field. */
   isDisabled?: boolean;
   /** Whether the field is marked invalid, with the invalid look. */
   isInvalid?: boolean;
@@ -55,7 +55,7 @@ export type TextFieldProps = RequiredMessageProps & {
   isPending?: boolean;
   /**
    * Whether a check shows at the end of the label row, in place of the `isPending` spinner. The row
-   * shows even without `label`.
+   * shows even without `label`. Set it only after checking the answer.
    */
   isSuccess?: boolean;
   /** An icon at the input's end. Mark it `aria-hidden` when it only decorates. */

@@ -30,6 +30,7 @@ type TabsRootProps = Omit<TabsRootPrimitiveProps, "defaultValue"> & {
 /**
  * Tabs that switch between panels, built on Base UI's tabs. Root writes `data-orientation` into
  * the server HTML, so the `data-horizontal:flex-col` layout applies on first paint.
+ * Use `orientation="vertical"` for long labels when the panel has room beside it.
  */
 export function TabsRoot({ className, orientation = "horizontal", ...props }: TabsRootProps): ReactElement {
   return (
@@ -60,7 +61,7 @@ export function TabsList({
   activateOnFocus?: TabsListPrimitiveProps["activateOnFocus"];
   /**
    * The list style. `default` places the tabs on a muted track and fills the active one. `line`
-   * draws no track and marks the active tab with a line.
+   * draws no track and marks the active tab with a line. Use one style throughout a page.
    */
   variant?: VariantProps<typeof tabsListVariants>["variant"];
 }): ReactElement {
@@ -78,6 +79,8 @@ export function TabsList({
 /**
  * One tab. An inactive tab reads `--muted-foreground`, the text role held to 4.5:1 on `muted` and
  * on every surface a line list sits on. Hover and the active tab read the foreground.
+ * Name the panel in one or two words. Keep the label beside a decorative icon and the order
+ * of tabs stable. Explain a disabled tab nearby.
  */
 export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsPrimitive.Tab>): ReactElement {
   return (

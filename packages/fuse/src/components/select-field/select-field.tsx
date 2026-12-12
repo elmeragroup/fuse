@@ -16,7 +16,8 @@ type SelectRootProps<Value> = SelectRootType.Props<Value, false>;
 export type SelectFieldProps<Value = unknown> = RequiredMessageProps & {
   /**
    * The visible label, rendered as `Field.Label` above the trigger. For a label row with an info
-   * button, or a label beside the trigger, compose `Field.Root` and the `Select` parts instead.
+   * button or a label beside the trigger, compose `Field.Root` and the `Select` parts instead.
+   * Use `Select` for a trigger without a visible label.
    */
   label?: string;
   /** Supporting text, rendered as `Field.Description` below the error. */
@@ -25,7 +26,7 @@ export type SelectFieldProps<Value = unknown> = RequiredMessageProps & {
    * The error message, rendered as `Field.Error` under the trigger, ahead of the description,
    * while it is truthy. Pass `isInvalid` with it, so the field marks the trigger invalid too. Without
    * it, the field shows its own error, such as one `Form` holds under its `name` or the required
-   * message.
+   * message. Say how to fix the selection in a full sentence.
    */
   errorMessage?: ReactNode;
   /** Whether the field is invalid, with the invalid look. */
@@ -41,7 +42,7 @@ export type SelectFieldProps<Value = unknown> = RequiredMessageProps & {
   /**
    * Whether the select is read-only, with the muted read-only fill. The trigger stays focusable and
    * its popup still opens to show the options, but no choice changes the value. The value still
-   * submits under `name`.
+   * submits under `name`. Prefer this to `isDisabled` for a value the user needs to review.
    */
   isReadOnly?: boolean;
   /**
