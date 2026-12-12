@@ -59,8 +59,8 @@ Root scripts fan out through turbo unless noted.
 | `pnpm release:version`    | `changeset version` + lockfile refresh; the Version Packages PR script                                                |
 | `pnpm release`            | Release-engine CLI: `check-pr` validates a Version Packages PR; `publish <commit>` and `retry <record-tag>` run in CI |
 | `pnpm type-check:scripts` | `tsrs --noEmit` for the root release scripts                                                                          |
-| `pnpm check`              | The local gate: `oxfmt --check` then `turbo run check`, `ci:checks` minus the e2e and packed-artifact tier            |
-| `pnpm ci:checks`          | The full merge gate locally: `oxfmt --check` then `turbo run ci:checks`                                               |
+| `pnpm check`              | Checks formatting and runs `turbo run check`, including the gzip budget. Requires no Git base.                        |
+| `pnpm ci:checks`          | Checks formatting, runs the Turbo CI tasks, then compares both packs with the merge base of `origin/main`             |
 
 The type-aware lint rules run on the linter built into tsrs, the compiler behind every type-check, so
 the workspace does not install `oxlint-tsgolint`. The lint scripts set
@@ -77,6 +77,10 @@ Package-scoped scripts worth knowing:
 | `pnpm --filter @elmeragroup/fuse package:check`    | publint / attw / exports-map / emitted-directive checks against that tarball          |
 | `pnpm --filter docs generate`                      | Regenerates the docs API tables and each component page's committed API artifacts     |
 | `pnpm --filter @elmeragroup/fuse-figma figma:sync` | Writes the tokens into a Figma file; `figma:check` prints the plan and fails on drift |
+
+For a stacked PR, run `pnpm ci:checks origin/parent` with the target branch fetched. The
+[packed comparison](CONTRIBUTING.md#review-packed-changes) includes uncommitted edits.
+It runs outside Turbo because it needs Git history. Label and publication checks stay in CI.
 
 `@elmeragroup/fuse` has no work of its own to do under `check` or `ci:checks`: its gates are separate turbo tasks that the aggregates already depend on. Its `check` and `ci:checks` scripts are therefore no-op anchors that let `turbo run check` and `turbo run ci:checks` fan out, and they say so; the same note is in [`turbo.json`](turbo.json).
 
@@ -109,7 +113,7 @@ The API extractor and the `elmera/*` and `anti-slop/*` lint rules come from [`@e
 2. **Implement** using [AGENTS.md](AGENTS.md) and the component's source and tests. Update public JSDoc and consumer docs when usage changes; keep implementation rationale beside its owner.
 3. **Tests and demos** ship in that same change. A component page follows the shape in [AGENTS.md](AGENTS.md#documentation): a default stage, Usage, one demo file per example, API reference, tokens, and no prose outside an allowlisted Composition section. Record the title and demo files in `apps/docs/test/fixtures/component-inventory.json` and regenerate API artifacts.
 4. **Changeset and labels** — `pnpm changeset` for anything user-facing. Internal-only PRs (CI, docs site, tests) carry the `no-changeset` GitHub label instead. Add `no-canary` when the packed package is unchanged and `no-preview` when the docs site is unchanged. A PR that changes only contributor docs, such as this README, carries all three. Never edit an existing changeset to move a gate; edit one only to correct what it says shipped.
-5. **Gate** — `pnpm check` green locally before review. The merge workflow runs the full `ci:checks` stages, which add the e2e and packed-artifact tier, plus the label-aware changeset check. [AGENTS.md](AGENTS.md#tests) says when to run that tier locally.
+5. **Gate** — `pnpm check` green locally before review. The merge workflow runs the full `ci:checks` stages, including the e2e and packed-artifact tier, the PR head comparison and the label-aware changeset check. [AGENTS.md](AGENTS.md#tests) says when to run that tier locally.
 
 **After rebasing, regenerate the generated artifacts before running the gate**: `pnpm --filter docs generate` rewrites the committed per-component `api.json` files, and the `<entry>.api.json` beside a page that documents a second entry. They are derived from the library's public API, so a rebase that picks up an API change leaves them stale and fails the docs drift check on work that is otherwise correct.
 

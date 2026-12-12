@@ -6,7 +6,7 @@
     "build": "turbo run build",
     "changeset": "changeset",
     "check": "oxfmt --check && turbo run check",
-    "ci:checks": "oxfmt --check && turbo run ci:checks",
+    "ci:checks": "oxfmt --check && turbo run ci:checks && pnpm packed:compare",
     "dev": "turbo run dev",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

@@ -160,6 +160,46 @@ it("splits the ci:checks aggregate exactly between the checks, browser, figma-co
   expect([...new Set(scheduled)].sort()).toEqual([...new Set(aggregate)].sort());
 }, 30_000);
 
+it("requires packed comparison on the working tree locally and on the PR head in checks", () => {
+  // Unit under test: local and workflow gates. Oracle: CONTRIBUTING's packed review contract.
+  const manifest = asRecord(JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")), "root");
+  const scripts = asRecord(manifest.scripts, "scripts");
+  // pnpm appends the contributor's target argument to the last command.
+  expect(asString(scripts["ci:checks"], "local checks").split(/\s*&&\s*/)).toEqual([
+    "oxfmt --check",
+    "turbo run ci:checks",
+    "pnpm packed:compare",
+  ]);
+
+  const steps = requiredJobSteps(readWorkflow("merge"), "checks");
+  const gate = requiredRunStep(steps, "pnpm exec turbo run ");
+  const compare = requiredRunStep(steps, "pnpm packed:compare ");
+  expect(steps.indexOf(compare)).toBeGreaterThan(steps.indexOf(gate));
+  const env = asRecord(compare.env, "comparison environment");
+  const command = asString(compare.run, "comparison").replace(/"\$(\w+)"/g, (_, /** @type {string} */ name) =>
+    asString(env[name], name)
+  );
+  expect(command).toBe(
+    "pnpm packed:compare ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}"
+  );
+  for (const { event, outcome, runs } of [
+    { event: "pull_request", outcome: "success", runs: true },
+    { event: "pull_request", outcome: "failure", runs: true },
+    { event: "pull_request", outcome: "skipped", runs: false },
+    { event: "push", outcome: "success", runs: false },
+  ]) {
+    const context = {
+      github: { event_name: event },
+      steps: { [asString(gate.id, "gate id")]: { outcome } },
+    };
+    const status = { success: outcome === "success", failure: outcome === "failure", cancelled: false };
+    expect(
+      jobRuns(asString(compare.if, "comparison condition"), context, status),
+      `${event} ${outcome}`
+    ).toBe(runs);
+  }
+});
+
 it("schedules each released package's publish gates through the ci:checks aggregate", () => {
   // The release reruns each releasing package's own gates before it publishes. A local
   // `pnpm ci:checks` fans out to them directly or through the `check` gate it includes.

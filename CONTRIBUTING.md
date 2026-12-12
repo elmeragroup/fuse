@@ -114,9 +114,14 @@ to the original.
 
 ## Review packed changes
 
-Run `pnpm packed:compare origin/main` to compare your checkout, including local edits, with
-its merge base. For a stacked PR pass the target branch instead. CI compares the PR head with
-that merge base. The command installs and packs the archived revision in a temporary directory
+Fetch the target branch and run `pnpm ci:checks` for formatting, the Turbo CI tasks and the
+packed comparison. The default target is `origin/main`. For a stacked PR, pass its target
+branch, for example `pnpm ci:checks origin/parent`. To run only the comparison, use
+`pnpm packed:compare` with the same optional target. Both commands compare your checkout,
+including uncommitted edits, with the merge base of HEAD and the target. CI compares the PR
+head with its merge base even when the workflow checks out a synthetic merge.
+
+The comparison installs and packs the archived revision in a temporary directory
 and reuses Turbo's package cache. It checks each renderer against its own previous package.
 
 For each renderer, compare `.cache/packed/<renderer>.base.txt` and
