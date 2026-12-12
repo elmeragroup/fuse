@@ -96,6 +96,21 @@ jobs:
         env:
           TURBO_RUN_SUMMARY: "true"
 
+      - name: Compare both packed renderers with the PR merge base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm packed:compare "$BASE" "$HEAD_SHA"
+
+      - name: Upload packed differences
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed-differences
+          path: .cache/packed/
+          if-no-files-found: ignore
+
       # Turbo never evicts, so keep only the entries this run used before the cache saves. A
       # red gate still saves, so its successful tasks replay on the next attempt; a run whose
       # gate never started has nothing to prune or save.

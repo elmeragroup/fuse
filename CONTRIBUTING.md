@@ -111,3 +111,22 @@ The closing comment names the rule and explains what would change the outcome.
 
 Address the reason and reopen the PR, or open focused replacement PRs and link them
 to the original.
+
+## Review packed changes
+
+Run `pnpm packed:compare origin/main` to compare your checkout, including local edits, with
+its merge base. For a stacked PR pass the target branch instead. CI compares the PR head with
+that merge base. The command installs and packs the archived revision in a temporary directory
+and reuses Turbo's package cache. It checks each renderer against its own previous package.
+
+For each renderer, compare `.cache/packed/<renderer>.base.txt` and
+`.cache/packed/<renderer>.head.txt` with `git diff --no-index`. CI uploads these reports as
+`packed-differences` on failure. Review the export conditions, dependency ranges, runtime names,
+types, stylesheets, Tailwind output and React server markup. The type check includes declarations
+reachable from entries, so a moved declaration can appear even when callers need no edits.
+The server probe also records exceptions for parts that require application context.
+
+Fix unexpected changes and rerun. For intended changes copy `.cache/packed/packed-changes.json`
+to `scripts/packed-changes.json`, explain the affected entries in the PR, and rerun the check.
+Each entry pins both sides of one difference. Only entries added or changed since the merge base
+count as approvals. Replace the previous list when recording a new PR's changes.
