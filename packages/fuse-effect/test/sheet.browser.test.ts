@@ -115,7 +115,8 @@ const Details = Html.component({
             .header(h.div)
             .children(
               parts.title(h.h2).children("Meter details"),
-              parts.description(h.p).children("Readings for this address.")
+              parts.description(h.p).children("Readings for this address."),
+              props.snap ? h.button.children("Edit") : null
             ),
           parts
             .body(h.div)
@@ -123,7 +124,10 @@ const Details = Html.component({
               props.inForm
                 ? h.input.attrs({ "aria-label": "Meter number", name: "meter" })
                 : props.snap
-                  ? h.div.attr("style", "height: 70vh").children("Usage history.")
+                  ? [
+                      h.div.attr("style", "height: 70vh").children("Usage history."),
+                      h.button.children("History"),
+                    ]
                   : "Usage history."
             ),
           parts.footer(h.div).children(parts.close(h.button).children("Done")),
@@ -396,7 +400,7 @@ describe("Sheet", () => {
   );
 
   it.each(["top", "bottom"] as const)(
-    "keeps a %s sheet's corner close button in view and reachable by Tab at a partial snap point",
+    "keeps a %s sheet's focused actions in view through Tab at a partial snap point",
     async (side) => {
       // React Fuse's case: at a partial snap point part of the panel sits past the viewport's edge.
       // The built-in close button must stay inside the viewport, be the top hit at its own center,
@@ -419,14 +423,15 @@ describe("Sheet", () => {
       expect(box.right).toBeLessThanOrEqual(window.innerWidth);
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       expect(hit?.closest("button")).toBe(close);
-      // The panel's footer holds Done before the corner button, so Tab passes it first.
       dialog.focus();
-      const reached: Array<Element | null> = [];
-      for (const _ of [1, 2]) {
+      for (const name of ["Edit", "History", "Done", "Close"]) {
         await userEvent.keyboard("{Tab}");
-        reached.push(document.activeElement);
+        const action = page.getByRole("button", { name, exact: true }).element();
+        expect(document.activeElement).toBe(action);
+        const bounds = action.getBoundingClientRect();
+        expect(bounds.top, name).toBeGreaterThanOrEqual(0);
+        expect(bounds.bottom, name).toBeLessThanOrEqual(window.innerHeight);
       }
-      expect(reached).toContain(close);
     }
   );
 

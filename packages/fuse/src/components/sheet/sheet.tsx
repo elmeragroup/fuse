@@ -190,8 +190,8 @@ export function SheetHeader({ className, ...props }: ComponentProps<"div">): Rea
 }
 
 /**
- * The panel's scrolling region. It takes the height the header and footer leave, so they stay
- * in place while the body scrolls.
+ * The panel's scrolling region. The header and footer stay in place while the body scrolls.
+ * At a small snap point, the whole column can scroll to keep focused controls in view.
  */
 export function SheetBody({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="sheet-body" className={cn(sheetBodyClass, className)} {...props} />;

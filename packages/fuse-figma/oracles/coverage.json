@@ -1141,6 +1141,10 @@
     "sheet-content": [
       {
         "part": "sheet-content",
+        "className": "data-[side=bottom]:[--sheet-hidden-height:var(--drawer-snap-point-offset,0px)]"
+      },
+      {
+        "part": "sheet-content",
         "className": "data-[side=bottom]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
@@ -1150,6 +1154,10 @@
       {
         "part": "sheet-content",
         "className": "data-[side=bottom]:bottom-0"
+      },
+      {
+        "part": "sheet-content",
+        "className": "data-[side=bottom]:grid"
       },
       {
         "part": "sheet-content",
@@ -1201,6 +1209,10 @@
       },
       {
         "part": "sheet-content",
+        "className": "data-[side=top]:grid"
+      },
+      {
+        "part": "sheet-content",
         "className": "data-[side=top]:h-auto"
       },
       {
@@ -1210,6 +1222,18 @@
       {
         "part": "sheet-content",
         "className": "data-[side=top]:top-0"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[[data-side=top]>&]:self-end"
       }
     ],
     "calendar-day": [
@@ -6334,6 +6358,10 @@
     "list-detail-sheet": [
       {
         "part": "list-detail-detail",
+        "className": "data-[side=bottom]:[--sheet-hidden-height:var(--drawer-snap-point-offset,0px)]"
+      },
+      {
+        "part": "list-detail-detail",
         "className": "data-[side=bottom]:[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))]"
       },
       {
@@ -6343,6 +6371,10 @@
       {
         "part": "list-detail-detail",
         "className": "data-[side=bottom]:bottom-0"
+      },
+      {
+        "part": "list-detail-detail",
+        "className": "data-[side=bottom]:grid"
       },
       {
         "part": "list-detail-detail",
@@ -6394,6 +6426,10 @@
       },
       {
         "part": "list-detail-detail",
+        "className": "data-[side=top]:grid"
+      },
+      {
+        "part": "list-detail-detail",
         "className": "data-[side=top]:h-auto"
       },
       {
@@ -6403,6 +6439,18 @@
       {
         "part": "list-detail-detail",
         "className": "data-[side=top]:top-0"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[:is([data-side=top],[data-side=bottom])>&]:h-[calc(100%-var(--sheet-hidden-height,0px))]"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[:is([data-side=top],[data-side=bottom])>&]:overflow-y-auto"
+      },
+      {
+        "part": "sheet-content-inner",
+        "className": "[[data-side=top]>&]:self-end"
       }
     ],
     "frame-table-cell": [
