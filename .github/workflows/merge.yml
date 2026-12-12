@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   checks:
+    outputs:
+      sizes: ${{ steps.sizes.outputs.table }}
     runs-on: ubuntu-latest
     # GitHub's default is 360 minutes; a hung `next start` or Playwright session would hold the
     # runner that long. 45 leaves headroom over a cold main run (publish-release.yml gives each
@@ -92,16 +94,38 @@ jobs:
       # failure does not wait on the browser suites.
       - name: turbo ci:checks (no browser)
         id: turbo-gate
-        run: pnpm exec turbo run '//#lint:oxlint' '//#lint:effect' '//#test:repo-policy' '//#type-check:scripts' type-check test test:catalog test:types build package:check api:report
+        run: pnpm exec turbo run '//#lint:oxlint' '//#lint:effect' '//#test:repo-policy' '//#type-check:scripts' type-check test test:catalog test:types build package:check api:report size-limit
         env:
           TURBO_RUN_SUMMARY: "true"
 
       - name: Compare both packed renderers with the PR merge base
-        if: github.event_name == 'pull_request'
+        if: "!cancelled() && github.event_name == 'pull_request' && steps.turbo-gate.outcome != 'skipped'"
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm packed:compare "$BASE" "$HEAD_SHA"
+
+      - name: Report gzip deltas even when a ceiling failed
+        id: sizes
+        if: "!cancelled() && github.event_name == 'pull_request' && hashFiles('packages/fuse/.cache/size/pr.json') != ''"
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const read = file => JSON.parse(require("node:fs").readFileSync("packages/fuse/" + file, "utf8"));
+            const base = read(".cache/size/base.json");
+            const head = read(".cache/size/pr.json");
+            const limits = read("scripts/size-budgets.json");
+            const rows = ["Entry | Base | PR | Change | Limit", "---|---:|---:|---:|---:"];
+            for (const key of [...new Set([...Object.keys(base), ...Object.keys(head)])].sort()) {
+              const a = base[key], b = head[key], limit = limits[key];
+              if (a === b && b <= limit) continue;
+              const change = a == null ? "added" : b == null ? "removed" : (b > a ? "+" : "") + (b - a);
+              const status = b != null && !(b <= limit) ? " **over budget**" : "";
+              rows.push([`\`${key}\``, a ?? "—", b ?? "—", change, (limit ?? "—") + status].join(" | "));
+            }
+            const table = rows.length === 2 ? "No size changes." : rows.join("\n");
+            core.setOutput("table", table);
+            await core.summary.addHeading("Fuse gzip bytes").addRaw(table).write();
 
       - name: Upload packed differences
         if: failure() && github.event_name == 'pull_request'
@@ -135,6 +159,30 @@ jobs:
       - name: Validate stable release PR
         if: env.IS_SELF_RELEASE_PR == 'true' || github.ref == 'refs/heads/changeset-release/main'
         run: pnpm release check-pr
+
+  # The write token stays in a separate job that checks out and runs no PR code.
+  size-comment:
+    needs: checks
+    if: "!cancelled() && needs.checks.outputs.sizes != '' && github.event.pull_request.head.repo.full_name == github.repository"
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TABLE: ${{ needs.checks.outputs.sizes }}
+        with:
+          script: |
+            const marker = "<!-- fuse-gzip -->";
+            const issue = { ...context.repo, issue_number: context.issue.number };
+            const body = [marker, `**Fuse gzip bytes** at ${context.payload.pull_request.head.sha.slice(0, 7)}`, "", process.env.TABLE].join("\n");
+            const comments = await github.paginate(github.rest.issues.listComments, issue);
+            const previous = comments.find(c => c.user.login === "github-actions[bot]" && c.body?.startsWith(marker));
+            if (previous) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...issue, body });
+            }
 
   # Every package's browser, packed-consumer and e2e tasks, docs' e2e suite against its own
   # `next start` included, in one job beside the checks job.

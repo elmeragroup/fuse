@@ -130,3 +130,18 @@ Fix unexpected changes and rerun. For intended changes copy `.cache/packed/packe
 to `scripts/packed-changes.json`, explain the affected entries in the PR, and rerun the check.
 Each entry pins both sides of one difference. Only entries added or changed since the merge base
 count as approvals. Replace the previous list when recording a new PR's changes.
+
+## Review bundle size
+
+Run `pnpm exec turbo run size-limit` from the root. Turbo packs React first and restores
+the measurement with its inputs. Each JS entry and selected import is bundled separately
+for the browser with peers external, minified and gzipped. CSS entries use their shipped bytes.
+The initial ceilings allow 5% growth or 256 bytes, whichever is larger, over main at
+`af6cd60aa`. The PR summary shows changed rows against the merge base. On same-repository
+PRs the bot updates one comment with the same numbers.
+
+When a row fails, check imports and tree shaking before raising its ceiling. For intentional
+growth, take the new gzip count from `packages/fuse/.cache/size/head.json`, add the same margin
+(round up), and change only the affected rows in `packages/fuse/scripts/size-budgets.json`.
+Add a row for a new entry and remove a retired entry's row. Explain the delta and why it is
+worth shipping in the PR. Rerun the Turbo command to verify the new limits.

@@ -123,6 +123,7 @@ it("the merge checks schedule all required gates without browser work", () => {
     "@elmeragroup/fuse#test",
     "@elmeragroup/fuse#test:types",
     "@elmeragroup/fuse#package:check",
+    "@elmeragroup/fuse#size-limit",
     "@elmeragroup/fuse#api:report",
     "@elmeragroup/color#test",
     "@elmeragroup/color#type-check",
@@ -347,8 +348,7 @@ it("the local check gate is ci:checks without the e2e and packed-artifact tier",
   // the tasks this list names, which CI alone runs. `test:compare` is fuse-figma's self-check in
   // Chromium, which takes minutes, and `test:capture:sets` and `test:capture:facts` the two halves
   // of its capture check, which capture in Chromium. Fuse's no-op aggregate anchors are not gates.
-  // `build:e2e` is the build only `docs#test:e2e` serves (apps/docs/turbo.json), and `pack` the
-  // tarball only the packed-artifact tier reads.
+  // React packs locally for size-limit. Other renderers only pack for the CI consumer checks.
   const ciOnly = [
     "test:e2e",
     "build:e2e",
@@ -357,7 +357,6 @@ it("the local check gate is ci:checks without the e2e and packed-artifact tier",
     "test:capture:facts",
     "test:packed-consumer",
     "package:check",
-    "pack",
   ];
   const gates = (/** @type {string} */ aggregate) =>
     new Set(executableTaskIds(resolvedTasks(["run", aggregate])).filter((id) => !AGGREGATE_ANCHORS.has(id)));
@@ -369,7 +368,12 @@ it("the local check gate is ci:checks without the e2e and packed-artifact tier",
       `ci:checks must still run ${task}`
     ).toBe(true);
   }
-  const expected = [...full].filter((id) => !ciOnly.some((task) => id.endsWith(`#${task}`)));
+  expect(local).toContain("@elmeragroup/fuse#size-limit");
+  const expected = [...full].filter(
+    (id) =>
+      !ciOnly.some((task) => id.endsWith(`#${task}`)) &&
+      (!id.endsWith("#pack") || id === "@elmeragroup/fuse#pack")
+  );
   expect([...local].sort()).toEqual(expected.sort());
 }, 60_000);
 

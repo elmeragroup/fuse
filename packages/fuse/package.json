@@ -420,6 +420,7 @@
     "pack": "node --import ./scripts/ts-resolve.mjs scripts/pack.ts",
     "install:packed-browsers": "playwright install --with-deps chromium",
     "package:check": "node --import ./scripts/ts-resolve.mjs scripts/package-check.ts",
+    "size-limit": "node scripts/size-limit.ts",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser --project browser-engines --project browser-clipboard",
     "test:packed-consumer": "node --import ./scripts/ts-resolve.mjs scripts/package-check-standalone.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-flags-consumer.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-icons-consumer.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-next-consumer.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-temporal-consumer.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-temporal-types.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-chart-types.ts && node --import ./scripts/ts-resolve.mjs scripts/package-check-recipe-types.ts",
