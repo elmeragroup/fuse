@@ -285,11 +285,15 @@ const mountScene = async (
   await nextFrames(2);
 };
 
-/** Presses a fixture button and reads the page in the first animation frame after the press. */
-const atFirstFrame = async <T>(id: string, read: () => T): Promise<T> => {
-  document.querySelector<HTMLButtonElement>(`#${id}`)?.click();
-  return new Promise<T>((resolve) => requestAnimationFrame(() => resolve(read())));
-};
+/**
+ * Click and sample in the same frame. Effect flushes the render in the microtasks between
+ * callbacks, before a later browser task can fill in marks missing from the first paint.
+ */
+const atFirstFrame = <T>(id: string, read: () => T): Promise<T> =>
+  new Promise<T>((resolve) => {
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#${id}`)?.click());
+    requestAnimationFrame(() => resolve(read()));
+  });
 
 const barsIn = (root: ParentNode, key = "a") =>
   Array.from(
