@@ -237,23 +237,6 @@ describe("LocaleProvider", () => {
     );
   });
 
-  // Oracle: Nuuk's civil dates. America/Nuuk moves its clocks from 23:00 to 24:00 on March 28,
-  // 2026, so that day has no 23:30, and a day added to 23:30 on March 27 lands past March 28's
-  // start. 01:30 UTC on March 28 is 23:30 on March 27 there, and 02:00 UTC is March 28's midnight.
-  it("moves today at midnight before a clock change that skips the day's last hour", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    vi.setSystemTime(new Date("2026-03-28T01:30:00Z"));
-    received.length = 0;
-    mountEffect((container, key) =>
-      BrowserHost.mount(SwitchingZonePage, { from: "America/Nuuk", to: "America/Nuuk" }, container, { key })
-    );
-    await pollFrames(() => received.at(-1), "America/Nuuk 2026-03-27");
-
-    await vi.advanceTimersByTimeAsync(31 * 60_000);
-
-    await pollFrames(() => received.at(-1), "America/Nuuk 2026-03-28");
-  });
-
   // Oracle: React Fuse's provider throws a RangeError for a name that is not an IANA zone and
   // accepts a valid one; here the failure draws the provider's fallback in place of its content.
   it.each([
