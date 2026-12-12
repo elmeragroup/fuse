@@ -15,7 +15,7 @@ import type { VariantProps } from "tailwind-variants";
 
 import { fieldLegendVariants, fieldVariants } from "@elmeragroup/fuse-core/components/field/field-variants";
 import { fieldStrings } from "@elmeragroup/fuse-core/components/field/intl/index";
-import { documentOrder } from "@elmeragroup/fuse-core/dom/dom-node";
+import { documentOrder, isElement, isShadowRoot } from "@elmeragroup/fuse-core/dom/dom-node";
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
@@ -104,6 +104,24 @@ export function FieldRoot({
 // Track actual legend nodes so a custom render or data-slot keeps the same naming rules.
 const LegendRefContext = createContext<((element: HTMLElement | null) => () => void) | null>(null);
 
+// A slot rename never reaches the light DOM observer. Follow wrappers and forwarded slots,
+// including hosts whose children are temporarily unassigned.
+function descriptionSlotRoots(elements: Set<HTMLElement>, fieldset: HTMLElement) {
+  const roots = new Set<ShadowRoot>();
+  if (elements.size < 2) return roots;
+  for (const element of elements) {
+    let node: Node | null = element;
+    while (node && node !== fieldset) {
+      const root = node.parentElement?.shadowRoot;
+      if (root) roots.add(root);
+      if (isShadowRoot(node)) node = node.host;
+      else if (isElement(node)) node = node.assignedSlot ?? node.parentNode;
+      else node = node.parentNode;
+    }
+  }
+  return roots;
+}
+
 type FieldsetRootProps = ComponentProps<typeof FieldsetPrimitive.Root>;
 
 /** Props for `Field.Set`. */
@@ -136,15 +154,36 @@ export function FieldSet({
   const disabled = use(FieldSetDisabledContext) || props.disabled === true;
   // A joined string, so an unchanged order bails out of the state update instead of re-rendering.
   const [descriptionIds, setDescriptionIds] = useState("");
-  const [{ fieldsetOwner, sync }] = useState(() => {
+  const [{ fieldsetOwner, watchSlots, sync }] = useState(() => {
     const elements = new Set<HTMLElement>();
-    const sync = () =>
+    let boundary: HTMLElement | null = null;
+    let roots = new Set<ShadowRoot>();
+    const sync = () => {
+      if (boundary) {
+        const next = descriptionSlotRoots(elements, boundary);
+        for (const root of roots) {
+          if (!next.has(root)) root.removeEventListener("slotchange", sync);
+        }
+        for (const root of next) {
+          if (!roots.has(root)) root.addEventListener("slotchange", sync);
+        }
+        roots = next;
+      }
       setDescriptionIds(
-        [...elements]
-          .sort(documentOrder)
+        documentOrder([...elements])
           .map((element) => element.id)
           .join(" ")
       );
+    };
+    const watchSlots = (element: HTMLElement) => {
+      boundary = element;
+      sync();
+      return () => {
+        boundary = null;
+        for (const root of roots) root.removeEventListener("slotchange", sync);
+        roots.clear();
+      };
+    };
     const fieldsetOwner: DescriptionOwner = {
       _tag: "fieldset",
       add: (element) => {
@@ -156,7 +195,7 @@ export function FieldSet({
         };
       },
     };
-    return { fieldsetOwner, sync };
+    return { fieldsetOwner, watchSlots, sync };
   });
   const [legendId, setLegendId] = useState<string>();
   const [{ legends, registerLegend }] = useState(() => {
@@ -172,20 +211,24 @@ export function FieldSet({
   const [fieldset, setFieldset] = useState<HTMLElement | null>(null);
   const mergedRef = useMergedRefs(ref, setFieldset);
   const ownsDescriptions = owner?._tag !== "field";
-  // A reorder can move memoized descriptions without re-rendering them, and an id can change
-  // without a re-registration, so the set watches its own subtree rather than each description.
+  // A move, slot reassignment or ID change can reorder or rename descriptions without
+  // registering them again, so the set watches its subtree.
   useLayoutEffect(() => {
     if (!fieldset) return;
     // Base UI registers the last legend anywhere below the root. Only a direct child names the set.
     const syncLegend = () => setLegendId([...fieldset.children].find((child) => legends.has(child))?.id);
     syncLegend();
+    const stopWatching = ownsDescriptions ? watchSlots(fieldset) : undefined;
     const observer = new MutationObserver(() => {
       syncLegend();
       if (ownsDescriptions) sync();
     });
-    observer.observe(fieldset, { childList: true, subtree: true, attributeFilter: ["id"] });
-    return () => observer.disconnect();
-  }, [fieldset, legends, ownsDescriptions, sync]);
+    observer.observe(fieldset, { childList: true, subtree: true, attributeFilter: ["id", "slot"] });
+    return () => {
+      observer.disconnect();
+      stopWatching?.();
+    };
+  }, [fieldset, legends, ownsDescriptions, sync, watchSlots]);
   const describedBy = [consumerDescribedBy, descriptionIds].filter(Boolean).join(" ");
   return (
     <DescriptionOwnerContext.Provider value={ownsDescriptions ? fieldsetOwner : owner}>

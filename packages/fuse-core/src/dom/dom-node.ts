@@ -156,15 +156,79 @@ export function containsAcrossShadowRoots(element: Element, node: Node): boolean
   return false;
 }
 
+// Different documents and detached trees have no shared layout. Rank each outer root once so
+// that every descendant compares the same way against another tree, even on a later sort.
+const rootRanks = new WeakMap<Node, number>();
+let nextRank = 0;
+
+function rootRank(root: Node): number {
+  const rank = rootRanks.get(root);
+  if (rank !== undefined) return rank;
+  nextRank += 1;
+  rootRanks.set(root, nextRank);
+  return nextRank;
+}
+
 /**
- * Compares two nodes by document order, for sorting.
+ * Orders nodes by their position through shadow hosts and slots. Even siblings in the same light
+ * tree can appear in reverse order through slots. A closed root hides `assignedSlot`, so collect
+ * its assignments before comparing any pair. Without a node inside that root, only the host's
+ * light tree order is observable.
  *
- * @param left - One node.
- * @param right - The other node.
- * @returns A negative number when `left` comes first, a positive one otherwise.
+ * @param nodes - The nodes to sort.
+ * @returns A copy in flat tree order, with each outer tree kept together.
  */
-export function documentOrder(left: Node, right: Node): number {
-  return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+export function documentOrder<T extends Node>(nodes: readonly T[]): T[] {
+  if (nodes.length < 2) return [...nodes];
+  const closed = new Set<ShadowRoot>();
+  for (const node of nodes) {
+    for (let root = node.getRootNode(); isShadowRoot(root); root = root.host.getRootNode()) {
+      if (root.mode === "closed") closed.add(root);
+    }
+  }
+  const assignments = new Map<Node, HTMLSlotElement>();
+  for (const root of closed) {
+    for (const slot of root.querySelectorAll("slot")) {
+      if (!isHTMLElementNamed(slot, "slot")) continue;
+      for (const child of slot.assignedNodes()) assignments.set(child, slot);
+    }
+  }
+  const pathOf = (node: Node) => {
+    const path: Node[] = [];
+    let current: Node | null = node;
+    while (current !== null) {
+      path.push(current);
+      if (isShadowRoot(current)) current = current.host;
+      else if (isElement(current) || isText(current)) {
+        current = current.assignedSlot ?? assignments.get(current) ?? current.parentNode;
+      } else current = current.parentNode;
+    }
+    return path.reverse();
+  };
+  return nodes
+    .map((node) => ({ node, path: pathOf(node) }))
+    .sort(({ path: left }, { path: right }) => {
+      for (let i = 0; i < left.length && i < right.length; i++) {
+        const a = left[i];
+        const b = right[i];
+        if (a === undefined || b === undefined || a === b) continue;
+        if (i === 0) return rootRank(a) - rootRank(b);
+        // Give undistributed children a stable place after the host's shadow tree, and fallback
+        // content after assigned nodes. Manual slot assignment can reorder even one slot's children.
+        if (isShadowRoot(a)) return -1;
+        if (isShadowRoot(b)) return 1;
+        const parent = left[i - 1];
+        if (isHTMLElementNamed(parent, "slot")) {
+          const children = parent.assignedNodes();
+          const x = children.indexOf(a);
+          const y = children.indexOf(b);
+          if (x !== y) return x < 0 ? 1 : y < 0 ? -1 : x - y;
+        }
+        return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+      }
+      return left.length - right.length;
+    })
+    .map(({ node }) => node);
 }
 
 /**

@@ -271,18 +271,15 @@ export function measureCarousel(
   // layout's direction would read.
   const scrolled = scrollPositionOf(viewport, orientation, rtl);
   // Every slide's snap style, before any box: the boxes are then read back to back.
-  const candidates = [...members]
-    .filter((member) => member.isConnected)
-    .toSorted(documentOrder)
-    .map((slide) => {
-      const slideStyle = getComputedStyle(slide);
-      return {
-        slide,
-        marginStart: lengthOf(sideValue(slideStyle, "scroll-margin", sides.start), 0),
-        marginEnd: lengthOf(sideValue(slideStyle, "scroll-margin", sides.end), 0),
-        align: parseSnapAlign(slideStyle.getPropertyValue("scroll-snap-align"), axis),
-      };
-    });
+  const candidates = documentOrder([...members].filter((member) => member.isConnected)).map((slide) => {
+    const slideStyle = getComputedStyle(slide);
+    return {
+      slide,
+      marginStart: lengthOf(sideValue(slideStyle, "scroll-margin", sides.start), 0),
+      marginEnd: lengthOf(sideValue(slideStyle, "scroll-margin", sides.end), 0),
+      align: parseSnapAlign(slideStyle.getPropertyValue("scroll-snap-align"), axis),
+    };
+  });
   // One read per box, between two of the viewport's: `getClientRects` is empty for an element
   // with no layout box, as under `display: none`, and holds the one border box of a block or flex
   // item otherwise.

@@ -1,7 +1,7 @@
 import { StrictMode, useState } from "react";
 import type { ReactElement } from "react";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, assert, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { DENSITIES } from "@elmeragroup/fuse-core/theme/density";
@@ -633,12 +633,25 @@ describe("Field", () => {
     await expect.element(page.getByRole("group", { name: "Contact", exact: true })).toBeInTheDocument();
   });
 
-  it("describes a fieldset with the descriptions it holds outside any root, in DOM order", async () => {
+  it("keeps fieldset descriptions outside any root in order as their slots change", async () => {
+    const first = document.createElement("slot");
+    const last = document.createElement("slot");
+    last.name = "last";
     renderThemed(
       <Field.Set>
         <Field.Legend>Contact</Field.Legend>
-        <Field.Description>Pick one.</Field.Description>
-        <Field.Description>We reply within a day.</Field.Description>
+        <div
+          ref={(host) => {
+            if (!host || host.shadowRoot) return;
+            host.attachShadow({ mode: "open" }).append(first, last);
+          }}>
+          <div>
+            <Field.Description>Pick one.</Field.Description>
+          </div>
+          <div>
+            <Field.Description>We reply within a day.</Field.Description>
+          </div>
+        </div>
         <Field.Root>
           <Field.Label>Email</Field.Label>
           <Field.Control render={<input />} />
@@ -652,6 +665,13 @@ describe("Field", () => {
     );
     expect(textNamed("Pick one.").getAttribute("data-slot")).toBe("field-description");
     expect(textboxNamed("Email").hasAttribute("aria-describedby")).toBe(false);
+    const wrapper = textNamed("Pick one.").parentElement;
+    assert(wrapper);
+    wrapper.slot = "last";
+    await expect.element(group).toHaveAccessibleDescription("We reply within a day. Pick one.");
+    first.name = "last";
+    last.name = "";
+    await expect.element(group).toHaveAccessibleDescription("Pick one. We reply within a day.");
   });
 
   it("registers each fieldset description once under StrictMode's double mount", async () => {
