@@ -579,9 +579,7 @@ export const Chart = <
                   h.p
                     .attrs({ id: core.description, "data-slot": "chart-description" })
                     .children(derived.description),
-                  h.p
-                    .attrs({ id: core.instructions, "data-slot": "chart-instructions" })
-                    .children(core.strings.instructionsCartesian),
+                  h.p.attrs(core.instructions).children(core.strings.instructionsCartesian),
                   core
                     .frame(h.div)
                     .children(

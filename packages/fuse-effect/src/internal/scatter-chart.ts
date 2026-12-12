@@ -621,9 +621,7 @@ export const ScatterChart = <Msg, Row extends ChartRowOf<Row>, const C extends C
                   h.p
                     .attrs({ id: core.description, "data-slot": "chart-description" })
                     .children(core.descriptionText),
-                  h.p
-                    .attrs({ id: core.instructions, "data-slot": "chart-instructions" })
-                    .children(strings.instructionsCartesian),
+                  h.p.attrs(core.instructions).children(strings.instructionsCartesian),
                   core
                     .frame(h.div)
                     .children(

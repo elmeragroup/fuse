@@ -40,6 +40,7 @@ import { ChartCoreMessage, ChartCoreModel, ChartCoreProps, ChartEvents } from ".
 import type { SurfaceOption } from "./chart-model";
 import { NO_PARTS, ROOT_OWNER } from "./chart-parts";
 import { frameOf } from "./chart-place";
+import { plotInteraction } from "./chart-spoken";
 import { underStyle } from "./chart-style";
 import { TrackTooltipOutsidePress } from "./chart-tooltip-dismissal";
 import { TrackFigure } from "./chart-track-figure";
@@ -525,6 +526,7 @@ export const ChartCore = Html.component({
     const options = model.options.length === 0 ? [currentOption(model, derived)] : model.options;
     const stepped = model.options.length > 1 ? (model.options.at(-1)?.n ?? null) : null;
     const rootFrame = frameOf(derived, model.plots, ROOT_OWNER);
+    const interaction = plotInteraction(id, rootFrame !== null && window !== null && !derived.model.empty);
     const optionViews = (): OptionView[] => {
       if (window === null || derived.model.empty) return [];
       const current = options.at(-1);
@@ -557,7 +559,7 @@ export const ChartCore = Html.component({
             ),
             "aria-posinset": String(slot - window.first + 1),
             "aria-setsize": String(slots),
-            "aria-describedby": option.entry ? `${id}-description ${id}-instructions` : undefined,
+            "aria-describedby": option.entry ? interaction.describedBy : undefined,
             style: [
               `--chart-col:${String(slot - window.first + 1)}`,
               band === undefined ? "" : `;--chart-option-start:${String(band[0])}px`,
@@ -581,7 +583,7 @@ export const ChartCore = Html.component({
       strings,
       optionViews,
       description: `${id}-description`,
-      instructions: `${id}-instructions`,
+      instructions: interaction.instructions,
       root: p.part("figure", (b) =>
         b
           .attrs({
@@ -634,6 +636,7 @@ export const ChartCore = Html.component({
           .attrs({
             id: `${id}-surface`,
             role: "listbox",
+            ...interaction.surface,
             "data-slot": "chart-surface",
             "data-pinned": model.pinned ? "" : undefined,
             "aria-orientation": orientation === "vertical" ? "horizontal" : "vertical",

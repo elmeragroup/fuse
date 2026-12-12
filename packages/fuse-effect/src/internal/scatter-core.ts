@@ -41,6 +41,7 @@ import {
   toggledTable,
 } from "./chart-core-steps";
 import { FocusTable } from "./chart-measure";
+import { plotInteraction } from "./chart-spoken";
 import { DrawScatter } from "./scatter-draw";
 import { ScatterCoreMessage, ScatterCoreModel, ScatterCoreProps } from "./scatter-model";
 import type { ScatterOption } from "./scatter-model";
@@ -189,6 +190,7 @@ export const ScatterCore = Html.component({
     const model = scatterCarry(stored, scatter);
     const strings = CHART_STRINGS[locale];
     const { place, focus, active } = model;
+    const interaction = plotInteraction(id, model.measured && place !== null);
     const options = model.options.length === 0 ? [currentOption(model)] : model.options;
     const current = currentOption(model);
     const stepped = model.options.length > 1 ? (model.options.at(-1)?.n ?? null) : null;
@@ -213,7 +215,7 @@ export const ScatterCore = Html.component({
             "aria-label": label,
             "aria-posinset": String(position),
             "aria-setsize": String(size),
-            "aria-describedby": option.entry ? `${id}-description ${id}-instructions` : undefined,
+            "aria-describedby": option.entry ? interaction.describedBy : undefined,
           },
         };
       });
@@ -233,7 +235,7 @@ export const ScatterCore = Html.component({
       optionViews,
       description: `${id}-description`,
       descriptionText: props.description ?? scatterDescription(text),
-      instructions: `${id}-instructions`,
+      instructions: interaction.instructions,
       root: p.part("figure", (b) =>
         b.attrs({
           "data-slot": "chart",
@@ -270,6 +272,7 @@ export const ScatterCore = Html.component({
           .attrs({
             id: `${id}-surface`,
             role: "listbox",
+            ...interaction.surface,
             "data-slot": "chart-surface",
             "data-pinned": model.pinned ? "" : undefined,
             "aria-orientation": "horizontal",

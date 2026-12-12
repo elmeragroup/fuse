@@ -386,9 +386,7 @@ export const polarParts = <Msg>(
     root: (element, ...body) =>
       core.root(element).children(
         h.p.attrs({ id: core.description, "data-slot": "chart-description" }).children(core.descriptionText),
-        h.p
-          .attrs({ id: core.instructions, "data-slot": "chart-instructions" })
-          .children(core.instructionsText),
+        h.p.attrs(core.instructions).children(core.instructionsText),
         core.frame(h.div).children(
           h.div.attr("data-slot", "chart-polar-cell").children(
             svg("svg").attrs({

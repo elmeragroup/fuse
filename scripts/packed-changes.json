@@ -1,1 +1,6 @@
-{}
+{
+  "fuse-effect types declaration internal/chart-core.d.ts": "88c9e007ab6868db720316ef9f3a6b2d83882c688deee4e70d8449737ecec4b4 -> 668c9dab6c7fe350d2c3ed99a76c01a36eeb86f20c400e3a6d9d16bb8785eb30",
+  "fuse-effect types declaration internal/live-line-core.d.ts": "ad68291e110e1cd93b74816282f9f0dd414047b048071fdb70fb56ce657b9be6 -> 39a487632913b0fac1d2b8665a3c24b4a2ff7f75e5acf07bdf0716bf29baa2ef",
+  "fuse-effect types declaration internal/polar-core.d.ts": "10fddbb34273a6e2c39b288f2b8712efb6bbfba0d7035a185eeb17a04b673406 -> 57f1fdd474bb3ac70c2d225595b3c0f92b4a6e5d892ef1d64901d50af1ec7288",
+  "fuse-effect types declaration internal/scatter-core.d.ts": "d3a286560676e6a9b7bc758ef6fdedadbe8054636002a996a3cbbfd737ec8cb0 -> 6feb49f0c0d19b8a934833add93a326011dfb0c4bac6ed6e697e6ce4c9c1459c"
+}

@@ -15,6 +15,7 @@ import { withinFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { focusLanded, handedOff, reentered, showedPage, toggledTable } from "./chart-core-steps";
 import { FocusTable } from "./chart-measure";
+import { plotInteraction } from "./chart-spoken";
 import { DrawLive } from "./live-line-draw";
 import { LiveCoreMessage, LiveCoreModel, LiveCoreProps } from "./live-line-model";
 import type { LiveOption } from "./live-line-model";
@@ -100,6 +101,7 @@ export const LiveCore = Html.component({
     const strings = CHART_STRINGS[locale];
     const { shown, active } = model;
     const { points } = shown;
+    const interaction = plotInteraction(id, model.measured && points.length > 0);
     const options = model.options.length === 0 ? [currentOption(model)] : model.options;
     const current = currentOption(model);
     const stepped = model.options.length > 1 ? (model.options.at(-1)?.n ?? null) : null;
@@ -125,7 +127,7 @@ export const LiveCore = Html.component({
             // The option takes Tab from the first measured draw on, as React Fuse's does.
             tabindex: option.n === current.n && model.measured ? "0" : "-1",
             "aria-label": label,
-            "aria-describedby": option.entry ? `${id}-description ${id}-instructions` : undefined,
+            "aria-describedby": option.entry ? interaction.describedBy : undefined,
           },
         };
       });
@@ -142,7 +144,7 @@ export const LiveCore = Html.component({
       // The description reads the feed the plot shows, as every readout does, so a paused chart's
       // description holds still with it.
       descriptionText: props.description ?? liveDescription(text, points, shown.duration, shown.tip),
-      instructions: `${id}-instructions`,
+      instructions: interaction.instructions,
       instructionsText: LIVE_STRINGS[locale].instructionsLive,
       root: p.part("figure", (b) =>
         b.attrs({
@@ -175,6 +177,7 @@ export const LiveCore = Html.component({
         b.attrs({
           id: `${id}-surface`,
           role: "listbox",
+          ...interaction.surface,
           "data-slot": "chart-surface",
           "aria-orientation": "horizontal",
           "aria-label": props.labelledBy === undefined ? strings.surfaceName(props.label ?? "") : undefined,

@@ -1,7 +1,7 @@
 // Unit under test: the plot's keyboard options in each chart family's server HTML. Oracle: the rule
 // React Fuse keeps, that a plot takes its tab stop with its first measured draw. The server
-// measures nothing, so it writes every family's option, and no element of the plot's surface, the
-// surface included, takes Tab. A gauge and a Sparkline have no option to write.
+// measures nothing. Its listbox stays inert and hidden from assistive technology, with no keyboard
+// instructions. A gauge and a Sparkline have no option to write.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -175,10 +175,14 @@ const surfaceTags = (html: string): string[] => {
 };
 
 describe("a chart's server HTML", () => {
-  it.each(Family.literals)("writes the %s plot's option with no tab stop", async (family) => {
+  it.each(Family.literals)("keeps the %s plot inert and withholds keyboard instructions", async (family) => {
     const rendered = await Effect.runPromise(HtmlServer.renderToHtml(FamilyPage, { family }));
     expect(rendered.failures).toEqual([]);
     const surface = surfaceTags(rendered.html);
+    expect(surface[0]).toMatch(/\sinert(?:[=> ]|$)/u);
+    expect(surface[0]).toContain('aria-hidden="true"');
+    expect(surface.some((tag) => tag.includes("aria-describedby="))).toBe(false);
+    expect(rendered.html).toMatch(/<p(?=[^>]*data-slot="chart-instructions")[^>]*\shidden[ =>]/u);
     expect(surface.filter((tag) => /\srole="option"/u.test(tag))).toHaveLength(1);
     expect(surface.filter((tag) => /\stabindex="0"/u.test(tag))).toEqual([]);
   });
