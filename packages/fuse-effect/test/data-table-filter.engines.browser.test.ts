@@ -15,6 +15,7 @@ import "../dist/themes.css";
 import {
   columnFilters,
   focusIs,
+  htmlElement,
   menuOpen,
   mountSuiteOrders,
   openMenu,
@@ -97,9 +98,15 @@ it.each([
   ["Escape", "Filter"],
   ["Tab", "After the bar"],
 ] as const)("leaves Filter closed after %s during a pending submenu open", async (key, name) => {
-  await leaveMouseOnStatus();
+  const status = await leaveMouseOnStatus();
   await finishMotion();
   const trigger = roleNamed("button", "Filter");
+  const dialog = roleNamed("dialog", "Add filter");
+  const popup = htmlElement(dialog.closest("[data-menu-popup]"), "the add menu's popup");
+  // The kit waits for the popup's own finite animations. Keep the row mounted through
+  // the hover deadline even if the keyboard command outlasts the CSS exit.
+  const hold = popup.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 1000 });
+  hold.pause();
   useFakeTimeouts();
   await commands.pointerDown();
   await commands.pointerUp();
@@ -107,7 +114,13 @@ it.each([
   await userEvent.keyboard(`{${key}}`);
   await pollFrames(() => trigger.getAttribute("aria-expanded"), "false");
   await vi.advanceTimersByTimeAsync(100);
+  expect(status.isConnected).toBe(true);
+  expect(status.getAttribute("aria-expanded")).toBe("false");
+  hold.finish();
   await finishMotion();
+  // Finishing the animations lets the kit send FinishedTransition. Its render removes the popup.
+  await pollFrames(() => dialog.isConnected, false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(menuOpen()).toBe(false);
   expect(focusIs("button", name)).toBe(true);
 });
