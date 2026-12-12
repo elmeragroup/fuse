@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
@@ -136,9 +137,11 @@ export function RadioGroup({
   className,
   children,
 }: RadioGroupProps): ReactElement {
+  const legendId = useId();
   return (
     <FieldFrame
       heading="legend"
+      legendId={legendId}
       label={label}
       isLabelHidden={isLabelHidden}
       description={description}
@@ -159,6 +162,7 @@ export function RadioGroup({
           readOnly: isReadOnly,
           required: isRequired,
           name,
+          "aria-labelledby": label ? legendId : undefined,
           "aria-busy": isPending === true ? true : undefined,
         })}
         onValueChange={(next) => onChange?.(String(next))}

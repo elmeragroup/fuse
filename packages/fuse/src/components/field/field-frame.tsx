@@ -214,6 +214,8 @@ export function FieldFrame({
     </>
   );
   const content = classNames?.content === undefined ? body : <div className={classNames.content}>{body}</div>;
+  // The status row wraps the legend, so it cannot name the set as a direct child.
+  const labelledBy = label && legendId ? { "aria-labelledby": legendId } : {};
   const headingRow =
     label || hasStatus ? (
       <div
@@ -273,7 +275,7 @@ export function FieldFrame({
         requiredMessage,
       })}
       className={cn(heading === "label" ? fieldFrameRootClass : null, className)}>
-      {heading === "legend" ? <FieldSet>{framed}</FieldSet> : framed}
+      {heading === "legend" ? <FieldSet {...labelledBy}>{framed}</FieldSet> : framed}
     </FieldRoot>
   );
 }

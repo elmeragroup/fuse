@@ -42,11 +42,6 @@ export const parity: ParityModule = {
   expected: {
     ...forCases(NAMES, 'input #1: aria-labelledby="→field-label #1" only in React', LABELLED_BY),
     ...forCases(NAMES, 'input #2: aria-labelledby="→field-label #2" only in React', LABELLED_BY),
-    ...forCases(
-      NAMES,
-      'field-set: aria-labelledby="→field-legend #2" (React) / "→field-legend #1" (Effect)',
-      "Base UI's Fieldset takes its name from the last legend drawn inside it, here the Tax legend of the second field; the kit's fieldset takes the set's own Billing legend"
-    ),
   },
   recorded: {},
   idReferences: [],
