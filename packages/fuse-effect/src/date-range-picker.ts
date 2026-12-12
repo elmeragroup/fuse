@@ -9,10 +9,10 @@
  *   describes a range field: two `DateField`s and a `RangeCalendar` in a `Popover`. The consumer
  *   owns `value`, a `{ start, end }` range or `null`, `open` and `month`, and stores the range of
  *   `Picked`, the `null` of `Cleared`, the request of `RequestedOpen` and `RequestedClose`, and the
- *   `month` of `RequestedMonth`. It returns its core, a headless component that reads the nearest
- *   `LocaleProvider` for a locale or today the props leave out, with the Fuse Field inside it, so
- *   a `locale` or `today` that comes or goes keeps the typed ends. Each end's kit `DateField` is
- *   keyed by the locale, and the rest of the picker's view is drawn inside them. A different
+ *   `month` of `RequestedMonth`. It returns an overlay exclusion reader around its headless core.
+ *   The core draws the Fuse Field and reads the nearest `LocaleProvider` for a locale or today
+ *   the props leave out, so a `locale` or `today` that comes or goes keeps the typed ends.
+ *   Each end's kit `DateField` is keyed by the locale. Both wrap the picker's view. A different
  *   locale remounts that view, the popup's content included: text not yet committed in an end is
  *   dropped, not read in an order it was not typed in, and so is a range in progress in the
  *   calendar.
@@ -376,15 +376,14 @@ const dayRange = (range: DateRangePickerRange | null): DayRange | null =>
   range === null ? null : { start: toDay(range.start), end: toDay(range.end) };
 
 /**
- * Fuse's DateRangePicker, inside its own Fuse Field. It returns the Field, or the `LocaleReader`
- * that draws it with the nearest provider's locale and today.
+ * Fuse's DateRangePicker, inside its own Fuse Field.
  *
  * @template Msg - The message the picker's view sends.
  * @template RV - What the view requires.
  * @param h - The consumer's view helper.
  * @param options - The props, the messages, the frame's options, `isDateUnavailable`, `size`,
  *   `invalid`, `id`, the times and the `view`.
- * @returns The Field around the picker, or the `LocaleReader` around both.
+ * @returns The overlay exclusion reader around the picker and its Field.
  */
 export const DateRangePicker = <Msg, RV = never>(
   h: Html.H<Msg>,
@@ -413,204 +412,206 @@ export const DateRangePicker = <Msg, RV = never>(
   const max = props.max === undefined ? null : toDay(props.max);
   const bounds = { min: props.min, max: props.max, isDateUnavailable };
   const value = dayRange(props.value);
-  return dateRangePickerCore<Msg, RV>(h, {
+  return OverlayExclusionReader(h, {
     key,
-    props: {
-      ...props,
-      value,
-      isDateUnavailable,
-      month: toDay(props.month),
-      today: props.today === undefined ? undefined : toDay(props.today),
-      min: min ?? undefined,
-      max: max ?? undefined,
-      align: props.align ?? "end",
-      sideOffset: props.sideOffset ?? 4,
-    },
-    onEmit,
-    view: (core) => {
-      const { ends, locale } = core;
-      const strings = new LocalizedStringFormatter(locale, datePickerStrings);
-      const requiredText: View.Input<Msg> = drawsNothing(requiredMessage)
-        ? missingValueMessage(locale, "value")
-        : requiredMessage;
-      const named = (word: string) => (label === undefined || label === "" ? word : `${word}, ${label}`);
-      const name =
-        label === undefined || label === ""
-          ? strings.format("calendar")
-          : `${strings.format("calendar")} ${label}`;
-      const messages = endMessages(ends, bounds, locale);
-      // Both ends past one bound share one message, which the error shows once.
-      const failure = [...new Set([messages.start, messages.end])]
-        .filter((message) => message !== null)
-        .join(" ");
-      const shownInvalid = invalid || failure !== "";
-      const missing = invalid && props.required === true;
-      const ownError = failure === "" ? undefined : endsError(ends, messages, missing ? requiredText : null);
-      const filled = ends.start !== null && ends.end !== null;
-      return FieldFrame<Msg, RV, "label">(h, {
-        heading: "label",
-        options: {
-          label,
-          labelHidden,
-          description,
-          // An `errorMessage` that draws nothing keeps the range's own messages, as in React Fuse.
-          errorMessage: drawsNothing(errorMessage) ? ownError : errorMessage,
-          requiredMessage,
-          pending,
-          success,
+    view: ({ excluded }) =>
+      dateRangePickerCore<Msg, RV>(h, {
+        key: undefined,
+        props: {
+          ...props,
+          value,
+          isDateUnavailable,
+          month: toDay(props.month),
+          today: props.today === undefined ? undefined : toDay(props.today),
+          min: min ?? undefined,
+          max: max ?? undefined,
+          align: props.align ?? "end",
+          sideOffset: props.sideOffset ?? 4,
         },
-        locale,
-        state: {
-          id,
-          invalid: shownInvalid ? true : undefined,
-          disabled: props.disabled,
-          filled,
-          required: props.required,
-        },
-        view: (frame) => {
-          const disabled = frame.disabled;
-          const readOnly = props.readOnly === true;
-          const inputId = String(frame.label(h.label).elementAttrs.for);
-          const described = description !== undefined && description !== null && description !== false;
-          const describedBy = describedByOf(h, frame, described);
-          const state = { invalid: shownInvalid, disabled, readOnly, required: props.required === true };
-          const groupState = { ...dateBoxAttributes(state), "data-open": flag(core.open) };
-          const endInput =
-            (end: "start" | "end") =>
-            <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> => {
-              const field = end === "start" ? core.startField : core.endField;
-              const endInvalid = invalid || messages[end] !== null;
-              // The field marks each member invalid while the picker is; React Fuse marks an end
-              // invalid by its own message, so the end before its start leaves the start valid.
-              const member = editBuilt(frame.member(element), (built) => {
-                const { "aria-invalid": _, ...attrs } = built.attrs;
-                return { ...built, attrs: endInvalid ? { ...attrs, "aria-invalid": "true" } : attrs };
-              });
-              return core.validity(
-                field.input(
-                  styled(member, cn(dateEntryInputClass, styles.input()), {
-                    id: end === "start" ? inputId : `${inputId}-end`,
-                    "data-slot": "date-picker-input",
-                    "data-size": size,
-                    "aria-label": named(strings.format(end === "start" ? "startDate" : "endDate")),
-                    // An input is 20 characters wide by default; each end is as wide as its date,
-                    // as React Fuse's segment row is, so both ends and the trigger share a line.
-                    size: String(field.pattern.length),
-                    ...DATE_ENTRY_RING,
-                  })
-                ),
-                messages[end] ?? "",
-                ""
-              );
-            };
-          // A time belongs to the form it names, else to the picker's.
-          const timeForm = (time: TimeEntry<Msg>) => time.props.form ?? props.form;
-          const timeField = (end: "start" | "end") => {
-            const time = end === "start" ? startTime : endTime;
-            return timeInputOf(h, {
-              // The kept input in the field box submits the time, so this one names none. It keeps
-              // the form, so a required time checks the form the picker names while the popup is open.
-              time:
-                time === undefined
-                  ? undefined
-                  : { ...time, props: { ...time.props, name: undefined, form: timeForm(time) } },
+        onEmit,
+        view: (core) => {
+          const { ends, locale } = core;
+          const strings = new LocalizedStringFormatter(locale, datePickerStrings);
+          const requiredText: View.Input<Msg> = drawsNothing(requiredMessage)
+            ? missingValueMessage(locale, "value")
+            : requiredMessage;
+          const named = (word: string) => (label === undefined || label === "" ? word : `${word}, ${label}`);
+          const name =
+            label === undefined || label === ""
+              ? strings.format("calendar")
+              : `${strings.format("calendar")} ${label}`;
+          const messages = endMessages(ends, bounds, locale);
+          // Both ends past one bound share one message, which the error shows once.
+          const failure = [...new Set([messages.start, messages.end])]
+            .filter((message) => message !== null)
+            .join(" ");
+          const shownInvalid = invalid || failure !== "";
+          const missing = invalid && props.required === true;
+          const ownError =
+            failure === "" ? undefined : endsError(ends, messages, missing ? requiredText : null);
+          const filled = ends.start !== null && ends.end !== null;
+          return FieldFrame<Msg, RV, "label">(h, {
+            heading: "label",
+            options: {
               label,
-              locale,
-              disabled,
-              readOnly: props.readOnly,
-              size,
-              inBox: false,
-              word: end === "start" ? "startTime" : "endTime",
-              key: end,
-            });
-          };
-          const triggerId = `${inputId}-trigger`;
-          // An input in the field box that the form sees but no one else does, as React Fuse's
-          // hidden end input: out of the tab order and the accessibility tree, and a focus the
-          // form's validation gives it moves on to `focusTo`.
-          const standIn = (
-            attrs: Readonly<Record<string, string | undefined>>,
-            message: string,
-            focusTo: string
-          ) =>
-            core.validity(
-              decorativeVoidElement("input")
-                .attrs(
-                  present({
-                    type: "text",
-                    tabindex: "-1",
-                    "aria-hidden": "true",
-                    class: dateInputVariants().hiddenInput(),
-                    form: props.form,
-                    ...attrs,
-                  })
-                )
-                .disabled(disabled),
-              message,
-              focusTo
-            );
-          // The popup and the time inputs in it leave the page while it is closed, so the field box
-          // keeps each named time's form value, as the kit's DateFields keep the ends'. While the
-          // popup is closed it also stands in for a required time's own check, and hands a focus
-          // the check gives it to the trigger.
-          const keptTimes = [startTime, endTime].flatMap((time) =>
-            time?.props.name === undefined
-              ? []
-              : [
-                  standIn(
-                    {
-                      name: time.props.name,
-                      form: timeForm(time),
-                      value: time.props.value ?? "",
-                      required: time.props.required === true && !core.open && !readOnly ? "" : undefined,
-                    },
-                    "",
-                    triggerId
-                  ),
-                ]
-          );
-          // A read-only input is barred from the form's checks, so while the picker is read-only
-          // each end's value, required state and message go on a stand-in, and the form refuses
-          // ends that are missing or make no valid range, as React Fuse's never read-only hidden
-          // inputs do.
-          const readOnlyChecks = readOnly
-            ? (["start", "end"] as const).map((end) => {
-                const day = ends[end];
-                return standIn(
-                  {
-                    value: day === null ? "" : DateTime.formatIsoDateUtc(day),
-                    required: props.required === true ? "" : undefined,
-                  },
-                  messages[end] ?? "",
-                  end === "start" ? inputId : `${inputId}-end`
-                );
-              })
-            : [];
-          const boxInputs = [...keptTimes, ...readOnlyChecks];
-          const presets = presetParts<Msg, { readonly range: DateRangePickerRange }>(
-            { keys: core.keys, inputId, presetsName: strings.format("presets"), state },
-            ({ range }) => {
-              // Each end keeps its role, so a preset whose start is after its end is refused, as a
-              // typed range is.
-              const days = { start: toDay(range.start), end: toDay(range.end) };
-              const checked =
-                ends.start !== null &&
-                ends.end !== null &&
-                DateTime.Equivalence(ends.start, days.start) &&
-                DateTime.Equivalence(ends.end, days.end);
-              const preset = presetValue(days);
-              // A preset whose range the picker would refuse applies nothing, so the range stays.
-              return {
-                value: preset,
-                checked,
-                applies: validRange(days, min, max, isDateUnavailable) ? preset : null,
+              labelHidden,
+              description,
+              // An `errorMessage` that draws nothing keeps the range's own messages, as in React Fuse.
+              errorMessage: drawsNothing(errorMessage) ? ownError : errorMessage,
+              requiredMessage,
+              pending,
+              success,
+            },
+            locale,
+            state: {
+              id,
+              invalid: shownInvalid ? true : undefined,
+              disabled: props.disabled,
+              filled,
+              required: props.required,
+            },
+            view: (frame) => {
+              const disabled = frame.disabled;
+              const readOnly = props.readOnly === true;
+              const inputId = String(frame.label(h.label).elementAttrs.for);
+              const described = description !== undefined && description !== null && description !== false;
+              const describedBy = describedByOf(h, frame, described);
+              const state = { invalid: shownInvalid, disabled, readOnly, required: props.required === true };
+              const groupState = { ...dateBoxAttributes(state), "data-open": flag(core.open) };
+              const endInput =
+                (end: "start" | "end") =>
+                <B extends View.PartTarget<"input">>(element: B): ReturnType<B["attr"]> => {
+                  const field = end === "start" ? core.startField : core.endField;
+                  const endInvalid = invalid || messages[end] !== null;
+                  // The field marks each member invalid while the picker is; React Fuse marks an end
+                  // invalid by its own message, so the end before its start leaves the start valid.
+                  const member = editBuilt(frame.member(element), (built) => {
+                    const { "aria-invalid": _, ...attrs } = built.attrs;
+                    return { ...built, attrs: endInvalid ? { ...attrs, "aria-invalid": "true" } : attrs };
+                  });
+                  return core.validity(
+                    field.input(
+                      styled(member, cn(dateEntryInputClass, styles.input()), {
+                        id: end === "start" ? inputId : `${inputId}-end`,
+                        "data-slot": "date-picker-input",
+                        "data-size": size,
+                        "aria-label": named(strings.format(end === "start" ? "startDate" : "endDate")),
+                        // An input is 20 characters wide by default; each end is as wide as its date,
+                        // as React Fuse's segment row is, so both ends and the trigger share a line.
+                        size: String(field.pattern.length),
+                        ...DATE_ENTRY_RING,
+                      })
+                    ),
+                    messages[end] ?? "",
+                    ""
+                  );
+                };
+              // A time belongs to the form it names, else to the picker's.
+              const timeForm = (time: TimeEntry<Msg>) => time.props.form ?? props.form;
+              const timeField = (end: "start" | "end") => {
+                const time = end === "start" ? startTime : endTime;
+                return timeInputOf(h, {
+                  // The kept input in the field box submits the time, so this one names none. It keeps
+                  // the form, so a required time checks the form the picker names while the popup is open.
+                  time:
+                    time === undefined
+                      ? undefined
+                      : { ...time, props: { ...time.props, name: undefined, form: timeForm(time) } },
+                  label,
+                  locale,
+                  disabled,
+                  readOnly: props.readOnly,
+                  size,
+                  inBox: false,
+                  word: end === "start" ? "startTime" : "endTime",
+                  key: end,
+                });
               };
-            }
-          );
-          // Inside a SkeletonReveal's ghost or leaving content the picker draws no portal, as Popover.
-          return frame.draw(
-            OverlayExclusionReader(h, {
-              view: ({ excluded }) =>
+              const triggerId = `${inputId}-trigger`;
+              // An input in the field box that the form sees but no one else does, as React Fuse's
+              // hidden end input: out of the tab order and the accessibility tree, and a focus the
+              // form's validation gives it moves on to `focusTo`.
+              const standIn = (
+                attrs: Readonly<Record<string, string | undefined>>,
+                message: string,
+                focusTo: string
+              ) =>
+                core.validity(
+                  decorativeVoidElement("input")
+                    .attrs(
+                      present({
+                        type: "text",
+                        tabindex: "-1",
+                        "aria-hidden": "true",
+                        class: dateInputVariants().hiddenInput(),
+                        form: props.form,
+                        ...attrs,
+                      })
+                    )
+                    .disabled(disabled),
+                  message,
+                  focusTo
+                );
+              // The popup and the time inputs in it leave the page while it is closed, so the field box
+              // keeps each named time's form value, as the kit's DateFields keep the ends'. While the
+              // popup is closed it also stands in for a required time's own check, and hands a focus
+              // the check gives it to the trigger.
+              const keptTimes = [startTime, endTime].flatMap((time) =>
+                time?.props.name === undefined
+                  ? []
+                  : [
+                      standIn(
+                        {
+                          name: time.props.name,
+                          form: timeForm(time),
+                          value: time.props.value ?? "",
+                          required: time.props.required === true && !core.open && !readOnly ? "" : undefined,
+                        },
+                        "",
+                        triggerId
+                      ),
+                    ]
+              );
+              // A read-only input is barred from the form's checks, so while the picker is read-only
+              // each end's value, required state and message go on a stand-in, and the form refuses
+              // ends that are missing or make no valid range, as React Fuse's never read-only hidden
+              // inputs do.
+              const readOnlyChecks = readOnly
+                ? (["start", "end"] as const).map((end) => {
+                    const day = ends[end];
+                    return standIn(
+                      {
+                        value: day === null ? "" : DateTime.formatIsoDateUtc(day),
+                        required: props.required === true ? "" : undefined,
+                      },
+                      messages[end] ?? "",
+                      end === "start" ? inputId : `${inputId}-end`
+                    );
+                  })
+                : [];
+              const boxInputs = [...keptTimes, ...readOnlyChecks];
+              const presets = presetParts<Msg, { readonly range: DateRangePickerRange }>(
+                { keys: core.keys, inputId, presetsName: strings.format("presets"), state },
+                ({ range }) => {
+                  // Each end keeps its role, so a preset whose start is after its end is refused, as a
+                  // typed range is.
+                  const days = { start: toDay(range.start), end: toDay(range.end) };
+                  const checked =
+                    ends.start !== null &&
+                    ends.end !== null &&
+                    DateTime.Equivalence(ends.start, days.start) &&
+                    DateTime.Equivalence(ends.end, days.end);
+                  const preset = presetValue(days);
+                  // A preset whose range the picker would refuse applies nothing, so the range stays.
+                  return {
+                    value: preset,
+                    checked,
+                    applies: validRange(days, min, max, isDateUnavailable) ? preset : null,
+                  };
+                }
+              );
+              // Inside a SkeletonReveal's ghost or leaving content the picker draws no portal, as Popover.
+              return frame.draw(
                 Positioner(h, {
                   view: (adapter) =>
                     view({
@@ -701,11 +702,11 @@ export const DateRangePicker = <Msg, RV = never>(
                       startTimeField: (element) => timeField("start")(element.class(styles.timeInput())),
                       endTimeField: (element) => timeField("end")(element.class(styles.timeInput())),
                     }),
-                }),
-            })
-          );
+                })
+              );
+            },
+          });
         },
-      });
-    },
+      }),
   });
 };

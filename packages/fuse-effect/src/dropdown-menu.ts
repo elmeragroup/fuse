@@ -259,7 +259,7 @@ const insetAttribute = (inset: boolean | undefined): Readonly<Record<string, str
   inset === true ? { "data-inset": "true" } : {};
 
 /**
- * Fuse's DropdownMenu drawn on the kit's menu. It returns the kit call's own result.
+ * Fuse's DropdownMenu drawn on the kit's menu.
  *
  * @template Msg - The message the menu's view sends.
  * @template RV - What the view requires.
@@ -267,7 +267,7 @@ const insetAttribute = (inset: boolean | undefined): Readonly<Record<string, str
  * @param h - The consumer's view helper.
  * @param options - The kit's options, with React Fuse's placement for a menu or a submenu when left
  *   out, and a `view` over the styled parts.
- * @returns The kit menu.
+ * @returns The exclusion reader around the kit menu.
  */
 export const DropdownMenu = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -286,45 +286,49 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
     alignOffset: kit.props.alignOffset ?? placement.alignOffset,
     closeParentOnEsc: kit.props.closeParentOnEsc ?? placement.closeParentOnEsc,
   };
-  return KitMenu<Msg, RV, RF>(h, {
-    ...kit,
-    props,
-    view: (menu) => {
-      // The kit gives the checkbox and radio items one type, and their indicators another.
-      const checkable =
-        (part: KitMenuParts["checkboxItem"], slot: string): KitMenuParts["checkboxItem"] =>
-        (options) =>
-          part({
-            ...options,
-            element: styled(options.element, slots.checkableItem(), { "data-slot": slot }),
-          });
-      const indicator =
-        (part: KitMenuParts["checkboxItemIndicator"], slot: string): KitMenuParts["checkboxItemIndicator"] =>
-        (options) =>
-          part({
-            ...options,
-            element: styled(options.element, slots.itemIndicator(), { "data-slot": slot }),
-          });
-      const checkboxItem = checkable(menu.checkboxItem, "dropdown-menu-checkbox-item");
-      const checkboxItemIndicator = indicator(
-        menu.checkboxItemIndicator,
-        "dropdown-menu-checkbox-item-indicator"
-      );
-      const radioItem = checkable(menu.radioItem, "dropdown-menu-radio-item");
-      const radioItemIndicator = indicator(menu.radioItemIndicator, "dropdown-menu-radio-item-indicator");
-      const checkableRow =
-        (
-          item: KitMenuParts["checkboxItem"],
-          mark: KitMenuParts["checkboxItemIndicator"]
-        ): DropdownMenuParts<Msg>["checkboxItemRow"] =>
-        ({ element, value, closeOnClick, inset }) =>
-          item({ element: element.attr("data-inset", insetAttr(inset)), value, closeOnClick }).children(
-            mark({ element: h.span, value })?.children(Check(h))
+  return OverlayExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      KitMenu<Msg, RV, RF>(h, {
+        ...kit,
+        props,
+        view: (menu) => {
+          // The kit gives the checkbox and radio items one type, and their indicators another.
+          const checkable =
+            (part: KitMenuParts["checkboxItem"], slot: string): KitMenuParts["checkboxItem"] =>
+            (options) =>
+              part({
+                ...options,
+                element: styled(options.element, slots.checkableItem(), { "data-slot": slot }),
+              });
+          const indicator =
+            (
+              part: KitMenuParts["checkboxItemIndicator"],
+              slot: string
+            ): KitMenuParts["checkboxItemIndicator"] =>
+            (options) =>
+              part({
+                ...options,
+                element: styled(options.element, slots.itemIndicator(), { "data-slot": slot }),
+              });
+          const checkboxItem = checkable(menu.checkboxItem, "dropdown-menu-checkbox-item");
+          const checkboxItemIndicator = indicator(
+            menu.checkboxItemIndicator,
+            "dropdown-menu-checkbox-item-indicator"
           );
-      // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
-      return OverlayExclusionReader(h, {
-        view: ({ excluded }) =>
-          menuFrame(h, {
+          const radioItem = checkable(menu.radioItem, "dropdown-menu-radio-item");
+          const radioItemIndicator = indicator(menu.radioItemIndicator, "dropdown-menu-radio-item-indicator");
+          const checkableRow =
+            (
+              item: KitMenuParts["checkboxItem"],
+              mark: KitMenuParts["checkboxItemIndicator"]
+            ): DropdownMenuParts<Msg>["checkboxItemRow"] =>
+            ({ element, value, closeOnClick, inset }) =>
+              item({ element: element.attr("data-inset", insetAttr(inset)), value, closeOnClick }).children(
+                mark({ element: h.span, value })?.children(Check(h))
+              );
+          // Inside a SkeletonReveal's ghost or leaving content the menu draws no popup, as Dialog.
+          return menuFrame(h, {
             menu,
             excluded,
             positionerClass: slots.positioner(),
@@ -425,8 +429,8 @@ export const DropdownMenu = <Msg, RV = never, RF = never>(
                   positioner(h.div).children(popup(h.div.class(contentOptions.class)).children(...body)),
               });
             },
-          }),
-      });
-    },
+          });
+        },
+      }),
   });
 };

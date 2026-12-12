@@ -156,7 +156,7 @@ const MenuKeysMount = elementMount("Fuse.DataTableFilter.MenuKeys", (popup) => {
 const MenuKeys = mountPart("FuseDataTableFilterMenuKeys", MenuKeysMount);
 
 /**
- * The kit's menu through Fuse's menu frame. It returns the kit call's own result.
+ * The kit's menu through Fuse's menu frame.
  *
  * @template Msg - The message the menu's view sends.
  * @template RV - What the view requires.
@@ -164,7 +164,7 @@ const MenuKeys = mountPart("FuseDataTableFilterMenuKeys", MenuKeysMount);
  * @param h - The view helper.
  * @param options - The kit's options, and `nativeTab`, which lets Tab move between the popup's own
  *   controls, as in a drilled editor or a list with a footer, where the kit's menu would close.
- * @returns The kit menu.
+ * @returns The exclusion reader around the kit menu.
  */
 export const FilterMenu = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -174,11 +174,12 @@ export const FilterMenu = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, nativeTab, ...kit } = options;
-  return KitMenu<Msg, RV, RF>(h, {
-    ...kit,
-    view: (menu) =>
-      MenuExclusionReader(h, {
-        view: ({ excluded }) =>
+  return MenuExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      KitMenu<Msg, RV, RF>(h, {
+        ...kit,
+        view: (menu) =>
           menuFrame(h, {
             menu,
             excluded,
@@ -200,15 +201,14 @@ export const FilterMenu = <Msg, RV = never, RF = never>(
 
 /**
  * The kit's popover through Fuse's popover frame. The positioner takes its content's widest size up
- * to the room on its side, since the kit's portal is an empty box. It returns the kit call's own
- * result.
+ * to the room on its side, since the kit's portal is an empty box.
  *
  * @template Msg - The message the popover's view sends.
  * @template RV - What the view requires.
  * @template RF - What the fallback requires.
  * @param h - The view helper.
  * @param options - The kit's options.
- * @returns The kit popover.
+ * @returns The exclusion reader around the kit popover.
  */
 export const FilterPopover = <Msg, RV = never, RF = never>(
   h: Html.H<Msg>,
@@ -217,11 +217,12 @@ export const FilterPopover = <Msg, RV = never, RF = never>(
   }
 ) => {
   const { view, ...kit } = options;
-  return KitPopover<Msg, RV, RF>(h, {
-    ...kit,
-    view: (popover) =>
-      PopoverExclusionReader(h, {
-        view: ({ excluded }) =>
+  return PopoverExclusionReader(h, {
+    key: kit.key,
+    view: ({ excluded }) =>
+      KitPopover<Msg, RV, RF>(h, {
+        ...kit,
+        view: (popover) =>
           popoverFrame(h, {
             popover,
             excluded,

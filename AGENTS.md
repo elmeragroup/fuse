@@ -52,16 +52,16 @@ Four contracts hold across them:
   module scope around it, as the stateful wrappers above return their `LocaleReader`. Behavior on
   a consumer's builder, `onMount` or `on`, goes in a `p.part` layer of an `Html.component`; a
   builder Fuse made, `h.div`, takes it directly. A `shares` or `reads` reader that re-renders on
-  its own stays outside a kit component's `view`, whose parts belong to one render. No rule checks
-  this yet, and nine overlay modules still draw their `OverlayExclusionReader` inside the `view`
-  (#1437).
+  its own stays outside a kit component's `view`, whose parts belong to one render.
+  `fuse/no-effect-reader-in-kit-view` checks the locale and overlay readers and local components
+  with `reads` or `shares`.
 - A shortcut that draws several parts, such as `dialog.content`, composes the same decorated parts
   the consumer receives.
 
-The six rules, `fuse/no-effect-*` and `fuse/no-consumer-layer-behavior`, check the builder and layer
-contracts. In `oxlint.config.ts`, `EFFECT_NODE_BUILDERS` lists the four internal modules that build
-nodes by design, and `EFFECT_UI_BASELINE` lists only the modules an upstream `effect/ui` gap still
-holds back (#1433, #1434).
+The seven rules, `fuse/no-effect-*` and `fuse/no-consumer-layer-behavior`, check the builder, layer
+and reader contracts. In `oxlint.config.ts`, `EFFECT_NODE_BUILDERS` lists the four internal modules
+that build nodes by design, and `EFFECT_UI_BASELINE` lists only the modules an upstream `effect/ui`
+gap still holds back (#1433, #1434).
 
 ## Component composition
 

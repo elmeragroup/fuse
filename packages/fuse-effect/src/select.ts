@@ -9,7 +9,7 @@
  *   `makeSelect` creates for that schema, and `Select` is `makeSelect({ value: Schema.String })`.
  *   The consumer owns `open` and `value` and stores what `RequestedOpen`, `RequestedClose` and
  *   `Picked` ask for. `items` lists every option with its label, in the order they are drawn. Each
- *   call returns the kit call's own result.
+ *   call draws the kit select inside the exclusion reader.
  * - Parts and their `data-slot`: `trigger` is `select-trigger`, with `data-size` and the
  *   `select-trigger` skeleton part, and `icon` is the caret, with no `data-slot`, as React Fuse's
  *   `Select.Icon`. `triggerWithCaret` draws the trigger at its `size` with the `CaretDown` caret
@@ -255,7 +255,7 @@ export type SelectOptions<V extends string, Msg, RV, RF> = View.Child.Options<
  *
  * @template V - The values the select holds.
  * @param options - The schema of the select's values.
- * @returns The select, a function that returns the kit call's own result.
+ * @returns The select, which draws the kit select inside the exclusion reader.
  */
 export const makeSelect = <V extends string>(options: { readonly value: Schema.Codec<V, string> }) => {
   const KitSelect = makeKitSelect(options);
@@ -265,13 +265,14 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
     const props = { ...kit.props, sideOffset: kit.props.sideOffset ?? SIDE_OFFSET };
     const alignItemWithTrigger = props.alignItemWithTrigger !== false;
     const labels = new Map(props.items.map((item) => [item.value, item.label]));
-    return KitSelect<Msg, RV, RF>(h, {
-      ...kit,
-      props,
-      // Inside a SkeletonReveal's ghost or leaving content the select draws no popup, as Dialog.
-      view: (select) =>
-        OverlayExclusionReader(h, {
-          view: ({ excluded }) =>
+    return OverlayExclusionReader(h, {
+      key: kit.key,
+      view: ({ excluded }) =>
+        KitSelect<Msg, RV, RF>(h, {
+          ...kit,
+          props,
+          // Inside a SkeletonReveal's ghost or leaving content the select draws no popup, as Dialog.
+          view: (select) =>
             Positioner(h, {
               view: (adapter) =>
                 ListPageKeys(h, {

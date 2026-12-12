@@ -276,54 +276,54 @@ export const DatePicker = <Msg, RV = never, RF = never>(
       label === undefined || label === ""
         ? strings.format("calendar")
         : `${strings.format("calendar")} ${label}`;
-    return FieldFrame<Msg, RV | RF, "label">(h, {
-      heading: "label",
-      options: {
-        label,
-        labelHidden,
-        description,
-        errorMessage: errorMessage ?? failure ?? undefined,
-        requiredMessage,
-        pending,
-        success,
-      },
-      locale,
-      state: {
-        id,
-        invalid: shownInvalid ? true : undefined,
-        disabled: props.disabled,
-        filled: value !== null,
-        required: props.required,
-      },
-      view: (frame) => {
-        const disabled = frame.disabled;
-        // The label points `for` at the id the field gives its control; the picker's input is the
-        // field's `member`, which writes no id, so it takes that one, and the trigger one after it.
-        const inputId = String(frame.label(h.label).elementAttrs.for);
-        const triggerId = `${inputId}-trigger`;
-        // The field's `disabled` covers a disabled `FieldSet` around it. The popup anchors to the
-        // trigger, 4px below it and aligned to its end, as React Fuse's popover does.
-        const kitProps: KitDatePickerProps = {
-          ...props,
-          today,
+    return OverlayExclusionReader(h, {
+      view: ({ excluded }) =>
+        FieldFrame<Msg, RV | RF, "label">(h, {
+          heading: "label",
+          options: {
+            label,
+            labelHidden,
+            description,
+            errorMessage: errorMessage ?? failure ?? undefined,
+            requiredMessage,
+            pending,
+            success,
+          },
           locale,
-          disabled,
-          anchor: props.anchor ?? triggerId,
-          align: props.align ?? "end",
-          sideOffset: props.sideOffset ?? 4,
-        };
-        return frame.draw(
-          datePickerCore<Msg, RV, RF>(h, {
-            ...kit,
-            // Keyed by the locale, so a new locale remounts the picker rather than reading its text
-            // in another order.
-            key: locale,
-            props: kitProps,
-            onEmit,
-            // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as Popover.
-            view: (picker) =>
-              OverlayExclusionReader(h, {
-                view: ({ excluded }) =>
+          state: {
+            id,
+            invalid: shownInvalid ? true : undefined,
+            disabled: props.disabled,
+            filled: value !== null,
+            required: props.required,
+          },
+          view: (frame) => {
+            const disabled = frame.disabled;
+            // The label points `for` at the id the field gives its control; the picker's input is the
+            // field's `member`, which writes no id, so it takes that one, and the trigger one after it.
+            const inputId = String(frame.label(h.label).elementAttrs.for);
+            const triggerId = `${inputId}-trigger`;
+            // The field's `disabled` covers a disabled `FieldSet` around it. The popup anchors to the
+            // trigger, 4px below it and aligned to its end, as React Fuse's popover does.
+            const kitProps: KitDatePickerProps = {
+              ...props,
+              today,
+              locale,
+              disabled,
+              anchor: props.anchor ?? triggerId,
+              align: props.align ?? "end",
+              sideOffset: props.sideOffset ?? 4,
+            };
+            return frame.draw(
+              datePickerCore<Msg, RV, RF>(h, {
+                ...kit,
+                // Keyed by the locale, so a new locale remounts the picker rather than reading its text
+                // in another order.
+                key: locale,
+                props: kitProps,
+                onEmit,
+                // Inside a SkeletonReveal's ghost or leaving content the picker draws no popup, as Popover.
+                view: (picker) =>
                   Positioner(h, {
                     view: (adapter) =>
                       // A held Enter would pick again on each repeat, so the calendar's root cancels
@@ -391,10 +391,10 @@ export const DatePicker = <Msg, RV = never, RF = never>(
                         },
                       }),
                   }),
-              }),
-          })
-        );
-      },
+              })
+            );
+          },
+        }),
     });
   };
   // The strings and today need the locale and the zone before the kit's call. The reader stays

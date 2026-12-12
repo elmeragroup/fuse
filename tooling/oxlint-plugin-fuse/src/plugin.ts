@@ -19,6 +19,7 @@ import { noDateOnlyFakeTimers } from "./rules/no-date-only-fake-timers.ts";
 import { noDisplayNameAssignment } from "./rules/no-display-name-assignment.ts";
 import { noEffectElementBuilderCheck } from "./rules/no-effect-element-builder-check.ts";
 import { noEffectOwnedAccess } from "./rules/no-effect-owned-access.ts";
+import { noEffectReaderInKitView } from "./rules/no-effect-reader-in-kit-view.ts";
 import { noEffectTypeAssertion } from "./rules/no-effect-type-assertion.ts";
 import { noEffectVnodeBuild } from "./rules/no-effect-vnode-build.ts";
 import { noEffectVnodeWeakChannel } from "./rules/no-effect-vnode-weak-channel.ts";
@@ -70,6 +71,7 @@ const plugin: Plugin = {
     "no-display-name-assignment": noDisplayNameAssignment,
     "no-effect-element-builder-check": noEffectElementBuilderCheck,
     "no-effect-owned-access": noEffectOwnedAccess,
+    "no-effect-reader-in-kit-view": noEffectReaderInKitView,
     "no-effect-type-assertion": noEffectTypeAssertion,
     "no-effect-vnode-build": noEffectVnodeBuild,
     "no-effect-vnode-weak-channel": noEffectVnodeWeakChannel,
