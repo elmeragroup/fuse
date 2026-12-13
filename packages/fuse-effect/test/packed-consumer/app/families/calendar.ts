@@ -4,9 +4,12 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Calendar } from "@elmeragroup/fuse-effect/calendar";
+import "@elmeragroup/fuse-effect/temporal-polyfill";
 
 import type { PageFamily } from "../family";
 
+// Read Temporal at module load, before the app mounts. The calendar check expects this selected day.
+const bookedDay = new Temporal.PlainDateTime(2026, 10, 14).toPlainDate();
 const day = (iso: string) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
 
 const Message = UiSchema.TaggedEnum({
@@ -20,7 +23,7 @@ const Booking = Html.component({
   model: Schema.Struct({ value: Schema.DateTimeUtc, month: Schema.DateTimeUtc }),
   message: Message,
 }).make({
-  init: () => ({ value: day("2026-10-14"), month: day("2026-10-01") }),
+  init: () => ({ value: day(bookedDay.toString()), month: day("2026-10-01") }),
   update: {
     Picked: ($, { date }) => $.evolve({ value: date }),
     RequestedMonth: ($, { month }) => $.evolve({ month }),

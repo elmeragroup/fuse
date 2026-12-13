@@ -8,11 +8,11 @@ import { describe, expect, it } from "vitest";
  * entry installs Temporal where it is missing and sets the marker.
  */
 import { getOrThrow } from "@elmeragroup/color/result";
+import { TEMPORAL_INSTALL_MARKER } from "@elmeragroup/fuse-core/temporal/install-marker";
 
 import { loadTemporalPolyfillEntry } from "../test/temporal-polyfill-stage";
 import { parseTemporalProp, printedProp } from "./components/calendar/calendar-input";
 import { checkBounds } from "./temporal/bounds";
-import { TEMPORAL_INSTALL_MARKER } from "./temporal/install-marker";
 import { parseTemporal } from "./temporal/temporal-value";
 
 const stage = await loadTemporalPolyfillEntry("without-temporal");

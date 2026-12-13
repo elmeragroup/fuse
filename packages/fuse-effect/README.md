@@ -12,6 +12,27 @@ Until the first stable release, install the `canary` tag:
 pnpm add @elmeragroup/fuse-effect@canary effect@~4.2.0
 ```
 
+## Temporal
+
+Fuse Effect's calendar takes Effect `DateTime` values. If the app also uses `Temporal`, put this bare import in both the server and browser entries before importing any module that reads `Temporal`. A module-level date runs before rendering or hydration starts.
+
+```ts
+import "@elmeragroup/fuse-effect/temporal-polyfill";
+
+import "./app";
+```
+
+The root entry leaves the fallback out. The installer keeps native or host-provided `Temporal` in place. Where it installs `Temporal`, it also replaces `Intl.DateTimeFormat` to format Temporal values and adds `Date.prototype.toTemporalInstant`.
+
+For a deferred calendar, await the fallback only where needed, then load the module that creates the dates. A static calendar import would run before the check.
+
+```ts
+if (globalThis.Temporal == null) {
+  await import("@elmeragroup/fuse-effect/temporal-polyfill");
+}
+await import("./calendar");
+```
+
 ## CSS
 
 With Tailwind CSS 4.1 or newer, import the source CSS and the themes, and point `@source` at the installed package root:

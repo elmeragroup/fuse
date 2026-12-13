@@ -26,7 +26,8 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/temporal-polyfill.ts"
   ],
   "exports": {
     ".": {
@@ -341,6 +342,10 @@
       "types": "./src/tabs.ts",
       "import": "./src/tabs.ts"
     },
+    "./temporal-polyfill": {
+      "types": "./src/temporal-polyfill.ts",
+      "import": "./src/temporal-polyfill.ts"
+    },
     "./text": {
       "types": "./src/text.ts",
       "import": "./src/text.ts"
@@ -429,6 +434,7 @@
     "sugar-high": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:",
+    "temporal-polyfill": "catalog:",
     "tw-animate-css": "catalog:"
   },
   "devDependencies": {

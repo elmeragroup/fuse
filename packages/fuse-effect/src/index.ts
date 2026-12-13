@@ -1,7 +1,7 @@
 /**
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `scripts/exports.ts` writes it from the entries in
- * `src`. Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and the
- * color-scheme entry stay subpath-only.
+ * `src`. Icons, illustrations, emoji, flags, the DataTable entries, the chart and
+ * color-scheme entries and the Temporal installer stay subpath-only.
  */
 export { Accordion } from "./accordion";
 export type {

@@ -6,8 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { TEMPORAL_INSTALL_MARKER } from "@elmeragroup/fuse-core/temporal/install-marker";
+
 import { loadTemporalPolyfillEntry } from "../test/temporal-polyfill-stage";
-import { TEMPORAL_INSTALL_MARKER } from "./temporal/install-marker";
 
 const stage = await loadTemporalPolyfillEntry("undefined-temporal");
 

@@ -83,7 +83,7 @@ function publishedTarget(target: string): string {
 
 /**
  * The published manifest: each export pointed into `dist`, the peers as written, every `catalog:`
- * dependency at its caret range, and the release's version and identity when the build is a
+ * dependency at its published range or exact pin, and the release's version and identity when the build is a
  * release. It keeps the workspace's `private` field, so npm refuses to publish it while that is
  * `true`.
  *
@@ -102,7 +102,9 @@ export function publishedManifest(workspace: WorkspaceManifest, release?: Releas
     repository: workspace.repository,
     license: workspace.license,
     type: workspace.type,
-    sideEffects: workspace.sideEffects,
+    sideEffects: workspace.sideEffects.map((path) =>
+      path.startsWith("./src/") ? publishedTarget(path) : path
+    ),
     exports: Object.fromEntries(
       Object.entries(workspace.exports).map(([key, target]) => [
         key,
