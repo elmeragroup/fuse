@@ -5,7 +5,12 @@
     // folder, so they wait neither for the Fuse build that the root `test` task depends on nor for
     // the docs catalog.
     "test": {
-      "dependsOn": []
+      "dependsOn": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/docs-catalog/package.json",
+        "$TURBO_ROOT$/packages/docs-catalog/src/**"
+      ]
     },
     // Runs the suites that read the catalog docs#generate writes: every read_doc href the shipped
     // skills name must exist in it, and the search pins must rank their pages.
