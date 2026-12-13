@@ -21,6 +21,8 @@ packages/fuse/package.json
 packages/fuse/tsconfig.json
 packages/fuse/tsdown.config.ts
 packages/fuse/tsconfig.build.json
+packages/fuse/tsconfig.library.json
+packages/fuse/turbo.json
 
 # Core, whose modules the Fuse build emits and the theme imports from source
 packages/fuse-core/src

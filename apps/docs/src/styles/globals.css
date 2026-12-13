@@ -9,6 +9,7 @@
    library's recipes, in Fuse's source and in core's, which Fuse imports, and the docs app itself,
    which is where the component demos now live. */
 @source "../../../../packages/fuse/src";
+@source not "../../../../packages/fuse/src/**/*.browser.test.*";
 @source "../../../../packages/fuse-core/src";
 @source "../../src";
 

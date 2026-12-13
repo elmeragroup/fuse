@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  // Generation opens this project to read the entries and the Chart and Tour API facades.
+  // A browser suite cannot contribute ambient types to a build that ignores edits to it.
+  "include": ["src", "test/*/api-facade.ts"],
+  "exclude": ["src/**/*.browser.test.*"]
+}

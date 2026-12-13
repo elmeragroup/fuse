@@ -621,6 +621,19 @@ it.each(["test:browser", "type-check"])(
   30_000
 );
 
+it.each([
+  ["@elmeragroup/fuse", "packages/fuse/src/components/button/button.browser.test.tsx"],
+  ["@elmeragroup/fuse-effect", "packages/fuse-effect/test/button.browser.test.ts"],
+])(
+  "%s browser cases invalidate their suite and type check independently of the build",
+  (renderer, file) => {
+    expect(checkInputs(`${renderer}#test:browser`)).toContain(file);
+    expect(checkInputs(`${renderer}#type-check`)).toContain(file);
+    expect(checkInputs(`${renderer}#build`)).not.toContain(file);
+  },
+  30_000
+);
+
 it("runs docs build before type-check, not against the same .next", () => {
   const tasks = scheduledTasks("checks");
   const task = asRecord(

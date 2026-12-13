@@ -13,6 +13,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/fuse/test/**",
         "$TURBO_ROOT$/packages/fuse/src/**",
+        "!$TURBO_ROOT$/packages/fuse/src/**/*.browser.test.*",
         "$TURBO_ROOT$/packages/fuse-core/src/**"
       ]
     }

@@ -6,6 +6,7 @@
 @import "@elmeragroup/fuse/css";
 @import "@elmeragroup/fuse/themes.css";
 @source "../node_modules/@elmeragroup/fuse/src";
+@source not "../node_modules/@elmeragroup/fuse/src/**/*.browser.test.*";
 @source "../node_modules/@elmeragroup/fuse-effect/src";
 @source "../../../packages/fuse-core/src";
 
