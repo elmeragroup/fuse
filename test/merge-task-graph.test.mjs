@@ -2,8 +2,9 @@ import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
 import { TokenType } from "@actions/expressions/lexer";
 import { truthy } from "@actions/expressions/result";
 import * as Effect from "effect/Effect";
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { expect, it } from "vitest";
@@ -159,6 +160,91 @@ it("splits the ci:checks aggregate exactly between the checks, browser, figma-co
   ]);
   expect([...new Set(scheduled)].sort()).toEqual([...new Set(aggregate)].sort());
 }, 30_000);
+
+it("runs local checks in order and passes the target through pnpm to the packed comparison", () => {
+  // Unit under test: both root scripts. Oracle: CONTRIBUTING's working-tree and stacked PR commands.
+  // pnpm appends arguments at each script boundary. Replace only the three leaf commands.
+  const manifest = asRecord(JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")), "root");
+  const scripts = asRecord(manifest.scripts, "scripts");
+  using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-ci-checks-"));
+  const cwd = scratch.path;
+  const local = {
+    "ci:checks": asString(scripts["ci:checks"], "local checks"),
+    "packed:compare": asString(scripts["packed:compare"], "packed comparison"),
+  };
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: local }));
+  mkdirSync(join(cwd, "node_modules/.bin"), { recursive: true });
+  mkdirSync(join(cwd, "scripts"));
+  const leaf = `#!/bin/sh
+name=\${0##*/}
+echo "$name" "$@" >> calls
+if [ "$name" = "$FAIL" ]; then exit 1; fi
+`;
+  for (const file of ["node_modules/.bin/oxfmt", "node_modules/.bin/turbo", "scripts/packed-compare.sh"]) {
+    writeFileSync(join(cwd, file), leaf, { mode: 0o755 });
+  }
+
+  const run = (target = "", fail = "") => {
+    const calls = join(cwd, "calls");
+    writeFileSync(calls, "");
+    const result = spawnSync("pnpm", ["--silent", "ci:checks", ...(target ? [target] : [])], {
+      cwd,
+      encoding: "utf8",
+      env: { ...process.env, FAIL: fail },
+    });
+    if (result.error) throw result.error;
+    return { status: result.status, calls: readFileSync(calls, "utf8").split("\n").slice(0, -1) };
+  };
+  const format = "oxfmt --check";
+  const turbo = "turbo run ci:checks";
+  const stacked = [format, turbo, "packed-compare.sh origin/parent"];
+  expect(run()).toEqual({ status: 0, calls: [format, turbo, "packed-compare.sh"] });
+  expect(run("origin/parent")).toEqual({ status: 0, calls: stacked });
+  expect(run("origin/parent", "oxfmt")).toEqual({ status: 1, calls: [format] });
+  expect(run("origin/parent", "turbo")).toEqual({ status: 1, calls: [format, turbo] });
+  expect(run("origin/parent", "packed-compare.sh")).toEqual({ status: 1, calls: stacked });
+}, 30_000);
+
+it("requires packed comparison on the PR head in checks", () => {
+  // Unit under test: the workflow gate. Oracle: CONTRIBUTING's packed review contract.
+  // pnpm accepts either spelling of a package script, with or without `run`.
+  const steps = requiredJobSteps(readWorkflow("merge"), "checks").map((step) =>
+    step.run === undefined
+      ? step
+      : {
+          ...step,
+          run: asString(step.run, "step run")
+            .trim()
+            .replace(/^pnpm\s+run\s+/, "pnpm "),
+        }
+  );
+  const gate = requiredRunStep(steps, "pnpm exec turbo run ");
+  const compare = requiredRunStep(steps, "pnpm packed:compare ");
+  expect(steps.indexOf(compare)).toBeGreaterThan(steps.indexOf(gate));
+  const env = asRecord(compare.env, "comparison environment");
+  const command = asString(compare.run, "comparison").replace(/"\$(\w+)"/g, (_, /** @type {string} */ name) =>
+    asString(env[name], name)
+  );
+  expect(command).toBe(
+    "pnpm packed:compare ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}"
+  );
+  for (const { event, outcome, runs } of [
+    { event: "pull_request", outcome: "success", runs: true },
+    { event: "pull_request", outcome: "failure", runs: true },
+    { event: "pull_request", outcome: "skipped", runs: false },
+    { event: "push", outcome: "success", runs: false },
+  ]) {
+    const context = {
+      github: { event_name: event },
+      steps: { [asString(gate.id, "gate id")]: { outcome } },
+    };
+    const status = { success: outcome === "success", failure: outcome === "failure", cancelled: false };
+    expect(
+      jobRuns(asString(compare.if, "comparison condition"), context, status),
+      `${event} ${outcome}`
+    ).toBe(runs);
+  }
+});
 
 it("schedules each released package's publish gates through the ci:checks aggregate", () => {
   // The release reruns each releasing package's own gates before it publishes. A local

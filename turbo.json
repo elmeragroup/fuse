@@ -127,7 +127,8 @@
     // no-ops that exist only so `turbo run <aggregate>` fans out to the dependency list.
     // `check` is the local gate; `ci:checks` is `check` plus the CI-only e2e and packed-artifact
     // tier (`test:e2e`, `test:compare`, `test:capture:sets`, `test:capture:facts`,
-    // `test:packed-consumer`, `package:check`), so it mirrors every gate the merge workflow runs.
+    // `test:packed-consumer`, `package:check`). Both the root ci:checks script and the PR workflow
+    // run packed:compare separately because it needs a Git base.
     "ci:checks": {
       "dependsOn": [
         "check",

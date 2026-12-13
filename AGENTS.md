@@ -230,8 +230,9 @@ type-aware pass to keep memory use low when TypeScript starts. `lint:effect` run
 and `OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint`.
 An `@effect-diagnostics` directive that turns a rule off carries a `-- reason`, as a disable does.
 `@effect/tsgo` ships no musl build, so develop on macOS or glibc Linux, as CI and the docs image do.
-Before review, run `pnpm check`; CI adds the docs e2e, the packed tier and fuse-figma's
-`test:compare` self-check. For docs-app
+Before review, run `pnpm check`. For the CI tasks and packed comparison locally, run
+`pnpm ci:checks` with the target fetched. It defaults to `origin/main`. Pass the target
+for a stacked PR, as in `pnpm ci:checks origin/parent`. The comparison includes local edits. For docs-app
 behavior, run `pnpm exec turbo run build:e2e --filter=docs`, then
 `pnpm --filter docs test:e2e test/<file>`.
 For exports, packaging or dependencies, run `package:check` and `test:packed-consumer`,
