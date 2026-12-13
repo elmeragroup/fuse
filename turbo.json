@@ -101,7 +101,7 @@
     },
     "pack": {
       "dependsOn": ["build"],
-      "outputs": [".artifacts/**"]
+      "outputs": [".artifacts/pack/**"]
     },
     "@elmeragroup/fuse#size-limit": {
       "dependsOn": ["pack"],

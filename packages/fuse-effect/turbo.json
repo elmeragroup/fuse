@@ -49,8 +49,6 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
     },
     "pack": {
-      "dependsOn": ["build"],
-      "outputs": [".artifacts/**"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/fuse/scripts/ts-resolve.mjs"]
     }
   }
