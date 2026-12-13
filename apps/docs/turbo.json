@@ -1,11 +1,16 @@
 {
   "extends": ["//"],
   "tasks": {
+    // Both direct package scripts run their prerequisite task before starting. Turbo sets
+    // TURBO_HASH when it already scheduled that same task, so neither starts nested Turbo.
+    "generate:prepare": {
+      "dependsOn": ["^build"]
+    },
     // The docs pipeline writes src/generated and the markdown endpoints under public before anything
     // reads them. It is its own task so turbo orders it ahead of build, type-check and
     // the root lint, instead of a build script racing them for the same files.
     "generate": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["generate:prepare"],
       // The studio's slot index reads slots through the lint plugin's slot scanner, so an edit to
       // any of the plugin's sources must invalidate this task even though nothing in apps/docs
       // moved. The whole source tree, not the scanner's imports listed by hand, so a new import
@@ -47,11 +52,9 @@
     // reconcile, so Next serves no stale twin. No package has a script for it, so it runs only its
     // dependencies. pr-shots runs it before its own `next dev`, so a task `dev` needs goes here.
     "dev:prepare": {
-      "dependsOn": ["^build", "generate", "reconcile-markdown"],
+      "dependsOn": ["reconcile-markdown"],
       "cache": false
     },
-    // The dev script generates on its own only when turbo did not start it (turbo sets TURBO_HASH
-    // for every task), so `pnpm --filter docs dev` still generates before Next starts.
     "dev": {
       "dependsOn": ["dev:prepare"],
       "cache": false,

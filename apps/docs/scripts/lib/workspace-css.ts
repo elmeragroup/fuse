@@ -6,9 +6,9 @@ import path from "node:path";
  * build. `./css` points at source and is always present; these two are
  * uncommitted codegen output.
  *
- * `turbo run dev` builds the library first; `pnpm --filter docs dev` does
- * not. Fail here — generate runs before every `next dev` / `next build` — so
- * Next cannot cache a Tailwind resolve error against an empty `dist/`.
+ * Direct and Turbo-driven docs commands prepare the library before generation.
+ * Catch an incomplete build here so Next cannot cache a Tailwind resolve error
+ * against an empty `dist/`.
  */
 const DOCS_FUSE_DIST_CSS = [
   { exportKey: "./themes.css", relative: "dist/themes.css" },
