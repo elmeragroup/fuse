@@ -144,7 +144,7 @@ catalog:
   # tailwind-variants 3.3.1 path they shipped with. It goes with that test (#1260).
   tailwind-variants-3: npm:tailwind-variants@3.3.1
   tailwindcss: 4.3.5
-  # @elmeragroup/fuse/temporal-polyfill installs it. 1.0.8 (2026-11-04) is the newest release past
+  # Both renderers' temporal-polyfill entries install it. 1.0.8 (2026-11-04) is the newest release past
   # the minimum release age, as are its pinned temporal-spec 1.0.1 and temporal-utils 1.0.4.
   temporal-polyfill: 1.0.8
   tsdown: 0.23.7

@@ -26,6 +26,7 @@
     "sugar-high": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:",
+    "temporal-polyfill": "catalog:",
     "tw-animate-css": "catalog:"
   },
   "devDependencies": {

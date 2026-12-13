@@ -160,7 +160,7 @@ async function buildConsumer(packed: string, consumer: string, sheet: Sheet, out
         module: "ESNext",
         moduleResolution: "Bundler",
         target: "ES2022",
-        lib: ["DOM", "DOM.Iterable", "ES2022"],
+        lib: ["DOM", "DOM.Iterable", "ES2022", "ESNext.Temporal"],
         // `import.meta.glob`, which gathers the page's families.
         types: ["vite/client"],
       },
@@ -264,6 +264,13 @@ async function gate(): Promise<void> {
       await using page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      // Exercise the bare installer import in the production bundle even on engines with Temporal.
+      // The other page keeps the engine's own implementation when present.
+      if (sheet === "standalone") {
+        await page.addInitScript(() => {
+          if (!Reflect.deleteProperty(globalThis, "Temporal")) throw new Error("Could not remove Temporal");
+        });
+      }
       await page.goto(`${server.origin}/${sheet}.html`);
       const label = `${engine} ${sheet}`;
       const shared = {

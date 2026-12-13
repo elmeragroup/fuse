@@ -1,8 +1,6 @@
 /**
- * The marker `@elmeragroup/fuse/temporal-polyfill` sets on `globalThis` once it has run, and the
- * one read of whether the host has a Temporal. It is a registry symbol, so two copies of Fuse in
- * one page agree on it. It has its own module, so the polyfill entry carries nothing else of the
- * Temporal core.
+ * The marker both renderers' Temporal installers set on `globalThis`. The registry symbol lets
+ * copies of Fuse agree on it. Keep this module separate so reading it never loads the polyfill.
  */
 export const TEMPORAL_INSTALL_MARKER: unique symbol = Symbol.for("@elmeragroup/fuse/temporal");
 

@@ -4,7 +4,7 @@
  * no import sort can move the entry ahead of the stage. Each test file runs in its own process or
  * page, so the globals a stage changes stay in that file.
  */
-import { hostTemporal, TEMPORAL_INSTALL_MARKER } from "../src/temporal/install-marker";
+import { hostTemporal, TEMPORAL_INSTALL_MARKER } from "@elmeragroup/fuse-core/temporal/install-marker";
 
 /** The globals around the entry's evaluation. */
 type EntryStage = {

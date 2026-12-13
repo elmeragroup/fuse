@@ -720,6 +720,7 @@ export const repository = defineConfig({
           },
         ],
         "fuse/restricted-imports": restrictModules([
+          TEMPORAL_POLYFILL,
           TAILWIND_VARIANTS_ORACLE,
           EFFECT_RENDERER_NO_D3,
           ...EFFECT_RENDERER_NO_REACT,
@@ -1028,6 +1029,26 @@ export const repository = defineConfig({
           COLOR_PACKAGE,
           EFFECT_IN_PUBLISHED,
           TAILWIND_VARIANTS_ORACLE,
+        ]),
+      },
+    },
+    {
+      files: ["packages/fuse-core/src/temporal/temporal-polyfill.ts"],
+      rules: {
+        "fuse/restricted-imports": restrictModules([
+          EFFECT_IN_PUBLISHED,
+          TAILWIND_VARIANTS_ORACLE,
+          ...CORE_FRAMEWORK_FREE,
+        ]),
+      },
+    },
+    {
+      files: ["packages/fuse-effect/src/temporal-polyfill.ts"],
+      rules: {
+        "fuse/restricted-imports": restrictModules([
+          TAILWIND_VARIANTS_ORACLE,
+          EFFECT_RENDERER_NO_D3,
+          ...EFFECT_RENDERER_NO_REACT,
         ]),
       },
     },

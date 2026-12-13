@@ -13,10 +13,13 @@ import { join } from "node:path";
 import { parseSync } from "oxc-parser";
 import type { Statement } from "oxc-parser";
 
+/** Installers run on a bare import, so their export targets go in `sideEffects`. */
+const INSTALLER_ENTRIES: ReadonlySet<string> = new Set(["temporal-polyfill"]);
+
 /**
  * The entries the root barrel leaves out, which a consumer imports by subpath only: the artwork
  * entries, the flag assets, the DataTable entries, which load TanStack Table's core, the chart
- * entry, which stays out until Fuse's first stable release, as React Fuse's preview entries do, and
+ * entry, which stays out until Fuse's first stable release, the Temporal installer, and
  * the color-scheme entry, whose short names, such as `layer` and `set`, read as a namespace.
  */
 const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
@@ -28,6 +31,7 @@ const SUBPATH_ONLY_ENTRIES: ReadonlySet<string> = new Set([
   "flags",
   "icons",
   "illustrations",
+  ...INSTALLER_ENTRIES,
 ]);
 
 /** The exports that follow the JS entries: the stylesheets and the flag files. */
@@ -212,8 +216,8 @@ const barrelSource = (entries: ReadonlyArray<EntryExports>): string =>
   [
     "/**",
     " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY. `scripts/exports.ts` writes it from the entries in",
-    " * `src`. Icons, illustrations, emoji, flags, the DataTable entries, the chart entry and the",
-    " * color-scheme entry stay subpath-only.",
+    " * `src`. Icons, illustrations, emoji, flags, the DataTable entries, the chart and",
+    " * color-scheme entries and the Temporal installer stay subpath-only.",
     " */",
     ...entries.flatMap(({ name, values, types }) => [
       ...(values.length > 0 ? [reExport("export", values, name)] : []),
@@ -226,7 +230,7 @@ const Manifest = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unkno
 
 /**
  * `package.json` with its `exports` written from the entries: the root, each entry by name, then the
- * stylesheets and the flag files. Every other field keeps its value and place.
+ * stylesheets and the flag files. Keep bare imports of the stylesheets and installer through tree shaking.
  *
  * @param packageRoot - The package directory.
  * @returns The text `package.json` holds.
@@ -234,11 +238,11 @@ const Manifest = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unkno
 const manifestSource = Effect.fnUntraced(function* (packageRoot: string) {
   const fs = yield* FileSystem.FileSystem;
   const source = (path: string) => ({ types: path, import: path });
+  const names = yield* entryNames(packageRoot);
+  const entryPath = (name: string) => `./src/${name}.ts`;
   const exports = {
     ".": source("./src/index.ts"),
-    ...Object.fromEntries(
-      (yield* entryNames(packageRoot)).map((name) => [`./${name}`, source(`./src/${name}.ts`)])
-    ),
+    ...Object.fromEntries(names.map((name) => [`./${name}`, source(entryPath(name))])),
     ...FILE_EXPORTS,
   };
   const manifest = yield* Schema.decodeEffect(Manifest)(
@@ -248,7 +252,8 @@ const manifestSource = Effect.fnUntraced(function* (packageRoot: string) {
       (error) => new ExportsUnreadable({ message: `package.json is not a JSON object: ${error.message}` })
     )
   );
-  const text = yield* Schema.encodeEffect(Manifest)({ ...manifest, exports }).pipe(
+  const sideEffects = ["**/*.css", ...names.filter((name) => INSTALLER_ENTRIES.has(name)).map(entryPath)];
+  const text = yield* Schema.encodeEffect(Manifest)({ ...manifest, sideEffects, exports }).pipe(
     Effect.mapError(
       (error) => new ExportsUnreadable({ message: `package.json cannot be written: ${error.message}` })
     )

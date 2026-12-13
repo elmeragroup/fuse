@@ -4,10 +4,9 @@
 // time, not import time, so a host may import the subpath after Fuse's modules have loaded, and a
 // test may remove Temporal between calls.
 
+import { hostTemporal, TEMPORAL_INSTALL_MARKER } from "@elmeragroup/fuse-core/temporal/install-marker";
 // The theme validator makes Fuse's only `process.env.NODE_ENV` read, which lint allows nowhere else.
 import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme";
-
-import { hostTemporal, TEMPORAL_INSTALL_MARKER } from "./install-marker";
 
 /** The subpath named in the warning and the error, so a host can copy it as written. */
 const POLYFILL_SUBPATH = "@elmeragroup/fuse/temporal-polyfill";
