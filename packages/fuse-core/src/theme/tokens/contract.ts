@@ -630,9 +630,9 @@ export const TOKEN_DESCRIPTIONS = {
   "secondary-soft": "The soft companion of secondary. Set text on it in secondary-soft-foreground.",
   "secondary-soft-foreground": "Text and icons on secondary-soft, text-grade on it.",
   brand:
-    "The brand accent of the theme, which points at the brand-* primitive of the theme brand. Fill brand shapes with it and set text on them in brand-foreground. For brand-colored text on the page or a Card, use brand-ink, and on the Sidebar, use sidebar-brand. Fuse steps each to 4.5:1 there.",
+    "The identity color of the theme for brand shapes and logos, with no text-contrast floor, which points at the brand-* primitive of the theme brand. Set brand-colored text in brand-ink, or sidebar-brand on the Sidebar, and a control that carries text in primary and primary-foreground.",
   "brand-foreground":
-    "Text and icons on a brand fill, which points at the brand-*-foreground primitive of the theme brand.",
+    "The foreground of a brand fill, which points at the brand-*-foreground primitive of the theme brand. It is not text-grade and holds no contrast floor on brand, so set brand-colored text in brand-ink and a control that carries text in primary and primary-foreground.",
   "brand-ink":
     "The brand as text on the page and on a Card, stepped until it holds 4.5:1 on both. A brand that already does keeps the brand alias. Fuse computes it, so no theme sets it.",
   error:
