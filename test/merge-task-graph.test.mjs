@@ -161,9 +161,22 @@ it("splits the ci:checks aggregate exactly between the checks, browser, figma-co
   expect([...new Set(scheduled)].sort()).toEqual([...new Set(aggregate)].sort());
 }, 30_000);
 
-it("runs local checks in order and passes the target through pnpm to the packed comparison", () => {
-  // Unit under test: both root scripts. Oracle: CONTRIBUTING's working-tree and stacked PR commands.
-  // pnpm appends arguments at each script boundary. Replace only the three leaf commands.
+/** A leaf command that logs its name and arguments, and fails when `FAIL` names it. */
+const LOGGING_LEAF = `#!/bin/sh
+name=\${0##*/}
+echo "$name" "$@" >> calls
+if [ "$name" = "$FAIL" ]; then exit 1; fi
+`;
+
+/**
+ * Runs the root `ci:checks` script through pnpm in a scratch package that holds only the root
+ * `ci:checks` and `packed:compare` scripts, with the three leaf commands replaced by
+ * `LOGGING_LEAF`.
+ *
+ * @param {string} target
+ * @param {string} fail
+ */
+function runLocalChecks(target, fail) {
   const manifest = asRecord(JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")), "root");
   const scripts = asRecord(manifest.scripts, "scripts");
   using scratch = mkdtempDisposableSync(join(tmpdir(), "fuse-ci-checks-"));
@@ -175,35 +188,58 @@ it("runs local checks in order and passes the target through pnpm to the packed 
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: local }));
   mkdirSync(join(cwd, "node_modules/.bin"), { recursive: true });
   mkdirSync(join(cwd, "scripts"));
-  const leaf = `#!/bin/sh
-name=\${0##*/}
-echo "$name" "$@" >> calls
-if [ "$name" = "$FAIL" ]; then exit 1; fi
-`;
   for (const file of ["node_modules/.bin/oxfmt", "node_modules/.bin/turbo", "scripts/packed-compare.sh"]) {
-    writeFileSync(join(cwd, file), leaf, { mode: 0o755 });
+    writeFileSync(join(cwd, file), LOGGING_LEAF, { mode: 0o755 });
   }
+  const calls = join(cwd, "calls");
+  writeFileSync(calls, "");
+  const result = spawnSync("pnpm", ["--silent", "ci:checks", ...(target ? [target] : [])], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, FAIL: fail },
+  });
+  if (result.error) throw result.error;
+  return { status: result.status, calls: readFileSync(calls, "utf8").split("\n").slice(0, -1) };
+}
 
-  const run = (target = "", fail = "") => {
-    const calls = join(cwd, "calls");
-    writeFileSync(calls, "");
-    const result = spawnSync("pnpm", ["--silent", "ci:checks", ...(target ? [target] : [])], {
-      cwd,
-      encoding: "utf8",
-      env: { ...process.env, FAIL: fail },
-    });
-    if (result.error) throw result.error;
-    return { status: result.status, calls: readFileSync(calls, "utf8").split("\n").slice(0, -1) };
-  };
-  const format = "oxfmt --check";
-  const turbo = "turbo run ci:checks";
-  const stacked = [format, turbo, "packed-compare.sh origin/parent"];
-  expect(run()).toEqual({ status: 0, calls: [format, turbo, "packed-compare.sh"] });
-  expect(run("origin/parent")).toEqual({ status: 0, calls: stacked });
-  expect(run("origin/parent", "oxfmt")).toEqual({ status: 1, calls: [format] });
-  expect(run("origin/parent", "turbo")).toEqual({ status: 1, calls: [format, turbo] });
-  expect(run("origin/parent", "packed-compare.sh")).toEqual({ status: 1, calls: stacked });
-}, 30_000);
+const FORMAT_CALL = "oxfmt --check";
+const TURBO_CALL = "turbo run ci:checks";
+const STACKED_CALLS = [FORMAT_CALL, TURBO_CALL, "packed-compare.sh origin/parent"];
+
+// Unit under test: both root scripts. Oracle: CONTRIBUTING's working-tree and stacked PR commands.
+// pnpm appends arguments at each script boundary. Each case starts pnpm once or twice, which took
+// up to about 9 s on a loaded runner, so each case gets its own time limit.
+it.each([
+  {
+    name: "the working tree",
+    target: "",
+    fail: "",
+    status: 0,
+    calls: [FORMAT_CALL, TURBO_CALL, "packed-compare.sh"],
+  },
+  { name: "a stacked PR", target: "origin/parent", fail: "", status: 0, calls: STACKED_CALLS },
+  { name: "a format failure", target: "origin/parent", fail: "oxfmt", status: 1, calls: [FORMAT_CALL] },
+  {
+    name: "a turbo failure",
+    target: "origin/parent",
+    fail: "turbo",
+    status: 1,
+    calls: [FORMAT_CALL, TURBO_CALL],
+  },
+  {
+    name: "a packed comparison failure",
+    target: "origin/parent",
+    fail: "packed-compare.sh",
+    status: 1,
+    calls: STACKED_CALLS,
+  },
+])(
+  "runs local checks in order and passes the target through pnpm to the packed comparison: $name",
+  ({ target, fail, status, calls }) => {
+    expect(runLocalChecks(target, fail)).toEqual({ status, calls });
+  },
+  30_000
+);
 
 it("requires packed comparison on the PR head in checks", () => {
   // Unit under test: the workflow gate. Oracle: CONTRIBUTING's packed review contract.
