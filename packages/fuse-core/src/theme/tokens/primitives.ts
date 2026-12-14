@@ -93,8 +93,8 @@ export function isPrimitiveName(name: string): name is PrimitiveName {
  * Where Fuse paints each primitive. The neutral ramp has no paints. It holds one value in every
  * theme and scheme, so a part painted with it breaks dark mode and brand switching, and
  * `elmera/no-primitive-colors` bans it in Fuse and the docs. It stays a public alias target. A
- * brand accent fills an area, and its foreground colors text and icons on that fill, as in
- * cross-brand artwork that `bg-brand-fkas` draws.
+ * brand accent fills an area, and its foreground colors text and icons on that fill with no
+ * contrast floor, as in cross-brand artwork that `bg-brand-fkas` draws.
  */
 export const PRIMITIVE_PAINTS = {
   "neutral-50": [],
@@ -147,7 +147,7 @@ function brandAccentDescriptions<Code extends BrandCode>(
     [`brand-${code}`, note === undefined ? accent : `${accent} ${note}`],
     [
       `brand-${code}-foreground`,
-      `Text and icons on the ${brand} brand accent. Use brand-foreground to follow the theme.`,
+      `The foreground of the ${brand} brand accent, with no contrast floor on that accent. Use brand-foreground to follow the theme.`,
     ],
   ]) as BrandAccentDescriptions<Code>;
 }
