@@ -128,6 +128,9 @@ export const NON_COMPONENT_JS_ENTRIES = [
   "icons",
   "illustrations",
   "flags",
+  // Resolved values for renderers without CSS, such as email. Opt-in, so it stays out of the root
+  // barrel.
+  "theme-values",
   ...INSTALLER_ENTRIES,
 ] as const;
 

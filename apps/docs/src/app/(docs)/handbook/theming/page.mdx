@@ -745,6 +745,41 @@ full: the `neutral-*` palette is remapped onto `--neutral-*`, which only `themes
 one radius applies everywhere; and the `data-open`, `data-selected`, `data-disabled` and related state
 variants are redeclared at one-class specificity.
 
+<h2 id="theme-values">Values without CSS</h2>
+
+When an email or PDF renderer cannot read Fuse's custom properties, import
+`@elmeragroup/fuse/theme-values` for the values they resolve to. `themeValues` returns every role
+token of a theme, `densityValues` returns every density metric, and `buttonValues` returns the
+default Button at its default size, label floor included. Every value is the light scheme. A color
+is `#RRGGBB` with a separate alpha, and a length is px at the 16px root. The entry imports neither
+React nor a stylesheet, so it runs in plain Node, and each function checks its input as
+`documentAttributes` does.
+
+{/* prettier-ignore */}
+```ts
+import { buttonValues, themeValues } from "@elmeragroup/fuse/theme-values";
+
+const theme = { identity: "branded", brand: "fkas", segment: "private" } as const;
+const { color } = themeValues(theme);
+const button = buttonValues({ theme, density: "comfortable" });
+
+const pageStyle = `background-color: ${color.background.hex}; color: ${color.foreground.hex}`;
+// One centered line of label fills the box, as the web Button centers it.
+const buttonStyle = [
+  "display: inline-block",
+  "box-sizing: border-box",
+  `height: ${button.height}px`,
+  `padding: 0 ${button.paddingInline}px`,
+  `border: ${button.borderWidth}px solid transparent`,
+  `border-radius: ${button.borderRadius}px`,
+  `background-color: ${button.background.hex}`,
+  `color: ${button.foreground.hex}`,
+  `font-size: ${button.fontSize}px`,
+  `font-weight: ${button.fontWeight}`,
+  `line-height: ${button.height - 2 * button.borderWidth}px`,
+].join("; ");
+```
+
 <h2 id="in-these-docs">In these docs</h2>
 
 `data-theme="dark"` activates dark palettes on both the document and nested theme scopes. Neutral
