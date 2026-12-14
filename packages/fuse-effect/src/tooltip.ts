@@ -31,10 +31,7 @@
  *   `alignOffset`. The popup flips and shifts to stay inside the viewport, and the popup and the
  *   arrow name the side they ended up on in `data-side`. The kit adds `sideOffset` as padding on
  *   the positioner's side facing the trigger, so the popup is `relative` and the arrow is placed
- *   from the popup's edge, where React Fuse's lands, as in Fuse's Popover for Effect UI. Each time
- *   the kit places the positioner, Fuse rounds the popup's place to the device pixel, the
- *   `sideOffset` padding included, as Floating UI rounds Base UI's, so a trigger at a fractional
- *   place puts the popup on React Fuse's pixel.
+ *   from the popup's edge, where React Fuse's lands, as in Fuse's Popover for Effect UI.
  * - Top layer: the positioner itself is the kit's manual popover in the top layer, so a transformed
  *   or clipping ancestor does not confine it. It takes the shared overlay layer class, and an inline
  *   reset of the box the browser gives a popover: no border, padding, background or overflow clip.
@@ -55,6 +52,9 @@
  *
  * **Decided differences from React Fuse**
  *
+ * - Fractional offsets: the kit rounds the positioner to the nearest device pixel before adding
+ *   the `sideOffset` padding. React Fuse rounds the popup's final position, so a fractional gap
+ *   can place the popup on a different pixel.
  * - The placement options are props of the tooltip, not of `content`, because the kit's `Tooltip`
  *   owns its `Positioning` and takes them as props.
  * - The trigger is described while the tooltip is closed too, and the popup stays in the page,
@@ -103,7 +103,7 @@ type PositionerParts = Component.Headless.Parts<typeof Positioner>;
  * How a tooltip's positioner is drawn: it is the kit's manual popover, rounded, and has no label
  * guard, as a tooltip holds no text a press would act on and was drawn without one.
  */
-const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: false };
+const POSITIONER: PositionerSettings = { popoverBox: true, labelGuard: false };
 
 /** The gap between the trigger and the popup that React Fuse's `Tooltip.Content` defaults to. */
 const SIDE_OFFSET = 4;
@@ -296,7 +296,7 @@ const TooltipGroupReader = Html.component({
   name: "FuseTooltipGroupReader",
   model: Schema.Struct({}),
   message: Schema.Never,
-  reads: { provider: { owner: TooltipGroupDelay, optional: true } },
+  reads: { provider: { provider: TooltipGroupDelay, optional: true } },
 }).make({
   init: () => ({}),
   update: ($) => $.model,

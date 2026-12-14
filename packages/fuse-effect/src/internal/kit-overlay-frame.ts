@@ -22,14 +22,12 @@ type KitPopoverParts = Component.Headless.Parts<typeof KitPopover>;
 /** How a menu's positioner is drawn: the kit's manual popover, rounded, and guarded in a label. */
 const MENU_POSITIONER: PositionerSettings = {
   popoverBox: true,
-  coordinates: "device-pixel",
   labelGuard: true,
 };
 
 /** How a popover's positioner is drawn: inside the kit's portal, rounded, and guarded in a label. */
 const POPOVER_POSITIONER: PositionerSettings = {
   popoverBox: false,
-  coordinates: "device-pixel",
   labelGuard: true,
 };
 

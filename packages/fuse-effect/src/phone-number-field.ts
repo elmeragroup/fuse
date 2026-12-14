@@ -336,7 +336,6 @@ const drawCountryPopup = <Msg>(
                   styled(
                     adapter.root(h.div, {
                       popoverBox: true,
-                      coordinates: "device-pixel",
                       labelGuard: true,
                       style: "width:max-content",
                     }),

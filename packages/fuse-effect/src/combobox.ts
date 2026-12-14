@@ -37,12 +37,12 @@
  *   selected value from a hidden input, never the input's text, as React Fuse does.
  * - Focus: it stays in the input. The highlighted option is named by `aria-activedescendant`, and
  *   presses on the trigger, the clear button, the chips and the options do not take it.
- * - Pointer: the pointer highlights the option it moves onto. A option the list brings under a
- *   still pointer, as the popup opens, does not take the highlight, as in Base UI. The kit would
- *   move the highlight there, so a guard on the popup holds back those pointer events.
- * - Top layer and placement: the kit's positioner is a manual popover in the top layer, its
- *   browser box reset inline through Fuse's shared positioner, which rounds its place to the device
- *   pixel. It opens on `side` `bottom`, `align` `start`, `sideOffset` 6 and `alignOffset` 0, React
+ * - Pointer: the first move onto an option highlights it, as in Base UI. The guard on the list
+ *   works inline and in a popup. It keeps the highlight in place when the list opens
+ *   or scrolls under a resting pointer.
+ * - Top layer and placement: the kit rounds its manual popover to the nearest device pixel in
+ *   the top layer. Fuse resets the browser's popover box inline. It opens on
+ *   `side` `bottom`, `align` `start`, `sideOffset` 6 and `alignOffset` 0, React
  *   Fuse's `Combobox.Content` defaults, and takes the field box's width.
  * - Locale: `props.locale` filters the items and words the strings. Left out, it is the nearest
  *   `LocaleProvider`'s, as React Fuse passes its provider's locale to Base UI.
@@ -353,13 +353,13 @@ export const makeCombobox = <V extends string>(options: { readonly value: Schema
                   combobox.positioner(styled(adapter.root(element, LIST_POSITIONER), overlayPositionerClass));
             const popup: Parts["popup"] = (element) =>
               combobox.popup(
-                styled(still.root(element), slots.content(), {
+                styled(element, slots.content(), {
                   "data-slot": "combobox-content",
                   "data-external-anchor": "false",
                 })
               );
             const list: Parts["list"] = (element) =>
-              combobox.list(styled(element, slots.list(), { "data-slot": "combobox-list" }));
+              combobox.list(styled(still.root(element), slots.list(), { "data-slot": "combobox-list" }));
             const item: Parts["item"] = View.wrapPart(combobox.item, (itemOptions) =>
               combobox.item({
                 ...itemOptions,

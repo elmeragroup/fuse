@@ -171,7 +171,11 @@ export const RowMenuReader = Html.component({
   message: Schema.Never,
   reads: {
     // The owner is always above: the table's view draws every reader inside it.
-    table: { owner: DataTableOwner, optional: true, report: (_model, props): RowMenuReport => props.report },
+    table: {
+      provider: DataTableOwner,
+      optional: true,
+      report: (_model, props): RowMenuReport => props.report,
+    },
   },
   restore: false,
 }).make({ init: () => ({}), update: ($) => $.model, parts: () => ({}) });

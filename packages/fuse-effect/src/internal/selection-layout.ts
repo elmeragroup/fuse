@@ -47,7 +47,7 @@ export const SelectionLayoutReader = Html.component({
   name: "FuseSelectionLayoutReader",
   model: Schema.Struct({}),
   message: Schema.Never,
-  reads: { layout: { owner: SelectionGroupLayout, optional: true } },
+  reads: { layout: { provider: SelectionGroupLayout, optional: true } },
 }).make({
   init: () => ({}),
   update: ($) => $.model,

@@ -240,7 +240,7 @@ export const InlineNavigation = Html.component({
   model: Schema.Struct({}),
   message: InlineNavigationMessage,
   events: InlineNavigationEvents,
-  reads: { provider: { owner: DirectionProvider, optional: true } },
+  reads: { provider: { provider: DirectionProvider, optional: true } },
   restore: false,
 }).make({
   init: () => ({}),

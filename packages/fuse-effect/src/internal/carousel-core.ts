@@ -55,7 +55,7 @@ export const CarouselCore = Html.component({
   model: CarouselModel,
   message: CarouselMessage,
   events: CarouselEvents,
-  reads: { provider: { owner: LocaleProvider, optional: true } },
+  reads: { provider: { provider: LocaleProvider, optional: true } },
   restore: false,
 }).make({
   init: () => initialModel,

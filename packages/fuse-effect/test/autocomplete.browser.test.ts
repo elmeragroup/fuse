@@ -43,6 +43,7 @@ const AppMessage = UiSchema.TaggedEnum({
 });
 
 const AppProps = Schema.Struct({
+  inline: Schema.optional(Schema.Boolean),
   disabled: Schema.Boolean,
   /** The provider's locale, or none above the autocomplete. */
   provider: Schema.optional(SupportedLocaleSchema),
@@ -77,6 +78,7 @@ const App = Html.component({
       Autocomplete(h, {
         props: {
           open: model.open,
+          inline: props.inline,
           value: model.value,
           items: FRUITS,
           name: "fruit",
@@ -89,31 +91,35 @@ const App = Html.component({
           Highlighted: () => undefined,
           Settled: () => undefined,
         },
-        view: (parts) =>
-          h.div.attr("style", "width: 240px").children(
+        view: (parts) => {
+          const list = parts.list(h.div).children(
+            // Every fruit has a group, so each run of the list has a key.
+            ...parts.groups.flatMap(({ key = "", items }, index) => [
+              index > 0 ? parts.separator(h.div) : null,
+              parts
+                .group({ element: h.div, group: key })
+                .children(
+                  parts.groupLabel({ element: h.div, group: key }).children(key),
+                  ...items.map(({ value }) => parts.itemRow({ element: h.div, value }))
+                ),
+            ])
+          );
+          return h.div.attr("style", "width: 240px").children(
             parts.inputWithButtons(input, {
               showTrigger: true,
               showClear: true,
               clearLabel: props.copy ? "Wipe" : undefined,
               triggerLabel: props.copy ? "Show fruit" : undefined,
             }),
-            parts.content(
-              {},
-              props.copy ? parts.emptyRow(h.div, "Nothing here") : parts.emptyRow(h.div),
-              parts.list(h.div).children(
-                // Every fruit has a group, so each run of the list has a key.
-                ...parts.groups.flatMap(({ key = "", items }, index) => [
-                  index > 0 ? parts.separator(h.div) : null,
-                  parts
-                    .group({ element: h.div, group: key })
-                    .children(
-                      parts.groupLabel({ element: h.div, group: key }).children(key),
-                      ...items.map(({ value }) => parts.itemRow({ element: h.div, value }))
-                    ),
-                ])
-              )
-            )
-          ),
+            parts.inline
+              ? list
+              : parts.content(
+                  {},
+                  props.copy ? parts.emptyRow(h.div, "Nothing here") : parts.emptyRow(h.div),
+                  list
+                )
+          );
+        },
       });
     const control = props.field
       ? Field(h, {
@@ -187,6 +193,19 @@ async function closed(): Promise<void> {
 }
 
 describe("Autocomplete", () => {
+  it("highlights the option on the first move into an inline list without a popup", async () => {
+    mount({ inline: true });
+    await userEvent.hover(button("Before"));
+    inputElement().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(page.getByRole("option", { name: "Lemon", exact: true }))
+      .toHaveAttribute("data-highlighted");
+    const target = page.getByRole("option", { name: "Orange", exact: true });
+    await userEvent.hover(target);
+    await expect.element(target).toHaveAttribute("data-highlighted");
+  });
+
   it("keeps typed text that matches no suggestion after blur and submits it under its name", async () => {
     const { host } = mount();
     await userEvent.fill(input(), "Kiwi");

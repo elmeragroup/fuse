@@ -70,7 +70,7 @@
  *   to the layer below. It moves focus back to the trigger when the popup closes with focus inside
  *   it.
  * - Top layer and placement: the positioner is the kit's manual popover in the top layer, its box
- *   reset inline and its place rounded to the device pixel through Fuse's positioner adapter. It
+ *   reset inline and its place rounded to the device pixel by the kit. It
  *   anchors to the trigger and opens 4px below it, aligned to its end, as React Fuse's popup does,
  *   and flips where it does not fit. `anchor`, `align` and `sideOffset` override these.
  * - Read-only: the input keeps focus and selection but commits nothing, and the trigger is

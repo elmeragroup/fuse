@@ -38,7 +38,7 @@ export const OverlayExclusion = Html.component({
     },
     schema: Scope,
   },
-  reads: { parent: { owner: "self", optional: true } },
+  reads: { parent: { provider: "self", optional: true } },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
@@ -60,7 +60,7 @@ export const makeOverlayExclusionReader = <const Family extends string>(family: 
     name: `Fuse${family}OverlayExclusionReader`,
     model: Schema.Struct({}),
     message: Schema.Never,
-    reads: { scope: { owner: OverlayExclusion, optional: true } },
+    reads: { scope: { provider: OverlayExclusion, optional: true } },
   }).make({
     init: () => ({}),
     update: ($) => $.model,
@@ -114,7 +114,7 @@ export const OverlayDismissal = Html.component({
   events: DismissalEvents,
   reads: {
     scope: {
-      owner: OverlayExclusion,
+      provider: OverlayExclusion,
       optional: true,
       onChange: (scope) => (scope.dismissing ? DismissalMessage.Dismiss() : undefined),
     },

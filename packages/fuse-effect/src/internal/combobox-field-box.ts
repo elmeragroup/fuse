@@ -131,7 +131,6 @@ export const presentational = <B extends View.PartTarget<string>>(element: B): R
 /** The list's positioner: the kit's manual popover, rounded to the device pixel, guarded in a label. */
 export const LIST_POSITIONER: PositionerSettings = {
   popoverBox: true,
-  coordinates: "device-pixel",
   labelGuard: true,
 };
 
@@ -156,7 +155,7 @@ export type ListOwners = {
   readonly focus: Component.Headless.Parts<typeof AddonFocus>;
   /** The list's positioner, `LIST_POSITIONER` on the kit's manual popover. */
   readonly adapter: Component.Headless.Parts<typeof Positioner>;
-  /** The guard that holds back the highlight under a resting pointer: its `root` takes the popup. */
+  /** The guard on the list, inline or in a popup, that keeps a resting pointer from moving the highlight. */
   readonly still: Component.Headless.Parts<typeof StillPointerGuard>;
 };
 

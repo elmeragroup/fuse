@@ -155,7 +155,7 @@ export const SidebarState = Html.component({
   model: Schema.Struct({ mobile: Schema.Boolean }),
   message: SidebarMessage,
   events: SidebarEvents,
-  reads: { scope: { owner: OverlayExclusion, optional: true } },
+  reads: { scope: { provider: OverlayExclusion, optional: true } },
   restore: false,
 }).make({
   init: () => ({ mobile: false }),

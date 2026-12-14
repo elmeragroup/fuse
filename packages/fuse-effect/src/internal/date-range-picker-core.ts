@@ -306,8 +306,8 @@ const DateRangePickerCore = Html.component({
   // and today come from the nearest provider here, so a `locale` or `today` prop that comes or goes
   // keeps this component, and the typed ends with it.
   reads: {
-    fieldset: { owner: Fieldset, optional: true },
-    provider: { owner: LocaleProvider, optional: true },
+    fieldset: { provider: Fieldset, optional: true },
+    provider: { provider: LocaleProvider, optional: true },
   },
   // The calendar session in the popup reads its props here and reports its range and month.
   shares: {
@@ -471,7 +471,7 @@ const RangeCalendarSession = Html.component({
   name: "FuseDateRangePickerCalendar",
   model: Schema.Struct({}),
   message: SessionMessage,
-  reads: { picker: { owner: DateRangePickerCore } },
+  reads: { picker: { provider: DateRangePickerCore } },
   restore: false,
 }).make({
   init: () => ({}),

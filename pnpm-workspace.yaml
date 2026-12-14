@@ -9,13 +9,13 @@ catalog:
   "@actions/expressions": 0.3.62
   "@arethetypeswrong/cli": 0.18.5
   "@changesets/cli": 3.1.0
-  "@effect/platform-node": 4.2.0
+  "@effect/platform-node": 4.2.1
   # The Effect language service and its patched oxlint, which `pnpm lint:effect` runs. 0.74.1
   # supports oxlint 1.93 to 1.95 and tsrs 7.1.0-beta.tsrs2, tsrs4 and tsrs5, so oxlint stays
   # below 1.96.
   "@effect/tsgo": 0.74.1
-  "@effect/vitest": 4.2.0
-  "@elmeragroup/internal": 0.2.0-canary.30
+  "@effect/vitest": 4.2.1
+  "@elmeragroup/internal": 0.2.0-canary.31
   "@arethetypeswrong/core": 0.18.5
   # The axe pass of the docs route smoke test. 4.14.1 is past the minimum
   # release age, so it needs no exclude entry.
@@ -85,7 +85,7 @@ catalog:
   # The exact effect @elmeragroup/internal depends on. scripts/release.ts passes Effect values typed
   # against the release engine's errors, and packages/fuse-effect and apps/fuse-parity join the
   # root type-check program, so the workspace must resolve one copy.
-  effect: 4.2.0
+  effect: 4.2.1
   eslint-plugin-turbo: 2.11.13
   fast-check: 4.11.0
   # React Router's default server entry imports it, so apps/first-paint-react-router depends on it.
@@ -169,9 +169,9 @@ minimumReleaseAge: 4320
 # in-house tooling package's canary line that is younger than the three days goes here, and its
 # entry goes once the version is past them.
 minimumReleaseAgeExclude:
-  # The first canary whose release outcome names the record tags it published (published
-  # 2026-12-08); the entry can go after 2026-12-11.
-  - "@elmeragroup/internal@0.2.0-canary.30"
+  # The first canary that shares the workspace's Effect 4.2.1 pin (published
+  # 2026-12-11); the entry can go after 2026-12-14.
+  - "@elmeragroup/internal@0.2.0-canary.31"
 
 patchedDependencies:
   # The MCP server's legacy app keeps a session per client of MCP 2025-11-25 and 2025-06-18 in
@@ -192,7 +192,7 @@ patchedDependencies:
   # upstream. Redo it on every `effect` bump: `pnpm patch effect@<version>`, then
   # `pnpm patch-commit`. apps/mcp/test/session-map.test.ts goes red without it, and its first test
   # says so.
-  effect@4.2.0: patches/effect@4.2.0.patch
+  effect@4.2.1: patches/effect@4.2.1.patch
   # tsdown's declaration plugin emits a named declaration entry for a module only when Rolldown's
   # `isEntry` is true as the module transforms. Rolldown resolves the inputs concurrently, so when
   # another entry imports a module before Rolldown has resolved that module's own input, the module

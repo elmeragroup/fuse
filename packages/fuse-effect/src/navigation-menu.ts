@@ -64,10 +64,7 @@
  *   the positioner's side facing the trigger, so the pointer crosses the gap inside the hover area,
  *   and the popup lands where Base UI's offset puts it. The viewport sizes the popup to the open
  *   panel and resizes it as the panel changes, through the `--popup-*` and `--positioner-*` variables
- *   the recipe reads, as Base UI's does. The kit writes the positioner's `left` and `top`
- *   unrounded, and so does Base UI's NavigationMenu, which places its positioner by its adaptive
- *   origin rather than Floating UI's rounded styles, so the popup stays at its exact place, unlike
- *   Fuse's other anchored popups, which round to the device pixel. The positioner is sized by its
+ *   the recipe reads, as Base UI's does. The positioner is sized by its
  *   content box, so under a preflight's `border-box` the offset padding does not narrow a popup that
  *   opens to the side.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
@@ -83,6 +80,9 @@
  *
  * **Decided differences from React Fuse**
  *
+ * - Placement: the kit rounds the positioner's coordinates to the nearest device pixel. React
+ *   Fuse's navigation menu keeps the exact coordinates, so a trigger between pixels can shift
+ *   the panel by up to half a device pixel.
  * - The consumer draws the popup with `panelPopup`, inside the root after the list, and draws the
  *   open item's `content` inside it, choosing it by `value`. It is not named `popup`, because the
  *   kit's `popup` part keeps that name and its signature. React Fuse's `NavigationMenu.Content` sits in
@@ -141,8 +141,6 @@ import { InlineNavigation } from "./internal/inline-navigation";
 import { excludedPortal, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { PanelFocus } from "./internal/panel-focus";
 import { decorativeIcon } from "./internal/phosphor-icon";
-import { Positioner } from "./internal/positioner";
-import type { PositionerSettings } from "./internal/positioner";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { styled, withForward } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -156,13 +154,6 @@ type KitNavigationMenuOptions<Msg, RV, RF> = Parameters<typeof KitNavigationMenu
 const slots = navigationMenuVariants();
 
 const caretDown = decorativeIcon(CaretDownGlyph);
-
-/**
- * How the menu's positioner is drawn: inside the kit's portal, at the kit's exact coordinates, as
- * Base UI's NavigationMenu places its positioner by its adaptive origin rather than Floating UI's
- * rounded styles, and without a label guard, as a navigation landmark does not sit in a label.
- */
-const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "exact", labelGuard: false };
 
 /** React Fuse's `NavigationMenu.Root` placement. */
 const ALIGN = "start";
@@ -321,77 +312,72 @@ export const NavigationMenu = <Msg, RV = never, RF = never>(
         view: (menu) =>
           PanelFocus(h, {
             view: (focus) =>
-              Positioner(h, {
-                view: (adapter) =>
-                  StillPointerGuard(h, {
-                    view: (still) => {
-                      const positioner: KitNavigationMenuParts["positioner"] = (element) =>
-                        menu.positioner(styled(adapter.root(element, POSITIONER), positionerClass));
-                      const popup: KitNavigationMenuParts["popup"] = (element) =>
-                        menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
-                      const viewport: KitNavigationMenuParts["viewport"] = (element) =>
-                        menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
-                      const portal = excluded ? excludedPortal : menu.portal;
-                      return view({
-                        ...menu,
-                        portal,
-                        positioner,
-                        popup,
-                        viewport,
-                        root: (element) => menu.root(rootPart(still.root(element), orientation)),
-                        list: (element) => menu.list(listPart(element, orientation)),
-                        item: (element) =>
-                          menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
-                        trigger: ({ element, value, disabled }) =>
-                          menu.trigger({
-                            element: withForward(
-                              styled(focus.root(element), slots.trigger({ orientation }), {
-                                "data-slot": "navigation-menu-trigger",
-                              }),
-                              // The caret follows the consumer's children, as React Fuse's does.
-                              () => ({
-                                append: [caretDown(slots.triggerIcon()).attr("data-side", caretSide)],
-                              })
-                            ),
-                            value,
-                            disabled,
+              StillPointerGuard(h, {
+                view: (still) => {
+                  const positioner: KitNavigationMenuParts["positioner"] = (element) =>
+                    menu.positioner(styled(element, positionerClass));
+                  const popup: KitNavigationMenuParts["popup"] = (element) =>
+                    menu.popup(styled(element, slots.popup(), { "data-slot": "navigation-menu-popup" }));
+                  const viewport: KitNavigationMenuParts["viewport"] = (element) =>
+                    menu.viewport(styled(element, cn(slots.viewport(), switchMotionClass)));
+                  const portal = excluded ? excludedPortal : menu.portal;
+                  return view({
+                    ...menu,
+                    portal,
+                    positioner,
+                    popup,
+                    viewport,
+                    root: (element) => menu.root(rootPart(still.root(element), orientation)),
+                    list: (element) => menu.list(listPart(element, orientation)),
+                    item: (element) =>
+                      menu.item(styled(element, slots.item(), { "data-slot": "navigation-menu-item" })),
+                    trigger: ({ element, value, disabled }) =>
+                      menu.trigger({
+                        element: withForward(
+                          styled(focus.root(element), slots.trigger({ orientation }), {
+                            "data-slot": "navigation-menu-trigger",
                           }),
-                        link: View.wrapPart(
-                          menu.link,
-                          <B extends View.PartTarget<"a">>({
-                            element,
-                            active,
-                            closeOnClick,
-                            box = "row",
-                          }: NavigationMenuLinkOptions<B>) =>
-                            menu.link({
-                              element: styled(element, slots.link({ box }), {
-                                "data-slot": "navigation-menu-link",
-                              }),
-                              active,
-                              closeOnClick,
-                            })
+                          // The caret follows the consumer's children, as React Fuse's does.
+                          () => ({
+                            append: [caretDown(slots.triggerIcon()).attr("data-side", caretSide)],
+                          })
                         ),
-                        content: (element) =>
-                          styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
-                        indicator: ({ element, value }) =>
-                          styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
-                            .attrs({
-                              "aria-hidden": "true",
-                              "data-popup-open": menu.open && menu.value === value ? "" : undefined,
-                            })
-                            .children(h.span.class(slots.indicatorArrow())),
-                        panelPopup: (popupOptions, ...body) =>
-                          portal(h.div)?.children(
-                            positioner(h.div).children(
-                              popup(h.div.class(popupOptions.class)).children(
-                                viewport(h.div).children(...body)
-                              )
-                            )
-                          ),
-                      });
-                    },
-                  }),
+                        value,
+                        disabled,
+                      }),
+                    link: View.wrapPart(
+                      menu.link,
+                      <B extends View.PartTarget<"a">>({
+                        element,
+                        active,
+                        closeOnClick,
+                        box = "row",
+                      }: NavigationMenuLinkOptions<B>) =>
+                        menu.link({
+                          element: styled(element, slots.link({ box }), {
+                            "data-slot": "navigation-menu-link",
+                          }),
+                          active,
+                          closeOnClick,
+                        })
+                    ),
+                    content: (element) =>
+                      styled(element, slots.content(), { "data-slot": "navigation-menu-content" }),
+                    indicator: ({ element, value }) =>
+                      styled(element, slots.indicator(), { "data-slot": "navigation-menu-indicator" })
+                        .attrs({
+                          "aria-hidden": "true",
+                          "data-popup-open": menu.open && menu.value === value ? "" : undefined,
+                        })
+                        .children(h.span.class(slots.indicatorArrow())),
+                    panelPopup: (popupOptions, ...body) =>
+                      portal(h.div)?.children(
+                        positioner(h.div).children(
+                          popup(h.div.class(popupOptions.class)).children(viewport(h.div).children(...body))
+                        )
+                      ),
+                  });
+                },
               }),
           }),
       }),

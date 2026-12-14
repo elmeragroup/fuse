@@ -706,6 +706,8 @@ describe("Command focus ring and forced-colors highlight", () => {
   it("fills the row the pointer highlights, apart from its neighbor", async () => {
     await withForcedColors("active", async () => {
       mountShortcuts("searchInput");
+      // Chromium reports zero movement on the first hover in a fresh frame. Start outside the list.
+      await userEvent.hover(page.getByRole("button", { name: "Before" }));
       await userEvent.hover(option("Cold"));
       await vi.waitFor(() => expect(highlightedLabel()?.startsWith("Cold")).toBe(true));
       await expectStateFill(option("Cold"), option("Hold"), "pointer-highlighted row");

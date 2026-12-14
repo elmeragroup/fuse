@@ -20,9 +20,10 @@
  *   unchecked box holds an empty indicator, where Base UI's unmounts it.
  * - Forms: the kit's hidden input submits `value`, `"on"` by default, under `name` while the box is
  *   checked, and `uncheckedValue` while it is not. A group member without a `name` takes the
- *   group's. `required` writes `aria-required` and leaves the check to the form: an unchecked
- *   required box fails through `Validation` in the consumer's `update`, where React Fuse's blocks
- *   the browser's submit. A disabled box submits nothing.
+ *   group's. `required` sets `aria-required` and adds a native checkbox beside the button in a
+ *   `display: contents` span. An unchecked required box blocks native form submission, as in
+ *   React Fuse. A disabled box submits nothing and blocks nothing. To validate in `update`, use
+ *   Fuse's `Form` or set `novalidate` on the form.
  * - Field: draw the root on `field.control(h.button)`, and pass `disabled: field.disabled`, as the
  *   kit says. An invalid field writes `aria-invalid` and `data-invalid`, which the recipe's invalid
  *   face selects.
@@ -194,9 +195,11 @@ export type CheckboxGroupOptions<Msg, RV, RF> = Omit<
      */
     readonly invalid?: boolean | undefined;
     /**
-     * Whether the group needs a pick. An invalid group with nothing picked shows `requiredMessage`,
-     * else the locale's message for an unchecked box, as React Fuse words a required member.
-     * Mark the members `required` too.
+     * Whether the group needs at least one selection. Check the group's value in `update` and
+     * set `invalid` when it is empty. Without an explicit `errorMessage`, the empty invalid group
+     * shows `requiredMessage` or the locale's message for an unchecked box. The browser checks
+     * each enabled member marked `required` separately, so leave that prop off the members
+     * unless each one must be checked.
      */
     readonly required?: boolean | undefined;
     readonly view: (parts: CheckboxGroupParts) => View.Content<NoInfer<Msg>, RV>;

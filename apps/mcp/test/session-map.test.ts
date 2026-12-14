@@ -17,7 +17,7 @@ import type * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
-// Unit under test: the `sessions` option that `patches/effect@4.2.0.patch` adds to
+// Unit under test: the `sessions` option that `patches/effect@4.2.1.patch` adds to
 // `McpServer.layerHttp`, through raw JSON-RPC on a web handler whose clock is the test's, with a
 // tool that waits until the test releases it. Oracles: the Streamable HTTP transport of MCP
 // 2025-06-18 (a server answers 404 for a session it no longer holds, and a DELETE ends a session
@@ -145,7 +145,7 @@ describe("the session map of the patched effect", () => {
       assert.strictEqual(
         (yield* send(post("tools/list", {}, unused))).status,
         404,
-        "The least recently used session still answers past `sessions.capacity`, so the installed effect does not end it. Apply patches/effect@4.2.0.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
+        "The least recently used session still answers past `sessions.capacity`, so the installed effect does not end it. Apply patches/effect@4.2.1.patch, or redo it for the installed effect version (pnpm-workspace.yaml says how)."
       );
       assert.strictEqual(
         (yield* send(post("tools/list", {}, used))).status,

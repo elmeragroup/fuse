@@ -46,10 +46,8 @@
  *   React Fuse's: a root menu opens `bottom`, `start`, 4px from its trigger, and a submenu opens on
  *   the `right`, `start`, against its parent, 3px up so its first item lines up with its trigger.
  *   The popup flips and shifts to stay inside the viewport, is at most `--available-height` tall and
- *   scrolls past it. Each time the kit places the positioner, Fuse rounds the popup's place to the
- *   device pixel, the `sideOffset` padding included, as Floating UI rounds Base UI's. A submenu
- *   against a row of fractional width then lands on React Fuse's pixel and its text antialiases the
- *   same.
+ *   scrolls past it. The kit rounds the positioner to the nearest device pixel, so a submenu
+ *   against a row of fractional width lands on React Fuse's pixel.
  * - Top layer: the kit's positioner is a manual popover in the top layer, so a transformed or
  *   clipping ancestor does not confine the popup. Its box is reset inline, as in Fuse's Tooltip for
  *   Effect UI, and so is the `backdrop`'s, which React Fuse does not draw. The positioner takes the

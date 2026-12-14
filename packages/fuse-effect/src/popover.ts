@@ -22,10 +22,7 @@
  *   on in `data-side` and `data-align`. The kit adds `sideOffset` as padding on the positioner's
  *   side facing the trigger, so the popup lands where Base UI's offset puts it. That padding would
  *   also move the arrow, which the recipe places from the positioner's edge, so the popup is
- *   `relative` here and the arrow is placed from the popup's edge, where React Fuse's lands. Each
- *   time the kit places the positioner, Fuse rounds the popup's place to the device pixel, the
- *   `sideOffset` padding included, as Floating UI rounds Base UI's, so a trigger at a fractional
- *   place or a fractional `sideOffset` puts the popup on React Fuse's pixel.
+ *   `relative` here and the arrow is placed from the popup's edge, where React Fuse's lands.
  * - Top layer: the kit's portal is a manual popover in the top layer, so a transformed or clipping
  *   ancestor does not confine the popup, as in Fuse's Dialog for Effect UI. The positioner takes the
  *   shared overlay layer class, as in React Fuse. The portal is an empty box at the document's
@@ -50,6 +47,9 @@
  *
  * **Decided differences from React Fuse**
  *
+ * - Fractional offsets: the kit rounds the positioner to the nearest device pixel before adding
+ *   the `sideOffset` padding. React Fuse rounds the popup's final position, so a fractional gap
+ *   can place the popup on a different pixel.
  * - The placement options are props of the popover, not of `content`, because the kit's `Popover`
  *   owns its `Positioning` and takes them as props.
  * - `anchor` is the `id` of an element or a `Rect` in the viewport, because the kit's

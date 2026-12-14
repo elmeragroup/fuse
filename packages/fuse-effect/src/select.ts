@@ -58,9 +58,8 @@
  *   as `undefined` keeps the 4px. While the popup covers the trigger, it keeps 10px from the
  *   viewport's top and bottom, as Base UI's does. The kit takes those gaps from the positioner's
  *   margins and reads a margin reset, such as Tailwind's preflight, as none, so the margins are
- *   pinned inline. Beside the trigger, Fuse rounds the popup's place to the device pixel each time
- *   the kit places it, the `sideOffset` padding included, as Floating UI rounds Base UI's. Over the
- *   trigger it leaves the coordinates exact, as Base UI's Select writes them, so the selected
+ *   pinned inline. Beside the trigger, the kit rounds the positioner to the nearest device pixel.
+ *   Over the trigger it keeps the exact coordinates, as Base UI's Select does, so the selected
  *   option's text starts exactly at the trigger's value at a fractional place too.
  * - Modality and dismissal: a select is modal unless `modal` is false, as with Base UI. A press
  *   outside, Escape, picking an option, focus leaving and a window resize while the popup covers
@@ -144,7 +143,6 @@ const SIDE_OFFSET = 4;
  */
 const BESIDE_TRIGGER: PositionerSettings = {
   popoverBox: true,
-  coordinates: "device-pixel",
   labelGuard: true,
 };
 
@@ -157,7 +155,6 @@ const BESIDE_TRIGGER: PositionerSettings = {
  */
 const OVER_TRIGGER: PositionerSettings = {
   popoverBox: true,
-  coordinates: "exact",
   labelGuard: true,
   style: "margin-top:10px;margin-bottom:10px",
 };

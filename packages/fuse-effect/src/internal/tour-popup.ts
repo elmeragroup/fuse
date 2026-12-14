@@ -76,7 +76,7 @@ export type TourPopupReaderParts = {
 };
 
 /** How the popup's positioner is drawn: inside the kit's portal, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device-pixel", labelGuard: true };
+const POSITIONER: PositionerSettings = { popoverBox: false, labelGuard: true };
 
 /**
  * The point a centered step anchors to, in the upper middle of the viewport, where React Fuse's
@@ -259,13 +259,13 @@ export const TourPopupReader = Html.component({
   message: TourPopupMessage,
   reads: {
     tour: {
-      owner: Tour,
+      provider: Tour,
       report: (_model, props, id) => tourReaderReport(props.tour, id),
       onChange: () => TourPopupMessage.ChangedSession(),
     },
-    locale: { owner: LocaleProvider, optional: true },
+    locale: { provider: LocaleProvider, optional: true },
     // Inside a SkeletonReveal's ghost or leaving content the popup draws no portal, as Popover.
-    exclusion: { owner: OverlayExclusion, optional: true },
+    exclusion: { provider: OverlayExclusion, optional: true },
   },
   restore: false,
 }).make({

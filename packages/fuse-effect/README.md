@@ -2,14 +2,14 @@
 
 `@elmeragroup/fuse-effect` draws the Elmera Group components of [Fuse](https://github.com/elmeragroup/fuse) on the kit of `effect/ui`. The kit owns behavior, accessibility and state. Fuse adds its recipes, themes, densities, strings and part names. The package has no React dependency and is ESM-only.
 
-It peers `effect` within one minor, `~4.2.0`, and supports Chrome 114, Safari 17 and Firefox 128 or newer.
+It peers `effect` within one minor, `~4.2.1`, and supports Chrome 114, Safari 17 and Firefox 128 or newer.
 
 ## Install
 
 Until the first stable release, install the `canary` tag:
 
 ```sh
-pnpm add @elmeragroup/fuse-effect@canary effect@~4.2.0
+pnpm add @elmeragroup/fuse-effect@canary effect@~4.2.1
 ```
 
 ## Temporal

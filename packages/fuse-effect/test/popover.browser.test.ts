@@ -292,27 +292,25 @@ describe("Popover", () => {
     }
   );
 
-  // Unit under test: the popup's painted place with a fractional `sideOffset`, which the kit writes
-  // as padding on the positioner's side facing the trigger. Oracle: Floating UI's rounding of the
-  // whole place, offset included, applied by hand to the trigger's box, on the two sides where the
-  // padding comes before the popup.
+  // Unit under test: the gap on the two sides where padding comes before the popup.
+  // Oracle: the nearest device pixel to the trigger's edge plus the full 4.5px gap.
   it.each([
     ["bottom", (target: DOMRect) => target.bottom, (box: DOMRect) => box.top],
     ["right", (target: DOMRect) => target.right, (box: DOMRect) => box.left],
   ] as const)(
-    "rounds the popup's place with a fractional sideOffset to the device pixel on the %s side",
+    "keeps the fractional sideOffset from the rounded trigger edge on the %s side",
     async (side, edge, start) => {
       const { host } = mount({ side, align: "start", sideOffset: 4.5 });
       host.style.marginLeft = "20.3px";
       host.style.marginTop = "10.3px";
       const dialog = await open();
       expect(dialog.getAttribute("data-side")).toBe(side);
-      const exact = edge(elementOf(named("Details")).getBoundingClientRect()) + 4.5;
-      expect(
-        toDevicePixel(exact - 4.5) + 4.5,
-        "rounding the trigger's edge before the offset lands elsewhere"
-      ).not.toBe(toDevicePixel(exact));
-      await vi.waitFor(() => expect(start(dialog.getBoundingClientRect())).toBe(toDevicePixel(exact)));
+      const triggerEdge = edge(elementOf(named("Details")).getBoundingClientRect());
+      const expected = toDevicePixel(triggerEdge) + 4.5;
+      expect(expected, "rounding the whole popup would lose the fractional gap").not.toBe(
+        toDevicePixel(triggerEdge + 4.5)
+      );
+      await vi.waitFor(() => expect(start(dialog.getBoundingClientRect())).toBe(expected));
     }
   );
 
