@@ -13,7 +13,7 @@ import type { Density } from "@elmeragroup/fuse-core/theme/density";
 import type { ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
 
 /** Every role token that holds a color, in token contract order. */
-export const COLOR_KEYS = [
+const COLOR_KEYS = [
   "background",
   "foreground",
   "card",
@@ -168,7 +168,7 @@ export const COLOR_KEYS = [
 ] as const;
 
 /** Every role token that holds a length, in token contract order. */
-export const DIMENSION_KEYS = [
+const DIMENSION_KEYS = [
   "radius",
   "radius_button",
   "radius_field",
@@ -186,7 +186,7 @@ export const DIMENSION_KEYS = [
 ] as const;
 
 /** Every role token that holds a font weight, in token contract order. */
-export const FONT_WEIGHT_KEYS = [
+const FONT_WEIGHT_KEYS = [
   "selection_title_weight",
   "heading_1_weight",
   "heading_2_weight",
@@ -194,7 +194,7 @@ export const FONT_WEIGHT_KEYS = [
 ] as const;
 
 /** Every density metric, in `fuse.css` order. */
-export const DENSITY_METRIC_KEYS = [
+const DENSITY_METRIC_KEYS = [
   "control_h_xs",
   "control_h_sm",
   "control_h_md",
@@ -242,16 +242,16 @@ export type KeyName<Key extends string> = Key extends `${infer Head}_${infer Tai
   : Key;
 
 /** A table key of a color role. */
-export type ColorKey = (typeof COLOR_KEYS)[number];
+type ColorKey = (typeof COLOR_KEYS)[number];
 
 /** A table key of a length role. */
-export type DimensionKey = (typeof DIMENSION_KEYS)[number];
+type DimensionKey = (typeof DIMENSION_KEYS)[number];
 
 /** A table key of a font-weight role. */
-export type FontWeightKey = (typeof FONT_WEIGHT_KEYS)[number];
+type FontWeightKey = (typeof FONT_WEIGHT_KEYS)[number];
 
 /** A table key of a density metric. */
-export type DensityMetricKey = (typeof DENSITY_METRIC_KEYS)[number];
+type DensityMetricKey = (typeof DENSITY_METRIC_KEYS)[number];
 
 /** A role token that holds a color, such as `primary`. */
 export type ColorRole = KeyName<ColorKey>;

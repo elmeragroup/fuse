@@ -17,6 +17,6 @@
   "fuse types ./theme-values#densityValues": "absent -> 915a0b074c5062f2fe92800cc32b2f8e695457c90ffd1e59f470d3a1af78bc82",
   "fuse types ./theme-values#themeValues": "absent -> ee56d9ac10424f16496bb19bc0fbf76cde6474902054bc73d89ae701c272769d",
   "fuse types declaration theme-values.d.ts": "absent -> fca1801f874634286fb36e98fc16f6cfe2e09219f388c4d2e084234974d00104",
-  "fuse types declaration theme/light-theme-values.d.ts": "absent -> 1284edf3bd760d6cad222a27f313fb7fe98ee4503d92ebc2bfc7706eb12dd28d",
+  "fuse types declaration theme/light-theme-values.d.ts": "absent -> a2fab846f4e57815058fe36a853f769db287fa3feb65560992a9a91b6b3be5dc",
   "fuse types declaration theme/theme-values.d.ts": "absent -> 1274c71d89ec9085b57a27602b185d478906580caa9b51bf315b9a1b9a4ecef5"
 }

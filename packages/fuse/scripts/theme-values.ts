@@ -13,7 +13,7 @@ import { join } from "node:path";
 import * as Hex from "@elmeragroup/color/hex";
 
 import { resolveThemeCatalog } from "../src/theme/resolve-theme-catalog.ts";
-import type { ResolvedScheme, ResolvedThemeCatalog } from "../src/theme/resolve-theme-catalog.ts";
+import type { ResolvedScheme, ResolvedThemeCatalog, TokenEntry } from "../src/theme/resolve-theme-catalog.ts";
 import { packageRootFromScript } from "./paths.ts";
 
 /** The committed table. */
@@ -21,9 +21,6 @@ export const THEME_VALUES_FILE = join(
   packageRootFromScript(import.meta.url),
   "src/theme/light-theme-values.ts"
 );
-
-/** The formatter's line width. Every rendered line fits it, so oxfmt leaves the table as written. */
-const PRINT_WIDTH = 110;
 
 /** The table could not be read or written. */
 export class ThemeValuesIoFailed extends Schema.TaggedError<ThemeValuesIoFailed>()("ThemeValuesIoFailed", {
@@ -49,62 +46,46 @@ const tableKey = (name: string): string => {
   return name.replaceAll("-", "_");
 };
 
-/** A slug key as the formatter writes it, quoted because it holds `-`. */
+/** A slug key, quoted because it holds `-`. */
 const slugKey = (slug: string): string => JSON.stringify(slug);
 
-/** A tuple of table keys, one per line, as the formatter breaks a long array. */
+/** A tuple of table keys, one per line. */
 const tupleLines = (names: readonly string[]): string =>
   names.map((name) => `  ${JSON.stringify(tableKey(name))},`).join("\n");
 
-/** One `key: value,` line at an indent, which must fit the line width. */
-const entryLine = (indent: string, key: string, value: string): string => {
-  const line = `${indent}${tableKey(key)}: ${value},`;
-  if (line.length > PRINT_WIDTH) {
-    // Role names are short and values are numbers or one hex record, so this is a defect.
-    throw new Error(`light-theme-values.ts renders a line past ${String(PRINT_WIDTH)} columns: ${line}`);
-  }
-  return line;
-};
-
-/** A record of `key: value` lines, broken one entry per line. */
+/** A record of `key: value,` lines at an indent, one entry per line. */
 const recordLines = (indent: string, entries: ReadonlyArray<readonly [string, string]>): string =>
-  entries.map(([key, value]) => entryLine(indent, key, value)).join("\n");
+  entries.map(([key, value]) => `${indent}${tableKey(key)}: ${value},`).join("\n");
+
+/** The tokens of one kind, in `TOKEN_NAMES` order. */
+const tokensOfKind = (scheme: ResolvedScheme, kind: TokenEntry["kind"]) =>
+  Object.values(scheme.tokens).filter((entry) => entry.kind === kind);
 
 /** The roles of one kind, in `TOKEN_NAMES` order. */
-const rolesOfKind = (scheme: ResolvedScheme, kind: "color" | "dimension" | "fontWeight"): string[] =>
-  Object.values(scheme.tokens)
-    .filter((entry) => entry.kind === kind)
-    .map((entry) => entry.name);
+const rolesOfKind = (scheme: ResolvedScheme, kind: TokenEntry["kind"]): string[] =>
+  tokensOfKind(scheme, kind).map((entry) => entry.name);
+
+/** A token's value as a TypeScript literal. */
+const tokenValue = (entry: TokenEntry): string =>
+  entry.kind === "color"
+    ? `{ hex: ${JSON.stringify(Hex.formatOpaque(entry.value))}, alpha: ${String(entry.value.alpha)} }`
+    : String(entry.value);
 
 /** One theme's light-scheme record. */
 const themeRecord = (scheme: ResolvedScheme): string => {
-  const colors: Array<readonly [string, string]> = [];
-  const dimensions: Array<readonly [string, string]> = [];
-  const fontWeights: Array<readonly [string, string]> = [];
-  for (const entry of Object.values(scheme.tokens)) {
-    switch (entry.kind) {
-      case "color":
-        colors.push([
-          entry.name,
-          `{ hex: ${JSON.stringify(Hex.formatOpaque(entry.value))}, alpha: ${String(entry.value.alpha)} }`,
-        ]);
-        break;
-      case "dimension":
-        dimensions.push([entry.name, String(entry.value)]);
-        break;
-      case "fontWeight":
-        fontWeights.push([entry.name, String(entry.value)]);
-        break;
-    }
-  }
+  const lines = (kind: TokenEntry["kind"]) =>
+    recordLines(
+      "    ",
+      tokensOfKind(scheme, kind).map((entry) => [entry.name, tokenValue(entry)])
+    );
   return `  color: {
-${recordLines("    ", colors)}
+${lines("color")}
   },
   dimension: {
-${recordLines("    ", dimensions)}
+${lines("dimension")}
   },
   fontWeight: {
-${recordLines("    ", fontWeights)}
+${lines("fontWeight")}
   },
   buttonLabelPxMin: ${String(scheme.buttonLabelPxMin)},`;
 };
@@ -167,22 +148,22 @@ import type { Density } from "@elmeragroup/fuse-core/theme/density";
 import type { ThemeSlug } from "@elmeragroup/fuse-core/theme/theme-input";
 
 /** Every role token that holds a color, in token contract order. */
-export const COLOR_KEYS = [
+const COLOR_KEYS = [
 ${tupleLines(rolesOfKind(light, "color"))}
 ] as const;
 
 /** Every role token that holds a length, in token contract order. */
-export const DIMENSION_KEYS = [
+const DIMENSION_KEYS = [
 ${tupleLines(rolesOfKind(light, "dimension"))}
 ] as const;
 
 /** Every role token that holds a font weight, in token contract order. */
-export const FONT_WEIGHT_KEYS = [
+const FONT_WEIGHT_KEYS = [
 ${tupleLines(rolesOfKind(light, "fontWeight"))}
 ] as const;
 
 /** Every density metric, in \`fuse.css\` order. */
-export const DENSITY_METRIC_KEYS = [
+const DENSITY_METRIC_KEYS = [
 ${tupleLines(metricNames)}
 ] as const;
 
@@ -192,16 +173,16 @@ export type KeyName<Key extends string> = Key extends \`\${infer Head}_\${infer 
   : Key;
 
 /** A table key of a color role. */
-export type ColorKey = (typeof COLOR_KEYS)[number];
+type ColorKey = (typeof COLOR_KEYS)[number];
 
 /** A table key of a length role. */
-export type DimensionKey = (typeof DIMENSION_KEYS)[number];
+type DimensionKey = (typeof DIMENSION_KEYS)[number];
 
 /** A table key of a font-weight role. */
-export type FontWeightKey = (typeof FONT_WEIGHT_KEYS)[number];
+type FontWeightKey = (typeof FONT_WEIGHT_KEYS)[number];
 
 /** A table key of a density metric. */
-export type DensityMetricKey = (typeof DENSITY_METRIC_KEYS)[number];
+type DensityMetricKey = (typeof DENSITY_METRIC_KEYS)[number];
 
 /** A role token that holds a color, such as \`primary\`. */
 export type ColorRole = KeyName<ColorKey>;

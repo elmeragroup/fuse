@@ -7,7 +7,6 @@
 import { NodeRuntime } from "@effect/platform-node";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import { mkdirSync, mkdtempDisposableSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,18 +14,8 @@ import { join } from "node:path";
 import { runCommand } from "@elmeragroup/fuse-core/scripts/run-command";
 import { extractTarball, findTarball } from "@elmeragroup/fuse-core/scripts/tarball";
 
+import { ArtifactError } from "./packed-artifact";
 import { packageRootFromScript } from "./paths";
-
-/** A step of the packed theme-values check failed. */
-class ThemeValuesConsumerFailed extends Schema.TaggedError<ThemeValuesConsumerFailed>()(
-  "ThemeValuesConsumerFailed",
-  { step: Schema.String, cause: Schema.Unknown }
-) {
-  /** The step and its cause, for the CLI boundary. */
-  override get message() {
-    return `Packed theme-values, ${this.step}: ${String(this.cause)}`;
-  }
-}
 
 /**
  * The consumer module. It checks one theme value, one density value and one Button against the
@@ -52,7 +41,10 @@ deepStrictEqual(buttonValues({ theme, density: "comfortable" }), {
 `;
 
 const step = <A>(name: string, run: () => A) =>
-  Effect.try({ try: run, catch: (cause) => new ThemeValuesConsumerFailed({ step: name, cause }) });
+  Effect.try({
+    try: run,
+    catch: (cause) => new ArtifactError({ operation: `Packed theme-values, ${name}`, cause }),
+  });
 
 const program = Effect.gen(function* () {
   const packageRoot = packageRootFromScript(import.meta.url);
@@ -61,11 +53,9 @@ const program = Effect.gen(function* () {
     (directory) => Effect.sync(() => directory.remove())
   );
   yield* step("extract the tarball", () => {
-    const staging = join(consumer.path, "staging");
     const scope = join(consumer.path, "node_modules", "@elmeragroup");
-    mkdirSync(staging);
     mkdirSync(scope, { recursive: true });
-    renameSync(extractTarball(findTarball(packageRoot), staging), join(scope, "fuse"));
+    renameSync(extractTarball(findTarball(packageRoot), scope), join(scope, "fuse"));
     writeFileSync(join(consumer.path, "package.json"), '{ "private": true, "type": "module" }');
     writeFileSync(join(consumer.path, "probe.mjs"), PROBE);
   });

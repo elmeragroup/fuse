@@ -12,12 +12,11 @@ import { toSrgb } from "../../test/computed-srgb";
 import { layoutPx, roleNamed, snapshotDocumentTheme } from "../../test/themed-browser-render";
 import { Button } from "../components/button/button";
 import { buttonValues } from "./theme-values";
-import type { ColorValue } from "./theme-values";
 
 /** A computed color as the `#RRGGBB` and alpha `buttonValues` reports. */
-function colorValue(serialized: string): ColorValue {
+function colorValue(serialized: string) {
   const srgb = toSrgb(serialized);
-  return { hex: `#${Hex.formatOpaque(srgb).slice(1)}`, alpha: srgb.alpha };
+  return { hex: Hex.formatOpaque(srgb), alpha: srgb.alpha };
 }
 
 const CASES = LEGAL_THEMES.flatMap((theme) =>
