@@ -22,7 +22,7 @@ Where the kit has no module, build the component as the kit builds its own. Keep
 open state in the consumer's model, send its events as messages, and give it parts that take the
 consumer's builders. Prefer any kit module, such as `Positioning`, `ListNavigation` or
 `VirtualList`, over a hand-built equivalent. Write it as idiomatic Effect with no React import. It peers `effect` within
-one minor (`~4.2.0`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
+one minor (`~4.2.1`), and its browser floor is Fuse's raised to the Popover API (Chrome 114,
 Safari 17, Firefox 128). Each component's module JSDoc keeps its compatibility record with React Fuse.
 
 ## Effect UI shapes and contracts

@@ -87,7 +87,7 @@
  *   its place, and a focus the form's check gives it moves to the trigger. The kept input is out of
  *   the tab order and the accessibility tree, as React Fuse's hidden end input is.
  * - Top layer and placement: the kit popover's portal is a manual popover in the top layer, and its
- *   positioner is rounded to the device pixel through Fuse's positioner adapter. It opens 4px below
+ *   positioner is rounded to the device pixel by the kit. It opens 4px below
  *   the trigger, aligned to its end, as React Fuse's popup does.
  * - Read-only: the inputs keep focus and selection but commit nothing, and the trigger is disabled.
  *   The form skips a read-only input's checks, so the field box keeps one input per end that
@@ -306,7 +306,7 @@ const styles = datePickerVariants({ range: true });
 const popoverSlots = popoverVariants();
 
 /** How the picker's positioner is drawn: inside the kit popover's portal, rounded, guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: false, coordinates: "device-pixel", labelGuard: true };
+const POSITIONER: PositionerSettings = { popoverBox: false, labelGuard: true };
 
 /** Each end's message, the end's own or its order's, in React Fuse's words, or `null` when valid. */
 type EndMessages = { readonly start: string | null; readonly end: string | null };

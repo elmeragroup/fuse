@@ -102,7 +102,7 @@ const makeItemGroupReader = <const Part extends string>(part: Part) =>
     name: `Fuse${part}GroupReader`,
     model: Schema.Struct({}),
     message: Schema.Never,
-    reads: { group: { owner: ItemGroupLayout, optional: true } },
+    reads: { group: { provider: ItemGroupLayout, optional: true } },
   }).make({
     init: () => ({}),
     update: ($) => $.model,

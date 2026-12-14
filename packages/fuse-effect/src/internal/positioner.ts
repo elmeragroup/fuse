@@ -1,16 +1,9 @@
-import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
-import * as Mount from "effect/ui/Mount";
 
-import { isHTMLElement } from "@elmeragroup/fuse-core/dom/dom-node";
-
-import { Coordinates, snapCoordinates } from "./device-pixel-snap";
+import { elementMount } from "./element-mount";
 import { guardLabelPress } from "./label-press-guard";
-
-export type { Coordinates };
 
 /**
  * The box the browser gives a popover: a border, padding, a canvas background and
@@ -38,8 +31,6 @@ export type PositionerSettings = {
    * popover's and a navigation menu's are, has no popover box to reset.
    */
   readonly popoverBox: boolean;
-  /** How the positioner's coordinates are kept, see `Coordinates`. */
-  readonly coordinates: Coordinates;
   /**
    * Whether a press inside the popup is kept from activating a `<label>` the overlay is drawn in.
    * The guard listens only while the positioner sits in a label.
@@ -53,53 +44,14 @@ export type PositionerSettings = {
 const underStyle = (own: string, consumer: string | undefined): string =>
   consumer === undefined || consumer.trim() === "" ? own : `${own};${consumer}`;
 
-// A part's decoration builder has no element type, so the mount takes any node and acts only on an
-// HTML element, which a positioner always is in a browser host.
-const PlacePositioner = Mount.make(
-  "Fuse.Positioner",
-  { args: { coordinates: Coordinates, labelGuard: Schema.Boolean } },
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a part's decoration builder has no node type, so the mount narrows the host node itself
-  (node: unknown, args, changes) => {
-    if (!isHTMLElement(node)) return Effect.succeed(Component.noop);
-    let current = args.coordinates;
-    return Effect.acquireRelease(
-      Effect.sync(() => ({
-        snapped: snapCoordinates(node, () => current),
-        unguard: args.labelGuard ? guardLabelPress(node) : undefined,
-      })),
-      ({ snapped, unguard }) =>
-        Effect.sync(() => {
-          snapped.stop();
-          unguard?.();
-        })
-    ).pipe(
-      // A popup that stops covering its trigger takes the coordinates the kit last wrote, rounded.
-      Effect.tap(({ snapped }) =>
-        Effect.forkScoped(
-          Stream.runForEach(changes, (next) =>
-            Effect.sync(() => {
-              current = next.coordinates;
-              snapped.snap();
-            })
-          )
-        )
-      ),
-      Effect.as(Component.noop)
-    );
-  }
-);
+const GuardLabel = elementMount("Fuse.GuardLabel", (node) => guardLabelPress(node) ?? Function.constVoid);
 
 /**
- * Fuse's one adapter for an overlay's positioner, as a headless part, as the kit draws its own
- * behavior. Every overlay wrapper decorates the kit's `positioner` part with `root` and its family's
- * settings, so a consumer who composes the kit-named parts gets what the wrapper's own composition
- * gets:
+ * Fuse's box reset and label guard for the kit's positioner. The kit rounds its own coordinates
+ * in viewport space, before the padding it uses for the gap to the trigger.
  *
  * - The browser's popover box is reset inline on a positioner that is the kit's manual popover,
  *   and its width is held to the browser's popover width.
- * - The popup's painted place is rounded to the device pixel each time the kit places it, padding
- *   included, as Floating UI rounds Base UI's positioners, unless the family keeps the kit's exact
- *   coordinates.
  * - A press inside the popup of an overlay drawn in a `<label>` does not activate the label. The
  *   overlay stays where it is drawn, so it is the label's descendant even in the top layer, and a
  *   press on its text would press the label's control and take focus out of the popup. The guard
@@ -122,9 +74,7 @@ export const Positioner = Html.component({
       const own = [settings.popoverBox ? `${POPOVER_BOX_RESET};${POPOVER_WIDTH}` : undefined, settings.style]
         .filter((declarations) => declarations !== undefined)
         .join(";");
-      const placed = b.onMount(
-        PlacePositioner({ coordinates: settings.coordinates, labelGuard: settings.labelGuard })
-      );
+      const placed = settings.labelGuard ? b.onMount(GuardLabel()) : b;
       return own === ""
         ? placed
         : placed.forward((node) => node.attr("style", underStyle(own, node.elementAttrs.style)));

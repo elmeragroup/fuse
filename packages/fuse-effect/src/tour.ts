@@ -448,7 +448,7 @@ export const TourTarget = Html.component({
   message: Schema.Never,
   reads: {
     tour: {
-      owner: Tour,
+      provider: Tour,
       report: (_model, props, id) => tourReaderReport(props.tour, id),
     },
   },
@@ -499,10 +499,10 @@ const TourBeaconReader = Html.component({
   message: TourBeaconMessage,
   reads: {
     tour: {
-      owner: Tour,
+      provider: Tour,
       report: (_model, props, id) => tourReaderReport(props.tour, id),
     },
-    locale: { owner: LocaleProvider, optional: true },
+    locale: { provider: LocaleProvider, optional: true },
   },
 }).make({
   init: () => ({}),
@@ -606,7 +606,7 @@ export const TourAutoStart = Html.component({
   message: Schema.Never,
   reads: {
     tour: {
-      owner: Tour,
+      provider: Tour,
       report: (_model, props, id) => ({
         reader: id("auto"),
         tour: props.tour,

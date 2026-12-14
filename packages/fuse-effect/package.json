@@ -416,7 +416,7 @@
     "type-check": "tsrs --noEmit && tsrs --noEmit -p scripts && tsrs --noEmit -p test"
   },
   "peerDependencies": {
-    "effect": "~4.2.0",
+    "effect": "~4.2.1",
     "tailwindcss": "^4.1"
   },
   "peerDependenciesMeta": {

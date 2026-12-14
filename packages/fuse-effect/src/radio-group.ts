@@ -43,6 +43,9 @@
  *   it. With `name`, the kit keeps the picked value in one hidden input inside the radiogroup,
  *   drawn from the model, so a native form reset cannot move it away from what the group shows.
  *   React Fuse resyncs Base UI's inputs after a reset instead.
+ * - Validation: `required` sets `aria-required` and adds a native checkbox inside the group
+ *   when it has an enabled radio. An empty required group blocks native form submission, as in
+ *   React Fuse. To validate in `update`, use Fuse's `Form` or set `novalidate` on the form.
  * - Focus and keys: the kit's roving tab stop. Arrow keys move focus and pick the next enabled
  *   radio, wrapping at the ends, and Tab leaves the group, as in React Fuse. A read-only group moves
  *   focus without picking.
@@ -56,9 +59,6 @@
  * - A call returns the group's Fuse Field, not the kit group's own result, because React Fuse's
  *   RadioGroup is a labeled composite and the frame is the Field around the kit's group. Two groups
  *   in one view each need a `key`, which names the Field.
- * - `required` writes `aria-required` and leaves the check to the form: an empty required group
- *   fails through `Validation` in the consumer's `update`, where React Fuse's blocks the browser's
- *   submit.
  * - The radios carry no `aria-invalid`: the kit keeps validity on the radiogroup. Base UI writes it
  *   on every radio.
  * - `RadioItem` is the group's `radioItem` part, as `Radio` is `radioRow`, because the kit draws a

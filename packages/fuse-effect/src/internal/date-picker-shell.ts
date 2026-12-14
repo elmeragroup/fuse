@@ -34,7 +34,7 @@ const popoverSlots = popoverVariants();
 const calendarBlank = decorativeIcon(CalendarBlank);
 
 /** How the picker's positioner is drawn: the kit's manual popover, rounded, and guarded in a label. */
-const POSITIONER: PositionerSettings = { popoverBox: true, coordinates: "device-pixel", labelGuard: true };
+const POSITIONER: PositionerSettings = { popoverBox: true, labelGuard: true };
 
 /** The kit picker's parts. */
 type KitParts = Component.Headless.Parts<typeof KitDatePicker>;

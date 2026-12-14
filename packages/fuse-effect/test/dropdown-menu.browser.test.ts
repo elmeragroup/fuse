@@ -331,6 +331,8 @@ describe("DropdownMenu", () => {
 
   it("opens on the first item from ArrowDown, moves focus with the keys, typeahead and the pointer", async () => {
     mount();
+    // Start outside the menu so the move to Profile has a known origin even in a fresh frame.
+    await userEvent.hover(trigger());
     elementOf(trigger()).focus();
     await userEvent.keyboard("{ArrowDown}");
     await openedMenu();

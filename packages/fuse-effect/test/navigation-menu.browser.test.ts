@@ -12,7 +12,7 @@ import { hoverHeld } from "../../fuse/test/clock-neutral-input.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { NavigationMenu, NavigationMenuInline } from "../src/navigation-menu";
-import { betweenDevicePixels } from "./device-pixel";
+import { betweenDevicePixels, toDevicePixel } from "./device-pixel";
 import { mountEffect } from "./mount";
 import {
   centerOf,
@@ -266,14 +266,12 @@ describe("NavigationMenu", () => {
     await expect.element(closes()).toHaveTextContent("trigger-press");
   });
 
-  // Unit under test: the popup's place against a trigger between device pixels. Oracle: Base UI's
-  // NavigationMenu places its positioner by its adaptive origin and writes the coordinates
-  // unrounded, measured in React Fuse at the trigger's start, 8px below its bottom, to the 1/64px
-  // the layout keeps, so a rounding the other anchored popups take would move it off.
+  // Unit under test: both ways to draw the panel. Oracle: the trigger's measured start and bottom,
+  // rounded to the nearest device pixel, with the default 8px gap below the trigger.
   // A popup composed from the kit-named parts is placed by the same positioner part, which also
   // sizes the positioner by its content box under a preflight's `border-box`.
   it.each(["panelPopup", "composed"] as const)(
-    "places the popup drawn by %s at its exact place against a trigger between device pixels, as Base UI does",
+    "places the popup drawn by %s on the device pixel nearest a fractional trigger",
     async (draw) => {
       const preflight = document.createElement("style");
       preflight.textContent = "*, ::before, ::after { box-sizing: border-box; }";
@@ -291,8 +289,8 @@ describe("NavigationMenu", () => {
         true
       );
       const box = popup.getBoundingClientRect();
-      expect(box.left).toBeCloseTo(trigger.left, 2);
-      expect(box.top).toBeCloseTo(trigger.bottom + ROOT_SIDE_OFFSET, 2);
+      expect(box.left).toBe(toDevicePixel(trigger.left));
+      expect(box.top).toBe(toDevicePixel(trigger.bottom) + ROOT_SIDE_OFFSET);
       const positioner = popup.parentElement;
       if (positioner === null) throw new Error("Expected the positioner");
       expect(getComputedStyle(positioner).boxSizing).toBe("content-box");

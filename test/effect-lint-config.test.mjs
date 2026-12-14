@@ -259,6 +259,7 @@ describe("Effect lint config", () => {
       // `diagnostics: false` would split them. A new option is a new decision.
       expect(Object.keys(plugin).sort()).toEqual(
         [
+          "allowedExperimentalApis",
           "allowedUnstableApis",
           "diagnosticSeverity",
           "effectFn",

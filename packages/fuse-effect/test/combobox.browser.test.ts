@@ -44,6 +44,7 @@ const AppMessage = UiSchema.TaggedEnum({
 });
 
 const AppProps = Schema.Struct({
+  inline: Schema.optional(Schema.Boolean),
   /** Whether more than one option can be selected, drawn as chips. */
   multiple: Schema.Boolean,
   disabled: Schema.Boolean,
@@ -98,6 +99,7 @@ const App = Html.component({
     const combobox = Combobox(h, {
       props: {
         open: model.open,
+        inline: props.inline,
         value: props.multiple ? model.value : (model.value[0] ?? null),
         inputValue: model.text,
         items: FRUITS,
@@ -115,6 +117,9 @@ const App = Html.component({
         Settled: () => undefined,
       },
       view: (parts) => {
+        const list = parts
+          .list(h.div)
+          .children(...parts.items.map(({ value }) => parts.itemRow({ element: h.div, value })));
         const body = props.multiple
           ? parts.chips(h.div.attr("aria-label", "Selected fruit")).children(
               ...parts.selectedItems.map(({ value }) =>
@@ -135,13 +140,13 @@ const App = Html.component({
           .attr("style", "width: 240px; margin-inline: 40px")
           .children(
             body,
-            parts.content(
-              {},
-              props.copy ? parts.emptyRow(h.div, "Nothing here") : parts.emptyRow(h.div),
-              parts
-                .list(h.div)
-                .children(...parts.items.map(({ value }) => parts.itemRow({ element: h.div, value })))
-            )
+            parts.inline
+              ? list
+              : parts.content(
+                  {},
+                  props.copy ? parts.emptyRow(h.div, "Nothing here") : parts.emptyRow(h.div),
+                  list
+                )
           );
       },
     });
@@ -253,6 +258,19 @@ async function openWithArrowDown(): Promise<HTMLElement> {
 }
 
 describe("Combobox", () => {
+  it("highlights the option on the first move into an inline list without a popup", async () => {
+    mount({ inline: true });
+    await userEvent.hover(button("Before"));
+    inputElement().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(page.getByRole("option", { name: "Apple", exact: true }))
+      .toHaveAttribute("data-highlighted");
+    const target = page.getByRole("option", { name: "Banana", exact: true });
+    await userEvent.hover(target);
+    await expect.element(target).toHaveAttribute("data-highlighted");
+  });
+
   it("opens from ArrowDown into Fuse's popup in the top layer, and passes axe", async () => {
     const { host } = mount();
     await openWithArrowDown();

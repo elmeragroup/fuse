@@ -38,10 +38,9 @@
  *   for the page below, unless an input method is composing text. The first match stays
  *   highlighted (`autoHighlight: "always"`), and the highlight stays when the pointer leaves the
  *   list (`keepHighlight: true`).
- * - Pointer: a row takes the highlight when the pointer moves over it, as in Base UI, so a list
- *   drawn or scrolled under a resting pointer keeps the highlight where it was. The kit's rows take
- *   it on `pointerenter`, which the browser also fires on a row that comes under a still pointer,
- *   so the list holds that event back until the pointer moves, as Fuse's Select does.
+ * - Pointer: the first move onto a row highlights it, as in Base UI. The guard on the list
+ *   counts a move straight into the list and keeps the highlight in place when the list opens
+ *   or scrolls under a resting pointer.
  * - Pages: with `pages`, the palette has a stack, the consumer's, and `pageTrigger`, `back` and
  *   `backHint` exist. The consumer draws the top page's items and passes its `pageLabel`. The
  *   input stays mounted from page to page, so it keeps focus, and takes it back when the top page

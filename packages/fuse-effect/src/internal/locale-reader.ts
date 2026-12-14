@@ -28,7 +28,7 @@ export const makeLocaleReader = <const Family extends string>(family: Family) =>
     name: `Fuse${family}LocaleReader`,
     model: Schema.Struct({}),
     message: Schema.Never,
-    reads: { provider: { owner: LocaleProvider, optional: true } },
+    reads: { provider: { provider: LocaleProvider, optional: true } },
   }).make({
     init: () => ({}),
     update: ($) => $.model,

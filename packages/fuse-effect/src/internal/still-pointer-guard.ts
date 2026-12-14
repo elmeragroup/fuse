@@ -3,9 +3,13 @@ import { elementMount, mountPart } from "./element-mount";
 /** The pointer events a row or trigger takes for its hover highlight or its hover opening. */
 const BOUNDARY_EVENTS = ["pointerenter", "pointerleave"] as const;
 
+/** The combobox kit watches pointer movement on its list in either layout. */
+const LIST = '[role="listbox"], [role="grid"]';
+
 /** What takes the highlight on a move: a list's options and a menu's items, not a trigger. */
 const ROWS = [
   '[role="option"]',
+  '[role="gridcell"][data-combobox-item]',
   '[role="menuitem"]',
   '[role="menuitemcheckbox"]',
   '[role="menuitemradio"]',
@@ -34,6 +38,8 @@ const keyOf = (element: Element): string | Element => (element.id === "" ? eleme
 type PointerState = {
   /** Where its last `pointermove` was, or nothing before its first. */
   last: { readonly x: number; readonly y: number } | undefined;
+  /** Where the pointer just crossed into a list, before the move that may follow. */
+  entry: { readonly x: number; readonly y: number } | undefined;
   /** The row or trigger whose `pointerenter` it held back, by key. */
   held: string | Element | undefined;
   /** The rows and triggers whose `pointerenter` reached the app. */
@@ -78,6 +84,7 @@ const holdStillPointer = (root: HTMLElement) => {
     if (known !== undefined) return known;
     const state: PointerState = {
       last: undefined,
+      entry: undefined,
       held: undefined,
       entered: new WeakSet<Element>(),
       lost: new WeakSet<Element>(),
@@ -109,6 +116,26 @@ const holdStillPointer = (root: HTMLElement) => {
       .find((target): target is Element => isElement(target) && target.matches(HOVERED));
     if (hovered === undefined || ownerOf(hovered) !== root) return;
     moving.set(event, false);
+    // Effect UI 4.2.1's combobox watches moves relative to the list's pointerover. A move
+    // straight onto a row sends both events at the same point. Give only the list the previous
+    // position before the real move reaches it, so that first move counts too.
+    const entry = state.entry;
+    state.entry = undefined;
+    if (
+      entry?.x === event.clientX &&
+      entry.y === event.clientY &&
+      hovered.hasAttribute("data-combobox-item")
+    ) {
+      hovered.closest(LIST)?.dispatchEvent(
+        new PointerEvent("pointerover", {
+          pointerId: event.pointerId,
+          pointerType: event.pointerType,
+          isPrimary: event.isPrimary,
+          clientX: event.clientX - event.movementX,
+          clientY: event.clientY - event.movementY,
+        })
+      );
+    }
     const wasHeld = state.held !== undefined && keyOf(hovered) === state.held;
     const lostHighlight =
       state.lost.has(hovered) && hovered.matches(ROWS) && !hovered.hasAttribute("data-highlighted");
@@ -128,8 +155,14 @@ const holdStillPointer = (root: HTMLElement) => {
   };
   const boundary = (event: Event) => {
     if (!isPointerEvent(event, document) || !event.isTrusted || event.pointerType === "touch") return;
-    // A boundary event goes to each element the pointer enters or leaves, so only the row itself counts.
-    if (!isElement(event.target) || !event.target.matches(HOVERED) || ownerOf(event.target) !== root) return;
+    if (!isElement(event.target)) return;
+    if (event.target.matches(LIST) && ownerOf(event.target) === root) {
+      stateOf(event.pointerId).entry =
+        event.type === "pointerenter" ? { x: event.clientX, y: event.clientY } : undefined;
+      return;
+    }
+    // A boundary event reaches each element the pointer enters or leaves. Only the row itself counts.
+    if (!event.target.matches(HOVERED) || ownerOf(event.target) !== root) return;
     const state = stateOf(event.pointerId);
     const key = keyOf(event.target);
     if (event.type === "pointerleave") {
@@ -151,6 +184,7 @@ const holdStillPointer = (root: HTMLElement) => {
     const state = pointers.get(event.pointerId);
     if (state === undefined) return;
     state.last = undefined;
+    state.entry = undefined;
     state.held = undefined;
   };
   // A row loses the highlight when the kit takes its `data-highlighted` away.

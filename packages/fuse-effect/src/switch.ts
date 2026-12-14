@@ -10,9 +10,10 @@
  * - Parts: `switch` and `switch-thumb`, as React Fuse writes them, with `data-size` and
  *   `data-skeleton-part` on the track. The kit hides the thumb from the accessibility tree.
  * - Forms: the kit keeps the value in a hidden input inside the button, only while it submits one.
- *   `required` writes `aria-required` and leaves the check to the form: an unchecked required
- *   switch fails through `Validation` in the consumer's `update`, where React Fuse's blocks the
- *   browser's submit. A disabled switch, or one in a disabled `Field`, submits nothing.
+ *   `required` sets `aria-required` and adds a native checkbox beside the button in a
+ *   `display: contents` span. An unchecked required switch blocks native form submission, as in
+ *   React Fuse. A disabled switch, including one in a disabled `Field`, submits nothing and
+ *   blocks nothing. To validate in `update`, use Fuse's `Form` or set `novalidate` on the form.
  * - Focus: Fuse's self focus ring on the track. The kit's button takes focus natively.
  * - Classes: a consumer class chained on the track, before or after the part, wins over a
  *   conflicting recipe class, as React Fuse's `className` does.
