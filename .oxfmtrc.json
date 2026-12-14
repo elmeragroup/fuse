@@ -57,6 +57,8 @@
     // `generate:icons` writes these, one path array per line, and `--check` compares them byte for byte.
     "packages/fuse-core/src/icons/phosphor/**",
     "packages/fuse-effect/src/icons.ts",
+    // `generate:theme-values` writes this table, one key per line, and its test compares it byte for byte.
+    "packages/fuse/src/theme/light-theme-values.ts",
     // A link to core's flag folder, formatted there.
     "packages/fuse/flags",
     "packages/fuse/test/fixtures/icon-markup-oracle/*.json",

@@ -62,6 +62,8 @@ const EXPECTED_ENTRIES = {
   icons: { inRootBarrel: false },
   illustrations: { inRootBarrel: false, runtimeExports: ["FkasMeter"] },
   flags: { inRootBarrel: false, runtimeExports: ["flagAssets"] },
+  // Opt-in: resolved values for renderers without CSS, such as email.
+  "theme-values": { inRootBarrel: false, runtimeExports: ["buttonValues", "densityValues", "themeValues"] },
   // An installer: the host imports it bare for the Temporal it installs.
   "temporal-polyfill": { inRootBarrel: false, runtimeExports: [] },
   accordion: { inRootBarrel: true, runtimeExports: ["Accordion", "accordionVariants"] },
