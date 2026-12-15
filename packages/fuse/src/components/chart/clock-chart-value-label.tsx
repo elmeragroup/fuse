@@ -22,7 +22,7 @@ import type { ChartLayerProps, ValueFormat } from "./chart-types";
 /**
  * Props for `ClockChart.ValueLabel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartValueLabelProps = ChartLayerProps & {
   /** The value format. Defaults to the series' config `format`. */
@@ -34,7 +34,7 @@ export type ClockChartValueLabelProps = ChartLayerProps & {
  * center. The pills hide while their Marker's dots enter or tween to new data, and show once the
  * dots rest. Outside a Marker it throws `part-outside-root`.
  *
- * @beta
+ * @public
  */
 export function ClockChartValueLabel({ format, className, style }: ClockChartValueLabelProps): ReactElement {
   const marker = use(ClockMarkerContext);

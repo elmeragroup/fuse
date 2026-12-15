@@ -3,7 +3,7 @@ import { canonicalSpaces } from "../../../intl/canonical-spaces";
 /**
  * A label in two forms. Screen readers read `spoken`, and every visual place shows `text`.
  *
- * @beta
+ * @public
  */
 export type FormattedText = {
   /** The visual label, such as `−0,05 kr/kWh`. */

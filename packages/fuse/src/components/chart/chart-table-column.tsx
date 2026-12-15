@@ -26,7 +26,7 @@ import type { ChartLayerProps, ChartScalar, ValueFormat, XFormat } from "./chart
 /**
  * Props for `Chart.TableColumn`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartTableColumnProps = ChartLayerProps & {
   /** The row column to list. It names a row column, not a config key. */
@@ -64,7 +64,7 @@ function columnCell(
  * fit its cells throws `table-column-format` in development, and a column no row holds warns
  * `absent-column` there.
  *
- * @beta
+ * @public
  */
 export function ChartTableColumn({
   dataKey,

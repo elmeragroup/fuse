@@ -10,8 +10,6 @@
  * charts that share one x axis, tooltip and crosshair. `Chart.Root` reads every series from
  * `config` and never inspects its children.
  *
- * Preview: names and props can change until Fuse's first stable release.
- *
  * The errors the parts' JSDoc names, such as `unknown-key`, throw as the parts render.
  *
  * Every later chart change follows the growth rule. A new capability becomes a new part, a variant
@@ -19,15 +17,13 @@
  * prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on
  * a part below Root.
  *
- * @beta
+ * @public
  */
 export * as Chart from "./chart-parts";
 
 /**
  * `Chart` under the name area-chart consumers search for. Every part is the same component.
  *
- * Preview: names and props can change until Fuse's first stable release.
- *
  * The errors the parts' JSDoc names, such as `unknown-key`, throw as the parts render.
  *
  * Every later chart change follows the growth rule. A new capability becomes a new part, a variant
@@ -35,15 +31,13 @@ export * as Chart from "./chart-parts";
  * prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on
  * a part below Root.
  *
- * @beta
+ * @public
  */
 export * as AreaChart from "./area-chart-parts";
 
 /**
  * `Chart` under the name bar-chart consumers search for. Every part is the same component.
  *
- * Preview: names and props can change until Fuse's first stable release.
- *
  * The errors the parts' JSDoc names, such as `unknown-key`, throw as the parts render.
  *
  * Every later chart change follows the growth rule. A new capability becomes a new part, a variant
@@ -51,15 +45,13 @@ export * as AreaChart from "./area-chart-parts";
  * prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on
  * a part below Root.
  *
- * @beta
+ * @public
  */
 export * as BarChart from "./bar-chart-parts";
 
 /**
  * `Chart` under the name line-chart consumers search for. Every part is the same component.
  *
- * Preview: names and props can change until Fuse's first stable release.
- *
  * The errors the parts' JSDoc names, such as `unknown-key`, throw as the parts render.
  *
  * Every later chart change follows the growth rule. A new capability becomes a new part, a variant
@@ -67,6 +59,6 @@ export * as BarChart from "./bar-chart-parts";
  * prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on
  * a part below Root.
  *
- * @beta
+ * @public
  */
 export * as LineChart from "./line-chart-parts";

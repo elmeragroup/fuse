@@ -21,14 +21,14 @@ import type { TourRecord, TourRecords, TourStatus } from "./tour-records";
 /**
  * Who started a run: the user, through a control, or `useAutoStartTour`.
  *
- * @beta
+ * @public
  */
 export type TourOrigin = "user" | "auto";
 
 /**
  * What a run shows: the tour's steps in order, or one step on its own, as a checklist task's tip.
  *
- * @beta
+ * @public
  */
 export type TourRunMode = "sequence" | "step";
 
@@ -81,7 +81,7 @@ export type TourSessionState = {
  * - `step-done`: the user finished a run of one step, or the step's task.
  * - `error`: a part or a consumer callback threw.
  *
- * @beta
+ * @public
  */
 export type TourEndReason =
   | "completed"
@@ -109,7 +109,7 @@ export type TourEnding = {
 /**
  * A record a transition changed, which the session writes to storage.
  *
- * @beta
+ * @public
  */
 export type TourRecordChange = {
   /** The tour's id. */
@@ -137,14 +137,14 @@ export type TourTransition = {
  * - `completed`, `dismissed`: the tour's record has that status.
  * - `snoozed`: an outside press or an error ended the tour on this page.
  *
- * @beta
+ * @public
  */
 export type TourState = "unknown" | "idle" | "active" | TourStatus | "snoozed";
 
 /**
  * Why a start was refused.
  *
- * @beta
+ * @public
  */
 export type TourStartRefusal = "busy" | "not-ready" | "finished" | "snoozed" | "cooldown" | "no-steps";
 

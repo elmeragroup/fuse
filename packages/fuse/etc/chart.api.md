@@ -155,7 +155,7 @@ declare namespace Chart {
     }
 }
 
-// @beta
+// @public
 export type ChartAccessibleName = {
     "aria-label": string;
     "aria-labelledby"?: never;
@@ -164,98 +164,98 @@ export type ChartAccessibleName = {
     "aria-label"?: never;
 };
 
-// @beta
+// @public
 function ChartActiveDot(input: ChartActiveDotProps): ReactElement;
 
-// @beta
+// @public
 export type ChartActiveDotProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "ring" | "halo" | "ping";
 };
 
-// @beta
+// @public
 function ChartActiveValue(input: ChartActiveValueProps): ReactElement;
 
-// @beta
+// @public
 function ChartActiveValueLine(input: ChartActiveValueLineProps): ReactElement;
 
-// @beta
+// @public
 export type ChartActiveValueLineProps = ChartLayerProps & {
     dataKey: string;
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartActiveValueProps = ChartLayerProps & {
     dataKey: string;
     fallback?: ChartFallback;
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ChartArea(input: ChartAreaProps): ReactElement;
 
-// @beta
+// @public
 export type ChartAreaProps = ChartLayerProps & {
     dataKey: string;
     variant?: "gradient" | "gradient-reverse" | "solid" | "dotted" | "lines" | "hatched";
     curve?: ChartCurve;
 };
 
-// @beta
+// @public
 function ChartBackground(input: ChartBackgroundProps): ReactElement;
 
-// @beta
+// @public
 export type ChartBackgroundPattern = "dots" | "grid" | "cross-hatch" | "diagonal-lines" | "plus" | "falling-triangles" | "4-pointed-star" | "tiny-checkers" | "overlapping-circles" | "wiggle-lines" | "bubbles";
 
-// @beta
+// @public
 export type ChartBackgroundProps = ChartLayerProps & {
     variant?: ChartBackgroundPattern;
 };
 
-// @beta
+// @public
 function ChartBar(input: ChartBarProps): ReactElement;
 
-// @beta
+// @public
 function ChartBarGroup(input: ChartBarGroupProps): ReactElement;
 
-// @beta
+// @public
 export type ChartBarGroupProps = ChartLayerProps & {
     series: readonly string[];
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartBarProps = ChartLayerProps & {
     dataKey: string;
     emphasis?: ChartDatum;
     emphasisLabel?: string;
 };
 
-// @beta
+// @public
 export type ChartBarVariant = "default" | "hatched" | "duotone" | "duotone-reverse" | "gradient" | "striped" | "blocks" | "expandable" | "isometric";
 
-// @beta
+// @public
 export type ChartCategoricalRole = `chart-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 
-// @beta
+// @public
 export type ChartCategoryConfigCheck<TConfig, TCategory> = (string extends TCategory | keyof TConfig ? unknown : { readonly [K in TCategory & string]: ChartSeriesConfig; } & { readonly [K in Exclude<keyof TConfig, TCategory>]: {
         readonly "PieChart config keys must name categories of data": never;
     }; }) & ChartPolarFieldCheck<TConfig>;
 
-// @beta
+// @public
 export type ChartCategoryKey<TRow> = ChartKeyOf<TRow, string>;
 
-// @beta
+// @public
 export type ChartChangeEventDetails<TReason extends string> = {
     readonly reason: TReason;
     readonly event: Event | undefined;
 };
 
-// @beta
+// @public
 export type ChartClockCycle = "day" | "week" | "year";
 
-// @beta
+// @public
 export type ChartClockFieldCheck<TConfig, TCycle extends ChartClockCycle = ChartClockCycle> = string extends keyof TConfig ? unknown : { readonly [K in keyof TConfig]: TConfig[K] extends {
         barVariant: infer B;
     } ? B extends "default" | "gradient" ? TConfig[K] extends {
@@ -270,87 +270,87 @@ export type ChartClockFieldCheck<TConfig, TCycle extends ChartClockCycle = Chart
         readonly "ClockChart series intervals nest in the cycle": ChartClockInterval<TCycle>;
     } : unknown; };
 
-// @beta
+// @public
 export type ChartClockInterval<TCycle extends ChartClockCycle> = TCycle extends "day" ? "quarter-hour" | "hour" : TCycle extends "week" ? "hour" | "day" : "hour" | "day" | "month";
 
-// @beta
+// @public
 export type ChartColor = ChartRole | ChartScale | ChartThresholdColor | readonly [ChartRole, ChartRole, ...ChartRole[]];
 
-// @beta
+// @public
 export type ChartConfig = {
     readonly [key: string]: ChartSeriesConfig;
 };
 
-// @beta
+// @public
 function ChartCrosshair(input: ChartCrosshairProps): ReactElement;
 
-// @beta
+// @public
 export type ChartCrosshairProps = ChartLayerProps & {
     variant?: "line" | "band";
     fade?: "both" | "top" | "bottom" | "none";
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartCurve = "linear" | "monotone" | "monotone-y" | "natural" | "step" | "step-before" | "step-after" | "bump" | "basis";
 
-// @beta
+// @public
 export type ChartDatum = ChartFallback | {
     readonly x: ChartX | readonly ChartX[];
 };
 
-// @beta
+// @public
 export type ChartDivergingRole = `chart-diverging-${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
 
-// @beta
+// @public
 export type ChartDomProps<E extends keyof JSX.IntrinsicElements> = Omit<useRender.ComponentProps<E>, "color" | "content" | "style"> & {
     style?: ChartStyle;
 };
 
-// @beta
+// @public
 function ChartDots(input: ChartDotsProps): ReactElement;
 
-// @beta
+// @public
 export type ChartDotsProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "ring" | "halo";
 };
 
-// @beta
+// @public
 function ChartEmpty(props: ChartEmptyProps): ReactElement;
 
-// @beta
+// @public
 export type ChartEmptyProps = ChartDomProps<"div">;
 
-// @beta
+// @public
 export type ChartFallback = "first" | "last" | "min" | "max" | "now";
 
-// @beta
+// @public
 export type ChartFigureProps = Omit<ComponentProps<"figure">, "children" | "color" | "content" | "hidden" | "style" | "aria-label" | "aria-labelledby"> & {
     style?: ChartStyle;
 };
 
-// @beta
+// @public
 export type ChartFractionDigits = {
     readonly minimumFractionDigits?: number;
     readonly maximumFractionDigits?: number;
 };
 
-// @beta
+// @public
 export type ChartGaugeRole = ChartCategoricalRole | ChartSentimentRole;
 
-// @beta
+// @public
 function ChartGlow(input: ChartGlowProps): ReactElement;
 
-// @beta
+// @public
 export type ChartGlowProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ChartGrid(input: ChartGridProps): ReactElement;
 
-// @beta
+// @public
 export type ChartGridProps = ChartLayerProps & {
     orientation?: "horizontal" | "vertical" | "both";
     variant?: "solid" | "dashed";
@@ -359,85 +359,85 @@ export type ChartGridProps = ChartLayerProps & {
 // @internal
 type ChartHasFiveKeys<U> = [U] extends [never] ? false : string extends U ? false : [ChartWithoutOne<ChartWithoutOne<ChartWithoutOne<ChartWithoutOne<U>>>>] extends [never] ? false : true;
 
-// @beta
+// @public
 function ChartHeadline(input: ChartHeadlineProps): ReactElement;
 
-// @beta
+// @public
 export type ChartHeadlineProps = ChartDomProps<"div">;
 
-// @beta
+// @public
 export type ChartInstant = Date | number;
 
-// @beta
+// @public
 export type ChartIntro = "left" | "right" | "center" | "edges" | "none";
 
-// @beta
+// @public
 export type ChartKeyOf<TRow, TValue> = string extends keyof TRow ? string : { [K in keyof TRow]-?: TRow[K] extends TValue ? K : never; }[keyof TRow] & string;
 
-// @beta
+// @public
 export type ChartLayerProps = {
     className?: string;
     style?: ChartStyle;
 };
 
-// @beta
+// @public
 function ChartLegend(input: ChartLegendProps): ReactElement;
 
-// @beta
+// @public
 function ChartLegendItem(input: ChartLegendItemProps): ReactElement;
 
-// @beta
+// @public
 export type ChartLegendItemProps = ChartDomProps<"li"> & {
     dataKey?: string;
 };
 
-// @beta
+// @public
 export type ChartLegendProps = ChartDomProps<"ul"> & {
     side?: "top" | "bottom" | "start" | "end";
 };
 
-// @beta
+// @public
 function ChartLegendShare(input: ChartLegendShareProps): ReactElement;
 
-// @beta
+// @public
 export type ChartLegendShareProps = ChartDomProps<"span"> & {
     dataKey?: string;
     format?: ChartFractionDigits;
 };
 
-// @beta
+// @public
 function ChartLegendToggle(input: ChartLegendToggleProps): ReactElement;
 
-// @beta
+// @public
 function ChartLegendToggleGroup(input: ChartLegendToggleGroupProps): ReactElement;
 
-// @beta
+// @public
 export type ChartLegendToggleGroupProps = ChartLayerProps & {
     "aria-label"?: string;
     side?: ChartLegendProps["side"];
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartLegendToggleProps = ChartLayerProps & {
     dataKey: string;
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ChartLegendValue(input: ChartLegendValueProps): ReactElement;
 
-// @beta
+// @public
 export type ChartLegendValueProps = ChartDomProps<"span"> & {
     dataKey?: string;
     fallback?: ChartFallback;
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ChartLine(input: ChartLineProps): ReactElement;
 
-// @beta
+// @public
 export type ChartLinearScaleProps = {
     xScale: "linear";
     xFormat?: ValueFormat;
@@ -453,17 +453,17 @@ export type ChartLinearScaleProps = {
     defaultActiveX?: number;
 };
 
-// @beta
+// @public
 export type ChartLineProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "dashed" | "flowing" | "quiet";
     curve?: ChartCurve;
 };
 
-// @beta
+// @public
 function ChartMarker(input: ChartMarkerProps): ReactElement;
 
-// @beta
+// @public
 export type ChartMarkerProps = ChartLayerProps & {
     dataKey: string;
     at: ChartDatum;
@@ -471,10 +471,10 @@ export type ChartMarkerProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ChartPanel(input: ChartPanelProps): ReactElement;
 
-// @beta
+// @public
 export type ChartPanelProps = ChartLayerProps & {
     series: readonly string[];
     yBaseline?: "zero" | "none";
@@ -482,10 +482,10 @@ export type ChartPanelProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartPeriod = readonly [start: ChartInstant, end: ChartInstant];
 
-// @beta
+// @public
 export type ChartPoint = {
     readonly index: number;
     readonly x: string | number | Date;
@@ -495,10 +495,10 @@ export type ChartPoint = {
     readonly quality: Readonly<Record<string, ChartQuality>>;
 };
 
-// @beta
+// @public
 export type ChartPolarColor = ChartPolarRole | readonly [ChartPolarRole, ChartPolarRole, ...ChartPolarRole[]];
 
-// @beta
+// @public
 export type ChartPolarFieldCheck<TConfig> = string extends keyof TConfig ? unknown : { readonly [K in keyof TConfig]: TConfig[K] extends {
         stack: unknown;
     } | {
@@ -517,27 +517,27 @@ export type ChartPolarFieldCheck<TConfig> = string extends keyof TConfig ? unkno
         readonly "PieChart and RadialChart colors are categorical or sequential roles, chart-other, or lists of them": never;
     }; };
 
-// @beta
+// @public
 export type ChartPolarRole = ChartCategoricalRole | ChartSequentialRole | "chart-other";
 
-// @beta
+// @public
 export type ChartPolarTooltipProps = ChartLayerProps & {
     variant?: "default" | "frosted";
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartQuality = "measured" | "estimated" | "corrected" | "missing";
 
-// @beta
+// @public
 export type ChartQualityKey<TRow> = ChartKeyOf<TRow, ChartQuality | null | undefined>;
 
-// @beta
+// @public
 export type ChartRadarCap<TConfig> = ChartHasFiveKeys<keyof TConfig & string> extends true ? {
     readonly "RadarChart draws at most 4 series": never;
 } : unknown;
 
-// @beta
+// @public
 export type ChartRadarFieldCheck<TConfig> = string extends keyof TConfig ? unknown : { readonly [K in keyof TConfig]: TConfig[K] extends {
         stack: unknown;
     } | {
@@ -552,10 +552,10 @@ export type ChartRadarFieldCheck<TConfig> = string extends keyof TConfig ? unkno
         readonly "RadarChart colors are roles or role lists, never a scale or a threshold": never;
     }; };
 
-// @beta
+// @public
 function ChartReferenceArea(input: ChartReferenceAreaProps): ReactElement;
 
-// @beta
+// @public
 export type ChartReferenceAreaProps = ChartLayerProps & ({
     y1: number;
     y2: number;
@@ -573,10 +573,10 @@ export type ChartReferenceAreaProps = ChartLayerProps & ({
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ChartReferenceLine(input: ChartReferenceLineProps): ReactElement;
 
-// @beta
+// @public
 export type ChartReferenceLineProps = ChartLayerProps & ({
     y: number;
     x?: never;
@@ -591,21 +591,21 @@ export type ChartReferenceLineProps = ChartLayerProps & ({
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ChartReveal(input: ChartRevealProps): ReactElement;
 
-// @beta
+// @public
 export type ChartRevealProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartRole = ChartCategoricalRole | ChartSequentialRole | ChartDivergingRole | ChartSentimentRole | "chart-other";
 
-// @beta
+// @public
 function ChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TXKey extends ChartXKey<TRow>>(input: ChartRootProps<TRow, TConfig, TXKey, ChartXAxisKind>): ReactElement;
 
-// @beta
+// @public
 export type ChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig extends ChartConfig = ChartConfig, TXKey extends ChartXKey<TRow> = ChartXKey<TRow>, TAxis extends ChartXAxisKind = "slot"> = ChartAccessibleName & ChartFigureProps & ChartSelectionProps<keyof TConfig & string> & ChartXScaleProps<TRow[TXKey], TAxis> & {
     data: readonly TRow[];
     config: TConfig & ChartSeriesConfigCheck<TConfig, TRow>;
@@ -619,21 +619,21 @@ export type ChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig ext
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type ChartRow = {
     readonly [key: string]: ChartScalar;
 };
 
-// @beta
+// @public
 export type ChartRowOf<TRow> = { readonly [K in keyof TRow]: ChartScalar; };
 
-// @beta
+// @public
 export type ChartScalar = string | number | boolean | Date | null | undefined;
 
-// @beta
+// @public
 export type ChartScale = "chart-seq" | "chart-diverging";
 
-// @beta
+// @public
 export type ChartScatterFieldCheck<TConfig> = string extends keyof TConfig ? unknown : { readonly [K in keyof TConfig]: TConfig[K] extends {
         stack: unknown;
     } | {
@@ -654,23 +654,23 @@ export type ChartScatterFieldCheck<TConfig> = string extends keyof TConfig ? unk
         readonly "ScatterChart colors are single roles, never a scale, a role list or a threshold": never;
     }; };
 
-// @beta
+// @public
 export type ChartSelectionChangeReason = "legend" | "plot" | "keyboard";
 
-// @beta
+// @public
 export type ChartSelectionProps<TKey extends string> = {
     selectedKey?: TKey | null;
     defaultSelectedKey?: TKey | null;
     onSelectedKeyChange?: (key: TKey | null, details: ChartChangeEventDetails<ChartSelectionChangeReason>) => void;
 };
 
-// @beta
+// @public
 export type ChartSentimentRole = "chart-sentiment-positive" | "chart-sentiment-negative";
 
-// @beta
+// @public
 export type ChartSequentialRole = `chart-seq-${1 | 2 | 3 | 4 | 5 | 6 | 7}`;
 
-// @beta
+// @public
 export type ChartSeriesConfig = {
     label: string | FormattedText;
     color: ChartColor;
@@ -684,7 +684,7 @@ export type ChartSeriesConfig = {
     interval?: Interval;
 };
 
-// @beta
+// @public
 export type ChartSeriesConfigCheck<TConfig, TRow> = string extends keyof TConfig ? unknown : { readonly [K in keyof TConfig]: K extends ChartSeriesKey<TRow> ? TConfig[K] extends {
         qualityKey: infer Q extends string;
     } ? string extends Q ? unknown : Q extends ChartQualityKey<TRow> ? unknown : {
@@ -693,43 +693,43 @@ export type ChartSeriesConfigCheck<TConfig, TRow> = string extends keyof TConfig
         readonly "Chart config keys must name number columns of data": never;
     }; };
 
-// @beta
+// @public
 function ChartSeriesIcon(input: ChartSeriesIconProps): ReactElement;
 
-// @beta
+// @public
 export type ChartSeriesIconProps = ChartDomProps<"span"> & {
     dataKey?: string;
 };
 
-// @beta
+// @public
 export type ChartSeriesKey<TRow> = ChartKeyOf<TRow, number | null | undefined>;
 
-// @beta
+// @public
 function ChartSeriesLabel(input: ChartSeriesLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ChartSeriesLabelProps = ChartDomProps<"span"> & {
     dataKey?: string;
 };
 
-// @beta
+// @public
 function ChartSkeleton(input: ChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type ChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     variant?: "bar" | "line" | "area";
     label?: string;
 };
 
-// @beta
+// @public
 function ChartSlotLabel(input: ChartSlotLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ChartSlotLabelProps = ChartLayerProps & {
     format?: XFormat;
 };
 
-// @beta
+// @public
 export type ChartSlotScaleProps<TX> = {
     xScale?: "band" | "point";
     orientation?: "vertical" | "horizontal";
@@ -740,10 +740,10 @@ export type ChartSlotScaleProps<TX> = {
     xInclude?: never;
 } & ChartTimeAxisProps<TX>;
 
-// @beta
+// @public
 export type ChartStyle = CSSProperties & ChartStyleVars;
 
-// @beta
+// @public
 export type ChartStyleVars = {
     "--chart-plot-height"?: string;
     "--chart-row-height"?: string;
@@ -769,29 +769,29 @@ export type ChartStyleVars = {
     readonly [key: `--chart-color-${string}`]: string;
 };
 
-// @beta
+// @public
 function ChartSwatch(input: ChartSwatchProps): ReactElement;
 
-// @beta
+// @public
 export type ChartSwatchProps = ChartDomProps<"span"> & {
     dataKey?: string;
     variant?: "square" | "circle" | "square-outline" | "circle-outline" | "line" | "bar";
 };
 
-// @beta
+// @public
 function ChartTable(props: ChartTableProps): ReactElement;
 
-// @beta
+// @public
 function ChartTableColumn(input: ChartTableColumnProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTableColumnProps = ChartLayerProps & {
     dataKey: string;
     header: string;
     format?: ValueFormat | XFormat;
 };
 
-// @beta
+// @public
 export type ChartTableProps = ChartLayerProps & {
     caption?: string;
     xHeader?: string;
@@ -800,28 +800,28 @@ export type ChartTableProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ChartTakeaway(input: ChartTakeawayProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTakeawayProps = Omit<ChartDomProps<"p">, "children"> & {
     children: string | number | readonly (string | number)[];
 };
 
-// @beta
+// @public
 export type ChartThresholdColor = {
     threshold: number;
     below: ChartThresholdSide;
     above: ChartThresholdSide;
 };
 
-// @beta
+// @public
 export type ChartThresholdSide = {
     color: ChartRole;
     label: string;
 };
 
-// @beta
+// @public
 export type ChartTimeAxisProps<TX> = [TX] extends [string] ? {
     interval?: never;
     period?: never;
@@ -834,7 +834,7 @@ export type ChartTimeAxisProps<TX> = [TX] extends [string] ? {
     interval?: Interval;
 } & ChartTimeFields;
 
-// @beta
+// @public
 export type ChartTimeFields = {
     period?: ChartPeriod;
     now?: ChartInstant;
@@ -842,66 +842,66 @@ export type ChartTimeFields = {
     xFormat?: XFormat;
 };
 
-// @beta
+// @public
 export type ChartTone = "default" | "muted" | "error";
 
-// @beta
+// @public
 function ChartTooltip(input: ChartTooltipProps): ReactElement;
 
-// @beta
+// @public
 function ChartTooltipItems(input: ChartTooltipItemsProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTooltipItemsProps = ChartDomProps<"div">;
 
-// @beta
+// @public
 function ChartTooltipLabel(input: ChartTooltipLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTooltipLabelProps = Omit<ChartDomProps<"span">, "render"> & {
     format?: XFormat;
     render?: useRender.ComponentProps<"span">["render"];
 };
 
-// @beta
+// @public
 export type ChartTooltipProps = ChartLayerProps & {
     variant?: "default" | "frosted";
     anchor?: "point" | "top";
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ChartTooltipShare(input: ChartTooltipShareProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTooltipShareProps = ChartDomProps<"span"> & {
     dataKey?: string;
     format?: ChartFractionDigits;
 };
 
-// @beta
+// @public
 function ChartTooltipTotal(props: ChartTooltipTotalProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTooltipTotalProps = ChartDomProps<"div"> & {
     stack?: string;
     label?: string;
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ChartTooltipValue(input: ChartTooltipValueProps): ReactElement;
 
-// @beta
+// @public
 export type ChartTooltipValueProps = ChartDomProps<"span"> & {
     dataKey?: string;
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ChartValueLabel(input: ChartValueLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ChartValueLabelProps = ChartLayerProps & {
     format?: ValueFormat;
 };
@@ -909,38 +909,38 @@ export type ChartValueLabelProps = ChartLayerProps & {
 // @internal
 type ChartWithoutOne<U> = Exclude<U, ((U extends unknown ? (pick: () => U) => void : never) extends ((pick: infer I) => void) ? I : never) extends (() => infer R) ? R : never>;
 
-// @beta
+// @public
 export type ChartX = string | number | Date;
 
-// @beta
+// @public
 function ChartXAxis(input: ChartXAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ChartXAxisKind = "slot" | "linear";
 
-// @beta
+// @public
 export type ChartXAxisProps = ChartLayerProps & {
     format?: XFormat;
     label?: string;
     tick?: "none" | "dot";
 };
 
-// @beta
+// @public
 export type ChartXKey<TRow> = ChartKeyOf<TRow, ChartX>;
 
-// @beta
+// @public
 export type ChartXRange<TX> = readonly [first: ChartXValue<TX>, last: ChartXValue<TX>];
 
-// @beta
+// @public
 export type ChartXScaleProps<TX, TAxis extends ChartXAxisKind = ChartXAxisKind> = ("slot" extends TAxis ? ChartSlotScaleProps<TX> : never) | ("linear" extends TAxis ? [TX] extends [string] ? never : [TX] extends [number] ? ChartLinearScaleProps : [TX] extends [ChartInstant] ? never : ChartLinearScaleProps : never);
 
-// @beta
+// @public
 export type ChartXValue<TX> = [TX] extends [string] ? TX : [TX] extends [ChartInstant] ? ChartInstant : ChartX;
 
-// @beta
+// @public
 function ChartYAxis(input: ChartYAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ChartYAxisProps = ChartLayerProps & {
     format?: ValueFormat;
     label?: string;
@@ -992,100 +992,100 @@ declare namespace ClockChart {
     }
 }
 
-// @beta
+// @public
 function ClockChartActiveDot(input: ClockChartActiveDotProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartActiveDotProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "ring" | "halo" | "ping";
 };
 
-// @beta
+// @public
 function ClockChartActiveValue(input: ClockChartActiveValueProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartActiveValueProps = ChartLayerProps & {
     dataKey: string;
     fallback?: ChartFallback;
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ClockChartAngleAxis(input: ClockChartAngleAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartAngleAxisProps = ChartLayerProps & {
     format?: XFormat;
 };
 
-// @beta
+// @public
 function ClockChartArea(input: ClockChartAreaProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartAreaProps = ChartLayerProps & {
     dataKey: string;
     variant?: "gradient" | "gradient-reverse" | "solid" | "dotted" | "lines" | "hatched";
     curve?: ChartCurve;
 };
 
-// @beta
+// @public
 function ClockChartCenter(input: ClockChartCenterProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartCenterProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ClockChartColumn(input: ClockChartColumnProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartColumnProps = ChartLayerProps & {
     dataKey: string;
     emphasis?: ChartDatum;
     emphasisLabel?: string;
 };
 
-// @beta
+// @public
 function ClockChartDots(input: ClockChartDotsProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartDotsProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "ring" | "halo";
 };
 
-// @beta
+// @public
 function ClockChartGlow(input: ClockChartGlowProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartGlowProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ClockChartGrid(input: ClockChartGridProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartGridProps = ChartLayerProps & {
     variant?: "solid" | "dashed";
 };
 
-// @beta
+// @public
 function ClockChartLine(input: ClockChartLineProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartLineProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "dashed" | "flowing" | "quiet";
     curve?: ChartCurve;
 };
 
-// @beta
+// @public
 function ClockChartMarker(input: ClockChartMarkerProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartMarkerProps = ChartLayerProps & {
     dataKey: string;
     at: ChartDatum;
@@ -1093,27 +1093,27 @@ export type ClockChartMarkerProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ClockChartNow(input: ClockChartNowProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartNowProps = ChartLayerProps & {
     label?: string;
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ClockChartRadiusAxis(input: ClockChartRadiusAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartRadiusAxisProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ClockChartReferenceArea(input: ClockChartReferenceAreaProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartReferenceAreaProps = ChartLayerProps & ({
     y1: number;
     y2: number;
@@ -1131,10 +1131,10 @@ export type ClockChartReferenceAreaProps = ChartLayerProps & ({
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ClockChartReferenceLine(input: ClockChartReferenceLineProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartReferenceLineProps = ChartLayerProps & ({
     y: number;
     x?: never;
@@ -1149,10 +1149,10 @@ export type ClockChartReferenceLineProps = ChartLayerProps & ({
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ClockChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TXKey extends ChartKeyOf<TRow, ChartInstant>, const TCycle extends ChartClockCycle>(input: ClockChartRootProps<TRow, TConfig, TXKey, TCycle>): ReactElement;
 
-// @beta
+// @public
 export type ClockChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig extends ChartConfig = ChartConfig, TXKey extends ChartKeyOf<TRow, ChartInstant> = ChartKeyOf<TRow, ChartInstant>, TCycle extends ChartClockCycle = ChartClockCycle> = ChartAccessibleName & ChartFigureProps & ChartSelectionProps<keyof TConfig & string> & {
     data: readonly TRow[];
     config: TConfig & ChartSeriesConfigCheck<TConfig, TRow> & ChartClockFieldCheck<TConfig, TCycle>;
@@ -1175,52 +1175,52 @@ export type ClockChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfi
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ClockChartScrubber(input: ClockChartScrubberProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartScrubberProps = ChartLayerProps & {
     variant?: "line" | "band";
 };
 
-// @beta
+// @public
 function ClockChartSkeleton(input: ClockChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     label?: string;
 };
 
-// @beta
+// @public
 function ClockChartTable(props: ChartTableProps): ReactElement;
 
-// @beta
+// @public
 function ClockChartTooltip(input: ChartPolarTooltipProps): ReactElement;
 
-// @beta
+// @public
 function ClockChartTooltipTotal(props: ChartTooltipTotalProps): ReactElement;
 
-// @beta
+// @public
 function ClockChartValueLabel(input: ClockChartValueLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ClockChartValueLabelProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 export function formatChartSlot(at: ChartInstant, interval: Interval, options: {
     readonly locale: SupportedLocale;
     readonly timeZone: string;
     readonly format?: XFormat;
 }): FormattedText;
 
-// @beta
+// @public
 export function formatChartValue(value: number, format: ValueFormat | undefined, options: {
     readonly locale: SupportedLocale;
 }): FormattedText;
 
-// @beta
+// @public
 export type FormattedText = {
     readonly text: string;
     readonly spoken: string;
@@ -1248,80 +1248,80 @@ declare namespace GaugeChart {
     }
 }
 
-// @beta
+// @public
 function GaugeChartCenter(input: GaugeChartCenterProps): ReactElement;
 
-// @beta
+// @public
 function GaugeChartCenterLabel(input: GaugeChartCenterLabelProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartCenterLabelProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type GaugeChartCenterProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function GaugeChartCenterValue(input: GaugeChartCenterValueProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartCenterValueProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function GaugeChartDots(input: GaugeChartDotsProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartDotsProps = ChartLayerProps & {
     color?: ChartGaugeRole;
     rings?: number;
     variant?: "even" | "fade";
 };
 
-// @beta
+// @public
 function GaugeChartEmpty(props: GaugeChartEmptyProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartEmptyProps = ChartDomProps<"div">;
 
-// @beta
+// @public
 function GaugeChartFill(input: GaugeChartFillProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartFillProps = ChartLayerProps & {
     color?: ChartGaugeRole;
 };
 
-// @beta
+// @public
 function GaugeChartGlow(input: GaugeChartGlowProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartGlowProps = GaugeChartFillProps;
 
-// @beta
+// @public
 function GaugeChartNeedle(input: GaugeChartNeedleProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartNeedleProps = ChartLayerProps & {
     variant?: "line" | "triangle";
 };
 
-// @beta
+// @public
 function GaugeChartProgressRing(input: GaugeChartProgressRingProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartProgressRingProps = ChartLayerProps & {
     color?: ChartGaugeRole;
 };
 
-// @beta
+// @public
 function GaugeChartRoot(props: GaugeChartRootProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartRootProps = ChartAccessibleName & ChartFigureProps & {
     value: number | null;
     min?: number;
@@ -1333,10 +1333,10 @@ export type GaugeChartRootProps = ChartAccessibleName & ChartFigureProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function GaugeChartRuler(input: GaugeChartRulerProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartRulerProps = ChartLayerProps & {
     variant?: "inside" | "outside";
     ticks?: number;
@@ -1344,44 +1344,44 @@ export type GaugeChartRulerProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function GaugeChartSector(input: GaugeChartSectorProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartSectorProps = ChartLayerProps & {
     color?: ChartGaugeRole;
     variant?: "conic" | "radial" | "flat";
 };
 
-// @beta
+// @public
 function GaugeChartSkeleton(input: GaugeChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     startAngle?: number;
     endAngle?: number;
     label?: string;
 };
 
-// @beta
+// @public
 function GaugeChartTrack(input: GaugeChartTrackProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartTrackProps = ChartLayerProps & {
     variant?: "notches" | "solid";
 };
 
-// @beta
+// @public
 function GaugeChartZone(input: GaugeChartZoneProps): ReactElement;
 
-// @beta
+// @public
 export type GaugeChartZoneProps = ChartLayerProps & {
     from: number;
     to: number;
     color: ChartGaugeRole;
 };
 
-// @beta
+// @public
 export type Interval = "second" | "minute" | "quarter-hour" | "hour" | "day" | "week" | "month" | "year";
 
 declare namespace LineChart {
@@ -1451,64 +1451,64 @@ declare namespace LiveLineChart {
     }
 }
 
-// @beta
+// @public
 function LiveLineChartArea(input: LiveLineChartAreaProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartAreaProps = ChartLayerProps & {
     curve?: LiveLineChartCurve;
     variant?: "gradient" | "solid";
 };
 
-// @beta
+// @public
 function LiveLineChartBadge(input: LiveLineChartBadgeProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartBadgeProps = ChartLayerProps;
 
-// @beta
+// @public
 function LiveLineChartCrosshair(input: LiveLineChartCrosshairProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartCrosshairProps = ChartLayerProps;
 
-// @beta
+// @public
 export type LiveLineChartCurve = "monotone" | "linear" | "step" | "step-before" | "step-after" | "bump" | "basis";
 
-// @beta
+// @public
 function LiveLineChartGrid(input: LiveLineChartGridProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartGridProps = ChartLayerProps & {
     variant?: "solid" | "dashed";
 };
 
-// @beta
+// @public
 function LiveLineChartLine(input: LiveLineChartLineProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartLineProps = ChartLayerProps & {
     curve?: LiveLineChartCurve;
 };
 
-// @beta
+// @public
 function LiveLineChartLiveDot(input: LiveLineChartLiveDotProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartLiveDotProps = ChartLayerProps & {
     variant?: "ping" | "default";
 };
 
-// @beta
+// @public
 export type LiveLineChartPoint = {
     readonly time: ChartInstant;
     readonly value: number;
 };
 
-// @beta
+// @public
 function LiveLineChartRoot(input: LiveLineChartRootProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartRootProps = ChartAccessibleName & ChartFigureProps & {
     data: readonly LiveLineChartPoint[];
     value?: number;
@@ -1523,39 +1523,39 @@ export type LiveLineChartRootProps = ChartAccessibleName & ChartFigureProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function LiveLineChartTable(input: LiveLineChartTableProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartTableProps = ChartLayerProps & {
     caption?: string;
     showLabel?: string;
     hideLabel?: string;
 };
 
-// @beta
+// @public
 export type LiveLineChartTimeFormat = Exclude<XFormat, "hour-range" | "time-range">;
 
-// @beta
+// @public
 function LiveLineChartTooltip(input: LiveLineChartTooltipProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartTooltipProps = ChartLayerProps & {
     variant?: "default" | "frosted";
 };
 
-// @beta
+// @public
 function LiveLineChartXAxis(input: LiveLineChartXAxisProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartXAxisProps = ChartLayerProps & {
     format?: LiveLineChartTimeFormat;
 };
 
-// @beta
+// @public
 function LiveLineChartYAxis(input: LiveLineChartYAxisProps): ReactElement;
 
-// @beta
+// @public
 export type LiveLineChartYAxisProps = ChartLayerProps & {
     format?: ValueFormat;
     side?: "start" | "end";
@@ -1598,83 +1598,83 @@ declare namespace PieChart {
     }
 }
 
-// @beta
+// @public
 function PieChartCenter(input: PieChartCenterProps): ReactElement;
 
-// @beta
+// @public
 function PieChartCenterLabel(input: PieChartCenterLabelProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartCenterLabelProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function PieChartCenterMax(input: PieChartCenterMaxProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartCenterMaxProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function PieChartCenterName(input: PieChartCenterNameProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartCenterNameProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type PieChartCenterProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function PieChartCenterShare(input: PieChartCenterShareProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartCenterShareProps = ChartLayerProps & {
     format?: ChartFractionDigits;
 };
 
-// @beta
+// @public
 function PieChartCenterValue(input: PieChartCenterValueProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartCenterValueProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function PieChartGlow(input: PieChartGlowProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartGlowProps = ChartLayerProps & {
     dataKey: string;
 };
 
-// @beta
+// @public
 function PieChartLabels(input: PieChartLabelsProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartLabelsProps = ChartLayerProps & {
     position?: "inside" | "outside";
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function PieChartPie(input: PieChartPieProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartPieProps = ChartLayerProps & {
     cornerRadius?: number;
 };
 
-// @beta
+// @public
 function PieChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TNameKey extends ChartCategoryKey<TRow>, TValueKey extends ChartSeriesKey<TRow>>(props: PieChartRootProps<TRow, TConfig, TNameKey, TValueKey>): ReactElement;
 
-// @beta
+// @public
 export type PieChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig extends ChartConfig = ChartConfig, TNameKey extends ChartCategoryKey<TRow> = ChartCategoryKey<TRow>, TValueKey extends ChartSeriesKey<TRow> = ChartSeriesKey<TRow>> = ChartAccessibleName & ChartFigureProps & ChartSelectionProps<keyof TConfig & string> & {
     data: readonly TRow[];
     config: TConfig & ChartCategoryConfigCheck<TConfig, TRow[TNameKey]>;
@@ -1695,25 +1695,25 @@ export type PieChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig 
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function PieChartSkeleton(input: PieChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     innerRadius?: number;
     label?: string;
 };
 
-// @beta
+// @public
 function PieChartTable(props: ChartTableProps): ReactElement;
 
-// @beta
+// @public
 function PieChartTooltip(props: ChartPolarTooltipProps): ReactElement;
 
-// @beta
+// @public
 function PieChartTrack(input: PieChartTrackProps): ReactElement;
 
-// @beta
+// @public
 export type PieChartTrackProps = ChartLayerProps;
 
 declare namespace RadarChart {
@@ -1751,74 +1751,74 @@ declare namespace RadarChart {
     }
 }
 
-// @beta
+// @public
 function RadarChartActiveDot(input: RadarChartActiveDotProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartActiveDotProps = ChartLayerProps & {
     dataKey: string;
 };
 
-// @beta
+// @public
 function RadarChartAngleAxis(input: RadarChartAngleAxisProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartAngleAxisProps = ChartLayerProps;
 
-// @beta
+// @public
 function RadarChartArea(input: RadarChartAreaProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartAreaProps = ChartLayerProps & {
     dataKey: string;
 };
 
-// @beta
+// @public
 function RadarChartDots(input: RadarChartDotsProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartDotsProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "ring";
 };
 
-// @beta
+// @public
 function RadarChartGlow(input: RadarChartGlowProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartGlowProps = ChartLayerProps & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function RadarChartGrid(input: RadarChartGridProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartGridProps = ChartLayerProps & {
     variant?: "polygon" | "circle";
 };
 
-// @beta
+// @public
 function RadarChartLine(input: RadarChartLineProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartLineProps = ChartLayerProps & {
     dataKey: string;
     variant?: "default" | "dashed" | "quiet";
 };
 
-// @beta
+// @public
 function RadarChartRadiusAxis(input: RadarChartRadiusAxisProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartRadiusAxisProps = ChartLayerProps & {
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function RadarChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TNameKey extends ChartCategoryKey<TRow>>(props: RadarChartRootProps<TRow, TConfig, TNameKey>): ReactElement;
 
-// @beta
+// @public
 export type RadarChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig extends ChartConfig = ChartConfig, TNameKey extends ChartCategoryKey<TRow> = ChartCategoryKey<TRow>> = ChartAccessibleName & ChartFigureProps & ChartSelectionProps<keyof TConfig & string> & {
     data: readonly TRow[];
     config: TConfig & ChartSeriesConfigCheck<TConfig, TRow> & ChartRadarFieldCheck<TConfig> & ChartRadarCap<TConfig>;
@@ -1830,18 +1830,18 @@ export type RadarChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfi
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function RadarChartSkeleton(input: RadarChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type RadarChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     label?: string;
 };
 
-// @beta
+// @public
 function RadarChartTable(props: ChartTableProps): ReactElement;
 
-// @beta
+// @public
 function RadarChartTooltip(props: ChartPolarTooltipProps): ReactElement;
 
 declare namespace RadialChart {
@@ -1880,18 +1880,18 @@ declare namespace RadialChart {
     }
 }
 
-// @beta
+// @public
 function RadialChartBar(input: RadialChartBarProps): ReactElement;
 
-// @beta
+// @public
 export type RadialChartBarProps = ChartLayerProps & {
     variant?: "default" | "dotted";
 };
 
-// @beta
+// @public
 function RadialChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TNameKey extends ChartCategoryKey<TRow>, TValueKey extends ChartSeriesKey<TRow>>(props: RadialChartRootProps<TRow, TConfig, TNameKey, TValueKey>): ReactElement;
 
-// @beta
+// @public
 export type RadialChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConfig extends ChartConfig = ChartConfig, TNameKey extends ChartCategoryKey<TRow> = ChartCategoryKey<TRow>, TValueKey extends ChartSeriesKey<TRow> = ChartSeriesKey<TRow>> = ChartAccessibleName & ChartFigureProps & ChartSelectionProps<keyof TConfig & string> & {
     data: readonly TRow[];
     config: TConfig & ChartCategoryConfigCheck<TConfig, TRow[TNameKey]>;
@@ -1914,19 +1914,19 @@ export type RadialChartRootProps<TRow extends ChartRowOf<TRow> = ChartRow, TConf
     max?: never;
 });
 
-// @beta
+// @public
 function RadialChartSkeleton(input: RadialChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type RadialChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     innerRadius?: number;
     label?: string;
 };
 
-// @beta
+// @public
 function RadialChartTable(props: ChartTableProps): ReactElement;
 
-// @beta
+// @public
 function RadialChartTooltip(props: ChartPolarTooltipProps): ReactElement;
 
 declare namespace ScatterChart {
@@ -1953,69 +1953,69 @@ declare namespace ScatterChart {
     }
 }
 
-// @beta
+// @public
 function ScatterChartActiveDot(input: ScatterChartActiveDotProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartActiveDotProps = ChartLayerProps & {
     variant?: "ring" | "dot";
 };
 
-// @beta
+// @public
 function ScatterChartEmpty(props: ScatterChartEmptyProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartEmptyProps = ChartDomProps<"div">;
 
-// @beta
+// @public
 function ScatterChartGrid(input: ScatterChartGridProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartGridProps = ChartLayerProps & {
     orientation?: "horizontal" | "vertical" | "both";
     variant?: "solid" | "dashed";
 };
 
-// @beta
+// @public
 function ScatterChartLegend(input: ScatterChartLegendProps): ReactElement;
 
-// @beta
+// @public
 function ScatterChartLegendItem(input: ScatterChartLegendItemProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartLegendItemProps = ChartDomProps<"li"> & {
     dataKey: string;
 };
 
-// @beta
+// @public
 export type ScatterChartLegendProps = ChartDomProps<"ul"> & {
     side?: "top" | "bottom" | "start" | "end";
 };
 
-// @beta
+// @public
 function ScatterChartLine(input: ScatterChartLineProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartLineProps = ChartLayerProps & {
     dataKey: string;
     curve?: ScatterCurve;
     variant?: "default" | "dashed" | "flowing" | "quiet";
 };
 
-// @beta
+// @public
 function ScatterChartPoints(input: ScatterChartPointsProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartPointsProps = ChartLayerProps & {
     dataKey: string;
     size?: "sm" | "md" | "lg";
     variant?: "default" | "quiet";
 };
 
-// @beta
+// @public
 function ScatterChartReferenceLine(input: ScatterChartReferenceLineProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartReferenceLineProps = ChartLayerProps & ({
     y: number;
     x?: never;
@@ -2037,10 +2037,10 @@ export type ScatterChartReferenceLineProps = ChartLayerProps & ({
     tone?: ChartTone;
 };
 
-// @beta
+// @public
 function ScatterChartRoot<TRow extends ChartRowOf<TRow>, const TConfig extends ChartConfig, TXKey extends ChartSeriesKey<TRow>, TYKey extends ChartSeriesKey<TRow>, TSeriesKey extends ChartCategoryKey<TRow>>(input: ScatterChartRootProps<TRow, TConfig, TXKey, TYKey, TSeriesKey>): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartRootProps<TRow extends ChartRowOf<TRow> = {
     readonly [key: string]: string | number | null | undefined;
 }, TConfig extends ChartConfig = ChartConfig, TXKey extends ChartSeriesKey<TRow> = ChartSeriesKey<TRow>, TYKey extends ChartSeriesKey<TRow> = ChartSeriesKey<TRow>, TSeriesKey extends ChartCategoryKey<TRow> = ChartCategoryKey<TRow>> = ChartAccessibleName & ChartFigureProps & {
@@ -2060,83 +2060,83 @@ export type ScatterChartRootProps<TRow extends ChartRowOf<TRow> = {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ScatterChartSkeleton(input: ScatterChartSkeletonProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
     label?: string;
 };
 
-// @beta
+// @public
 function ScatterChartTable(input: ScatterChartTableProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartTableProps = ChartLayerProps & {
     caption?: string;
     showLabel?: string;
     hideLabel?: string;
 };
 
-// @beta
+// @public
 function ScatterChartTooltip(input: ScatterChartTooltipProps): ReactElement;
 
-// @beta
+// @public
 function ScatterChartTooltipLabel(input: ScatterChartTooltipLabelProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartTooltipLabelProps = ChartDomProps<"span">;
 
-// @beta
+// @public
 export type ScatterChartTooltipProps = ChartLayerProps & {
     variant?: "default" | "frosted";
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function ScatterChartTooltipValue(input: ScatterChartTooltipValueProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartTooltipValueProps = ChartDomProps<"span"> & {
     axis: "x" | "y";
     format?: ValueFormat;
 };
 
-// @beta
+// @public
 function ScatterChartXAxis(input: ScatterChartXAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartXAxisProps = ChartLayerProps & {
     format?: ValueFormat;
     label?: string;
     tick?: "none" | "dot";
 };
 
-// @beta
+// @public
 function ScatterChartYAxis(input: ScatterChartYAxisProps): ReactElement;
 
-// @beta
+// @public
 export type ScatterChartYAxisProps = ChartLayerProps & {
     format?: ValueFormat;
     label?: string;
     side?: "start" | "end";
 };
 
-// @beta
+// @public
 export type ScatterCurve = Exclude<ChartCurve, "monotone-y">;
 
-// @beta
+// @public
 export function Sparkline(props: SparklineProps): ReactElement;
 
-// @beta
+// @public
 export function SparklineHover(input: SparklineHoverProps): ReactElement;
 
-// @beta
+// @public
 export type SparklineHoverProps = useRender.ComponentProps<"div"> & {
     children?: useRender.ComponentProps<"div">["children"];
 };
 
-// @beta
+// @public
 export type SparklineProps = ChartLayerProps & {
     id?: string;
     "aria-label": string;
@@ -2164,13 +2164,13 @@ export type SparklineProps = ChartLayerProps & {
 // @public
 export type SupportedLocale = "nb-NO" | "sv-SE" | "en-US" | "fi-FI";
 
-// @beta
+// @public
 export type TimePreset = "hour" | "hour-range" | "time" | "time-seconds" | "time-range" | "day" | "weekday" | "date" | "week" | "month" | "month-year" | "year";
 
-// @beta
+// @public
 export function useChartPoint(): ChartPoint | null;
 
-// @beta
+// @public
 export type ValueFormat = (Intl.NumberFormatOptions & {
     readonly preset?: never;
 }) | (ChartFractionDigits & {
@@ -2186,7 +2186,7 @@ export type ValueFormat = (Intl.NumberFormatOptions & {
     readonly vat: "included" | "excluded";
 });
 
-// @beta
+// @public
 export type XFormat = TimePreset | Omit<Intl.DateTimeFormatOptions, "timeZone" | "timeZoneName">;
 
 ```

@@ -9,14 +9,14 @@
 /**
  * How a tour ended for good: the user finished it or turned it down.
  *
- * @beta
+ * @public
  */
 export type TourStatus = "completed" | "dismissed";
 
 /**
  * What the tour remembers about one tour for one user.
  *
- * @beta
+ * @public
  */
 export type TourRecord = {
   /** How the tour ended for good, when it has. */
@@ -34,7 +34,7 @@ export type TourRecord = {
 /**
  * Every tour's record, keyed by tour id.
  *
- * @beta
+ * @public
  */
 export type TourRecords = { readonly [tourId: string]: TourRecord };
 
@@ -107,7 +107,7 @@ function parseRecord(value: unknown): TourRecord | null {
  * @param value - The data to parse.
  * @returns The records; empty when `value` is not an object.
  *
- * @beta
+ * @public
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- the parse boundary over stored JSON
 export function parseTourRecords(value: unknown): TourRecords {
@@ -176,7 +176,7 @@ function mergeRecord(current: TourRecord, incoming: TourRecord): TourRecord {
  * @returns The merged records. It is `current` itself when no incoming record wins, and it keeps
  *   every record that did not change by reference.
  *
- * @beta
+ * @public
  */
 export function mergeTourRecords(current: TourRecords, incoming: TourRecords): TourRecords {
   let changed = false;
@@ -195,7 +195,7 @@ export function mergeTourRecords(current: TourRecords, incoming: TourRecords): T
 /**
  * The cookie name the tour helpers use by default.
  *
- * @beta
+ * @public
  */
 export const TOUR_COOKIE_NAME = "fuse-tours";
 
@@ -207,7 +207,7 @@ export const TOUR_COOKIE_NAME = "fuse-tours";
  * @param records - The records to carry.
  * @returns The cookie value.
  *
- * @beta
+ * @public
  */
 export function serializeTourCookie(records: TourRecords): string {
   const finished: [string, TourRecord][] = [];
@@ -226,7 +226,7 @@ export function serializeTourCookie(records: TourRecords): string {
  * @param value - The cookie's value, or `undefined` when the request has no tour cookie.
  * @returns The records; empty when the value is missing or unreadable.
  *
- * @beta
+ * @public
  */
 export function parseTourCookie(value: string | null | undefined): TourRecords {
   if (value === null || value === undefined || value === "") {

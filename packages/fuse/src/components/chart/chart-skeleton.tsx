@@ -10,7 +10,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `Chart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type ChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The mark the placeholder sketches. */
@@ -29,7 +29,7 @@ const SKELETON_BARS = [42, 64, 35, 78, 52, 30, 68, 46, 74, 38, 58, 26] as const;
  * A loading placeholder that renders in place of Root, for example as a Suspense fallback. Its
  * marks are Fuse Skeleton shapes that readers skip, and one Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function ChartSkeleton({ variant = "bar", label, ...props }: ChartSkeletonProps): ReactElement {
   return (

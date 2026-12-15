@@ -23,7 +23,7 @@ import { useGaugePainter } from "./gauge-chart-painter";
 /**
  * Props for `GaugeChart.ProgressRing`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartProgressRingProps = ChartLayerProps & {
   /**
@@ -43,7 +43,7 @@ const drawRing = (group: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing =>
  * it at the rim, so a gauge may also draw it alone, without a Track or a Fill. It sweeps with the
  * fill in every frame.
  *
- * @beta
+ * @public
  */
 export function GaugeChartProgressRing({
   color = "chart-1",

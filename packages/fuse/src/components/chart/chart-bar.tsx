@@ -34,7 +34,7 @@ import type { ChartDatum, ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Bar`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartBarProps = ChartLayerProps & {
   /**
@@ -68,7 +68,7 @@ export type ChartBarProps = ChartLayerProps & {
 /**
  * Props for `Chart.BarGroup`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartBarGroupProps = ChartLayerProps & {
   /** The config keys that share the band, one sub-band each, in this order. */
@@ -108,7 +108,7 @@ function emphasisSlots(
  * `bar-on-linear-axis`, because a linear axis gives a row no band to fill. Draw bars on a band axis,
  * or a `Chart.Line` or a `Chart.Area` on the linear axis.
  *
- * @beta
+ * @public
  */
 export function ChartBar({
   dataKey,
@@ -248,7 +248,7 @@ export function ChartBar({
  * share a `stack` id share one sub-band, at the place of the first of them.
  * Each Bar inside names a listed key, or it throws `bar-not-in-group`.
  *
- * @beta
+ * @public
  */
 export function ChartBarGroup({ series, className, style, children }: ChartBarGroupProps): ReactElement {
   const context = useChartRoot("Chart.BarGroup");

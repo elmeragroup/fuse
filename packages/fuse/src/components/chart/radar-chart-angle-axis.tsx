@@ -22,7 +22,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadarChart.AngleAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartAngleAxisProps = ChartLayerProps;
 
@@ -30,7 +30,7 @@ export type RadarChartAngleAxisProps = ChartLayerProps;
  * The spoke labels, one per row, each centered on its spoke past the rim, its nearest edge 6 px out.
  * They never rotate, and they take the frame's gutter beside the dial.
  *
- * @beta
+ * @public
  */
 export function RadarChartAngleAxis({ className, style }: RadarChartAngleAxisProps): ReactElement {
   const { model, box } = usePolarContext("RadarChart.AngleAxis", ["radar"]);

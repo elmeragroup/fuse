@@ -76,7 +76,7 @@ const EXPECTED_ENTRIES = {
   button: { inRootBarrel: true, runtimeExports: ["Button", "buttonVariants"] },
   "button-group": { inRootBarrel: true, runtimeExports: ["ButtonGroup", "buttonGroupVariants"] },
   card: { inRootBarrel: true, runtimeExports: ["Card", "cardVariants"] },
-  // Subpath-only: a preview entry stays out of the root barrel until Fuse's first stable release.
+  // Subpath-only for good; see `OPT_IN_COMPONENT_ENTRIES`.
   chart: {
     inRootBarrel: false,
     runtimeExports: [
@@ -196,9 +196,8 @@ const EXPECTED_ENTRIES = {
   toggle: { inRootBarrel: true, runtimeExports: ["Toggle", "toggleVariants"] },
   "toggle-group": { inRootBarrel: true, runtimeExports: ["ToggleGroup"] },
   tooltip: { inRootBarrel: true, runtimeExports: ["Tooltip"] },
-  // Subpath-only: a preview entry stays out of the root barrel until Fuse's first stable release.
   tour: {
-    inRootBarrel: false,
+    inRootBarrel: true,
     runtimeExports: [
       "Tour",
       "useTour",

@@ -474,7 +474,7 @@ export function edgeFade(share: number, fade: number): number {
  * through 0, 100, 100 and 0, where it peaks near 115, so it would leave a domain fitted to the
  * readings, and it is not among them. A curve joins this list only once it is shown to stay bounded.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartCurve =
   | "monotone"

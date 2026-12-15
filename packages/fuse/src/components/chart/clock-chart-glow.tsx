@@ -11,7 +11,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `ClockChart.Glow`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartGlowProps = ChartLayerProps & {
   /** The clock marks to glow. */
@@ -23,7 +23,7 @@ export type ClockChartGlowProps = ChartLayerProps & {
  * or a bar's glow does. A series painted by value glows through a filter that blurs its own pixels,
  * so each halo takes its mark's step.
  *
- * @beta
+ * @public
  */
 export function ClockChartGlow({ children, className, style }: ClockChartGlowProps): ReactElement {
   usePolarContext("ClockChart.Glow", ["clock"]);

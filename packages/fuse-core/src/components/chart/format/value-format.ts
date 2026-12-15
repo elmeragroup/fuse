@@ -15,7 +15,7 @@ import type { ChartWords } from "./words";
  * The fraction digits every preset accepts. It is exported because `ValueFormat` and
  * `ChartShareFormat` reference it.
  *
- * @beta
+ * @public
  */
 export type ChartFractionDigits = {
   /** The fewest fraction digits to show. */
@@ -37,7 +37,7 @@ export type ChartFractionDigits = {
  *   law requires every price element to show. Fuse computes no VAT, so `vat` states the data's own
  *   basis.
  *
- * @beta
+ * @public
  */
 export type ValueFormat =
   | (Intl.NumberFormatOptions & { readonly preset?: never })

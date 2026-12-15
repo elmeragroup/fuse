@@ -39,7 +39,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadarChart.Area`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartAreaProps = ChartLayerProps & {
   /**
@@ -52,7 +52,7 @@ export type RadarChartAreaProps = ChartLayerProps & {
 /**
  * Props for `RadarChart.Line`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartLineProps = ChartLayerProps & {
   /**
@@ -70,7 +70,7 @@ export type RadarChartLineProps = ChartLayerProps & {
 /**
  * Props for `RadarChart.Dots`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartDotsProps = ChartLayerProps & {
   /** The series whose readings get a dot. */
@@ -231,7 +231,7 @@ function lineGradient(id: string, stops: readonly string[]): ReactNode {
  * under both Grid variants, and it is the center when no value is negative. A filled radar is an
  * Area plus a Line.
  *
- * @beta
+ * @public
  */
 export function RadarChartArea({ dataKey, className, style }: RadarChartAreaProps): ReactElement {
   const polar = usePolarContext("RadarChart.Area", ["radar"]);
@@ -257,7 +257,7 @@ export function RadarChartArea({ dataKey, className, style }: RadarChartAreaProp
  * The series polygon's outline. An outline radar is a Line alone. "dashed" dashes every edge, and
  * "quiet" draws a thin, faint reference, such as last year's series.
  *
- * @beta
+ * @public
  */
 export function RadarChartLine({
   dataKey,
@@ -288,7 +288,7 @@ export function RadarChartLine({
 /**
  * A dot on every reading of one series. "ring" draws each hollow, in a ring of the series' color.
  *
- * @beta
+ * @public
  */
 export function RadarChartDots({
   dataKey,

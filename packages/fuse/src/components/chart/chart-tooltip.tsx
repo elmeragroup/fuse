@@ -13,7 +13,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Tooltip`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipProps = ChartLayerProps & {
   /**
@@ -63,7 +63,7 @@ export type ChartTooltipProps = ChartLayerProps & {
  * plot or inside the popup and while the option has focus. Escape closes it and keeps the reader's
  * place. It is hidden from screen readers, which read the same values from the plot's option.
  *
- * @beta
+ * @public
  */
 export function ChartTooltip({
   variant = "default",

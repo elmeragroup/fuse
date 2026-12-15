@@ -20,7 +20,7 @@ import type { ChartLayerProps } from "./chart-types";
  * Props for `PieChart.Tooltip`, `RadialChart.Tooltip`, `RadarChart.Tooltip` and
  * `ClockChart.Tooltip`, closed parts.
  *
- * @beta
+ * @public
  */
 export type ChartPolarTooltipProps = ChartLayerProps & {
   /**
@@ -78,7 +78,7 @@ export function PolarTooltip({
  * keeps the reader's place. It is hidden from screen readers, which read the same values from the
  * option.
  *
- * @beta
+ * @public
  */
 export function PieChartTooltip(props: ChartPolarTooltipProps): ReactElement {
   return <PolarTooltip {...props} />;
@@ -92,7 +92,7 @@ export function PieChartTooltip(props: ChartPolarTooltipProps): ReactElement {
  * may reach past the chart's box, below or above it, and stays inside the viewport, but it never
  * covers its dial, its labels or its title. Escape closes it and keeps the reader's place.
  *
- * @beta
+ * @public
  */
 export function RadialChartTooltip(props: ChartPolarTooltipProps): ReactElement {
   return <PolarTooltip {...props} />;
@@ -108,7 +108,7 @@ export function RadialChartTooltip(props: ChartPolarTooltipProps): ReactElement 
  * viewport, but it never covers its dial, its labels or its title. Escape closes it and keeps the
  * reader's place.
  *
- * @beta
+ * @public
  */
 export function RadarChartTooltip(props: ChartPolarTooltipProps): ReactElement {
   return <PolarTooltip {...props} />;

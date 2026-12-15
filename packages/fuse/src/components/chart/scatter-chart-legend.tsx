@@ -18,7 +18,7 @@ import { useScatterRoot } from "./scatter-chart-context";
 /**
  * Props for `ScatterChart.Legend`, a `ul` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartLegendProps = ChartDomProps<"ul"> & {
   /** Where the legend sits around the plot. */
@@ -28,7 +28,7 @@ export type ScatterChartLegendProps = ChartDomProps<"ul"> & {
 /**
  * Props for `ScatterChart.LegendItem`, an `li` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartLegendItemProps = ChartDomProps<"li"> & {
   /** The series of this item. An unknown key throws `unknown-key`. */
@@ -39,7 +39,7 @@ export type ScatterChartLegendItemProps = ChartDomProps<"li"> & {
  * A static list of the series. Without children, it renders one LegendItem per config key. The
  * list is visible text, so screen readers read it, and its swatches are decoration.
  *
- * @beta
+ * @public
  */
 export function ScatterChartLegend({
   side = "bottom",
@@ -97,7 +97,7 @@ function noMark(): undefined {
  * for a line, then the series' label. The swatch follows the parts that draw the series once they
  * mount, so the server draws a dot.
  *
- * @beta
+ * @public
  */
 export function ScatterChartLegendItem({
   dataKey,

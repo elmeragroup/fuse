@@ -23,7 +23,7 @@ import { useCenterItem } from "./pie-chart-center";
 /**
  * Props for `PieChart.CenterValue`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterValueProps = ChartLayerProps & {
   /**
@@ -37,7 +37,7 @@ export type PieChartCenterValueProps = ChartLayerProps & {
 /**
  * Props for `PieChart.CenterShare`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterShareProps = ChartLayerProps & {
   /**
@@ -51,7 +51,7 @@ export type PieChartCenterShareProps = ChartLayerProps & {
 /**
  * Props for `PieChart.CenterMax`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterMaxProps = ChartLayerProps & {
   /**
@@ -87,7 +87,7 @@ function RollingValue({
  * categories' formats differ, because a sum of kWh and kr means nothing. Its digits roll from one
  * value to the next, and count up as the marks sweep in.
  *
- * @beta
+ * @public
  */
 export function PieChartCenterValue({ format, className, style }: PieChartCenterValueProps): ReactElement {
   const { center, active, keySteps, source } = useCenterItem("PieChart.CenterValue");
@@ -116,7 +116,7 @@ export function PieChartCenterValue({ format, className, style }: PieChartCenter
  * pie prints its total over `max`, and a radial chart the sum of its values over the sum of its
  * maxima when every ring shares one format. Otherwise it renders an empty element.
  *
- * @beta
+ * @public
  */
 export function PieChartCenterShare({ format, className, style }: PieChartCenterShareProps): ReactElement {
   const { center, active, keySteps, source } = useCenterItem("PieChart.CenterShare");
@@ -149,7 +149,7 @@ export function PieChartCenterShare({ format, className, style }: PieChartCenter
  * prints through the value format and never rounds with a share set. `CenterValue`, a `CenterLabel`
  * reading "av" and `CenterMax` give "3,9 av 5 kWh".
  *
- * @beta
+ * @public
  */
 export function PieChartCenterMax({ format, className, style }: PieChartCenterMaxProps): ReactElement {
   const { center, active, keySteps, source } = useCenterItem("PieChart.CenterMax");

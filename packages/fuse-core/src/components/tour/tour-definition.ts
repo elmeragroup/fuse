@@ -8,14 +8,14 @@ import { isThemeDevelopment } from "@elmeragroup/fuse-core/theme/validate-theme"
  * Where a step shows its popup. `"target"` anchors the popup to the step's element. `"center"`
  * shows it in the middle of the viewport with no element, for a welcome or a wrap-up.
  *
- * @beta
+ * @public
  */
 export type TourStepPlacement = "target" | "center";
 
 /**
  * A step's words in its definition, for a step with no component to carry them.
  *
- * @beta
+ * @public
  */
 export type TourDefinitionStep = {
   /** The step's title. */
@@ -31,7 +31,7 @@ export type TourDefinitionStep = {
  *
  * @template S - The step ids, as a union.
  *
- * @beta
+ * @public
  */
 export type TourDefinition<S extends string = string> = {
   /** The tour's id, unique among the tours under one `Tour.Provider`. */
@@ -56,7 +56,7 @@ export const DEFAULT_TARGET_TIMEOUT_MS = 1000;
  *
  * @template S - The step ids, as a union.
  *
- * @beta
+ * @public
  */
 export type TourDefinitionInput<S extends string> = {
   /** The tour's id, unique among the tours under one `Tour.Provider`. */
@@ -91,7 +91,7 @@ export type TourDefinitionInput<S extends string> = {
  * @param input - The tour's id, steps and options.
  * @returns The definition.
  *
- * @beta
+ * @public
  */
 export function defineTour<const S extends string>(input: TourDefinitionInput<S>): TourDefinition<S> {
   const steps = [...new Set(input.steps)];
@@ -116,7 +116,7 @@ export function defineTour<const S extends string>(input: TourDefinitionInput<S>
  * @param stepId - The step's id.
  * @returns The key.
  *
- * @beta
+ * @public
  */
 export function tourStepKey(tourId: string, stepId: string): string {
   return `${tourId}.${stepId}`;

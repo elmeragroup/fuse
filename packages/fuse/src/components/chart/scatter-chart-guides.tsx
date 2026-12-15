@@ -23,7 +23,7 @@ import { useScatterDomains, useScatterFrame, useScatterRoot } from "./scatter-ch
 /**
  * Props for `ScatterChart.Grid`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartGridProps = ChartLayerProps & {
   /**
@@ -38,7 +38,7 @@ export type ScatterChartGridProps = ChartLayerProps & {
 /**
  * Props for `ScatterChart.XAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartXAxisProps = ChartLayerProps & {
   /** The tick label format. Root's `xFormat` is the default. */
@@ -52,7 +52,7 @@ export type ScatterChartXAxisProps = ChartLayerProps & {
 /**
  * Props for `ScatterChart.YAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartYAxisProps = ChartLayerProps & {
   /** The tick label format. Root's `valueFormat` is the default. */
@@ -67,7 +67,7 @@ export type ScatterChartYAxisProps = ChartLayerProps & {
  * Props for `ScatterChart.ReferenceLine`, a closed part. It takes a `y`, an `x`, or a `from` and a
  * `to`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartReferenceLineProps = ChartLayerProps &
   (
@@ -115,7 +115,7 @@ export type ScatterChartReferenceLineProps = ChartLayerProps &
  * whole device pixels, on the device pixel grid. The y line at 0 draws solid, as a value axis's
  * zero does, and an x line at 0 draws as any other.
  *
- * @beta
+ * @public
  */
 export function ScatterChartGrid({
   orientation = "both",
@@ -178,7 +178,7 @@ export function ScatterChartGrid({
  * never shows fewer labels than a narrower one. It is plot output, so it is hidden from screen
  * readers, which read the same values from the plot's option and the table.
  *
- * @beta
+ * @public
  */
 export function ScatterChartXAxis({
   format,
@@ -222,7 +222,7 @@ export function ScatterChartXAxis({
  * hidden sizer holds every label, so the axis column takes the widest label's width on the server
  * and in every engine alike.
  *
- * @beta
+ * @public
  */
 export function ScatterChartYAxis({
   format,
@@ -270,7 +270,7 @@ export function ScatterChartYAxis({
  * Root's `xInclude` or `yInclude` to show it, and a segment that crosses an edge draws its part
  * inside.
  *
- * @beta
+ * @public
  */
 export function ScatterChartReferenceLine({
   label,

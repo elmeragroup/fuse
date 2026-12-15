@@ -31,7 +31,7 @@ import { useGaugePainter } from "./gauge-chart-painter";
 /**
  * Props for `GaugeChart.Ruler`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartRulerProps = ChartLayerProps & {
   /**
@@ -64,7 +64,7 @@ const drawRuler = (layer: HTMLDivElement, { marks }: RulerLayout): GaugeDrawing 
  * inside the track; `outside` stands them at the rim, outside a `Zone` band, with the labels past
  * them.
  *
- * @beta
+ * @public
  */
 export function GaugeChartRuler({
   variant = "inside",

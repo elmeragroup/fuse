@@ -1,5 +1,5 @@
 /**
- * The preview entries' API reports, one per entry in `PREVIEW_ENTRIES`. For each entry it runs
+ * The API reports, one per entry in `API_REPORT_ENTRIES`. For each entry it runs
  * `@microsoft/api-extractor` over the built `dist/<entry>.d.ts` and compares the result with the
  * committed `etc/<entry>.api.md`, so a public type change that the report does not show fails.
  * `--local` rewrites the reports instead.
@@ -29,14 +29,14 @@ import {
 } from "typescript/ast/is";
 import { API } from "typescript/sync";
 
-import { PREVIEW_ENTRIES } from "./entries.ts";
+import { API_REPORT_ENTRIES } from "./entries.ts";
 import { packageRootFromScript, toPosix } from "./paths.ts";
 
 /** The symbol a forgotten-export message names. */
 const FORGOTTEN_SYMBOL = /^The symbol "([^"]+)" needs to be exported/u;
 
-/** A preview entry: a subpath in `PREVIEW_ENTRIES`. */
-export type PreviewEntry = (typeof PREVIEW_ENTRIES)[number];
+/** An entry a report guards: a subpath in `API_REPORT_ENTRIES`. */
+export type ApiReportEntry = (typeof API_REPORT_ENTRIES)[number];
 
 /** What one entry's report allows as forgotten exports. */
 type EntryReport = {
@@ -50,14 +50,14 @@ type EntryReport = {
   readonly privateTypeHelpers: readonly string[];
 };
 
-/** Each preview entry's report rules. */
+/** Each entry's report rules. */
 export const ENTRY_REPORTS = {
   chart: {
     namespaces: new Set(["Chart", "PieChart", "RadialChart", "RadarChart"]),
     privateTypeHelpers: ["ChartHasFiveKeys", "ChartWithoutOne"],
   },
   tour: { namespaces: new Set(["Tour"]), privateTypeHelpers: [] },
-} as const satisfies Record<PreviewEntry, EntryReport>;
+} as const satisfies Record<ApiReportEntry, EntryReport>;
 
 /** The declarations block of an API report, its first `ts` code fence. api-extractor writes CRLF. */
 function declarationBlock(report: string): string {
@@ -85,10 +85,10 @@ function parseStatements<T>(source: string, read: (statements: readonly Node[]) 
  * part is the local name each export specifier re-exports. No other declaration names a part.
  *
  * @param report - The API report's text.
- * @param entry - The preview entry the report belongs to.
+ * @param entry - The entry the report belongs to.
  * @returns The sorted, distinct part names.
  */
-export function namespaceParts(report: string, entry: PreviewEntry): string[] {
+export function namespaceParts(report: string, entry: ApiReportEntry): string[] {
   const namespaces = ENTRY_REPORTS[entry].namespaces;
   return parseStatements(declarationBlock(report), (statements) => {
     const parts = new Set<string>();
@@ -125,13 +125,13 @@ export function forgottenSymbol(text: string): string | undefined {
  *
  * @param forgotten - The symbols api-extractor flagged.
  * @param parts - The part component names, which may be forgotten.
- * @param entry - The preview entry the symbols belong to.
+ * @param entry - The entry the symbols belong to.
  * @returns The other flagged symbols, sorted and distinct.
  */
 export function leakedSymbols(
   forgotten: readonly string[],
   parts: readonly string[],
-  entry: PreviewEntry
+  entry: ApiReportEntry
 ): string[] {
   const allowed = new Set<string>([...parts, ...ENTRY_REPORTS[entry].privateTypeHelpers]);
   return [...new Set(forgotten.filter((name) => !allowed.has(name)))].sort();
@@ -142,7 +142,7 @@ function turboCommand(local: boolean): string {
   return `pnpm exec turbo run api:report --filter=@elmeragroup/fuse${local ? " -- --local" : ""}`;
 }
 
-function report(packageRoot: string, entry: PreviewEntry, local: boolean): void {
+function report(packageRoot: string, entry: ApiReportEntry, local: boolean): void {
   const declarations = join(packageRoot, `dist/${entry}.d.ts`);
   if (!existsSync(declarations)) {
     throw new Error(
@@ -193,7 +193,7 @@ function report(packageRoot: string, entry: PreviewEntry, local: boolean): void 
 }
 
 function main(packageRoot: string, local: boolean): void {
-  for (const entry of PREVIEW_ENTRIES) {
+  for (const entry of API_REPORT_ENTRIES) {
     report(packageRoot, entry, local);
   }
 }

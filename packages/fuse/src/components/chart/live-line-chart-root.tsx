@@ -51,7 +51,7 @@ import { LiveSurface, useActiveFollowsFrame } from "./live-line-chart-surface";
 /**
  * One reading of a live line chart.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartPoint = {
   /** When the reading was taken, as a `Date` or epoch milliseconds. */
@@ -63,7 +63,7 @@ export type LiveLineChartPoint = {
 /**
  * Props for `LiveLineChart.Root`, the root of a line over a scrolling time window.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartRootProps = ChartAccessibleName &
   ChartFigureProps & {
@@ -171,7 +171,7 @@ const LIVE_FRAMES: LiveClockHost = {
  *   value is not a finite number within ±1e15, or `non-finite-live-value` for such a `value`.
  *   Production skips such readings, shows the latest reading's value for such a `value`, and warns
  *   once per rule.
- * @beta
+ * @public
  */
 export function LiveLineChartRoot({
   data,

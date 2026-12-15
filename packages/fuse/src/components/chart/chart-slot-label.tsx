@@ -29,7 +29,7 @@ import type { ChartLayerProps, XFormat } from "./chart-types";
 /**
  * Props for `Chart.SlotLabel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartSlotLabelProps = ChartLayerProps & {
   /**
@@ -53,7 +53,7 @@ export type ChartSlotLabelProps = ChartLayerProps & {
  * the slot from the focused option. The server renders none of it, and neither does a horizontal
  * chart, whose axis prints every category.
  *
- * @beta
+ * @public
  */
 export function ChartSlotLabel({ format, className, style }: ChartSlotLabelProps): ReactElement {
   const context = useChartRoot("Chart.SlotLabel");

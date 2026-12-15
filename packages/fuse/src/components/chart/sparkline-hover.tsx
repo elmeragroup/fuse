@@ -18,7 +18,7 @@ import { useReducedMotion } from "../../hooks/use-reduced-motion";
  * Props for `SparklineHover`. It renders a `div` by default, and `render` puts its behavior on
  * another element, such as the tile that holds the Sparklines.
  *
- * @beta
+ * @public
  */
 export type SparklineHoverProps = useRender.ComponentProps<"div"> & {
   /**
@@ -109,7 +109,7 @@ function createGlider(): Glider {
  * Sparkline inside nested wrappers follows the nearest one, and keeps its CSS hover until that one
  * hydrates. A Sparkline with `data-hover="none"` has no hover to move, and the wrapper leaves it be.
  *
- * @beta
+ * @public
  */
 export function SparklineHover({ render, ref, ...props }: SparklineHoverProps): ReactElement {
   const reduced = useReducedMotion();

@@ -13,7 +13,7 @@ import { useTourStep } from "./tour-provider";
  *
  * @template S - The tour's step ids.
  *
- * @beta
+ * @public
  */
 export type TourTargetProps<S extends string> = Omit<useRender.ComponentProps<"div">, "title"> & {
   /** The tour the step belongs to. */
@@ -31,7 +31,7 @@ export type TourTargetProps<S extends string> = Omit<useRender.ComponentProps<"d
  * it, and writes `data-active` while the step is on screen. Pass `render` to make another element,
  * such as a `Card.Root`, the target.
  *
- * @beta
+ * @public
  */
 export function TourTarget<S extends string>({
   tour,

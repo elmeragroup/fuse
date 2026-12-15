@@ -16,7 +16,7 @@ import type { ChartBackgroundPattern, ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Background`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartBackgroundProps = ChartLayerProps & {
   /** The pattern drawn behind the marks. */
@@ -52,7 +52,7 @@ function PatternTile({
  * toward the plot's edges, so the pattern shows most in the plot's middle. It is plot output that
  * readers skip, and it draws behind every mark wherever it sits among Root's children.
  *
- * @beta
+ * @public
  */
 export function ChartBackground({ variant = "dots", className, style }: ChartBackgroundProps): ReactElement {
   const id = useSvgIdPrefix("chart-bg");

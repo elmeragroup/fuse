@@ -57,7 +57,7 @@ Use one term per concept for the whole block. Pick the term from this list over 
 
 - Put code, prop names, values, attributes, CSS properties and part names in backticks. Keep each code span on one line, because TSDoc rejects a span that wraps.
 - Escape `{`, `}` and `@` in prose with a backslash. TSDoc reads them as tags otherwise.
-- Write `@param name - Description.` and `@returns Description.` as full sentences. Keep `@beta`, `@deprecated` and `{@link}` tags as they are.
+- Write `@param name - Description.` and `@returns Description.` as full sentences. Keep `@public`, `@deprecated` and `{@link}` tags as they are.
 - Write a string value with its quotes inside the span, `"snap"`, and `null`, `undefined` and `true` as spans. Put text a user reads or hears, such as a dictionary string, in straight quotes.
 - Point to another symbol or file with "; see `x`." or ", in `file.ts`,".
 - Use US spelling: color, center, behavior, gray, canceled, recognize, -ize. An identifier keeps its own spelling, so `centreOf` stays as it is in a span.

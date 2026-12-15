@@ -33,7 +33,7 @@ function useSeriesTable(part: string, family: "radar" | "clock"): ChartTableMode
  * A "Vis som tabell" button and the radar's categories as a table, one column per series, which
  * stays in the accessibility tree while it is visually collapsed.
  *
- * @beta
+ * @public
  */
 export function RadarChartTable(props: ChartTableProps): ReactElement {
   return <ChartTableBody table={useSeriesTable("RadarChart.Table", "radar")} {...props} />;
@@ -43,7 +43,7 @@ export function RadarChartTable(props: ChartTableProps): ReactElement {
  * A "Vis som tabell" button and the cycle's slots as a table, one column per series and per stack
  * total, which stays in the accessibility tree while it is visually collapsed.
  *
- * @beta
+ * @public
  */
 export function ClockChartTable(props: ChartTableProps): ReactElement {
   return <ChartTableBody table={useSeriesTable("ClockChart.Table", "clock")} {...props} />;

@@ -13,8 +13,8 @@ import { packageRootFromScript } from "./paths";
 /**
  * Writes the declarations of each `src/components/<component>/*-namespace.ts` module from its source,
  * which holds only JSDoc and `export * as` lines. The declaration bundler drops the namespaces'
- * JSDoc, which carries the preview label and the growth rule, so the source text becomes the
- * declaration, with each parts specifier pointing at its emitted sibling.
+ * JSDoc, which carries the growth rule, so the source text becomes the declaration, with each parts
+ * specifier pointing at its emitted sibling.
  */
 function writeNamespaceDeclarations(packageRoot: string): void {
   const source = join(packageRoot, "src/components");

@@ -27,7 +27,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadarChart.ActiveDot`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartActiveDotProps = ChartLayerProps & {
   /**
@@ -88,7 +88,7 @@ function drawActiveDot(group: SVGGElement, look: ActiveDotLook, radii: MarkValue
  * beside a missing reading, which the Line does not draw, it fades out in place and fades back in
  * past it, and a missing reading at the active spoke shows no dot.
  *
- * @beta
+ * @public
  */
 export function RadarChartActiveDot({ dataKey, className, style }: RadarChartActiveDotProps): ReactElement {
   const polar = usePolarContext("RadarChart.ActiveDot", ["radar"]);

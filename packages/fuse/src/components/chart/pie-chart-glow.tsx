@@ -24,7 +24,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `PieChart.Glow`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartGlowProps = ChartLayerProps & {
   /**
@@ -126,7 +126,7 @@ function RingGlow({
  * so a wrapper could not target one. A category that folds into Other glows nothing, and Other
  * cannot be named, since it is no config key.
  *
- * @beta
+ * @public
  */
 export function PieChartGlow({ dataKey, className, style }: PieChartGlowProps): ReactElement {
   const polar = usePolarContext("PieChart.Glow", ["pie", "radial"]);

@@ -20,7 +20,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `ClockChart.Scrubber`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartScrubberProps = ChartLayerProps & {
   /** "line" draws a hand through the active slot, and "band" its whole sector. */
@@ -32,7 +32,7 @@ export type ClockChartScrubberProps = ChartLayerProps & {
  * round on the Root's angle follower, which keeps its speed across steps and stiffens with a fast
  * pointer, so it turns with the active dots. A key step turns it at once.
  *
- * @beta
+ * @public
  */
 export function ClockChartScrubber({
   variant = "line",

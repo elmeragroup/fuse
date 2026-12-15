@@ -109,10 +109,10 @@ export const BARE_COMPONENT_ENTRIES = [
 export const DEFERRED_ENTRIES: readonly string[] = [];
 
 /**
- * Shipped entries that stay out of the root barrel until Fuse's first stable release, when each
- * moves into it.
+ * Entries whose public types a committed report in `etc/` guards. `scripts/api-report.ts` fails a
+ * type change that the entry's report does not show.
  */
-export const PREVIEW_ENTRIES = ["chart", "tour"] as const;
+export const API_REPORT_ENTRIES = ["chart", "tour"] as const;
 
 /**
  * Opt-in entries a consumer imports bare for what they install, not for exports. Each source file
@@ -188,6 +188,16 @@ export const OPTIONAL_PEER_ENTRIES = {
   "command-virtual": "@tanstack/react-virtual",
 } as const;
 
+/**
+ * Bare component entries that stay opt-in subpaths for what they bring. The chart entry depends on
+ * `d3-array` and `d3-shape` and needs its own stylesheet, `chart.css`. A runtime that does not
+ * tree-shake, such as Node without a bundler, a test runner that externalizes dependencies or a dev
+ * server's dependency pre-bundle, loads every module the root barrel re-exports, so chart in the
+ * barrel would load the chart modules and d3 for a consumer that renders no chart. Adding an entry
+ * to the barrel later breaks no consumer, and taking one out after 1.0.0 would.
+ */
+export const OPT_IN_COMPONENT_ENTRIES = ["chart"] as const;
+
 export const PUBLISHED_PEER_RANGES = {
   react: "^19",
   "react-dom": "^19",
@@ -206,8 +216,8 @@ function isOptionalPeerEntry(subpath: string): boolean {
   return Object.hasOwn(OPTIONAL_PEER_ENTRIES, subpath);
 }
 
-function isPreviewEntry(subpath: string): boolean {
-  return PREVIEW_ENTRIES.some((name) => name === subpath);
+function isOptInComponentEntry(subpath: string): boolean {
+  return OPT_IN_COMPONENT_ENTRIES.some((name) => name === subpath);
 }
 
 function isBareComponent(subpath: string): boolean {
@@ -405,7 +415,7 @@ export function discoverJsEntriesFromAllowlist(
       runtimeExports: facadeRuntimeExports(subpath, sourceFile, packageRoot),
       inRootBarrel:
         subpath === "theme" ||
-        (isBareComponent(subpath) && !isOptionalPeerEntry(subpath) && !isPreviewEntry(subpath)),
+        (isBareComponent(subpath) && !isOptionalPeerEntry(subpath) && !isOptInComponentEntry(subpath)),
     });
   }
 

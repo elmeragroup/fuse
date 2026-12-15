@@ -27,7 +27,7 @@ import { ChartValueRun } from "./chart-value-run";
 /**
  * Props for `ClockChart.Center`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartCenterProps = ChartLayerProps & {
   /**
@@ -40,7 +40,7 @@ export type ClockChartCenterProps = ChartLayerProps & {
 /**
  * Props for `ClockChart.ActiveValue`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartActiveValueProps = ChartLayerProps & {
   /** The series to print. */
@@ -63,7 +63,7 @@ function useShownSlot(clock: ClockDrawing, dataKey: string, fallback: ChartFallb
  * default. Inside a Headline it is exposed text with a visually hidden spoken twin wherever the
  * spoken form differs, and anywhere else it is plot output that readers skip.
  *
- * @beta
+ * @public
  */
 export function ClockChartActiveValue({
   dataKey,
@@ -124,7 +124,7 @@ function DefaultCenter({ clock }: { readonly clock: ClockDrawing }): ReactElemen
  * shrinks below 12 px. When the lines overflow the square, it drops every line but the value, and
  * then the value.
  *
- * @beta
+ * @public
  */
 export function ClockChartCenter({ children, className, style }: ClockChartCenterProps): ReactElement {
   const { model, box } = usePolarContext("ClockChart.Center", ["clock"]);

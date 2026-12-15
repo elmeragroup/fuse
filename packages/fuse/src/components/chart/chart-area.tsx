@@ -27,7 +27,7 @@ import type { ChartCurve, ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Area`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartAreaProps = ChartLayerProps & {
   /**
@@ -152,7 +152,7 @@ function AreaMasks({
  * on a data update as `Chart.Line` does. A chart draws each series with one Area, and a second Area
  * on the same `dataKey` throws `series-drawn-twice` once it mounts.
  *
- * @beta
+ * @public
  */
 export function ChartArea({
   dataKey,

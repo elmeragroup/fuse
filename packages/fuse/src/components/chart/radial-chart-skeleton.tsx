@@ -9,7 +9,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `RadialChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type RadialChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The fraction of the outer radius where the innermost ring starts. Pass Root's `innerRadius`. */
@@ -23,7 +23,7 @@ export type RadialChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "
  * fallback. One Fuse Skeleton annulus from the Root's hole to the rim sketches the rings, and one
  * Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function RadialChartSkeleton({
   innerRadius = 0.3,

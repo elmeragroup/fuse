@@ -25,7 +25,7 @@ import type { ScatterRootContextValue } from "./scatter-chart-context";
 /**
  * Props for `ScatterChart.Table`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartTableProps = ChartLayerProps & {
   /** Replaces the generated caption, the chart's name and its point count. */
@@ -66,7 +66,7 @@ function pageRows(
  * columns are the series, x and y, headed by Root's `xLabel` and `yLabel`. Past 500 points it pages
  * by row range.
  *
- * @beta
+ * @public
  */
 export function ScatterChartTable({
   caption,

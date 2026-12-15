@@ -25,7 +25,7 @@ import type { ChartConfig, ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Panel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartPanelProps = ChartLayerProps & {
   /**
@@ -81,7 +81,7 @@ function splitStackError(config: ChartConfig, keys: readonly string[]): ChartCom
  * which Root or the Panel can set, and defaults to 12.5rem. A Root stacks any number of Panels in
  * source order.
  *
- * @beta
+ * @public
  */
 export function ChartPanel({
   series,

@@ -34,7 +34,7 @@ import type {
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The category column, inferred from `nameKey`.
  * @template TValueKey - The value column, inferred from `valueKey`.
- * @beta
+ * @public
  */
 export type RadialChartRootProps<
   TRow extends ChartRowOf<TRow> = ChartRow,
@@ -141,7 +141,7 @@ export type RadialChartRootProps<
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The category column, inferred from `nameKey`.
  * @template TValueKey - The value column, inferred from `valueKey`.
- * @beta
+ * @public
  */
 export function RadialChartRoot<
   TRow extends ChartRowOf<TRow>,

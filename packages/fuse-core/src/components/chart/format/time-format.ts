@@ -16,7 +16,7 @@ import type { ChartWords } from "./words";
 /**
  * The length of one period. `"second"` is for live power, whose feeds sample every few seconds.
  *
- * @beta
+ * @public
  */
 export type Interval = "second" | "minute" | "quarter-hour" | "hour" | "day" | "week" | "month" | "year";
 
@@ -26,7 +26,7 @@ export type Interval = "second" | "minute" | "quarter-hour" | "hour" | "day" | "
  * `"time-seconds"` prints hours, minutes and seconds after CLDR's `Hms` pattern with a two-digit
  * hour, such as `13:42:04` in nb-NO and sv-SE, `13.42.04` in fi-FI and `1:42:04 PM` in en-US.
  *
- * @beta
+ * @public
  */
 export type TimePreset =
   | "hour"

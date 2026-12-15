@@ -24,7 +24,7 @@ const slots = tourVariants();
 /**
  * The top row of the popup, for `Tour.Progress` and `Tour.Close`.
  *
- * @beta
+ * @public
  */
 export function TourHeader({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="tour-header" className={cn(slots.header(), className)} {...props} />;
@@ -33,7 +33,7 @@ export function TourHeader({ className, ...props }: ComponentProps<"div">): Reac
 /**
  * The bottom row of the popup, for `Tour.Skip`, `Tour.Prev` and `Tour.Next`.
  *
- * @beta
+ * @public
  */
 export function TourFooter({ className, ...props }: ComponentProps<"div">): ReactElement {
   return <div data-slot="tour-footer" className={cn(slots.footer(), className)} {...props} />;
@@ -44,7 +44,7 @@ export function TourFooter({ className, ...props }: ComponentProps<"div">): Reac
  * announces "Step 2 of 4" when the step changes. It renders nothing in a run of one step. The dots and the count are hidden from assistive
  * technology, which hears the live region instead.
  *
- * @beta
+ * @public
  */
 export function TourProgress({ className, ...props }: ComponentProps<"div">): ReactElement | null {
   const popup = useTourPopup();
@@ -72,7 +72,7 @@ export function TourProgress({ className, ...props }: ComponentProps<"div">): Re
 /**
  * Props for `Tour.Close`.
  *
- * @beta
+ * @public
  */
 export type TourCloseProps = ComponentProps<typeof PopoverPrimitive.Close> & {
   /** The button's accessible name. Defaults to `overlay.close` from the locale dictionary. */
@@ -83,7 +83,7 @@ export type TourCloseProps = ComponentProps<typeof PopoverPrimitive.Close> & {
  * The button that ends the run as `close-press`, which turns the tour down for good. It is the
  * overlay families' ghost icon close button.
  *
- * @beta
+ * @public
  */
 export function TourClose({ label, ...props }: TourCloseProps): ReactElement | null {
   const popup = useTourPopup();
@@ -109,7 +109,7 @@ export function TourClose({ label, ...props }: TourCloseProps): ReactElement | n
 /**
  * Props for `Tour.Spotlight`.
  *
- * @beta
+ * @public
  */
 export type TourSpotlightProps = {
   /** The space the lit hole leaves around the step's element, in pixels. */
@@ -124,7 +124,7 @@ export type TourSpotlightProps = {
  * on `Tour.Popup` and a `Tour.Close`, which Base UI needs to hold focus in the popup; a development
  * build warns when the popup has no `Tour.Close`.
  *
- * @beta
+ * @public
  */
 export function TourSpotlight({ padding = 8 }: TourSpotlightProps): ReactElement | null {
   const parts = useTourPopup()?.parts;
@@ -149,7 +149,7 @@ export function TourSpotlight({ padding = 8 }: TourSpotlightProps): ReactElement
 /**
  * Props for `Tour.Ring`.
  *
- * @beta
+ * @public
  */
 export type TourRingProps = {
   /** The space the ring leaves around the step's element, in pixels. */
@@ -161,7 +161,7 @@ export type TourRingProps = {
  * itself: it makes `Tour.Popup` draw a ring in the primary color around the element, which follows
  * it through scrolling and takes no pointer. A centered step has no element and shows no ring.
  *
- * @beta
+ * @public
  */
 export function TourRing({ padding = 4 }: TourRingProps): ReactElement | null {
   const parts = useTourPopup()?.parts;
@@ -191,7 +191,7 @@ function useShownWords(): { readonly title: ReactNode; readonly description: Rea
 /**
  * The step's title, which names the popup. Its children replace the step's registered title.
  *
- * @beta
+ * @public
  */
 export function TourTitle({
   className,
@@ -216,7 +216,7 @@ export function TourTitle({
  * The step's description, which describes the popup. Its children replace the step's registered
  * description. It renders nothing for a step with no description.
  *
- * @beta
+ * @public
  */
 export function TourDescription({
   className,
@@ -241,7 +241,7 @@ export function TourDescription({
 /**
  * Props for `Tour.Skip`, `Tour.Prev` and `Tour.Next`: a native `button`'s props.
  *
- * @beta
+ * @public
  */
 export type TourStepButtonProps = Omit<ComponentProps<"button">, "children"> & {
   /** The button's label. Defaults to the locale dictionary's. */
@@ -266,7 +266,7 @@ export function composeClick(
  * in a run of one step, it stays in place, looks disabled and does nothing, so focus never lands on a
  * removed button.
  *
- * @beta
+ * @public
  */
 export function TourSkip({
   children,
@@ -303,7 +303,7 @@ export function TourSkip({
  * The button that shows the previous step. On the first step, and in a run of one step, it stays in
  * place, looks disabled and does nothing, so focus never lands on a removed button.
  *
- * @beta
+ * @public
  */
 export function TourPrev({ children, onClick, ...props }: TourStepButtonProps): ReactElement | null {
   const popup = useTourPopup();
@@ -335,7 +335,7 @@ export function TourPrev({ children, onClick, ...props }: TourStepButtonProps): 
  * and in a run of one step, where it ends the run.
  * It stays mounted for the whole run, so focus on it survives a step change.
  *
- * @beta
+ * @public
  */
 export function TourNext({ children, onClick, ...props }: TourStepButtonProps): ReactElement | null {
   const popup = useTourPopup();

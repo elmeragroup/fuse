@@ -23,7 +23,7 @@ import type { ChartLayerProps, ValueFormat } from "./chart-types";
 /**
  * Props for `ClockChart.RadiusAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartRadiusAxisProps = ChartLayerProps & {
   /**
@@ -40,7 +40,7 @@ export type ClockChartRadiusAxisProps = ChartLayerProps & {
  * neighbors, the marks, the cycle labels the AngleAxis shows and the center's text, so a crowded
  * dial shows fewer values, or none.
  *
- * @beta
+ * @public
  */
 export function ClockChartRadiusAxis({ format, className, style }: ClockChartRadiusAxisProps): ReactElement {
   const { model, box } = usePolarContext("ClockChart.RadiusAxis", ["clock"]);

@@ -18,7 +18,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `GaugeChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type GaugeChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The sweep's start, as on Root. Defaults to −135. A non-finite angle throws `invalid-sweep`. */
@@ -32,7 +32,7 @@ export type GaugeChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "r
 /**
  * Props for `GaugeChart.Empty`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type GaugeChartEmptyProps = ChartDomProps<"div">;
 
@@ -41,7 +41,7 @@ export type GaugeChartEmptyProps = ChartDomProps<"div">;
  * fallback. One Fuse Skeleton band sketches the track over Root's sweep, in the box Root keeps, and
  * one Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function GaugeChartSkeleton({
   startAngle,
@@ -85,7 +85,7 @@ export function GaugeChartSkeleton({
  * Fuse Empty in the cell while Root's value is null. Its default children are the dictionary's
  * `Ingen data for perioden`. While Root has a reading it renders nothing.
  *
- * @beta
+ * @public
  */
 export function GaugeChartEmpty(props: GaugeChartEmptyProps): ReactElement {
   const { model } = useGaugeContext("GaugeChart.Empty");

@@ -23,7 +23,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `PieChart.Track`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartTrackProps = ChartLayerProps;
 
@@ -103,7 +103,7 @@ function RingTrack({
  * ring it is the ring's whole sweep with the ring's caps. It draws at once, before the marks'
  * entrance, and a ring's track scales out from the center as the chart comes into view.
  *
- * @beta
+ * @public
  */
 export function PieChartTrack({ className, style }: PieChartTrackProps): ReactElement {
   const polar = usePolarContext("PieChart.Track", ["pie", "radial"]);

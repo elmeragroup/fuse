@@ -20,7 +20,7 @@ import type { ValueFormat } from "./format/value-format";
  * @param format - Intl number options or a Fuse preset. Without one, the locale's plain number.
  * @param options - The locale to print in.
  * @returns The visual and spoken text, with canonical spaces, so server and client agree byte for byte.
- * @beta
+ * @public
  */
 export function formatChartValue(
   value: number,
@@ -47,7 +47,7 @@ export function formatChartValue(
  * @returns The visual and spoken label, with canonical spaces.
  * @throws A `RangeError` when `timeZone` is not an IANA zone, or a range preset meets a day or
  *   longer interval. Each is a configuration defect.
- * @beta
+ * @public
  */
 export function formatChartSlot(
   at: ChartInstant,

@@ -41,7 +41,7 @@ import type { ChartFallback, ChartLayerProps, ValueFormat } from "./chart-types"
 /**
  * Props for `Chart.ActiveValue`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartActiveValueProps = ChartLayerProps & {
   /** The series to print. */
@@ -58,7 +58,7 @@ export type ChartActiveValueProps = ChartLayerProps & {
 /**
  * Props for `Chart.ActiveValueLine`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartActiveValueLineProps = ChartLayerProps & {
   /** The series whose active value the line marks. */
@@ -72,7 +72,7 @@ export type ChartActiveValueLineProps = ChartLayerProps & {
  * Inside a Headline it is exposed text, with a visually hidden spoken twin wherever the spoken form
  * differs, such as a negative price. Anywhere else it is plot output that readers skip.
  *
- * @beta
+ * @public
  */
 export function ChartActiveValue({
   dataKey,
@@ -203,7 +203,7 @@ function PlotValue({
  * A line across the plot at the active value. A `ValueLabel` child adds the value as a pill at the
  * value axis. Root moves it with the pointer, and it moves with the bars on a data update.
  *
- * @beta
+ * @public
  */
 export function ChartActiveValueLine({
   dataKey,

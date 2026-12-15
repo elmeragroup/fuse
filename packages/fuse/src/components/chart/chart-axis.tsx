@@ -17,7 +17,7 @@ import type { ChartLayerProps, ValueFormat, XFormat } from "./chart-types";
 /**
  * Props for `Chart.XAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartXAxisProps = ChartLayerProps & {
   /**
@@ -38,7 +38,7 @@ export type ChartXAxisProps = ChartLayerProps & {
 /**
  * Props for `Chart.YAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartYAxisProps = ChartLayerProps & {
   /**
@@ -63,7 +63,7 @@ export type ChartYAxisProps = ChartLayerProps & {
  * fewer: each width bucket shows the smallest stride whose labels fit, and a wider axis never shows
  * fewer labels than a narrower one. The axis is plot output, so it is hidden from screen readers.
  *
- * @beta
+ * @public
  */
 export function ChartXAxis({
   format,
@@ -161,7 +161,7 @@ export function ChartXAxis({
  * shares by default. A hidden sizer holds every label, so the axis column takes the widest label's
  * width on the server and in every engine alike.
  *
- * @beta
+ * @public
  */
 export function ChartYAxis({
   format,

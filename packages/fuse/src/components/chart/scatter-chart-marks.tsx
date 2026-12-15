@@ -31,7 +31,7 @@ import type { ScatterRootContextValue } from "./scatter-chart-context";
 /**
  * Props for `ScatterChart.Points`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartPointsProps = ChartLayerProps & {
   /**
@@ -49,7 +49,7 @@ export type ScatterChartPointsProps = ChartLayerProps & {
 /**
  * Props for `ScatterChart.Line`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartLineProps = ChartLayerProps & {
   /**
@@ -72,7 +72,7 @@ export type ScatterChartLineProps = ChartLayerProps & {
 /**
  * Props for `ScatterChart.ActiveDot`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartActiveDotProps = ChartLayerProps & {
   /**
@@ -118,7 +118,7 @@ function useScatterSeries(part: string, dataKey: string): SeriesSetup {
  * clips at the plot, past it by a dot's radius, so a point the domains glide toward stays inside
  * the chart until they reach it.
  *
- * @beta
+ * @public
  */
 export function ScatterChartPoints({
   dataKey,
@@ -166,7 +166,7 @@ export function ScatterChartPoints({
  * numeric x, such as a fitted normal line or a charging curve. Fuse fits nothing, so pass the fitted
  * points as their own series.
  *
- * @beta
+ * @public
  */
 export function ScatterChartLine({
   dataKey,
@@ -200,7 +200,7 @@ export function ScatterChartLine({
  * The mark on the active point, which follows the pointer and the keyboard outside React: a ring
  * around a point, or a dot on a line's vertex. It shows while a point is active.
  *
- * @beta
+ * @public
  */
 export function ScatterChartActiveDot({
   variant = "ring",

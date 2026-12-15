@@ -22,7 +22,7 @@ import { useLiveRoot, useShownFeed } from "./live-line-chart-context";
 /**
  * Props for `LiveLineChart.Table`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartTableProps = ChartLayerProps & {
   /** Replaces the generated caption, the chart's name and its reading count. */
@@ -47,7 +47,7 @@ type ReadingRow = { readonly time: FormattedText; readonly value: FormattedText 
  * the time and the value, headed by the dictionary's "Tidspunkt" and Root's `label`. Past 500
  * readings it pages by row range.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartTable({
   caption,

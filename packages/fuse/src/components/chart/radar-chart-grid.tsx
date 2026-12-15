@@ -31,7 +31,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadarChart.Grid`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartGridProps = ChartLayerProps & {
   /**
@@ -48,7 +48,7 @@ const EXTEND = springEasing(CHART_SPRINGS.extend);
  * hand marks the active spoke and turns to the next one the short way round, with the active dots.
  * A key step turns it at once.
  *
- * @beta
+ * @public
  */
 export function RadarChartGrid({ variant = "polygon", className, style }: RadarChartGridProps): ReactElement {
   const { model, box, kernel } = usePolarContext("RadarChart.Grid", ["radar"]);

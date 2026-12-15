@@ -42,7 +42,7 @@ import { useClockSeries, useClockPlacement, useSeriesCurve } from "./clock-chart
 /**
  * Props for `ClockChart.Line`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartLineProps = ChartLayerProps & {
   /**
@@ -64,7 +64,7 @@ export type ClockChartLineProps = ChartLayerProps & {
 /**
  * Props for `ClockChart.Area`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartAreaProps = ChartLayerProps & {
   /** The series the area draws. An unknown key throws `unknown-key`. */
@@ -331,7 +331,7 @@ const writers = new Map<
  * series painted by a threshold or a scale strokes through a radial gradient that turns hard at each
  * threshold's radius.
  *
- * @beta
+ * @public
  */
 export function ClockChartLine({
   dataKey,
@@ -423,7 +423,7 @@ function AreaMask({
  * fills the band between two rings. The spans beside an estimated or projected reading hatch over
  * the fill.
  *
- * @beta
+ * @public
  */
 export function ClockChartArea({
   dataKey,

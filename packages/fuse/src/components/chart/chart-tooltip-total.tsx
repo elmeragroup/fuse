@@ -10,7 +10,7 @@ import type { ChartDomProps, ValueFormat } from "./chart-types";
 /**
  * Props for `Chart.TooltipTotal`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipTotalProps = ChartDomProps<"div"> & {
   /** A config stack id. Defaults to the first stack id in config order. */
@@ -26,7 +26,7 @@ export type ChartTooltipTotalProps = ChartDomProps<"div"> & {
  * a part is missing. Cartesian and clock config take `stack`, so `Chart` and `ClockChart` have this
  * part. A `stack` that names no stack of two or more series throws `unknown-key`.
  *
- * @beta
+ * @public
  */
 export function ChartTooltipTotal(props: ChartTooltipTotalProps): ReactElement {
   const context = useChartRoot("Chart.TooltipTotal");

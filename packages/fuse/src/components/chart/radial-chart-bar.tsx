@@ -40,7 +40,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadialChart.Bar`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadialChartBarProps = ChartLayerProps & {
   /**
@@ -169,7 +169,7 @@ function RadialRingMark({
  * dots per sweep and fills the value's share of them, whole dots only. A role list paints along the
  * sweep. Every value above 0 keeps one device pixel of arc.
  *
- * @beta
+ * @public
  */
 export function RadialChartBar({ variant = "default", className, style }: RadialChartBarProps): ReactElement {
   const polar = usePolarContext("RadialChart.Bar", ["radial"]);

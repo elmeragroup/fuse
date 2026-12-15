@@ -5,7 +5,11 @@ import { combinedFailure, runCommandAsync, settleAll } from "@elmeragroup/fuse-c
 import type { CommandOutput } from "@elmeragroup/fuse-core/scripts/run-command";
 
 import { CSS_ENTRY_NAMES, discoverEntries } from "./entries";
-import { checkPackedChartBundles, checkPackedGrowthRule } from "./package-check-chart";
+import {
+  checkPackedBarrelRoutes,
+  checkPackedChartBundles,
+  checkPackedGrowthRule,
+} from "./package-check-chart";
 import {
   checkPackedBootstrap,
   checkPackedCoreInlined,
@@ -91,6 +95,7 @@ try {
       print();
     }
     console.log(await checkPackedChartBundles(extracted));
+    console.log(await checkPackedBarrelRoutes(extracted));
   });
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));

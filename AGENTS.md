@@ -7,7 +7,7 @@ sheets, the theme generator, `PART_DENSITY` and string tables. It stays private:
 build emits the core modules it imports into its own `dist/core`, and no published file names it.
 Put a module both renderers need in core, under the path it had in `fuse`.
 In `fuse`, the root barrel exposes permanent components and theme APIs; icons, illustrations,
-flags, optional-peer and preview entries stay opt-in subpaths.
+flags, optional-peer entries and the chart entry stay opt-in subpaths.
 Preserve the React peer lower bound when choosing runtime APIs.
 
 The kit of `effect/ui` is to `fuse-effect` what Base UI is to `fuse`. The kit owns behavior,

@@ -20,7 +20,7 @@ import type { TourRecordChange } from "@elmeragroup/fuse-core/components/tour/to
  * Where a `Tour.Provider` keeps tour records. Implement it to keep records on a backend, or use
  * `remoteTourStorage`.
  *
- * @beta
+ * @public
  */
 export type TourStorage = {
   /** Reads every tour's record. It may throw or reject; the Provider then keeps records in memory. */
@@ -43,7 +43,7 @@ export type TourStorage = {
  * @param seed - The records it starts with.
  * @returns The storage.
  *
- * @beta
+ * @public
  */
 export function memoryTourStorage(seed: TourRecords = NO_TOUR_RECORDS): TourStorage {
   let records = seed;
@@ -58,14 +58,14 @@ export function memoryTourStorage(seed: TourRecords = NO_TOUR_RECORDS): TourStor
 /**
  * The localStorage key `localTourStorage` uses by default.
  *
- * @beta
+ * @public
  */
 export const TOUR_STORAGE_KEY = "fuse-tours";
 
 /**
  * Options for `localTourStorage`.
  *
- * @beta
+ * @public
  */
 export type LocalTourStorageOptions = {
   /** The localStorage key. */
@@ -80,7 +80,7 @@ export type LocalTourStorageOptions = {
  * @param options - The key.
  * @returns The storage.
  *
- * @beta
+ * @public
  */
 export function localTourStorage({ key = TOUR_STORAGE_KEY }: LocalTourStorageOptions = {}): TourStorage {
   const stored = (): TourRecords => parseTourRecordsJson(window.localStorage.getItem(key));
@@ -107,7 +107,7 @@ export function localTourStorage({ key = TOUR_STORAGE_KEY }: LocalTourStorageOpt
 /**
  * Options for `remoteTourStorage`.
  *
- * @beta
+ * @public
  */
 export type RemoteTourStorageOptions = {
   /**
@@ -127,7 +127,7 @@ export type RemoteTourStorageOptions = {
  * @param options - How to load and save.
  * @returns The storage.
  *
- * @beta
+ * @public
  */
 export function remoteTourStorage({ load, save }: RemoteTourStorageOptions): TourStorage {
   return {
@@ -139,7 +139,7 @@ export function remoteTourStorage({ load, save }: RemoteTourStorageOptions): Tou
 /**
  * Options for `layeredTourStorage`.
  *
- * @beta
+ * @public
  */
 export type LayeredTourStorageOptions = {
   /** How long a read waits for the remote before it answers with the cache, in milliseconds. */
@@ -161,7 +161,7 @@ export const DEFAULT_LAYERED_WAIT_MS = 1200;
  * @param options - How long a read waits for the remote. Defaults to 1,200 milliseconds.
  * @returns The storage.
  *
- * @beta
+ * @public
  */
 export function layeredTourStorage(
   cache: TourStorage,

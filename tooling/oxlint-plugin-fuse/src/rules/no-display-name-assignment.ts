@@ -3,8 +3,8 @@ import type { Rule } from "@oxlint/plugins";
 /**
  * A chart part sets its `displayName` through `Object.assign(Part, { displayName })`, never
  * `Part.displayName = …`. The assignment makes TypeScript emit an untagged `declare namespace
- * Part` beside each `@beta` part in the `.d.ts`, which the chart entry's API report rejects as a
- * missing and a different release tag; `Object.assign` sets the same runtime name and emits none.
+ * Part` beside each `@public` part in the `.d.ts`, which the chart entry's API report rejects as a
+ * missing release tag; `Object.assign` sets the same runtime name and emits none.
  */
 export const noDisplayNameAssignment: Rule = {
   meta: {

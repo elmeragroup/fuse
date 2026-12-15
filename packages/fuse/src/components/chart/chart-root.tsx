@@ -114,7 +114,7 @@ import type {
  * @template TConfig - The config, inferred with its literal keys.
  * @template TXKey - The x column, inferred from `xKey`.
  * @template TAxis - The kinds of x axis the props admit, "slot" by default.
- * @beta
+ * @public
  */
 export type ChartRootProps<
   TRow extends ChartRowOf<TRow> = ChartRow,
@@ -328,7 +328,7 @@ function browserMotion(reduced: boolean, followers: ChartFollowers): ChartMotion
  * @template TRow - The row type, inferred from `data`.
  * @template TConfig - The config, inferred with its literal keys.
  * @template TXKey - The x column, inferred from `xKey`.
- * @beta
+ * @public
  */
 export function ChartRoot<
   TRow extends ChartRowOf<TRow>,

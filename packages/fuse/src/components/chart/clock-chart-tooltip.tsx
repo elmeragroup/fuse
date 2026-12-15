@@ -37,7 +37,7 @@ function DefaultClockTooltip(): ReactElement {
  * and stays inside the viewport, but it never covers its dial, its labels or its title. Escape
  * closes it and keeps the reader's place.
  *
- * @beta
+ * @public
  */
 export function ClockChartTooltip({ children, ...props }: ChartPolarTooltipProps): ReactElement {
   return <PolarTooltip {...props}>{children ?? <DefaultClockTooltip />}</PolarTooltip>;

@@ -63,7 +63,7 @@ import type { ReadableCalendarStore } from "../calendar/calendar-store";
 /**
  * A step's words and placement, as a `Tour.Target` or `useTourStep` registers them.
  *
- * @beta
+ * @public
  */
 export type TourStepWords = {
   /** The step's title, which names the popup. */
@@ -77,7 +77,7 @@ export type TourStepWords = {
 /**
  * The storage call that failed, after which the session keeps its records in memory.
  *
- * @beta
+ * @public
  */
 export type TourStorageOperation = "read" | "write";
 
@@ -90,7 +90,7 @@ export type TourStorageOperation = "read" | "write";
  * - `end`: a run ended, with the status the ending wrote or `null`.
  * - `storage-error`: a storage call failed, and the Provider keeps records in memory from then on.
  *
- * @beta
+ * @public
  */
 export type TourEvent =
   | {
@@ -141,7 +141,7 @@ export type TourAutoStartHandle = {
 /**
  * What a start returns: `started`, or why the tour did not start.
  *
- * @beta
+ * @public
  */
 export type TourStartResult = "started" | TourStartRefusal;
 

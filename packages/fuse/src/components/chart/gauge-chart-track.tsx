@@ -13,7 +13,7 @@ import { GaugeDialLayer } from "./gauge-chart-dial";
 /**
  * Props for `GaugeChart.Track`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartTrackProps = ChartLayerProps & {
   /**
@@ -27,7 +27,7 @@ export type GaugeChartTrackProps = ChartLayerProps & {
 /**
  * Props for `GaugeChart.Fill`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartFillProps = ChartLayerProps & {
   /** The color role of the fill, or of the glow that casts it. */
@@ -38,7 +38,7 @@ export type GaugeChartFillProps = ChartLayerProps & {
  * Props for `GaugeChart.Glow`, a closed part: the Fill's own, its color role the one the fill
  * takes.
  *
- * @beta
+ * @public
  */
 export type GaugeChartGlowProps = GaugeChartFillProps;
 
@@ -51,7 +51,7 @@ export type GaugeChartGlowProps = GaugeChartFillProps;
  * `Dots`. Render it as a direct child of Root, as every part is, so `Fill` and `Glow` follow its
  * variant.
  *
- * @beta
+ * @public
  */
 export function GaugeChartTrack({
   variant = "notches",
@@ -75,7 +75,7 @@ export function GaugeChartTrack({
  * or the band up to it. It sweeps in from `min` on first view, lighting each notch as it passes,
  * and sweeps on from where it shows to each new value.
  *
- * @beta
+ * @public
  */
 export function GaugeChartFill({ color = "chart-1", className, style }: GaugeChartFillProps): ReactElement {
   return (
@@ -93,7 +93,7 @@ export function GaugeChartFill({ color = "chart-1", className, style }: GaugeCha
  * A glow behind the fill: the lit notches or the band, cast in their own paint at half alpha and
  * blurred, as `Chart.Glow` casts a bar's halo. It moves with the fill in every frame.
  *
- * @beta
+ * @public
  */
 export function GaugeChartGlow({ color = "chart-1", className, style }: GaugeChartGlowProps): ReactElement {
   return (

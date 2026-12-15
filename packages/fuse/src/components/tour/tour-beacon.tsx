@@ -23,7 +23,7 @@ const slots = tourVariants();
  *
  * @template S - The tour's step ids.
  *
- * @beta
+ * @public
  */
 export type TourBeaconProps<S extends string> = Omit<ComponentProps<"button">, "children"> & {
   /** The tour the beacon starts, usually a tour of one step. */
@@ -40,7 +40,7 @@ export type TourBeaconProps<S extends string> = Omit<ComponentProps<"button">, "
  * and nothing once the tour is completed or dismissed, so a finished tip never flashes. The pulse
  * runs three times and only with motion allowed.
  *
- * @beta
+ * @public
  */
 export function TourBeacon<S extends string>({
   tour,
