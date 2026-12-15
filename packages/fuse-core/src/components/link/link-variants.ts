@@ -1,7 +1,7 @@
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+import { restUnderlineClass, selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * Text's colors minus the two arms Link leaves out, with Text's `destructive` class under
@@ -27,17 +27,11 @@ const {
  * and underline first, and weighs nothing, so these classes and a consumer's own win.
  *
  * `underline` sets the cue that tells a link from its sentence.
- * - `always`, the default, underlines at rest in the text's own color and doubles the line to
- *   `max(2px,0.125em)` under the pointer. The default color is the sentence's own, and `primary`
- *   is the text color in several themes, so in a sentence the underline is the only cue that
- *   the text is a link, and WCAG 1.4.11 holds it to 3:1 against the surface. `decoration-current`
- *   sets the line to `currentcolor`, so it keeps the text's contrast on every surface, in both
- *   schemes and for a consumer's own text color. Left unset, the color would come from the parent,
- *   because Fuse's anchor reset inherits `text-decoration`, and a sentence that sets a decoration
- *   color would recolor or hide the line. A line at 35% of the text color reads 2.33:1 for
- *   Fjordkraft's neutral text on its light page, under the floor. A consumer's own
- *   `decoration-*` color class replaces `decoration-current`. The thicker line changes no box, so
- *   the sentence does not move.
+ * - `always`, the default, underlines at rest in the text's own color at `max(1px,0.0625em)` and
+ *   doubles the line to `max(2px,0.125em)` under the pointer. The default color is the sentence's
+ *   own, and `primary` is the text color in several themes, so in a sentence the underline is the
+ *   only cue that the text is a link. For why the line sets its own color and thickness, see
+ *   `restUnderlineClass` in `styles/utils.ts`.
  * - `hover` underlines only under the pointer, for a link whose place already reads as a link,
  *   such as a row of footer links.
  * - `none` draws no underline at rest or under the pointer, for a link its place already marks,
@@ -64,7 +58,7 @@ export const linkVariants = tv({
       error: errorColorClass,
     },
     underline: {
-      always: "underline decoration-current enabled-hover:decoration-[max(2px,0.125em)]",
+      always: restUnderlineClass,
       hover: "no-underline enabled-hover:underline",
       none: "no-underline",
     },

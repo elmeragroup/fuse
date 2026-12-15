@@ -50,7 +50,11 @@ export type ButtonSize = NonNullable<ButtonRecipe["size"]>;
 
 /** Options for `Button`: the kit's options, Fuse's `variant` and `size`, and the pending state. */
 export type ButtonOptions<Msg, R> = NonNullable<Parameters<typeof KitButton<Msg, R>>[1]> & {
-  /** The style. `default` when left out. */
+  /**
+   * The style. `"link"` draws a line under the label's text at rest and keeps the button's height
+   * and padding, for a link in a row of buttons. An icon gets no line. For a link inside a
+   * sentence, use `Link`. `"default"` when left out.
+   */
   readonly variant?: ButtonVariant | undefined;
   /** The size. `default` when left out. */
   readonly size?: ButtonSize | undefined;

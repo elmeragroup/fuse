@@ -156,7 +156,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83],
@@ -178,7 +178,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,76,77,78,80,81,82,83,84],
@@ -200,7 +200,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -222,7 +222,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,76,77,78,79,80,81,82,83],
@@ -244,7 +244,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,76,77,78,80,81,82,83,84],
@@ -266,7 +266,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-inherit","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,76,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -508,7 +508,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,98,77,78,79,80,81,82,83],
@@ -530,7 +530,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,98,77,78,80,81,82,83,84],
@@ -552,7 +552,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,98,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -574,7 +574,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,98,77,78,79,80,81,82,83],
@@ -596,7 +596,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,98,77,78,80,81,82,83,84],
@@ -618,7 +618,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,98,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -860,7 +860,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,99,77,78,79,80,81,82,83],
@@ -882,7 +882,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,99,77,78,80,81,82,83,84],
@@ -904,7 +904,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,99,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -926,7 +926,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,99,77,78,79,80,81,82,83],
@@ -948,7 +948,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,99,77,78,80,81,82,83,84],
@@ -970,7 +970,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-primary","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,99,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1212,7 +1212,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,100,77,78,79,80,81,82,83],
@@ -1234,7 +1234,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,100,77,78,80,81,82,83,84],
@@ -1256,7 +1256,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,100,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1278,7 +1278,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,100,77,78,79,80,81,82,83],
@@ -1300,7 +1300,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,100,77,78,80,81,82,83,84],
@@ -1322,7 +1322,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-brand-ink","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,100,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1564,7 +1564,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,101,77,78,79,80,81,82,83],
@@ -1586,7 +1586,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,101,77,78,80,81,82,83,84],
@@ -1608,7 +1608,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,101,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1630,7 +1630,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,101,77,78,79,80,81,82,83],
@@ -1652,7 +1652,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,101,77,78,80,81,82,83,84],
@@ -1674,7 +1674,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-muted-foreground","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,101,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1916,7 +1916,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,102,77,78,79,80,81,82,83],
@@ -1938,7 +1938,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,74,75,102,77,78,80,81,82,83,84],
@@ -1960,7 +1960,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-normal"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,74,75,102,77,78,79,80,81,82,83,88,89,90,91,92],
@@ -1982,7 +1982,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,102,77,78,79,80,81,82,83],
@@ -2004,7 +2004,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [64,6,65,66,67,68,69,70,71,72,73,93,94,102,77,78,80,81,82,83,84],
@@ -2026,7 +2026,7 @@
         "root": {
           "tag": "a",
           "attributes": {"data-slot":"link","href":"/invoices/1042"},
-          "classes": ["cursor-pointer","box-decoration-clone","decoration-[max(1px,0.0625em)]","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
+          "classes": ["cursor-pointer","box-decoration-clone","underline-offset-[0.2em]","transition-[text-decoration-thickness]","has-[>[data-icon]]:whitespace-nowrap","[&_svg]:inline","[&_svg]:align-[-0.125em]","[&_svg:not([class*='size-'])]:size-[1em]","[&>[data-icon=inline-end]]:ms-[0.25em]","[&>[data-icon=inline-start]]:me-[0.25em]","focus-visible:ring-2","focus-visible:ring-ring","focus-visible:outline-hidden","text-error","underline","decoration-current","decoration-[max(1px,0.0625em)]","enabled-hover:decoration-[max(2px,0.125em)]","font-medium"],
           "text": "invoice 1042",
           "textIndex": 0,
           "declarations": [85,86,87,64,6,65,66,67,68,69,70,71,72,73,93,94,102,77,78,79,80,81,82,83,88,89,90,91,92],
