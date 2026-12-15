@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ComponentProps, CSSProperties } from "react";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
@@ -350,13 +350,16 @@ describe("Select", () => {
 
     function LongSelect({
       alignItemWithTrigger,
+      options = OPTIONS,
       popupHeight = POPUP_HEIGHT,
       onScroll,
       onScrollEnd,
       onKeyDown,
     }: {
       alignItemWithTrigger: boolean;
-      popupHeight?: number;
+      options?: ReadonlyArray<string>;
+      /** The popup's `max-height` in px, or `null` to leave it to the room the viewport gives. */
+      popupHeight?: number | null;
       onScroll?: ComponentProps<typeof Select.Content>["onScroll"];
       onScrollEnd?: ComponentProps<typeof Select.Content>["onScrollEnd"];
       onKeyDown?: ComponentProps<typeof Select.Content>["onKeyDown"];
@@ -369,11 +372,11 @@ describe("Select", () => {
             </Select.Trigger>
             <Select.Content
               alignItemWithTrigger={alignItemWithTrigger}
-              style={{ maxHeight: popupHeight }}
+              style={popupHeight === null ? undefined : { maxHeight: popupHeight }}
               onScroll={onScroll}
               onScrollEnd={onScrollEnd}
               onKeyDown={onKeyDown}>
-              {OPTIONS.map((option) => (
+              {options.map((option) => (
                 <Select.Item key={option} value={option}>
                   {option}
                 </Select.Item>
@@ -634,6 +637,231 @@ describe("Select", () => {
       expect(scrollTargets.every((target) => target === listbox)).toBe(true);
       await vi.waitFor(() => expect(scrollEndTargets.length).toBeGreaterThan(0));
       expect(scrollEndTargets.every((target) => target === listbox)).toBe(true);
+    });
+
+    // The cases below change the list while the popup is open, with no scroll, so only Fuse's watch
+    // on the list can bring the arrows back in step. Each runs over the trigger and beside it.
+    // Base UI marks a popup over its trigger `data-side="none"`, and one that fell back from it
+    // with the side it opens on, so each case checks it runs in the mode it names.
+    const ALIGNMENTS = [
+      { alignItemWithTrigger: true, side: "none" },
+      { alignItemWithTrigger: false, side: "bottom" },
+    ] as const;
+    const FEW = OPTIONS.slice(0, 3);
+    const MANY = Array.from({ length: 60 }, (_, index) => `Option ${index + 1}`);
+
+    function downArrowQuery(): Element | null {
+      return document.querySelector('[data-slot="select-scroll-down-button"]');
+    }
+
+    // Opens with a press, waits for the popup to settle, and checks it opened in the mode the case
+    // names.
+    async function openSettled(side: "none" | "bottom"): Promise<HTMLElement> {
+      const listbox = await openWithClick("Long");
+      await waitForContentSettled();
+      expect(selectContent().getAttribute("data-side")).toBe(side);
+      return listbox;
+    }
+
+    // A reveal that scrolled too far would leave the row under the up arrow or above the list, so
+    // the helper checks the row against both arrows.
+    function expectBetweenArrows(row: HTMLElement): void {
+      const { top, bottom } = row.getBoundingClientRect();
+      expect(bottom).toBeLessThanOrEqual(scrollArrow("bottom").getBoundingClientRect().top);
+      expect(top).toBeGreaterThanOrEqual(scrollArrow("top").getBoundingClientRect().bottom);
+    }
+
+    // it stayed.
+    function expectStillOpen(listbox: HTMLElement): void {
+      expect(listboxNamed()).toBe(listbox);
+      expect(listbox.clientHeight).toBeGreaterThan(0);
+    }
+
+    it.each(ALIGNMENTS)(
+      "shows the scroll-down arrow when options load while open with alignItemWithTrigger=$alignItemWithTrigger",
+      async ({ alignItemWithTrigger, side }) => {
+        const { rerender } = renderThemed(
+          <LongSelect alignItemWithTrigger={alignItemWithTrigger} options={FEW} />
+        );
+        const listbox = await openSettled(side);
+        expect(listbox.scrollHeight).toBe(listbox.clientHeight);
+        expect(downArrowQuery()).toBeNull();
+
+        rerender(<LongSelect alignItemWithTrigger={alignItemWithTrigger} options={MANY} />);
+        await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(MANY.length));
+        expect(listbox.scrollHeight).toBeGreaterThan(listbox.clientHeight);
+
+        await vi.waitFor(() => scrollArrow("bottom"));
+        expect(listbox.scrollTop).toBe(0);
+      }
+    );
+
+    // Over the trigger, Base UI already drops the arrow when the options go, so only the popup
+    // beside the trigger needs the case.
+    it("drops the scroll-down arrow when options are removed while open beside the trigger", async () => {
+      const { rerender } = renderThemed(<LongSelect alignItemWithTrigger={false} />);
+      const listbox = await openSettled("bottom");
+      await vi.waitFor(() => scrollArrow("bottom"));
+
+      rerender(<LongSelect alignItemWithTrigger={false} options={FEW} />);
+      await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(FEW.length));
+      expect(listbox.scrollHeight).toBe(listbox.clientHeight);
+
+      await vi.waitFor(() => expect(downArrowQuery()).toBeNull());
+    });
+
+    // The issue's case: the viewport grows until every option fits. The popup takes its
+    // `max-height` from the room the viewport gives, so the list grows with the window. 12 rows of
+    // 32px overflow the room under a trigger 120px down in a 320px-tall viewport and fit in 768px.
+    it("drops the scroll-down arrow when the viewport grows to fit the options while open beside the trigger", async () => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1024, 320);
+      renderThemed(<LongSelect alignItemWithTrigger={false} popupHeight={null} />);
+      const listbox = await openSettled("bottom");
+      await vi.waitFor(() => scrollArrow("bottom"));
+
+      await page.viewport(1024, 768);
+      await vi.waitFor(() => expect(listbox.scrollHeight).toBe(listbox.clientHeight));
+      expectStillOpen(listbox);
+
+      await vi.waitFor(() => expect(downArrowQuery()).toBeNull());
+    });
+
+    // Base UI closes a popup over its trigger when the window resizes, so a taller `max-height`
+    // stands for the viewport there. It grows the list the same way, with the options as they are.
+    // 12 rows of 32px fit in 480px.
+    it("drops the scroll-down arrow when the list grows to fit its options while open over the trigger", async () => {
+      const { rerender } = renderThemed(<LongSelect alignItemWithTrigger />);
+      const listbox = await openSettled("none");
+      await vi.waitFor(() => scrollArrow("bottom"));
+
+      rerender(<LongSelect alignItemWithTrigger popupHeight={480} />);
+      await vi.waitFor(() => expect(listbox.scrollHeight).toBe(listbox.clientHeight));
+      expectStillOpen(listbox);
+
+      await vi.waitFor(() => expect(downArrowQuery()).toBeNull());
+    });
+
+    // The list is scrolled to its end in a popup at its height cap, so the options that load change
+    // neither the list's box nor its scroll position, only how far it scrolls. `onScroll` stays
+    // silent, because the list did not scroll.
+    it.each(ALIGNMENTS)(
+      "shows the scroll-down arrow when options load under a list scrolled to its end, without moving it or calling onScroll, with alignItemWithTrigger=$alignItemWithTrigger",
+      async ({ alignItemWithTrigger, side }) => {
+        const onScroll = vi.fn();
+        const { rerender } = renderThemed(<LongSelect alignItemWithTrigger={alignItemWithTrigger} />);
+        const listbox = await openSettled(side);
+        listbox.style.scrollBehavior = "auto";
+        listbox.scrollTop = listbox.scrollHeight;
+        await vi.waitFor(() => expect(downArrowQuery()).toBeNull());
+        const scrollTop = listbox.scrollTop;
+        const popupHeight = selectContent().getBoundingClientRect().height;
+        expect(scrollTop).toBeGreaterThan(0);
+
+        rerender(
+          <LongSelect alignItemWithTrigger={alignItemWithTrigger} options={MANY} onScroll={onScroll} />
+        );
+        await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(MANY.length));
+
+        await vi.waitFor(() => scrollArrow("bottom"));
+        expect(listbox.scrollTop).toBe(scrollTop);
+        expect(selectContent().getBoundingClientRect().height).toBe(popupHeight);
+        expect(onScroll).not.toHaveBeenCalled();
+      }
+    );
+
+    // End moves focus to Option 12 at the end of the list, where no arrow shows. The options that
+    // load bring the scroll-down arrow over the list's last 24px, so the list scrolls by its scroll
+    // padding to keep the focused option clear of it.
+    it.each(ALIGNMENTS)(
+      "keeps the focused last option clear of the scroll-down arrow that loaded options bring, with alignItemWithTrigger=$alignItemWithTrigger",
+      async ({ alignItemWithTrigger, side }) => {
+        const { rerender } = renderThemed(<LongSelect alignItemWithTrigger={alignItemWithTrigger} />);
+        const listbox = await openWithArrowDown("Long");
+        await waitForContentSettled();
+        expect(selectContent().getAttribute("data-side")).toBe(side);
+        listbox.style.scrollBehavior = "auto";
+        await userEvent.keyboard("{End}");
+        const last = optionNamed("Option 12");
+        await vi.waitFor(() => expect(document.activeElement).toBe(last));
+        await vi.waitFor(() => expect(downArrowQuery()).toBeNull());
+
+        rerender(<LongSelect alignItemWithTrigger={alignItemWithTrigger} options={MANY} />);
+        await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(MANY.length));
+
+        await vi.waitFor(() => expectBetweenArrows(last));
+        expect(document.activeElement).toBe(last);
+      }
+    );
+
+    // The consumer appends its cached options in `onScroll` once the list reaches its end. End
+    // scrolls the list to Option 12, so the options arrive in that scroll's own event, and Base UI
+    // draws the scroll-down arrow in the same event, over the focused option.
+    it.each(ALIGNMENTS)(
+      "keeps the focused last option clear of the scroll-down arrow when onScroll appends options at the list's end, with alignItemWithTrigger=$alignItemWithTrigger",
+      async ({ alignItemWithTrigger, side }) => {
+        function AppendingSelect() {
+          const [options, setOptions] = useState<ReadonlyArray<string>>(OPTIONS);
+          return (
+            <LongSelect
+              alignItemWithTrigger={alignItemWithTrigger}
+              options={options}
+              onScroll={({ currentTarget: list }) => {
+                if (list.scrollHeight - list.clientHeight - list.scrollTop <= 1) {
+                  setOptions(MANY);
+                }
+              }}
+            />
+          );
+        }
+        renderThemed(<AppendingSelect />);
+        const listbox = await openWithArrowDown("Long");
+        await waitForContentSettled();
+        expect(selectContent().getAttribute("data-side")).toBe(side);
+        listbox.style.scrollBehavior = "auto";
+        await userEvent.keyboard("{End}");
+        const last = optionNamed("Option 12");
+        await vi.waitFor(() => expect(document.activeElement).toBe(last));
+        await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(MANY.length));
+
+        await vi.waitFor(() => expectBetweenArrows(last));
+        expect(document.activeElement).toBe(last);
+      }
+    );
+
+    // Base UI hides both arrows of a popup over its trigger when its options change. The list sits
+    // 100px down its 12 options in a popup at its height cap, so it scrolls both ways before and
+    // after more options load. Both arrows show once the change has settled, and the list and the
+    // popup stay as they were. The cap keeps the list's box as it is through the change, so the
+    // browser fires no `scroll` of its own that would bring the arrows back without the watch.
+    it("keeps both scroll arrows when options load under a list scrolled mid-way over the trigger", async () => {
+      const { rerender } = renderThemed(<LongSelect alignItemWithTrigger />);
+      const listbox = await openSettled("none");
+      listbox.style.scrollBehavior = "auto";
+      listbox.scrollTop = 100;
+      // Base UI marks an arrow it shows `data-visible`, and keeps one it hides in the page until
+      // its exit ends.
+      const arrowsShown = (): ReadonlyArray<boolean> =>
+        (["up", "down"] as const).map(
+          (direction) =>
+            listbox.querySelector(`[data-slot="select-scroll-${direction}-button"][data-visible]`) !== null
+        );
+      await vi.waitFor(() => expect(arrowsShown()).toEqual([true, true]));
+      const scrollTop = listbox.scrollTop;
+      const popupHeight = selectContent().getBoundingClientRect().height;
+
+      // Base UI hides the arrows in the render that adds the options, so once the options are in
+      // the page the arrows read as Base UI left them after the change, not as they were before it.
+      // The options load in two batches, and the arrows show again after each.
+      for (const count of [40, MANY.length]) {
+        rerender(<LongSelect alignItemWithTrigger options={MANY.slice(0, count)} />);
+        await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(count));
+
+        await vi.waitFor(() => expect(arrowsShown()).toEqual([true, true]));
+      }
+      expect(listbox.scrollTop).toBe(scrollTop);
+      expect(selectContent().getBoundingClientRect().height).toBe(popupHeight);
     });
 
     // Option 1 is highlighted on open. Six steps down land on Option 7, mid-list, where the list has

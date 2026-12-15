@@ -12,6 +12,7 @@ import {
   selectTriggerVariants,
 } from "@elmeragroup/fuse-core/components/select/select-variants";
 import { pageList } from "@elmeragroup/fuse-core/dom/list-page";
+import { isScrollEdgeNudge, watchScrollEdges } from "@elmeragroup/fuse-core/dom/scroll-edges";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 
 import { useMergedRefs } from "../../hooks/use-merged-refs";
@@ -25,6 +26,23 @@ import { OverlayPortal } from "../overlay/overlay-portal";
 import type { OverlayContainerProps, OverlayPositionerProps } from "../overlay/overlay-props";
 
 const selectContentSlots = selectContentVariants();
+
+/** Whether Base UI draws the list's arrow for `direction`, which it marks `data-visible`. */
+const drawsArrow = (list: HTMLElement, direction: "up" | "down"): boolean =>
+  list.querySelector(`:scope > [data-direction="${direction}"][data-visible]`) !== null;
+
+/**
+ * The ref that watches the list while it is attached, so Base UI decides the scroll arrows again
+ * when the options or the list's box change while the popup is open, as core's `watchScrollEdges`
+ * describes.
+ */
+const watchListEdges = (list: HTMLDivElement | null): (() => void) | undefined =>
+  list === null
+    ? undefined
+    : watchScrollEdges(list, (watched) => ({
+        up: drawsArrow(watched, "up"),
+        down: drawsArrow(watched, "down"),
+      }));
 
 /** The root that holds the Select's value and open state. Its parts go inside it. */
 export function SelectRoot<Value = unknown, Multiple extends boolean | undefined = false>(
@@ -93,6 +111,10 @@ export type SelectContentProps = Omit<
      * Called when the list of options scrolls. The list scrolls inside the popup, so
      * `event.currentTarget` is the `listbox` element, not the popup. Pass scroll listeners here.
      * An `onScroll` on the `render` element never fires, because the popup does not scroll.
+     * When the options or the list's size change while the popup is open and leave a scroll
+     * arrow wrong, Fuse dispatches a `scroll` event on the list so the arrows follow the change.
+     * Fuse keeps that event from this callback, which runs only when the list scrolls.
+     * `onScrollCapture` and a native `scroll` listener still hear the event.
      */
     onScroll?: ComponentProps<typeof SelectPrimitive.List>["onScroll"];
     /**
@@ -138,6 +160,17 @@ export function SelectContent({
   ...props
 }: SelectContentProps): ReactElement | null {
   const listRef = useRef<HTMLDivElement>(null);
+  const attachList = useMergedRefs(listRef, watchListEdges);
+  // The watch dispatches a `scroll` event when the list did not scroll, so the consumer's
+  // `onScroll` is not called for it. Base UI's own handler on the list is.
+  const handleScroll: SelectContentProps["onScroll"] =
+    onScroll === undefined
+      ? undefined
+      : (event) => {
+          if (!isScrollEdgeNudge(event.nativeEvent)) {
+            onScroll(event);
+          }
+        };
   // Base UI focuses the popup while no option is highlighted, as after a mouse open, and leaves
   // PageUp and PageDown to the browser, which scrolls the focused element. The list scrolls here,
   // not the popup, so the popup pages the list itself, as core's `pageList` describes, and focus
@@ -177,10 +210,10 @@ export function SelectContent({
           {/* Chromium puts a scroller with no tabbable descendant in the Tab order. `tabIndex={-1}`
               keeps the list out of it, so Tab leaves the popup and closes it. */}
           <SelectPrimitive.List
-            ref={listRef}
+            ref={attachList}
             tabIndex={-1}
             className={selectContentSlots.list()}
-            {...definedProps({ onScroll, onScrollEnd })}>
+            {...definedProps({ onScroll: handleScroll, onScrollEnd })}>
             <SelectScrollUpButton className={selectContentSlots.listScrollUpArrow()} />
             {children}
             <SelectScrollDownButton className={selectContentSlots.listScrollDownArrow()} />
