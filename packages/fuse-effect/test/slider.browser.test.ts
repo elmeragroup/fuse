@@ -382,3 +382,46 @@ describe("Slider in forced-colors mode", () => {
     });
   });
 });
+
+// In a right-to-left layout the minimum is at the track's right edge, and a range fills between
+// its thumbs.
+describe("Slider fill in a right-to-left direction", () => {
+  it.each([
+    {
+      fill: "from the thumb to the right edge",
+      label: "Volume",
+      thumb: "Volume",
+      initial: 25,
+      edges: [300, 400],
+    },
+    {
+      fill: "between a range's thumbs",
+      label: "Price",
+      thumb: "Price, minimum",
+      initial: [20, 60],
+      edges: [160, 320],
+    },
+  ])("fills $fill", async ({ label, thumb, initial, edges }) => {
+    const scope = document.createElement("div");
+    scope.dir = "rtl";
+    scope.style.width = "400px";
+    document.body.append(scope);
+    onTestFinished(() => scope.remove());
+    mount({ label, initial }, scope);
+    await expect.element(page.getByRole("slider", { name: thumb, exact: true })).toBeInTheDocument();
+    const control = controlOf(thumb);
+    const track = control.querySelector('[data-slot="slider-track"]');
+    const indicator = control.querySelector('[data-slot="slider-indicator"]');
+    if (track === null || indicator === null) throw new Error("expected the track and its indicator");
+    await expect
+      .poll(() => {
+        const box = track.getBoundingClientRect();
+        const filled = indicator.getBoundingClientRect();
+        return {
+          track: Math.round(box.width),
+          edges: [filled.left, filled.right].map((x) => Math.round(x - box.left)),
+        };
+      })
+      .toEqual({ track: 400, edges });
+  });
+});
