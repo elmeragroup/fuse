@@ -33,7 +33,10 @@ export type SeparatorOptions<Msg, R> = NonNullable<Parameters<typeof KitSeparato
 /**
  * Fuse's Separator drawn on the kit's separator: a 1px line in the border color, across its
  * orientation. A vertical line stretches to the height of its flex row. For a shorter one, chain
- * `data-vertical:h-4 data-vertical:self-auto` and center the row with `items-center`.
+ * `data-vertical:h-4 data-vertical:self-auto` and center the row with `items-center`. Both classes
+ * need a Tailwind build that imports `@elmeragroup/fuse-effect/css`. For a host on the prebuilt
+ * `styles.css` whose own Tailwind build does not import that entry, chain
+ * `data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-auto!`.
  *
  * @template Msg - The message the consumer's view sends.
  * @template R - The element's requirements.

@@ -263,17 +263,23 @@
   --color-brand-2-800: var(--brand-2-800);
   --color-brand-2-900: var(--brand-2-900);
   --color-brand-2-950: var(--brand-2-950);
-  --color-neutral-50: var(--neutral-50);
-  --color-neutral-100: var(--neutral-100);
-  --color-neutral-200: var(--neutral-200);
-  --color-neutral-300: var(--neutral-300);
-  --color-neutral-400: var(--neutral-400);
-  --color-neutral-500: var(--neutral-500);
-  --color-neutral-600: var(--neutral-600);
-  --color-neutral-700: var(--neutral-700);
-  --color-neutral-800: var(--neutral-800);
-  --color-neutral-900: var(--neutral-900);
-  --color-neutral-950: var(--neutral-950);
+  /* Tailwind's `neutral-*` utilities paint Fuse's ramp, which `themes.css` defines as `--neutral-*`.
+     The remap stays for 1.x, because a host that paints with `bg-neutral-200` beside `themes.css`
+     would get Tailwind's lighter step without it. A host without `themes.css` gets each fallback,
+     which is the step's value in `tailwindcss/theme.css`. The fallback is a literal because this
+     block replaces `--color-neutral-*`, so a fallback of `var(--color-neutral-200)` would read
+     itself. `neutral-remap-css.test.ts` fails when Tailwind's palette changes. */
+  --color-neutral-50: var(--neutral-50, oklch(98.5% 0 none));
+  --color-neutral-100: var(--neutral-100, oklch(97% 0 none));
+  --color-neutral-200: var(--neutral-200, oklch(92.2% 0 none));
+  --color-neutral-300: var(--neutral-300, oklch(87% 0 none));
+  --color-neutral-400: var(--neutral-400, oklch(70.8% 0 none));
+  --color-neutral-500: var(--neutral-500, oklch(55.6% 0 none));
+  --color-neutral-600: var(--neutral-600, oklch(43.9% 0 none));
+  --color-neutral-700: var(--neutral-700, oklch(37.1% 0 none));
+  --color-neutral-800: var(--neutral-800, oklch(26.9% 0 none));
+  --color-neutral-900: var(--neutral-900, oklch(20.5% 0 none));
+  --color-neutral-950: var(--neutral-950, oklch(14.5% 0 none));
   --color-brand-fkas: var(--brand-fkas);
   --color-brand-fkas-foreground: var(--brand-fkas-foreground);
   --color-brand-tkas: var(--brand-tkas);
@@ -610,6 +616,11 @@
   }
 }
 
+/* The nine state variants below keep their names and selectors through 1.x. The names, and every
+   selector but `data-selected`'s, are those of `shadcn/tailwind.css`. `data-selected` matches Base
+   UI's bare attribute and excludes `"false"`. The recipes and the rules in
+   `tooling/oxlint-plugin-fuse` select by these names. So does a consumer's `className`, such as
+   `data-vertical:h-4` on a Separator. A rename or a narrower selector is a breaking change. */
 @custom-variant data-open {
   &:where([data-state="open"]),
   &:where([data-open]:not([data-open="false"])) {
