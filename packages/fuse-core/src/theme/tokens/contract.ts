@@ -820,6 +820,16 @@ export const TOKEN_DESCRIPTIONS = {
  * that reads one of them. The brand ramps are not among them. The brand rules declare the ramps, so
  * a palette rule never restates a ramp step. `--sidebar-ring` defaults to `var(--ring)`, so the
  * rule restates it and the alias resolves against the scope's own ring.
+ *
+ * A light rule also restates every color role alias a host can move on a theme element, even when
+ * no light palette assigns the alias's target. `--destructive` and `--destructive-foreground` default
+ * to `var(--error)` and `var(--error-foreground)`. A `var()` resolves on the element that declares
+ * it, and a descendant inherits the result. Declared on `:root` alone, the pair would keep the
+ * document's error colors inside a scope whose host overrides `--error`. The light rule declares
+ * the pair on the theme element, as the dark rule does, so it reads that element's `--error` pair.
+ * In return, a value an ancestor such as `:root` sets for the pair does not inherit through a
+ * theme element. A host sets it on the theme element, at the theme rule's weight or above. The
+ * corner rules restate the radius aliases the same way.
  */
 export const LIGHT_RESET_KEYS = [
   "background",
@@ -847,6 +857,8 @@ export const LIGHT_RESET_KEYS = [
   "feature",
   "feature-bright",
   "feature-foreground",
+  "destructive",
+  "destructive-foreground",
   "border",
   "input",
   "ring",
@@ -993,10 +1005,16 @@ export function isLightOnlyKey(name: TokenName): name is LightOnlyKey {
 export type DarkTokenLayer = Omit<TokenLayer, LightOnlyKey> & { readonly [Name in LightOnlyKey]?: never };
 
 /**
- * The reset keys whose default is an alias of another reset key. A palette names the target,
- * and the alias follows it, so no palette has to name the alias itself.
+ * The alias reset keys a dark palette may leave at their defaults. Each one reads the same target
+ * in both schemes, so it follows the target a palette or a host names. `panel` and `dialog` default
+ * to an alias too, but a dark theme gives each a target of its own, `--background` and `--popover`,
+ * so the dark layers assign them and they stay out of this set.
  */
-const ALIAS_RESET_KEYS: ReadonlySet<TokenName> = new Set(["sidebar-ring"]);
+const ALIAS_RESET_KEYS: ReadonlySet<TokenName> = new Set([
+  "destructive",
+  "destructive-foreground",
+  "sidebar-ring",
+]);
 
 /**
  * The roles every dark palette must override. The `LIGHT_ONLY_KEYS` keep their light
