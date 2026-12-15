@@ -15,7 +15,7 @@ import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
-import { stepBounds } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
+import { stepBounds, TEXT_PAUSE_MS } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import type { DraftValues } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import {
   filterValuesEqual,
@@ -56,9 +56,6 @@ import { drawCount, drawOperatorSelect, takeListOrder, valueListOf } from "./fil
 import { drawInputGroupRoot } from "./input-group-root";
 import { isList } from "./readonly-array";
 import type { TagBuilder } from "./styled";
-
-/** How long the text editor waits after the last keystroke before it applies. */
-const TEXT_PAUSE_MS = 300;
 
 /** What `drawEditor` takes. */
 export type EditorOptions<Row> = EditorPlace & {

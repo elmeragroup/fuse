@@ -21,6 +21,11 @@ import type { ReactElement, ReactNode } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import {
+  filterChips,
+  ghostAfterWrite,
+  refillGhost,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-chips";
 import type {
   DataTableFilterEntry,
   DataTableFilterState,
@@ -31,7 +36,6 @@ import type {
 import {
   findFilter,
   isToggleOn,
-  moveEntry,
   removeFilter,
   setFilterOperator,
   setFilterValues,
@@ -387,22 +391,8 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
   const valueId = useCallback((fieldId: string) => `${rootId}value-${fieldId}`, [rootId]);
   const triggerId = `${rootId}trigger`;
 
-  const chips: ChipFilter[] = filters.flatMap((entry) => {
-    const field = fields[entry.id];
-    return field === undefined ? [] : [{ id: entry.id, value: entry.value, field, ghost: false }];
-  });
-  // A ghost shows while its editor is open.
-  if (editing !== null && ghost?.id === editing && !chips.some((chip) => chip.id === editing)) {
-    const field = fields[ghost.id];
-    if (field !== undefined) {
-      chips.splice(Math.min(ghost.index, chips.length), 0, {
-        id: ghost.id,
-        value: ghost.value,
-        field,
-        ghost: true,
-      });
-    }
-  }
+  const activeGhost = ghost?.id === editing ? ghost : null;
+  const chips = filterChips(filters, (id) => fields[id], activeGhost);
 
   /**
    * Commits one user decision in one `setColumnFilters` call. The updater reads TanStack's latest
@@ -410,26 +400,15 @@ export function DataTableFilterRoot<TFields extends FilterFieldMap>({
    * they are.
    */
   const commit = (reducer: (state: DataTableFilterState) => DataTableFilterEntry[]) => {
-    // An edit that empties the chip being edited keeps it as a ghost until the popover closes, and
-    // a value applied to the ghost puts the filter back in its old place.
-    const preview = reducer(filters);
     if (editing !== null) {
-      const index = filters.findIndex((entry) => entry.id === editing);
-      const kept = preview.some((entry) => entry.id === editing);
-      const before = filters[index];
-      if (before !== undefined && !kept) {
-        setGhost({ id: editing, value: before.value, index });
-      } else if (index === -1 && kept && ghost?.id === editing) {
-        setGhost(null);
-      }
+      const next = ghostAfterWrite(filters, reducer(filters), editing, activeGhost);
+      if (next !== activeGhost) setGhost(next === null ? null : { id: editing, ...next });
     }
-    const refill = editing !== null && ghost?.id === editing ? ghost : null;
     table.setColumnFilters((previous) => {
       const foreign = previous.filter((entry) => !Object.hasOwn(fields, entry.id));
-      let next: readonly DataTableFilterEntry[] = reducer(viewColumnFilters(previous, fields));
-      if (refill !== null && !previous.some((entry) => entry.id === refill.id)) {
-        next = moveEntry(next, refill.id, refill.index);
-      }
+      const applied = reducer(viewColumnFilters(previous, fields));
+      const next =
+        activeGhost === null ? applied : refillGhost(previous, applied, activeGhost.id, activeGhost);
       return [...foreign, ...next];
     });
   };

@@ -14,21 +14,17 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 
 import { dataTableFilterSlots as slots } from "@elmeragroup/fuse-core/components/data-table-filter/data-table-filter-variants";
 import {
+  changeDraftOperator,
   draftFor,
-  draftSays,
   draftWrite,
+  followFilter,
 } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import type {
   DraftValues,
   EditorDraft,
 } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import type { FilterOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import {
-  convertValues,
-  filterValuesEqual,
-  findFilter,
-  isToggleOn,
-} from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
+import { findFilter, isToggleOn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import { isListField } from "@elmeragroup/fuse-core/components/data-table-filter/option-list";
 import {
   overlayPositionerClass,
@@ -285,18 +281,11 @@ function EditorFrame({
   const filter = findFilter(state.filters, fieldId);
   const range = meta.facets.range(fieldId);
   const [draft, setDraftState] = useState<EditorDraft>(() => draftFor(field, filter, range));
-  // The draft follows the applied filter whenever it changes to something the draft does not
-  // already say: a Clear, a Remove, or an operator picked on the chip. A commit of the draft
-  // itself changes nothing, so typing carries on, and so does an equal copy, such as a host that
-  // parses its filters from the URL again. The state changes during render, as React's docs
-  // adjust state from a changed prop.
+  // Keep the draft object on its own write so a second exit still sees it as settled.
   const [seenFilter, setSeenFilter] = useState(filter);
-  if (!filterValuesEqual(seenFilter, filter)) {
-    setSeenFilter(filter);
-    if (!draftSays(field.kind, draft, filter)) {
-      setDraftState(draftFor(field, filter, range));
-    }
-  }
+  const decision = followFilter(field.kind, draft, seenFilter, filter);
+  if (decision !== "filterUnchanged") setSeenFilter(filter);
+  if (decision === "replaceDraft") setDraftState(draftFor(field, filter, range));
   // The editor owns its draft and its one commit. Event handlers read the latest draft from here,
   // written at once by setDraft, so a value committed in the same event as its change settles.
   const latest = useRef({ draft, filter, range });
@@ -363,14 +352,10 @@ function EditorFrame({
   );
   const changeOperator = (operator: FilterOperator) => {
     const current = latest.current;
-    const upper = field.kind === "number" ? current.range?.[1] : undefined;
-    const values = convertValues(field.kind, current.draft.operator, operator, current.draft.values, upper);
-    // The pick keeps whether the values were edited. A draft nobody has touched only changes shape,
-    // and anything typed, or an applied filter, applies with the new operator in one write.
     if (ended.current) {
       return;
     }
-    write({ operator, values, edited: current.draft.edited });
+    write(changeDraftOperator(field.kind, current.draft, operator, current.range));
     settle();
   };
   const back = target.place === "menu" ? target.back : undefined;

@@ -8,19 +8,22 @@ import * as Schema from "effect/Schema";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
+  changeDraftOperator,
   draftFor,
-  draftSays,
   draftWrite,
+  followFilter as draftDecision,
 } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import type { EditorDraft } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
+import {
+  ghostAfterWrite,
+  refillGhost,
+} from "@elmeragroup/fuse-core/components/data-table-filter/filter-chips";
 import { firstOperator } from "@elmeragroup/fuse-core/components/data-table-filter/filter-fields";
 import {
-  convertValues,
   filterValuesEqual,
   findFilter,
   isFilterValue,
   isToggleOn,
-  moveEntry,
   OPERATORS,
   removeFilter,
   setFilterOperator,
@@ -305,19 +308,20 @@ const sameFilters = (
 /** Whether an open overlay is an editor's session. */
 const isSession = (open: Open): open is Session => open?.kind === "field" || open?.kind === "chip";
 
-/**
- * A draft against the filter applied now, as React Fuse's editor follows its filter. It stays while
- * the filter is the one it started from, or one it already says, such as its own write or an equal
- * copy a host restores, and then counts from that filter. Any other filter, from a Clear, a pick on
- * the chip or a host that restores another value, ends it.
- */
 const followFilter = (
   kind: FilterKind,
   draft: Draft | null,
   applied: FilterValue | undefined
 ): Draft | null => {
-  if (draft === null || filterValuesEqual(draft.seen ?? undefined, applied)) return draft;
-  return draftSays(kind, draft, applied) ? { ...draft, seen: applied ?? null } : null;
+  if (draft === null) return null;
+  switch (draftDecision(kind, draft, draft.seen ?? undefined, applied)) {
+    case "filterUnchanged":
+      return draft;
+    case "draftMatches":
+      return { ...draft, seen: applied ?? null };
+    case "replaceDraft":
+      return null;
+  }
 };
 
 /** An editor's session with its draft checked against `filters`, the same object when it stays. */
@@ -377,21 +381,12 @@ const reducer = <Row>(map: Fields<Row>, state: State) => {
   const write = (from: State, filters: ReadonlyArray<DataTableFilterEntry>): State => {
     const open = from.open;
     if (!isSession(open)) return { ...from, filters: [...filters] };
-    const before = findFilter(from.filters, open.fieldId);
-    let next = filters;
-    let ghost = open.kind === "chip" ? open.ghost : null;
-    const after = findFilter(next, open.fieldId);
-    if (open.kind === "chip") {
-      const index = from.filters.findIndex((entry) => entry.id === open.fieldId);
-      if (before !== undefined && after === undefined) {
-        ghost = { value: before, index };
-      } else if (before === undefined && after !== undefined && ghost !== null) {
-        next = moveEntry(next, open.fieldId, ghost.index);
-        ghost = null;
-      }
+    if (open.kind === "field") {
+      return { filters: [...filters], open: followFilters(map, open, filters) };
     }
-    const session = followFilters(map, open, next);
-    return { filters: [...next], open: session.kind === "chip" ? { ...session, ghost } : session };
+    const ghost = ghostAfterWrite(from.filters, filters, open.fieldId, open.ghost);
+    const next = refillGhost(from.filters, filters, open.fieldId, open.ghost);
+    return { filters: [...next], open: { ...followFilters(map, open, next), ghost } };
   };
 
   /** The state with the open editor's draft applied, if it writes anything. */
@@ -581,10 +576,7 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
       if (!isSession(open) || field === undefined || isListField(field)) return result(start);
       const range = intent.range ?? open.draft?.range ?? undefined;
       const base = open.draft ?? draftFor(field, findFilter(current, open.fieldId), range);
-      const upper = field.kind === "number" ? range?.[1] : undefined;
-      const values = convertValues(field.kind, base.operator, intent.operator, base.values, upper);
-      // The pick keeps whether the values were edited. A draft nobody has touched only changes
-      // shape, and anything typed, or an applied filter, applies with the new operator in one write.
+      const draft = changeDraftOperator(field.kind, base, intent.operator, range);
       return result(
         settle({
           ...start,
@@ -592,9 +584,8 @@ export const update = <Row>(map: Fields<Row>, state: State, intent: Intent): Upd
             ...open,
             operatorOpen: false,
             draft: {
-              operator: intent.operator,
-              values: [...values],
-              edited: base.edited,
+              ...draft,
+              values: [...draft.values],
               range: range ?? null,
               lastEdited: open.draft?.lastEdited ?? 1,
               seen: findFilter(current, open.fieldId) ?? null,
