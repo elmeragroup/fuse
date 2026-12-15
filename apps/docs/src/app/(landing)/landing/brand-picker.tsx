@@ -1,12 +1,13 @@
 "use client";
 
-import type { FocusEvent, ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import { tv } from "../../../lib/tv";
 import { BrandMark } from "./brand-mark";
 import { BrandWordmark } from "./brand-wordmark";
 import { PICKER_BRANDS } from "./landing-facts";
 import { useLandingTheme } from "./landing-theme";
+import { revealKeyboardFocus } from "./reveal-keyboard-focus";
 
 const brandPicker = tv({
   slots: {
@@ -32,18 +33,6 @@ const brandPicker = tv({
 
 const styles = brandPicker();
 
-/**
- * Scrolls a keyboard-focused tile wholly into the phone's rail, inside its scroll padding, so its
- * focus outline shows whole. Chromium does not scroll to a focused element that is already partly
- * in view, and on a phone the next tile along the rail usually is. A press focuses without
- * `:focus-visible`, so the rail does not move under the pointer between press and release.
- */
-function revealFocusedTile(event: FocusEvent<HTMLButtonElement>): void {
-  if (event.currentTarget.matches(":focus-visible")) {
-    event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-}
-
 export function BrandPicker(): ReactElement {
   const { theme, changeTheme } = useLandingTheme();
 
@@ -64,7 +53,7 @@ export function BrandPicker(): ReactElement {
             aria-pressed={brand === theme.brand}
             className={styles.tile()}
             onClick={() => changeTheme({ brand })}
-            onFocus={revealFocusedTile}>
+            onFocus={revealKeyboardFocus}>
             <span className={styles.shot()}>
               <BrandMark brand={brand} />
             </span>
