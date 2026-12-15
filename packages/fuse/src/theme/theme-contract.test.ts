@@ -23,11 +23,13 @@ import {
   assignedTokenNames,
   LIGHT_ONLY_KEYS,
   LIGHT_RESET_KEYS,
+  isTokenName,
   MUST_OVERRIDE_DARK,
+  TOKEN_KINDS,
   TOKEN_NAMES,
 } from "@elmeragroup/fuse-core/theme/tokens/contract";
 import type { LightResetKey, TokenLayer, TokenName } from "@elmeragroup/fuse-core/theme/tokens/contract";
-import { DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
+import { DEFAULTS, LAYER_DEFAULTS } from "@elmeragroup/fuse-core/theme/tokens/defaults";
 import { NEUTRAL_DARK_PALETTE } from "@elmeragroup/fuse-core/theme/tokens/neutral-dark-palette";
 import { paletteLayers } from "@elmeragroup/fuse-core/theme/tokens/palette-layers";
 import { PRIMITIVES } from "@elmeragroup/fuse-core/theme/tokens/primitives";
@@ -49,10 +51,13 @@ function fkasCompanyLight(): TokenLayer {
 
 /**
  * The light reset keys no brand palette assigns: composition derives the secondary hover, the
- * sidebar ring aliases the ring, and the content panel pair aliases the card pair.
+ * destructive pair aliases the error pair, the sidebar ring aliases the ring, and the content
+ * panel pair aliases the card pair.
  */
 const ALIASED_RESET_KEYS = [
   "secondary-hover",
+  "destructive",
+  "destructive-foreground",
   "sidebar-ring",
   "panel",
   "panel-foreground",
@@ -186,7 +191,7 @@ describe("theme contract", () => {
     }
   });
 
-  it("resets only the light palette keys in light rules and every dark key but the light-only ones in dark rules", () => {
+  it("resets only the light reset keys in light rules and every dark key but the light-only ones in dark rules", () => {
     for (const rule of rules.filter((entry) => !entry.selector.includes('[data-theme="dark"]'))) {
       if (rule.selector === ":root") continue;
       if (rule.selector.startsWith("[data-theme-brand=")) continue;
@@ -382,6 +387,16 @@ describe("theme contract", () => {
     expect(supplied.has("panel") || supplied.has("panel-foreground")).toBe(false);
     supplied.add("panel");
     supplied.add("panel-foreground");
+    // Unit under test: the `LIGHT_RESET_KEYS` literal. Oracle: the layer defaults. A color role
+    // whose default is a `var(--role)` reference resolves on the element that declares it. A host
+    // can set its target on a theme element even when no light layer assigns that target, as with
+    // `--destructive: var(--error)`, so a light rule restates every such alias.
+    for (const name of assignedTokenNames(LAYER_DEFAULTS)) {
+      const target = cssVarReference(LAYER_DEFAULTS[name]);
+      if (TOKEN_KINDS[name] === "color" && target !== undefined && isTokenName(target)) {
+        supplied.add(name);
+      }
+    }
 
     expect([...supplied].toSorted((left, right) => left.localeCompare(right))).toEqual(
       [...LIGHT_RESET_KEYS].toSorted((left, right) => left.localeCompare(right))

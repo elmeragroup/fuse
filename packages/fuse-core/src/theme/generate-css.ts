@@ -111,7 +111,10 @@ const BRAND_RULE_KEYS: ReadonlySet<TokenName> = new Set<TokenName>([
  * takes its keys from `changedKeys`, which leaves them out as well.
  *
  * Light layers declare `LIGHT_RESET_KEYS` only, so a host override of a role no palette sets, such
- * as `--popover` or `--chart-*`, inherits through the scope. Dark layers declare all of
+ * as `--popover` or `--chart-*`, inherits through the scope. A derived role or an alias is the
+ * exception. A light rule restates the derived `--secondary-hover` and each color role alias, such
+ * as `--destructive` and `--destructive-foreground`, so they read the roles of the theme element
+ * and a value from an ancestor stops there. Dark layers declare all of
  * `DARK_RESET_KEYS`, which is every key any light or dark palette can change except the light-only
  * keys. The light rule of the same element declares those in both schemes, so a host override of
  * one at the light rule's weight holds in dark.

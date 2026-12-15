@@ -14,11 +14,11 @@ export type Declarations = Readonly<Record<string, string>>;
  * property, directly or through another restated one, with its base value.
  *
  * An alias or a live mix resolves where it is declared, and an element inherits the result,
- * not the formula. A light theme rule declares only the roles a palette can change, so roles
- * such as `--destructive: var(--error)` are declared on `:root` alone, and an `--error` edit on
- * a nested scope would not reach them. Restating them beside the edit is Fuse's own reset
- * closure, which restates a derived role wherever a scope resets a source. Nothing is
- * recomputed: the browser resolves the restated formula against the edit.
+ * not the formula. A theme rule restates each one its element can move, such as
+ * `--destructive: var(--error)`, so an edit on the theme element reaches it there. The restated
+ * declarations sit beside the edit, so the edit also reaches them wherever a host puts the rule.
+ * This is Fuse's own reset closure, which restates a derived role wherever a scope resets a
+ * source. Nothing is recomputed: the browser resolves the restated formula against the edit.
  *
  * @param declared - The names declared on the element, such as the edited tokens.
  * @param base - The base theme's declared CSS in the element's scheme.

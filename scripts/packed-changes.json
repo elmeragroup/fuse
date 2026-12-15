@@ -1,3 +1,6 @@
 {
-  "fuse-effect types declaration core/components/data-table-filter/editor-draft.d.ts": "8791fee73bf22fa7a4f1b162bae0cb73760869f18a92fb30a39cf4b7a0365261 -> e56e6135ebe1b3bdb8563f87e75ab8f06d16b65261bf70e7f35b44caae62578c"
+  "fuse css Tailwind": "f20c8a4bfefdd8e3969b5dce9933848e554d7f25bda29bc0157e8215ea15bcff -> c75876e1c4da2e1ff61dc8d5cabec6a5f8090ddceb2d56e2307da52ce6f2c550",
+  "fuse css themes.css": "44a9fb783b55c9b0a19f3a2fe08aa8cf76d99357ad0e57defc69c50e39947782 -> ab4b082975c62f1322c3c11de21dbafffd9752f44cc660eefe693cc3b5bdfd1f",
+  "fuse-effect css Tailwind": "f7df0a3931da97c8b69a7dfd69c705132e0c3812ce074de5c76bb8309aa1bcd7 -> 8f19700741a32d34e52209b9188b07b35414daa9a038cff82421f0c73ee65102",
+  "fuse-effect css themes.css": "44a9fb783b55c9b0a19f3a2fe08aa8cf76d99357ad0e57defc69c50e39947782 -> ab4b082975c62f1322c3c11de21dbafffd9752f44cc660eefe693cc3b5bdfd1f"
 }
