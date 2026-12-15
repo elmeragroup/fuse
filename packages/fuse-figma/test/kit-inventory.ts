@@ -192,7 +192,7 @@ export const KIT_PAGES: readonly InventoryPage[] = [
       { key: "breadcrumb-ellipsis", name: "Breadcrumb ellipsis", variants: 1, previewed: 1 },
       // The 14px chevron alone.
       { key: "breadcrumb-separator", name: "Breadcrumb separator", variants: 1, previewed: 1 },
-      // The docs Basic demo's trail, and one with its Ellipsis on, the Ellipsis demo's.
+      // The docs Basic demo's trail, and the same trail with its Ellipsis on.
       { key: "breadcrumb-trail", name: "Breadcrumb trail", variants: 1, previewed: 2 },
     ],
   },

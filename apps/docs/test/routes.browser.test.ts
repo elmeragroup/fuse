@@ -2,7 +2,9 @@ import { AxeBuilder } from "@axe-core/playwright";
 // Every docs route, once, in Chromium. Units under test: the pages the docs build prerenders.
 // Oracles: a page that renders reports no console error and no uncaught exception while it loads
 // and hydrates, and axe-core's WCAG 2.2 A and AA rules find no violation at the default zoom,
-// apart from the subtrees `AXE_EXCLUSIONS_BY_RULE` excludes from one listed rule.
+// apart from the subtrees `AXE_EXCLUSIONS_BY_RULE` excludes from one listed rule. On the routes in
+// `LANDMARK_UNIQUE_ROUTES`, axe-core's `landmark-unique` also finds no two landmarks that share a
+// role and a name.
 // The route list is the build's own prerender manifest, so a new page joins the sweep the moment
 // it exists, and routes that serve no HTML page (API, Open Graph images, text endpoints) stay out.
 // The block at the end checks two docs tables against the width of their column.
@@ -46,6 +48,15 @@ const AXE_EXCLUSIONS_BY_RULE = {
 } satisfies { readonly [rule: string]: ReadonlyArray<string> };
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/**
+ * The routes that also run `landmark-unique`. axe-core tags the rule `best-practice`, so
+ * {@link AXE_TAGS} never selects it. It runs here because landmarks that share a role and a name
+ * give a screen reader's landmark list identical entries. The rule runs in a scan of its own,
+ * because `withRules` replaces a scan's tag selection. The 14 other routes that fail it join when
+ * #1496 names their landmarks.
+ */
+const LANDMARK_UNIQUE_ROUTES: ReadonlySet<string> = new Set(["/components/breadcrumb"]);
 
 const ROUTES = prerenderedRoutes();
 
@@ -154,6 +165,7 @@ describe("every docs route", () => {
         ...Object.entries(AXE_EXCLUSIONS_BY_RULE).map(([rule, selectors]) =>
           selectors.reduce((builder, selector) => builder.exclude(selector), axeScan(page).withRules(rule))
         ),
+        ...(LANDMARK_UNIQUE_ROUTES.has(route) ? [axeScan(page).withRules("landmark-unique")] : []),
       ];
       // The scans run one after another, because axe-core refuses to start a run while another is
       // in progress.

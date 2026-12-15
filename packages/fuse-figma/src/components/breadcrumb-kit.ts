@@ -198,9 +198,10 @@ function separatorManifest(key: string, optional?: BooleanPropertySpec): Instanc
 
 /**
  * The trail's manifest, which the capture-backed build reads with `captures/breadcrumb-trail.json`:
- * the docs Basic demo's trail, and the Ellipsis demo's where `Ellipsis` is on. `Breadcrumb.List`
- * holds `Home`, `Quick start` and the current page, each in its item, with a separator between them. The
- * links and the page are exposed, so a designer retypes them from the trail's panel.
+ * the docs Basic demo's trail, with the Ellipsis demo's ellipsis after `Home` where `Ellipsis` is
+ * on. `Breadcrumb.List` holds `Home`, `Quick start` and the current page, each in its item, with a
+ * separator between them. The links and the page are exposed, so a designer retypes them from the
+ * trail's panel.
  */
 export const BREADCRUMB_TRAIL_MANIFEST: SetManifest = {
   key: "breadcrumb-trail",
