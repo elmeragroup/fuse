@@ -1,6 +1,6 @@
 # Fuse
 
-Whitelabel React components for Elmera Group's energy brands and corporate Elmera. One public package, 24 theme permutations (identity × brand × segment), ESM-only.
+Whitelabel components for Elmera Group's energy brands and corporate Elmera. Use `@elmeragroup/fuse` for React or `@elmeragroup/fuse-effect` for Effect UI. Both packages are ESM-only and share the 24 theme permutations (identity × brand × segment).
 
 Identity is `neutral` (the grayscale system look) or `branded` (the brand's full look and feel). Density is a document-level control-metric axis, independent of theme: no identity implies a density, so every document names one. Brand is host-owned: spread `documentAttributes({ theme, density })` on `<html>`, which stamps the `data-theme-*` attributes and `data-density` together.
 
@@ -13,6 +13,8 @@ pnpm add @elmeragroup/fuse@canary
 ```
 
 Then follow the [package README](packages/fuse/README.md) to wire up the CSS and theme attributes.
+
+For Effect UI, follow the [`fuse-effect` README](packages/fuse-effect/README.md#install) instead.
 
 ## Why Fuse
 
