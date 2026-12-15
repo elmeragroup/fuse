@@ -310,6 +310,42 @@ required density, because no identity implies one: the document resolves one den
 page. See [Density](/foundations/density) for an app that needs a dense dashboard and comfortable promo
 pages.
 
+<h2 id="right-to-left">Right-to-left</h2>
+
+A right-to-left app sets `dir="rtl"` on `<html>` and wraps its tree in `DirectionProvider` with
+`direction="rtl"`, inside the `ThemeProvider` and `LocaleProvider` it already has.
+
+{/* prettier-ignore */}
+```tsx
+import {
+  DirectionProvider,
+  documentAttributes,
+  LocaleProvider,
+  ThemeProvider,
+} from "@elmeragroup/fuse/theme";
+
+const THEME = { identity: "branded", brand: "fkas", segment: "private" } as const;
+
+<html dir="rtl" {...documentAttributes({ theme: THEME, density: "comfortable" })}>
+  <body>
+    <ThemeProvider theme={THEME}>
+      <LocaleProvider locale="nb-NO">
+        <DirectionProvider direction="rtl">{children}</DirectionProvider>
+      </LocaleProvider>
+    </ThemeProvider>
+  </body>
+</html>;
+```
+
+The app needs both. The styles follow `dir`, as do the arrow keys of Calendar and Tour. The parts
+built on Base UI read the provider, which renders no element and sets no attribute. With `dir` alone,
+a `Popover.Content` on `side="inline-end"` opens on the right of its trigger, and the Right arrow key
+raises a Slider's value and moves focus to the next tab, as in a left-to-right app.
+
+Import the provider from Fuse. Fuse does not export Base UI's entry, and `@base-ui/react` is a
+dependency of Fuse and not a peer, so a copy of Base UI that the app installs can be a second instance,
+whose context Fuse's parts do not read. `LocaleProvider` picks the strings and sets no direction.
+
 <h2 id="theme-scope">Scoped re-theming</h2>
 
 `ThemeScope` re-themes a subtree. It is never a document writer: it does not stamp `<html>`, does not
