@@ -8,6 +8,9 @@ const HANG_GUARD = 30_000;
 
 export default defineConfig({
   test: {
+    // The name `--project unit` selects, so AGENTS.md's `vitest related <files> --run --project unit`
+    // runs in every package.
+    name: "unit",
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
     // Oslo has an offset and summer time, as fuse's unit project runs, so no chart result depends on
