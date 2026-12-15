@@ -12,5 +12,5 @@ the default Button fills with the text color and the secondary Button with the b
 
 Host apps that use `bg-primary`, `text-primary`, `bg-secondary` or the other primary and secondary
 utilities in these themes change color too. The link Button colors its text with `--primary`, so
-in these themes it reads as plain text until hover underlines it. Nordic Green Energy (`ngfi`) and
-the internal themes keep their colors.
+in these themes it takes the text color. Nordic Green Energy (`ngfi`) and the internal themes keep
+their colors.

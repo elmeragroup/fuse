@@ -493,7 +493,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
+          "description": "The fill and text color. The theme sets the `\"outline\"` border. `\"link\"` draws a line under the label's text at rest and keeps the button's height and padding, for a link in a row of buttons. An icon gets no line. For a link inside a sentence, use `Link`. Give a view or dialog one main action and place it last.",
           "required": false,
           "values": [
             "default",

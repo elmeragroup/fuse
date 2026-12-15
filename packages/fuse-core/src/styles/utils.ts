@@ -159,6 +159,29 @@ export const dateBoxFocusRingClass = cn(
   "aria-invalid:date-box-focus:ring-3 aria-invalid:date-box-focus:ring-error/20 aria-invalid:date-box-focus:ring-offset-1 aria-invalid:date-box-focus:ring-offset-error"
 );
 
+/**
+ * The underline that marks a link at rest. Link's `always` underline and the link Button draw it.
+ * The line rests in the text's own color at `max(1px,0.0625em)` and doubles to `max(2px,0.125em)`
+ * under the pointer.
+ *
+ * Where the text has the color of the text around it, the line is the only cue that it is a link,
+ * and WCAG 1.4.11 holds the line to 3:1 against the surface. `decoration-current` sets the line
+ * to `currentcolor`, so it keeps the text's contrast on every surface, in both schemes and for a
+ * consumer's own text color. Left unset, the color would come from the parent, because Fuse's
+ * anchor reset inherits `text-decoration`, and a sentence that sets a decoration color would
+ * recolor or hide the line. A line at 35% of the text color reads 2.33:1 for Fjordkraft's neutral
+ * text on its light page, under the floor. A consumer's own `decoration-*` color class replaces
+ * `decoration-current`.
+ *
+ * The resting thickness is explicit for the same reason. The anchor reset would pass a parent's
+ * thickness to a reader rendered as an anchor, and a parent's line as thick as the hover line
+ * would leave the pointer no cue. The thicker line changes no box, so no text moves.
+ * `enabled-hover:` gates it, so a disabled control keeps the resting line.
+ */
+export const restUnderlineClass = cn(
+  "underline decoration-current decoration-[max(1px,0.0625em)] enabled-hover:decoration-[max(2px,0.125em)]"
+);
+
 /** Icon-crossfade faces. */
 export const iconCrossfadeTransition = cn(
   "transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)]"

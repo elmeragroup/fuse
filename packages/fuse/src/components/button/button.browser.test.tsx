@@ -8,9 +8,11 @@ import "../../../dist/themes.css";
 import { render } from "../../../test/browser-render";
 import { dispatchPredictedPointer } from "../../../test/predicted-pointer";
 import {
+  cssVarColor,
   effectiveOpacity,
   fkasBranded,
   fkasPrivate,
+  px,
   renderThemed,
   roleNamed,
   snapshotDocumentTheme,
@@ -215,6 +217,39 @@ describe("Button", () => {
     // attribute instead, and the dim must follow that attribute.
     expect(effectiveOpacity(roleNamed("button", "Anchor"))).toBe(0.5);
     expect(effectiveOpacity(roleNamed("button", "Enabled"))).toBe(1);
+  });
+
+  // WCAG 1.4.1 asks for a cue besides color. Branded Fjordkraft gives the link button and the text
+  // around it the same color, so the underline is what tells them apart at rest.
+  it("underlines a link button at rest where the theme's primary is the text color", () => {
+    render(
+      <ThemeScope theme={fkasBranded}>
+        <Button variant="link">Read the terms</Button>
+      </ThemeScope>
+    );
+    const button = roleNamed("button", "Read the terms");
+    expect(getComputedStyle(button).color).toBe(cssVarColor(button, "--foreground"));
+    expect(getComputedStyle(button).textDecorationLine).toBe("underline");
+  });
+
+  // Fuse's anchor reset inherits `text-decoration`, so a link button rendered as an anchor takes
+  // its parent's thickness unless the variant sets its own. Oracle: the parent's 4px here, and the
+  // variant's documented `max(1px,0.0625em)` at rest and `max(2px,0.125em)` under the pointer,
+  // which are 1px and 2px at the 16px the label is set to here.
+  it("rests a link button anchor at its own thickness, thinner than under the pointer", async () => {
+    renderThemed(
+      <p style={{ textDecoration: "underline 4px" }}>
+        <Button variant="link" render={<a href="/terms" />} nativeButton={false} style={{ fontSize: 16 }}>
+          Read the terms
+        </Button>
+      </p>
+    );
+    const anchor = roleNamed("button", "Read the terms");
+    const thickness = () => px(getComputedStyle(anchor).textDecorationThickness);
+    expect(getComputedStyle(anchor).textDecorationLine).toBe("underline");
+    expect(thickness()).toBe(1);
+    await userEvent.hover(anchor);
+    expect(thickness()).toBe(2);
   });
 
   it("forwards a predicted path to onIntent only while live: not disabled, pending, or visually disabled", () => {

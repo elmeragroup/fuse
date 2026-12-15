@@ -43,6 +43,64 @@ function describeDecorationColor(read: DecorationColor): CoverageNote {
     : describeColor(read.color);
 }
 
+/**
+ * An underline's thickness as the kit draws it. `atLargest` is the thickness at the largest size a
+ * label's font size variable holds, where it differs from `px`. The kit does not draw it.
+ */
+type Thickness = {
+  readonly px: number;
+  readonly atLargest?: { readonly px: number; readonly fontSize: number };
+};
+
+/**
+ * Read an underline's thickness in pixels. An `em` length takes the label's font size (CSS Values
+ * 4 §6.1.1). A literal size gives one thickness. A size bound to a variable gives one per mode,
+ * and Figma binds no variable to an underline's thickness, so the line draws at the smallest size
+ * the variable holds. For the link Button's `max(2px,0.125em)` under `control-text`, that is 2px
+ * at the dense 14px. The comfortable 18px computes to 2.25px, which Chromium painted 2px thick at
+ * a device scale of 4 on 2026-12-15. Where the smallest and the largest size give one thickness,
+ * `atLargest` is absent.
+ *
+ * @param value - The compiled `text-decoration-thickness`.
+ * @param fontSize - The label's font size.
+ * @param variables - The synced variables, which hold the sizes a bound font size takes.
+ * @returns The thickness, or undefined where the value is no length in pixels at those sizes.
+ */
+function readThickness(
+  value: string,
+  fontSize: NumberSpec | undefined,
+  variables: VariableIndex
+): Thickness | undefined {
+  const at = (size: number) => evaluateLength(inFont(value, size));
+  if (fontSize?.kind === "literal") {
+    const px = at(fontSize.value);
+    return px === undefined ? undefined : { px };
+  }
+  const least = fontSize === undefined ? undefined : variables.minimum(fontSize.variable);
+  const most = fontSize === undefined ? undefined : variables.maximum(fontSize.variable);
+  if (least === undefined || most === undefined) {
+    // No size to take an `em` from, so only a value without one is a length.
+    const px = evaluateNumber(value);
+    return px === undefined ? undefined : { px };
+  }
+  const px = at(least);
+  const atLargest = at(most);
+  if (px === undefined || atLargest === undefined) {
+    return undefined;
+  }
+  return px === atLargest ? { px } : { px, atLargest: { px: atLargest, fontSize: most } };
+}
+
+function describeThickness({ px, atLargest }: Thickness): CoverageNote {
+  return {
+    outcome: "literal",
+    detail:
+      atLargest === undefined
+        ? `an underline ${px}px thick`
+        : `an underline ${px}px thick, its thickness at the label's smallest size. Its ${atLargest.px}px at the largest size, ${atLargest.fontSize}px, is not drawn, since Figma binds no variable to an underline's thickness`,
+  };
+}
+
 /** The line a label's `text-decoration-line` draws: under its text, through it, or none. */
 type Decoration = Pick<TextLayerSpec, "underline" | "strikethrough">;
 
@@ -83,9 +141,6 @@ export function readDecoration(
     }
     return drawsThrough ? { underline: undefined, strikethrough: true } : { underline: undefined };
   }
-  // An `em` length takes the label's font size, which only a literal size gives in pixels.
-  const inPixels = (value: string) =>
-    fontSize?.kind === "literal" ? evaluateLength(inFont(value, fontSize.value)) : evaluateNumber(value);
   // An `em` offset computes to an absolute length where it is declared (CSS Text Decoration 4 §2.8),
   // so it takes the font size of the element whose declaration the label inherits, past any
   // `inherit`, while a percentage, a share of 1em, passes down as one and takes the label's own.
@@ -120,10 +175,10 @@ export function readDecoration(
       ),
       thickness: style.read(
         "text-decoration-thickness",
-        inPixels,
-        (thickness) => ({ outcome: "literal", detail: `an underline ${thickness}px thick` }),
+        (value) => readThickness(value, fontSize, variables),
+        describeThickness,
         style.feed("underline", path)
-      ),
+      )?.px,
       color: underlineColor?.kind === "paint" ? underlineColor.color : undefined,
     },
   };
