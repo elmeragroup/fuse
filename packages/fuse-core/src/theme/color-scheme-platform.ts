@@ -6,7 +6,8 @@ export type ColorSchemeTransition = { readonly nonce: string | undefined } | und
 /**
  * What the color-scheme runtime needs from a document: the root `data-theme` attribute, one storage
  * area and the `(prefers-color-scheme: dark)` query. These are the same three channels the
- * pre-hydration bootstrap uses.
+ * pre-hydration bootstrap uses. The root also counts the runtimes connected to it, because one
+ * runtime per document is the supported setup.
  *
  * An adapter must meet these rules, which the runtime relies on:
  * - No member throws. An unreachable platform looks empty: `read` returns `null`, `matches` returns
@@ -26,6 +27,12 @@ export type ColorSchemePlatform = {
     read(): string | null;
     /** Sets the attribute synchronously. With a transition, CSS transitions cannot animate it. */
     write(value: ResolvedColorScheme, transition: ColorSchemeTransition): void;
+    /**
+     * Records that a runtime connected to this root. The runtime calls it from `connect` and calls
+     * the returned release, which is idempotent, when it disconnects. An adapter that reports
+     * nothing about several runtimes returns a no-op.
+     */
+    registerRuntime(): () => void;
   };
   /** The persistent storage area that holds the preference, which is local storage in a browser. */
   readonly storage: {

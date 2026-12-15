@@ -96,6 +96,8 @@ if (container !== null) {
 }
 ```
 
+Provide one layer per document. A second layer keeps its own color-scheme state, so a `set` through one does not reach the other's readers.
+
 A component reads the scheme with the `onChange` subscription and sets it with the `set` command:
 
 ```ts

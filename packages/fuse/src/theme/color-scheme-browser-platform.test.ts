@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createBrowserColorSchemePlatform } from "@elmeragroup/fuse-core/dom/color-scheme-browser-platform";
+import { createColorSchemeRuntime } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
+import type { ColorSchemeRuntime } from "@elmeragroup/fuse-core/theme/color-scheme-runtime";
 
+import { DEFAULT_BOOTSTRAP_MANIFEST } from "../../test/color-scheme-contract";
 import { createMemoryColorSchemePlatform } from "../../test/memory-color-scheme-platform";
 import type { MemoryColorSchemePlatform, MemoryPlatformInit } from "../../test/memory-color-scheme-platform";
 
@@ -168,4 +171,130 @@ describe("browser adapter media", () => {
       expect(unsubscribe).not.toThrow();
     }
   );
+});
+
+// Unit under test: the count of connected runtimes per document, which the runtime's `connect`
+// keeps through the adapter. Each runtime here is what one `ThemeProvider` root or one
+// `FuseColorScheme.layer` builds. The oracles are the console warnings, against a message written
+// by hand here, and the memory host's count of attached listeners.
+describe("connected runtimes on one document", () => {
+  const SEVERAL_RUNTIMES_MESSAGE =
+    "Fuse found two color-scheme runtimes on this document. Each can overwrite the other's `data-theme`. " +
+    "Use one top-level `ThemeProvider` in React or one `FuseColorScheme.layer()` in Effect UI.";
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  function runtimeOver(memory: MemoryColorSchemePlatform): ColorSchemeRuntime {
+    return createColorSchemeRuntime(
+      { ...DEFAULT_BOOTSTRAP_MANIFEST, disableTransitionOnChange: false, nonce: undefined },
+      createBrowserColorSchemePlatform(memory.host)
+    );
+  }
+
+  it("warns once in a document's life, however many runtimes overlap or come back", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const memory = createMemoryColorSchemePlatform();
+
+    const disconnects = [runtimeOver(memory).connect()];
+    expect(warn).toHaveBeenCalledTimes(0);
+    disconnects.push(runtimeOver(memory).connect(), runtimeOver(memory).connect());
+    expect(warn.mock.calls).toEqual([[SEVERAL_RUNTIMES_MESSAGE]]);
+
+    for (const disconnect of disconnects) disconnect();
+    runtimeOver(memory).connect();
+    runtimeOver(memory).connect();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays silent about overlapping runtimes in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const memory = createMemoryColorSchemePlatform();
+
+    runtimeOver(memory).connect();
+    runtimeOver(memory).connect();
+
+    expect(warn).toHaveBeenCalledTimes(0);
+  });
+
+  it("stays silent for a remount, a replacement and a runtime on another document", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const memory = createMemoryColorSchemePlatform();
+    const first = runtimeOver(memory);
+
+    // React StrictMode mounts, unmounts and mounts again.
+    first.connect()();
+    // A second connect with no disconnect replaces the first.
+    first.connect();
+    const disconnect = first.connect();
+    runtimeOver(createMemoryColorSchemePlatform()).connect();
+    disconnect();
+    runtimeOver(memory).connect();
+
+    expect(warn).toHaveBeenCalledTimes(0);
+  });
+
+  it("counts a registration out once, however often its release runs", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { browser } = adapt();
+
+    const release = browser.root.registerRuntime();
+    release();
+    release();
+    browser.root.registerRuntime();
+    expect(warn).toHaveBeenCalledTimes(0);
+    browser.root.registerRuntime();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("connects the second runtime, and lets it disconnect, where console.warn throws", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.spyOn(console, "warn").mockImplementation(() => {
+      throw new Error("This harness fails a test that warns.");
+    });
+    const memory = createMemoryColorSchemePlatform();
+    runtimeOver(memory).connect();
+    const second = runtimeOver(memory);
+    let disconnect: (() => void) | undefined;
+
+    expect(() => {
+      disconnect = second.connect();
+    }).not.toThrow();
+    expect(memory.state.activeSubscriptions).toEqual({ storage: 2, media: 2 });
+    disconnect?.();
+
+    expect(memory.state.activeSubscriptions).toEqual({ storage: 1, media: 1 });
+  });
+
+  it("connects a runtime where the page has no `process` global", () => {
+    const memory = createMemoryColorSchemePlatform({ prefersDark: true });
+    const runtime = runtimeOver(memory);
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "process");
+    if (descriptor === undefined) throw new Error("The unit project runs on Node, which defines `process`.");
+    let outcome: { root: string | null; storage: number } | { thrown: unknown };
+
+    // A browser build whose bundler leaves `process.env.NODE_ENV` alone has no such global. It is
+    // gone only for the connect and the disconnect, because Vitest reads it too.
+    Reflect.deleteProperty(globalThis, "process");
+    try {
+      const disconnect = runtime.connect();
+      const root = memory.state.root;
+      disconnect();
+      outcome = { root, storage: memory.state.activeSubscriptions.storage };
+    } catch (thrown) {
+      outcome = { thrown };
+    } finally {
+      Object.defineProperty(globalThis, "process", descriptor);
+    }
+
+    expect(outcome).toEqual({ root: "dark", storage: 0 });
+  });
 });

@@ -53,6 +53,20 @@ export type ColorSchemeRootProps = ColorSchemeOptions & {
  * one-time bootstrap diagnostics and renders the injected script. Render it exactly once per
  * document, above everything that reads the color scheme.
  *
+ * A second React root with its own `ThemeProvider` gets its own runtime, with its own preference
+ * and its own `ForceColorScheme` stack. A change made through one runtime does not notify the
+ * others on the same document, so after `setColorScheme` in one root the other root's readers keep
+ * the old scheme. Another root's provider can write its own scheme back to `data-theme` when it
+ * next commits. In development, Fuse warns once per document when two runtimes from the same copy
+ * of Fuse are connected at the same time. Render a widget that needs the theme under the app's
+ * `ThemeProvider`. Use a portal from that subtree if the widget belongs elsewhere in the DOM.
+ *
+ * Three reasons decided this for 1.0 (#507). `useDocumentBrand` is also one writer per root, so
+ * roots that shared a color scheme could still overwrite each other's brand attributes. A runtime
+ * shared between separately built copies of Fuse would fix the runtime's interface for every 1.x
+ * release. Sharing a runtime across roots in one bundle can still arrive in a 1.x minor without a
+ * breaking change.
+ *
  * @param props - The color-scheme options and the subtree.
  * @returns The subtree inside the color-scheme contexts.
  */
