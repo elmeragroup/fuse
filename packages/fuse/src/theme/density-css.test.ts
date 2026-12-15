@@ -26,8 +26,15 @@ const DENSITY_SELECTORS = {
   comfortable: ':root[data-density="comfortable"]',
 } as const satisfies Record<Density, string>;
 
-/** The prefixes of the density metric families: control, row, label and surface metrics. */
-const DENSITY_METRIC_PREFIXES = ["control-", "row-", "label-", "surface-pad-", "surface-gap-"] as const;
+/** The prefixes of the density metric families: control, row, label, body and surface metrics. */
+const DENSITY_METRIC_PREFIXES = [
+  "control-",
+  "row-",
+  "label-",
+  "body-",
+  "surface-pad-",
+  "surface-gap-",
+] as const;
 
 /** A declaration of a density metric, by its family prefix. */
 const isDensityMetric = (declaration: CssDeclaration): boolean =>

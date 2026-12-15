@@ -198,25 +198,28 @@ export const LAYER_DEFAULTS = {
   // the regular weight the neutral row was ported with, and the branded identity layer sets
   // the customer-facing radio card's medium title.
   "selection-title-weight": "400",
-  // The line height of a Text at sm, default and lg size (`text-variants.ts`). Neutral themes
-  // keep the relaxed ratio each size had before the roles, 1.625 × 14, 16 and 18px, and the
-  // branded identity layer sets the customer-facing paragraph styles.
-  "paragraph-leading-sm": "1.421875rem",
-  "paragraph-leading-base": "1.625rem",
-  "paragraph-leading-lg": "1.828125rem",
-  // The size, line height and weight of a level 1 to 3 Heading without a size or font prop
-  // (`heading.tsx`). Neutral themes keep the scale those levels had before the roles: h1
-  // text-2xl, h2 text-lg and h3 text-base, each at the snug 1.375 ratio as a length, and the
-  // medium weight. The branded identity layer sets the customer-facing heading styles.
-  "heading-1-size": "1.5rem",
-  "heading-1-leading": "2.0625rem",
+  // The size, line height and weight of a level 1 to 6 Heading without a size or font prop
+  // (`heading-class.ts`). Every theme shares one scale on the 4px line-height grid: 32/40, 28/36,
+  // 24/32, 20/28, 18/24 and 16/24. Neutral themes set the medium weight, and the branded
+  // identity layer sets bold.
+  "heading-1-size": "2rem",
+  "heading-1-leading": "2.5rem",
   "heading-1-weight": "500",
-  "heading-2-size": "1.125rem",
-  "heading-2-leading": "1.546875rem",
+  "heading-2-size": "1.75rem",
+  "heading-2-leading": "2.25rem",
   "heading-2-weight": "500",
-  "heading-3-size": "1rem",
-  "heading-3-leading": "1.375rem",
+  "heading-3-size": "1.5rem",
+  "heading-3-leading": "2rem",
   "heading-3-weight": "500",
+  "heading-4-size": "1.25rem",
+  "heading-4-leading": "1.75rem",
+  "heading-4-weight": "500",
+  "heading-5-size": "1.125rem",
+  "heading-5-leading": "1.5rem",
+  "heading-5-weight": "500",
+  "heading-6-size": "1rem",
+  "heading-6-leading": "1.5rem",
+  "heading-6-weight": "500",
 } as const satisfies LayerTokens;
 
 /**

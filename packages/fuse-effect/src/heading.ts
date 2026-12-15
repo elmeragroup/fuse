@@ -7,7 +7,7 @@
  *   `Separator`. It is a view function that returns the builder, so the consumer chains children
  *   and attributes on the result.
  * - Parts: `heading`, as React Fuse writes it. It adds no markup.
- * - Level: `level` picks the tag, `h2` when left out, and levels 1 to 3 read the theme's
+ * - Level: `level` picks the tag, `h2` when left out, and every level reads the theme's
  *   `--heading-<level>-*` roles where `size` or `font` is unset, as in React Fuse. An `element`
  *   given for another level keeps its own tag and takes `level`'s classes, as React Fuse's
  *   `render` does.
@@ -51,10 +51,9 @@ export type HeadingOptions<Msg, R> = Omit<HeadingClassOptions, "level" | "varian
     /** The consumer's heading builder, to stack a part on it. `h.h<level>` when left out. */
     readonly element?: HeadingElement<Msg, R> | undefined;
     /**
-     * The outline level, `1` to `6`, which picks the tag. For levels 1 to 3 it also picks the
-     * theme's size, line height and weight: `--heading-<level>-size` and `--heading-<level>-leading`
-     * apply when `size` is unset, and `--heading-<level>-weight` when `font` is unset. `2` when left
-     * out.
+     * The outline level, `1` to `6`, which picks the tag and the theme's size, line height and
+     * weight: `--heading-<level>-size` and `--heading-<level>-leading` apply when `size` is unset,
+     * and `--heading-<level>-weight` when `font` is unset. `2` when left out.
      */
     readonly level?: HeadingLevel | undefined;
     /**

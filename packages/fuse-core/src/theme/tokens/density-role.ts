@@ -1,5 +1,5 @@
 /** The density roles, in the order CONTEXT.md defines them. */
-export const DENSITY_ROLES = ["control", "row", "surface", "label", "layout", "fixed"] as const;
+export const DENSITY_ROLES = ["control", "row", "surface", "label", "body", "layout", "fixed"] as const;
 
 /** The metrics a part reads, or `layout` and `fixed` for a part that reads none. */
 export type DensityRole = (typeof DENSITY_ROLES)[number];

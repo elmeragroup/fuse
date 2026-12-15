@@ -9,7 +9,8 @@
 @import "./skeleton-reveal.css";
 
 /* Locked library-fixed --font-mono, plus the library-owned density metrics: control metrics
-   (`--control-*`), row metrics (`--row-*`), label metrics (`--label-*`) and surface metrics
+   (`--control-*`), row metrics (`--row-*`), label metrics (`--label-*`), body metrics (`--body-*`)
+   and surface metrics
    (`--surface-pad-*`, `--surface-gap-*`). */
 :root {
   --font-mono:
@@ -46,6 +47,10 @@
   --row-py: 0.375rem;
   --label-text: 0.875rem;
   --label-leading: 1.25rem;
+  --body-text: 0.875rem;
+  --body-leading: 1.25rem;
+  --body-sm-text: 0.75rem;
+  --body-sm-leading: 1rem;
   --surface-pad-sm: 0.25rem;
   --surface-pad-md: 0.75rem;
   --surface-pad-lg: 1rem;
@@ -88,6 +93,10 @@
   --row-py: 0.5rem;
   --label-text: 1rem;
   --label-leading: 1.5rem;
+  --body-text: 1rem;
+  --body-leading: 1.5rem;
+  --body-sm-text: 0.875rem;
+  --body-sm-leading: 1.25rem;
   --surface-pad-sm: 0.25rem;
   --surface-pad-md: 1rem;
   --surface-pad-lg: 1.5rem;

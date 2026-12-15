@@ -4,6 +4,6 @@ import type { DensityRoleModule } from "../density-role";
 export const density: DensityRoleModule = {
   order: 610,
   parts: {
-    text: "fixed",
+    text: "body",
   },
 };

@@ -32,7 +32,7 @@
           "type": "\"loose\" | \"none\" | \"relaxed\" | \"snug\" | \"tight\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"snug\"",
-          "description": "The line height. Span defaults to `snug`, Tailwind's 1.375 ratio. It does not take the theme's paragraph line height, as a Text without `leading` does.",
+          "description": "The line height. Span defaults to `snug`, Tailwind's 1.375 ratio, at every size. It does not take the density's body line height, as a Text without `leading` does.",
           "required": false,
           "values": [
             "loose",

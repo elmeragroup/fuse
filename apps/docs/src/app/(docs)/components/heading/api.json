@@ -46,7 +46,7 @@
           "type": "HeadingLevel | undefined",
           "shortType": null,
           "defaultValue": "2",
-          "description": "The outline level, `1` to `6`, which picks the rendered `h1` to `h6`. For levels 1 to 3 it also picks the theme's size, line height and weight: `--heading-<level>-size` and `--heading-<level>-leading` apply when `size` is unset, and `--heading-<level>-weight` when `font` is unset. Neutral themes set h1 to 24/33, h2 to 18/24.75 and h3 to 16/22, all at 500. Branded themes set h1 to 24/32 and h2 and h3 to 20/32, all at 700. Levels 4 to 6 are 16/22 at 500 in every theme.",
+          "description": "The outline level, `1` to `6`, which picks the rendered `h1` to `h6` and the theme's size, line height and weight: `--heading-<level>-size` and `--heading-<level>-leading` apply when `size` is unset, and `--heading-<level>-weight` when `font` is unset. Every theme sets h1 to 32/40, h2 to 28/36, h3 to 24/32, h4 to 20/28, h5 to 18/24 and h6 to 16/24. Neutral themes set them at 500 and branded themes at 700.",
           "required": false
         },
         {

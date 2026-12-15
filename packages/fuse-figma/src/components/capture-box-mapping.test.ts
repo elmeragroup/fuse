@@ -1004,17 +1004,17 @@ describe("an aspect ratio", () => {
 /** A synced line height, which a box's `lh` lengths read as its text style does. */
 const LEADING = makeVariableIndex([
   {
-    ref: { collection: "Fuse density", name: "paragraph-leading-base" },
-    webSyntax: "var(--paragraph-leading-base)",
-    minimum: 24,
-    maximum: 28,
+    ref: { collection: "Fuse density", name: "body-leading" },
+    webSyntax: "var(--body-leading)",
+    minimum: 20,
+    maximum: 24,
   },
 ]);
 
 /** The number field that binds the variable of {@link LEADING}. */
-const PARAGRAPH_LEADING = {
+const BODY_LEADING = {
   kind: "variable",
-  variable: { collection: "Fuse density", name: "paragraph-leading-base" },
+  variable: { collection: "Fuse density", name: "body-leading" },
 } as const;
 
 // Oracle: CSS Sizing 4 §4.2 and §4.3, CSS Flexbox 1 §9.7 and probe PG18. A box with a preferred
@@ -1125,7 +1125,7 @@ describe("an aspect ratio beside a fixed height", () => {
       chip(),
       rest({
         slot: "chip",
-        classes: "leading-(--paragraph-leading-base) h-lh w-auto aspect-square",
+        classes: "leading-(--body-leading) h-lh w-auto aspect-square",
         measured: drawn(24, 24),
       }),
       { variables: LEADING }
@@ -1136,7 +1136,7 @@ describe("an aspect ratio beside a fixed height", () => {
       rows: coverage.filter((row) => row.property === "aspect-ratio").map((row) => row.outcome),
       auto: notesOf(coverage, "w-auto"),
     }).toEqual({
-      sizing: { horizontal: HUG, vertical: fixed(PARAGRAPH_LEADING) },
+      sizing: { horizontal: HUG, vertical: fixed(BODY_LEADING) },
       lock: undefined,
       rows: ["unmapped"],
       auto: [["width", "literal", "the box hugs its content"]],
@@ -1280,7 +1280,7 @@ describe("a height in lh", () => {
 
   it("binds the synced line height a box sets, one line tall", async () => {
     const { variant, coverage } = await buildChip(
-      "leading-(--paragraph-leading-base) h-lh",
+      "leading-(--body-leading) h-lh",
       [],
       {},
       {
@@ -1291,14 +1291,14 @@ describe("a height in lh", () => {
       height: variant?.root.sizing.vertical,
       rows: notesOf(coverage, "h-lh").map(([property, outcome]) => [property, outcome]),
     }).toEqual({
-      height: fixed(PARAGRAPH_LEADING),
+      height: fixed(BODY_LEADING),
       rows: [["height", "bound"]],
     });
   });
 
   it("stays unmapped two synced lines tall", async () => {
     const { variant, coverage } = await buildChip(
-      "leading-(--paragraph-leading-base) h-[2lh]",
+      "leading-(--body-leading) h-[2lh]",
       [],
       {},
       {

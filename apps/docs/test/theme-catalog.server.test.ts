@@ -21,13 +21,13 @@ const ILLEGAL_SLUGS = [
 // Counts the derived `secondary-hover` and `brand-ink` roles, the `radius-step` rung spacing, the
 // `radius-field` field corner, the card edge, section divider and shadow, the two outline Button roles, the resting and
 // checked selection row borders and dividers, the disabled selection row fill, stripe and text,
-// the pressed Toggle fill and label, the selection row title weight, the three paragraph line
-// heights, the size, line height and weight of h1 to h3, the modal fill and text, the
+// the pressed Toggle fill and label, the selection row title weight, the size, line height and
+// weight of h1 to h6, the modal fill and text, the
 // content panel fill and text, the 26 chart roles: 8 slot foregrounds, Other and its
 // foreground, 7 ramp steps, 7 diverging steps and 2 sentiments, and 11 steps from 50 to 950 in
 // each of the three brand ramps: the brand neutral ramp and brand palettes 1 and 2. Themes name
 // no fonts, so `font-sans` and `font-heading` are not tokens.
-const ROLE_TOKEN_COUNT = 169;
+const ROLE_TOKEN_COUNT = 175;
 
 function catalogTheme(slug: string): ThemeCatalogEntry {
   const theme = THEME_CATALOG.themes.find((entry) => entry.slug === slug);
@@ -62,7 +62,7 @@ describe("theme catalog payload", () => {
     const tokenKeys = Object.keys(firstCatalogTheme().tokens);
     expect(tokenKeys).toHaveLength(ROLE_TOKEN_COUNT);
     expect(tokenKeys[0]).toBe("--background");
-    expect(tokenKeys.at(-1)).toBe("--heading-3-weight");
+    expect(tokenKeys.at(-1)).toBe("--heading-6-weight");
     for (const theme of THEME_CATALOG.themes) {
       const density = theme.identity === "neutral" ? "dense" : "comfortable";
       expect(theme.density).toBe(density);

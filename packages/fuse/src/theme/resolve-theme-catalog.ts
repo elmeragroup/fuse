@@ -207,7 +207,7 @@ export type ResolvedTheme = {
 };
 
 /**
- * One density metric, a control, row, surface or label metric, which is independent of the
+ * One density metric, a control, row, surface, label or body metric, which is independent of the
  * theme and the scheme.
  */
 export type DensityMetricEntry = {

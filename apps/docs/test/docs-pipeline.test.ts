@@ -553,13 +553,13 @@ describe("token extraction", () => {
 
   it("reads the variable of a shorthand with a fallback", () => {
     const tokens = extractTokens({
-      sources: ['const a = "text-sm leading-(--paragraph-leading-sm,1.421875rem)";'],
+      sources: ['const a = "text-2xl leading-(--heading-1-leading,2.5rem)";'],
       classes: [],
       stylesheets: [],
       colors,
       utilities: readUtilityTokenMap("", ""),
     });
-    expect(tokens).toEqual([{ name: "--paragraph-leading-sm", isColor: false }]);
+    expect(tokens).toEqual([{ name: "--heading-1-leading", isColor: false }]);
   });
 
   it("skips a variable name that a template literal or a placeholder finishes", () => {
@@ -710,10 +710,11 @@ describe("token extraction", () => {
   });
 
   it("lists only the rows Span's recipe paints over the Text recipe it extends", async () => {
-    // Span always sets `leading`, so tailwind-merge drops the paragraph line heights Text's sizes set.
+    // Span always sets `leading`, so tailwind-merge drops the body line heights Text's sizes set,
+    // and keeps the body font sizes.
     const names = await componentTokens(join(fuseSrc, "components/span"));
-    expect(names).toContain("--text-base");
-    expect(names).not.toContain("--paragraph-leading-base");
+    expect(names).toContain("--body-text");
+    expect(names).not.toContain("--body-leading");
   });
 
   it("lists a recipe beside an export of callbacks that need an argument", async () => {

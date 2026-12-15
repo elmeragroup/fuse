@@ -15,8 +15,8 @@ export type SpanProps = ComponentPropsWithoutRef<"span"> &
   Omit<VariantProps<typeof spanVariants>, "variant" | "leading" | "weight"> &
   TextColorProps<VariantProps<typeof spanVariants>["variant"]> & {
     /**
-     * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio. It does not take the
-     * theme's paragraph line height, as a Text without `leading` does.
+     * The line height. Span defaults to `snug`, Tailwind's 1.375 ratio, at every size. It does not
+     * take the density's body line height, as a Text without `leading` does.
      */
     leading?: VariantProps<typeof spanVariants>["leading"];
     /** The font weight. `bold` renders at the medium weight, which caps body text weight. */

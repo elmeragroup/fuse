@@ -137,9 +137,6 @@ export const TOKEN_NAMES = [
   "radius-step",
   "button-outline-width",
   "selection-title-weight",
-  "paragraph-leading-sm",
-  "paragraph-leading-base",
-  "paragraph-leading-lg",
   "heading-1-size",
   "heading-1-leading",
   "heading-1-weight",
@@ -149,6 +146,15 @@ export const TOKEN_NAMES = [
   "heading-3-size",
   "heading-3-leading",
   "heading-3-weight",
+  "heading-4-size",
+  "heading-4-leading",
+  "heading-4-weight",
+  "heading-5-size",
+  "heading-5-leading",
+  "heading-5-weight",
+  "heading-6-size",
+  "heading-6-leading",
+  "heading-6-weight",
 ] as const;
 
 export type TokenName = (typeof TOKEN_NAMES)[number];
@@ -395,9 +401,6 @@ export const TOKEN_KINDS = {
   "radius-step": "dimension",
   "button-outline-width": "dimension",
   "selection-title-weight": "fontWeight",
-  "paragraph-leading-sm": "dimension",
-  "paragraph-leading-base": "dimension",
-  "paragraph-leading-lg": "dimension",
   "heading-1-size": "dimension",
   "heading-1-leading": "dimension",
   "heading-1-weight": "fontWeight",
@@ -407,6 +410,15 @@ export const TOKEN_KINDS = {
   "heading-3-size": "dimension",
   "heading-3-leading": "dimension",
   "heading-3-weight": "fontWeight",
+  "heading-4-size": "dimension",
+  "heading-4-leading": "dimension",
+  "heading-4-weight": "fontWeight",
+  "heading-5-size": "dimension",
+  "heading-5-leading": "dimension",
+  "heading-5-weight": "fontWeight",
+  "heading-6-size": "dimension",
+  "heading-6-leading": "dimension",
+  "heading-6-weight": "fontWeight",
 } as const satisfies Record<TokenName, TokenKind>;
 
 /**
@@ -788,30 +800,30 @@ export const TOKEN_DESCRIPTIONS = {
     "The border width of the outline Button, which differs between neutral and branded themes.",
   "selection-title-weight":
     "The font weight of a selection row title, which differs between neutral and branded themes.",
-  "paragraph-leading-sm":
-    "The line height of a small Text (size sm, 14px). Neutral themes keep the relaxed 1.625 ratio, and branded themes set the 14/20 paragraph style.",
-  "paragraph-leading-base":
-    "The line height of a default-size Text (16px). Neutral themes keep the relaxed 1.625 ratio, and branded themes set the 16/22 paragraph style.",
-  "paragraph-leading-lg":
-    "The line height of a large Text (size lg, 18px). Neutral themes keep the relaxed 1.625 ratio, and branded themes set the 18/24 paragraph style.",
-  "heading-1-size":
-    "The font size of a level 1 Heading without a size prop. Neutral themes keep 24px, and branded themes set the 24/32 heading small style.",
-  "heading-1-leading":
-    "The line height of a level 1 Heading without a size prop. Neutral themes keep the snug 1.375 ratio, and branded themes set the 24/32 heading small style.",
+  "heading-1-size": "The font size of a level 1 Heading without a size prop, 32px in every theme.",
+  "heading-1-leading": "The line height of a level 1 Heading without a size prop, 40px in every theme.",
   "heading-1-weight":
-    "The font weight of a level 1 Heading without a font prop. Neutral themes keep 500, and branded themes set the bold heading small style.",
-  "heading-2-size":
-    "The font size of a level 2 Heading without a size prop. Neutral themes keep 18px, and branded themes set the 20/32 heading xsmall style.",
-  "heading-2-leading":
-    "The line height of a level 2 Heading without a size prop. Neutral themes keep the snug 1.375 ratio, and branded themes set the 20/32 heading xsmall style.",
+    "The font weight of a level 1 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-2-size": "The font size of a level 2 Heading without a size prop, 28px in every theme.",
+  "heading-2-leading": "The line height of a level 2 Heading without a size prop, 36px in every theme.",
   "heading-2-weight":
-    "The font weight of a level 2 Heading without a font prop. Neutral themes keep 500, and branded themes set the bold heading xsmall style.",
-  "heading-3-size":
-    "The font size of a level 3 Heading without a size prop. Neutral themes keep 16px, and branded themes set the 20/32 heading xsmall style.",
-  "heading-3-leading":
-    "The line height of a level 3 Heading without a size prop. Neutral themes keep the snug 1.375 ratio, and branded themes set the 20/32 heading xsmall style.",
+    "The font weight of a level 2 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-3-size": "The font size of a level 3 Heading without a size prop, 24px in every theme.",
+  "heading-3-leading": "The line height of a level 3 Heading without a size prop, 32px in every theme.",
   "heading-3-weight":
-    "The font weight of a level 3 Heading without a font prop. Neutral themes keep 500, and branded themes set the bold heading xsmall style.",
+    "The font weight of a level 3 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-4-size": "The font size of a level 4 Heading without a size prop, 20px in every theme.",
+  "heading-4-leading": "The line height of a level 4 Heading without a size prop, 28px in every theme.",
+  "heading-4-weight":
+    "The font weight of a level 4 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-5-size": "The font size of a level 5 Heading without a size prop, 18px in every theme.",
+  "heading-5-leading": "The line height of a level 5 Heading without a size prop, 24px in every theme.",
+  "heading-5-weight":
+    "The font weight of a level 5 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
+  "heading-6-size": "The font size of a level 6 Heading without a size prop, 16px in every theme.",
+  "heading-6-leading": "The line height of a level 6 Heading without a size prop, 24px in every theme.",
+  "heading-6-weight":
+    "The font weight of a level 6 Heading without a font prop. Neutral themes set 500, and branded themes set 700.",
 } as const satisfies Record<TokenName, string>;
 
 /**
@@ -882,18 +894,12 @@ export const LIGHT_RESET_KEYS = [
   "right-panel",
   "button-outline-width",
   "selection-title-weight",
-  "paragraph-leading-sm",
-  "paragraph-leading-base",
-  "paragraph-leading-lg",
-  "heading-1-size",
-  "heading-1-leading",
   "heading-1-weight",
-  "heading-2-size",
-  "heading-2-leading",
   "heading-2-weight",
-  "heading-3-size",
-  "heading-3-leading",
   "heading-3-weight",
+  "heading-4-weight",
+  "heading-5-weight",
+  "heading-6-weight",
 ] as const;
 
 export type LightResetKey = (typeof LIGHT_RESET_KEYS)[number];
@@ -967,18 +973,12 @@ export const LIGHT_ONLY_KEYS = [
   "toggle-pressed-foreground",
   "button-outline-width",
   "selection-title-weight",
-  "paragraph-leading-sm",
-  "paragraph-leading-base",
-  "paragraph-leading-lg",
-  "heading-1-size",
-  "heading-1-leading",
   "heading-1-weight",
-  "heading-2-size",
-  "heading-2-leading",
   "heading-2-weight",
-  "heading-3-size",
-  "heading-3-leading",
   "heading-3-weight",
+  "heading-4-weight",
+  "heading-5-weight",
+  "heading-6-weight",
 ] as const satisfies readonly Extract<LightResetKey, LayerTokenName>[];
 
 /** A role a dark palette keeps from the light composition. */

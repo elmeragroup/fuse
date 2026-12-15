@@ -33,18 +33,18 @@ const HEADINGS = [
     tokens: "--font-heading, --heading-3-*",
     text: "Usage this month",
   },
-  { level: 4, tokens: "--font-heading", text: "Invoices" },
+  { level: 4, tokens: "--font-heading, --heading-4-*", text: "Invoices" },
 ] as const;
 
 /**
  * The theme's two font stacks at work: headings H1 to H4 in `--font-heading` at the theme's
- * heading scale, where H1 to H3 read `--heading-<level>-size`, `--heading-<level>-leading` and
- * `--heading-<level>-weight` and H4 keeps Heading's default, then body, label and small text in
+ * heading scale, where each reads `--heading-<level>-size`, `--heading-<level>-leading` and
+ * `--heading-<level>-weight`, then body, label and small text in
  * `--font-sans`, and a selection row's title at `--selection-title-weight`. The heading rows
  * report their computed weight too.
  * Each row reports the type the browser computed. The selection sample's second row is
  * disabled, so the `--selection-disabled-background`, `--selection-disabled-hatch` and
- * `--selection-disabled-foreground` knobs have a row to paint in either scheme. The H1 to H3 rows
+ * `--selection-disabled-foreground` knobs have a row to paint in either scheme. The heading rows
  * name their roles as `--heading-<level>-*`, the size, leading and weight trio, so each label fits
  * two lines of the row's 9rem column.
  */

@@ -112,21 +112,38 @@ type DocsLook = {
 };
 
 /**
+ * The pixels a text style's size draws on a page, which pins no density and so takes `Dense`, the
+ * first mode of `Fuse density`: a literal's value, or the value a bound size holds at Dense.
+ */
+function pageSize(size: NumberSpec | undefined, modes: readonly ModeView[]): number | undefined {
+  if (size?.kind === "literal") {
+    return size.value;
+  }
+  const dense = modes.find(({ name }) => name === "Fuse density / Dense")?.variables;
+  if (size === undefined || dense === undefined) {
+    return undefined;
+  }
+  const least = dense.minimum(size.variable);
+  return least !== undefined && least === dense.maximum(size.variable) ? least : undefined;
+}
+
+/**
  * The look of each page's docs nodes. Link's default color is `text-inherit`, which the kit's Link
  * set reads as `foreground`, the color a page's text takes. Its resting underline is that color at
- * 35%, the `foreground/35` tint the Link set binds, offset and thick in ems of the lede style's size.
+ * 35%, the `foreground/35` tint the Link set binds, offset and thick in ems of the size the lede
+ * style draws on the page.
  *
  * @returns The look, or `KitSourceInvalid` where the variable set lacks a color it binds or the lede
- *   style has no literal size.
+ *   style's size has no one value on the page.
  */
 function docsLook(
-  variables: VariableIndex,
+  { variables, modes }: KitVariables,
   textStyles: readonly TextStyleSpec[]
 ): Result.Result<DocsLook, KitSourceInvalid> {
   const rule = readColor("var(--border)", variables);
   const text = readColor("var(--foreground)", variables);
   const underline = readColor("color-mix(in oklab, var(--foreground) 35%, transparent)", variables);
-  const size = textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize;
+  const size = pageSize(textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize, modes);
   if (rule === undefined || text === undefined || underline === undefined) {
     return Result.fail(
       new KitSourceInvalid({
@@ -134,8 +151,10 @@ function docsLook(
       })
     );
   }
-  if (size?.kind !== "literal") {
-    return Result.fail(new KitSourceInvalid({ message: `the text style ${LEDE_STYLE} has no literal size` }));
+  if (size === undefined) {
+    return Result.fail(
+      new KitSourceInvalid({ message: `the text style ${LEDE_STYLE} has no one size at Dense` })
+    );
   }
   return Result.succeed({
     rule,
@@ -143,8 +162,8 @@ function docsLook(
       color: text,
       underline: {
         // To the hundredth of a pixel, so the change line reads 2.8, not 0.2 × 14's float error.
-        offset: Math.round(LINK_UNDERLINE_OFFSET_EM * size.value * 100) / 100,
-        thickness: Math.max(1, LINK_UNDERLINE_THICKNESS_EM * size.value),
+        offset: Math.round(LINK_UNDERLINE_OFFSET_EM * size * 100) / 100,
+        thickness: Math.max(1, LINK_UNDERLINE_THICKNESS_EM * size),
         color: underline,
       },
     },
@@ -694,7 +713,7 @@ export const buildKit = Effect.fn("buildKit")(function* (registry: readonly KitE
   );
 
   const textStyles = yield* Effect.fromResult(caughtUnmappable(() => buildTextStyles(samples, context)));
-  const look = yield* Effect.fromResult(docsLook(variables, textStyles));
+  const look = yield* Effect.fromResult(docsLook(kitVariableSet, textStyles));
   const docs: PageDocsSpec[] = [];
   for (const page of componentPages) {
     const docsPage = yield* readDocsPage(page);

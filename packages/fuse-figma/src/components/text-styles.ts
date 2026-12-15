@@ -13,7 +13,7 @@
  *
  * Names follow the scheme `<Component>/<size>/<weight>`, with the recipe's `default` size named for
  * the `base` step it draws and the weight named for its Figma style in lowercase, such as
- * `Text/base/regular`. Heading's three themed levels are `Heading/1` to `Heading/3`, whose size,
+ * `Text/base/regular`. Heading's six themed levels are `Heading/1` to `Heading/6`, whose size,
  * line height and weight follow the theme. Two samples that draw the same type, such as Text's
  * `bold`, which caps body text at `medium`, give one style.
  */

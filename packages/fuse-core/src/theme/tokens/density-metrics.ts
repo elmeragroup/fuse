@@ -1,7 +1,7 @@
 /**
  * The metrics each density sets, grouped by the density role that reads them: the control metrics
  * `--control-*`, the row metrics `--row-*`, the surface metrics `--surface-pad-*` and
- * `--surface-gap-*`, and the label metrics `--label-*`. `fuse.css` declares the same values by
+ * `--surface-gap-*`, the label metrics `--label-*` and the body metrics `--body-*`. `fuse.css` declares the same values by
  * hand, dense on `:root` and comfortable on `:root[data-density="comfortable"]`, and
  * `density-css.test.ts` requires both rules to equal {@link DENSITY_METRICS}. Tooling that cannot
  * read CSS, such as the demo-stage artifact and the resolved theme catalog the Figma sync reads,
@@ -98,6 +98,10 @@ const SIZED_FAMILIES = [
  *   row's title and description, and the text of a notice set beside the controls, such as an
  *   Alert's title and body. Dense matches `text-sm`, and comfortable takes the customer-facing
  *   reference radio card's 16px, a step below the 18px field and button text.
+ * - `body-text` and `body-leading` are running text, a default-size Text, on the type scale's
+ *   Body step: 14/20 dense and 16/24 comfortable, the same pair as the label text. `body-sm-text`
+ *   and `body-sm-leading` are a small Text, the Body small step a size below: 12/16 dense and
+ *   14/20 comfortable.
  */
 const SINGLE_FAMILIES = [
   {
@@ -150,6 +154,30 @@ const SINGLE_FAMILIES = [
     role: "label",
     description:
       "The line height of label text in field labels, descriptions and errors and in plain-text selection rows. Alert text and selection row titles and descriptions set their own line height.",
+  },
+  {
+    family: "body-text",
+    kind: "fontSize",
+    role: "body",
+    description: "The font size of running text: a Text or Span at the default size.",
+  },
+  {
+    family: "body-leading",
+    kind: "lineHeight",
+    role: "body",
+    description: "The line height of a default-size Text without a leading prop.",
+  },
+  {
+    family: "body-sm-text",
+    kind: "fontSize",
+    role: "body",
+    description: "The font size of small running text: a Text or Span at size sm.",
+  },
+  {
+    family: "body-sm-leading",
+    kind: "lineHeight",
+    role: "body",
+    description: "The line height of a Text at size sm without a leading prop.",
   },
 ] as const satisfies readonly SingleFamilySpec[];
 
@@ -305,6 +333,10 @@ export const DENSITY_METRICS = {
   "row-py": { dense: "0.375rem", comfortable: "0.5rem" },
   "label-text": { dense: "0.875rem", comfortable: "1rem" },
   "label-leading": { dense: "1.25rem", comfortable: "1.5rem" },
+  "body-text": { dense: "0.875rem", comfortable: "1rem" },
+  "body-leading": { dense: "1.25rem", comfortable: "1.5rem" },
+  "body-sm-text": { dense: "0.75rem", comfortable: "0.875rem" },
+  "body-sm-leading": { dense: "1rem", comfortable: "1.25rem" },
   "surface-pad-sm": { dense: "0.25rem", comfortable: "0.25rem" },
   "surface-pad-md": { dense: "0.75rem", comfortable: "1rem" },
   "surface-pad-lg": { dense: "1rem", comfortable: "1.5rem" },

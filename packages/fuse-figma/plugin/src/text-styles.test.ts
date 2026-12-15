@@ -2,9 +2,9 @@
  * Unit under test: `reconcileKit`'s text styles, on the in-memory file in `fake-figma.ts`, which
  * models a real file's text styles as probe PT1 read them (fake rule 59). The oracles are the Plan and
  * Apply contract every kit node keeps (Plan lists each write, Apply makes them, a second Plan lists none) and, for
- * the whole kit, type the Fuse recipes document: Text's `sm`, `default` and `lg` sizes read the
- * theme's paragraph line heights and `bold` caps at `medium` (`text-variants.ts`), Span sets a snug
- * 1.375 line (`span-variants.ts`), Heading levels 1 to 3 read the theme's `--heading-<level>-*` roles
+ * the whole kit, type the Fuse recipes document: Text's `sm` and `default` sizes read the body
+ * density metrics, `xs` is 12/16 and `bold` caps at `medium` (`text-variants.ts`), Span sets a snug
+ * 1.375 line (`span-variants.ts`), Heading levels 1 to 6 read the theme's `--heading-<level>-*` roles
  * (`heading-class.ts`), and Tailwind's scale sets `text-xs` at 12px, `text-2xl` at 24px, `text-6xl`
  * at 60px, `leading-relaxed` at 1.625 and `leading-tight` at 1.25.
  */
@@ -47,7 +47,8 @@ function typeOf(file: FakeFigma, style: TextStyle) {
     ["Fuse tokens", "heading-1-weight"],
     ["Fuse tokens", "heading-1-size"],
     ["Fuse tokens", "heading-1-leading"],
-    ["Fuse tokens", "paragraph-leading-sm"],
+    ["Fuse density", "body-sm-text"],
+    ["Fuse density", "body-sm-leading"],
   ] as const) {
     names.set(file.variable(collection, name).id, `${collection}/${name}`);
   }
@@ -89,15 +90,15 @@ describe("the kit's text styles on a synced file", () => {
     expect(await type("Text/sm/regular")).toEqual({
       family: "Fuse tokens/font-sans",
       weight: undefined,
-      size: 14,
-      lineHeight: "Fuse tokens/paragraph-leading-sm",
+      size: "Fuse density/body-sm-text",
+      lineHeight: "Fuse density/body-sm-leading",
       style: "Regular",
     });
     expect(await type("Text/xs/medium")).toEqual({
       family: "Fuse tokens/font-sans",
       weight: undefined,
       size: 12,
-      lineHeight: { unit: "PIXELS", value: 19.5 },
+      lineHeight: { unit: "PIXELS", value: 16 },
       style: "Medium",
     });
     expect(await type("Span/2xl/regular")).toEqual({
