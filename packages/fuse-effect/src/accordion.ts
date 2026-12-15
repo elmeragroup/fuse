@@ -16,6 +16,8 @@
  *   class on the content's element goes on the inner `<div>`, as React Fuse puts a consumer's class
  *   there.
  * - Keyboard and focus: the kit's, which toggles from click, Enter and Space, as Base UI does.
+ * - Find in page: Fuse takes `hidden` back off an item panel the kit hides again after a
+ *   find-in-page open has rendered (#1538).
  */
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -25,6 +27,7 @@ import * as View from "effect/ui/View";
 import { accordionVariants } from "@elmeragroup/fuse-core/components/accordion/accordion-variants";
 import { CaretDown } from "@elmeragroup/fuse-core/icons/phosphor/caret-down";
 
+import { FoundPanel } from "./internal/found-panel";
 import { decorativeIcon } from "./internal/phosphor-icon";
 import { decorativeElement, styled, withForward } from "./internal/styled";
 
@@ -93,7 +96,13 @@ export type AccordionParts<Msg> = Component.Headless.Parts<typeof KitAccordion> 
   ) => ReturnType<typeof AccordionItem<Msg, RV, RF>>;
 };
 
-const itemParts = (parts: KitItemParts, variants: AccordionVariants): AccordionItemParts => {
+type FoundPanelParts = Component.Headless.Parts<typeof FoundPanel>;
+
+const itemParts = (
+  parts: KitItemParts,
+  variants: AccordionVariants,
+  found: FoundPanelParts
+): AccordionItemParts => {
   const slots = accordionVariants(variants);
   const root: KitItemParts["root"] = View.wrapPart(
     parts.root,
@@ -127,7 +136,9 @@ const itemParts = (parts: KitItemParts, variants: AccordionVariants): AccordionI
   const panel: KitItemParts["panel"] = View.wrapPart(
     parts.panel,
     <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> | undefined =>
-      parts.panel(styled(element, slots.content(), { "data-slot": "accordion-content" }))
+      parts.panel(
+        styled(found.root(element, parts.open), slots.content(), { "data-slot": "accordion-content" })
+      )
   );
   const content = <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
     styled(element, slots.contentInner());
@@ -167,7 +178,11 @@ export const Accordion = <Msg, RV = never, RF = never>(
         ...parts,
         root,
         item: (itemH, { view: itemView, ...itemKit }) =>
-          AccordionItem(itemH, { ...itemKit, view: (item) => itemView(itemParts(item, variants)) }),
+          AccordionItem(itemH, {
+            ...itemKit,
+            view: (item) =>
+              FoundPanel(itemH, { view: (found) => itemView(itemParts(item, variants, found)) }),
+          }),
       });
     },
   });

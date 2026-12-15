@@ -1,5 +1,3 @@
 {
-  "fuse types .#SidebarTriggerProps": "f7e43e725aaec38b516ee4211032a7e5af48c046166e145798f3e2d9f3998c8e -> 9ceee39d8304c17b575303d0dd6683faf9dd3399fbf987b370eadf35f8476d47",
-  "fuse types ./sidebar#SidebarTriggerProps": "f7e43e725aaec38b516ee4211032a7e5af48c046166e145798f3e2d9f3998c8e -> 9ceee39d8304c17b575303d0dd6683faf9dd3399fbf987b370eadf35f8476d47",
-  "fuse types declaration components/sidebar/sidebar.d.ts": "01ca381afb473acb158df3b949c7533b8fcb065799751e55e2df7c1e908b9d55 -> 96fe5c6c995963fa877951fec0e0d94ca003f622a03448ac1fe946fc3da8943d"
+  "fuse-effect types declaration collapsible.d.ts": "f8bcae4702c9f1662d9e42dba36ffe7d5eb898f1dafc16a4e8f24e650f7915a1 -> 491a24ed4f10ccca9fce6801143ff0e8dfb5df231052d10b9080a111d21ad35d"
 }
