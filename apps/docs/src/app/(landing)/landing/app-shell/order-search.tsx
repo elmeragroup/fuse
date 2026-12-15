@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import {
@@ -38,6 +38,7 @@ import { Select } from "@elmeragroup/fuse/select";
 import { tv } from "../../../../lib/tv";
 import { revealKeyboardFocus } from "../reveal-keyboard-focus";
 import { useSideOverlay } from "../window-side";
+import { BulkToolbar } from "./bulk-toolbar";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES, relativeDate, SELLERS, STATUS_ORDER } from "./dashboard-orders";
 import type { Order, OrderId } from "./dashboard-orders";
@@ -62,12 +63,16 @@ const orderSearch = tv({
     optionLabel: "min-w-0 flex-1 truncate",
     optionCount: "text-xs ml-auto pl-3 text-muted-foreground tabular-nums",
     total: "text-xs @md:block m-0 hidden shrink-0 whitespace-nowrap text-muted-foreground tabular-nums",
+    // The bulk toolbar floats over the bottom of this slot, which ends where the pagination
+    // starts, so the bar stays above the pagination however many rows it wraps to.
+    rows: "relative flex min-h-0 flex-1 flex-col",
     scroll: "min-h-0 flex-1",
     // Two scrollers clip a focus ring at their edges. On a narrow pane the table scrolls sideways
     // in its viewport, whose scroll padding is the room `revealKeyboardFocus` leaves beside a
     // focused control. The rows scroll in the ScrollArea around this slot, where Chromium scrolls
     // to a partly hidden focus target itself. The control's scroll margin is the room above and
-    // below it after either scroll.
+    // below it after either scroll. The padding under the rows is the bulk toolbar's room: at the
+    // end of the scroll the last row sits above the bar.
     body: "px-3 pb-24 [&_:focus-visible]:scroll-my-2 [&_[data-slot=table-viewport]]:scroll-px-2",
     // The current order's opener carries `aria-current`; its row takes the highlight. Forced
     // colors drop the fill, so there the row takes Highlight lines along its top and bottom edges,
@@ -89,6 +94,14 @@ const orderSearch = tv({
     pageSize: "w-auto",
     pageStatus: "font-medium whitespace-nowrap tabular-nums",
     pageControls: "flex items-center gap-1",
+  },
+  variants: {
+    // While a row is checked, the rows' scroller keeps a focused control out of the room the bulk
+    // toolbar floats in. Its bottom scroll padding and the control's scroll margin add up to the
+    // padding under the rows, so the scroll to the last row ends where the rows do. It is scroll
+    // padding, which only this scroller honors, so the page does not scroll for it. With no row
+    // checked there is no bar to clear, so a row that shows whole stays where it is.
+    checking: { true: { scroll: "[&_[data-slot=scroll-area-viewport]]:scroll-pb-22" } },
   },
 });
 
@@ -384,6 +397,28 @@ function selectionOf(ids: readonly OrderId[]): RowSelectionState {
   return Object.fromEntries(ids.map((id) => [String(id), true]));
 }
 
+/**
+ * Scrolls the window up just enough to leave `control`'s scroll margin below the landing's sticky
+ * bar. `scrollIntoView` counts the strip behind the bar as in view.
+ */
+function clearLandingBar(control: Element): void {
+  // The Dashboard runs only on the landing, so it looks the bar up rather than taking a ref
+  // through every layer from the nav. Without the bar nothing moves.
+  const bar = document.querySelector("[data-landing] > header");
+  if (bar === null) {
+    return;
+  }
+  const covered =
+    bar.getBoundingClientRect().bottom +
+    Number.parseFloat(getComputedStyle(control).scrollMarginTop) -
+    control.getBoundingClientRect().top;
+  if (covered > 0) {
+    // Rows sit on half pixels and the window can stop only on whole ones, so round up to keep the
+    // whole margin.
+    window.scrollBy({ top: -Math.ceil(covered) });
+  }
+}
+
 const NEWEST_FIRST: SortingState = [{ id: "created", desc: true }];
 
 const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: 10 };
@@ -406,6 +441,20 @@ export function OrderSearch(): ReactElement {
   const rows = useMemo(() => searchOrders(orders, query), [orders, query]);
   const data = useMemo(() => (loading ? [] : [...rows]), [loading, rows]);
   const rowSelection = useMemo(() => selectionOf(checked), [checked]);
+  const checking = checked.length > 0;
+  const body = useRef<HTMLDivElement>(null);
+  // `x` and Space check a row without moving focus, so the bulk toolbar can open over the
+  // keyboard-focused control and no move of focus scrolls it clear. This does, after the render
+  // that gave the rows' scroller the bar's room. The rows can move the control up under the
+  // landing's sticky bar, which `clearLandingBar` then clears. A press checks without
+  // `:focus-visible`, so nothing moves under the pointer.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (checking && focused?.matches(":focus-visible") === true && body.current?.contains(focused) === true) {
+      focused.scrollIntoView({ block: "nearest" });
+      clearLandingBar(focused);
+    }
+  }, [checking]);
   const [sorting, setSorting] = useState(NEWEST_FIRST);
   const [paging, setPaging] = useState<Paging>({ query, pagination: FIRST_PAGE });
   // The page is owned here rather than reset by TanStack, which turns back to page one whenever
@@ -494,24 +543,27 @@ export function OrderSearch(): ReactElement {
           ))}
         </div>
       </div>
-      <table.AppTable>
-        <ScrollArea.Root className={styles.scroll()}>
-          <div className={styles.body()} onFocus={revealKeyboardFocus}>
-            <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
-              {(row) => (
-                <table.Row
-                  row={row}
-                  data-order-id={row.original.id}
-                  className={styles.row()}
-                  onPress={() => {
-                    openOrder(row.original.id);
-                  }}
-                />
-              )}
-            </table.Content>
-          </div>
-        </ScrollArea.Root>
-      </table.AppTable>
+      <div className={styles.rows()}>
+        <table.AppTable>
+          <ScrollArea.Root className={styles.scroll({ checking })}>
+            <div ref={body} className={styles.body()} onFocus={revealKeyboardFocus}>
+              <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
+                {(row) => (
+                  <table.Row
+                    row={row}
+                    data-order-id={row.original.id}
+                    className={styles.row()}
+                    onPress={() => {
+                      openOrder(row.original.id);
+                    }}
+                  />
+                )}
+              </table.Content>
+            </div>
+          </ScrollArea.Root>
+        </table.AppTable>
+        <BulkToolbar />
+      </div>
       <OrderPagination
         pagination={pagination}
         pageCount={table.getPageCount()}

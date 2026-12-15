@@ -124,9 +124,9 @@ export function BulkToolbar(): ReactElement {
 
   return (
     <>
-      {/* Order search keeps its pagination along the bottom, so the bar floats above it; the
-          queues' list keeps it clear of the window's faded bottom edge. */}
-      <ActionBar.Root count={selection.length} offset={state.view === "order-search" ? 72 : 24}>
+      {/* The offset keeps the bar clear of the window's faded bottom edge over a queue's list. Order
+          search renders the bar over its rows, above the pagination, at the same distance. */}
+      <ActionBar.Root count={selection.length} offset={24}>
         <ActionBar.Count />
         <Tooltip.Root>
           <Tooltip.Trigger

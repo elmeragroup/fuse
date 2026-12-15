@@ -175,6 +175,60 @@ async function hiddenBehind(target: Locator, edge: ClipEdge, panTo?: number): Pr
   );
 }
 
+/** An order number the panned-table checks hide behind an edge, and the key that reaches it. */
+type ClippedOrder = {
+  readonly edge: ClipEdge;
+  readonly key: "Tab" | "Shift+Tab";
+  readonly order: string;
+  /** The order whose checkbox holds keyboard focus before the key press. */
+  readonly from: string;
+};
+
+/** The table is wider than a 390px phone, so it scrolls sideways. */
+const CLIPPED_LEFT: ClippedOrder = { edge: "left", key: "Tab", order: "284133", from: "284133" };
+/**
+ * Ten rows are taller than the pane, so Order search scrolls them. Shift+Tab reaches a number from
+ * the next row's checkbox.
+ */
+const CLIPPED_TOP: ClippedOrder = { edge: "top", key: "Shift+Tab", order: "284134", from: "284132" };
+const CLIPPED_BOTTOM: ClippedOrder = { edge: "bottom", key: "Tab", order: "284126", from: "284126" };
+
+/**
+ * Opens Order search on a phone, pans it until an edge hides `PANNED_CLIP_PX` of an order number,
+ * and moves keyboard focus to the number with the key press.
+ */
+async function reachClippedOrder(page: Page, { edge, key, order, from }: ClippedOrder): Promise<Locator> {
+  await openOrderSearch(page);
+  await page.setViewportSize(PHONE_VIEWPORT);
+  const opener = searchOpener(page, order);
+  await focusByKeyboard(tableRow(searchOpener(page, from)).getByRole("checkbox"));
+  // The rows sit on half pixels down the table and a scroller moves by whole ones.
+  expect(Math.abs((await hiddenBehind(opener, edge, PANNED_CLIP_PX)) - PANNED_CLIP_PX)).toBeLessThan(1);
+  await page.keyboard.press(key);
+  expect(await isFocused(opener)).toBe(true);
+  return opener;
+}
+
+/** How far above the bottom edge of its list the bulk action bar floats, its `offset`. */
+const BAR_OFFSET_PX = 24;
+
+/**
+ * Opens Order search, resizes the window to a phone and focuses order 284127. The rows then show
+ * 284125, the number `j` reaches from there, whole with its bottom edge where the bulk action
+ * bar's would be. Returns 284125's opener and `hiddenBehind`'s count for it at the rows' bottom
+ * edge.
+ */
+async function stageInBarRoom(page: Page): Promise<{ readonly target: Locator; readonly shown: number }> {
+  await openOrderSearch(page);
+  await page.setViewportSize(PHONE_VIEWPORT);
+  const target = searchOpener(page, "284125");
+  await focusByKeyboard(searchOpener(page, "284127"));
+  // The rows sit on half pixels down the table and a scroller moves by whole ones.
+  const shown = await hiddenBehind(target, "bottom", -BAR_OFFSET_PX);
+  expect(Math.abs(shown + BAR_OFFSET_PX)).toBeLessThan(1);
+  return { target, shown };
+}
+
 /** A screenshot of a box and the margin around it, with where the box sits in the shot. */
 type Frame = {
   readonly shot: Buffer;
@@ -332,33 +386,37 @@ describe("landing page", () => {
     await page.context().close();
   });
 
-  it("floats the bulk action bar clear of Order search's pagination and returns focus when it clears", async () => {
-    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
-    const app = dashboard(page);
-    await app.scrollIntoViewIfNeeded();
-    await app.getByRole("button", { name: "Order search", exact: true }).click();
-    const table = searchTable(app);
-    await expect.poll(async () => table.getAttribute("aria-busy")).toBeNull();
+  it.each([
+    { layout: "in one row on a desktop", viewport: DESKTOP_VIEWPORT, wrapped: false },
+    { layout: "wrapped to two rows on a phone", viewport: PHONE_VIEWPORT, wrapped: true },
+  ])(
+    "floats the bulk action bar above Order search's pagination $layout and returns focus when it clears",
+    async ({ viewport, wrapped }) => {
+      const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+      await openOrderSearch(page);
+      await page.setViewportSize(viewport);
+      const app = dashboard(page);
 
-    // Row 0 is the header, whose checkbox selects the whole page.
-    const checkbox = table.getByRole("row").nth(1).getByRole("checkbox");
-    await checkbox.click();
-    const bar = app.getByRole("toolbar", { name: "Bulk actions" });
-    await bar.waitFor();
-    expect(await bar.textContent()).toContain("1\u00a0selected");
-    // The bar sits wholly above the pagination row, so it covers none of its controls.
-    const barBox = await bar.boundingBox();
-    const pageControls = await app.getByRole("button", { name: "Go to next page" }).boundingBox();
-    if (barBox === null || pageControls === null)
-      throw new Error("expected the bar and the pagination on screen");
-    expect(barBox.y + barBox.height).toBeLessThan(pageControls.y);
+      // Row 0 is the header, whose checkbox selects the whole page.
+      const checkbox = searchTable(app).getByRole("row").nth(1).getByRole("checkbox");
+      await checkbox.click();
+      const bar = app.getByRole("toolbar", { name: "Bulk actions" });
+      await bar.waitFor();
+      expect(await bar.textContent()).toContain("1\u00a0selected");
+      const pageSize = await box(app.getByRole("combobox", { name: "Rows per page" }));
+      const nextPage = await box(app.getByRole("button", { name: "Go to next page" }));
+      expect(pageSize.y + pageSize.height <= nextPage.y).toBe(wrapped);
+      // The bar ends above the pagination's first row, so it covers none of its controls.
+      const barBox = await box(bar);
+      expect(barBox.y + barBox.height).toBeLessThanOrEqual(Math.min(pageSize.y, nextPage.y));
 
-    await bar.getByRole("button", { name: "Clear selection" }).click();
-    await expect.poll(async () => bar.count()).toBe(0);
-    expect(await checkbox.isChecked()).toBe(false);
-    expect(await checkbox.evaluate((element) => element === document.activeElement)).toBe(true);
-    await page.context().close();
-  });
+      await bar.getByRole("button", { name: "Clear selection" }).click();
+      await expect.poll(async () => bar.count()).toBe(0);
+      expect(await checkbox.isChecked()).toBe(false);
+      expect(await checkbox.evaluate((element) => element === document.activeElement)).toBe(true);
+      await page.context().close();
+    }
+  );
 
   it("gives every invoice row's button a target at least 24px tall", async () => {
     const page = await openLanding(DESKTOP_VIEWPORT);
@@ -620,28 +678,13 @@ describe("landing page", () => {
     await page.context().close();
   });
 
-  it.each([
-    // The table is wider than a 390px phone, so it scrolls sideways.
-    { edge: "left", key: "Tab", order: "284133", from: "284133" },
-    // Ten rows are taller than the pane, so Order search scrolls them. Shift+Tab reaches a number
-    // from the next row's checkbox.
-    { edge: "top", key: "Shift+Tab", order: "284134", from: "284132" },
-    { edge: "bottom", key: "Tab", order: "284126", from: "284126" },
-  ] as const)(
+  it.each([CLIPPED_LEFT, CLIPPED_TOP, CLIPPED_BOTTOM])(
     "scrolls the order number $key reaches at the $edge edge of Order search's panned table on a phone into view and shows its full keyboard focus indicator",
-    async ({ edge, key, order, from }) => {
+    async (clipped) => {
       const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
-      await openOrderSearch(page);
-      await page.setViewportSize(PHONE_VIEWPORT);
-      const opener = searchOpener(page, order);
-      await focusByKeyboard(tableRow(searchOpener(page, from)).getByRole("checkbox"));
-      // The rows sit on half pixels down the table and a scroller moves by whole ones.
-      expect(Math.abs((await hiddenBehind(opener, edge, PANNED_CLIP_PX)) - PANNED_CLIP_PX)).toBeLessThan(1);
-
-      await page.keyboard.press(key);
-      expect(await isFocused(opener)).toBe(true);
+      const opener = await reachClippedOrder(page, clipped);
       // `frame` scrolls a clipped element into view itself, so the page's own scroll is read first.
-      expect(await hiddenBehind(opener, edge)).toBeLessThanOrEqual(0);
+      expect(await hiddenBehind(opener, clipped.edge)).toBeLessThanOrEqual(0);
       const revealed = await box(opener);
 
       const focused = await frame(opener);
@@ -652,6 +695,69 @@ describe("landing page", () => {
       await page.context().close();
     }
   );
+
+  it("keeps the order number Tab reaches at the bottom edge of Order search's table on a phone clear of the bulk action bar that x opens", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    const opener = await reachClippedOrder(page, CLIPPED_BOTTOM);
+
+    // `x` checks the focused row and focus stays on the order number, so no move of focus scrolls
+    // it out of the bar's room. The rows do once the bar has opened.
+    await page.keyboard.press("x");
+    const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+    await bar.waitFor();
+    expect(await isFocused(opener)).toBe(true);
+    await expect
+      .poll(async () => {
+        const shown = await box(opener);
+        return shown.y + shown.height - (await box(bar)).y;
+      })
+      .toBeLessThanOrEqual(0);
+    await page.context().close();
+  });
+
+  it("keeps the focused order number between the landing's sticky bar and the bulk action bar when x checks a row on a phone", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    const { target } = await stageInBarRoom(page);
+    const banner = page.getByRole("banner");
+    const belowBanner = async (): Promise<number> => {
+      const sticky = await box(banner);
+      return (await box(target)).y - (sticky.y + sticky.height);
+    };
+    // The window scrolls 284125 to 8px below the sticky bar, less than the rows move it up to clear
+    // the bulk action bar. The window counts a number under the sticky bar as in view.
+    const gap = await belowBanner();
+    await page.evaluate((top) => {
+      window.scrollBy({ top });
+    }, gap - 8);
+    await page.keyboard.press("j");
+    expect(await isFocused(target)).toBe(true);
+    expect(await belowBanner()).toBeGreaterThanOrEqual(0);
+
+    await page.keyboard.press("x");
+    const bar = dashboard(page).getByRole("toolbar", { name: "Bulk actions" });
+    await bar.waitFor();
+    await expect
+      .poll(async () => {
+        const shown = await box(target);
+        return {
+          // The opener draws a 2px focus ring outside its box.
+          belowSticky: (await belowBanner()) >= 2,
+          aboveBulk: shown.y + shown.height <= (await box(bar)).y,
+        };
+      })
+      .toEqual({ belowSticky: true, aboveBulk: true });
+    await page.context().close();
+  });
+
+  it("leaves Order search's rows where they are on a phone as j reaches an order number that shows whole in the bar's room with no row checked", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    const { target, shown } = await stageInBarRoom(page);
+
+    await page.keyboard.press("j");
+    expect(await isFocused(target)).toBe(true);
+    expect(await hiddenBehind(target, "bottom")).toBe(shown);
+    await page.context().close();
+  });
 
   it("keeps Order search's panned table still under a press on a partly hidden order number", async () => {
     const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
