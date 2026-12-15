@@ -38,7 +38,7 @@ const SOURCE = [
   "",
   '<h3 id="setup-detail">Detail</h3>',
   "",
-  "See [Theming](/handbook/theming#three-axes).",
+  "See [Theming](/foundations/theming#three-axes).",
   "",
   "<Demo",
   '  page="/handbook/widgets"',
@@ -118,7 +118,7 @@ describe("prose page sections", () => {
         "<Demo>",
         "```",
       ].join("\n"),
-      "### Detail\n\nSee [Theming](/handbook/theming#three-axes).",
+      "### Detail\n\nSee [Theming](/foundations/theming#three-axes).",
       [
         "## A widget",
         "",
@@ -197,7 +197,7 @@ describe("prose page sections", () => {
     },
     {
       rule: "a reference-style link, whose definition another section may hold",
-      body: "See [Theming][theming].\n\n[theming]: /handbook/theming",
+      body: "See [Theming][theming].\n\n[theming]: /foundations/theming",
       problem: "line 2 is a reference-style link; write the link inline",
     },
     {
@@ -227,7 +227,7 @@ describe("prose page sections", () => {
     },
     {
       rule: "a link definition, which a section read alone loses",
-      body: "[theming]: /handbook/theming",
+      body: "[theming]: /foundations/theming",
       problem: "line 2 is a link definition; write the link inline",
     },
   ])("fails a page with $rule, so the endpoint never drops what the page renders", ({ body, problem }) => {
@@ -528,7 +528,7 @@ describe("library-data tables", () => {
         "| `--background` | The page fill. | Per theme |",
         "| `--brand-fkas` | A brand-\\* primitive, the \\*same\\* everywhere. | `#FF5604` |",
         "",
-        "Per theme marks a token whose color changes with the theme. [Palettes & contrast](/handbook/palettes) lists the palette steps of every brand and segment, and the color of each role in every theme.",
+        "Per theme marks a token whose color changes with the theme. [Palettes & contrast](/foundations/palettes) lists the palette steps of every brand and segment, and the color of each role in every theme.",
       ].join("\n")
     );
   });
@@ -611,7 +611,7 @@ describe("library-data tables", () => {
     ).toEqual({
       _tag: "Adds",
       inPlace:
-        "The tables print under the headings below: each segment's brand palettes under Brand palettes, each role's color in every theme under Roles and in [Roles in every Neutral theme](/handbook/palettes#roles-neutral) and [Roles in every Branded theme](/handbook/palettes#roles-branded), and the contrast pairs under Contrast.",
+        "The tables print under the headings below: each segment's brand palettes under Brand palettes, each role's color in every theme under Roles and in [Roles in every Neutral theme](/foundations/palettes#roles-neutral) and [Roles in every Branded theme](/foundations/palettes#roles-branded), and the contrast pairs under Contrast.",
       sections: new Map([
         [
           "brand-palettes",
@@ -640,7 +640,7 @@ describe("library-data tables", () => {
           "roles",
           {
             markdown: [
-              "For a role's color in another theme, read [Roles in every Neutral theme](/handbook/palettes#roles-neutral) or [Roles in every Branded theme](/handbook/palettes#roles-branded), which give every theme in both color schemes.",
+              "For a role's color in another theme, read [Roles in every Neutral theme](/foundations/palettes#roles-neutral) or [Roles in every Branded theme](/foundations/palettes#roles-branded), which give every theme in both color schemes.",
               "",
               `A snapshot of the roles in the ${snapshot}, with the token each role points at:`,
               "",

@@ -179,7 +179,7 @@ export function colorTokenTableMarkdown(tokens: readonly TokenRef[]): string {
       ])
     ),
     "",
-    `${PER_THEME} marks a token whose color changes with the theme. [Palettes & contrast](/handbook/palettes) lists the palette steps of every brand and segment, and the color of each role in every theme.`,
+    `${PER_THEME} marks a token whose color changes with the theme. [Palettes & contrast](/foundations/palettes) lists the palette steps of every brand and segment, and the color of each role in every theme.`,
   ].join("\n");
 }
 
@@ -427,7 +427,7 @@ export function paletteInspectorPrint(catalog: PaletteCatalog, snapshot: Palette
   const theme = axesLabel(snapshot);
   const identityLinks = IDENTITIES.map(
     (identity) =>
-      `[Roles in every ${IDENTITY_LABELS[identity]} theme](/handbook/palettes#${identityRolesId(identity)})`
+      `[Roles in every ${IDENTITY_LABELS[identity]} theme](/foundations/palettes#${identityRolesId(identity)})`
   );
   const ramps = SEGMENTS.flatMap((segment) => {
     const columns = brandColumns(catalog, { ...snapshot, segment });

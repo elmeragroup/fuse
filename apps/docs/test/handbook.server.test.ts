@@ -128,7 +128,7 @@ describe("tokens page", () => {
 
 describe("density page", () => {
   it("shows the per-document rule, the route-group layouts, their pitfalls and a branded dashboard", async () => {
-    const html = await fetchText("/handbook/density");
+    const html = await fetchText("/foundations/density");
     for (const id of ["per-document", "route-groups", "pitfalls", "branded-dashboard"]) {
       expect(html, id).toContain(`id="${id}"`);
     }
@@ -204,7 +204,7 @@ function titlesInSizeSection(html: string, size: string): string[] {
 
 describe("icons page", () => {
   it("renders the whole curated roster, and nothing else, once per size", async () => {
-    const html = await fetchText("/handbook/icons");
+    const html = await fetchText("/foundations/icons");
     // Unit under test: the served page's three grids. Oracle: the roster the package publishes
     // through `recipe-catalog`, which the page's element also reads, so this pins what the page
     // does with the list: every name once in each size, and no size left out.
@@ -216,7 +216,7 @@ describe("icons page", () => {
   });
 
   it("draws the roster at the bold default", async () => {
-    const html = await fetchText("/handbook/icons");
+    const html = await fetchText("/foundations/icons");
     // Oracle: the start of Phosphor's bold and regular Check paths (`dist/defs/Check.es.js`).
     expect(html).toContain('d="M232.49,80.49l-128,128');
     expect(html).not.toContain('d="M229.66,77.66l-128,128');

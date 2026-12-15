@@ -40,7 +40,7 @@ describe("docs#generate turbo outputs", () => {
       "src/app/(docs)/components/chart/sparkline.api.json",
       "public/components/button.md",
       "public/quick-start.md",
-      "public/handbook/theming.md",
+      "public/foundations/theming.md",
       "public/llms.txt",
     ];
 

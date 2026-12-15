@@ -53,6 +53,7 @@ export function renderLlmsTxt(
     "> names a Markdown link has a twin too.",
     "",
     ...section("Overview", [authoredRow(HOME_PAGE), ...staticPagesIn("overview").map(authoredRow)]),
+    ...section("Foundations", staticPagesIn("foundations").map(authoredRow)),
     ...section("Handbook", staticPagesIn("handbook").map(authoredRow)),
     ...section("Patterns", [
       ...staticPagesIn("patterns").map(authoredRow),

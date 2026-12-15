@@ -126,7 +126,7 @@ describe("site palette on the docs", () => {
 
   it("deep-links a demo hit to its anchor on the component's page", async () => {
     const context = await newDocsContext();
-    const page = await openDocs(context, "/handbook/theming");
+    const page = await openDocs(context, "/foundations/theming");
     const dialog = palette(page);
     await page.keyboard.press("Meta+k");
     await page.keyboard.type("hidden until found accordion");
@@ -208,7 +208,7 @@ describe("site palette on the docs", () => {
 
   it("opens a component from the Components page", async () => {
     const context = await newDocsContext();
-    const page = await openDocs(context, "/handbook/theming");
+    const page = await openDocs(context, "/foundations/theming");
     const dialog = palette(page);
     await page.keyboard.press("Meta+k");
     await dialog.getByRole("option", { name: "Components" }).click();

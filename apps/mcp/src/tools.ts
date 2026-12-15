@@ -35,7 +35,7 @@ const SearchDocsInput = Schema.Struct({
   kind: Schema.optionalKey(
     Schema.Literals(["reference", "guidance"]).annotate({
       description:
-        "The kind of page to search: reference for component pages and the handbook, guidance for design guidelines and patterns. Searches both when left out.",
+        "The kind of page to search. Pass reference for the component pages, the Foundations pages such as theming and density, and the handbook. Pass guidance for design guidelines and patterns. Searches both when left out.",
     })
   ),
 });
@@ -185,7 +185,7 @@ export const ToolsLive = Layer.effectDiscard(
         name: "search_docs",
         title: "Search the Fuse docs",
         description:
-          "Searches the Fuse docs, which hold a page per component with its API reference and examples, the handbook, and guidance: design guidelines for components and patterns that combine them. Each result is a page title, an href to the best-matching section, and an excerpt. A result matches on the page's title, keywords and description and on the section's text and example code. A Missing line names the query words a result lacks. Pass the href to read_doc.",
+          "Searches the Fuse docs, which hold a page per component with its API reference and examples, the Foundations pages and the handbook, and guidance: design guidelines for components and patterns that combine them. Each result is a page title, an href to the best-matching section, and an excerpt. A result matches on the page's title, keywords and description and on the section's text and example code. A Missing line names the query words a result lacks. Pass the href to read_doc.",
         inputSchema: inputSchemaOf(SearchDocsInput),
         annotations: READ_ONLY,
       }),

@@ -10,7 +10,7 @@ lightness in 0.01 steps and keeps the hue until the color passes on both backgro
 gets brand text in `--brand`. A Tailwind-source host that maps `--color-brand` in its own
 `@theme` gets it in that color, and one that clears `--color-brand` gets it in `--brand`.
 
-The Palettes handbook now lists `--brand-ink` on the page and on a card, and the two sidebar brand
+The Palettes & contrast page now lists `--brand-ink` on the page and on a card, and the two sidebar brand
 pairs, among the pairs held at 4.5:1 in every theme and color scheme.
 
 `variant="brand"` on `Heading`, `Text`, `Link` and `Span` now sets `text-brand-ink` in place of
@@ -24,5 +24,5 @@ a theme element in any theme, `--brand` no longer recolors `variant="brand"` tex
 `--brand-ink` as well. The build computes the stepped tones, so the stylesheet declares them as
 literal colors. To restyle brand text in a theme, override `--brand-ink` on the element that
 carries the theme attributes, in a rule after the Fuse stylesheet, with a second rule for the dark
-scheme, as the theming handbook shows for `--sidebar-brand`. A Tailwind-source host that resets
+scheme, as the Theming page shows for `--sidebar-brand`. A Tailwind-source host that resets
 the color namespace (`--color-*: initial`) and maps its own colors maps `--color-brand-ink` too.

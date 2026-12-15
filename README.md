@@ -125,15 +125,15 @@ Once publishing is activated, every push to `main` publishes a **canary** and th
 
 ## Reading by task
 
-| Task                              | Start here                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Change or add a component         | [AGENTS.md](AGENTS.md), then the component's source, tests and docs page                                      |
-| Integrate the library into an app | [Package README](packages/fuse/README.md) and [theming](<apps/docs/src/app/(docs)/handbook/theming/page.mdx>) |
-| Diagnose build or test failures   | The failing workspace's scripts and [Turbo dependencies](turbo.json)                                          |
-| Understand theme vocabulary       | [Domain glossary](CONTEXT.md)                                                                                 |
-| Find unfinished work              | [GitHub issues](https://github.com/elmeragroup/fuse/issues)                                                   |
-| Prepare a release                 | [Release runbook](scripts/RELEASE.md)                                                                         |
-| Sync tokens to Figma              | [fuse-figma README](packages/fuse-figma/README.md)                                                            |
+| Task                              | Start here                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Change or add a component         | [AGENTS.md](AGENTS.md), then the component's source, tests and docs page                                         |
+| Integrate the library into an app | [Package README](packages/fuse/README.md) and [theming](<apps/docs/src/app/(docs)/foundations/theming/page.mdx>) |
+| Diagnose build or test failures   | The failing workspace's scripts and [Turbo dependencies](turbo.json)                                             |
+| Understand theme vocabulary       | [Domain glossary](CONTEXT.md)                                                                                    |
+| Find unfinished work              | [GitHub issues](https://github.com/elmeragroup/fuse/issues)                                                      |
+| Prepare a release                 | [Release runbook](scripts/RELEASE.md)                                                                            |
+| Sync tokens to Figma              | [fuse-figma README](packages/fuse-figma/README.md)                                                               |
 
 Source and configuration own inventories, versions, values, and measurements. Documentation explains the policies and procedures that govern them.
 

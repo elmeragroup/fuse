@@ -126,7 +126,7 @@ describe("a comparison demo paired with its list", () => {
         "",
         "* Keep it short.",
         "",
-        "More in [Theming](/handbook/theming).",
+        "More in [Theming](/foundations/theming).",
       ],
       sections: [
         "## Write the label",
@@ -138,7 +138,7 @@ describe("a comparison demo paired with its list", () => {
           "",
           "* Keep it short.",
           "",
-          "More in [Theming](/handbook/theming).",
+          "More in [Theming](/foundations/theming).",
         ].join("\n"),
       ],
     },
@@ -165,12 +165,15 @@ describe("a comparison demo paired with its list", () => {
     },
     {
       page: "a list whose first words after the lead word sit in a link and in emphasis",
-      lines: demoFirst(["- Do [name the action](/handbook/theming).", "- **Don't.** _write_ OK."]),
+      lines: demoFirst(["- Do [name the action](/foundations/theming).", "- **Don't.** _write_ OK."]),
       sections: [
         "## Pairs",
-        [...DEMO_SECTION, "", "- Do [name the action](/handbook/theming).", "- **Don't.** _write_ OK."].join(
-          "\n"
-        ),
+        [
+          ...DEMO_SECTION,
+          "",
+          "- Do [name the action](/foundations/theming).",
+          "- **Don't.** _write_ OK.",
+        ].join("\n"),
       ],
     },
   ])("prints $page as written, without the element's tag lines", ({ lines, sections }) => {

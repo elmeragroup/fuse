@@ -2,7 +2,7 @@
  * Nav-destination verification.
  *
  * The Components group is derived from the route directories the generation pass globbed,
- * so it cannot point at a missing page. The Overview and Handbook groups are *authored* in
+ * so it cannot point at a missing page. The Overview, Foundations and Handbook groups are *authored* in
  * `src/lib/pages.ts`, and this is what stops one of them from shipping a 404 in the SideNav:
  * every authored entry must have a `page.tsx` or a `page.mdx` under the `(docs)` route group. The studio
  * manifest (`src/studio/registration.ts`) is held to the same rule under the `(studio)` route

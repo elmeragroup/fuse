@@ -11,7 +11,7 @@ import { COMPONENTS_PREFIX, componentHref } from "./pages";
 /** Flat alphabetical list of every published component page, charts included. */
 export const COMPONENT_NAV: readonly NavItem[] = navItems(COMPONENT_OUTLINES, () => true);
 
-/** The complete six-group SideNav inventory, as `navGroups` builds it from the generated outlines. */
+/** The complete seven-group SideNav inventory, as `navGroups` builds it from the generated outlines. */
 export const NAV_GROUPS: readonly NavGroup[] = navGroups(COMPONENT_OUTLINES, GUIDANCE_OUTLINES);
 
 /**

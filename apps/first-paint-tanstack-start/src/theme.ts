@@ -1,7 +1,7 @@
 import type { ColorSchemeOptions, Density, ThemeInput } from "@elmeragroup/fuse/theme";
 
 // The document's theme, density and color scheme options, which the root document
-// reads, as the TanStack Start recipe at /handbook/theming#tanstack-start imports them.
+// reads, as the TanStack Start recipe at /foundations/theming#tanstack-start imports them.
 export const theme = {
   identity: "neutral",
   brand: "elma",

@@ -22,7 +22,7 @@ const BRANDS = ["fkas", "tkas", "guen", "fkab", "fkse", "elma", "ngfi"] as const
  * same commit that wires the switches.
  */
 async function openInspector(page: Page): Promise<Locator> {
-  await page.goto(`${docsBaseUrl()}/handbook/palettes`, { waitUntil: "load" });
+  await page.goto(`${docsBaseUrl()}/foundations/palettes`, { waitUntil: "load" });
   await waitForDocsShellHydration(page);
   const inspector = page.getByRole("region", { name: "Palettes and contrast" });
   await inspector.locator('[role="tab"][aria-selected="true"][aria-controls]').waitFor({ state: "attached" });

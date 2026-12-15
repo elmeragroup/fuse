@@ -21,5 +21,5 @@ Neo Sans headings included:
 
 The theme catalog drops the `font-sans` and `font-heading` tokens and the `fontFamily` token kind.
 The standalone `styles.css` now puts Tailwind's theme variables in the `theme` layer, as a
-Tailwind-source build does. The fonts handbook page has recipes for Next.js, `@fontsource` and
+Tailwind-source build does. The Fonts page has recipes for Next.js, `@fontsource` and
 `@font-face`.
