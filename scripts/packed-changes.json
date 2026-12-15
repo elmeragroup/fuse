@@ -1,13 +1,5 @@
 {
-  "fuse markup .#DirectionProvider": "absent -> e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "fuse markup ./theme#DirectionProvider": "absent -> e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "fuse runtime .": "5d8e836bd777d0d438dd6ae5689388529f55f700430ee7cf88783f420a41a9e4 -> 6697c11522015086957a16d81936a007990f7ade57258193bb3d592f8ac40499",
-  "fuse runtime ./theme": "f1b3e3ba2840034be000e826948121af82b0f42a7abb1fd38763f1b19fbfc247 -> f9dfbcdb244267b7632951e1b07d7948de62ef91cc6c2de453f638108152c415",
-  "fuse types .#DirectionProvider": "absent -> 6e72e4c8392ada5b95cd2061e9da1c85fc2f9dd4d6347391116fbc9f5ba7e921",
-  "fuse types .#DirectionProviderProps": "absent -> bd9fa820c1eb1218b0aeabfaf8445dcdde12be18156d720f4f2a2593c8a7a77b",
-  "fuse types ./theme#DirectionProvider": "absent -> 6e72e4c8392ada5b95cd2061e9da1c85fc2f9dd4d6347391116fbc9f5ba7e921",
-  "fuse types ./theme#DirectionProviderProps": "absent -> bd9fa820c1eb1218b0aeabfaf8445dcdde12be18156d720f4f2a2593c8a7a77b",
-  "fuse types declaration index.d.ts": "86547ba4742afa6c87c992fd3bc316a85a80981358f27ee9e2b16627a8f988c4 -> 663eabe3d30e75f93909f0631afd463b28303f3465d9bf3373b876ea5e1862db",
-  "fuse types declaration theme.d.ts": "4eb682e99278c03fdcc37cd4de10930a4277002997977163a231f23072b91bcf -> ef5e28cd04f2f132ec4d1e396713155c91fc7382480a07a74dce2e9a85b4a247",
-  "fuse types declaration theme/direction-provider.d.ts": "absent -> ff33aba6dca8699887ad09cfa234c6880a0d5559cc7ace724ba613ab5eb9f032"
+  "fuse-effect types .#SliderParts": "d7e6fa5b9d8f7034c942f8d08e12e9186487aaaa539850c7e9180b6acfd2daef -> 736a96dca9149084ed33463cd770c5d7f40004d9fa697356209770871237b936",
+  "fuse-effect types ./slider#SliderParts": "d7e6fa5b9d8f7034c942f8d08e12e9186487aaaa539850c7e9180b6acfd2daef -> 736a96dca9149084ed33463cd770c5d7f40004d9fa697356209770871237b936",
+  "fuse-effect types declaration slider.d.ts": "1a2e2fa61c35938c1f2e228104d3d081fcf9a412f156792cd3c25967fa2b496e -> c9206c2902f29d0bdb5d10bc3ed8b5c82fec925a94a3f28a86b67b9704e2e73c"
 }

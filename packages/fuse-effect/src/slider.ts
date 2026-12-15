@@ -16,9 +16,10 @@
  *   `data-slider-control`, `slider-track`, `slider-indicator` and `slider-thumb`, as React Fuse writes
  *   them, and `labelRow`, Fuse's unslotted row that holds the Field's label and the value. Draw the
  *   thumbs in the control beside the track, as React Fuse does: the track clips what it holds. The
- *   kit sets no layout, so the indicator and each thumb take Base UI's inline placement, bound to the
- *   kit's `--slider-indicator-*` and `--slider-thumb-position`, after the consumer's `style`. The
- *   focused thumb of a range sits over the other; Base UI also raises the thumb used last.
+ *   kit sets no layout, so Fuse writes the position of the indicator and of each thumb in `style`,
+ *   bound to the kit's `--slider-indicator-*` and `--slider-thumb-position`, after the consumer's
+ *   `style`. The focused thumb of a range sits over the other; Base UI also raises the thumb used
+ *   last.
  * - Value text: each input's `aria-valuetext` and the value part's text are the value formatted with
  *   `formatOptions` in `locale`, or in the nearest `LocaleProvider`'s, as Base UI formats them. The
  *   value part joins a range's values with an en dash, after any children the consumer gives it.
@@ -35,8 +36,10 @@
  * - Focus: Fuse's within-target focus ring on the thumb, for the input marked
  *   `data-focus-ring-control`. The kit focuses a dragged thumb without a ring and shows the ring on
  *   the first key, as Base UI does.
- * - Values: the kit keeps every value on the step grid from `min`, as Base UI does. React Fuse reads a
- *   one-number array as a number; the kit treats it as a one-thumb range.
+ * - Values: the kit keeps every value on the step grid from `min` and stops at the highest step,
+ *   where Base UI's keys stop at `max`, so with `min` 0, `max` 10 and `step` 3, End gives 9 here
+ *   and 10 in React Fuse. React Fuse reads a one-number array as a number; the kit treats it as a
+ *   one-thumb range.
  * - Props: the kit's `min`, `max`, `step`, `largeStep` and `orientation` are React Fuse's `minValue`,
  *   `maxValue`, `step`, `largeStep` and `orientation`. The kit's `minStepsBetweenValues` and
  *   `thumbCollisionBehavior` have no React Fuse counterpart. React Fuse's `name` is the consumer's
@@ -46,6 +49,12 @@
  *   as React Fuse's frame does. The thumb and indicator count from the control's bottom, and
  *   ArrowUp and ArrowRight add a step, as in React Fuse. In a right-to-left direction the kit keeps
  *   ArrowRight adding a step on a vertical slider, where Base UI swaps Left and Right on both axes.
+ *
+ * **Decided differences from React Fuse**
+ *
+ * - Indicator: when horizontal, React Fuse's Base UI indicator is `position: relative` with
+ *   `inset-inline-start`. Fuse Effect's is `position: absolute` with `left`, because the kit counts
+ *   horizontal positions from the left in both directions.
  */
 import { LocalizedStringFormatter } from "@internationalized/string";
 import type * as Component from "effect/ui/Component";
@@ -74,6 +83,11 @@ export type SliderOrientation = "horizontal" | "vertical";
  * name and signature, drawn from Fuse's slider recipe, and `labelRow`.
  */
 export type SliderParts = KitSliderParts & {
+  /**
+   * The track inside the control, which holds the indicator. The indicator is out of flow, so give
+   * a restyled track a size of its own on the cross axis, as the recipe's track has.
+   */
+  readonly track: KitSliderParts["track"];
   /**
    * The row above the control that holds the Field's label and the value part, the label at its
    * start and the value at its end.
@@ -130,12 +144,12 @@ export const sliderFrameClass = (orientation: SliderOrientation): string =>
 const joinStyle = (consumer: string | undefined, own: string): string =>
   consumer === undefined || consumer.trim() === "" ? own : `${consumer.replace(/;\s*$/u, "")};${own}`;
 
-// Base UI's inline placement, bound to the kit's percentages. The kit counts them from the left
-// whatever the direction, so they bind to `left`, not `inset-inline-start`.
+// The indicator is absolute on both axes. A relative box in a right-to-left track already starts
+// at the right edge, so a `left` offset would count twice.
 const indicatorLayout = (vertical: boolean): string =>
   vertical
     ? "position:absolute;width:inherit;bottom:var(--slider-indicator-start);height:var(--slider-indicator-size)"
-    : "position:relative;height:inherit;left:var(--slider-indicator-start);width:var(--slider-indicator-size)";
+    : "position:absolute;height:inherit;left:var(--slider-indicator-start);width:var(--slider-indicator-size)";
 
 const thumbLayout = (vertical: boolean, zIndex: number | undefined): string =>
   (vertical
