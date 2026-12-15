@@ -16,7 +16,8 @@
  * - Parts and their `data-slot`: `root` (`carousel`), `viewport`, `slide`, `controls`,
  *   `previous`, `next`, `indicators`, `indicator`, `status` and `autoplay`, under React Fuse's
  *   `carousel-*` slots, with React Fuse's recipe. `previous`, `next` and `autoplay` are Fuse
- *   Buttons, `outline` and `icon-sm` unless given a `size`.
+ *   Buttons, `outline` and `icon-sm` unless given a `size`. They rest on the card fill, as React
+ *   Fuse's do, unless the consumer's builder has its own background class.
  * - Names: the root is a `region` landmark with the role description "carousel", named by the
  *   required `label` or `labelledBy`. Each slide is a `group` with the role description "slide",
  *   named by its place, such as "3 of 6", unless its builder has an `aria-label` or
@@ -113,6 +114,13 @@ const EDGE_ICONS = {
   previous: { horizontal: CaretLeft, vertical: CaretUp },
   next: { horizontal: CaretRight, vertical: CaretDown },
 } as const;
+
+/**
+ * An outline Button on the card fill. The fill goes on the builder `Button` returns, so it merges
+ * after the outline variant's `bg-transparent` and before the consumer's class. On the builder
+ * `Button` takes, the outline variant merges after the fill and the button rests transparent.
+ */
+const onCardFill = <B extends View.PartTarget<"button">>(button: B) => styled(button, styles.edge());
 
 /**
  * A carousel's accessible name. The root is a region landmark, which needs one. The role
@@ -290,12 +298,14 @@ export const Carousel = <Msg, RV = never>(h: Html.H<Msg>, options: CarouselOptio
         ({ element, size = "icon-sm" }) => {
           const Icon = EDGE_ICONS[direction][core.orientation];
           const enabled = direction === "previous" ? core.canPrevious : core.canNext;
-          return Button(h, {
-            element: core[direction](styled(element, styles.edge())),
-            variant: "outline",
-            size,
-            props: { disabled: !enabled, focusableWhenDisabled: true },
-          }).forward((node) =>
+          return onCardFill(
+            Button(h, {
+              element: core[direction](element),
+              variant: "outline",
+              size,
+              props: { disabled: !enabled, focusableWhenDisabled: true },
+            })
+          ).forward((node) =>
             hasContent(node)
               ? node
               : node.children(
@@ -329,11 +339,13 @@ export const Carousel = <Msg, RV = never>(h: Html.H<Msg>, options: CarouselOptio
         indicator,
         status: (element) => styled(core.status(element), styles.status()),
         autoplay: ({ element, size = "icon-sm", startLabel, stopLabel }) =>
-          Button(h, {
-            element: core.autoplay(styled(element, styles.edge()), startLabel, stopLabel),
-            variant: "outline",
-            size,
-          }).children((core.rotating ? Pause : Play)(h, { element: h.svg.attr("aria-hidden", "true") })),
+          onCardFill(
+            Button(h, {
+              element: core.autoplay(element, startLabel, stopLabel),
+              variant: "outline",
+              size,
+            })
+          ).children((core.rotating ? Pause : Play)(h, { element: h.svg.attr("aria-hidden", "true") })),
       });
     },
   });

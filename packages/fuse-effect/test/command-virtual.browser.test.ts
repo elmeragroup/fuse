@@ -131,14 +131,6 @@ const highlightThirdRowAndWheelAway = async (): Promise<void> => {
   await expect.poll(() => listbox().scrollTop).toBeGreaterThan(2000);
 };
 
-declare module "vitest/browser" {
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
-  interface BrowserCommands {
-    /** Moves the pointer off the page, from `../../fuse/test/pointer-commands.ts`. */
-    parkPointer: () => Promise<void>;
-  }
-}
-
 // Each test starts with the pointer off the page. A pointer that an earlier test file left where a
 // row is drawn would hover that row as the list mounts, and the row would take the highlight.
 beforeEach(async () => {
