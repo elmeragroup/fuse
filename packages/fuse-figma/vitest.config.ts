@@ -13,6 +13,9 @@ const HANG_GUARD_MS = 600_000;
 
 export default defineConfig({
   test: {
+    // The name `--project unit` selects, so AGENTS.md's `vitest related <files> --run --project unit`
+    // runs in every package.
+    name: "unit",
     environment: "node",
     // The suites a worker runs share one module registry, so the component sets (`test/built-kit.ts`)
     // and the full kit (`fullKit()` in `plugin/test-support/kit-cache.ts`) resolve once per worker.
