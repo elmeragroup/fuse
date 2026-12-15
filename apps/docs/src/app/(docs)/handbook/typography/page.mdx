@@ -1,0 +1,85 @@
+import { DocsPage, pageMetadata } from "../../../../components/docs-page";
+import { TypeScaleTable } from "../../../../components/page-data";
+import { TypeScale } from "./demos/type-scale";
+
+export const metadata = pageMetadata("/handbook/typography");
+
+<DocsPage href="/handbook/typography">
+
+<h2 id="type-scale">The type scale</h2>
+
+Fuse has one type scale: six heading levels and two body sizes. Headings keep their size at both
+densities and in every theme. Body text follows the document's [density](/handbook/density). Every
+line height sits on a 4px grid. The table gives font size and line height in px at the default
+16px root font size. Fuse sets them in rem, so they scale with the browser's font size.
+
+<TypeScaleTable labelledBy="type-scale" />
+
+<Demo page="/handbook/typography" id="type-scale-demo" title="Every step, live" file="type-scale.tsx">
+  <TypeScale />
+</Demo>
+
+<h2 id="headings">Headings</h2>
+
+A [Heading](/components/heading)'s `level` picks both the element, `h1` to `h6`, and its type, so the
+outline and the sizes agree. Pick the level from the page's outline: one `h1` per page, and each
+section one level below the section it sits in.
+
+{/* prettier-ignore */}
+```tsx
+import { Heading } from "@elmeragroup/fuse/heading";
+
+<Heading level={1}>Invoices</Heading>
+<Heading level={3}>December</Heading>
+```
+
+Each level reads three theme roles: `--heading-<level>-size`, `--heading-<level>-leading` and
+`--heading-<level>-weight`. Every theme sets the same sizes and line heights. Neutral themes set the
+weight to 500 and branded themes to 700. Headings use `--font-heading`, which your app sets for each
+theme, as [Fonts](/handbook/fonts) shows.
+
+Where a heading must look different from its level, set `size`. It keeps the element, so the outline
+stays correct, but it replaces the level's size and line height with a size off the scale, whose
+line height leaves the 4px grid. Don't pick a smaller level to get a smaller heading.
+
+<h2 id="body-text">Body text</h2>
+
+[Text](/components/text) sets running text. Its default size and `sm` read the density's body
+metrics, so the same Text is smaller in a dense document and larger in a comfortable one, with no
+change to the component.
+
+{/* prettier-ignore */}
+```tsx
+import { Text } from "@elmeragroup/fuse/text";
+
+<Text>The price follows the spot price each hour.</Text>
+<Text size="sm" variant="muted">Updated 15 December at 16:00.</Text>
+```
+
+| Size      | Follows density | Use it for                                   |
+| --------- | --------------- | -------------------------------------------- |
+| `default` | Yes             | Paragraphs, descriptions, a list row's title |
+| `sm`      | Yes             | A second line, a caption, a timestamp        |
+| `lg`      | No              | A lead paragraph                             |
+| `xs`      | No              | Short labels only, never running text        |
+
+`xl` and `2xl` keep their size at both densities too, and their relaxed line height is off the 4px
+grid. A Text gives its links and child elements its font size, and they inherit its line height
+unless they set their own. `leading` replaces the line height. [Span](/components/span) styles words
+inside a line and keeps Tailwind's `snug` line height at every size.
+
+<h2 id="tokens">Tokens</h2>
+
+| Token                                          | Owner   |
+| ---------------------------------------------- | ------- |
+| `--heading-1-size` to `--heading-6-size`       | Theme   |
+| `--heading-1-leading` to `--heading-6-leading` | Theme   |
+| `--heading-1-weight` to `--heading-6-weight`   | Theme   |
+| `--body-text`, `--body-leading`                | Density |
+| `--body-sm-text`, `--body-sm-leading`          | Density |
+
+[Tokens](/handbook/tokens) lists the theme roles with every other role, and the body metrics under
+the `body` density role. A `ThemeScope` never changes the body metrics, because they follow the
+document's density.
+
+</DocsPage>

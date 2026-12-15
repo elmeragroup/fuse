@@ -126,6 +126,20 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     group: "handbook",
   },
   {
+    href: "/handbook/typography",
+    label: "Typography",
+    description:
+      "The type scale: six heading levels that keep their size at both densities, and body text that follows the document's density.",
+    group: "handbook",
+  },
+  {
+    href: "/handbook/layout-grid",
+    label: "Layout grid",
+    description:
+      "The 4, 8 and 12-column grid that follows the content area's width, its gutters and margins, and the three container widths.",
+    group: "handbook",
+  },
+  {
     href: "/handbook/icons",
     label: "Icons",
     description: "The icon system: per-icon exports, sizing, stroke weight and accessible naming.",

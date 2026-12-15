@@ -14,6 +14,8 @@ import type { SupportedLocale } from "@elmeragroup/fuse/theme";
 import { BRAND_CODES, BRANDS, LEGAL_THEMES, themeSlug } from "@elmeragroup/fuse/theme-catalog";
 import type { BrandCode, ThemeSegment, ThemeSlug } from "@elmeragroup/fuse/theme-catalog";
 
+import type { DensityCatalogRole, ThemeCatalogTokenMap } from "./docs-model";
+
 /** One row of the brands table. */
 export type BrandRow = {
   /** The four-character brand code. */
@@ -159,3 +161,50 @@ export type CuratedIconName = (typeof PHOSPHOR_ICON_NAMES)[number];
 export function curatedIconNames(): readonly CuratedIconName[] {
   return PHOSPHOR_ICON_NAMES;
 }
+
+/** One step of the type scale: its name, the markup that sets it and its dense and comfortable type. */
+export type TypeStep = {
+  readonly step: string;
+  readonly setBy: string;
+  /** Font size and line height in px at the 16px root, as `14/20`. */
+  readonly dense: string;
+  /** Font size and line height in px at the 16px root, as `16/24`. */
+  readonly comfortable: string;
+};
+
+/** A rem length in px, at the 16px root. */
+function remToPx(value: string | undefined): string {
+  return String(Number.parseFloat(value ?? "") * 16);
+}
+
+/**
+ * The type scale's rows: the six heading levels from one theme's heading roles, which every theme
+ * sets alike, then Body and Body small from the `body` density role's metrics.
+ */
+export function typeScaleRows(
+  headingTokens: ThemeCatalogTokenMap,
+  density: readonly DensityCatalogRole[]
+): readonly TypeStep[] {
+  const headings = ([1, 2, 3, 4, 5, 6] as const).map((level): TypeStep => {
+    const type = `${remToPx(headingTokens[`--heading-${String(level)}-size`])}/${remToPx(headingTokens[`--heading-${String(level)}-leading`])}`;
+    return {
+      step: `Heading ${String(level)}`,
+      setBy: level === 2 ? "<Heading>" : `<Heading level={${String(level)}}>`,
+      dense: type,
+      comfortable: type,
+    };
+  });
+  const metrics = density.find(({ role }) => role === "body")?.metrics ?? [];
+  const pair = (text: string, leading: string, mode: "dense" | "comfortable") =>
+    `${String(metrics.find(({ name }) => name === text)?.[mode])}/${String(metrics.find(({ name }) => name === leading)?.[mode])}`;
+  const body = (step: string, setBy: string, prefix: string): TypeStep => ({
+    step,
+    setBy,
+    dense: pair(`${prefix}-text`, `${prefix}-leading`, "dense"),
+    comfortable: pair(`${prefix}-text`, `${prefix}-leading`, "comfortable"),
+  });
+  return [...headings, body("Body", "<Text>", "body"), body("Body small", '<Text size="sm">', "body-sm")];
+}
+
+/** The type scale table's column headers. */
+export const TYPE_SCALE_HEADERS = ["Step", "Set by", "Dense", "Comfortable"] as const;

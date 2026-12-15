@@ -29,8 +29,9 @@ import {
   legalThemeSlugs,
   RESPONSIBILITY_SPLIT_TABLE,
   SUPPORTED_LOCALES_TABLE,
+  TYPE_SCALE_HEADERS,
 } from "../../src/lib/page-data.ts";
-import type { BrandThemesRow } from "../../src/lib/page-data.ts";
+import type { BrandThemesRow, TypeStep } from "../../src/lib/page-data.ts";
 import type {
   BrandColumn,
   PairCell,
@@ -137,6 +138,8 @@ export type CatalogPageData = {
   readonly otherRoles: readonly TokenRef[];
   /** The tokens page's density roles, as `src/generated/density-catalog.ts` holds them. */
   readonly density: readonly DensityCatalogRole[];
+  /** The typography page's type scale, from the theme catalog's heading roles and the body density role. */
+  readonly typeScale: readonly TypeStep[];
   /** The palettes page's catalog, as `src/generated/palette-catalog.ts` holds it. */
   readonly palettes: PaletteCatalog;
   /** The app shell page's routes, as `src/generated/app-shell-routes.ts` holds them. */
@@ -524,6 +527,14 @@ export function catalogPageDataMarkdown(data: CatalogPageData): ReadonlyMap<stri
     ["OtherRoleTable", () => otherRoleTableMarkdown(data.otherRoles)],
     ["DensityMetricTable", () => densityMetricTableMarkdown(data.density)],
     ["DensityPartTable", () => densityPartTableMarkdown(data.density)],
+    [
+      "TypeScaleTable",
+      () =>
+        markdownTable(
+          [...TYPE_SCALE_HEADERS],
+          data.typeScale.map(({ step, setBy, dense, comfortable }) => [step, code(setBy), dense, comfortable])
+        ),
+    ],
     ["ThemeMatrix", () => themeMatrixMarkdown(brandThemeRows())],
     [
       "PatternIndex",
