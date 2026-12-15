@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useRef } from "react";
 
-import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -9,6 +8,7 @@ import "../../../dist/styles.css";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
 import { enterSlideX } from "../../../test/enter-slide";
 import { renderThemed, roleNamed } from "../../../test/themed-browser-render";
+import { DirectionProvider } from "../../theme";
 import { ThemeScope } from "../../theme/theme-scope";
 import { Popover } from "./index";
 import type { PopoverContentProps } from "./popover";

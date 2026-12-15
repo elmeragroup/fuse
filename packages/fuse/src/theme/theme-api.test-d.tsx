@@ -7,6 +7,7 @@ import type {
   ColorSchemeScriptProps,
   Density,
   DensityAttributes,
+  DirectionProviderProps,
   DocumentAttributes,
   LocaleProviderProps,
   ForceColorSchemeProps,
@@ -82,6 +83,11 @@ test("ThemeInput and ThemeSlug reject illegal pinned-brand permutations", () => 
   expectTypeOf<"branded-ngfi-company">().toExtend<ThemeSlug>();
   expectTypeOf<"neutral-fkab-private">().not.toExtend<ThemeSlug>();
   expectTypeOf<"branded-fkse-company">().not.toExtend<ThemeSlug>();
+});
+
+test("DirectionProvider takes a writing direction and needs none", () => {
+  expectTypeOf<DirectionProviderProps["direction"]>().toEqualTypeOf<"ltr" | "rtl" | undefined>();
+  const _bare: DirectionProviderProps = {};
 });
 
 test("SupportedLocale is the four shipped locales and locale is required", () => {
