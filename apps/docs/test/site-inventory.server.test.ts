@@ -58,6 +58,8 @@ describe("SideNav inventory", () => {
       "Palettes & contrast",
       "Brands & segments",
       "Fonts",
+      "Typography",
+      "Layout grid",
       "Icons",
       "Localization",
       "llms.txt",

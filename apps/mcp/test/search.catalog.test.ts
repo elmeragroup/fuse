@@ -86,7 +86,11 @@ describe("search on the generated catalog", () => {
       pages: ["/studio/shape"],
       within: 3,
     },
-    { query: "play with the typography scale in the browser", pages: ["/studio/type"], within: 3 },
+    {
+      query: "play with the typography scale in the browser",
+      pages: ["/studio/type", "/handbook/typography"],
+      within: 3,
+    },
   ])("ranks $pages within the first $within for $query", ({ query, pages, within }) => {
     const rank = rankOf(query, pages);
     expect(rank).toBeGreaterThanOrEqual(0);

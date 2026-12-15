@@ -6,9 +6,9 @@ const WIDEST = 1032;
 const GUTTER = 24;
 
 const CONTAINERS = [
-  { width: 680, columns: 8, use: "Self-service pages and forms" },
-  { width: 856, columns: 10, use: "Wide tables, two cards side by side" },
-  { width: 1032, columns: 12, use: "Dashboards and brand pages" },
+  { width: 680, columns: 8 },
+  { width: 856, columns: 10 },
+  { width: 1032, columns: 12 },
 ] as const;
 
 /**
@@ -18,12 +18,12 @@ const CONTAINERS = [
 export function LayoutGridContainers() {
   return (
     <div className="flex w-full flex-col gap-5">
-      {CONTAINERS.map(({ width, columns, use }) => (
+      {CONTAINERS.map(({ width, columns }) => (
         <div key={width} className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-4">
             <Text weight="medium">{width}px</Text>
             <Text size="sm" variant="muted">
-              {columns} columns of 64px · {use}
+              {columns} columns of 64px
             </Text>
           </div>
           <div className="w-full rounded-md bg-muted py-2">

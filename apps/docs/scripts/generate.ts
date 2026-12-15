@@ -800,11 +800,20 @@ async function main(): Promise<void> {
   const appShellRoutes = readBlockRoutes(APP_SHELL_ROUTE_SOURCES);
   if (Result.isFailure(appShellRoutes)) problems.add(appShellRoutes.failure.message);
   const density = buildDensityCatalog(catalog);
+  const themeCatalog = buildThemeCatalog(catalog);
+  const typeScale = (() => {
+    try {
+      return typeScaleRows(themeCatalog.themes, density);
+    } catch (error) {
+      problems.add(error instanceof Error ? error.message : String(error));
+      return [];
+    }
+  })();
   const pageData: CatalogPageData = {
     colorTokens: buildTokenReference(colors, catalog),
     otherRoles: buildOtherRoleReference(catalog),
     density,
-    typeScale: typeScaleRows(buildThemeCatalog(catalog).themes[0]?.tokens ?? {}, density),
+    typeScale,
     palettes: buildPaletteCatalog(catalog),
     appShellRoutes: Result.getOrElse(appShellRoutes, () => []),
     patterns: patternsInOrder(guidance.pages.map((page) => guidanceOutline(page, []))),
@@ -919,7 +928,7 @@ async function main(): Promise<void> {
     emitApiDrift(generated.artifacts.values());
     emitApiReferenceExtras(components);
     emitTokenReference(pageData);
-    emitThemeCatalog(buildThemeCatalog(catalog));
+    emitThemeCatalog(themeCatalog);
     emitFigmaThemeCatalog(catalog);
     emitLandingFacts(catalog, components);
     emitOgCardColors(catalog);

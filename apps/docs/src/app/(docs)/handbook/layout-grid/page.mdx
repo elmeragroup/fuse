@@ -64,18 +64,18 @@ The switch points are Tailwind's `@2xl` and `@4xl` container breakpoints, 42rem 
 </main>
 ```
 
-Fuse ships no layout components yet, so an app writes these classes itself.
+Fuse ships no layout components, so an app writes these classes itself.
 
 <h2 id="containers">Containers</h2>
 
 A container caps the width of a page's content and centers it. There are three widths, each a whole
 number of 64px columns with 24px gutters:
 
-| Width  | Columns of 64px | Use it for                                                       |
-| ------ | --------------- | ---------------------------------------------------------------- |
-| 680px  | 8               | Self-service pages, forms and single lists. Most customer pages. |
-| 856px  | 10              | A wide table, or two cards side by side.                         |
-| 1032px | 12              | Dashboards, staff overviews and brand pages.                     |
+| Width  | Width in 64px columns | Use it for                                                       |
+| ------ | --------------------- | ---------------------------------------------------------------- |
+| 680px  | 8                     | Self-service pages, forms and single lists. Most customer pages. |
+| 856px  | 10                    | A wide table, or two cards side by side.                         |
+| 1032px | 12                    | Dashboards, staff overviews and brand pages.                     |
 
 <Demo
   page="/handbook/layout-grid"
@@ -85,15 +85,17 @@ number of 64px columns with 24px gutters:
   <LayoutGridContainers />
 </Demo>
 
-Inside a container the grid still counts columns from the content width: 680px and 856px give 8
-fluid columns, and 1032px gives 12. Keep running text in the 680px container.
+The 64px columns only set the three widths. Content inside a container lays out on the fluid grid,
+which counts its columns from the content width: 680px and 856px give 8 columns, and 1032px gives 12. The page margin sits outside the container. Keep running text in the 680px container.
 
 <h2 id="in-our-apps">In Funnel and Min side</h2>
 
-The same grid lays out a staff tool and a customer page:
+On the grid, a staff tool and a customer page take these layouts. The screens below are wireframes
+of the target, not copies of the apps:
 
-- **Funnel** is a staff tool with the sidebar on the left. At a 1440px window the content area is
-  1184px, so the order page has 12 columns: three panels of 4, then a span of 8 beside a span of 4.
+- **Funnel** is a staff tool with the sidebar on the left. At a 1440px window its content area is
+  about 1180px, so its order page takes 12 columns: three panels of 4, then a span of 8 beside a
+  span of 4.
 - **Min side** is a customer page in the 680px container, which caps it at 8 columns: the agreement
   and the invoices span all 8, and two cards of 4 sit side by side.
 
@@ -114,7 +116,7 @@ is the whole row on 4.
 <Demo
   page="/handbook/layout-grid"
   id="layout-grid-spans-demo"
-  title="Rows of spans on 12 columns"
+  title="Rows of spans on 12 columns, gutters not to scale"
   file="layout-grid-spans.tsx">
   <LayoutGridSpans />
 </Demo>

@@ -42,6 +42,7 @@ function ScaledScreen({ width, children }: { width: number; children: ReactNode 
       style={{ "--stage-height": `${String(height)}px` }}>
       <div
         ref={screenRef}
+        aria-hidden
         className="w-(--screen-width) origin-top-left scale-(--screen-scale) overflow-hidden rounded-lg border bg-background"
         style={{ "--screen-width": `${String(width)}px`, "--screen-scale": String(scale) }}>
         {children}
@@ -81,8 +82,9 @@ function Panel({ title, description, className }: { title: string; description: 
 }
 
 /**
- * Funnel, a staff tool: a 1440px window with the 256px sidebar on the left leaves a 1184px content
- * area, which has 12 columns, 24px gutters and a 32px margin.
+ * Funnel's order page as the grid lays it out: a wireframe of the target, not a copy of the app. A
+ * 1440px window with the sidebar on the left leaves about 1180px of content area: 12 columns, 24px
+ * gutters and a 32px margin.
  */
 function Funnel({ showColumns }: { showColumns: boolean }) {
   return (
@@ -111,8 +113,8 @@ function Funnel({ showColumns }: { showColumns: boolean }) {
 }
 
 /**
- * Min side, a customer page: the 680px container centered in a 1280px window. The container caps
- * the grid at 8 columns with 24px gutters.
+ * Min side's front page as the grid lays it out: a wireframe of the target, not a copy of the app. The
+ * 680px container sits centered in a 1280px window and caps the grid at 8 columns with 24px gutters.
  */
 function MinSide({ showColumns }: { showColumns: boolean }) {
   return (
@@ -145,13 +147,13 @@ export function LayoutGridProducts() {
         <Field.Label>Show columns</Field.Label>
       </Field.Root>
       <div className="flex flex-col gap-2">
-        <Text weight="medium">Funnel: sidebar on the left, 12 columns</Text>
+        <Text weight="medium">Funnel, target layout: sidebar on the left, 12 columns</Text>
         <ScaledScreen width={1440}>
           <Funnel showColumns={showColumns} />
         </ScaledScreen>
       </div>
       <div className="flex flex-col gap-2">
-        <Text weight="medium">Min side: the 680px container, 8 columns</Text>
+        <Text weight="medium">Min side, target layout: the 680px container, 8 columns</Text>
         <ScaledScreen width={1280}>
           <MinSide showColumns={showColumns} />
         </ScaledScreen>

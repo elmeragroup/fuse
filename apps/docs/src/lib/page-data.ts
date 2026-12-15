@@ -172,21 +172,42 @@ export type TypeStep = {
   readonly comfortable: string;
 };
 
-/** A rem length in px, at the 16px root. */
-function remToPx(value: string | undefined): string {
-  return String(Number.parseFloat(value ?? "") * 16);
+/** A rem length in px, at the 16px root. Throws on a value that is missing or not in rem. */
+function remToPx(value: string | undefined, name: string): number {
+  const rem = value?.endsWith("rem") === true ? Number.parseFloat(value) : Number.NaN;
+  if (!Number.isFinite(rem))
+    throw new Error(`The type scale cannot read ${name}: ${String(value)} is not a rem length.`);
+  return rem * 16;
+}
+
+/** One theme's heading size and line height at a level, in px. */
+function headingType(tokens: ThemeCatalogTokenMap, level: number): string {
+  const size = `--heading-${String(level)}-size` as const;
+  const leading = `--heading-${String(level)}-leading` as const;
+  return `${String(remToPx(tokens[size], size))}/${String(remToPx(tokens[leading], leading))}`;
 }
 
 /**
- * The type scale's rows: the six heading levels from one theme's heading roles, which every theme
- * sets alike, then Body and Body small from the `body` density role's metrics.
+ * The type scale's rows: the six heading levels from the themes' heading roles, then Body and Body
+ * small from the `body` density role's metrics. Throws when a theme sets a heading level apart from
+ * the first theme, or when a role or metric is missing, so the table never prints a wrong value.
  */
 export function typeScaleRows(
-  headingTokens: ThemeCatalogTokenMap,
+  themes: readonly { readonly slug: string; readonly tokens: ThemeCatalogTokenMap }[],
   density: readonly DensityCatalogRole[]
 ): readonly TypeStep[] {
+  const [first] = themes;
+  if (first === undefined) throw new Error("The type scale needs at least one theme.");
   const headings = ([1, 2, 3, 4, 5, 6] as const).map((level): TypeStep => {
-    const type = `${remToPx(headingTokens[`--heading-${String(level)}-size`])}/${remToPx(headingTokens[`--heading-${String(level)}-leading`])}`;
+    const type = headingType(first.tokens, level);
+    for (const theme of themes) {
+      const own = headingType(theme.tokens, level);
+      if (own !== type) {
+        throw new Error(
+          `The type scale says every theme shares heading ${String(level)}, but ${theme.slug} sets ${own} and ${first.slug} ${type}.`
+        );
+      }
+    }
     return {
       step: `Heading ${String(level)}`,
       setBy: level === 2 ? "<Heading>" : `<Heading level={${String(level)}}>`,
@@ -195,14 +216,21 @@ export function typeScaleRows(
     };
   });
   const metrics = density.find(({ role }) => role === "body")?.metrics ?? [];
-  const pair = (text: string, leading: string, mode: "dense" | "comfortable") =>
-    `${String(metrics.find(({ name }) => name === text)?.[mode])}/${String(metrics.find(({ name }) => name === leading)?.[mode])}`;
-  const body = (step: string, setBy: string, prefix: string): TypeStep => ({
-    step,
-    setBy,
-    dense: pair(`${prefix}-text`, `${prefix}-leading`, "dense"),
-    comfortable: pair(`${prefix}-text`, `${prefix}-leading`, "comfortable"),
-  });
+  const metric = (name: string) => {
+    const found = metrics.find((entry) => entry.name === name);
+    if (found === undefined) throw new Error(`The type scale cannot find the body metric --${name}.`);
+    return found;
+  };
+  const body = (step: string, setBy: string, prefix: string): TypeStep => {
+    const text = metric(`${prefix}-text`);
+    const leading = metric(`${prefix}-leading`);
+    return {
+      step,
+      setBy,
+      dense: `${String(text.dense)}/${String(leading.dense)}`,
+      comfortable: `${String(text.comfortable)}/${String(leading.comfortable)}`,
+    };
+  };
   return [...headings, body("Body", "<Text>", "body"), body("Body small", '<Text size="sm">', "body-sm")];
 }
 

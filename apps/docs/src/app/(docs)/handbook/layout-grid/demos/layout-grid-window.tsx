@@ -95,7 +95,7 @@ export function LayoutGridWindow() {
         style={{ "--stage-height": `${String(height)}px` }}>
         <div
           ref={windowRef}
-          className="flex w-(--window-width) origin-top-left scale-(--window-scale) overflow-hidden rounded-lg border bg-background"
+          className="flex w-(--window-width) origin-top-left scale-(--window-scale) overflow-hidden rounded-lg bg-background ring-1 ring-border"
           style={{ "--window-width": `${String(windowWidth)}px`, "--window-scale": String(scale) }}>
           {showSidebar ? (
             <div aria-hidden className="flex w-64 shrink-0 flex-col gap-3 border-e bg-muted p-4">

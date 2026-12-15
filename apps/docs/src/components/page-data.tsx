@@ -24,6 +24,7 @@ import {
   brandRows,
   curatedIconNames,
   legalThemeSlugs,
+  TYPE_SCALE_HEADERS,
   typeScaleRows,
 } from "../lib/page-data";
 import { tv } from "../lib/tv";
@@ -465,29 +466,24 @@ export function TypeScaleTable({ labelledBy }: TableProps): ReactElement {
       <DocsTable.Root>
         <thead>
           <tr>
-            <DocsTable.HeaderCell scope="col">Step</DocsTable.HeaderCell>
-            <DocsTable.HeaderCell scope="col">Set by</DocsTable.HeaderCell>
-            <DocsTable.HeaderCell scope="col" numeric>
-              Dense
-            </DocsTable.HeaderCell>
-            <DocsTable.HeaderCell scope="col" numeric>
-              Comfortable
-            </DocsTable.HeaderCell>
+            {TYPE_SCALE_HEADERS.map((header, index) => (
+              <DocsTable.HeaderCell key={header} scope="col" numeric={index >= 2}>
+                {header}
+              </DocsTable.HeaderCell>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {typeScaleRows(THEME_CATALOG.themes[0]?.tokens ?? {}, DENSITY_CATALOG).map(
-            ({ step, setBy, dense, comfortable }) => (
-              <tr key={step}>
-                <DocsTable.BodyCell>{step}</DocsTable.BodyCell>
-                <DocsTable.BodyCell>
-                  <code>{setBy}</code>
-                </DocsTable.BodyCell>
-                <DocsTable.BodyCell numeric>{dense}</DocsTable.BodyCell>
-                <DocsTable.BodyCell numeric>{comfortable}</DocsTable.BodyCell>
-              </tr>
-            )
-          )}
+          {typeScaleRows(THEME_CATALOG.themes, DENSITY_CATALOG).map(({ step, setBy, dense, comfortable }) => (
+            <tr key={step}>
+              <DocsTable.BodyCell>{step}</DocsTable.BodyCell>
+              <DocsTable.BodyCell>
+                <code>{setBy}</code>
+              </DocsTable.BodyCell>
+              <DocsTable.BodyCell numeric>{dense}</DocsTable.BodyCell>
+              <DocsTable.BodyCell numeric>{comfortable}</DocsTable.BodyCell>
+            </tr>
+          ))}
         </tbody>
       </DocsTable.Root>
     </DocsTable.Wrap>
