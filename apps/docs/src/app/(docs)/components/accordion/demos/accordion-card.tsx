@@ -4,24 +4,24 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 
 export function AccordionCard() {
   return (
-    <Accordion.Root variant="card" defaultValue={["shipping"]}>
-      <Accordion.Item value="shipping">
+    <Accordion.Root variant="card" defaultValue={["electricity-plan"]}>
+      <Accordion.Item value="electricity-plan">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Electricity plan</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>Spot price with a fixed monthly fee.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="billing">
+      <Accordion.Item value="payment">
         <Accordion.Header>
-          <Accordion.Trigger>Billing</Accordion.Trigger>
+          <Accordion.Trigger>Payment</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+        <Accordion.Content>Invoices are paid by direct debit on the 20th.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="returns">
+      <Accordion.Item value="moving">
         <Accordion.Header>
-          <Accordion.Trigger>Returns</Accordion.Trigger>
+          <Accordion.Trigger>Moving house</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Unused items can be returned within 30 days.</Accordion.Content>
+        <Accordion.Content>Tell us your new address two weeks before you move.</Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );

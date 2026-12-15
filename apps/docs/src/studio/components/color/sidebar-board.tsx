@@ -5,6 +5,7 @@ import { ChartBar, Gear, House, Lightning, Receipt } from "@elmeragroup/fuse/ico
 import { Text } from "@elmeragroup/fuse/text";
 
 import { tv } from "../../../lib/tv";
+import type { ArtboardScheme } from "../../lib/documents";
 import { SidebarBrandSource } from "./sidebar-brand-source";
 
 const sidebarBoard = tv({
@@ -45,15 +46,25 @@ const NAV = [
   { label: "Agreements", icon: Lightning, current: false },
 ] as const;
 
+export type SidebarBoardProps = {
+  /**
+   * The scheme the board's artboard is named for and opens in. Each landmark here is named for
+   * that artboard, so the light board's landmarks and its dark twin's differ in a landmark list.
+   * The name holds when the reader switches the artboard's scheme, because the artboard keeps its
+   * name.
+   */
+  scheme: ArtboardScheme;
+};
+
 /**
  * An app sidebar's shape painted with the `--sidebar*` roles: the surface, its text and border,
  * the current item's accent pair, the focus ring and the brand pair.
  */
-export function SidebarBoard(): ReactElement {
+export function SidebarBoard({ scheme }: SidebarBoardProps): ReactElement {
   return (
     <div className={styles.root()}>
       <div className={styles.frame()}>
-        <nav aria-label="Sidebar sample" className={styles.sidebar()}>
+        <nav aria-label={`Sidebar sample on the ${scheme} artboard`} className={styles.sidebar()}>
           <Text elementType="div" size="xs" className={styles.brand()}>
             --sidebar-brand
           </Text>

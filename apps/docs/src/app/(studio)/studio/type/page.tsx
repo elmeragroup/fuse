@@ -20,10 +20,10 @@ export default function StudioTypePage(): ReactElement {
         <SpecimenBoard />
       </StudioArtboard>
       <StudioArtboard id="type-pairs-dense">
-        <TypePairsBoard />
+        <TypePairsBoard density="dense" />
       </StudioArtboard>
       <StudioArtboard id="type-pairs-comfortable">
-        <TypePairsBoard />
+        <TypePairsBoard density="comfortable" />
       </StudioArtboard>
       <StudioArtboard id="type-stacks">
         <StacksBoard />

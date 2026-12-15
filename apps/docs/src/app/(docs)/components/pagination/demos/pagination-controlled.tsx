@@ -18,7 +18,7 @@ export function PaginationControlled() {
   }
 
   return (
-    <Pagination.Root>
+    <Pagination.Root label="Order pages">
       <Pagination.Content>
         <Pagination.Item>
           <Pagination.Previous href="#previous" onClick={goTo(page - 1)} />

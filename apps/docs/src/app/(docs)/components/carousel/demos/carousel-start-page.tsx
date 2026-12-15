@@ -11,7 +11,7 @@ const OFFERS = [
 
 export function CarouselStartPage() {
   return (
-    <Carousel.Root aria-label="Electricity offers" defaultIndex={2} className="max-w-md w-full">
+    <Carousel.Root aria-label="Electricity plans" defaultIndex={2} className="max-w-md w-full">
       <Carousel.Viewport>
         {OFFERS.map((offer) => (
           <Carousel.Slide key={offer.title} className="me-4 last:me-0">
