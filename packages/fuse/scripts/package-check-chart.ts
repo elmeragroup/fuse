@@ -35,15 +35,14 @@ export async function readChartDisplays(page: Page): Promise<string[]> {
 const GROWTH_RULE =
   "Every later chart change follows the growth rule. A new capability becomes a new part, a variant or datum-selector value, a `config` field, a Root prop that describes the data's shape or a Panel prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on a part below Root.";
 
-/** The namespace declarations `chart.d.ts` re-exports, which carry the rule in their JSDoc. */
-const NAMESPACE_DECLARATIONS = [
-  "components/chart/chart-namespace.d.ts",
-  "components/chart/pie-chart-namespace.d.ts",
-  "components/chart/radial-chart-namespace.d.ts",
-  "components/chart/radar-chart-namespace.d.ts",
-  "components/chart/scatter-chart-namespace.d.ts",
-  "components/chart/gauge-chart-namespace.d.ts",
-] as const;
+/** A specifier of a namespace module in `chart.d.ts`: `from "./components/chart/<name>-namespace.js"`. */
+const NAMESPACE_SPECIFIER = /from "\.\/(components\/chart\/[\w-]+-namespace)\.js"/gu;
+
+/**
+ * A namespace constant, `export * as <Name> from`, with the JSDoc block that ends right above it,
+ * when it has one. `writeNamespaceDeclarations` in `build.ts` copies both from the source module.
+ */
+const NAMESPACE_CONSTANT = /(?:(\/\*\*(?:[^*]|\*(?!\/))*\*\/)\s*)?^export \* as (\w+) from /gmu;
 
 /** A declaration file's comment text with the JSDoc line prefixes removed and spaces collapsed. */
 function commentProse(source: string): string {
@@ -55,22 +54,29 @@ function commentProse(source: string): string {
 }
 
 /**
- * The growth rule appears once per namespace constant in the packed declarations. tsdown drops the
- * facade's `@packageDocumentation` block from `chart.d.ts`, which is why each namespace constant
- * repeats it.
+ * Checks that the JSDoc of every chart namespace constant in the packed declarations carries the
+ * growth rule. The check reads the namespace modules from `chart.d.ts` itself, so it covers a
+ * namespace added to the chart entry without an edit here.
  *
  * @param extracted - The extracted tarball's `package/` directory.
- * @throws When a namespace declaration lacks the rule, or `chart.d.ts` stops re-exporting it.
+ * @throws When a namespace constant's own JSDoc lacks the rule, or the build stops writing the
+ *   namespace modules or their constants in the form this check reads.
  */
 export function checkPackedGrowthRule(extracted: string): void {
   const facade = readFileSync(join(extracted, "chart.d.ts"), "utf8");
-  for (const file of NAMESPACE_DECLARATIONS) {
-    const specifier = `./${file.replace(/\.d\.ts$/u, ".js")}`;
-    if (!facade.includes(specifier)) {
-      throw new Error(`chart.d.ts does not re-export ${specifier}`);
+  const files = Array.from(facade.matchAll(NAMESPACE_SPECIFIER), ([, module]) => `${module}.d.ts`);
+  if (files.length === 0) {
+    throw new Error("chart.d.ts names no ./components/chart/<name>-namespace.js module");
+  }
+  for (const file of files) {
+    const constants = Array.from(readFileSync(join(extracted, file), "utf8").matchAll(NAMESPACE_CONSTANT));
+    if (constants.length === 0) {
+      throw new Error(`${file} declares no namespace constant`);
     }
-    if (!commentProse(readFileSync(join(extracted, file), "utf8")).includes(GROWTH_RULE)) {
-      throw new Error(`${file} lacks the growth rule in its JSDoc`);
+    for (const [, jsdoc = "", name] of constants) {
+      if (!commentProse(jsdoc).includes(GROWTH_RULE)) {
+        throw new Error(`${file} lacks the growth rule in the JSDoc of ${name}`);
+      }
     }
   }
 }
