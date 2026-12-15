@@ -35,8 +35,7 @@ const apiReference = tv({
     entryHeading: "font-semibold text-base m-0 scroll-mt-[calc(var(--spacing-docs-header)_+_1rem)]",
     entryHeadingCode: "text-sm",
     propGroupHeading: "font-medium text-xs mt-[1.2rem] mb-[0.55rem] text-muted-foreground",
-    sameAsNote:
-      "text-sm mt-[0.6rem] [&_a]:border-b [&_a]:border-border [&_a]:no-underline [&_a:hover]:border-current",
+    sameAsNote: "text-sm [&_a]:inline-link mt-[0.6rem]",
     functionText: "text-sm mt-[0.6rem]",
     functionParameters: "text-sm mt-[0.4rem] grid gap-2 [&_dd]:m-0 [&_dd]:text-muted-foreground",
   },

@@ -177,10 +177,10 @@ const mdxTable = tv({
     wrap: "guidance:rounded-md guidance:border guidance:border-border",
     headerCell:
       "guidance:text-sm guidance:border-b-0 guidance:bg-muted guidance:px-3.5 guidance:py-2.5 guidance:text-foreground",
-    // The table sits outside the prose styles, so a link in a cell takes the API reference's link
+    // The table sits outside the prose styles, so a link in a cell takes the shared `inline-link`
     // underline here.
     bodyCell:
-      "guidance:border-b-0 guidance:border-t guidance:px-3.5 guidance:py-3 guidance:first:font-medium [&_a]:border-b [&_a]:border-border [&_a]:no-underline [&_a:hover]:border-current",
+      "guidance:border-b-0 guidance:border-t guidance:px-3.5 guidance:py-3 guidance:first:font-medium [&_a]:inline-link",
   },
 });
 
