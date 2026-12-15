@@ -37,8 +37,8 @@
  * - `Item.Separator` draws the kit's `Separator` inside the component that reads the group, so it
  *   returns that component, not the kit's `<div>` builder. Its attributes and classes go on its
  *   `element` instead of being chained on the result.
- * - The guard replaces the click and middle-click handlers of a disabled link or button row, as the
- *   kit's focusable disabled Button does. React Fuse skips them through Base UI's
+ * - The guard replaces the click and middle-click handlers of a disabled link or button row with
+ *   handlers that send nothing and prevent the default. React Fuse skips them through Base UI's
  *   `preventBaseUIHandler`.
  */
 import * as Schema from "effect/Schema";

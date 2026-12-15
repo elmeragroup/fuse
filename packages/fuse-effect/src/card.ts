@@ -31,8 +31,8 @@
  *   button and the kit's Button takes only a `<button>`. React Fuse's draws on `useRender`, not on
  *   Base UI's Button, for the same reason. The consumer disables a `<button>` with the native
  *   `disabled` attribute.
- * - The guard replaces the click and middle-click handlers of a disabled section button, as the
- *   kit's focusable disabled Button does. React Fuse skips them through Base UI's
+ * - The guard replaces the click and middle-click handlers of a disabled section button with
+ *   handlers that send nothing and prevent the default. React Fuse skips them through Base UI's
  *   `preventBaseUIHandler`.
  */
 import type * as Html from "effect/ui/html/Html";
@@ -47,7 +47,7 @@ import {
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
 
 import { elementPart } from "./internal/element-part";
-import { guardAriaDisabled, styled, withForward } from "./internal/styled";
+import { guardAriaDisabled, styled, withButtonType } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 type CardRecipe = NonNullable<Parameters<typeof cardVariants>[0]>;
@@ -339,12 +339,8 @@ const drawSection = <B extends View.PartTarget<string>>(element: B): ReturnType<
 const Section = elementPart((h) => h.div, drawSection);
 
 const drawSectionButton = <B extends View.PartTarget<"button" | "a">>(element: B): ReturnType<B["attr"]> =>
-  withForward(
-    guardAriaDisabled(
-      styled(element, cardSectionVariants().button(), { "data-slot": "card-section-button" })
-    ),
-    (node) =>
-      node.tag === "button" && node.elementAttrs.type === undefined ? { attrs: { type: "button" } } : {}
+  withButtonType(
+    guardAriaDisabled(styled(element, cardSectionVariants().button(), { "data-slot": "card-section-button" }))
   );
 
 /**

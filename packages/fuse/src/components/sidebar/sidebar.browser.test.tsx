@@ -5,7 +5,11 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
-import { expectActivationCanceled, resetHashAroundEach } from "../../../test/aria-disabled-activation";
+import {
+  expectActivationCanceled,
+  middleClickDefaultPrevented,
+  resetHashAroundEach,
+} from "../../../test/aria-disabled-activation";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../../test/assert-focus-ring";
 import {
   expectFocusInsideFill,
@@ -996,19 +1000,7 @@ describe("aria-disabled rows", () => {
             />
           </Frame>
         );
-        const defaultPrevented: boolean[] = [];
-        const probe = (event: MouseEvent): void => {
-          defaultPrevented.push(event.defaultPrevented);
-          event.preventDefault();
-        };
-        window.addEventListener("auxclick", probe);
-        try {
-          await userEvent.click(roleNamed("link", "Orders"), { button: "middle", force: true });
-        } finally {
-          window.removeEventListener("auxclick", probe);
-        }
-
-        expect(defaultPrevented).toEqual(prevented);
+        expect(await middleClickDefaultPrevented(roleNamed("link", "Orders"))).toEqual(prevented);
         expect(consumerAuxClicks).toEqual(auxClicks);
       });
     }

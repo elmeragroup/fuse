@@ -12,6 +12,7 @@ import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Card } from "../src/card";
+import { checkpointButton, checkpointText, expectCountAtCheckpoint } from "./checkpoint";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's card.browser.test.tsx: the title a heading of the level drawn,
@@ -19,24 +20,26 @@ import { mountEffect } from "./mount";
 // button that does not submit its form, a disabled one with the not-allowed cursor, a link section
 // with no button type, and an aria-disabled link section that cancels its activation.
 
-const CardMessage = UiSchema.TaggedEnum({ Submitted: {}, Clicked: {} });
+const CardMessage = UiSchema.TaggedEnum({ Submitted: {}, Clicked: {}, Checked: {} });
 
 const CardsProps = Schema.Struct({ termsDisabled: Schema.Literals(["true", "false"]) });
 
 /**
  * An "Order" card with a header, two sections, a section button and a link section in a form, and a
- * second card titled at level 2. The form's submits and the link's clicks count in outputs.
+ * second card titled at level 2. The form's submits and the link's clicks count in outputs, beside a
+ * checkpoint button.
  */
 const Cards = Html.component({
   name: "Cards",
   props: CardsProps,
-  model: Schema.Struct({ submits: Schema.Finite, clicks: Schema.Finite }),
+  model: Schema.Struct({ submits: Schema.Finite, clicks: Schema.Finite, checked: Schema.Boolean }),
   message: CardMessage,
 }).make({
-  init: () => ({ submits: 0, clicks: 0 }),
+  init: () => ({ submits: 0, clicks: 0, checked: false }),
   update: {
     Submitted: ($) => $.evolve({ submits: (count) => count + 1 }),
     Clicked: ($) => $.evolve({ clicks: (count) => count + 1 }),
+    Checked: ($) => $.evolve({ checked: () => true }),
   },
   view: (h, model) =>
     h.div.children(
@@ -64,7 +67,8 @@ const Cards = Html.component({
         Card.Header(h).children(Card.Title(h, { element: h.h2 }).children("April usage"))
       ),
       h.output.attr("aria-label", "Submits").children(String(model.submits)),
-      h.output.attr("aria-label", "Clicks").children(String(model.clicks))
+      checkpointButton(h, CardMessage.Checked()),
+      h.output.attr("aria-label", "Clicks").children(checkpointText(model.checked, model.clicks))
     ),
 });
 
@@ -139,7 +143,7 @@ describe("a link section", () => {
     expect(link.hasAttribute("type")).toBe(false);
     expect(getComputedStyle(link).display).toBe("block");
     await userEvent.click(link);
-    await expect.element(output("Clicks")).toHaveTextContent("1");
+    await expect.element(output("Clicks")).toHaveTextContent(checkpointText(false, 1));
     expect(location.hash).toBe("#terms");
   });
 
@@ -151,8 +155,7 @@ describe("a link section", () => {
     await userEvent.click(link, { force: true });
     link.focus();
     await userEvent.keyboard("{Enter}");
-    // The enabled case shows a click lands in the output within the same awaits.
-    await expect.element(output("Clicks")).toHaveTextContent("0");
+    await expectCountAtCheckpoint(output("Clicks"), 0);
     expect(location.hash).toBe("");
     expect(getComputedStyle(link).cursor).toBe("not-allowed");
   });

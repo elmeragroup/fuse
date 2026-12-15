@@ -2472,6 +2472,22 @@
       {
         "part": "link",
         "className": "[&>[data-icon=inline-start]]:me-[0.25em]"
+      },
+      {
+        "part": "link",
+        "className": "disabled:cursor-not-allowed"
+      },
+      {
+        "part": "link",
+        "className": "disabled:opacity-50"
+      },
+      {
+        "part": "link",
+        "className": "aria-disabled:cursor-not-allowed"
+      },
+      {
+        "part": "link",
+        "className": "aria-disabled:opacity-50"
       }
     ],
     "meter": [

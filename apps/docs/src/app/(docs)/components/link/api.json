@@ -9,8 +9,17 @@
       "forwardedFrom": [
         "@types/react"
       ],
-      "forwardedCount": 285,
+      "forwardedCount": 284,
       "props": [
+        {
+          "name": "aria-disabled",
+          "origin": "declared",
+          "type": "Booleanish | undefined",
+          "shortType": null,
+          "defaultValue": null,
+          "description": "Whether the link is unavailable. A link takes no `disabled`, so set `aria-disabled=\"true\"` on Link or on its `render` element. The link dims and keeps still on hover. A click or Enter neither follows the link nor runs Link's `onClick`, and a middle-click neither opens a new tab nor runs Link's `onAuxClick`. A handler on the `render` element itself still runs.",
+          "required": false
+        },
         {
           "name": "children",
           "origin": "declared",
@@ -26,7 +35,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The destination: another page, a section of this page, or a file. For an action, such as opening a dialog or saving a form, use a Button. A screen reader announces a link as a link, and Space does not activate it.",
+          "description": "The destination: another page, a section of this page, or a file. For an action, such as opening a dialog or saving a form, use a Button. A screen reader announces a link as a link, and Space does not activate it. For an action inside a sentence, omit `href`.",
           "required": false
         },
         {
@@ -35,7 +44,7 @@
           "type": "ComponentRenderFn<HTMLProps, {}> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined",
           "shortType": "Union",
           "defaultValue": null,
-          "description": "The router's link element, with its own destination prop, such as `<NextLink href=\"/invoices/1042\" />` or React Router's `<RouterLink to=\"/invoices/1042\" />`. Link merges its classes, `data-slot` and props onto it, and the router handles the click. A `className` on the element, a string or a state callback, merges after Link's classes and wins a conflict.",
+          "description": "The router's link element, with its own destination prop, such as `<NextLink href=\"/invoices/1042\" />` or React Router's `<RouterLink to=\"/invoices/1042\" />`. Link merges its classes, `data-slot` and props onto it, and the router handles the click. A `className` on the element, a string or a state callback, merges after Link's classes and wins a conflict. For an action inside a sentence, pass `<button type=\"button\" />`. Link draws the button as text in the sentence's type, and a screen reader announces a button. The button is one box that moves to the next line whole, so keep its label to a few words. Set `disabled` on the button to dim it and keep it still on hover.",
           "required": false
         },
         {
