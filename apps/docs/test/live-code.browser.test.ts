@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import * as CssColor from "@elmeragroup/color/css-color";
 import { getOrThrow } from "@elmeragroup/color/result";
-import * as Srgb from "@elmeragroup/color/srgb";
 import * as Wcag from "@elmeragroup/color/wcag";
 
+import { toSrgb } from "../../../packages/fuse/test/computed-srgb";
 import { readDemoSource } from "../src/lib/demo-source";
 import { DESKTOP_VIEWPORT, waitForDemoHydration, waitForDocsShellHydration } from "./demo-page";
 import { docsBaseUrl } from "./docs-server";
+import { paintedFill } from "./painted-fill";
 import { closeContext, launchSuiteBrowser } from "./suite-browser";
 
 const browser = launchSuiteBrowser();
@@ -21,29 +21,6 @@ type RenderedToken = {
   /** The computed `background-color` of the `pre`, then of each ancestor up to the root element. */
   readonly fillsBeneath: readonly string[];
 };
-
-/** A computed color in sRGB. */
-function toSrgb(serialized: string): Srgb.Srgb {
-  return CssColor.toSrgb(getOrThrow(CssColor.parse(serialized)));
-}
-
-/** No paint at all, the start of a composite. */
-const NOTHING = toSrgb("rgba(0, 0, 0, 0)");
-
-/**
- * The color the browser paints under a token: its fills composited from the token outward, down to
- * the first opaque one. It mirrors `paintedFill` in `packages/fuse/test/surface-paint.tsx`, which
- * reads the fills inside the page; here they come back from the page as computed strings, and
- * Fuse's test helpers are not a package the docs app imports.
- */
-function paintedFill(fills: readonly string[]): Srgb.Srgb {
-  let painted = NOTHING;
-  for (const fill of fills) {
-    painted = Srgb.compositeOver(painted, toSrgb(fill));
-    if (painted.alpha === 1) return painted;
-  }
-  throw new Error(`No opaque fill under the token: ${fills.join(", ")}`);
-}
 
 function isTranslucentFill(fill: string): boolean {
   const { alpha } = toSrgb(fill);
