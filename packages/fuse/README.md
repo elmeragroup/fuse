@@ -192,6 +192,32 @@ The standalone stylesheet includes library utilities without Tailwind preflight,
 Fuse's own elements, the ones that carry a `data-slot`, take Tailwind preflight's element rules from base-layer rules, so they look as they do with preflight. Every utility and your app's own unlayered reset win over them.
 Keep your app's reset and import `themes.css` in either mode.
 
+## Using components
+
+The [quick start](https://fuse.elmeragroup.no/quick-start) covers install and app setup. Import a component from its subpath entry:
+
+```tsx
+import { Button } from "@elmeragroup/fuse/button";
+
+export function SaveButton() {
+  return <Button>Save</Button>;
+}
+```
+
+Related components share an entry. `Radio` comes from `@elmeragroup/fuse/radio-group`, and `CheckboxGroup` from `@elmeragroup/fuse/checkbox`. The Usage example on each component's page in [the docs](https://fuse.elmeragroup.no) shows its import.
+
+The root entry, `@elmeragroup/fuse`, re-exports `@elmeragroup/fuse/theme` and every component entry except the preview entries and those that import an optional peer, so `import { Button } from "@elmeragroup/fuse"` gives the same component. It includes the date components, which take `Temporal` values, so its type declarations name the global `Temporal` types. An app that type-checks with `skipLibCheck` off then needs TypeScript's Temporal lib. A component entry such as `@elmeragroup/fuse/button` names no `Temporal` type.
+
+The root entry leaves these entries out, so import each from its subpath:
+
+- `@elmeragroup/fuse/icons` has the curated Phosphor icons, the bespoke marks, the brand logos and `BrandLogo`.
+- `@elmeragroup/fuse/illustrations` has the brand artwork.
+- `@elmeragroup/fuse/flags` has `flagAssets`, a flag image URL for each `FlagAssetCode`.
+- `@elmeragroup/fuse/theme-values` has the resolved light-scheme values of a theme and a density, for renderers without CSS custom properties, such as email.
+- `@elmeragroup/fuse/temporal-polyfill` is a bare import that installs `Temporal` where the engine has none. The date components read `Temporal`, and Fuse never installs it for you.
+- A component entry that imports an optional peer, which the app installs itself, such as `data-table` and `data-table-filter` with `@tanstack/react-table`, and `command-virtual` with `@tanstack/react-virtual`.
+- A preview entry. The page of a preview component in the docs shows its import.
+
 ## JavaScript
 
 ```ts
@@ -203,13 +229,13 @@ import {
 } from "@elmeragroup/fuse/theme";
 ```
 
-Brand is a controlled host value: spread `documentAttributes({ theme, density })` on `<html>` and pass the same theme to `ThemeProvider`. It stamps the `data-theme-identity`, `data-theme-brand` and `data-theme-segment` attributes and `data-density` together. The density is required, `dense` or `comfortable`, because no identity implies one: a branded customer dashboard can be dense and a neutral page comfortable. Density is per document, so an app that needs both gives each its own root layout ([density](<../../apps/docs/src/app/(docs)/handbook/density/page.mdx>)). Color scheme uses a host-placed `ColorSchemeScript` or `colorSchemeScriptSource` **before** paintable content — the provider is not a first-paint adapter (`injectColorSchemeScript` defaults false). Each recipe, for Next App Router, Next Pages, TanStack Start, React Router 7 and Vite, has a production first-paint fixture in `apps/`. Full recipes: [theme integration](<../../apps/docs/src/app/(docs)/handbook/theming/page.mdx>).
+Brand is a controlled host value: spread `documentAttributes({ theme, density })` on `<html>` and pass the same theme to `ThemeProvider`. It stamps the `data-theme-identity`, `data-theme-brand` and `data-theme-segment` attributes and `data-density` together. The density is required, `dense` or `comfortable`, because no identity implies one: a branded customer dashboard can be dense and a neutral page comfortable. Density is per document, so an app that needs both gives each its own root layout, as the Density page in [the docs](https://fuse.elmeragroup.no) shows. Color scheme uses a host-placed `ColorSchemeScript` or `colorSchemeScriptSource` **before** paintable content — the provider is not a first-paint adapter (`injectColorSchemeScript` defaults false). Each recipe, for Next App Router, Next Pages, TanStack Start, React Router 7 and Vite, has a production first-paint fixture in the Fuse repository. The Theming page in [the docs](https://fuse.elmeragroup.no) has the full recipes.
 
-Workspace apps import the same public subpaths. Do not deep-import `src/` internals.
+Fuse's own apps import the same public subpaths. Do not deep-import the package's other files.
 
 ## Custom properties
 
-Component `style` props accept React's `CSSProperties`; to pass a custom property such as `--sidebar-width` without a cast, augment csstype's `Properties` interface in your app, with `csstype` installed so the augmentation resolves from the augmenting file — workspace apps inherit the augmentation from `@elmeragroup/typescript-config`.
+Component `style` props accept React's `CSSProperties`; to pass a custom property such as `--sidebar-width` without a cast, augment csstype's `Properties` interface in your app, with `csstype` installed so the augmentation resolves from the augmenting file.
 
 ## Flag assets
 
