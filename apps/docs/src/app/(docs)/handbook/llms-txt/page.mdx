@@ -6,23 +6,24 @@ export const metadata = pageMetadata("/handbook/llms-txt");
 
 <h2 id="the-index">The index</h2>
 
-[`/llms.txt`](/llms.txt) is a plain-text index of every page on this site with a one-line description
-of each. It is generated at docs build from the same two inventories the sidebar renders — the authored
-page manifest and the component pages found on disk — so a new component page appears in it the moment
-its `page.mdx` lands. Its Patterns section lists every pattern page from the same manifest, and a
-component with a Usage tab links that page from its own row. Its Data section lists the
-machine-readable endpoints from the same list the [tokens handbook](/handbook/tokens#tokens-as-data)
-renders. Nothing in it is written by hand.
+[`/llms.txt`](/llms.txt) is a plain-text index of this site's docs pages. Each row has a one-line
+description. The docs build generates the index from the inventories the sidebar and the theme
+studio render: the authored page manifest, the studio's page list, and the component and guidance
+pages found on disk. A new component page appears in it the moment its `page.mdx` lands. Its
+Patterns section lists the Patterns index from the manifest and every pattern page found on disk,
+and a component with a Guidelines page links that page and its markdown twin from its own row. Its
+Data section lists the machine-readable endpoints from the same list the
+[tokens handbook](/handbook/tokens#tokens-as-data) renders.
 
 <h2 id="markdown-endpoints">Markdown endpoints</h2>
 
 Every component page has a plain-markdown twin at `/components/<name>.md` containing its generated API
-reference and the verbatim source of every demo. The **View as Markdown** link under each page's lede
+reference and the verbatim source of every example. The **View as Markdown** link under each page's lede
 points at it. For example, [Accordion](/components/accordion) has
 [`/components/accordion.md`](/components/accordion.md).
 
 Some other pages, such as the quick start and the theming guide, have a twin too, at their own path
-with `.md` added. Each row of `/llms.txt` that ends in a `Markdown:` link names one.
+with `.md` added. Each `Markdown:` or `Guidelines markdown:` link in `/llms.txt` names a twin.
 
 These are not a second rendering of the docs. The API tables, the RSC status, the tokens-consumed list
 and the demo source in a markdown endpoint come out of the same build pass that renders the HTML page —
