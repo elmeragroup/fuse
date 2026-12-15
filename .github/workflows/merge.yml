@@ -390,12 +390,12 @@ jobs:
           - { leg: sets-5, args: "test:capture:sets -- --shard=5/6" }
           - { leg: sets-6, args: "test:capture:sets -- --shard=6/6" }
           - { leg: facts, args: "test:capture:facts" }
-    # A hang guard about three times a leg's run. On main's 2c95c0ecc run (job 137156180016) one
-    # runner took 725 s to capture 131 targets one after another. A few sets take most of it (button
-    # 66 s, item 61 s, calendar-day 47 s), so the shards are uneven: the heaviest of six would have
-    # taken 149 s, against 252 s for the heaviest of four. The probe and the oracle tests took about
-    # 2 minutes, and setup and the Fuse build about 1.5 minutes. The list grows with each kit PR,
-    # so raise the shard count before this guard. Turbo hashes the args after `--` into every task a
+    # A hang guard about three times the longest leg's run. On run 49589226387 the six sets legs
+    # captured 139 targets in 651 s between them. A few sets take most of it (toggle 81 s, button
+    # 45 s, sidebar 25 s), so the shards are uneven: the heaviest leg captured for 160 s and the
+    # lightest for 73 s. With setup and the Fuse build a sets leg took 2.5 to 3.75 minutes, and the
+    # facts leg, the probe and the oracle tests, 5.5 minutes. The list grows with each kit PR, so
+    # raise the shard count before this guard. Turbo hashes the args after `--` into every task a
     # leg runs, so each leg builds Fuse under its own hash, which the leg's own cache keeps.
     timeout-minutes: 15
     env:
@@ -454,6 +454,9 @@ jobs:
         run: pnpm exec turbo run ${{ matrix.args }}
         env:
           TURBO_RUN_SUMMARY: "true"
+          # On GitHub Actions turbo holds a task's log until the task ends, so a leg the timeout
+          # cancels would print no capture times. Streaming prints each set's time as it finishes.
+          TURBO_LOG_ORDER: stream
 
       - name: Prune turbo cache
         id: prune-turbo-cache
