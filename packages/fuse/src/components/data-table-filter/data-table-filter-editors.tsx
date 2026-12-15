@@ -13,6 +13,7 @@ import {
   completeValues,
   draftSays,
   stepBounds,
+  TEXT_PAUSE_MS,
 } from "@elmeragroup/fuse-core/components/data-table-filter/editor-draft";
 import { calendarDateIn } from "@elmeragroup/fuse-core/components/data-table-filter/filter-match";
 import type {
@@ -215,9 +216,6 @@ function OptionEditorBody({
 // The text editor settles after a typing pause, which is its one timer, on Enter, which also
 // closes, and on every other exit of the editor. A Clear or a Remove discards the draft instead. An emptied
 // draft removes the filter.
-
-/** How long the text editor waits after the last keystroke before it applies. */
-const TEXT_PAUSE_MS = 300;
 
 /** The editor for a text filter. It renders nothing for other kinds. */
 export function DataTableFilterTextEditor(props: DataTableFilterKindEditorProps): ReactElement | null {

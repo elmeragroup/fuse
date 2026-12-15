@@ -8,6 +8,7 @@ import type * as Html from "effect/ui/html/Html";
 import { makeComboboxFilter } from "effect/ui/kit";
 import type * as View from "effect/ui/View";
 
+import { filterChips } from "@elmeragroup/fuse-core/components/data-table-filter/filter-chips";
 import { createFacetReader } from "@elmeragroup/fuse-core/components/data-table-filter/filter-facets";
 import type {
   ClientFacets,
@@ -21,7 +22,6 @@ import type {
   FilterValue,
   IsoDate,
 } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
-import { findFilter } from "@elmeragroup/fuse-core/components/data-table-filter/filter-model";
 import { parseColumnFilters } from "@elmeragroup/fuse-core/components/data-table-filter/filter-parse";
 import { dataTableFilterStrings } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
 import type { DataTableFilterStringKey } from "@elmeragroup/fuse-core/components/data-table-filter/intl/index";
@@ -189,23 +189,12 @@ export const contextOf = <Row, Msg>(
   const { fields: map, state } = input;
   const strings = new LocalizedStringFormatter(locale, dataTableFilterStrings);
   const filters = parseColumnFilters(state.filters, map);
-  const chips: Array<ChipFilter<Row>> = filters.flatMap((entry) => {
-    const field = fieldOf(map, entry.id);
-    return field === undefined ? [] : [{ id: entry.id, value: entry.value, field, ghost: false }];
-  });
   const open = state.open;
-  // A ghost shows while its editor is open, when its value is still of its field's kind.
-  if (open?.kind === "chip" && open.ghost !== null && findFilter(filters, open.fieldId) === undefined) {
-    const field = fieldOf(map, open.fieldId);
-    if (field !== undefined && field.kind === open.ghost.value.kind) {
-      chips.splice(Math.min(open.ghost.index, chips.length), 0, {
-        id: open.fieldId,
-        value: open.ghost.value,
-        field,
-        ghost: true,
-      });
-    }
-  }
+  const ghost =
+    open?.kind === "chip" && open.ghost !== null && fieldOf(map, open.fieldId)?.kind === open.ghost.value.kind
+      ? { id: open.fieldId, value: open.ghost.value, index: open.ghost.index }
+      : null;
+  const chips = filterChips(filters, (id) => fieldOf(map, id), ghost);
   // The value popover opens only on a chip the bar draws, so a filter a host drops takes its
   // popover with it.
   const editing =

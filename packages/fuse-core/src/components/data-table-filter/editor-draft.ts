@@ -5,8 +5,11 @@
 import type { FilterField } from "./filter-fields";
 import { firstOperator } from "./filter-fields";
 import type { FilterKind, FilterOperator, FilterValue } from "./filter-model";
-import { isFiniteNumber, isIsoDate, targetOf } from "./filter-model";
+import { convertValues, filterValuesEqual, isFiniteNumber, isIsoDate, targetOf } from "./filter-model";
 import { isListField, isListKind } from "./option-list";
+
+/** The delay in milliseconds from the last keystroke until the text editor applies its draft. */
+export const TEXT_PAUSE_MS = 300;
 
 /** An operator and its values, one per position. */
 export type DraftValues = {
@@ -74,6 +77,33 @@ export function draftSays(kind: FilterKind, draft: DraftValues, filter: FilterVa
     return values.every((value) => value === "" || (kind === "number" && !isFiniteNumber(value)));
   }
   return draft.operator === filter.operator && values.join("\u0000") === filter.values.join("\u0000");
+}
+
+/**
+ * The draft's response to the applied filter. An equal copy leaves the editor unchanged.
+ * When the draft matches a new filter, keep the draft and record that filter as its starting
+ * point. Otherwise start a new draft with `draftFor`.
+ */
+export function followFilter(
+  kind: FilterKind,
+  draft: DraftValues,
+  seen: FilterValue | undefined,
+  applied: FilterValue | undefined
+): "filterUnchanged" | "draftMatches" | "replaceDraft" {
+  if (filterValuesEqual(seen, applied)) return "filterUnchanged";
+  return draftSays(kind, draft, applied) ? "draftMatches" : "replaceDraft";
+}
+
+/** Converts the draft to the new operator's shape. A pick leaves untouched values unedited. */
+export function changeDraftOperator(
+  kind: FilterKind,
+  draft: EditorDraft,
+  operator: FilterOperator,
+  range: readonly [number, number] | undefined
+): EditorDraft {
+  const upper = kind === "number" ? range?.[1] : undefined;
+  const values = convertValues(kind, draft.operator, operator, draft.values, upper);
+  return { operator, values, edited: draft.edited };
 }
 
 /**
