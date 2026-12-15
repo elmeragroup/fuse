@@ -1,7 +1,8 @@
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { nativeDisabledStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
-import { selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
+import { restUnderlineClass, selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 /**
  * Text's colors minus the two arms Link leaves out, with Text's `destructive` class under
@@ -27,13 +28,11 @@ const {
  * and underline first, and weighs nothing, so these classes and a consumer's own win.
  *
  * `underline` sets the cue that tells a link from its sentence.
- * - `always`, the default, underlines at rest in a dimmed line, the link's color at 35% in a
- *   light scheme and 65% in a dark one, and draws it in the full color under the pointer. The
- *   default color is the sentence's own, and `primary` is the text color in several themes,
- *   so the underline is the cue a user who misses the color difference still sees.
- *   `light-dark()` picks the share from the `color-scheme` each theme sets, so no theme carries
- *   a link token. A browser without `light-dark()` drops the declaration and draws the line in
- *   the full color.
+ * - `always`, the default, underlines at rest in the text's own color at `max(1px,0.0625em)` and
+ *   doubles the line to `max(2px,0.125em)` under the pointer. The default color is the sentence's
+ *   own, and `primary` is the text color in several themes, so in a sentence the underline is the
+ *   only cue that the text is a link. For why the line sets its own color and thickness, see
+ *   `restUnderlineClass` in `styles/utils.ts`.
  * - `hover` underlines only under the pointer, for a link whose place already reads as a link,
  *   such as a row of footer links.
  * - `none` draws no underline at rest or under the pointer, for a link its place already marks,
@@ -48,11 +47,18 @@ const {
  * as on Button, and it keeps `0.25em` from the text, and the link keeps to one line. Chromium
  * breaks a line between a word and an inline SVG even with no space between them, which would
  * leave the icon alone at the start of the next line.
+ *
+ * Link renders a `<button>` for an action in a sentence, and a button can be disabled. The
+ * `enabled-hover:` classes already skip a disabled link, so the base takes the state face's
+ * disabled look, the 50% dim and the `not-allowed` cursor, for `:disabled` and
+ * `aria-disabled="true"`. It leaves out the invalid arms, since a link has no invalid state.
+ * Both cursor classes are variants, so they sort after the plain `cursor-pointer` and win.
  */
 export const linkVariants = tv({
   base: cn(
-    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-color] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
-    selfFocusRingClass
+    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-thickness] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
+    selfFocusRingClass,
+    nativeDisabledStateFaceClass
   ),
   variants: {
     variant: {
@@ -60,8 +66,7 @@ export const linkVariants = tv({
       error: errorColorClass,
     },
     underline: {
-      always:
-        "underline decoration-[color:light-dark(color-mix(in_oklab,currentcolor_35%,transparent),color-mix(in_oklab,currentcolor_65%,transparent))] enabled-hover:decoration-current",
+      always: restUnderlineClass,
       hover: "no-underline enabled-hover:underline",
       none: "no-underline",
     },

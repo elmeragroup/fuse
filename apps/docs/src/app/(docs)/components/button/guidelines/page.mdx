@@ -21,6 +21,7 @@ Use a button to do something, such as save, send, add or confirm, or to open a d
 menu. Use something else when:
 
 - Going to another page: use a link, or a [Button rendered as a link](/components/button#as-link).
+- Acting from inside a sentence: use a [Link rendered as a button](/components/link#as-button).
 - Turning a setting on or off: use a [Switch](/components/switch).
 - Deleting for good: use a [ConfirmButton](/components/confirm-button) or an
   [AlertDialog](/components/alert-dialog).
@@ -38,6 +39,13 @@ each view or dialog one main action, and make everything else quieter.
   file="button-variants.tsx">
   <ButtonVariants />
 </Demo>
+
+- An outline button is transparent at rest, so it shows the tint of the block behind it.
+  [`className="bg-card"`](/components/button#api-button) fills it with the card color.
+- On a block filled with the primary or secondary color, use
+  [`variant="ghost"`](/components/button#api-button) for the quiet action. At rest, it inherits
+  the block's text color. The theme sets the outline button's border, which does not follow that
+  color.
 
 <Demo
   page="/components/button/guidelines"

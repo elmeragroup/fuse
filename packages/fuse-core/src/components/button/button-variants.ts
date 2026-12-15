@@ -2,7 +2,7 @@ import { cn } from "../../styles/cn";
 import { controlSize } from "../../styles/control-size";
 import { dataStateFaceClass, nativeStateFaceClass } from "../../styles/state-face";
 import { tv } from "../../styles/tv";
-import { selfFocusRingClass } from "../../styles/utils";
+import { restUnderlineClass, selfFocusRingClass } from "../../styles/utils";
 
 // Runtime-free recipe so other components can borrow it without Button's client graph.
 // The state face composes two targets. `native` covers a native <button> that borrows
@@ -69,6 +69,11 @@ import { selfFocusRingClass } from "../../styles/utils";
 // the flush focus ring meets the fill with no hairline of page between them on the filled and
 // hovered ghost variants. On `destructive` and `success` the `/20` border composites over the
 // `/10` fill. The result is a slightly stronger edge, which is accepted.
+// The `link` variant keeps button height and padding, for a link in a row of buttons. It
+// underlines at rest with `restUnderlineClass`, in `styles/utils.ts`. `text-primary` is the text
+// color in several branded themes, so without the line nothing but the button's place would mark
+// it (WCAG 1.4.1). The line draws under the label's text and not under an SVG child, such as an
+// icon or the pending spinner, so an icon-only button shows none.
 export const buttonVariants = tv({
   base: cn(
     "group/button font-medium box-border inline-flex shrink-0 cursor-pointer items-center justify-center rounded-(--radius-button) border border-transparent p-0 whitespace-nowrap transition-[color,background-color,border-color,box-shadow,translate,opacity] select-none [--button-px-floor:var(--button-label-px-min,0px)] in-data-[slot=button-group]:rounded-md in-data-[slot=button-group]:[--button-px-floor:0px] enabled-active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[pending-indicator]:[&>svg:not([data-icon=inline-end])]:hidden",
@@ -92,7 +97,7 @@ export const buttonVariants = tv({
         "border-error/20 bg-error/10 text-error enabled-hover:border-error enabled-hover:bg-error/20",
       success:
         "border-success/20 bg-success/10 text-success enabled-hover:border-success enabled-hover:bg-success/20",
-      link: "text-primary underline-offset-4 enabled-hover:underline",
+      link: cn("text-primary underline-offset-4", restUnderlineClass),
     },
     size: {
       default: controlSize({

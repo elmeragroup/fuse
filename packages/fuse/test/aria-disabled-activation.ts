@@ -32,3 +32,29 @@ export async function expectActivationCanceled(row: HTMLElement, clicks: readonl
   expect(location.hash, "after Enter").toBe("");
   expect(clicks, "after Enter").toEqual([]);
 }
+
+/**
+ * Middle-clicks `link` and reports whether the link canceled the `auxclick`. A middle-click fires
+ * `auxclick`, not `click`, and a link opens in a new tab as that event's default action. A window
+ * listener runs after the link's own handlers, records whether they canceled the event, then
+ * cancels it itself, so an unguarded link opens no tab in the test.
+ *
+ * @param link - The link to middle-click.
+ * @returns `defaultPrevented` of each `auxclick` that reached the window: `[true]` when the link
+ *   canceled its middle-click and `[false]` when it let the click through.
+ */
+export async function middleClickDefaultPrevented(link: HTMLElement): Promise<readonly boolean[]> {
+  const defaultPrevented: boolean[] = [];
+  const probe = (event: MouseEvent): void => {
+    defaultPrevented.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+  window.addEventListener("auxclick", probe);
+  try {
+    // `force` lets the click reach an `aria-disabled` link, as in `expectActivationCanceled`.
+    await userEvent.click(link, { button: "middle", force: true });
+  } finally {
+    window.removeEventListener("auxclick", probe);
+  }
+  return defaultPrevented;
+}

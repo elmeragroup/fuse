@@ -3,10 +3,21 @@ import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { getOrThrow } from "@elmeragroup/color/result";
+import * as Wcag from "@elmeragroup/color/wcag";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import {
+  expectActivationCanceled,
+  middleClickDefaultPrevented,
+  resetHashAroundEach,
+} from "../../../test/aria-disabled-activation";
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
+import { toSrgb } from "../../../test/computed-srgb";
 import { flightLazyElement } from "../../../test/flight-lazy-element";
+import { paintedFill } from "../../../test/surface-paint";
+import { fkasBranded, fkasPrivate, fkseBranded } from "../../../test/theme-fixtures";
 import {
   computedContrast,
   cssVarColor,
@@ -15,6 +26,7 @@ import {
   renderThemed,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { ThemeScope } from "../../theme/theme-scope";
 import { Link } from "./link";
 import type { LinkProps } from "./link";
 
@@ -77,6 +89,68 @@ describe("Link in a sentence", () => {
 });
 
 describe("Link underline", () => {
+  it.each([
+    ["the sentence's color on the neutral Fjordkraft page", fkasPrivate, "default", undefined],
+    ["primary on the branded Fjordkraft page tint", fkasBranded, "primary", undefined],
+    ["primary on the branded Telinet page tint", fkseBranded, "primary", undefined],
+    // Fuse's anchor reset inherits the parent's `text-decoration`, its color included. This
+    // sentence sets the surface's color, which would hide an inherited line.
+    [
+      "the sentence's color in a sentence that sets a decoration color",
+      fkasPrivate,
+      "default",
+      "var(--background)",
+    ],
+  ] as const)(
+    "rests the default underline at 3:1 on its surface, %s",
+    (_name, theme, variant, sentenceDecorationColor) => {
+      // Unit under test: the resting line of `underline="always"`. Oracle: WCAG 1.4.11's 3:1 between
+      // the line and the surface under it. The line is the only cue in a sentence, because the
+      // default variant takes the sentence's color and these branded themes set `--primary` to it.
+      renderThemed(
+        <ThemeScope theme={theme}>
+          <p
+            className="bg-background text-foreground"
+            style={{ textDecorationColor: sentenceDecorationColor }}>
+            Pay{" "}
+            <Link href="#invoice" variant={variant}>
+              invoice 1042
+            </Link>{" "}
+            today.
+          </p>
+        </ThemeScope>
+      );
+      const link = roleNamed("link", "invoice 1042");
+      expect(getComputedStyle(link).textDecorationLine).toBe("underline");
+      const line = toSrgb(getComputedStyle(link).textDecorationColor);
+      expect(getOrThrow(Wcag.contrastRatio(line, paintedFill(link)))).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  it("doubles the resting line under the pointer, and moves no text", async () => {
+    renderThemed(
+      <p>
+        Pay <Link href="#invoice">invoice 1042</Link> today.
+      </p>
+    );
+    const link = roleNamed("link", "invoice 1042");
+    const sentence = link.closest("p");
+    const box = (element: Element | null) => {
+      const rect = element?.getBoundingClientRect();
+      return rect === undefined ? undefined : [rect.x, rect.y, rect.width, rect.height];
+    };
+    const boxes = () => [box(link), box(sentence)];
+    const rest = boxes();
+    // 0.0625em of the page's 16px.
+    expect(underlinePx(link)).toBe(1);
+    await userEvent.hover(link);
+    await Promise.allSettled(link.getAnimations().map((animation) => animation.finished));
+    // 0.125em of 16px, twice the resting line.
+    expect(underlinePx(link)).toBe(2);
+    expect(getComputedStyle(link).textDecorationColor).toBe(getComputedStyle(link).color);
+    expect(boxes()).toEqual(rest);
+  });
+
   it("underlines a hover link only under the pointer", async () => {
     renderThemed(
       <Link href="#hover" underline="hover">
@@ -195,5 +269,69 @@ describe("Link composition", () => {
     );
     await expect.element(page.getByRole("link", { name: "Invoice 1042" })).toBeVisible();
     await assertFocusRingAtBothDensities(roleNamed("button", "Before"), roleNamed("link", "Invoice 1042"));
+  });
+});
+
+describe("Link as a button", () => {
+  it("dims a disabled button Link under the not-allowed cursor, and leaves an enabled one as it is", () => {
+    renderThemed(
+      <p>
+        You can <Link render={<button type="button" />}>change the price</Link>,{" "}
+        <Link render={<button type="button" disabled />}>pause the alert</Link> or{" "}
+        <Link render={<button type="button" aria-disabled="true" />}>delete the alert</Link>.
+      </p>
+    );
+    /** The two computed styles the state face's disabled look sets. */
+    const look = (name: string) => {
+      const { opacity, cursor } = getComputedStyle(roleNamed("button", name));
+      return { opacity, cursor };
+    };
+    // Oracle: the disabled look `styles/state-face.ts` documents, 50% opacity and the `not-allowed`
+    // cursor, for `:disabled` and for `aria-disabled="true"`.
+    expect(look("change the price")).toEqual({ opacity: "1", cursor: "pointer" });
+    expect(look("pause the alert")).toEqual({ opacity: "0.5", cursor: "not-allowed" });
+    expect(look("delete the alert")).toEqual({ opacity: "0.5", cursor: "not-allowed" });
+  });
+});
+
+describe("an aria-disabled Link", () => {
+  // A link takes no native `disabled`, so a Link announced unavailable cancels its own activation.
+  resetHashAroundEach();
+
+  it.each([
+    ["an anchor marked on Link", { href: "#invoice", "aria-disabled": "true" }],
+    [
+      "a router link marked on the render element",
+      { render: <RouterLink href="#invoice" aria-disabled="true" /> },
+    ],
+  ] as const satisfies readonly (readonly [string, LinkProps])[])(
+    "neither follows its href nor runs its onClick or onAuxClick, %s",
+    async (_name, props) => {
+      const clicks: string[] = [];
+      const auxClicks: string[] = [];
+      renderThemed(
+        <Link {...props} onClick={() => clicks.push("invoice")} onAuxClick={() => auxClicks.push("invoice")}>
+          Invoice 1042
+        </Link>
+      );
+      const link = roleNamed("link", "Invoice 1042");
+
+      await expectActivationCanceled(link, clicks);
+
+      expect(await middleClickDefaultPrevented(link)).toEqual([true]);
+      expect(auxClicks).toEqual([]);
+    }
+  );
+
+  it("follows its href and runs its onClick once aria-disabled is false", async () => {
+    const clicks: string[] = [];
+    renderThemed(
+      <Link href="#invoice" aria-disabled="false" onClick={() => clicks.push("invoice")}>
+        Invoice 1042
+      </Link>
+    );
+    await userEvent.click(roleNamed("link", "Invoice 1042"));
+    expect(location.hash).toBe("#invoice");
+    expect(clicks).toEqual(["invoice"]);
   });
 });

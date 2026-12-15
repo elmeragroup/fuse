@@ -603,6 +603,61 @@ describe("an underline below a root that sets its offset", () => {
   });
 });
 
+// Oracle: CSS Values 4 §6.1.1, where `1em` is the element's own font size, and §10.2's `max()`. So
+// `max(2px,0.125em)` is 2px at a 14px or a 16px label and 2.25px at an 18px one. Figma's
+// `VariableBindableTextField` names no underline thickness, so a text holds one literal thickness
+// in every mode.
+describe("an underline whose thickness is in em under a font size a variable binds", () => {
+  const THICKNESS = "decoration-[max(2px,0.125em)]";
+  /** Build the label at `--control-text`, which holds the given sizes across its modes. */
+  const underlined = (minimum: number | undefined, maximum: number | undefined) =>
+    buildCaptured(
+      chip({ label: LABEL }),
+      rest({
+        slot: "chip",
+        classes: `font-sans text-(length:--control-text) leading-[20px] text-[#000000] underline ${THICKNESS}`,
+        text: "Label",
+      }),
+      {
+        variables: makeVariableIndex([
+          { ref: { collection: "Fuse tokens", name: "font-sans" }, webSyntax: "var(--font-sans)" },
+          {
+            ref: { collection: "Fuse density", name: "control-text" },
+            webSyntax: "var(--control-text)",
+            minimum,
+            maximum,
+          },
+        ]),
+      }
+    );
+
+  it("draws the one thickness every size gives", async () => {
+    const { variant, coverage } = await underlined(14, 16);
+    expect(textOf(variant?.root)?.underline?.thickness).toBe(2);
+    expect(notesOf(coverage, THICKNESS)).toEqual([
+      ["text-decoration-thickness", "literal", "an underline 2px thick"],
+    ]);
+  });
+
+  it("draws the smallest size's thickness and names the largest's where they differ", async () => {
+    const { variant, coverage } = await underlined(14, 18);
+    expect(textOf(variant?.root)?.underline?.thickness).toBe(2);
+    expect(notesOf(coverage, THICKNESS)).toEqual([
+      [
+        "text-decoration-thickness",
+        "literal",
+        "an underline 2px thick, its thickness at the label's smallest size. Its 2.25px at the largest size, 18px, is not drawn, since Figma binds no variable to an underline's thickness",
+      ],
+    ]);
+  });
+
+  it("stays unmapped where the variable's sizes are unknown", async () => {
+    const { variant, coverage } = await underlined(undefined, undefined);
+    expect(textOf(variant?.root)?.underline?.thickness).toBeUndefined();
+    expect(notesOf(coverage, THICKNESS).map(([, outcome]) => outcome)).toEqual(["unmapped"]);
+  });
+});
+
 // Oracle: CSS Text 3 §2.1, where `text-transform` inherits, so the root's text shows in capitals under
 // an element that sets `uppercase`. A kit label has no text case, so the declaration that changes the
 // text stays unmapped.

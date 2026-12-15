@@ -13,15 +13,20 @@ import { cn } from "@elmeragroup/fuse-core/styles/cn";
 import { mergeClassName } from "@elmeragroup/fuse-core/styles/merge-class-name";
 import type { TextColorProps } from "@elmeragroup/fuse-core/styles/typography-fragments";
 
+import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
+
 type LinkVariantProps = VariantProps<typeof linkVariants>;
 
 /** `Link` takes a native `a` element's props, the recipe's axes and a `render` element. */
-export type LinkProps = Omit<useRender.ComponentProps<"a">, "href" | "target" | "render" | "children"> &
+export type LinkProps = Omit<
+  useRender.ComponentProps<"a">,
+  "href" | "target" | "render" | "children" | "aria-disabled"
+> &
   TextColorProps<LinkVariantProps["variant"]> & {
     /**
      * The destination: another page, a section of this page, or a file. For an action, such as
      * opening a dialog or saving a form, use a Button. A screen reader announces a link as a link,
-     * and Space does not activate it.
+     * and Space does not activate it. For an action inside a sentence, omit `href`.
      */
     href?: useRender.ComponentProps<"a">["href"];
     /**
@@ -41,13 +46,23 @@ export type LinkProps = Omit<useRender.ComponentProps<"a">, "href" | "target" | 
      * `<NextLink href="/invoices/1042" />` or React Router's `<RouterLink to="/invoices/1042" />`.
      * Link merges its classes, `data-slot` and props onto it, and the router handles the click. A
      * `className` on the element, a string or a state callback, merges after Link's classes and
-     * wins a conflict.
+     * wins a conflict. For an action inside a sentence, pass `<button type="button" />`. Link draws
+     * the button as text in the sentence's type, and a screen reader announces a button. The button
+     * is one box that moves to the next line whole, so keep its label to a few words. Set
+     * `disabled` on the button to dim it and keep it still on hover.
      */
     render?: useRender.ComponentProps<"a">["render"];
     /**
-     * How a user tells the link from its sentence. `"always"` underlines at rest in a dimmed line
-     * and draws it in the full color on hover. Keep it in running text, where nothing else marks
-     * the link. Some themes set the `"primary"` variant to the text color, so keep the underline
+     * Whether the link is unavailable. A link takes no `disabled`, so set `aria-disabled="true"` on
+     * Link or on its `render` element. The link dims and keeps still on hover. A click or Enter
+     * neither follows the link nor runs Link's `onClick`, and a middle-click neither opens a new tab
+     * nor runs Link's `onAuxClick`. A handler on the `render` element itself still runs.
+     */
+    "aria-disabled"?: useRender.ComponentProps<"a">["aria-disabled"];
+    /**
+     * How a user tells the link from its sentence. `"always"` underlines at rest in the text's
+     * color and doubles the line's thickness on hover. Keep it in running text, where nothing else
+     * marks the link. Some themes set the `"primary"` variant to the text color, so keep the underline
      * wherever color is the only other difference. `"hover"` underlines only on hover, for a place
      * that already reads as links, such as a row of footer links. `"none"` draws no underline at
      * rest or on hover and keeps the text at full opacity on hover. Use it for a link its place
@@ -123,7 +138,7 @@ export function Link({
     defaultTagName: "a",
     props: {
       "data-slot": "link",
-      ...mergeProps<"a">(classedRender === undefined ? { className: classes } : {}, props),
+      ...mergeProps<"a">(classedRender === undefined ? { className: classes } : {}, props, ariaDisabledGuard),
     },
     render: classedRender ?? render,
   });

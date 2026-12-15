@@ -129,8 +129,8 @@ function pageSize(size: NumberSpec | undefined, modes: readonly ModeView[]): num
 
 /**
  * The look of each page's docs nodes. Link's default color is `text-inherit`, which the kit's Link
- * set reads as `foreground`, the color a page's text takes. Its resting underline is that color at
- * 35%, the `foreground/35` tint the Link set binds, offset and thick in ems of the size the lede
+ * set reads as `foreground`, the color a page's text takes. Its resting underline is in the text's
+ * own color, Figma's `AUTO`, offset and thick in ems of the size the lede
  * style draws on the page.
  *
  * @returns The look, or `KitSourceInvalid` where the variable set lacks a color it binds or the lede
@@ -142,13 +142,10 @@ function docsLook(
 ): Result.Result<DocsLook, KitSourceInvalid> {
   const rule = readColor("var(--border)", variables);
   const text = readColor("var(--foreground)", variables);
-  const underline = readColor("color-mix(in oklab, var(--foreground) 35%, transparent)", variables);
   const size = pageSize(textStyles.find((style) => style.key === LEDE_STYLE)?.fontSize, modes);
-  if (rule === undefined || text === undefined || underline === undefined) {
+  if (rule === undefined || text === undefined) {
     return Result.fail(
-      new KitSourceInvalid({
-        message: "the variable set lacks border, foreground or foreground/35 for the page heads",
-      })
+      new KitSourceInvalid({ message: "the variable set lacks border or foreground for the page heads" })
     );
   }
   if (size === undefined) {
@@ -161,10 +158,10 @@ function docsLook(
     link: {
       color: text,
       underline: {
-        // To the hundredth of a pixel, so the change line reads 2.8, not 0.2 × 14's float error.
+        // To the hundredth of a pixel, so the change line reads 2.4, not 0.2 × 12's float error.
         offset: Math.round(LINK_UNDERLINE_OFFSET_EM * size * 100) / 100,
         thickness: Math.max(1, LINK_UNDERLINE_THICKNESS_EM * size),
-        color: underline,
+        color: undefined,
       },
     },
   });

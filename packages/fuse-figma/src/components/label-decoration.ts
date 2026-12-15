@@ -12,78 +12,93 @@ import {
   inFont,
   normalizeCss,
   readColor,
-  splitTopLevel,
 } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import type { ColorSpec, NumberSpec, TextLayerSpec } from "./kit-spec";
 import type { CoverageNote, LayerStyle } from "./layer-style";
 
-/**
- * A `text-decoration-color` as the kit draws it: in the text's own fill, or in a paint. `dark` is
- * the dark arm of a `light-dark()` whose arms differ, which the paint leaves out.
- */
-type DecorationColor =
-  | { readonly kind: "text" }
-  | { readonly kind: "paint"; readonly color: ColorSpec; readonly dark: string | undefined };
-
-/** The two arms of a `light-dark(<light>, <dark>)`, or undefined for any other value. */
-function lightDarkArms(value: string): { readonly light: string; readonly dark: string } | undefined {
-  if (!value.startsWith("light-dark(") || !value.endsWith(")")) {
-    return undefined;
-  }
-  const [light, dark, ...rest] = splitTopLevel(value.slice("light-dark(".length, -1), ",");
-  return light === undefined || dark === undefined || rest.length > 0
-    ? undefined
-    : { light: light.trim(), dark: dark.trim() };
-}
+/** A `text-decoration-color` as the kit draws it: in the text's own fill, or in a paint. */
+type DecorationColor = { readonly kind: "text" } | { readonly kind: "paint"; readonly color: ColorSpec };
 
 /**
- * Read an underline's color. `currentcolor` is the text's own color, which Figma's `AUTO` draws, and
- * inside a mix it stands for the text color the box resolves, so Link's resting
- * `color-mix(in oklab, currentcolor 35%, transparent)` binds the role tint of its text color, such
- * as `foreground/35`.
- *
- * A `light-dark()` draws the light arm. A Figma paint bound to a variable takes its opacity from the
- * variable's alpha, as the fake's rule 1 models, and a role tint holds one share of its role in every
- * mode, so the kit cannot draw a share that changes with the scheme. Link's 65% in a dark
- * scheme therefore draws at the light scheme's 35% in a Dark preview, and the coverage row says so.
+ * Read a decoration's color. `currentcolor` is the text's own color, which Figma's `AUTO` draws, as
+ * Link's underline keeps it at rest and under the pointer. Any other value reads as a paint.
  *
  * @param value - The compiled `text-decoration-color`.
- * @param textColor - The box's resolved `color`, which `currentcolor` takes.
  * @param variables - The synced variables.
  * @returns The color, or undefined for one the reader cannot express.
  */
-function readDecorationColor(
-  value: string,
-  textColor: string | undefined,
-  variables: VariableIndex
-): DecorationColor | undefined {
+function readDecorationColor(value: string, variables: VariableIndex): DecorationColor | undefined {
   // CSS keywords match ASCII case-insensitively, and the built CSS a capture reads writes `currentColor`.
-  const normalized = normalizeCss(value).replaceAll(/currentcolor/giu, "currentcolor");
-  const arms = lightDarkArms(normalized);
-  const light = arms?.light ?? normalized;
-  const dark = arms === undefined || arms.dark === arms.light ? undefined : arms.dark;
-  if (light === "currentcolor") {
-    return dark === undefined ? { kind: "text" } : undefined;
+  if (normalizeCss(value).toLowerCase() === "currentcolor") {
+    return { kind: "text" };
   }
-  if (light.includes("currentcolor") && textColor === undefined) {
-    return undefined;
-  }
-  const color = readColor(light.replaceAll("currentcolor", textColor ?? ""), variables);
-  return color === undefined ? undefined : { kind: "paint", color, dark };
+  const color = readColor(value, variables);
+  return color === undefined ? undefined : { kind: "paint", color };
 }
 
 function describeDecorationColor(read: DecorationColor): CoverageNote {
-  if (read.kind === "text") {
-    return { outcome: "literal", detail: "an underline in the text's own color (AUTO)" };
+  return read.kind === "text"
+    ? { outcome: "literal", detail: "an underline in the text's own color (AUTO)" }
+    : describeColor(read.color);
+}
+
+/**
+ * An underline's thickness as the kit draws it. `atLargest` is the thickness at the largest size a
+ * label's font size variable holds, where it differs from `px`. The kit does not draw it.
+ */
+type Thickness = {
+  readonly px: number;
+  readonly atLargest?: { readonly px: number; readonly fontSize: number };
+};
+
+/**
+ * Read an underline's thickness in pixels. An `em` length takes the label's font size (CSS Values
+ * 4 §6.1.1). A literal size gives one thickness. A size bound to a variable gives one per mode,
+ * and Figma binds no variable to an underline's thickness, so the line draws at the smallest size
+ * the variable holds. For the link Button's `max(2px,0.125em)` under `control-text`, that is 2px
+ * at the dense 14px. The comfortable 18px computes to 2.25px, which Chromium painted 2px thick at
+ * a device scale of 4 on 2026-12-15. Where the smallest and the largest size give one thickness,
+ * `atLargest` is absent.
+ *
+ * @param value - The compiled `text-decoration-thickness`.
+ * @param fontSize - The label's font size.
+ * @param variables - The synced variables, which hold the sizes a bound font size takes.
+ * @returns The thickness, or undefined where the value is no length in pixels at those sizes.
+ */
+function readThickness(
+  value: string,
+  fontSize: NumberSpec | undefined,
+  variables: VariableIndex
+): Thickness | undefined {
+  const at = (size: number) => evaluateLength(inFont(value, size));
+  if (fontSize?.kind === "literal") {
+    const px = at(fontSize.value);
+    return px === undefined ? undefined : { px };
   }
-  const note = describeColor(read.color);
-  return read.dark === undefined
-    ? note
-    : {
-        outcome: note.outcome,
-        detail: `${note.detail}, the light scheme's arm. The dark arm ${read.dark} is not drawn: a role tint holds one share in every mode, so a Dark preview draws the light share`,
-      };
+  const least = fontSize === undefined ? undefined : variables.minimum(fontSize.variable);
+  const most = fontSize === undefined ? undefined : variables.maximum(fontSize.variable);
+  if (least === undefined || most === undefined) {
+    // No size to take an `em` from, so only a value without one is a length.
+    const px = evaluateNumber(value);
+    return px === undefined ? undefined : { px };
+  }
+  const px = at(least);
+  const atLargest = at(most);
+  if (px === undefined || atLargest === undefined) {
+    return undefined;
+  }
+  return px === atLargest ? { px } : { px, atLargest: { px: atLargest, fontSize: most } };
+}
+
+function describeThickness({ px, atLargest }: Thickness): CoverageNote {
+  return {
+    outcome: "literal",
+    detail:
+      atLargest === undefined
+        ? `an underline ${px}px thick`
+        : `an underline ${px}px thick, its thickness at the label's smallest size. Its ${atLargest.px}px at the largest size, ${atLargest.fontSize}px, is not drawn, since Figma binds no variable to an underline's thickness`,
+  };
 }
 
 /** The line a label's `text-decoration-line` draws: under its text, through it, or none. */
@@ -126,9 +141,6 @@ export function readDecoration(
     }
     return drawsThrough ? { underline: undefined, strikethrough: true } : { underline: undefined };
   }
-  // An `em` length takes the label's font size, which only a literal size gives in pixels.
-  const inPixels = (value: string) =>
-    fontSize?.kind === "literal" ? evaluateLength(inFont(value, fontSize.value)) : evaluateNumber(value);
   // An `em` offset computes to an absolute length where it is declared (CSS Text Decoration 4 §2.8),
   // so it takes the font size of the element whose declaration the label inherits, past any
   // `inherit`, while a percentage, a share of 1em, passes down as one and takes the label's own.
@@ -146,10 +158,9 @@ export function readDecoration(
     declared?.here === false && /[\d.]em\b/.test(style.resolved("text-underline-offset") ?? "")
       ? declared.sources
       : [];
-  const textColor = style.resolved("color");
   const underlineColor = style.read(
     "text-decoration-color",
-    (value) => readDecorationColor(value, textColor, variables),
+    (value) => readDecorationColor(value, variables),
     describeDecorationColor,
     style.feed("underline", path)
   );
@@ -164,10 +175,10 @@ export function readDecoration(
       ),
       thickness: style.read(
         "text-decoration-thickness",
-        inPixels,
-        (thickness) => ({ outcome: "literal", detail: `an underline ${thickness}px thick` }),
+        (value) => readThickness(value, fontSize, variables),
+        describeThickness,
         style.feed("underline", path)
-      ),
+      )?.px,
       color: underlineColor?.kind === "paint" ? underlineColor.color : undefined,
     },
   };
@@ -195,11 +206,10 @@ const DRAWN_LINE = {
  * Where either is not, it stays unmapped.
  */
 function strikes(style: LayerStyle, variables: VariableIndex, path: readonly string[]): boolean {
-  const textColor = style.resolved("color");
   const color = style.read(
     "text-decoration-color",
     (value) => {
-      const read = readDecorationColor(value, textColor, variables);
+      const read = readDecorationColor(value, variables);
       return read?.kind === "text" ? read : undefined;
     },
     () => ({

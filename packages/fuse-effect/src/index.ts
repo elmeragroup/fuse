@@ -228,7 +228,7 @@ export type {
 export { Kbd, KbdGroup } from "./kbd";
 export type { KbdElement, KbdOptions } from "./kbd";
 export { Link } from "./link";
-export type { LinkElement, LinkOptions } from "./link";
+export type { LinkOptions } from "./link";
 export { ListDetail, ListDetailCloseReason, ListDetailEvents } from "./list-detail";
 export type {
   ListDetailDetailOptions,

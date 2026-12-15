@@ -279,13 +279,14 @@ describe("the sections of each component page", () => {
           { type: "URL", value: `https://fuse.elmeragroup.no/components/${route}` },
         ],
         // Fuse's Link at rest: `text-inherit`, which a page's text reads as `foreground`, underlined
-        // in it at 35%, its recipe's offset and thickness in ems at the lede's 12px.
+        // in the text's own color, Figma's `AUTO`, its recipe's offset and thickness in ems at the
+        // lede's 12px.
         linkLook: {
           fill: ["foreground"],
           decoration: "UNDERLINE",
           offset: { unit: "PIXELS", value: LINK_UNDERLINE.offset },
           thickness: { unit: "PIXELS", value: LINK_UNDERLINE.thickness },
-          underline: "foreground/35",
+          underline: { value: "AUTO" },
         },
       });
     }

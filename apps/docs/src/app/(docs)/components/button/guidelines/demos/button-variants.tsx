@@ -13,7 +13,11 @@ const VARIANTS = [
     caption: "Destructive: an action that cannot be undone.",
   },
   { variant: "success", label: "Approve", caption: "Success: a positive decision, used rarely." },
-  { variant: "link", label: "Show details", caption: "Link: an action that sits in text." },
+  {
+    variant: "link",
+    label: "Show details",
+    caption: "Link: an action that reads as a link, beside other buttons.",
+  },
 ] as const;
 
 export function ButtonVariants() {

@@ -319,6 +319,20 @@ export const withDefaults = <B extends View.PartTarget<string>>(
     return missing.length === 0 ? {} : { attrs: Object.fromEntries(missing) };
   });
 
+/**
+ * Writes `type="button"` on a `<button>` that names no `type` when it is built, so a part drawn on
+ * the consumer's button submits no form unless the consumer wrote `type="submit"`. It leaves any
+ * other tag, such as a link, as it is. It reads the element in a `withForward` hook, so a `type`
+ * chained after this call counts. It keeps the builder's own type, as `styled` does.
+ *
+ * @param element - The consumer's builder, such as `h.button` or `h.a`.
+ * @returns The builder with the hook, typed as its `attr` returns it.
+ */
+export const withButtonType = <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> =>
+  withForward(element, (node) =>
+    node.tag === "button" && node.elementAttrs.type === undefined ? { attrs: { type: "button" } } : {}
+  );
+
 /** The options of the handlers `guardAriaDisabled` sets, which always cancel the default. */
 const CANCEL = { preventDefault: "always" } as const;
 
@@ -332,9 +346,8 @@ const sendsNothing = (): undefined => undefined;
  * is built, so a value chained after this call counts. On a disabled element it sets `click` and
  * `auxclick` handlers that send nothing and always prevent the default: a click or Enter neither
  * follows a link nor sends the consumer's click message, and a middle-click opens no new tab. They
- * replace any `click` or `auxclick` handler of the consumer's, as the kit's focusable disabled
- * Button replaces its click. An element without it keeps its handlers. It keeps the builder's own
- * type, as `styled` does.
+ * replace any `click` or `auxclick` handler of the consumer's. An element without it keeps its
+ * handlers. It keeps the builder's own type, as `styled` does.
  *
  * @param element - The consumer's builder, such as `h.a`.
  * @returns The builder with the guard, typed as its `attr` returns it.
@@ -343,7 +356,7 @@ export const guardAriaDisabled = <B extends View.PartTarget<string>>(element: B)
   edited(element, (builder) =>
     builder.forward((node) =>
       node.elementAttrs["aria-disabled"] === "true"
-        ? // oxlint-disable-next-line fuse/no-consumer-layer-behavior -- the guard replaces the consumer's click on purpose, as the kit's focusable disabled Button does, with handlers that send nothing.
+        ? // oxlint-disable-next-line fuse/no-consumer-layer-behavior -- the guard replaces the consumer's click and auxclick on purpose, with handlers that send nothing and prevent the default.
           node.on("click", sendsNothing, CANCEL).on("auxclick", sendsNothing, CANCEL)
         : node
     )

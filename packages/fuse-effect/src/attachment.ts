@@ -51,7 +51,7 @@ import { overlayFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
 
 import { Button } from "./button";
 import type { ButtonOptions, ButtonSize, ButtonVariant } from "./button";
-import { guardAriaDisabled, styled, withDefaults, withForward } from "./internal/styled";
+import { guardAriaDisabled, styled, withButtonType, withDefaults } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
 
 const slots = attachmentVariants();
@@ -185,15 +185,9 @@ export const Attachment = <Msg, RV = never>(
     // An unavailable trigger cancels its own activation, a middle-click included, as a link takes
     // no `disabled`.
     trigger: (element) =>
-      styled(
-        guardAriaDisabled(
-          withForward(element, (node) =>
-            node.tag === "button" && node.elementAttrs.type === undefined ? { attrs: { type: "button" } } : {}
-          )
-        ),
-        slots.trigger(),
-        { "data-slot": "attachment-trigger" }
-      ),
+      styled(guardAriaDisabled(withButtonType(element)), slots.trigger(), {
+        "data-slot": "attachment-trigger",
+      }),
   });
 };
 

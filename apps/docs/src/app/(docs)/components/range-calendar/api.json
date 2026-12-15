@@ -261,7 +261,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes, merged last through `cn`. A `px-*` class replaces the label padding only. The icon side keeps its own padding, which `has-data-[icon=inline-start]:pl-*` or `has-data-[icon=inline-end]:pr-*` replaces.",
+          "description": "Extra classes, merged last through `cn`. On a tinted block, `bg-card` fills an outline button with the card color and keeps its hover fill. A `px-*` class replaces the label padding only. The icon side keeps its own padding, which `has-data-[icon=inline-start]:pl-*` or `has-data-[icon=inline-end]:pr-*` replaces.",
           "required": false
         },
         {
@@ -384,7 +384,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"ghost\"",
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
+          "description": "The fill and text color. Give a view or dialog one main action and place it last. The theme sets the `\"outline\"` border. The `\"outline\"` variant sets no fill at rest, so the button shows the background under it unless a class fills it. On a block filled with `primary` or `secondary`, use `\"ghost\"` for the quiet action. At rest, it inherits the block's text color. The `\"outline\"` border does not inherit that color. `\"link\"` draws a line under the label's text at rest and keeps the button's height and padding, for a link in a row of buttons. An icon gets no line. For a link inside a sentence, use `Link`.",
           "required": false,
           "values": [
             "default",
@@ -432,7 +432,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "Extra classes, merged last through `cn`. A `px-*` class replaces the label padding only. The icon side keeps its own padding, which `has-data-[icon=inline-start]:pl-*` or `has-data-[icon=inline-end]:pr-*` replaces.",
+          "description": "Extra classes, merged last through `cn`. On a tinted block, `bg-card` fills an outline button with the card color and keeps its hover fill. A `px-*` class replaces the label padding only. The icon side keeps its own padding, which `has-data-[icon=inline-start]:pl-*` or `has-data-[icon=inline-end]:pr-*` replaces.",
           "required": false
         },
         {
@@ -555,7 +555,7 @@
           "type": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | \"success\" | undefined",
           "shortType": "Union",
           "defaultValue": "\"ghost\"",
-          "description": "The fill and text color. The theme sets the `outline` border. `link` looks like an inline text link. Give a view or dialog one main action and place it last.",
+          "description": "The fill and text color. Give a view or dialog one main action and place it last. The theme sets the `\"outline\"` border. The `\"outline\"` variant sets no fill at rest, so the button shows the background under it unless a class fills it. On a block filled with `primary` or `secondary`, use `\"ghost\"` for the quiet action. At rest, it inherits the block's text color. The `\"outline\"` border does not inherit that color. `\"link\"` draws a line under the label's text at rest and keeps the button's height and padding, for a link in a row of buttons. An icon gets no line. For a link inside a sentence, use `Link`.",
           "required": false,
           "values": [
             "default",

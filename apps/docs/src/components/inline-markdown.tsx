@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { tv } from "../lib/tv";
 import { DocsInlineCode } from "./docs-inline-code";
 
-const link = tv({ base: "border-b border-border no-underline hover:border-current" });
+const link = tv({ base: "inline-link" });
 
 /**
  * A code span, or a link whose target is a site path or an http(s) URL. The scan runs left to

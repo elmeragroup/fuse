@@ -21,6 +21,13 @@ export const tkasCompany = {
   segment: "company",
 } as const satisfies ThemeInput;
 
+/** fkse/private, branded: Telinet, which has only the private segment. */
+export const fkseBranded = {
+  identity: "branded",
+  brand: "fkse",
+  segment: "private",
+} as const satisfies ThemeInput;
+
 /** guen/private, branded: the light page tint closest to the shared field border. */
 export const guenBranded = {
   identity: "branded",

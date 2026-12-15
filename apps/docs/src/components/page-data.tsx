@@ -40,6 +40,8 @@ import { DocsTable } from "./docs-table";
 const pageData = tv({
   slots: {
     mono: "text-xs font-mono",
+    // A data table sits outside the prose styles, so a link in a cell takes the shared underline.
+    cellLink: "inline-link",
     rosterRoot: "not-prose flex w-full flex-col gap-6",
     rosterLabel: "text-xs font-mono text-muted-foreground",
     rosterGrid: "flex flex-wrap gap-3 text-foreground",
@@ -57,6 +59,7 @@ const pageData = tv({
 
 const {
   mono,
+  cellLink,
   rosterRoot,
   rosterLabel,
   rosterGrid,
@@ -155,7 +158,11 @@ function CellPart({ part }: { readonly part: string }): ReactElement | string {
   if (text === undefined || href === undefined) {
     return part;
   }
-  return <Link href={href}>{text}</Link>;
+  return (
+    <Link href={href} className={cellLink()}>
+      {text}
+    </Link>
+  );
 }
 
 /** A table cell's text, with each span between backticks as code and each `[text](/path)` as a link. */
