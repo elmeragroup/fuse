@@ -40,6 +40,13 @@ each view or dialog one main action, and make everything else quieter.
   <ButtonVariants />
 </Demo>
 
+- An outline button is transparent at rest, so it shows the tint of the block behind it.
+  [`className="bg-card"`](/components/button#api-button) fills it with the card color.
+- On a block filled with the primary or secondary color, use
+  [`variant="ghost"`](/components/button#api-button) for the quiet action. At rest, it inherits
+  the block's text color. The theme sets the outline button's border, which does not follow that
+  color.
+
 <Demo
   page="/components/button/guidelines"
   id="main-action"
