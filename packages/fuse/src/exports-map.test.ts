@@ -38,6 +38,7 @@ const EXPECTED_ENTRIES = {
       "COLOR_SCHEMES",
       "LocaleProvider",
       "useLocale",
+      "DirectionProvider",
       "ForceColorScheme",
       "DENSITIES",
       "densityAttributes",

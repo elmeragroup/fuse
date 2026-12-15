@@ -108,8 +108,9 @@ export type AttachmentGroupProps = Omit<
   /**
    * The `Attachment.Root`s, each one an item of the list. They sit in one row that scrolls
    * sideways and snaps to each attachment, and an edge fades while more attachments lie past it,
-   * on the side right-to-left text starts from too. Base UI measures those edges from its
-   * `DirectionProvider`, so in a right-to-left app, wrap the app in one as well as setting `dir`.
+   * on the side right-to-left text starts from too. The group measures those edges from the
+   * nearest `DirectionProvider`, so in a right-to-left app, wrap the app in the one from
+   * `@elmeragroup/fuse/theme` with `direction="rtl"`, as well as setting `dir="rtl"` on `<html>`.
    */
   children?: ScrollAreaRootProps["children"];
 };

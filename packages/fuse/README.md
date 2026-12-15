@@ -233,6 +233,16 @@ Brand is a controlled host value: spread `documentAttributes({ theme, density })
 
 Fuse's own apps import the same public subpaths. Do not deep-import the package's other files.
 
+## Right-to-left
+
+A right-to-left app sets `dir="rtl"` on `<html>` and wraps its tree in `<DirectionProvider direction="rtl">`, inside the `ThemeProvider` and `LocaleProvider` it already has:
+
+```ts
+import { DirectionProvider } from "@elmeragroup/fuse/theme";
+```
+
+The app needs both. The styles read `dir`, as do the arrow keys of Calendar and Tour, and the parts built on Base UI read the provider. With `dir` alone, a popup on a logical `side`, such as a Popover on `inline-end`, opens on the left-to-right side, and the Left and Right arrow keys move a Slider thumb and the focus in a tab list the left-to-right way. Import the provider from Fuse. Fuse does not export Base UI's entry, and `@base-ui/react` is a dependency of Fuse and not a peer, so a copy of Base UI that the app installs can be a second instance, whose context Fuse's parts do not read. `LocaleProvider` picks the strings and sets no direction.
+
 ## Custom properties
 
 Component `style` props accept React's `CSSProperties`; to pass a custom property such as `--sidebar-width` without a cast, augment csstype's `Properties` interface in your app, with `csstype` installed so the augmentation resolves from the augmenting file.

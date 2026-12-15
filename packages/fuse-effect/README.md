@@ -127,6 +127,27 @@ const SchemeToggle = Html.component({
 
 Import the entry as a namespace, such as `FuseColorScheme`, so it leaves the `ColorScheme` type of `@elmeragroup/fuse-effect/theme` free. Without the layer, `onChange` sends nothing and `set` does nothing, and in development the first of them warns once.
 
+## Right-to-left
+
+A right-to-left app sets `dir="rtl"` on `<html>`. In the browser, a popup places a logical `side` such as `inline-end` by the CSS `direction` of its positioner, and the Left and Right arrow keys of a component such as Tabs, a horizontal Slider or DropdownMenu follow the CSS `direction` of its element. An app that renders only in the browser needs no provider.
+
+A server cannot read the CSS `direction`, so a server-rendered app also wraps its view in the kit's `DirectionProvider` with `direction: "rtl"`. The provider comes with the `effect` peer. Without it the server draws markup that depends on the direction left-to-right, and the browser corrects it after mount. A horizontal Slider at 25 on a 0 to 100 scale has its thumb 25% from the left in the server HTML and moves to 75% after mount. With the provider the server HTML has 75%. The provider writes no `dir`, so the app sets both:
+
+```ts
+import type * as Html from "effect/ui/html/Html";
+import { DirectionProvider } from "effect/ui/kit";
+
+const page = <Msg>(h: Html.H<Msg>) =>
+  DirectionProvider(h, {
+    props: { direction: "rtl" },
+    view: (directionProvider) => h.div.attr("dir", directionProvider.direction).children("مرحبا"),
+  });
+```
+
+A component that reads the provider, such as Tabs or a horizontal Slider, takes its direction ahead of the CSS `direction`, so give the provider the direction that `dir` has.
+
+`LocaleProvider` picks the strings and sets no direction.
+
 ## Use
 
 Each component is a function of the `h` builder that a kit view receives. Import it from its own subpath or from the root:
