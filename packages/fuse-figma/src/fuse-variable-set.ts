@@ -185,6 +185,8 @@ type ColorTokenName = Extract<TokenEntry, { readonly kind: "color" }>["name"];
  * syntax is the `color-mix()` Tailwind compiles the utility to, which the kit's builder binds,
  * and it is offered in its role's pickers.
  * The kit's coverage test fails when a recipe mixes a role at a percent this table lacks.
+ * The table also keeps a tint the kit has stopped binding, so a layer outside the kit that binds
+ * it keeps its binding.
  */
 const ROLE_TINTS = [
   ["primary", 80],
@@ -209,11 +211,11 @@ const ROLE_TINTS = [
   ["sidebar-foreground", 70],
   ["foreground", 10],
   ["muted-foreground", 50],
-  // Link's resting `always` underline, the light arm of its `light-dark()` (see `readDecorationColor`
-  // in `components/label-decoration.ts`).
+  // Earlier kits bound these six for Link's resting `always` underline, `brand/35` until
+  // `brand-ink/35` replaced it. Nothing in the kit reads them now. They stay so layers bound to
+  // them keep the binding.
   ["foreground", 35],
   ["primary", 35],
-  // The brand Link's line before it took `brand-ink`. Kept so layers bound to it keep the binding.
   ["brand", 35],
   ["brand-ink", 35],
   ["muted-foreground", 35],

@@ -27,13 +27,17 @@ const {
  * and underline first, and weighs nothing, so these classes and a consumer's own win.
  *
  * `underline` sets the cue that tells a link from its sentence.
- * - `always`, the default, underlines at rest in a dimmed line, the link's color at 35% in a
- *   light scheme and 65% in a dark one, and draws it in the full color under the pointer. The
- *   default color is the sentence's own, and `primary` is the text color in several themes,
- *   so the underline is the cue a user who misses the color difference still sees.
- *   `light-dark()` picks the share from the `color-scheme` each theme sets, so no theme carries
- *   a link token. A browser without `light-dark()` drops the declaration and draws the line in
- *   the full color.
+ * - `always`, the default, underlines at rest in the text's own color and doubles the line to
+ *   `max(2px,0.125em)` under the pointer. The default color is the sentence's own, and `primary`
+ *   is the text color in several themes, so in a sentence the underline is the only cue that
+ *   the text is a link, and WCAG 1.4.11 holds it to 3:1 against the surface. `decoration-current`
+ *   sets the line to `currentcolor`, so it keeps the text's contrast on every surface, in both
+ *   schemes and for a consumer's own text color. Left unset, the color would come from the parent,
+ *   because Fuse's anchor reset inherits `text-decoration`, and a sentence that sets a decoration
+ *   color would recolor or hide the line. A line at 35% of the text color reads 2.33:1 for
+ *   Fjordkraft's neutral text on its light page, under the floor. A consumer's own
+ *   `decoration-*` color class replaces `decoration-current`. The thicker line changes no box, so
+ *   the sentence does not move.
  * - `hover` underlines only under the pointer, for a link whose place already reads as a link,
  *   such as a row of footer links.
  * - `none` draws no underline at rest or under the pointer, for a link its place already marks,
@@ -51,7 +55,7 @@ const {
  */
 export const linkVariants = tv({
   base: cn(
-    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-color] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
+    "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-thickness] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
     selfFocusRingClass
   ),
   variants: {
@@ -60,8 +64,7 @@ export const linkVariants = tv({
       error: errorColorClass,
     },
     underline: {
-      always:
-        "underline decoration-[color:light-dark(color-mix(in_oklab,currentcolor_35%,transparent),color-mix(in_oklab,currentcolor_65%,transparent))] enabled-hover:decoration-current",
+      always: "underline decoration-current enabled-hover:decoration-[max(2px,0.125em)]",
       hover: "no-underline enabled-hover:underline",
       none: "no-underline",
     },

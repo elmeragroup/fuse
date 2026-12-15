@@ -45,9 +45,9 @@ export type LinkProps = Omit<useRender.ComponentProps<"a">, "href" | "target" | 
      */
     render?: useRender.ComponentProps<"a">["render"];
     /**
-     * How a user tells the link from its sentence. `"always"` underlines at rest in a dimmed line
-     * and draws it in the full color on hover. Keep it in running text, where nothing else marks
-     * the link. Some themes set the `"primary"` variant to the text color, so keep the underline
+     * How a user tells the link from its sentence. `"always"` underlines at rest in the text's
+     * color and doubles the line's thickness on hover. Keep it in running text, where nothing else
+     * marks the link. Some themes set the `"primary"` variant to the text color, so keep the underline
      * wherever color is the only other difference. `"hover"` underlines only on hover, for a place
      * that already reads as links, such as a row of footer links. `"none"` draws no underline at
      * rest or on hover and keeps the text at full opacity on hover. Use it for a link its place

@@ -3,10 +3,16 @@ import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { getOrThrow } from "@elmeragroup/color/result";
+import * as Wcag from "@elmeragroup/color/wcag";
+
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
+import { toSrgb } from "../../../test/computed-srgb";
 import { flightLazyElement } from "../../../test/flight-lazy-element";
+import { paintedFill } from "../../../test/surface-paint";
+import { fkasBranded, fkasPrivate, fkseBranded } from "../../../test/theme-fixtures";
 import {
   computedContrast,
   cssVarColor,
@@ -15,6 +21,7 @@ import {
   renderThemed,
   roleNamed,
 } from "../../../test/themed-browser-render";
+import { ThemeScope } from "../../theme/theme-scope";
 import { Link } from "./link";
 import type { LinkProps } from "./link";
 
@@ -77,6 +84,68 @@ describe("Link in a sentence", () => {
 });
 
 describe("Link underline", () => {
+  it.each([
+    ["the sentence's color on the neutral Fjordkraft page", fkasPrivate, "default", undefined],
+    ["primary on the branded Fjordkraft page tint", fkasBranded, "primary", undefined],
+    ["primary on the branded Telinet page tint", fkseBranded, "primary", undefined],
+    // Fuse's anchor reset inherits the parent's `text-decoration`, its color included. This
+    // sentence sets the surface's color, which would hide an inherited line.
+    [
+      "the sentence's color in a sentence that sets a decoration color",
+      fkasPrivate,
+      "default",
+      "var(--background)",
+    ],
+  ] as const)(
+    "rests the default underline at 3:1 on its surface, %s",
+    (_name, theme, variant, sentenceDecorationColor) => {
+      // Unit under test: the resting line of `underline="always"`. Oracle: WCAG 1.4.11's 3:1 between
+      // the line and the surface under it. The line is the only cue in a sentence, because the
+      // default variant takes the sentence's color and these branded themes set `--primary` to it.
+      renderThemed(
+        <ThemeScope theme={theme}>
+          <p
+            className="bg-background text-foreground"
+            style={{ textDecorationColor: sentenceDecorationColor }}>
+            Pay{" "}
+            <Link href="#invoice" variant={variant}>
+              invoice 1042
+            </Link>{" "}
+            today.
+          </p>
+        </ThemeScope>
+      );
+      const link = roleNamed("link", "invoice 1042");
+      expect(getComputedStyle(link).textDecorationLine).toBe("underline");
+      const line = toSrgb(getComputedStyle(link).textDecorationColor);
+      expect(getOrThrow(Wcag.contrastRatio(line, paintedFill(link)))).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  it("doubles the resting line under the pointer, and moves no text", async () => {
+    renderThemed(
+      <p>
+        Pay <Link href="#invoice">invoice 1042</Link> today.
+      </p>
+    );
+    const link = roleNamed("link", "invoice 1042");
+    const sentence = link.closest("p");
+    const box = (element: Element | null) => {
+      const rect = element?.getBoundingClientRect();
+      return rect === undefined ? undefined : [rect.x, rect.y, rect.width, rect.height];
+    };
+    const boxes = () => [box(link), box(sentence)];
+    const rest = boxes();
+    // 0.0625em of the page's 16px.
+    expect(underlinePx(link)).toBe(1);
+    await userEvent.hover(link);
+    await Promise.allSettled(link.getAnimations().map((animation) => animation.finished));
+    // 0.125em of 16px, twice the resting line.
+    expect(underlinePx(link)).toBe(2);
+    expect(getComputedStyle(link).textDecorationColor).toBe(getComputedStyle(link).color);
+    expect(boxes()).toEqual(rest);
+  });
+
   it("underlines a hover link only under the pointer", async () => {
     renderThemed(
       <Link href="#hover" underline="hover">

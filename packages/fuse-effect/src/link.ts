@@ -40,9 +40,9 @@ export type LinkOptions<Msg, R> = TextColorProps<LinkRecipe["variant"]> & {
   /** The consumer's `h.a`, or the router's anchor drawn on it. `h.a` when left out. */
   readonly element?: LinkElement<Msg, R> | undefined;
   /**
-   * How a user tells the link from its sentence. `"always"` underlines at rest in a dimmed line and
-   * draws it in the full color on hover. Keep it in running text, where nothing else marks the
-   * link. `"hover"` underlines only on hover, for a place that already reads as links, such as a
+   * How a user tells the link from its sentence. `"always"` underlines at rest in the text's color
+   * and doubles the line's thickness on hover. Keep it in running text, where nothing else marks
+   * the link. `"hover"` underlines only on hover, for a place that already reads as links, such as a
    * row of footer links. `"none"` draws no underline at rest or on hover, for a link its place
    * marks at rest, such as a card title or a nav item. `"always"` when left out.
    */

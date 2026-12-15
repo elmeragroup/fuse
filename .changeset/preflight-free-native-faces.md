@@ -15,9 +15,10 @@ elements no longer keep the browser's defaults. They now look as they do with pr
   Accordion and Collapsible triggers and a bare `Combobox.Trigger` no longer show the browser's grey
   button face, outset border or button font. An Accordion trigger no longer takes the size and
   margins of the `h3` around it. `Input` and `Textarea` no longer use the browser's control font.
-- Pagination links, `Breadcrumb.Link`, `Item` rendered as a link, the Attachment link trigger and
-  `Link` no longer show link blue or an underline, and `Breadcrumb.List`, `Pagination.Content`,
-  `Sidebar.Menu` and `Sidebar.MenuSub` no longer show markers or the 40px list indent.
+- Pagination links, `Breadcrumb.Link`, `Item` rendered as a link and the Attachment link trigger
+  no longer show link blue or an underline. `Link` no longer shows link blue, and draws only the
+  underline its `underline` prop sets. `Breadcrumb.List`, `Pagination.Content`, `Sidebar.Menu` and
+  `Sidebar.MenuSub` no longer show markers or the 40px list indent.
 - `Table` outside a `Frame` collapses its borders, so its row dividers paint. `Field.Set` draws no
   fieldset frame. `Card.Description`, `Empty.Description`, `DescriptionList.Content` and `Code`
   keep no browser block margin. `Textarea` resizes only vertically. The PhoneNumberField country

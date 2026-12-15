@@ -55,17 +55,6 @@ const WEBKIT_MASK_COMPOSITE =
   "Chrome and Safari's legacy operator, source-in for intersect, which composites the -webkit-mask layers below Chrome 120; Firefox drops it and reads the mask-composite after it.";
 const MASK_COMPOSITE =
   "Chrome 111 to 119 use the -webkit-mask-composite: source-in before it to intersect the two -webkit-mask layers.";
-const LIGHT_DARK_DECORATION =
-  "Below the floor each light-dark() declaration in the rule's @supports block drops, and the underline takes the currentColor that the unguarded rule sets.";
-const LIGHT_DARK_DECORATION_RULE =
-  ".decoration-\\[color\\:light-dark\\(color-mix\\(in_oklab\\,currentcolor_35\\%\\,transparent\\)\\,color-mix\\(in_oklab\\,currentcolor_65\\%\\,transparent\\)\\)\\]";
-/** The unguarded rule's `currentColor`, which the guarded `light-dark()` declarations fall back to. */
-const LIGHT_DARK_DECORATION_BASE: FloorFallback = {
-  kind: "rule",
-  where: LIGHT_DARK_DECORATION_RULE,
-  property: "text-decoration-color",
-  value: "currentColor",
-};
 const ENTRY = "Below the floor the element appears without its entry transition.";
 const SQUARE_BAR = "Below Chrome 119 the declaration drops, and the bar draws with square corners.";
 const SPARKLINE_FILL =
@@ -405,29 +394,6 @@ export const BROWSER_FLOOR_APPROVALS: readonly FloorApproval[] = [
     features: ["css.properties.text-wrap", "css.properties.text-wrap.pretty"],
     fallback: { kind: "none" },
     reason: TEXT_WRAP,
-  },
-  {
-    sheet: "styles.css",
-    within: ["@supports (color:color-mix(in lab,red,red))"],
-    where: LIGHT_DARK_DECORATION_RULE,
-    property: "-webkit-text-decoration-color",
-    value:
-      "light-dark(color-mix(in oklab,currentcolor 35%,transparent),color-mix(in oklab,currentcolor 65%,transparent))",
-    features: ["css.types.color.light-dark"],
-    count: 2,
-    fallback: LIGHT_DARK_DECORATION_BASE,
-    reason: LIGHT_DARK_DECORATION,
-  },
-  {
-    sheet: "styles.css",
-    within: ["@supports (color:color-mix(in lab,red,red))"],
-    where: LIGHT_DARK_DECORATION_RULE,
-    property: "text-decoration-color",
-    value:
-      "light-dark(color-mix(in oklab,currentcolor 35%,transparent),color-mix(in oklab,currentcolor 65%,transparent))",
-    features: ["css.types.color.light-dark"],
-    fallback: LIGHT_DARK_DECORATION_BASE,
-    reason: LIGHT_DARK_DECORATION,
   },
   {
     sheet: "styles.css",
