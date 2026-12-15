@@ -34,7 +34,7 @@ function useItemTable(part: string, family: "pie" | "radial"): ChartTableModel {
  * A "Vis som tabell" button and the pie's rows as a table, every category unfolded with its value
  * and its share, which stays in the accessibility tree while it is visually collapsed.
  *
- * @beta
+ * @public
  */
 export function PieChartTable(props: ChartTableProps): ReactElement {
   return <ChartTableBody table={useItemTable("PieChart.Table", "pie")} {...props} />;
@@ -44,7 +44,7 @@ export function PieChartTable(props: ChartTableProps): ReactElement {
  * A "Vis som tabell" button and the rings as a table, one row per ring with its value and its
  * maximum, which stays in the accessibility tree while it is visually collapsed.
  *
- * @beta
+ * @public
  */
 export function RadialChartTable(props: ChartTableProps): ReactElement {
   return <ChartTableBody table={useItemTable("RadialChart.Table", "radial")} {...props} />;

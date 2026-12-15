@@ -13,7 +13,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `Chart.Swatch`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartSwatchProps = ChartDomProps<"span"> & {
   /** The series to paint. Inside a template row the row supplies it. */
@@ -25,7 +25,7 @@ export type ChartSwatchProps = ChartDomProps<"span"> & {
 /**
  * Props for `Chart.SeriesLabel`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartSeriesLabelProps = ChartDomProps<"span"> & {
   /** The series to name. Inside a template row the row supplies it. */
@@ -35,7 +35,7 @@ export type ChartSeriesLabelProps = ChartDomProps<"span"> & {
 /**
  * Props for `Chart.SeriesIcon`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartSeriesIconProps = ChartDomProps<"span"> & {
   /** The series whose config `icon` to show. Inside a template row the row supplies it. */
@@ -48,7 +48,7 @@ export type ChartSeriesIconProps = ChartDomProps<"span"> & {
  * shows the step of the active value, and inside a threshold series' legend entry it shows the
  * entry's side. The swatch is decoration, so screen readers skip it.
  *
- * @beta
+ * @public
  */
 export function ChartSwatch({
   dataKey,
@@ -89,7 +89,7 @@ export function ChartSwatch({
  * The series' visible label from config. Inside a threshold series' legend entry it is the entry's
  * side label, and everywhere else, the tooltip row included, the series' own `label`.
  *
- * @beta
+ * @public
  */
 export function ChartSeriesLabel({
   dataKey,
@@ -116,7 +116,7 @@ export function ChartSeriesLabel({
  * The series' config `icon`, or nothing when it has none. The icon is decoration, because the
  * label beside it names the series.
  *
- * @beta
+ * @public
  */
 export function ChartSeriesIcon({
   dataKey,

@@ -48,7 +48,7 @@ test("workspace consumers resolve the same public subpaths as the published pack
   expectTypeOf<ThemeProviderProps>().not.toHaveProperty("enableColorScheme");
 });
 
-test("the preview chart entry resolves as a subpath and stays out of the root barrel", () => {
+test("the chart entry resolves as a subpath and stays out of the root barrel", () => {
   expectTypeOf<typeof ChartEntry>().toHaveProperty("Chart");
   expectTypeOf<typeof Root>().not.toHaveProperty("Chart");
   expectTypeOf<typeof Root>().not.toHaveProperty("Sparkline");

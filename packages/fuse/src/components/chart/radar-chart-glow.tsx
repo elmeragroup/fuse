@@ -12,7 +12,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `RadarChart.Glow`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartGlowProps = ChartLayerProps & {
   /** The radar marks to glow. */
@@ -23,7 +23,7 @@ export type RadarChartGlowProps = ChartLayerProps & {
  * A wrapper that glows the drawn layer of the radar marks inside it. Each wrapped series casts its
  * own color, blurred as `Chart.Glow` blurs a line.
  *
- * @beta
+ * @public
  */
 export function RadarChartGlow({ children, className, style }: RadarChartGlowProps): ReactElement {
   usePolarContext("RadarChart.Glow", ["radar"]);

@@ -33,7 +33,7 @@ import type {
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The category column, inferred from `nameKey`.
  * @template TValueKey - The value column, inferred from `valueKey`.
- * @beta
+ * @public
  */
 export type PieChartRootProps<
   TRow extends ChartRowOf<TRow> = ChartRow,
@@ -139,7 +139,7 @@ export type PieChartRootProps<
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The category column, inferred from `nameKey`.
  * @template TValueKey - The value column, inferred from `valueKey`.
- * @beta
+ * @public
  */
 export function PieChartRoot<
   TRow extends ChartRowOf<TRow>,

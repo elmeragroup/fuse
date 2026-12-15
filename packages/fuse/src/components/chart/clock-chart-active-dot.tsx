@@ -30,7 +30,7 @@ import { seriesCurve, useClockPlacement, useClockSeries } from "./clock-chart-pa
 /**
  * Props for `ClockChart.ActiveDot`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartActiveDotProps = ChartLayerProps & {
   /** The series the dot follows. */
@@ -110,7 +110,7 @@ function drawActiveDot(group: SVGGElement, look: DotLook | null, values: MarkVal
  * moves with its series as the series tweens. A missing reading at the active slot shows no dot. It
  * paints its value's step of a threshold or a scale.
  *
- * @beta
+ * @public
  */
 export function ClockChartActiveDot({
   dataKey,

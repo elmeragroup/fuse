@@ -80,7 +80,7 @@ export type {
 /**
  * What a chart knows about one series, or about one category in pie and radial charts.
  *
- * @beta
+ * @public
  */
 export type ChartSeriesConfig = {
   /**
@@ -163,7 +163,7 @@ export type ChartSeriesConfig = {
  * Every series of a chart, keyed by the number column it reads, or every category of a pie or
  * radial chart, keyed by category value.
  *
- * @beta
+ * @public
  */
 export type ChartConfig = { readonly [key: string]: ChartSeriesConfig };
 
@@ -171,7 +171,7 @@ export type ChartConfig = { readonly [key: string]: ChartSeriesConfig };
  * What a change callback reports beside the new value.
  *
  * @template TReason - The gestures that can cause the change.
- * @beta
+ * @public
  */
 export type ChartChangeEventDetails<TReason extends string> = {
   /** The gesture behind the change. */
@@ -185,7 +185,7 @@ export type ChartChangeEventDetails<TReason extends string> = {
  * and would hide the whole chart and its status region. Render nothing instead. A wrapper uses
  * this helper to type its props.
  *
- * @beta
+ * @public
  */
 export type ChartFigureProps = Omit<
   ComponentProps<"figure">,
@@ -212,7 +212,7 @@ export type ChartFigureProps = Omit<
  * `TooltipValue content="share"` and `Swatch color="red"` fail the type instead of doing nothing.
  *
  * @template E - The element the part renders.
- * @beta
+ * @public
  */
 export type ChartDomProps<E extends keyof JSX.IntrinsicElements> = Omit<
   useRender.ComponentProps<E>,
@@ -226,7 +226,7 @@ export type ChartDomProps<E extends keyof JSX.IntrinsicElements> = Omit<
  * The public chart custom properties. React's `CSSProperties` declares no custom property, so
  * without this a standalone consumer could set none of them through `style` without a cast.
  *
- * @beta
+ * @public
  */
 export type ChartStyleVars = {
   /** The cartesian plot height, on Root or a Panel. Defaults to `12.5rem`. */
@@ -328,7 +328,7 @@ export type ChartStyleVars = {
  * React's `CSSProperties` with every public chart custom property, which `style` takes on every
  * chart part.
  *
- * @beta
+ * @public
  */
 export type ChartStyle = CSSProperties & ChartStyleVars;
 
@@ -336,7 +336,7 @@ export type ChartStyle = CSSProperties & ChartStyleVars;
  * The selected-series triple every Root takes. A wrapper uses this helper to type its props.
  *
  * @template TKey - The config keys a selection can name.
- * @beta
+ * @public
  */
 export type ChartSelectionProps<TKey extends string> = {
   /** The selected series, or null for none. Controlled. */
@@ -356,7 +356,7 @@ export type ChartSelectionProps<TKey extends string> = {
  *
  * @template TConfig - The config the Root infers.
  * @template TRow - The row type the chart reads.
- * @beta
+ * @public
  */
 export type ChartSeriesConfigCheck<TConfig, TRow> = string extends keyof TConfig
   ? unknown
@@ -379,7 +379,7 @@ export type ChartSeriesConfigCheck<TConfig, TRow> = string extends keyof TConfig
  * `ChartColor` that may hold anything else fails too. A widened config skips the check.
  *
  * @template TConfig - The config the Root infers.
- * @beta
+ * @public
  */
 export type ChartPolarFieldCheck<TConfig> = string extends keyof TConfig
   ? unknown
@@ -406,7 +406,7 @@ export type ChartPolarFieldCheck<TConfig> = string extends keyof TConfig
  * config skips the check.
  *
  * @template TConfig - The config the Root infers.
- * @beta
+ * @public
  */
 export type ChartRadarFieldCheck<TConfig> = string extends keyof TConfig
   ? unknown
@@ -429,7 +429,7 @@ export type ChartRadarFieldCheck<TConfig> = string extends keyof TConfig
  * axis already shows. A widened config, whose keys are plain strings, passes.
  *
  * @template TConfig - The config, with its literal keys.
- * @beta
+ * @public
  */
 export type ChartScatterFieldCheck<TConfig> = string extends keyof TConfig
   ? unknown
@@ -458,7 +458,7 @@ export type ChartScatterFieldCheck<TConfig> = string extends keyof TConfig
  *
  * @template TConfig - The config the Root infers.
  * @template TCycle - The dial's cycle.
- * @beta
+ * @public
  */
 export type ChartClockFieldCheck<
   TConfig,
@@ -487,7 +487,7 @@ export type ChartClockFieldCheck<
  *
  * @template TConfig - The config the Root infers.
  * @template TCategory - The type of the category column.
- * @beta
+ * @public
  */
 export type ChartCategoryConfigCheck<TConfig, TCategory> = (string extends TCategory | keyof TConfig
   ? unknown
@@ -536,7 +536,7 @@ export type ChartHasFiveKeys<U> = [U] extends [never]
  * throws `radar-series-cap`.
  *
  * @template TConfig - The config the Root infers.
- * @beta
+ * @public
  */
 export type ChartRadarCap<TConfig> =
   ChartHasFiveKeys<keyof TConfig & string> extends true
@@ -547,7 +547,7 @@ export type ChartRadarCap<TConfig> =
  * The props of every closed part, which takes no DOM handlers and no `render`. `style` exists for
  * standalone consumers, who cannot generate arbitrary classes the way Tailwind-source consumers can.
  *
- * @beta
+ * @public
  */
 export type ChartLayerProps = {
   /** Classes on the part's element. */

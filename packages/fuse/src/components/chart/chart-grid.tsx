@@ -20,7 +20,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Grid`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartGridProps = ChartLayerProps & {
   /**
@@ -38,7 +38,7 @@ export type ChartGridProps = ChartLayerProps & {
  * axis's nice ticks under `xScale="linear"`, where they meet XAxis's labels. Every line is a
  * hairline, 1 px rounded down to whole device pixels, on the device pixel grid.
  *
- * @beta
+ * @public
  */
 export function ChartGrid({
   orientation,

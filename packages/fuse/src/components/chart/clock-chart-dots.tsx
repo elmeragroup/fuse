@@ -31,7 +31,7 @@ import { useClockSeries, useClockPlacement } from "./clock-chart-part";
 /**
  * Props for `ClockChart.Dots`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartDotsProps = ChartLayerProps & {
   /** The series whose readings get a dot. */
@@ -43,7 +43,7 @@ export type ClockChartDotsProps = ChartLayerProps & {
 /**
  * Props for `ClockChart.Marker`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartMarkerProps = ChartLayerProps & {
   /** The series the marker sits on. */
@@ -200,7 +200,7 @@ const everyReading = (): null => null;
  * A dot on every reading of one series, at the vertex its curve passes. A series painted by value
  * paints each dot in its own value's step.
  *
- * @beta
+ * @public
  */
 export function ClockChartDots({
   dataKey,
@@ -224,7 +224,7 @@ export function ClockChartDots({
 /**
  * A dot on the slots `at` names, with an optional `ValueLabel` beside each.
  *
- * @beta
+ * @public
  */
 export function ClockChartMarker({
   dataKey,

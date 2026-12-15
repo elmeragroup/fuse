@@ -24,7 +24,7 @@ import type { ChartDomProps, ChartFractionDigits, ValueFormat, XFormat } from ".
 /**
  * Props for `Chart.TooltipLabel`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipLabelProps = Omit<ChartDomProps<"span">, "render"> & {
   /**
@@ -48,14 +48,14 @@ export type ChartTooltipLabelProps = Omit<ChartDomProps<"span">, "render"> & {
 /**
  * Props for `Chart.TooltipItems`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipItemsProps = ChartDomProps<"div">;
 
 /**
  * Props for `Chart.TooltipValue`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipValueProps = ChartDomProps<"span"> & {
   /** The series to print. Inside a TooltipItems row the row supplies it. */
@@ -67,7 +67,7 @@ export type ChartTooltipValueProps = ChartDomProps<"span"> & {
 /**
  * Props for `Chart.TooltipShare`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartTooltipShareProps = ChartDomProps<"span"> & {
   /** The series to print. Inside a TooltipItems row the row supplies it. */
@@ -79,7 +79,7 @@ export type ChartTooltipShareProps = ChartDomProps<"span"> & {
 /**
  * The active slot's label, or the category's label in pie, radial and radar charts.
  *
- * @beta
+ * @public
  */
 export function ChartTooltipLabel({
   format,
@@ -122,7 +122,7 @@ export function ChartTooltipLabel({
  * A row template, rendered once per config key at the active point, or once for the active slice
  * or ring. Each row carries `data-series`, and `data-dimmed` while another series is selected.
  *
- * @beta
+ * @public
  */
 export function ChartTooltipItems({
   render,
@@ -155,7 +155,7 @@ export function ChartTooltipItems({
  * The reading at the active point, followed by its quality and projection words. A series coarser
  * than Root's interval adds its own slot label. Under `stackOffset="expand"` it prints the raw value.
  *
- * @beta
+ * @public
  */
 export function ChartTooltipValue({
   dataKey,
@@ -187,7 +187,7 @@ export function ChartTooltipValue({
  * Their magnitudes sum to 100 %, so readings of 3 and −1 print 75 % and −25 %. A ring's share
  * against its own maximum has no set and rounds alone.
  *
- * @beta
+ * @public
  */
 export function ChartTooltipShare({
   dataKey,

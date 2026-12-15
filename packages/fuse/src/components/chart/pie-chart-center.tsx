@@ -28,7 +28,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `PieChart.Center`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterProps = ChartLayerProps & {
   /**
@@ -42,7 +42,7 @@ export type PieChartCenterProps = ChartLayerProps & {
 /**
  * Props for `PieChart.CenterLabel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterLabelProps = ChartLayerProps & {
   /**
@@ -55,7 +55,7 @@ export type PieChartCenterLabelProps = ChartLayerProps & {
 /**
  * Props for `PieChart.CenterName`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartCenterNameProps = ChartLayerProps & {
   /**
@@ -104,7 +104,7 @@ export function useCenterItem(part: string): CenterItem {
  * shrinks below 12 px. When the lines overflow the square it drops every line but the value, and
  * then the value.
  *
- * @beta
+ * @public
  */
 export function PieChartCenter({ children, className, style }: PieChartCenterProps): ReactElement {
   const { model, box } = usePolarContext("PieChart.Center", ["pie", "radial"]);
@@ -148,7 +148,7 @@ export function PieChartCenter({ children, className, style }: PieChartCenterPro
  * the same whatever is active, and it may hold the center's numbers, as in "av" before a
  * `CenterMax`. A line that names the active item is a `CenterName`.
  *
- * @beta
+ * @public
  */
 export function PieChartCenterLabel({ children, className, style }: PieChartCenterLabelProps): ReactElement {
   usePolarContext("PieChart.CenterLabel", ["pie", "radial"]);
@@ -167,7 +167,7 @@ export function PieChartCenterLabel({ children, className, style }: PieChartCent
  * has the same size and color, and it is left out of a hole narrower than 4rem or one whose fit keeps
  * only the value.
  *
- * @beta
+ * @public
  */
 export function PieChartCenterName({ children, className, style }: PieChartCenterNameProps): ReactElement {
   const { center, active } = useCenterItem("PieChart.CenterName");

@@ -89,7 +89,7 @@ describe("barrel generation", () => {
     });
   });
 
-  it("keeps a preview entry out of the root barrel while publishing its subpath", () => {
+  it("keeps an opt-in component entry out of the root barrel while publishing its subpath", () => {
     const packageRoot = scratchPackage({
       "src/badge.ts": `export { Badge } from "./components/badge/badge";\n`,
       "src/chart.ts": `export { Chart } from "./components/chart/chart-namespace";\n`,

@@ -21,7 +21,7 @@ import { PlacedLabel } from "./clock-chart-placed-label";
 /**
  * Props for `ClockChart.ReferenceArea`, a closed part. It takes either `y1` and `y2` or `x1` and `x2`.
  *
- * @beta
+ * @public
  */
 export type ClockChartReferenceAreaProps = ChartLayerProps &
   (
@@ -93,7 +93,7 @@ export type ClockChartReferenceAreaProps = ChartLayerProps &
  * label included. Readers hear it as a visually hidden sentence with the range, as the cartesian
  * ReferenceArea's.
  *
- * @beta
+ * @public
  */
 export function ClockChartReferenceArea({
   label,

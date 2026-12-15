@@ -9,7 +9,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `PieChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type PieChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The hole as a fraction of the outer radius. Pass Root's `innerRadius`. */
@@ -23,7 +23,7 @@ export type PieChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "ren
  * One Fuse Skeleton disc, with the Root's hole for a donut, sketches the pie, and one Fuse Loader
  * names the wait.
  *
- * @beta
+ * @public
  */
 export function PieChartSkeleton({ innerRadius = 0, label, ...props }: PieChartSkeletonProps): ReactElement {
   return (

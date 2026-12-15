@@ -26,14 +26,14 @@ import {
 /**
  * Props for `LiveLineChart.Crosshair`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartCrosshairProps = ChartLayerProps;
 
 /**
  * Props for `LiveLineChart.Tooltip`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartTooltipProps = ChartLayerProps & {
   /** The popup's surface. `"frosted"` lets the plot show through. */
@@ -46,7 +46,7 @@ export type LiveLineChartTooltipProps = ChartLayerProps & {
  * either end of the line, and a key puts both on the reading it steps to. Neither glides. They
  * move with the pointer, and a key step lands at once.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartCrosshair({ className, style }: LiveLineChartCrosshairProps): ReactElement {
   const context = useLiveRoot("LiveLineChart.Crosshair");
@@ -86,7 +86,7 @@ export function LiveLineChartCrosshair({ className, style }: LiveLineChartCrossh
  * a fade and a zoom from the crosshair, and a key opens it at once. It is hidden from screen
  * readers, which read the same reading from the plot's option.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartTooltip({
   variant = "default",

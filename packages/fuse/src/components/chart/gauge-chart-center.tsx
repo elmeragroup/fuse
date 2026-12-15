@@ -17,7 +17,7 @@ import { ChartValueRun } from "./chart-value-run";
 /**
  * Props for `GaugeChart.Center`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartCenterProps = ChartLayerProps & {
   /** The center's content, such as `CenterValue` over a `CenterLabel`. */
@@ -27,7 +27,7 @@ export type GaugeChartCenterProps = ChartLayerProps & {
 /**
  * Props for `GaugeChart.CenterValue`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartCenterValueProps = ChartLayerProps & {
   /** The value format. Defaults to Root's `valueFormat`. */
@@ -37,7 +37,7 @@ export type GaugeChartCenterValueProps = ChartLayerProps & {
 /**
  * Props for `GaugeChart.CenterLabel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartCenterLabelProps = ChartLayerProps & {
   /** The label text, such as `kWh this hour`. */
@@ -50,7 +50,7 @@ export type GaugeChartCenterLabelProps = ChartLayerProps & {
  * text never shrinks below 12 px: when the lines overflow the box it drops every line but the
  * value, and then the value.
  *
- * @beta
+ * @public
  */
 export function GaugeChartCenter({ children, className, style }: GaugeChartCenterProps): ReactElement {
   const { box } = useGaugeContext("GaugeChart.Center").model.geometry;
@@ -80,7 +80,7 @@ export function GaugeChartCenter({ children, className, style }: GaugeChartCente
  * count up with the entrance's sweep and roll to each new value. It prints nothing while the chart
  * has no reading.
  *
- * @beta
+ * @public
  */
 export function GaugeChartCenterValue({
   format,
@@ -102,7 +102,7 @@ export function GaugeChartCenterValue({
  * A text line in the center, such as what the reading measures. It is left out of a center narrower
  * than 4rem, and when the lines overflow the center.
  *
- * @beta
+ * @public
  */
 export function GaugeChartCenterLabel({
   children,

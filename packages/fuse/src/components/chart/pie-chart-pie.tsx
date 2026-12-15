@@ -36,7 +36,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `PieChart.Pie`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartPieProps = ChartLayerProps & {
   /**
@@ -109,7 +109,7 @@ function PieSector({
  * `--chart-hover-dim`, both with no React commit. A selected or highlighted category dims the rest
  * too. Every finite reading above 0 keeps at least one device pixel of rim.
  *
- * @beta
+ * @public
  */
 export function PieChartPie({ cornerRadius = 0, className, style }: PieChartPieProps): ReactElement {
   const polar = usePolarContext("PieChart.Pie", ["pie"]);

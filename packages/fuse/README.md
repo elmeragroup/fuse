@@ -209,7 +209,7 @@ export function SaveButton() {
 
 Related components share an entry. `Radio` comes from `@elmeragroup/fuse/radio-group`, and `CheckboxGroup` from `@elmeragroup/fuse/checkbox`. The Usage example on each component's page in [the docs](https://fuse.elmeragroup.no) shows its import.
 
-The root entry, `@elmeragroup/fuse`, re-exports `@elmeragroup/fuse/theme` and every component entry except the preview entries and those that import an optional peer, so `import { Button } from "@elmeragroup/fuse"` gives the same component. It includes the date components, which take `Temporal` values, so its type declarations name the global `Temporal` types. An app that type-checks with `skipLibCheck` off then needs TypeScript's Temporal lib. A component entry such as `@elmeragroup/fuse/button` names no `Temporal` type.
+The root entry, `@elmeragroup/fuse`, re-exports `@elmeragroup/fuse/theme` and every component entry except the chart entry and those that import an optional peer, so `import { Button } from "@elmeragroup/fuse"` gives the same component. It includes the date components, which take `Temporal` values, so its type declarations name the global `Temporal` types. An app that type-checks with `skipLibCheck` off then needs TypeScript's Temporal lib. A component entry such as `@elmeragroup/fuse/button` names no `Temporal` type.
 
 The root entry leaves these entries out, so import each from its subpath:
 
@@ -219,7 +219,7 @@ The root entry leaves these entries out, so import each from its subpath:
 - `@elmeragroup/fuse/theme-values` has the resolved light-scheme values of a theme and a density, for renderers without CSS custom properties, such as email.
 - `@elmeragroup/fuse/temporal-polyfill` is a bare import that installs `Temporal` where the engine has none. The date components read `Temporal`, and Fuse never installs it for you.
 - A component entry that imports an optional peer, which the app installs itself, such as `data-table` and `data-table-filter` with `@tanstack/react-table`, and `command-virtual` with `@tanstack/react-virtual`.
-- A preview entry. The page of a preview component in the docs shows its import.
+- `@elmeragroup/fuse/chart` has the charts. It depends on `d3-array` and `d3-shape`, which Fuse installs, and has its own stylesheet, `@elmeragroup/fuse/chart.css`.
 
 ## JavaScript
 

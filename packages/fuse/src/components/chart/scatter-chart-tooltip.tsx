@@ -36,7 +36,7 @@ import { pickPoint, tapPoint } from "./scatter-chart-surface";
 /**
  * Props for `ScatterChart.Tooltip`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ScatterChartTooltipProps = ChartLayerProps & {
   /**
@@ -54,14 +54,14 @@ export type ScatterChartTooltipProps = ChartLayerProps & {
 /**
  * Props for `ScatterChart.TooltipLabel`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartTooltipLabelProps = ChartDomProps<"span">;
 
 /**
  * Props for `ScatterChart.TooltipValue`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartTooltipValueProps = ChartDomProps<"span"> & {
   /** Which coordinate of the active point to print. */
@@ -103,7 +103,7 @@ function useActive(context: ScatterRootContextValue): number | null {
  * plot. Escape closes it and keeps the reader's place. It is hidden from screen readers, which read
  * the same values from the plot's option.
  *
- * @beta
+ * @public
  */
 export function ScatterChartTooltip({
   variant = "default",
@@ -272,7 +272,7 @@ function DefaultTooltip(): ReactElement {
 /**
  * The active point's series: its swatch and its label.
  *
- * @beta
+ * @public
  */
 export function ScatterChartTooltipLabel({
   render,
@@ -309,7 +309,7 @@ export function ScatterChartTooltipLabel({
 /**
  * One coordinate of the active point, x or y, in its format.
  *
- * @beta
+ * @public
  */
 export function ScatterChartTooltipValue({
   axis,

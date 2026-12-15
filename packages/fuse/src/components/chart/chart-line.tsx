@@ -22,7 +22,7 @@ import type { ChartCurve, ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Line`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartLineProps = ChartLayerProps & {
   /**
@@ -81,7 +81,7 @@ function readStroke(group: SVGGElement): number {
  * another way. A chart draws each series with one Line, and a second Line on the same `dataKey`
  * throws `series-drawn-twice` once it mounts.
  *
- * @beta
+ * @public
  */
 export function ChartLine({
   dataKey,

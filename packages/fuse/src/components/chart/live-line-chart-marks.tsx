@@ -17,7 +17,7 @@ import { WidestSizer } from "./live-line-chart-sizer";
 /**
  * Props for `LiveLineChart.Line`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartLineProps = ChartLayerProps & {
   /**
@@ -30,7 +30,7 @@ export type LiveLineChartLineProps = ChartLayerProps & {
 /**
  * Props for `LiveLineChart.Area`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartAreaProps = ChartLayerProps & {
   /** The curve through the readings. Pass the Line's curve, so the fill's edge meets the line. */
@@ -46,7 +46,7 @@ export type LiveLineChartAreaProps = ChartLayerProps & {
 /**
  * Props for `LiveLineChart.LiveDot`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartLiveDotProps = ChartLayerProps & {
   /**
@@ -59,7 +59,7 @@ export type LiveLineChartLiveDotProps = ChartLayerProps & {
 /**
  * Props for `LiveLineChart.Badge`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartBadgeProps = ChartLayerProps;
 
@@ -96,7 +96,7 @@ function useLivePath(part: string, curve: LiveLineChartCurve, kind: "line" | "ar
  * the readings leave the window, and its first drawing fades in. It is plot output, so it is
  * hidden from screen readers, which read the same readings from the plot's option and the table.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartLine({
   curve = "monotone",
@@ -115,7 +115,7 @@ export function LiveLineChartLine({
  * The area under the line, down to the plot's bottom edge, which scrolls with it. Mount it before
  * the Line, so the line paints over it.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartArea({
   curve = "monotone",
@@ -158,7 +158,7 @@ export function LiveLineChartArea({
  * cycle, as `Chart.ActiveDot`'s ping does, so the reader sees the feed is live, and the ring stops
  * while Root is `paused`.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartLiveDot({
   variant = "ping",
@@ -200,7 +200,7 @@ export function LiveLineChartLiveDot({
  * value that prints narrower leaves the plot where it was. It is hidden from screen readers, which
  * read the latest value from the description.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartBadge({ className, style }: LiveLineChartBadgeProps): ReactElement {
   const context = useLiveRoot("LiveLineChart.Badge");

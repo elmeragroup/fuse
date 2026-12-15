@@ -17,7 +17,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `ClockChart.Grid`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartGridProps = ChartLayerProps & {
   /** The rings' and spokes' line style. The zero ring stays solid. */
@@ -28,7 +28,7 @@ export type ClockChartGridProps = ChartLayerProps & {
  * The rings at the value ticks, the spokes at the cycle's labels, and a solid zero ring when the
  * domain spans 0. Every stroke keeps 1 px at any dial size.
  *
- * @beta
+ * @public
  */
 export function ClockChartGrid({ variant = "solid", className, style }: ClockChartGridProps): ReactElement {
   const { model, box } = usePolarContext("ClockChart.Grid", ["clock"]);

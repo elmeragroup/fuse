@@ -1,6 +1,7 @@
 /**
- * Packed checks of the preview chart entry that need no consumer install: tree shaking per
- * family and the growth rule in the published declarations.
+ * Packed checks of the chart entry and the root barrel that need no consumer install: tree shaking
+ * per chart family, what a root barrel import ships, and the growth rule in the published
+ * declarations.
  */
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,13 +29,11 @@ export async function readChartDisplays(page: Page): Promise<string[]> {
 }
 
 /**
- * The growth rule, verbatim. A consumer reads the preview label and this rule in the namespace
- * JSDoc, so the published declarations must carry it.
+ * The growth rule, verbatim. A consumer reads this rule in the namespace JSDoc, so the published
+ * declarations must carry it.
  */
 const GROWTH_RULE =
   "Every later chart change follows the growth rule. A new capability becomes a new part, a variant or datum-selector value, a `config` field, a Root prop that describes the data's shape or a Panel prop that mirrors one, Root state or a data attribute. It never becomes a boolean or mode prop on a part below Root.";
-
-const PREVIEW_LABEL = "Preview: names and props can change until Fuse's first stable release.";
 
 /** The namespace declarations `chart.d.ts` re-exports, which carry the rule in their JSDoc. */
 const NAMESPACE_DECLARATIONS = [
@@ -56,13 +55,12 @@ function commentProse(source: string): string {
 }
 
 /**
- * The preview label and the growth rule appear once per namespace constant in the packed
- * declarations. tsdown drops the facade's `@packageDocumentation` block from `chart.d.ts`, which
- * is why each namespace constant repeats both.
+ * The growth rule appears once per namespace constant in the packed declarations. tsdown drops the
+ * facade's `@packageDocumentation` block from `chart.d.ts`, which is why each namespace constant
+ * repeats it.
  *
  * @param extracted - The extracted tarball's `package/` directory.
- * @throws When a namespace declaration lacks the label or the rule, or `chart.d.ts` stops
- * re-exporting it.
+ * @throws When a namespace declaration lacks the rule, or `chart.d.ts` stops re-exporting it.
  */
 export function checkPackedGrowthRule(extracted: string): void {
   const facade = readFileSync(join(extracted, "chart.d.ts"), "utf8");
@@ -71,14 +69,8 @@ export function checkPackedGrowthRule(extracted: string): void {
     if (!facade.includes(specifier)) {
       throw new Error(`chart.d.ts does not re-export ${specifier}`);
     }
-    const prose = commentProse(readFileSync(join(extracted, file), "utf8"));
-    for (const [name, text] of [
-      ["preview label", PREVIEW_LABEL],
-      ["growth rule", GROWTH_RULE],
-    ] as const) {
-      if (!prose.includes(text)) {
-        throw new Error(`${file} lacks the ${name} in its JSDoc`);
-      }
+    if (!commentProse(readFileSync(join(extracted, file), "utf8")).includes(GROWTH_RULE)) {
+      throw new Error(`${file} lacks the growth rule in its JSDoc`);
     }
   }
 }
@@ -90,14 +82,28 @@ type Route = {
   readonly imports: readonly string[];
 };
 
+/**
+ * Bundles one route. Its source names the packed chart entry as `<chart>` and the packed root
+ * barrel as `<root>`.
+ */
 async function bundleRoute(extracted: string, work: string, name: string, source: string): Promise<Route> {
   const input = join(work, `${name}.js`);
-  writeFileSync(input, source.replace("<chart>", JSON.stringify(join(extracted, "chart.js"))));
+  writeFileSync(
+    input,
+    source
+      .replace("<chart>", JSON.stringify(join(extracted, "chart.js")))
+      .replace("<root>", JSON.stringify(join(extracted, "index.js")))
+  );
   const bundle = await rolldown({
     input,
     platform: "browser",
     // Only Fuse's own modules are under test, so every package import stays external.
     external: (id) => !id.startsWith(".") && !id.startsWith("/"),
+    // A route keeps no `"use client"` directive, and nothing here reads one. The root barrel
+    // reaches every client module, so its routes would print one warning for each.
+    onLog(level, log, handler) {
+      if (log.code !== "MODULE_LEVEL_DIRECTIVE") handler(level, log);
+    },
   });
   try {
     const { output } = await bundle.generate({ format: "esm", minify: true });
@@ -120,13 +126,15 @@ function modulesMatching(route: Route, pattern: RegExp): string[] {
 }
 
 /**
- * What a route must not ship: Fuse modules by file name, and package imports by specifier. Every
- * package import stays external in these bundles, so Base UI's tooltip and toggle group, which
- * carry its floating-ui code, show as imports.
+ * What a route must not ship: Fuse modules by file name or by folder, and package imports by
+ * specifier. Every package import stays external in these bundles, so Base UI's tooltip and toggle
+ * group, which carry its floating-ui code, show as imports.
  */
 type Forbidden = {
   readonly label: string;
   readonly module?: RegExp;
+  /** Matches a module's whole path, for a rule about every module of a folder. */
+  readonly folder?: RegExp;
   readonly external?: RegExp;
   /** A string the code of a part carries, such as its `data-slot`, in whichever quotes minifying picks. */
   readonly text?: RegExp;
@@ -329,9 +337,10 @@ const POLAR_FAMILIES = [
 
 /** The labels of the forbidden code a route ships, each with what it matched. */
 function shipped(route: Route, forbidden: readonly Forbidden[]): string[] {
-  return forbidden.flatMap(({ label, module, external, text }) => {
+  return forbidden.flatMap(({ label, module, folder, external, text }) => {
     const matched = [
       ...(module === undefined ? [] : modulesMatching(route, module)),
+      ...(folder === undefined ? [] : route.modules.filter((id) => folder.test(id))),
       ...(external === undefined ? [] : route.imports.filter((id) => external.test(id))),
       ...(text?.exec(route.code)?.slice(0, 1) ?? []),
     ];
@@ -558,6 +567,65 @@ export async function checkPackedChartBundles(extracted: string): Promise<string
       throw new Error(`the radar namespace route trips no item rule for ${seriesBlind.join(", ")}`);
     }
     return `Packed chart routes: Chart.Root and BarChart.Root emit ${String(Buffer.byteLength(chart.code))} identical UTF-8 bytes from ${String(chart.modules.length)} modules, the bar route reaches ${String(bars.modules.length)} modules with no Tooltip, Table, LegendToggleGroup or floating-ui code, its control trips all ${String(BAR_ROUTE_FORBIDDEN.length)} rules, PieChart.Root reaches ${String(pie.modules.length)} modules, ScatterChart.Root reaches ${String(scatter.modules.length)} modules and LiveLineChart.Root ${String(live.modules.length)}, both with no cartesian code, no cartesian route ships scatter or live line code, ${String(polar.length)} polar routes ship no cartesian geometry, and ${String(PART_ROUTES.length)} single-part routes (${PART_ROUTES.map(({ part }) => part).join(", ")}) ship no other part, each rule tripped by its control`;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** Tour's modules, the package's and core's, which only a route that names a tour export ships. */
+const BARREL_TOUR_FORBIDDEN: readonly Forbidden[] = [
+  { label: "tour modules", folder: /\/(components|dom)\/tour\//u },
+];
+
+/** The chart entry's modules and its two libraries, which the root barrel never re-exports. */
+const BARREL_CHART_FORBIDDEN: readonly Forbidden[] = [
+  { label: "chart modules", folder: /\/(components|dom)\/chart\//u },
+  { label: "d3", external: /^d3-/u },
+];
+
+/**
+ * Bundles routes against the packed root barrel, `index.js`, which re-exports the tour entry and
+ * not the chart entry. A route that imports only `Button` from the barrel must ship no tour module,
+ * no chart module and no d3 import. A route that imports `Tour` from the barrel must trip the tour
+ * rule, and a route that imports `Chart` from the chart entry must trip the chart rules, so a
+ * detector that stops seeing them fails too. The oracle is rolldown's module and import lists per
+ * chunk.
+ *
+ * @param extracted - The extracted tarball's `package/` directory.
+ * @returns A summary line.
+ * @throws When the Button route ships tour or chart code, or a control route trips no rule.
+ */
+export async function checkPackedBarrelRoutes(extracted: string): Promise<string> {
+  const work = mkdtempSync(join(tmpdir(), "fuse-barrel-routes-"));
+  try {
+    const [button, tour, chart] = await Promise.all([
+      bundleRoute(extracted, work, "barrel-button", "export { Button } from <root>;\n"),
+      bundleRoute(
+        extracted,
+        work,
+        "barrel-tour",
+        "import { Tour } from <root>;\nexport const parts = [Tour.Provider, Tour.Popup];\n"
+      ),
+      bundleRoute(
+        extracted,
+        work,
+        "barrel-chart-control",
+        "import { Chart } from <chart>;\nexport const parts = [Chart.Root, Chart.Line];\n"
+      ),
+    ]);
+    const leaks = shipped(button, [...BARREL_TOUR_FORBIDDEN, ...BARREL_CHART_FORBIDDEN]);
+    if (leaks.length > 0) {
+      throw new Error(`the Button route from the root barrel ships ${leaks.join("; ")}`);
+    }
+    const tourBlind = blindRules(tour, BARREL_TOUR_FORBIDDEN);
+    if (tourBlind.length > 0) {
+      throw new Error(`the Tour route from the root barrel trips no rule for ${tourBlind.join(", ")}`);
+    }
+    const chartBlind = blindRules(chart, BARREL_CHART_FORBIDDEN);
+    if (chartBlind.length > 0) {
+      throw new Error(`the Chart route from the chart entry trips no rule for ${chartBlind.join(", ")}`);
+    }
+    return `Packed root barrel routes: Button reaches ${String(button.modules.length)} modules with no tour module, chart module or d3 import, the Tour route reaches ${String(tour.modules.length)} and trips the tour rule, and the Chart route from the chart entry reaches ${String(chart.modules.length)} and trips both chart rules`;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

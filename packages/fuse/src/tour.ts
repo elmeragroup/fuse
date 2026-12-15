@@ -1,6 +1,5 @@
 /**
- * Fuse tours: a sequence of popups that point at parts of a page. Preview: names and props can
- * change until Fuse's first stable release.
+ * Fuse tours: a sequence of popups that point at parts of a page.
  *
  * Every later tour change follows the growth rule. A new capability becomes a new part, a hook, a
  * definition field or a Provider prop. It never becomes a boolean or mode prop on a part.
@@ -15,7 +14,7 @@
  */
 // This is the source entry facade for `@elmeragroup/fuse/tour`. It holds explicit named re-exports
 // and no `export *`, local declaration or directive. The exports and barrel generators discover
-// this file. It stays out of the root barrel while it carries the preview label.
+// this file.
 export { Tour } from "./components/tour/tour-namespace";
 export { useTour, useTourStep, useTourStepDone, useAutoStartTour } from "./components/tour/tour-provider";
 export { defineTour, tourStepKey } from "@elmeragroup/fuse-core/components/tour/tour-definition";

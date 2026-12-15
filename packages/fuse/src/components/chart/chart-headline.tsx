@@ -13,14 +13,14 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `Chart.Headline`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartHeadlineProps = ChartDomProps<"div">;
 
 /**
  * Props for `Chart.Takeaway`, a `p` with Base UI's `render` whose children stay text.
  *
- * @beta
+ * @public
  */
 export type ChartTakeawayProps = Omit<ChartDomProps<"p">, "children"> & {
   /** The takeaway sentence. Interpolated strings and numbers pass, and elements fail the type. */
@@ -34,7 +34,7 @@ export type ChartTakeawayProps = Omit<ChartDomProps<"p">, "children"> & {
  * sets its figure, and every child after the first takes the small muted paragraph role of the
  * card's caption.
  *
- * @beta
+ * @public
  */
 export function ChartHeadline({ render, className, children, ...props }: ChartHeadlineProps): ReactElement {
   const element = useRender({
@@ -49,7 +49,7 @@ export function ChartHeadline({ render, className, children, ...props }: ChartHe
  * The takeaway in words, such as `Prisen er lavest kl. 03`. Fuse never writes one and never copies
  * it into the description. It takes the theme's default paragraph role.
  *
- * @beta
+ * @public
  */
 export function ChartTakeaway({ render, className, children, ...props }: ChartTakeawayProps): ReactElement {
   const text = Array.isArray(children) ? children.join("") : String(children);

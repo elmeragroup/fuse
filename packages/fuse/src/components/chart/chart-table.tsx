@@ -15,7 +15,7 @@ import type { ChartTableProps } from "./chart-table-body";
  * by calendar period, and carries one column per series and per multi-series stack total. Its
  * `TableColumn` children render once in the header row and once in each body row.
  *
- * @beta
+ * @public
  */
 export function ChartTable(props: ChartTableProps): ReactElement {
   const context = useChartRoot("Chart.Table");

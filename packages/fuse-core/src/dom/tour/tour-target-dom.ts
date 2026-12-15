@@ -6,7 +6,7 @@ import { isShadowRoot } from "../dom-node";
 /**
  * The attribute plain HTML marks a step's element with: `data-tour-step="<tourId>.<stepId>"`.
  *
- * @beta
+ * @public
  */
 export const TOUR_STEP_ATTRIBUTE = "data-tour-step";
 

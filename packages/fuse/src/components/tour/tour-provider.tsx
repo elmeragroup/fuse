@@ -74,7 +74,7 @@ export function useTourController(): TourController {
 /**
  * Props for `Tour.Provider`.
  *
- * @beta
+ * @public
  */
 export type TourProviderProps = {
   /**
@@ -111,7 +111,7 @@ export type TourProviderProps = {
  * The tour session for the app inside it. It renders only its children, and a run re-renders only
  * the tour parts and hooks whose answer changes, never the rest of the app.
  *
- * @beta
+ * @public
  */
 export function TourProvider({
   storage,
@@ -135,7 +135,7 @@ export function TourProvider({
  *
  * @template S - The tour's step ids.
  *
- * @beta
+ * @public
  */
 export type TourHandle<S extends string> = {
   /** The tour's state. It is `"unknown"` until storage answers, except for a tour with a status. */
@@ -179,7 +179,7 @@ export type TourHandle<S extends string> = {
  * @param tour - The tour.
  * @returns The tour's state and controls.
  *
- * @beta
+ * @public
  */
 export function useTour<S extends string>(tour: TourDefinition<S>): TourHandle<S> {
   const controller = useTourController();
@@ -241,7 +241,7 @@ export function useTour<S extends string>(tour: TourDefinition<S>): TourHandle<S
  * @param step - The step.
  * @returns Whether the step is done.
  *
- * @beta
+ * @public
  */
 export function useTourStepDone<S extends string>(tour: TourDefinition<S>, step: NoInfer<S>): boolean {
   const controller = useTourController();
@@ -254,7 +254,7 @@ export function useTourStepDone<S extends string>(tour: TourDefinition<S>, step:
 /**
  * Options for `useAutoStartTour`.
  *
- * @beta
+ * @public
  */
 export type AutoStartTourOptions = {
   /**
@@ -276,7 +276,7 @@ export type AutoStartTourOptions = {
  * @param tour - The tour.
  * @param options - The delay and whether it is on.
  *
- * @beta
+ * @public
  */
 export function useAutoStartTour(tour: TourDefinition, options: AutoStartTourOptions = {}): void {
   const { delayMs = 500, enabled = true } = options;
@@ -297,7 +297,7 @@ export function useAutoStartTour(tour: TourDefinition, options: AutoStartTourOpt
 /**
  * What `useTourStep` returns.
  *
- * @beta
+ * @public
  */
 export type TourStepBinding = {
   /** The ref to put on the step's element. */
@@ -316,7 +316,7 @@ export type TourStepBinding = {
  * @param words - The step's title, description and placement. They override the definition's.
  * @returns The ref for the element, and whether the step is on screen.
  *
- * @beta
+ * @public
  */
 export function useTourStep<S extends string>(
   tour: TourDefinition<S>,

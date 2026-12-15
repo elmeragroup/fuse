@@ -38,7 +38,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `PieChart.Labels`, a closed part.
  *
- * @beta
+ * @public
  */
 export type PieChartLabelsProps = ChartLayerProps & {
   /**
@@ -62,7 +62,7 @@ export type PieChartLabelsProps = ChartLayerProps & {
  * beside the dial. As the slices sweep in or tween to new data, each label and its leader follow their
  * slice, and an inside label's value and share read in the slice's on-color.
  *
- * @beta
+ * @public
  */
 export function PieChartLabels({
   position = "inside",

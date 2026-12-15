@@ -9,7 +9,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `ClockChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type ClockChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The loader's name. Defaults to the dictionary's "Laster diagram". */
@@ -20,7 +20,7 @@ export type ClockChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "r
  * A loading placeholder that renders in place of `ClockChart.Root`, such as a Suspense
  * fallback. One Fuse Skeleton annulus sketches the dial, and one Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function ClockChartSkeleton({ label, ...props }: ClockChartSkeletonProps): ReactElement {
   return (

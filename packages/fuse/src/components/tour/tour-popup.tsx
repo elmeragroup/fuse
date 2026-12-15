@@ -140,7 +140,7 @@ function stepAnchor(element: Element | null): VirtualAnchor {
 /**
  * Props for `Tour.Popup`, Base UI's popover popup props and the positioner props.
  *
- * @beta
+ * @public
  */
 export type TourPopupProps = ComponentProps<typeof PopoverPrimitive.Popup> & {
   /** The tour whose steps the popup shows. A popup shows nothing for another tour's run. */
@@ -185,7 +185,7 @@ export type TourPopupProps = ComponentProps<typeof PopoverPrimitive.Popup> & {
  * user moved it. Between steps the popup glides from one element to the next, unless the user asks
  * for reduced motion.
  *
- * @beta
+ * @public
  */
 export function TourPopup(props: TourPopupProps): ReactElement {
   const controller = useTourController();

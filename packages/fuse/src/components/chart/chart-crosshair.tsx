@@ -20,7 +20,7 @@ import type { ChartLayerProps } from "./chart-types";
  * Props for `Chart.Crosshair`, a closed part. The Crosshairs of several Panels share one active
  * slot, so they move as one crosshair.
  *
- * @beta
+ * @public
  */
 export type ChartCrosshairProps = ChartLayerProps & {
   /**
@@ -50,7 +50,7 @@ export type ChartCrosshairProps = ChartLayerProps & {
  * user prefers reduced motion, and fades at both ends by default. A key step moves it at once.
  * Active dots glide with it.
  *
- * @beta
+ * @public
  */
 export function ChartCrosshair({
   variant,

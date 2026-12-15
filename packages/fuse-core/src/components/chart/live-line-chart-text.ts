@@ -21,7 +21,7 @@ import type { LivePoint, LiveSpan } from "./layout/live-window";
  * The formats a live line chart prints a reading's time in: a time preset or Intl options, but no
  * range preset, `"hour-range"` or `"time-range"`, since a reading is an instant with no span.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartTimeFormat = Exclude<XFormat, "hour-range" | "time-range">;
 

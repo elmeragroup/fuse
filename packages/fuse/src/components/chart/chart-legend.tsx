@@ -28,7 +28,7 @@ import type {
 /**
  * Props for `Chart.Legend`, a `ul` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartLegendProps = ChartDomProps<"ul"> & {
   /**
@@ -41,7 +41,7 @@ export type ChartLegendProps = ChartDomProps<"ul"> & {
 /**
  * Props for `Chart.LegendItem`, an `li` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartLegendItemProps = ChartDomProps<"li"> & {
   /**
@@ -54,7 +54,7 @@ export type ChartLegendItemProps = ChartDomProps<"li"> & {
 /**
  * Props for `Chart.LegendValue`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartLegendValueProps = ChartDomProps<"span"> & {
   /** The series to print. Inside a LegendItem template the item supplies it. */
@@ -71,7 +71,7 @@ export type ChartLegendValueProps = ChartDomProps<"span"> & {
 /**
  * Props for `Chart.LegendShare`, a `span` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartLegendShareProps = ChartDomProps<"span"> & {
   /** The series to print. Inside a LegendItem template the item supplies it. */
@@ -83,7 +83,7 @@ export type ChartLegendShareProps = ChartDomProps<"span"> & {
 /**
  * Props for `Chart.LegendToggleGroup`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartLegendToggleGroupProps = ChartLayerProps & {
   /** The group's name. Defaults to the dictionary's `Serier`. */
@@ -102,7 +102,7 @@ export type ChartLegendToggleGroupProps = ChartLayerProps & {
 /**
  * Props for `Chart.LegendToggle`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartLegendToggleProps = ChartLayerProps & {
   /** The series the toggle selects. An unknown key throws `unknown-key`. */
@@ -118,7 +118,7 @@ export type ChartLegendToggleProps = ChartLayerProps & {
  * label and swatch. The list is visible text, so screen readers read it, and its swatches are
  * decoration.
  *
- * @beta
+ * @public
  */
 export function ChartLegend({
   side = "bottom",
@@ -203,7 +203,7 @@ function LegendEntry({
  * Inside a threshold side's item, a Swatch or a SeriesLabel of its series shows the side's paint
  * and label, while a LegendValue and a LegendShare print the whole series' value and share.
  *
- * @beta
+ * @public
  */
 export function ChartLegendItem({
   dataKey,
@@ -240,7 +240,7 @@ export function ChartLegendItem({
  * radial charts it is the category's value. It renders once per change of the active slot, never on
  * a pointer move inside one slot.
  *
- * @beta
+ * @public
  */
 export function ChartLegendValue({
   dataKey,
@@ -266,7 +266,7 @@ export function ChartLegendValue({
  * The series total's share of every series' total over the effective window, or the slice's share
  * in a pie. The legend's shares round together, so they sum to 100 %.
  *
- * @beta
+ * @public
  */
 export function ChartLegendShare({
   dataKey,
@@ -294,7 +294,7 @@ export function ChartLegendShare({
  * the selection. While the group is mounted, Enter on the plot's option and a plot click select a
  * series too. Each change announces the selection through Root's status region.
  *
- * @beta
+ * @public
  */
 export function ChartLegendToggleGroup({
   "aria-label": ariaLabel,
@@ -332,7 +332,7 @@ export function ChartLegendToggleGroup({
  * what they see. Hovering or focusing it highlights its series through Root's attributes, which
  * renders nothing in React.
  *
- * @beta
+ * @public
  */
 export function ChartLegendToggle({
   dataKey,

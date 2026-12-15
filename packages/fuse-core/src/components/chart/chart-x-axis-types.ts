@@ -12,7 +12,7 @@ import type { ValueFormat } from "./format/value-format";
  * type that cannot be narrowed accepts any x.
  *
  * @template TX - The type of the x column.
- * @beta
+ * @public
  */
 export type ChartXValue<TX> = [TX] extends [string]
   ? TX
@@ -24,14 +24,14 @@ export type ChartXValue<TX> = [TX] extends [string]
  * The first and last slot of a window, both inclusive.
  *
  * @template TX - The type of the x column.
- * @beta
+ * @public
  */
 export type ChartXRange<TX> = readonly [first: ChartXValue<TX>, last: ChartXValue<TX>];
 
 /**
  * The time-axis props other than `interval`. A wrapper uses this helper to type its props.
  *
- * @beta
+ * @public
  */
 export type ChartTimeFields = {
   /**
@@ -62,7 +62,7 @@ export type ChartTimeFields = {
  * takes every time prop as optional, which a wrapper typed with the default parameters relies on.
  *
  * @template TX - The type of the x column.
- * @beta
+ * @public
  */
 export type ChartTimeAxisProps<TX> = [TX] extends [string]
   ? {
@@ -97,7 +97,7 @@ export type ChartTimeAxisProps<TX> = [TX] extends [string]
  * linear axis share, true of both, and `ChartLinearScaleProps` narrows its type.
  *
  * @template TX - The type of the x column.
- * @beta
+ * @public
  */
 export type ChartSlotScaleProps<TX> = {
   /**
@@ -158,7 +158,7 @@ export type ChartSlotScaleProps<TX> = {
  * `Chart.Area`, and a `Chart.Bar` under it throws `bar-on-linear-axis`. The props it shares with a
  * slot axis are documented on `ChartSlotScaleProps`. A wrapper uses this helper to type its props.
  *
- * @beta
+ * @public
  */
 export type ChartLinearScaleProps = {
   xScale: "linear";
@@ -185,7 +185,7 @@ export type ChartLinearScaleProps = {
  * The kinds of x axis a props type admits: "slot", a time or category axis whose slots sit in band
  * or point cells, and "linear", which places each row at its x number.
  *
- * @beta
+ * @public
  */
 export type ChartXAxisKind = "slot" | "linear";
 
@@ -197,7 +197,7 @@ export type ChartXAxisKind = "slot" | "linear";
  *
  * @template TX - The type of the x column.
  * @template TAxis - The kinds of x axis the props admit.
- * @beta
+ * @public
  */
 export type ChartXScaleProps<TX, TAxis extends ChartXAxisKind = ChartXAxisKind> =
   | ("slot" extends TAxis ? ChartSlotScaleProps<TX> : never)

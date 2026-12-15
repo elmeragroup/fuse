@@ -11,7 +11,7 @@ import type { ChartPoint } from "./chart-types";
  *
  * @returns The active point, or null.
  * @throws When no `Chart.Root` encloses the caller, as `part-outside-root`.
- * @beta
+ * @public
  */
 export function useChartPoint(): ChartPoint | null {
   const readout = useChartReadout("useChartPoint");

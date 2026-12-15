@@ -59,7 +59,7 @@ import { ScatterStatus, ScatterSurface } from "./scatter-chart-surface";
  * @template TXKey - The x column, inferred from `xKey`.
  * @template TYKey - The y column, inferred from `yKey`.
  * @template TSeriesKey - The series column, inferred from `seriesKey`.
- * @beta
+ * @public
  */
 export type ScatterChartRootProps<
   TRow extends ChartRowOf<TRow> = { readonly [key: string]: string | number | null | undefined },
@@ -168,7 +168,7 @@ function markActive(root: HTMLElement, store: ScatterStore): void {
  * @throws A `ChartDataError` of rule `non-finite-x`, `non-finite-y` or `unknown-series` in
  *   development, for the first row that breaks the rule. Production skips such rows and warns once
  *   per rule and column.
- * @beta
+ * @public
  */
 export function ScatterChartRoot<
   TRow extends ChartRowOf<TRow>,

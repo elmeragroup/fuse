@@ -32,7 +32,7 @@ import type {
  * Props for `Sparkline`, a closed part. `start`, `interval` and `timeZone` come together or not at
  * all.
  *
- * @beta
+ * @public
  */
 export type SparklineProps = ChartLayerProps & {
   /** The svg's id. */
@@ -273,7 +273,7 @@ function Bar({
  * `SparklineHover`, once it hydrates, one crosshair, one dot and one band glide from value to value
  * on a spring instead.
  *
- * @beta
+ * @public
  */
 export function Sparkline(props: SparklineProps): ReactElement {
   const {

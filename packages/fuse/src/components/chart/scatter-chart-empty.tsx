@@ -13,14 +13,14 @@ import { useScatterRoot } from "./scatter-chart-context";
 /**
  * Props for `ScatterChart.Empty`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ScatterChartEmptyProps = ChartDomProps<"div">;
 
 /**
  * Props for `ScatterChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type ScatterChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The loader's name. The dictionary's "Laster diagram" is the default. */
@@ -31,7 +31,7 @@ export type ScatterChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | 
  * Fuse Empty in the plot cell, shown when the chart has no point. Its default children are the
  * dictionary's "Ingen data for perioden". While any point draws it renders nothing.
  *
- * @beta
+ * @public
  */
 export function ScatterChartEmpty(props: ScatterChartEmptyProps): ReactElement {
   const { locale, model } = useScatterRoot("ScatterChart.Empty");
@@ -42,7 +42,7 @@ export function ScatterChartEmpty(props: ScatterChartEmptyProps): ReactElement {
  * A loading placeholder that renders in place of Root, such as a Suspense fallback. Its dots
  * are Fuse Skeleton shapes that readers skip, and one Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function ScatterChartSkeleton({ label, ...props }: ScatterChartSkeletonProps): ReactElement {
   return (

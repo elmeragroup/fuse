@@ -1,5 +1,5 @@
 /**
- * Fuse charts. Preview: names and props can change until Fuse's first stable release.
+ * Fuse charts.
  *
  * Every later chart change follows the growth rule. A new capability becomes a new part, a variant
  * or datum-selector value, a `config` field, a Root prop that describes the data's shape or a Panel
@@ -15,7 +15,8 @@
  */
 // This is the source entry facade for `@elmeragroup/fuse/chart`. It holds explicit named re-exports
 // and no `export *`, local declaration or directive. The exports and barrel generators discover
-// this file. It stays out of the root barrel while it carries the preview label.
+// this file. It stays out of the root barrel for good; see `OPT_IN_COMPONENT_ENTRIES` in
+// `scripts/entries.ts`.
 export { Chart, AreaChart, BarChart, LineChart } from "./components/chart/chart-namespace";
 export { PieChart } from "./components/chart/pie-chart-namespace";
 export { RadialChart } from "./components/chart/radial-chart-namespace";

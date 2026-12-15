@@ -37,7 +37,7 @@ import { useClockPlacement, useClockSeries } from "./clock-chart-part";
 /**
  * Props for `ClockChart.Column`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartColumnProps = ChartLayerProps & {
   /**
@@ -94,7 +94,7 @@ function drawColumns(group: SVGGElement, look: ColumnLook | null, values: MarkVa
  * paint group at any slot count, and past 2,000 slots they decimate by M4 to the dial's
  * circumference.
  *
- * @beta
+ * @public
  */
 export function ClockChartColumn({
   dataKey,

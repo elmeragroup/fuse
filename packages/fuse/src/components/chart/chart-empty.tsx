@@ -9,7 +9,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `Chart.Empty`, a `div` with Base UI's `render`.
  *
- * @beta
+ * @public
  */
 export type ChartEmptyProps = ChartDomProps<"div">;
 
@@ -19,7 +19,7 @@ export type ChartEmptyProps = ChartDomProps<"div">;
  * its own slots and spacing. Its default children are the dictionary's "Ingen data for perioden".
  * While any slot holds a reading it renders nothing.
  *
- * @beta
+ * @public
  */
 export function ChartEmpty(props: ChartEmptyProps): ReactElement {
   const { locale, empty } = useChartReadout("Chart.Empty");

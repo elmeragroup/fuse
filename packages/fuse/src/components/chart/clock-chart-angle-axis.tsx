@@ -19,7 +19,7 @@ import { PlacedLabel } from "./clock-chart-placed-label";
 /**
  * Props for `ClockChart.AngleAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartAngleAxisProps = ChartLayerProps & {
   /**
@@ -36,7 +36,7 @@ export type ClockChartAngleAxisProps = ChartLayerProps & {
  * widths of the text they print, a `format`'s included, and keep the cycle's first label. They take
  * the frame's gutter beside the dial.
  *
- * @beta
+ * @public
  */
 export function ClockChartAngleAxis({ format, className, style }: ClockChartAngleAxisProps): ReactElement {
   const { model, box, kernel } = usePolarContext("ClockChart.AngleAxis", ["clock"]);

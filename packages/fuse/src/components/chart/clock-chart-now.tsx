@@ -25,7 +25,7 @@ const NOW_CHIP = 4;
 /**
  * Props for `ClockChart.Now`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ClockChartNowProps = ChartLayerProps & {
   /**
@@ -43,7 +43,7 @@ export type ClockChartNowProps = ChartLayerProps & {
  * its center text. Otherwise the hand and its dot mark Now alone, as the center names the slot.
  * It draws nothing when `now` lies outside the cycle.
  *
- * @beta
+ * @public
  */
 export function ClockChartNow({
   label,

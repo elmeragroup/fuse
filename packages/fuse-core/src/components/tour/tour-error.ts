@@ -4,7 +4,7 @@
 /**
  * Where an error reported to `onError` came from.
  *
- * @beta
+ * @public
  */
 export type TourErrorSource = "storage" | "part" | "callback" | "tour";
 
@@ -12,7 +12,7 @@ export type TourErrorSource = "storage" | "part" | "callback" | "tour";
  * An error the tour caught and reported to `onError`, in place of throwing into the page. `cause`
  * holds what was thrown.
  *
- * @beta
+ * @public
  */
 export class TourError extends Error {
   /** The error's tag. */

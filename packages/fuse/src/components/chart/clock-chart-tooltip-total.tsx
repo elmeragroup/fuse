@@ -18,7 +18,7 @@ import { TooltipTotalRow } from "./chart-tooltip-total-row";
  * A tooltip row with one stack's net total at the active slot, followed by the incomplete word when
  * a part is missing. A `stack` that names no stack of two or more series throws `unknown-key`.
  *
- * @beta
+ * @public
  */
 export function ClockChartTooltipTotal(props: ChartTooltipTotalProps): ReactElement {
   const { model, kernel } = usePolarContext("ClockChart.TooltipTotal", ["clock"]);

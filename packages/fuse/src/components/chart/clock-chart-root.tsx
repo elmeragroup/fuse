@@ -49,7 +49,7 @@ import type {
  * @template TConfig - The config, inferred with its literal keys.
  * @template TXKey - The instant column, inferred from `xKey`.
  * @template TCycle - The dial's cycle, inferred from `cycle`.
- * @beta
+ * @public
  */
 export type ClockChartRootProps<
   TRow extends ChartRowOf<TRow> = ChartRow,
@@ -159,7 +159,7 @@ export type ClockChartRootProps<
  * @template TConfig - The config, inferred with its literal keys.
  * @template TXKey - The instant column, inferred from `xKey`.
  * @template TCycle - The dial's cycle, inferred from `cycle`.
- * @beta
+ * @public
  */
 export function ClockChartRoot<
   TRow extends ChartRowOf<TRow>,

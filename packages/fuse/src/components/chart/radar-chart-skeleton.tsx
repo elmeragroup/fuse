@@ -9,7 +9,7 @@ import type { ChartDomProps } from "./chart-types";
 /**
  * Props for `RadarChart.Skeleton`, a `div` without `render` or children.
  *
- * @beta
+ * @public
  */
 export type RadarChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "render"> & {
   /** The loader's name. The dictionary's "Laster diagram" is the default. */
@@ -20,7 +20,7 @@ export type RadarChartSkeletonProps = Omit<ChartDomProps<"div">, "children" | "r
  * A loading placeholder that renders in place of `RadarChart.Root`, such as a Suspense
  * fallback. One Fuse Skeleton hexagon sketches the polygons, and one Fuse Loader names the wait.
  *
- * @beta
+ * @public
  */
 export function RadarChartSkeleton({ label, ...props }: RadarChartSkeletonProps): ReactElement {
   return (

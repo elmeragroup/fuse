@@ -47,7 +47,7 @@ import type { ChartLayerProps, ChartTone, ChartX, ValueFormat, XFormat } from ".
  * and an `x` line through the interval's label preset. Under `xScale="linear"` an `x` line marks any
  * number at its true place, between rows too, and prints it in Root's `xFormat`.
  *
- * @beta
+ * @public
  */
 export type ChartReferenceLineProps = ChartLayerProps &
   (
@@ -93,7 +93,7 @@ export type ChartReferenceLineProps = ChartLayerProps &
  * Under `xScale="linear"` an x band runs between any two numbers at their true places, such as a
  * tariff step from 5 to 10 kW, and prints them in Root's `xFormat`.
  *
- * @beta
+ * @public
  */
 export type ChartReferenceAreaProps = ChartLayerProps &
   (
@@ -304,7 +304,7 @@ function useReferenceMark(
  * Root's `yInclude` when it may sit outside the data, because Root never reads its children, and a
  * development build warns with `reference-outside-domain` when it does.
  *
- * @beta
+ * @public
  */
 export function ChartReferenceLine({
   label,
@@ -387,7 +387,7 @@ export function ChartReferenceLine({
  * A band between two values or two x values, such as a tariff step. Readers hear it as a visually
  * hidden sentence with the range. Both ends are inclusive.
  *
- * @beta
+ * @public
  */
 export function ChartReferenceArea({
   label,

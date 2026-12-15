@@ -16,7 +16,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Glow`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartGlowProps = ChartLayerProps & {
   /** The marks to glow. */
@@ -26,7 +26,7 @@ export type ChartGlowProps = ChartLayerProps & {
 /**
  * Props for `Chart.Reveal`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartRevealProps = ChartLayerProps & {
   /** The marks to reveal. */
@@ -38,7 +38,7 @@ export type ChartRevealProps = ChartLayerProps & {
  * shape. Each bar series casts a halo of its own color at half alpha, and each line or area series
  * one at full alpha.
  *
- * @beta
+ * @public
  */
 export function ChartGlow({ className, style, children }: ChartGlowProps): ReactElement {
   return (
@@ -67,7 +67,7 @@ function masked(element: Element): SVGElement[] {
  * step, showing, a commit and reduced motion place it at once, and a pointer move renders nothing
  * in React.
  *
- * @beta
+ * @public
  */
 export function ChartReveal({ className, style, children }: ChartRevealProps): ReactElement {
   const context = useChartRoot("Chart.Reveal");

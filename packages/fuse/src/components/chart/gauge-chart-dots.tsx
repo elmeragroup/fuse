@@ -27,7 +27,7 @@ import { useGaugePainter } from "./gauge-chart-painter";
 /**
  * Props for `GaugeChart.Dots`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartDotsProps = ChartLayerProps & {
   /** The dots' color role. */
@@ -52,7 +52,7 @@ const drawDots = (layer: SVGGElement, { rings }: DotsLayout): GaugeDrawing => do
  * faint. `variant="fade"` dims each ring further toward the center. It sweeps with the fill in
  * every frame, so a gauge may draw it alone, without a Track or a Fill.
  *
- * @beta
+ * @public
  */
 export function GaugeChartDots({
   color = "chart-1",

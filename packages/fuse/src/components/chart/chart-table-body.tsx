@@ -24,7 +24,7 @@ import type { ChartLayerProps } from "./chart-types";
 /**
  * Props for `Chart.Table`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartTableProps = ChartLayerProps & {
   /** The table's caption, in place of the generated one, which names the chart and the period. */

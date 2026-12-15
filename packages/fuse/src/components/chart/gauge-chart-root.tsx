@@ -44,7 +44,7 @@ import type { ChartAccessibleName, ChartFigureProps, ValueFormat } from "./chart
 /**
  * Props for `GaugeChart.Root`, the root of a gauge: one reading on a dial from `min` to `max`.
  *
- * @beta
+ * @public
  */
 export type GaugeChartRootProps = ChartAccessibleName &
   ChartFigureProps & {
@@ -104,7 +104,7 @@ function drawReading(_cell: HTMLDivElement, frame: GaugeFrame, values: MarkValue
  * value sweeps on from wherever the dial shows over `--chart-update`. Reduced motion and print
  * draw the reading at rest at once.
  *
- * @beta
+ * @public
  */
 export function GaugeChartRoot(props: GaugeChartRootProps): ReactElement {
   const {

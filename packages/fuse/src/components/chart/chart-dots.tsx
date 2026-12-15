@@ -54,7 +54,7 @@ import type { ChartDatum, ChartLayerProps, ValueFormat } from "./chart-types";
 /**
  * Props for `Chart.Dots`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartDotsProps = ChartLayerProps & {
   /** The series whose readings get a dot. */
@@ -69,7 +69,7 @@ export type ChartDotsProps = ChartLayerProps & {
 /**
  * Props for `Chart.ActiveDot`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartActiveDotProps = ChartLayerProps & {
   /**
@@ -85,7 +85,7 @@ export type ChartActiveDotProps = ChartLayerProps & {
 /**
  * Props for `Chart.Marker`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartMarkerProps = ChartLayerProps & {
   /** The series the marker sits on. */
@@ -101,7 +101,7 @@ export type ChartMarkerProps = ChartLayerProps & {
 /**
  * Props for `Chart.ValueLabel`, a closed part.
  *
- * @beta
+ * @public
  */
 export type ChartValueLabelProps = ChartLayerProps & {
   /** The value format. Defaults to the series' config `format`. */
@@ -168,7 +168,7 @@ function useMountIntro(context: ChartRootContextValue): "fade" | "none" | undefi
  * A dot on every reading of one series, on its Line's or Area's vertices. The dots move with the
  * series' path on a data update, and a dot that an update adds fades in.
  *
- * @beta
+ * @public
  */
 export function ChartDots({ dataKey, variant = "default", className, style }: ChartDotsProps): ReactElement {
   const { context, layout } = useSeriesPart("Chart.Dots", dataKey);
@@ -282,7 +282,7 @@ function pointPaint(
  * or a missing reading. It shows and hides at once, and during a data update it rides what it sits
  * on.
  *
- * @beta
+ * @public
  */
 export function ChartActiveDot({
   dataKey,
@@ -439,7 +439,7 @@ function markerSlots(
  * Bar's tip, and moves with what it sits on during a data update. It is `aria-hidden`, so assistive
  * technology skips it, and the option and its description give its meaning.
  *
- * @beta
+ * @public
  */
 export function ChartMarker({
   dataKey,
@@ -564,7 +564,7 @@ export function ChartMarker({
  * The value of the enclosing Marker's or ActiveValueLine's datum, as a pill. It is plot output that
  * readers skip, because the option carries the value.
  *
- * @beta
+ * @public
  */
 export function ChartValueLabel({ format, className, style }: ChartValueLabelProps): ReactElement {
   const context = useChartRoot("Chart.ValueLabel");

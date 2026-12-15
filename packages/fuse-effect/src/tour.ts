@@ -1,6 +1,5 @@
 /**
  * Fuse's Tour for Effect UI: a run of popups that point at parts of a page, one step at a time.
- * Preview: names and props can change until Fuse's first stable release.
  *
  * **Compatibility with React Fuse**
  *

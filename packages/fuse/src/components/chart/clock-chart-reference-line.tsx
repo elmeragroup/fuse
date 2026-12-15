@@ -20,7 +20,7 @@ import { PlacedLabel } from "./clock-chart-placed-label";
 /**
  * Props for `ClockChart.ReferenceLine`, a closed part. It takes either `y` or `x`.
  *
- * @beta
+ * @public
  */
 export type ClockChartReferenceLineProps = ChartLayerProps &
   (
@@ -76,7 +76,7 @@ export type ClockChartReferenceLineProps = ChartLayerProps &
  * included; `yInclude` widens the domain to hold one. Readers hear it as a visually hidden sentence
  * that always carries the value, as the cartesian ReferenceLine's.
  *
- * @beta
+ * @public
  */
 export function ClockChartReferenceLine({
   label,

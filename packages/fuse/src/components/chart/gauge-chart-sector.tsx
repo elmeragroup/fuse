@@ -23,7 +23,7 @@ import { useGaugePainter } from "./gauge-chart-painter";
 /**
  * Props for `GaugeChart.Sector`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartSectorProps = ChartLayerProps & {
   /** The sector's color role. */
@@ -45,7 +45,7 @@ const drawSector = (layer: HTMLDivElement, { sweep }: GaugeGeometry): GaugeDrawi
  * reading, `radial` toward the rim, and `flat` is one tint. It sweeps with the fill in every frame,
  * so a gauge may draw it alone.
  *
- * @beta
+ * @public
  */
 export function GaugeChartSector({
   color = "chart-1",

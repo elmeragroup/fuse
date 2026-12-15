@@ -24,7 +24,7 @@ import type { ChartLayerProps, ValueFormat } from "./chart-types";
 /**
  * Props for `RadarChart.RadiusAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type RadarChartRadiusAxisProps = ChartLayerProps & {
   /** The tick label format. The first series' `format` is the default. */
@@ -37,7 +37,7 @@ export type RadarChartRadiusAxisProps = ChartLayerProps & {
  * widths where it clears its neighbors, the series' edges and dots, and the spoke labels the
  * AngleAxis shows, so a crowded radar shows fewer values, or none.
  *
- * @beta
+ * @public
  */
 export function RadarChartRadiusAxis({ format, className, style }: RadarChartRadiusAxisProps): ReactElement {
   const { model, box } = usePolarContext("RadarChart.RadiusAxis", ["radar"]);

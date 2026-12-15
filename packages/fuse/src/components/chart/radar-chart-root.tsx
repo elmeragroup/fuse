@@ -39,7 +39,7 @@ import type {
  * @template TRow - The row type, inferred from `data`.
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The spoke column, inferred from `nameKey`.
- * @beta
+ * @public
  */
 export type RadarChartRootProps<
   TRow extends ChartRowOf<TRow> = ChartRow,
@@ -109,7 +109,7 @@ export type RadarChartRootProps<
  * @template TRow - The row type, inferred from `data`.
  * @template TConfig - The config, inferred with its literal keys.
  * @template TNameKey - The spoke column, inferred from `nameKey`.
- * @beta
+ * @public
  */
 export function RadarChartRoot<
   TRow extends ChartRowOf<TRow>,

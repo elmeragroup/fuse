@@ -20,7 +20,7 @@ import { useGaugePainter } from "./gauge-chart-painter";
 /**
  * Props for `GaugeChart.Needle`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartNeedleProps = ChartLayerProps & {
   /** The needle's shape, a `line` with round ends or a slim `triangle`. */
@@ -35,7 +35,7 @@ const drawNeedle = (hand: SVGGElement, { sweep }: GaugeGeometry): GaugeDrawing =
  * the center's text, and turns with the fill in every frame of the entrance and of an update. A
  * reading past either end rests on that end. It hides while the chart has no reading.
  *
- * @beta
+ * @public
  */
 export function GaugeChartNeedle({
   variant = "line",

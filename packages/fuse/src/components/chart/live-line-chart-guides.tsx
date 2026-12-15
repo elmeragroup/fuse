@@ -28,7 +28,7 @@ import { WidestSizer } from "./live-line-chart-sizer";
 /**
  * Props for `LiveLineChart.Grid`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartGridProps = ChartLayerProps & {
   /** The line style, solid or dashed. */
@@ -38,7 +38,7 @@ export type LiveLineChartGridProps = ChartLayerProps & {
 /**
  * Props for `LiveLineChart.XAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartXAxisProps = ChartLayerProps & {
   /**
@@ -51,7 +51,7 @@ export type LiveLineChartXAxisProps = ChartLayerProps & {
 /**
  * Props for `LiveLineChart.YAxis`, a closed part.
  *
- * @beta
+ * @public
  */
 export type LiveLineChartYAxisProps = ChartLayerProps & {
   /** The tick label format. Defaults to Root's `valueFormat`. */
@@ -71,7 +71,7 @@ export type LiveLineChartYAxisProps = ChartLayerProps & {
  * that 16 px, as the value axis leaves out its tick, so a line at rest is opaque once its fade ends.
  * Every line is a hairline, 1 px rounded down to whole device pixels.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartGrid({
   variant = "solid",
@@ -116,7 +116,7 @@ export function LiveLineChartGrid({
  * labels fit its width. It is plot output, so it is hidden from screen readers, which read the
  * times from the plot's option and the table.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartXAxis({ format, className, style }: LiveLineChartXAxisProps): ReactElement {
   const context = useLiveRoot("LiveLineChart.XAxis");
@@ -177,7 +177,7 @@ export function LiveLineChartXAxis({ format, className, style }: LiveLineChartXA
  * label it has held under the format and the locale, so the axis column takes their width on the
  * server and in every engine alike, and only grows.
  *
- * @beta
+ * @public
  */
 export function LiveLineChartYAxis({
   format,

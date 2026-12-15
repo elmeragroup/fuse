@@ -18,7 +18,7 @@ import type { ChartGaugeRole, ChartLayerProps } from "./chart-types";
 /**
  * Props for `GaugeChart.Zone`, a closed part.
  *
- * @beta
+ * @public
  */
 export type GaugeChartZoneProps = ChartLayerProps & {
   /**
@@ -38,7 +38,7 @@ export type GaugeChartZoneProps = ChartLayerProps & {
  * the domain, and a range wholly outside it draws nothing. The band sits outside the track and
  * inside an outside `Ruler`, and the dial makes room for it at the rim.
  *
- * @beta
+ * @public
  */
 export function GaugeChartZone({ from, to, color, className, style }: GaugeChartZoneProps): ReactElement {
   const { domain, sweep, box } = useGaugeContext("GaugeChart.Zone").model.geometry;

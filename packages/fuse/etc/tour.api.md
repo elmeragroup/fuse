@@ -12,53 +12,53 @@ import { RefCallback } from 'react';
 import { RefObject } from 'react';
 import { useRender } from '@base-ui/react/use-render';
 
-// @beta
+// @public
 export type AutoStartTourOptions = {
     delayMs?: number;
     enabled?: boolean;
 };
 
-// @beta
+// @public
 export function defineTour<const S extends string>(input: TourDefinitionInput<S>): TourDefinition<S>;
 
-// @beta
+// @public
 export function layeredTourStorage(cache: TourStorage, remote: TourStorage, input?: LayeredTourStorageOptions): TourStorage;
 
-// @beta
+// @public
 export type LayeredTourStorageOptions = {
     readonly waitMs?: number;
 };
 
-// @beta
+// @public
 export function localTourStorage(input?: LocalTourStorageOptions): TourStorage;
 
-// @beta
+// @public
 export type LocalTourStorageOptions = {
     readonly key?: string;
 };
 
-// @beta
+// @public
 export function memoryTourStorage(seed?: TourRecords): TourStorage;
 
-// @beta
+// @public
 export function mergeTourRecords(current: TourRecords, incoming: TourRecords): TourRecords;
 
-// @beta
+// @public
 export function parseTourCookie(value: string | null | undefined): TourRecords;
 
-// @beta
+// @public
 export function parseTourRecords(value: unknown): TourRecords;
 
-// @beta
+// @public
 export function remoteTourStorage(input: RemoteTourStorageOptions): TourStorage;
 
-// @beta
+// @public
 export type RemoteTourStorageOptions = {
     readonly load: () => Promise<unknown>;
     readonly save: (change: TourRecordChange, records: TourRecords) => Promise<void>;
 };
 
-// @beta
+// @public
 export function serializeTourCookie(records: TourRecords): string;
 
 declare namespace Tour {
@@ -81,34 +81,34 @@ declare namespace Tour {
     }
 }
 
-// @beta
+// @public
 export const TOUR_COOKIE_NAME = "fuse-tours";
 
-// @beta
+// @public
 export const TOUR_STEP_ATTRIBUTE = "data-tour-step";
 
-// @beta
+// @public
 export const TOUR_STORAGE_KEY = "fuse-tours";
 
-// @beta
+// @public
 function TourBeacon<S extends string>(input: TourBeaconProps<S>): ReactElement | null;
 
-// @beta
+// @public
 export type TourBeaconProps<S extends string> = Omit<ComponentProps<"button">, "children"> & {
     tour: TourDefinition<S>;
     step?: NoInfer<S>;
     "aria-label"?: string;
 };
 
-// @beta
+// @public
 function TourClose(input: TourCloseProps): ReactElement | null;
 
-// @beta
+// @public
 export type TourCloseProps = ComponentProps<typeof Popover.Close> & {
     label?: string;
 };
 
-// @beta
+// @public
 export type TourDefinition<S extends string = string> = {
     readonly id: string;
     readonly version: number;
@@ -118,7 +118,7 @@ export type TourDefinition<S extends string = string> = {
     readonly priority: number;
 };
 
-// @beta
+// @public
 export type TourDefinitionInput<S extends string> = {
     readonly id: string;
     readonly version?: number;
@@ -128,30 +128,30 @@ export type TourDefinitionInput<S extends string> = {
     readonly priority?: number;
 };
 
-// @beta
+// @public
 export type TourDefinitionStep = {
     readonly title: string;
     readonly description?: string;
     readonly placement?: TourStepPlacement;
 };
 
-// @beta
+// @public
 function TourDescription(input: ComponentProps<typeof Popover.Description>): ReactElement | null;
 
-// @beta
+// @public
 export type TourEndReason = "completed" | "skip-press" | "close-press" | "escape-key" | "outside-press" | "no-targets" | "synced" | "step-done" | "error";
 
-// @beta
+// @public
 export class TourError extends Error {
     constructor(source: TourErrorSource, options: ErrorOptions);
     readonly source: TourErrorSource;
     readonly _tag: "TourError";
 }
 
-// @beta
+// @public
 export type TourErrorSource = "storage" | "part" | "callback" | "tour";
 
-// @beta
+// @public
 export type TourEvent = {
     readonly type: "start";
     readonly tourId: string;
@@ -177,10 +177,10 @@ export type TourEvent = {
     readonly operation: TourStorageOperation;
 };
 
-// @beta
+// @public
 function TourFooter(input: ComponentProps<"div">): ReactElement;
 
-// @beta
+// @public
 export type TourHandle<S extends string> = {
     readonly state: TourState;
     readonly stepId: S | null;
@@ -195,19 +195,19 @@ export type TourHandle<S extends string> = {
     readonly doneCount: number;
 };
 
-// @beta
+// @public
 function TourHeader(input: ComponentProps<"div">): ReactElement;
 
-// @beta
+// @public
 function TourNext(input: TourStepButtonProps): ReactElement | null;
 
-// @beta
+// @public
 export type TourOrigin = "user" | "auto";
 
-// @beta
+// @public
 function TourPopup(props: TourPopupProps): ReactElement;
 
-// @beta
+// @public
 export type TourPopupProps = ComponentProps<typeof Popover.Popup> & {
     tour: TourDefinition;
     side?: ComponentProps<typeof Popover.Positioner>["side"];
@@ -221,16 +221,16 @@ export type TourPopupProps = ComponentProps<typeof Popover.Popup> & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 function TourPrev(input: TourStepButtonProps): ReactElement | null;
 
-// @beta
+// @public
 function TourProgress(input: ComponentProps<"div">): ReactElement | null;
 
-// @beta
+// @public
 function TourProvider(input: TourProviderProps): ReactElement;
 
-// @beta
+// @public
 export type TourProviderProps = {
     storage?: TourStorage;
     initialRecords?: TourRecords;
@@ -240,7 +240,7 @@ export type TourProviderProps = {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export type TourRecord = {
     readonly status?: TourStatus;
     readonly v: number;
@@ -249,89 +249,89 @@ export type TourRecord = {
     readonly at: number;
 };
 
-// @beta
+// @public
 export type TourRecordChange = {
     readonly tourId: string;
     readonly record: TourRecord;
 };
 
-// @beta
+// @public
 export type TourRecords = {
     readonly [tourId: string]: TourRecord;
 };
 
-// @beta
+// @public
 function TourRing(input: TourRingProps): ReactElement | null;
 
-// @beta
+// @public
 export type TourRingProps = {
     padding?: number;
 };
 
-// @beta
+// @public
 export type TourRunMode = "sequence" | "step";
 
-// @beta
+// @public
 function TourSkip(input: TourStepButtonProps): ReactElement | null;
 
-// @beta
+// @public
 function TourSpotlight(input: TourSpotlightProps): ReactElement | null;
 
-// @beta
+// @public
 export type TourSpotlightProps = {
     padding?: number;
 };
 
-// @beta
+// @public
 export type TourStartRefusal = "busy" | "not-ready" | "finished" | "snoozed" | "cooldown" | "no-steps";
 
-// @beta
+// @public
 export type TourStartResult = "started" | TourStartRefusal;
 
-// @beta
+// @public
 export type TourState = "unknown" | "idle" | "active" | TourStatus | "snoozed";
 
-// @beta
+// @public
 export type TourStatus = "completed" | "dismissed";
 
-// @beta
+// @public
 export type TourStepBinding = {
     readonly ref: RefCallback<Element>;
     readonly active: boolean;
 };
 
-// @beta
+// @public
 export type TourStepButtonProps = Omit<ComponentProps<"button">, "children"> & {
     children?: ReactNode;
 };
 
-// @beta
+// @public
 export function tourStepKey(tourId: string, stepId: string): string;
 
-// @beta
+// @public
 export type TourStepPlacement = "target" | "center";
 
-// @beta
+// @public
 export type TourStepWords = {
     readonly title?: ReactNode;
     readonly description?: ReactNode;
     readonly placement?: TourStepPlacement;
 };
 
-// @beta
+// @public
 export type TourStorage = {
     readonly read: () => TourRecords | Promise<TourRecords>;
     readonly write: (records: TourRecords, change: TourRecordChange) => void | Promise<void>;
     readonly subscribe?: (listener: (records: TourRecords) => void) => () => void;
 };
 
-// @beta
+// @public
 export type TourStorageOperation = "read" | "write";
 
-// @beta
+// @public
 function TourTarget<S extends string>(input: TourTargetProps<S>): ReactElement;
 
-// @beta
+// @public
 export type TourTargetProps<S extends string> = Omit<useRender.ComponentProps<"div">, "title"> & {
     tour: TourDefinition<S>;
     step: NoInfer<S>;
@@ -339,19 +339,19 @@ export type TourTargetProps<S extends string> = Omit<useRender.ComponentProps<"d
     description?: ReactNode;
 };
 
-// @beta
+// @public
 function TourTitle(input: ComponentProps<typeof Popover.Title>): ReactElement | null;
 
-// @beta
+// @public
 export function useAutoStartTour(tour: TourDefinition, options?: AutoStartTourOptions): void;
 
-// @beta
+// @public
 export function useTour<S extends string>(tour: TourDefinition<S>): TourHandle<S>;
 
-// @beta
+// @public
 export function useTourStep<S extends string>(tour: TourDefinition<S>, step: NoInfer<S>, words?: TourStepWords): TourStepBinding;
 
-// @beta
+// @public
 export function useTourStepDone<S extends string>(tour: TourDefinition<S>, step: NoInfer<S>): boolean;
 
 ```

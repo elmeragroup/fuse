@@ -2,7 +2,7 @@
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
  *
  * Root barrel of bare component entries plus /theme.
- * Icons, illustrations, flags, optional-peer and preview entries stay subpath-only.
+ * Icons, illustrations, flags, optional-peer entries and the chart entry stay subpath-only.
  */
 
 export * from "./accordion";
@@ -85,3 +85,4 @@ export * from "./toggle";
 export * from "./toggle-group";
 export * from "./toolbar";
 export * from "./tooltip";
+export * from "./tour";
