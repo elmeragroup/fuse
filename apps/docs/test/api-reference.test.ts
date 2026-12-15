@@ -27,24 +27,15 @@ describe("committed api.json read at render time", () => {
     expect(() => readComponentApi("no-such-component")).toThrow(API_REGEN_COMMAND);
   });
 
-  // Unit under test: the generated API rows. Oracle: the outer prop declarations on
-  // CommandPageTriggerProps and SidebarTriggerProps, the latter extending a union.
-  it.each([
-    [
-      "command",
-      "Command.PageTrigger",
-      "children",
-      "The row's content, which the chevron follows at its end.",
-    ],
-    [
-      "sidebar",
-      "Sidebar.Trigger",
-      "aria-label",
-      "The trigger's accessible name. Unset, it is the locale dictionary's `sidebar.toggle`.",
-    ],
-  ])("uses only the outer declaration in %s for %s.%s", (slug, name, prop, description) => {
-    const part = readComponentApi(slug).parts.find((candidate) => candidate.name === name);
-    expect(part?.props.find((candidate) => candidate.name === prop)?.description).toBe(description);
+  // Unit under test: the generated API rows. Oracle: the outer prop declaration on
+  // CommandPageTriggerProps.
+  it("uses only the outer declaration for Command.PageTrigger's children", () => {
+    const part = readComponentApi("command").parts.find(
+      (candidate) => candidate.name === "Command.PageTrigger"
+    );
+    expect(part?.props.find((candidate) => candidate.name === "children")?.description).toBe(
+      "The row's content, which the chevron follows at its end."
+    );
   });
 
   it("includes selected Base UI primitive props without exposing React or DOM props", () => {

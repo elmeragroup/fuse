@@ -80,7 +80,7 @@ import { SidebarSimple } from "../../icons/generated/sidebar-simple";
 import { ariaDisabledGuard } from "../../internal/aria-disabled-guard";
 import { definedProps } from "../../internal/defined-props";
 import { Button } from "../button/button";
-import type { ButtonProps } from "../button/button";
+import type { LabelButtonProps } from "../button/button";
 import { InputControl } from "../input/input";
 import { OverlayCloseButton } from "../overlay/overlay-close-button";
 import { Separator } from "../separator/separator";
@@ -500,14 +500,18 @@ export function SidebarRoot({
   );
 }
 
-export type SidebarTriggerProps = ButtonProps & {
-  /** The trigger's accessible name. Unset, it is the locale dictionary's `sidebar.toggle`. */
-  "aria-label"?: string;
+/** Props for `Sidebar.Trigger`, Button's props without `size` and `children`. */
+export type SidebarTriggerProps = Omit<LabelButtonProps, "size" | "children"> & {
+  /**
+   * The trigger's accessible name. Defaults to `Sidebar.Provider`'s `labels.toggle`, then the
+   * locale dictionary's `sidebar.toggle`.
+   */
+  "aria-label"?: LabelButtonProps["aria-label"];
 };
 
 /**
- * The icon button that toggles the Sidebar. It names the keyboard shortcut in
- * `aria-keyshortcuts`, and a passed `aria-keyshortcuts` replaces it.
+ * The icon button that toggles the Sidebar, a fixed `icon-sm` square that draws its own icon. It
+ * names the keyboard shortcut in `aria-keyshortcuts`, and a passed `aria-keyshortcuts` replaces it.
  */
 export function SidebarTrigger({
   className,

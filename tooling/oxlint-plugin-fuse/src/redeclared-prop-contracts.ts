@@ -62,7 +62,6 @@ export const existingOverrides: ReadonlyMap<string, readonly string[]> = new Map
   ["SelectionItemShellProps", ["className"]],
   ["SheetRootProps", ["children"]],
   ["SidebarRootProps", ["dir"]],
-  ["SidebarTriggerProps", ["aria-label"]],
   ["SwitchProps", ["className"]],
   [
     "TextFieldProps",
