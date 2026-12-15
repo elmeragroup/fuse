@@ -12,78 +12,35 @@ import {
   inFont,
   normalizeCss,
   readColor,
-  splitTopLevel,
 } from "./css-values";
 import type { VariableIndex } from "./css-values";
 import type { ColorSpec, NumberSpec, TextLayerSpec } from "./kit-spec";
 import type { CoverageNote, LayerStyle } from "./layer-style";
 
-/**
- * A `text-decoration-color` as the kit draws it: in the text's own fill, or in a paint. `dark` is
- * the dark arm of a `light-dark()` whose arms differ, which the paint leaves out.
- */
-type DecorationColor =
-  | { readonly kind: "text" }
-  | { readonly kind: "paint"; readonly color: ColorSpec; readonly dark: string | undefined };
-
-/** The two arms of a `light-dark(<light>, <dark>)`, or undefined for any other value. */
-function lightDarkArms(value: string): { readonly light: string; readonly dark: string } | undefined {
-  if (!value.startsWith("light-dark(") || !value.endsWith(")")) {
-    return undefined;
-  }
-  const [light, dark, ...rest] = splitTopLevel(value.slice("light-dark(".length, -1), ",");
-  return light === undefined || dark === undefined || rest.length > 0
-    ? undefined
-    : { light: light.trim(), dark: dark.trim() };
-}
+/** A `text-decoration-color` as the kit draws it: in the text's own fill, or in a paint. */
+type DecorationColor = { readonly kind: "text" } | { readonly kind: "paint"; readonly color: ColorSpec };
 
 /**
- * Read an underline's color. `currentcolor` is the text's own color, which Figma's `AUTO` draws, and
- * inside a mix it stands for the text color the box resolves, so Link's resting
- * `color-mix(in oklab, currentcolor 35%, transparent)` binds the role tint of its text color, such
- * as `foreground/35`.
- *
- * A `light-dark()` draws the light arm. A Figma paint bound to a variable takes its opacity from the
- * variable's alpha, as the fake's rule 1 models, and a role tint holds one share of its role in every
- * mode, so the kit cannot draw a share that changes with the scheme. Link's 65% in a dark
- * scheme therefore draws at the light scheme's 35% in a Dark preview, and the coverage row says so.
+ * Read a decoration's color. `currentcolor` is the text's own color, which Figma's `AUTO` draws, as
+ * Link's underline keeps it at rest and under the pointer. Any other value reads as a paint.
  *
  * @param value - The compiled `text-decoration-color`.
- * @param textColor - The box's resolved `color`, which `currentcolor` takes.
  * @param variables - The synced variables.
  * @returns The color, or undefined for one the reader cannot express.
  */
-function readDecorationColor(
-  value: string,
-  textColor: string | undefined,
-  variables: VariableIndex
-): DecorationColor | undefined {
+function readDecorationColor(value: string, variables: VariableIndex): DecorationColor | undefined {
   // CSS keywords match ASCII case-insensitively, and the built CSS a capture reads writes `currentColor`.
-  const normalized = normalizeCss(value).replaceAll(/currentcolor/giu, "currentcolor");
-  const arms = lightDarkArms(normalized);
-  const light = arms?.light ?? normalized;
-  const dark = arms === undefined || arms.dark === arms.light ? undefined : arms.dark;
-  if (light === "currentcolor") {
-    return dark === undefined ? { kind: "text" } : undefined;
+  if (normalizeCss(value).toLowerCase() === "currentcolor") {
+    return { kind: "text" };
   }
-  if (light.includes("currentcolor") && textColor === undefined) {
-    return undefined;
-  }
-  const color = readColor(light.replaceAll("currentcolor", textColor ?? ""), variables);
-  return color === undefined ? undefined : { kind: "paint", color, dark };
+  const color = readColor(value, variables);
+  return color === undefined ? undefined : { kind: "paint", color };
 }
 
 function describeDecorationColor(read: DecorationColor): CoverageNote {
-  if (read.kind === "text") {
-    return { outcome: "literal", detail: "an underline in the text's own color (AUTO)" };
-  }
-  const note = describeColor(read.color);
-  return read.dark === undefined
-    ? note
-    : {
-        outcome: note.outcome,
-        detail: `${note.detail}, the light scheme's arm. The dark arm ${read.dark} is not drawn: a role tint holds one share in every mode, so a Dark preview draws the light share`,
-      };
+  return read.kind === "text"
+    ? { outcome: "literal", detail: "an underline in the text's own color (AUTO)" }
+    : describeColor(read.color);
 }
 
 /** The line a label's `text-decoration-line` draws: under its text, through it, or none. */
@@ -146,10 +103,9 @@ export function readDecoration(
     declared?.here === false && /[\d.]em\b/.test(style.resolved("text-underline-offset") ?? "")
       ? declared.sources
       : [];
-  const textColor = style.resolved("color");
   const underlineColor = style.read(
     "text-decoration-color",
-    (value) => readDecorationColor(value, textColor, variables),
+    (value) => readDecorationColor(value, variables),
     describeDecorationColor,
     style.feed("underline", path)
   );
@@ -195,11 +151,10 @@ const DRAWN_LINE = {
  * Where either is not, it stays unmapped.
  */
 function strikes(style: LayerStyle, variables: VariableIndex, path: readonly string[]): boolean {
-  const textColor = style.resolved("color");
   const color = style.read(
     "text-decoration-color",
     (value) => {
-      const read = readDecorationColor(value, textColor, variables);
+      const read = readDecorationColor(value, variables);
       return read?.kind === "text" ? read : undefined;
     },
     () => ({
