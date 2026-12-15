@@ -48,6 +48,9 @@
  *   still pointer, as the popup opens over the trigger or the arrow keys scroll the list, does not
  *   take the highlight, as in Base UI. The kit's select would move the highlight there, so a guard on
  *   the popup holds back those pointer events.
+ * - Scroll arrows: the arrows follow the list when its options or its size change while the popup
+ *   is open, as in React Fuse, through core's `watchScrollEdges`. The kit decides them only when
+ *   the popup opens and when the list scrolls.
  * - Top layer and placement: the kit's positioner is a manual popover in the top layer, so a
  *   transformed or clipping ancestor does not confine the popup. Its box is reset inline, as in
  *   Fuse's Tooltip for Effect UI, and it takes the shared overlay layer class. By default the popup
@@ -88,6 +91,14 @@
  *   that its aligned popup lands off by a transformed ancestor's offset; the kit's does not.
  * - No `onScroll` or `onScrollEnd` on `content`: the list is drawn by `content`, and the kit has
  *   no scroll event.
+ * - Scroll arrows: to make the kit decide the arrows again, the watch dispatches a `scroll` event
+ *   on the list. The event itself moves nothing. The kit's listener may scroll the list of a
+ *   popup that is growing over its trigger, and the watch scrolls a focused option clear of an
+ *   arrow that comes over it. The watch sees an arrow as it shows only inside the list, where
+ *   `content` draws it. For an arrow composed beside the list, the watch scrolls the focused
+ *   option clear only at the list's next change. A consumer's `scroll` listener on a composed
+ *   `list` part hears that event, where React Fuse keeps it from `onScroll`. Fuse cannot filter
+ *   it here, because the kit's own listener needs the event on the list.
  * - React Fuse's `Select.Trigger` and `Select.Item` are `triggerWithCaret` and `itemRow` here,
  *   because the kit's `trigger` and `item` keep their names and signatures and draw only
  *   themselves. `triggerWithCaret` takes the trigger's `size`; the kit-named `trigger` takes the
@@ -125,6 +136,7 @@ import { ListPageKeys } from "./internal/list-page-keys";
 import { excludedLayer, makeOverlayExclusionReader } from "./internal/overlay-exclusion";
 import { Positioner } from "./internal/positioner";
 import type { PositionerSettings } from "./internal/positioner";
+import { ScrollEdges } from "./internal/scroll-edges";
 import { StillPointerGuard } from "./internal/still-pointer-guard";
 import { attributed, styled } from "./internal/styled";
 import type { TagBuilder } from "./internal/styled";
@@ -275,161 +287,172 @@ export const makeSelect = <V extends string>(options: { readonly value: Schema.C
                 ListPageKeys(h, {
                   view: (pages) =>
                     StillPointerGuard(h, {
-                      view: (still) => {
-                        type Parts = KitSelectParts<V>;
-                        const positioner: Parts["positioner"] = excluded
-                          ? excludedLayer
-                          : (element) =>
-                              select.positioner(
-                                styled(
-                                  adapter.root(
-                                    element,
-                                    select.alignedWithTrigger ? OVER_TRIGGER : BESIDE_TRIGGER
-                                  ),
-                                  overlayPositionerClass
-                                )
-                              );
-                        const popup: Parts["popup"] = (element) =>
-                          select.popup(
-                            styled(still.root(pages.root(element)), contentSlots.content(), {
-                              "data-slot": "select-content",
-                              "data-align-trigger": alignItemWithTrigger ? "true" : "false",
-                            })
-                          );
-                        // Chromium puts a scroller with no tabbable descendant in the Tab order, as in
-                        // React Fuse, so the list leaves it and Tab leaves the popup.
-                        const list: Parts["list"] = (element) =>
-                          select.list(styled(element, contentSlots.list(), { tabindex: "-1" }));
-                        // A consumer may draw the backdrop beside the popup, and it is a popover of its
-                        // own, so an excluded select hides it too.
-                        const backdrop: Parts["backdrop"] = excluded
-                          ? excludedLayer
-                          : (element) => select.backdrop(adapter.popoverBox(element));
-                        const scrollUpArrow: Parts["scrollUpArrow"] = (options) =>
-                          select.scrollUpArrow({
-                            ...options,
-                            element: styled(
-                              options.element,
-                              cn(contentSlots.scrollUpArrow(), contentSlots.listScrollUpArrow()),
-                              { "data-slot": "select-scroll-up-button" }
-                            ),
-                          });
-                        const scrollDownArrow: Parts["scrollDownArrow"] = (options) =>
-                          select.scrollDownArrow({
-                            ...options,
-                            element: styled(
-                              options.element,
-                              cn(contentSlots.scrollDownArrow(), contentSlots.listScrollDownArrow()),
-                              { "data-slot": "select-scroll-down-button" }
-                            ),
-                          });
-                        // The trigger at a size: `trigger` draws the default, `triggerWithCaret` the one asked for.
-                        const sizedTrigger = <B extends View.PartTarget<"button">>(
-                          element: B,
-                          size: SelectSize
-                        ) =>
-                          select.trigger(
-                            styled(element, selectTriggerVariants({ size }).trigger(), {
-                              "data-slot": "select-trigger",
-                              "data-size": size,
-                              "data-skeleton-part": "select-trigger",
-                            })
-                          );
-                        const trigger: Parts["trigger"] = (element) => sizedTrigger(element, "default");
-                        // React Fuse's `Select.Icon` is the caret itself, with no `data-slot`.
-                        const icon: Parts["icon"] = (element) =>
-                          select.icon(styled(element, triggerSlots.caret()));
-                        const item: Parts["item"] = (options) =>
-                          select.item({
-                            ...options,
-                            element: styled(options.element, contentSlots.item(), {
-                              "data-slot": "select-item",
-                            }),
-                          });
-                        const itemText: Parts["itemText"] = (element) =>
-                          select.itemText(styled(element, contentSlots.itemText()));
-                        const itemIndicator: Parts["itemIndicator"] = (options) =>
-                          select.itemIndicator({
-                            ...options,
-                            element: styled(options.element, contentSlots.itemIndicator()),
-                          });
-                        return view({
-                          ...select,
-                          backdrop,
-                          positioner,
-                          popup,
-                          list,
-                          scrollUpArrow,
-                          scrollDownArrow,
-                          trigger,
-                          icon,
-                          item,
-                          itemText,
-                          itemIndicator,
-                          triggerWithCaret: (element, { size = "default" } = {}) =>
-                            sizedTrigger(element, size).forward((node) =>
-                              // The caret follows the consumer's children, as React Fuse's `Select.Icon` does.
-                              // It is the svg itself, as React Fuse renders the icon, so the `icon` part's
-                              // span stays out: the kit writes the same `aria-hidden` and `data-popup-open`.
-                              node.children(
-                                CaretDown(h, {
-                                  element: h.svg.class(triggerSlots.caret()).attrs({
-                                    "aria-hidden": "true",
-                                    "data-popup-open": select.open ? "" : undefined,
-                                  }),
+                      view: (still) =>
+                        ScrollEdges(h, {
+                          view: (edges) => {
+                            type Parts = KitSelectParts<V>;
+                            const positioner: Parts["positioner"] = excluded
+                              ? excludedLayer
+                              : (element) =>
+                                  select.positioner(
+                                    styled(
+                                      adapter.root(
+                                        element,
+                                        select.alignedWithTrigger ? OVER_TRIGGER : BESIDE_TRIGGER
+                                      ),
+                                      overlayPositionerClass
+                                    )
+                                  );
+                            const popup: Parts["popup"] = (element) =>
+                              select.popup(
+                                styled(still.root(pages.root(element)), contentSlots.content(), {
+                                  "data-slot": "select-content",
+                                  "data-align-trigger": alignItemWithTrigger ? "true" : "false",
                                 })
-                              )
-                            ),
-                          value: (element) =>
-                            select.value(
-                              styled(element, triggerSlots.value(), { "data-slot": "select-value" })
-                            ),
-                          itemRow: ({ element, value }, ...label) =>
-                            item({ element, value }).children(
-                              itemText(h.div).children(
-                                ...(label.length === 0 ? [labels.get(value) ?? value] : label)
-                              ),
-                              itemIndicator({ element: h.span, value })?.children(
-                                Check(h, { element: h.svg.class("pointer-events-none") })
-                              )
-                            ),
-                          group: ({ element, group }) =>
-                            select.group({
-                              element: styled(element, contentSlots.group(), { "data-slot": "select-group" }),
-                              group,
-                            }),
-                          groupLabel: ({ element, group }) =>
-                            select.groupLabel({
-                              element: styled(element, contentSlots.label(), { "data-slot": "select-label" }),
-                              group,
-                            }),
-                          // A listbox owns options and groups only, so the line is presentational, as Base
-                          // UI's is; the kit's `role="separator"` fails axe's aria-required-children.
-                          separator: (element) =>
-                            attributed(
-                              select.separator(
-                                styled(element, contentSlots.separator(), { "data-slot": "select-separator" })
-                              ),
-                              { role: "presentation", "aria-orientation": undefined }
-                            ),
-                          content: (contentOptions, ...body) =>
-                            positioner(h.div).children(
-                              popup(h.div.class(contentOptions.class)).children(
-                                list(h.div).children(
-                                  // The arrows come and go as the list scrolls. Their keys hold the options'
-                                  // places among the list's children, so the option with focus is not redrawn.
-                                  scrollUpArrow({ element: h.div.key("select-scroll-up-button") })?.children(
-                                    CaretUp(h)
+                              );
+                            // Chromium puts a scroller with no tabbable descendant in the Tab order, as in
+                            // React Fuse, so the list leaves it and Tab leaves the popup.
+                            const list: Parts["list"] = (element) =>
+                              select.list(
+                                styled(edges.root(element), contentSlots.list(), { tabindex: "-1" })
+                              );
+                            // A consumer may draw the backdrop beside the popup, and it is a popover of its
+                            // own, so an excluded select hides it too.
+                            const backdrop: Parts["backdrop"] = excluded
+                              ? excludedLayer
+                              : (element) => select.backdrop(adapter.popoverBox(element));
+                            const scrollUpArrow: Parts["scrollUpArrow"] = (options) =>
+                              select.scrollUpArrow({
+                                ...options,
+                                element: styled(
+                                  options.element,
+                                  cn(contentSlots.scrollUpArrow(), contentSlots.listScrollUpArrow()),
+                                  { "data-slot": "select-scroll-up-button" }
+                                ),
+                              });
+                            const scrollDownArrow: Parts["scrollDownArrow"] = (options) =>
+                              select.scrollDownArrow({
+                                ...options,
+                                element: styled(
+                                  options.element,
+                                  cn(contentSlots.scrollDownArrow(), contentSlots.listScrollDownArrow()),
+                                  { "data-slot": "select-scroll-down-button" }
+                                ),
+                              });
+                            // The trigger at a size: `trigger` draws the default, `triggerWithCaret` the one asked for.
+                            const sizedTrigger = <B extends View.PartTarget<"button">>(
+                              element: B,
+                              size: SelectSize
+                            ) =>
+                              select.trigger(
+                                styled(element, selectTriggerVariants({ size }).trigger(), {
+                                  "data-slot": "select-trigger",
+                                  "data-size": size,
+                                  "data-skeleton-part": "select-trigger",
+                                })
+                              );
+                            const trigger: Parts["trigger"] = (element) => sizedTrigger(element, "default");
+                            // React Fuse's `Select.Icon` is the caret itself, with no `data-slot`.
+                            const icon: Parts["icon"] = (element) =>
+                              select.icon(styled(element, triggerSlots.caret()));
+                            const item: Parts["item"] = (options) =>
+                              select.item({
+                                ...options,
+                                element: styled(options.element, contentSlots.item(), {
+                                  "data-slot": "select-item",
+                                }),
+                              });
+                            const itemText: Parts["itemText"] = (element) =>
+                              select.itemText(styled(element, contentSlots.itemText()));
+                            const itemIndicator: Parts["itemIndicator"] = (options) =>
+                              select.itemIndicator({
+                                ...options,
+                                element: styled(options.element, contentSlots.itemIndicator()),
+                              });
+                            return view({
+                              ...select,
+                              backdrop,
+                              positioner,
+                              popup,
+                              list,
+                              scrollUpArrow,
+                              scrollDownArrow,
+                              trigger,
+                              icon,
+                              item,
+                              itemText,
+                              itemIndicator,
+                              triggerWithCaret: (element, { size = "default" } = {}) =>
+                                sizedTrigger(element, size).forward((node) =>
+                                  // The caret follows the consumer's children, as React Fuse's `Select.Icon` does.
+                                  // It is the svg itself, as React Fuse renders the icon, so the `icon` part's
+                                  // span stays out: the kit writes the same `aria-hidden` and `data-popup-open`.
+                                  node.children(
+                                    CaretDown(h, {
+                                      element: h.svg.class(triggerSlots.caret()).attrs({
+                                        "aria-hidden": "true",
+                                        "data-popup-open": select.open ? "" : undefined,
+                                      }),
+                                    })
+                                  )
+                                ),
+                              value: (element) =>
+                                select.value(
+                                  styled(element, triggerSlots.value(), { "data-slot": "select-value" })
+                                ),
+                              itemRow: ({ element, value }, ...label) =>
+                                item({ element, value }).children(
+                                  itemText(h.div).children(
+                                    ...(label.length === 0 ? [labels.get(value) ?? value] : label)
                                   ),
-                                  ...body,
-                                  scrollDownArrow({
-                                    element: h.div.key("select-scroll-down-button"),
-                                  })?.children(CaretDown(h))
-                                )
-                              )
-                            ),
-                        });
-                      },
+                                  itemIndicator({ element: h.span, value })?.children(
+                                    Check(h, { element: h.svg.class("pointer-events-none") })
+                                  )
+                                ),
+                              group: ({ element, group }) =>
+                                select.group({
+                                  element: styled(element, contentSlots.group(), {
+                                    "data-slot": "select-group",
+                                  }),
+                                  group,
+                                }),
+                              groupLabel: ({ element, group }) =>
+                                select.groupLabel({
+                                  element: styled(element, contentSlots.label(), {
+                                    "data-slot": "select-label",
+                                  }),
+                                  group,
+                                }),
+                              // A listbox owns options and groups only, so the line is presentational, as Base
+                              // UI's is; the kit's `role="separator"` fails axe's aria-required-children.
+                              separator: (element) =>
+                                attributed(
+                                  select.separator(
+                                    styled(element, contentSlots.separator(), {
+                                      "data-slot": "select-separator",
+                                    })
+                                  ),
+                                  { role: "presentation", "aria-orientation": undefined }
+                                ),
+                              content: (contentOptions, ...body) =>
+                                positioner(h.div).children(
+                                  popup(h.div.class(contentOptions.class)).children(
+                                    list(h.div).children(
+                                      // The arrows come and go as the list scrolls. Their keys hold the options'
+                                      // places among the list's children, so the option with focus is not redrawn.
+                                      scrollUpArrow({
+                                        element: h.div.key("select-scroll-up-button"),
+                                      })?.children(CaretUp(h)),
+                                      ...body,
+                                      scrollDownArrow({
+                                        element: h.div.key("select-scroll-down-button"),
+                                      })?.children(CaretDown(h))
+                                    )
+                                  )
+                                ),
+                            });
+                          },
+                        }),
                     }),
                 }),
             }),

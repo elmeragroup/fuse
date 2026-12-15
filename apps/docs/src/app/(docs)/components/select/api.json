@@ -519,7 +519,7 @@
           "type": "((event: BaseUIEvent<UIEvent<HTMLDivElement, UIEvent>>) => void) | undefined",
           "shortType": "function",
           "defaultValue": null,
-          "description": "Called when the list of options scrolls. The list scrolls inside the popup, so `event.currentTarget` is the `listbox` element, not the popup. Pass scroll listeners here. An `onScroll` on the `render` element never fires, because the popup does not scroll.",
+          "description": "Called when the list of options scrolls. The list scrolls inside the popup, so `event.currentTarget` is the `listbox` element, not the popup. Pass scroll listeners here. An `onScroll` on the `render` element never fires, because the popup does not scroll. When the options or the list's size change while the popup is open and leave a scroll arrow wrong, Fuse dispatches a `scroll` event on the list so the arrows follow the change. Fuse keeps that event from this callback, which runs only when the list scrolls. `onScrollCapture` and a native `scroll` listener still hear the event.",
           "required": false
         },
         {

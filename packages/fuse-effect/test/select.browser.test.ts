@@ -1,3 +1,5 @@
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -8,6 +10,7 @@ import * as Validation from "effect/ui/Validation";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { nextTaskAfterFrame } from "../../fuse/test/animation-frames.ts";
 import { assertFocusRingOnKeyboardAbsentOnMouse } from "../../fuse/test/assert-focus-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { cssVarColor } from "../../fuse/test/css-var-color.ts";
@@ -50,6 +53,9 @@ const numbered = (count: number) =>
 
 const LONG = numbered(12);
 
+/** Few enough options that no popup in this file scrolls. */
+const FEW = numbered(3);
+
 /** More options than the viewport holds, so the popup over the trigger meets the viewport's edges. */
 const MANY = numbered(40);
 
@@ -62,6 +68,11 @@ const REACT_FUSE_SIDE_OFFSET = 4;
  */
 const BASE_UI_VIEWPORT_GAP = 10;
 
+/** Which options the select lists. */
+const List = Schema.Literals(["fruits", "few", "long", "many"]);
+
+const ITEMS = { fruits: FRUITS, few: FEW, long: LONG, many: MANY } as const;
+
 const AppMessage = UiSchema.TaggedEnum({
   Requested: { open: Schema.Boolean, reason: Schema.String },
   Picked: { value: Schema.NullOr(Schema.String) },
@@ -69,7 +80,7 @@ const AppMessage = UiSchema.TaggedEnum({
 
 const AppProps = Schema.Struct({
   /** Which options the select lists. */
-  list: Schema.Literals(["fruits", "long", "many"]),
+  list: List,
   /** The select's `alignItemWithTrigger`. */
   aligned: Schema.Boolean,
   /** The popup's `sideOffset`, or React Fuse's 4 when left out. */
@@ -91,6 +102,8 @@ const AppProps = Schema.Struct({
    * `content` when left out.
    */
   draw: Schema.optional(Schema.Literals(["content", "composed"])),
+  /** Whether the `composed` list ends in a scroll-down arrow drawn with `keepMounted`. */
+  keptDownArrow: Schema.optional(Schema.Boolean),
 });
 
 /**
@@ -116,7 +129,7 @@ const App = Html.component({
   },
   view: (h, model) => {
     const props = h.props;
-    const items = props.list === "fruits" ? FRUITS : props.list === "long" ? LONG : MANY;
+    const items = ITEMS[props.list];
     const select = Select(h, {
       props: {
         open: model.open,
@@ -173,7 +186,20 @@ const App = Html.component({
           composed
             ? select
                 .positioner(h.div)
-                .children(select.popup(h.div).children(select.list(h.div).children(...options)))
+                .children(
+                  select
+                    .popup(h.div)
+                    .children(
+                      select
+                        .list(h.div)
+                        .children(
+                          ...options,
+                          props.keptDownArrow === true
+                            ? select.scrollDownArrow({ element: h.div, keepMounted: true })
+                            : null
+                        )
+                    )
+                )
             : select.content({}, options)
         );
       },
@@ -191,26 +217,41 @@ const App = Html.component({
   },
 });
 
-const mount = (props: Partial<typeof AppProps.Type> = {}, parent: Element = document.body) =>
-  mountEffect(
+/**
+ * Mounts the app. `list` on the result lists other options in the mounted select, as options that
+ * load or go while its popup is open.
+ */
+const mount = (props: Partial<typeof AppProps.Type> = {}, parent: Element = document.body) => {
+  const all: typeof AppProps.Type = {
+    list: "fruits",
+    aligned: true,
+    size: "default",
+    readOnly: false,
+    disabled: false,
+    above: 0,
+    labelled: false,
+    ...props,
+  };
+  let relist: ((list: typeof List.Type) => void) | undefined;
+  const mounted = mountEffect(
     (container, key) =>
-      BrowserHost.mount(
-        App,
-        {
-          list: "fruits",
-          aligned: true,
-          size: "default",
-          readOnly: false,
-          disabled: false,
-          above: 0,
-          labelled: false,
-          ...props,
-        },
-        container,
-        { key }
+      Layer.effectDiscard(
+        BrowserHost.mountEffect(App, all, container, { key }).pipe(
+          Effect.map((root) => {
+            relist = (list) => root.setProps({ ...all, list });
+          })
+        )
       ),
     parent
   );
+  return {
+    ...mounted,
+    list: (list: typeof List.Type): void => {
+      if (relist === undefined) throw new Error("Expected the app to be mounted");
+      relist(list);
+    },
+  };
+};
 
 const trigger = () => page.getByRole("combobox", { name: "Fruit" });
 /** The element, or a failure that names what was missing. */
@@ -613,12 +654,20 @@ describe("Select", () => {
     // trigger sits 120px down, so the popup has room to align with it.
     // React Fuse's case caps the popup with an inline `max-height`. Here an unlayered rule does it,
     // which wins over the recipe's `max-h-(--available-height)` in its cascade layer.
-    const long = (aligned: boolean, popupHeight = 160) => {
+    // `null` leaves the popup's height to the room the viewport gives.
+    const long = (
+      aligned: boolean,
+      popupHeight: number | null = 160,
+      props: Partial<typeof AppProps.Type> = {}
+    ) => {
       const cap = document.createElement("style");
-      cap.textContent = `[data-slot="select-content"] { max-height: ${String(popupHeight)}px }`;
+      const capAt = (height: number): void => {
+        cap.textContent = `[data-slot="select-content"] { max-height: ${String(height)}px }`;
+      };
+      if (popupHeight !== null) capAt(popupHeight);
       document.head.append(cap);
       onTestFinished(() => cap.remove());
-      return mount({ list: "long", aligned, above: 120 });
+      return { ...mount({ list: "long", aligned, above: 120, ...props }), capAt };
     };
 
     /** Opens with a press and waits until the popup, with no option highlighted, has focus. */
@@ -691,6 +740,248 @@ describe("Select", () => {
       await closed();
       await expect.element(page.getByRole("button", { name: "After" })).toHaveFocus();
     });
+
+    // The cases below change the list while the popup is open, with no scroll, so only Fuse's watch
+    // on the list can bring the arrows back in step, as in React Fuse. Each runs over the trigger
+    // and beside it.
+    const ALIGNMENTS = [
+      { aligned: true, side: "none" },
+      { aligned: false, side: "bottom" },
+    ] as const;
+    const optionCount = (): number => page.getByRole("option").elements().length;
+
+    /**
+     * Opens a 12-option list with a press and waits for its scroll-down arrow. The popup writes
+     * `data-side="none"` over its trigger and the side it opens on beside it, so each case checks
+     * it runs in the mode it names.
+     */
+    async function openOverflowing(side: "none" | "bottom"): Promise<HTMLElement> {
+      await userEvent.click(trigger());
+      const list = await opened();
+      expect(content().getAttribute("data-side")).toBe(side);
+      await vi.waitFor(() => expect(scrollArrow("bottom")).not.toBeNull());
+      return list;
+    }
+
+    /** A list that left the page measures 0 and has no arrow, so a case that grows the list checks it stayed. */
+    function expectStillOpen(list: HTMLElement): void {
+      expect(isOpen()).toBe(true);
+      expect(listbox()).toBe(list);
+      expect(list.clientHeight).toBeGreaterThan(0);
+    }
+
+    it.each(ALIGNMENTS)(
+      "shows the scroll-down arrow when options load while open with alignItemWithTrigger=$aligned",
+      async ({ aligned, side }) => {
+        const app = long(aligned);
+        app.list("few");
+        await userEvent.click(trigger());
+        const list = await opened();
+        expect(content().getAttribute("data-side")).toBe(side);
+        expect(optionCount()).toBe(FEW.length);
+        expect(list.scrollHeight).toBe(list.clientHeight);
+        expect(scrollArrow("bottom")).toBeNull();
+
+        app.list("many");
+        await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+        expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+
+        await vi.waitFor(() => expect(scrollArrow("bottom")).not.toBeNull());
+        expect(list.scrollTop).toBe(0);
+      }
+    );
+
+    it.each(ALIGNMENTS)(
+      "drops the scroll-down arrow when options are removed while open with alignItemWithTrigger=$aligned",
+      async ({ aligned, side }) => {
+        const app = long(aligned);
+        const list = await openOverflowing(side);
+
+        app.list("few");
+        await vi.waitFor(() => expect(optionCount()).toBe(FEW.length));
+        expect(list.scrollHeight).toBe(list.clientHeight);
+
+        await vi.waitFor(() => expect(scrollArrow("bottom")).toBeNull());
+      }
+    );
+
+    // The issue's case: the viewport grows until every option fits. The popup takes its
+    // `max-height` from the room the viewport gives, so the list grows with the window. 12 rows of
+    // 32px overflow the room under the trigger in a 400px-tall viewport, which still has more room
+    // below the trigger than above it, and fit in 768px.
+    it("drops the scroll-down arrow when the viewport grows to fit the options while open beside the trigger", async () => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1024, 400);
+      long(false, null);
+      const list = await openOverflowing("bottom");
+
+      await page.viewport(1024, 768);
+      await vi.waitFor(() => expect(list.scrollHeight).toBe(list.clientHeight));
+      expectStillOpen(list);
+
+      await vi.waitFor(() => expect(scrollArrow("bottom")).toBeNull());
+    });
+
+    // The kit closes a popup over its trigger when the window resizes, so a taller `max-height`
+    // stands for the viewport there. It grows the list the same way, with the options as they are.
+    // 12 rows of 32px fit in 480px.
+    it("drops the scroll-down arrow when the list grows to fit its options while open over the trigger", async () => {
+      const app = long(true);
+      const list = await openOverflowing("none");
+
+      app.capAt(480);
+      await vi.waitFor(() => expect(list.scrollHeight).toBe(list.clientHeight));
+      expectStillOpen(list);
+
+      await vi.waitFor(() => expect(scrollArrow("bottom")).toBeNull());
+    });
+
+    // The list is scrolled to its end in a popup at its height cap, so the options that load change
+    // neither the list's box nor its scroll position, only how far it scrolls.
+    it.each(ALIGNMENTS)(
+      "shows the scroll-down arrow when options load under a list scrolled to its end, without moving it, with alignItemWithTrigger=$aligned",
+      async ({ aligned, side }) => {
+        const app = long(aligned);
+        const list = await openOverflowing(side);
+        list.style.scrollBehavior = "auto";
+        list.scrollTop = list.scrollHeight;
+        await vi.waitFor(() => expect(scrollArrow("bottom")).toBeNull());
+        const scrollTop = list.scrollTop;
+        const popupHeight = content().getBoundingClientRect().height;
+        expect(scrollTop).toBeGreaterThan(0);
+
+        app.list("many");
+        await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+
+        await vi.waitFor(() => expect(scrollArrow("bottom")).not.toBeNull());
+        expect(list.scrollTop).toBe(scrollTop);
+        expect(content().getBoundingClientRect().height).toBe(popupHeight);
+      }
+    );
+
+    // The kit keeps an arrow drawn with `keepMounted` in the page and marks it `data-visible` only
+    // while the list can scroll its way, so the arrow's element alone does not say it shows.
+    it("shows a scroll-down arrow drawn with keepMounted when options load while open", async () => {
+      const app = long(false, 160, { list: "few", draw: "composed", keptDownArrow: true });
+      const keptArrow = (): HTMLElement => present(scrollArrow("bottom"), "the kept arrow");
+      await userEvent.click(trigger());
+      await opened();
+      expect(keptArrow().hasAttribute("data-visible")).toBe(false);
+
+      app.list("many");
+      await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+
+      await vi.waitFor(() => expect(keptArrow().hasAttribute("data-visible")).toBe(true));
+    });
+
+    // A list composed without arrows cannot match the ways it scrolls once it overflows, so the
+    // watch dispatches for the first growth and holds back while later growths leave the mismatch
+    // the same. The first batch makes the list taller, so the watch's resize observer reports it
+    // in the next frame. The second changes only how far the capped list scrolls, so the mutation
+    // observer alone reports it, before the options show in the page.
+    it("dispatches one scroll event on a list composed without arrows, however often options load", async () => {
+      const app = long(false, 160, { list: "few", draw: "composed" });
+      await userEvent.click(trigger());
+      const list = await opened();
+      expect(list.scrollHeight).toBe(list.clientHeight);
+      let scrolls = 0;
+      list.addEventListener("scroll", () => {
+        scrolls += 1;
+      });
+      app.list("long");
+      await vi.waitFor(() => expect(optionCount()).toBe(LONG.length));
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+      await nextTaskAfterFrame();
+      expect(scrolls).toBe(1);
+
+      // A scroll inside an option, such as a long label scrolled sideways, leaves the list as it
+      // was, so the watch still holds back.
+      option("Option 1").dispatchEvent(new Event("scroll"));
+      app.list("many");
+      await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+      await nextTaskAfterFrame();
+      expect(scrolls).toBe(1);
+      expect(list.scrollTop).toBe(0);
+    });
+
+    // The kit lays the selected option over the trigger and draws the scroll-down arrow across
+    // that option's lower edge as the 160px popup opens. The list gains its way down while it
+    // opens, not because options loaded, so the watch leaves the option on the trigger's line.
+    it("leaves the selected option on the trigger's line as a capped popup opens over it", async () => {
+      long(true, 160, { value: "option-5" });
+      await userEvent.click(trigger());
+      const list = await opened();
+      await vi.waitFor(() => expect(scrollArrow("bottom")).not.toBeNull());
+      await nextTaskAfterFrame();
+      expect(list.scrollTop).toBe(0);
+      const row = option("Option 5").getBoundingClientRect();
+      const anchor = trigger().element().getBoundingClientRect();
+      const line = (anchor.top + anchor.bottom) / 2;
+      expect(row.top).toBeLessThan(line);
+      expect(row.bottom).toBeGreaterThan(line);
+    });
+
+    // End moves focus to Option 12 at the end of the list. The options that load let the list
+    // scroll down, but it is composed without arrows, so nothing comes over Option 12 and the list
+    // stays where it is. The one `scroll` event is the watch's own, which shows the watch ran.
+    it("leaves a list composed without arrows where it is when options load under its focused last option", async () => {
+      const app = long(false, 160, { draw: "composed" });
+      await openWithArrowDown();
+      const list = listbox();
+      list.style.scrollBehavior = "auto";
+      await userEvent.keyboard("{End}");
+      const last = option("Option 12");
+      await vi.waitFor(() => expect(document.activeElement).toBe(last));
+      await vi.waitFor(() => expect(list.scrollTop).toBe(list.scrollHeight - list.clientHeight));
+      await nextTaskAfterFrame();
+      const scrollTop = list.scrollTop;
+      expect(scrollTop).toBeGreaterThan(0);
+      let scrolls = 0;
+      list.addEventListener("scroll", () => {
+        scrolls += 1;
+      });
+
+      app.list("many");
+      await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+      await nextTaskAfterFrame();
+
+      expect(scrolls).toBe(1);
+      expect(list.scrollTop).toBe(scrollTop);
+      expect(document.activeElement).toBe(last);
+    });
+
+    // End moves focus to Option 12 at the end of the list, where no arrow shows. The options that
+    // load bring the scroll-down arrow over the list's last 24px, so the list scrolls by its scroll
+    // padding to keep the focused option clear of it.
+    it.each(ALIGNMENTS)(
+      "keeps the focused last option clear of the scroll-down arrow that loaded options bring, with alignItemWithTrigger=$aligned",
+      async ({ aligned, side }) => {
+        const app = long(aligned);
+        await openWithArrowDown();
+        expect(content().getAttribute("data-side")).toBe(side);
+        const list = listbox();
+        list.style.scrollBehavior = "auto";
+        await userEvent.keyboard("{End}");
+        const last = option("Option 12");
+        await vi.waitFor(() => expect(document.activeElement).toBe(last));
+        await vi.waitFor(() => expect(scrollArrow("bottom")).toBeNull());
+
+        app.list("many");
+        await vi.waitFor(() => expect(optionCount()).toBe(MANY.length));
+
+        // A reveal that scrolled too far would leave the row under the up arrow or above the list,
+        // so the case checks the row against both arrows.
+        await vi.waitFor(() => {
+          const { top, bottom } = last.getBoundingClientRect();
+          const downArrow = present(scrollArrow("bottom"), "the bottom arrow");
+          const upArrow = present(scrollArrow("top"), "the top arrow");
+          expect(bottom).toBeLessThanOrEqual(downArrow.getBoundingClientRect().top);
+          expect(top).toBeGreaterThanOrEqual(upArrow.getBoundingClientRect().bottom);
+        });
+        expect(document.activeElement).toBe(last);
+      }
+    );
 
     it.each([
       { aligned: true, side: "none" },
