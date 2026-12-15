@@ -23,7 +23,8 @@ export type ColorSchemeSnapshot = {
   resolvedColorScheme: ResolvedColorScheme | undefined;
   /**
    * Sets the preference and stores it when storage accepts the write. The root changes to match
-   * unless a scheme is forced.
+   * unless a scheme is forced. When storage refuses the write, a later `connect` of the same
+   * runtime keeps the preference, unless storage holds a different value by then.
    */
   setColorScheme: (value: ColorScheme) => void;
 };
@@ -60,10 +61,13 @@ export type ColorSchemeRuntime = {
   configure: (config: ColorSchemeRuntimeConfig) => void;
   /**
    * Hydrates from the platform, subscribes to storage, subscribes to the media query when the
-   * config enables system, registers the runtime with the platform and corrects the root. Returns
-   * an idempotent disconnect that only unsubscribes and releases the registration. The hydrated
-   * state stays, so a sequence of connect, disconnect and connect, as a development double mount
-   * runs, makes no extra write.
+   * config enables system, registers the runtime with the platform and corrects the root. It takes
+   * the stored preference only when storage holds another value than the runtime last read there.
+   * A preference that `setColorScheme` set and storage refused therefore survives `connect`. A
+   * write that another document made before `connect` or while disconnected replaces it when it
+   * left a different value in storage. Returns an idempotent disconnect that only unsubscribes and
+   * releases the registration. The hydrated state stays, so a sequence of connect, disconnect and
+   * connect, as a development double mount runs, makes no extra write.
    */
   connect: () => () => void;
   /**
@@ -85,9 +89,11 @@ type Subscriptions = {
 
 /**
  * Before `connect`, the preference is the configured default unless `setColorScheme` made it
- * explicit, and the runtime reads `prefersDark` lazily for a forced `"system"`. Each `connect`
- * starts a fresh hydrated lifecycle whose `subscriptions` are `undefined` once disconnected. Its
- * disconnect acts only while that object is still current.
+ * explicit, and the runtime reads `prefersDark` lazily for a forced `"system"`. An explicit
+ * preference may write the root before `connect` and survives a changed default. It survives
+ * `connect` unless storage holds another value than the runtime last read; see
+ * `hydratePreference`. Each `connect` starts a fresh hydrated lifecycle whose `subscriptions` are
+ * `undefined` once disconnected. Its disconnect acts only while that object is still current.
  */
 type Lifecycle =
   | {
@@ -129,6 +135,10 @@ export function createColorSchemeRuntime(
   let config = initialConfig;
   let preference: ColorScheme = initialConfig.defaultColorScheme;
   let lifecycle: Lifecycle = { _tag: "unhydrated", preferenceSource: "default", prefersDark: undefined };
+  // The raw value the runtime last read or was told of under the storage key, or `undefined` before
+  // the first read. Connect compares it with what storage holds then, and only a different value
+  // replaces the preference.
+  let lastStored: string | null | undefined;
   const forces: ForceEntry[] = [];
   const listeners = new Set<() => void>();
   let notifyScheduled = false;
@@ -139,6 +149,7 @@ export function createColorSchemeRuntime(
       lifecycle = { ...lifecycle, preferenceSource: "explicit" };
     }
     platform.storage.write(config.storageKey, preference);
+    lastStored = platform.storage.read(config.storageKey);
     reconcile();
     publish("event");
   };
@@ -230,13 +241,30 @@ export function createColorSchemeRuntime(
     });
   }
 
+  function adoptStored(stored: string | null): void {
+    lastStored = stored;
+    preference = parseColorScheme(stored, config.defaultColorScheme);
+  }
+
+  function readPreference(): void {
+    adoptStored(platform.storage.read(config.storageKey));
+  }
+
+  // Takes the stored preference only when storage holds another value than the runtime last read.
+  // Storage that refused a `setColorScheme` write still holds what it held, so that preference
+  // stays. A write another document made while this runtime was not subscribed wins when it left
+  // another value, as its storage event would have. Writes that put the earlier value back go
+  // unseen.
   function hydratePreference(): void {
-    preference = parseColorScheme(platform.storage.read(config.storageKey), config.defaultColorScheme);
+    const stored = platform.storage.read(config.storageKey);
+    if (stored !== lastStored) {
+      adoptStored(stored);
+    }
   }
 
   function subscribeStorage(): () => void {
     return platform.storage.subscribe(config.storageKey, (newValue) => {
-      preference = parseColorScheme(newValue, config.defaultColorScheme);
+      adoptStored(newValue);
       reconcile();
       publish("event");
     });
@@ -267,7 +295,7 @@ export function createColorSchemeRuntime(
     next: ColorSchemeRuntimeConfig
   ): void {
     if (previous.storageKey !== next.storageKey || previous.defaultColorScheme !== next.defaultColorScheme) {
-      hydratePreference();
+      readPreference();
     }
     if (next.enableSystem && !previous.enableSystem) {
       hydrated.prefersDark = platform.media.matches();
@@ -302,6 +330,10 @@ export function createColorSchemeRuntime(
     if (lifecycle._tag === "unhydrated") {
       if (lifecycle.preferenceSource === "default") {
         preference = next.defaultColorScheme;
+      }
+      if (previous.storageKey !== next.storageKey) {
+        // The last read was of another key, so connect reads the new one.
+        lastStored = undefined;
       }
       return;
     }
