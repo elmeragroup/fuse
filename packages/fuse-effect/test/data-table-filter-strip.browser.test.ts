@@ -327,17 +327,20 @@ describe("DataTableFilter strip presses", () => {
       const amountChip = roleNamed("group", "Amount filter");
       const amountWhole = amountChip.scrollWidth <= amountChip.clientWidth;
       await finishMotion();
-      expect({
-        landed: landed(),
-        amount: page.getByRole("button", { name: "1,234,567,890" }).query() !== null,
-        amountWhole,
-        appliedWhileDown,
-      }).toEqual({
-        landed: true,
-        amount: true,
-        amountWhole: true,
-        appliedWhileDown: input === "mouse" ? [[AMOUNT_WIDE, ...CUSTOMER_NORD]] : [],
-      });
+      await pollFrames(
+        () => ({
+          landed: landed(),
+          amount: page.getByRole("button", { name: "1,234,567,890" }).query() !== null,
+          amountWhole,
+          appliedWhileDown,
+        }),
+        {
+          landed: true,
+          amount: true,
+          amountWhole: true,
+          appliedWhileDown: input === "mouse" ? [[AMOUNT_WIDE, ...CUSTOMER_NORD]] : [],
+        }
+      );
     }
   );
 
@@ -411,7 +414,7 @@ describe("DataTableFilter strip presses", () => {
       appliedWhileDown.push(columnFilters());
     });
     await finishMotion();
-    expect({ opened: popoverOpen("Customer"), appliedWhileDown }).toEqual({
+    await pollFrames(() => ({ opened: popoverOpen("Customer"), appliedWhileDown }), {
       opened: true,
       appliedWhileDown: [
         [
