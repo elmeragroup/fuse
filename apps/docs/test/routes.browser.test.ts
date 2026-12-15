@@ -224,9 +224,9 @@ describe("a docs table and the width of its column", () => {
   // keyboard. At 768px the open sidebar narrows the column, so the switch must follow the column,
   // not the window.
   it.for([REFLOW_VIEWPORT, SIDEBAR_VIEWPORT])(
-    "lists the brand sites on /handbook/fonts at $width px instead of the table",
+    "lists the brand sites on /foundations/fonts at $width px instead of the table",
     async (viewport) => {
-      const route = "/handbook/fonts";
+      const route = "/foundations/fonts";
       const heading = "Fonts on the brand sites";
       const page = await browser().newPage({ viewport, reducedMotion: "reduce" });
       try {
@@ -268,8 +268,8 @@ describe("a docs table and the width of its column", () => {
 
   // Unit under test: `BrandSiteFontTable` in a column wide enough for its five columns. Oracle: the
   // heading names the table's scroller, which shows the table, and no list.
-  it("shows the brand sites table on /handbook/fonts in the desktop column", async () => {
-    const route = "/handbook/fonts";
+  it("shows the brand sites table on /foundations/fonts in the desktop column", async () => {
+    const route = "/foundations/fonts";
     const heading = "Fonts on the brand sites";
     const page = await browser().newPage({ viewport: DESKTOP_VIEWPORT, reducedMotion: "reduce" });
     try {

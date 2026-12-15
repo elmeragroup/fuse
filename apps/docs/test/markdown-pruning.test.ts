@@ -23,7 +23,7 @@ describe("markdown endpoint pruning", () => {
   it("removes the markdown a run did not write and keeps what it wrote and every other file", () => {
     publicDir = mkdtempSync(path.join(tmpdir(), "docs-public-"));
     const renamed = plant("handbook/old-name.md");
-    const kept = plant("handbook/theming.md");
+    const kept = plant("foundations/theming.md");
     const asset = plant("handbook/diagram.png");
     const notes = plant("landing/notes.txt");
 

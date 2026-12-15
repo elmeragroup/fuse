@@ -773,8 +773,8 @@ function missingWords(
 /** What narrows a search. */
 export type SearchOptions = {
   /**
-   * The one kind of page to search: `reference` for the component pages and the handbook,
-   * `guidance` for the Guidelines and pattern pages. Every page when left out.
+   * The one kind of page to search: `reference` for the component pages, the Foundations pages and
+   * the handbook, `guidance` for the Guidelines and pattern pages. Every page when left out.
    */
   readonly kind?: CatalogKind;
 };

@@ -49,8 +49,9 @@ function MenuCard({ page }: { page: MenuPage }): ReactElement {
 }
 
 /**
- * The two page menus, in nav order; Components follows with its live showcase. The Patterns index
- * rides in Docs: a third menu would not fit the bar beside the theme picker at `md`.
+ * The two page menus, in nav order; Components follows with its live showcase. Docs also lists the
+ * Handbook pages and the Patterns index, because a third menu would not fit the bar beside the
+ * theme picker at `md`.
  */
 const PAGE_MENUS: readonly { label: string; pages: readonly MenuPage[] }[] = [
   {
@@ -58,11 +59,12 @@ const PAGE_MENUS: readonly { label: string; pages: readonly MenuPage[] }[] = [
     pages: [
       { ...HOME_PAGE, label: "Overview" },
       ...staticPagesIn("overview"),
+      ...staticPagesIn("handbook"),
       requireStaticPage("/patterns"),
       STUDIO_NAV_CARD,
     ],
   },
-  { label: "Handbook", pages: staticPagesIn("handbook") },
+  { label: "Foundations", pages: staticPagesIn("foundations") },
 ];
 
 export function LandingNav(): ReactElement {

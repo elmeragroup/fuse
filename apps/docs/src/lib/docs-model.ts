@@ -272,7 +272,14 @@ export type DocsComponent = ComponentPageEntry & {
  * Which group a search hit belongs to, a SideNav group or the studio; the palette shows it next
  * to the title.
  */
-export type SearchGroup = "Overview" | "Handbook" | "Patterns" | "Studio" | "Components" | "Blocks";
+export type SearchGroup =
+  | "Overview"
+  | "Foundations"
+  | "Handbook"
+  | "Patterns"
+  | "Studio"
+  | "Components"
+  | "Blocks";
 
 /**
  * One destination in the ⌘K palette index.

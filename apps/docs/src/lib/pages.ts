@@ -3,7 +3,7 @@
  *
  * Component pages are generated from the library, and guidance pages are globbed off their routes
  * (`src/lib/guidance.ts`), so neither is listed here. These are the hand-authored groups —
- * Overview, Handbook, the Patterns index and Blocks — and each entry carries the
+ * Overview, Foundations, Handbook, the Patterns index and Blocks — and each entry carries the
  * one-line description that the generated `llms.txt` index publishes and the page
  * itself uses as its metadata description. The description lives next to the route so
  * the index has exactly one source and cannot drift from the nav.
@@ -13,7 +13,7 @@
  * The authored SideNav groups. Components and Charts are generated, so they are not members, and the
  * Patterns group holds only its index here: its pattern pages come from the guidance outline.
  */
-export type StaticNavGroup = "overview" | "handbook" | "patterns" | "blocks";
+export type StaticNavGroup = "overview" | "foundations" | "handbook" | "patterns" | "blocks";
 
 export type StaticPage = {
   /** Site-relative route. The app directory layout is derived from this. */
@@ -41,7 +41,7 @@ export const HOME_PAGE = {
   lede: "The Elmera Group design system: one themed React component library covering seven brands, two customer segments and two identities — twenty-four legal themes — without forking a component. Docs pages are thin authored shells; demo frames, API tables and the tokens-consumed lists are generated from library source at docs build.",
 } as const;
 
-/** Every authored Overview, Handbook and Blocks page, in nav order. */
+/** Every authored Overview, Foundations, Handbook and Blocks page, in nav order. */
 export const STATIC_PAGES: readonly StaticPage[] = [
   {
     href: "/quick-start",
@@ -77,18 +77,46 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     group: "overview",
   },
   {
-    href: "/handbook/theming",
+    href: "/foundations/theming",
     label: "Theming",
     description:
       "The three theme axes, identity, brand and segment, how the cascade resolves them, and when to reach for ThemeScope instead of the document provider.",
-    group: "handbook",
+    group: "foundations",
   },
   {
-    href: "/handbook/density",
+    href: "/foundations/density",
     label: "Density",
     description:
       "Density is a document axis: each page picks dense or comfortable, and a Next app splits its root layouts by route group to give a dashboard and a promo page their own.",
-    group: "handbook",
+    group: "foundations",
+  },
+  {
+    href: "/foundations/palettes",
+    label: "Palettes & contrast",
+    description:
+      "Each brand's palettes, which color roles point at them, and the WCAG contrast of every graded role pair.",
+    group: "foundations",
+    layout: "wide",
+  },
+  {
+    href: "/foundations/brands-and-segments",
+    label: "Brands & segments",
+    description:
+      "The seven brand codes, the two segments, the pinned brands, and the four permutations that are illegal.",
+    group: "foundations",
+  },
+  {
+    href: "/foundations/fonts",
+    label: "Fonts",
+    description:
+      "How an app loads its fonts and sets --font-sans and --font-heading, per brand and in nested themes, and the fonts on the brand sites.",
+    group: "foundations",
+  },
+  {
+    href: "/foundations/icons",
+    label: "Icons",
+    description: "The icon system: per-icon exports, sizing, stroke weight and accessible naming.",
+    group: "foundations",
   },
   {
     href: "/handbook/theme-matrix",
@@ -101,34 +129,6 @@ export const STATIC_PAGES: readonly StaticPage[] = [
     label: "Tokens",
     description:
       "Every color, length and font-weight token with what it is for, and each density role's metrics and parts.",
-    group: "handbook",
-  },
-  {
-    href: "/handbook/palettes",
-    label: "Palettes & contrast",
-    description:
-      "Each brand's palettes, which color roles point at them, and the WCAG contrast of every graded role pair.",
-    group: "handbook",
-    layout: "wide",
-  },
-  {
-    href: "/handbook/brands-and-segments",
-    label: "Brands & segments",
-    description:
-      "The seven brand codes, the two segments, the pinned brands, and the four permutations that are illegal.",
-    group: "handbook",
-  },
-  {
-    href: "/handbook/fonts",
-    label: "Fonts",
-    description:
-      "How an app loads its fonts and sets --font-sans and --font-heading, per brand and in nested themes, and the fonts on the brand sites.",
-    group: "handbook",
-  },
-  {
-    href: "/handbook/icons",
-    label: "Icons",
-    description: "The icon system: per-icon exports, sizing, stroke weight and accessible naming.",
     group: "handbook",
   },
   {
@@ -170,7 +170,7 @@ export function staticPagesIn(group: StaticNavGroup): readonly StaticPage[] {
  * Whether the page at a pathname lays out wide, so the shell drops the On this page column and
  * the prose measure for it: its manifest entry sets `layout`, to `wide` or `block`.
  *
- * @param pathname - The route on screen, such as `/handbook/palettes`.
+ * @param pathname - The route on screen, such as `/foundations/palettes`.
  * @returns Whether the route is a wide manifest entry.
  */
 export function isWidePage(pathname: string): boolean {

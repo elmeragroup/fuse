@@ -45,7 +45,7 @@ const STATIC_HANDLER = {
 /** One page from each group whose layout requires its routes to prerender whole. */
 const STATIC_PAGES = [
   "/components/button",
-  "/handbook/theming",
+  "/foundations/theming",
   "/studio",
   "/studio/color",
   "/website",
@@ -174,11 +174,36 @@ describe("rendering contract", () => {
   it.each([
     ["/components/timeline-list", "/components/timeline"],
     ["/components/timeline-list.md", "/components/timeline.md"],
+    // The design pages moved from the Handbook group to Foundations. Each row is an address main
+    // served for one of them: the page, its markdown twin, its Open Graph image and a demo's source.
+    ["/handbook/theming", "/foundations/theming"],
+    ["/handbook/theming.md", "/foundations/theming.md"],
+    ["/og/docs/handbook/theming", "/og/docs/foundations/theming"],
+    [
+      "/demo-source/handbook/theming/inner-corner-menu.tsx",
+      "/demo-source/foundations/theming/inner-corner-menu.tsx",
+    ],
+    ["/handbook/density", "/foundations/density"],
+    ["/handbook/density.md", "/foundations/density.md"],
+    ["/og/docs/handbook/density", "/og/docs/foundations/density"],
+    ["/handbook/palettes", "/foundations/palettes"],
+    ["/handbook/palettes.md", "/foundations/palettes.md"],
+    ["/og/docs/handbook/palettes", "/og/docs/foundations/palettes"],
+    ["/handbook/brands-and-segments", "/foundations/brands-and-segments"],
+    ["/handbook/brands-and-segments.md", "/foundations/brands-and-segments.md"],
+    ["/og/docs/handbook/brands-and-segments", "/og/docs/foundations/brands-and-segments"],
+    ["/handbook/fonts", "/foundations/fonts"],
+    ["/handbook/fonts.md", "/foundations/fonts.md"],
+    ["/og/docs/handbook/fonts", "/og/docs/foundations/fonts"],
+    ["/handbook/icons", "/foundations/icons"],
+    ["/handbook/icons.md", "/foundations/icons.md"],
+    ["/og/docs/handbook/icons", "/og/docs/foundations/icons"],
   ])("moves %s to %s for good", async (old, renamed) => {
     const { response } = await get(old);
     expect(response.status).toBe(308);
     expect(new URL(response.headers.get("location") ?? "", docsBaseUrl()).href).toBe(
       new URL(renamed, docsBaseUrl()).href
     );
+    expect((await get(renamed)).response.status).toBe(200);
   });
 });

@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest";
 
 const HANDBOOK_PAGE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../src/app/(docs)/handbook/theming/page.mdx"
+  "../src/app/(docs)/foundations/theming/page.mdx"
 );
 
 /** The handbook page, relative to the workspace root, for failure messages. */
-export const HANDBOOK_PAGE_PATH = "apps/docs/src/app/(docs)/handbook/theming/page.mdx";
+export const HANDBOOK_PAGE_PATH = "apps/docs/src/app/(docs)/foundations/theming/page.mdx";
 
 /** The ids of the handbook sections that print a framework recipe. */
 export type RecipeSection = "next-pages" | "tanstack-start" | "react-router";
@@ -89,13 +89,13 @@ export function describeRecipeFixture(title: string, fixture: RecipeFixture): vo
   describe(title, () => {
     it("runs every file the theming handbook's recipe prints", () => {
       // Unit under test: the fixture's recipe files. Oracle: the file headings in the fence at
-      // /handbook/theming#<section>.
+      // /foundations/theming#<section>.
       expect([...handbookRecipe(section).keys()].toSorted()).toEqual(files.toSorted());
     });
 
     it.each(files)("runs the %s the theming handbook prints", (file) => {
       // Unit under test: the fixture's file. Oracle: the same file in the fence at
-      // /handbook/theming#<section>.
+      // /foundations/theming#<section>.
       const fixtureLines = readFileSync(path.join(appRoot, file), "utf8").trimEnd().split("\n");
       expect(
         fixtureLines,

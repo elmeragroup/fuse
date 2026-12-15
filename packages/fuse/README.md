@@ -26,7 +26,7 @@ Fuse sets body text in `--font-sans` and headings in `--font-heading`, and loads
 }
 ```
 
-The Fonts page in the docs handbook has the recipes for Next.js, `@fontsource` and `@font-face`.
+The Fonts page in the docs has the recipes for Next.js, `@fontsource` and `@font-face`.
 
 ### What `fuse/css` changes in your theme
 

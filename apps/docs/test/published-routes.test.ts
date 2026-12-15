@@ -30,7 +30,7 @@ function tree(files: readonly string[], sources: ReadonlyMap<string, string> = n
 describe("published routes", () => {
   it("lists a page under every extension Next.js routes, and none under a private folder or a slot", () => {
     tree([
-      "(docs)/handbook/theming/page.mdx",
+      "(docs)/foundations/theming/page.mdx",
       "(docs)/handbook/tokens/page.tsx",
       "(docs)/drafts/typed/page.ts",
       "(docs)/drafts/plain/page.js",
@@ -50,7 +50,7 @@ describe("published routes", () => {
       "/drafts/jsx",
       "/drafts/plain",
       "/drafts/typed",
-      "/handbook/theming",
+      "/foundations/theming",
       "/handbook/tokens",
       "/patterns/loading",
       "/studio",

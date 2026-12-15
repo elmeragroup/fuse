@@ -11,7 +11,7 @@ const usage: CatalogSection = {
   markdown: [
     "## Usage",
     "",
-    "Theme it as [Theming](/handbook/theming) says, and read [the part](/components/widget.md#api-widget).",
+    "Theme it as [Theming](/foundations/theming) says, and read [the part](/components/widget.md#api-widget).",
     "",
     "```tsx",
     "// A link in a code block is source, not a link: [x](/components/missing)",
@@ -36,19 +36,19 @@ const widget: CatalogDocument = {
 };
 
 const theming: CatalogDocument = {
-  href: "/handbook/theming",
+  href: "/foundations/theming",
   title: "Theming",
-  group: "Handbook",
+  group: "Foundations",
   kind: "reference",
   description: "Themes.",
-  keywords: ["/handbook/theming"],
+  keywords: ["/foundations/theming"],
   sections: [{ id: "overview", depth: 2, markdown: "# Theming\n\nThemes." }],
   reexports: [],
 };
 
 const valid: Catalog = { documents: [widget, theming], index: "# Fuse\n" };
 /** The routes the site publishes, each of which the catalog must list. */
-const ROUTES = ["/components/widget", "/handbook/theming"];
+const ROUTES = ["/components/widget", "/foundations/theming"];
 const SITE_FILES: ReadonlySet<string> = new Set(["/llms.txt"]);
 /** The one prop row the widget's API reference renders. */
 const PROP_ANCHORS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
@@ -113,7 +113,7 @@ describe("docs catalog checks", () => {
       rule: "two documents with one href",
       catalog: { ...valid, documents: [...valid.documents, theming] },
       components: ROUTES,
-      problems: ["two documents share the href /handbook/theming"],
+      problems: ["two documents share the href /foundations/theming"],
     },
     {
       rule: "a repeated section id",
@@ -160,7 +160,7 @@ describe("docs catalog checks", () => {
             ...widget,
             sections: [
               ...widget.sections,
-              { id: "extra", depth: 3 as const, markdown: "See [Theming](/handbook/theming.md)." },
+              { id: "extra", depth: 3 as const, markdown: "See [Theming](/foundations/theming.md)." },
             ],
           },
           { ...theming, sections: [] },
@@ -168,8 +168,8 @@ describe("docs catalog checks", () => {
       },
       components: ROUTES,
       problems: [
-        "the page /handbook/theming has no sections",
-        "/components/widget#extra links to /handbook/theming.md, which is no markdown endpoint: /handbook/theming has no sections",
+        "the page /foundations/theming has no sections",
+        "/components/widget#extra links to /foundations/theming.md, which is no markdown endpoint: /foundations/theming has no sections",
       ],
     },
     {
@@ -206,8 +206,8 @@ describe("docs catalog checks", () => {
       },
       components: ROUTES,
       problems: [
-        "/handbook/theming re-exports Theme.Gizmo as /components/widget#api-gizmo, which names no section",
-        "/handbook/theming re-exports Theme.Gadget as /components/gadget#api-gadget, which names no section",
+        "/foundations/theming re-exports Theme.Gizmo as /components/widget#api-gizmo, which names no section",
+        "/foundations/theming re-exports Theme.Gadget as /components/gadget#api-gadget, which names no section",
       ],
     },
     {
@@ -230,7 +230,7 @@ describe("docs catalog checks", () => {
       },
       components: ROUTES,
       problems: [
-        "/components/widget re-exports Theme.Widget as /components/widget#api-widget, and /handbook/theming re-exports theme.widget as /components/widget#api-reference",
+        "/components/widget re-exports Theme.Widget as /components/widget#api-widget, and /foundations/theming re-exports theme.widget as /components/widget#api-reference",
       ],
     },
     {

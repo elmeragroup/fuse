@@ -1,7 +1,7 @@
 import type { ColorSchemeOptions, Density, ThemeInput } from "@elmeragroup/fuse/theme";
 
 // The document's theme, density and color scheme options, which `_document.tsx` and `_app.tsx`
-// both read, as the Next Pages recipe at /handbook/theming#next-pages shares them.
+// both read, as the Next Pages recipe at /foundations/theming#next-pages shares them.
 export const theme = {
   identity: "neutral",
   brand: "elma",
