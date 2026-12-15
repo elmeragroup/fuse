@@ -4,24 +4,24 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 
 export function AccordionRadiusLg() {
   return (
-    <Accordion.Root radius="lg" defaultValue={["shipping"]}>
-      <Accordion.Item value="shipping">
+    <Accordion.Root radius="lg" defaultValue={["meter-readings"]}>
+      <Accordion.Item value="meter-readings">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Meter readings</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>The meter sends a reading every hour.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="billing">
+      <Accordion.Item value="usage-history">
         <Accordion.Header>
-          <Accordion.Trigger>Billing</Accordion.Trigger>
+          <Accordion.Trigger>Usage history</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+        <Accordion.Content>Compare each month with the same month last year.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="returns">
+      <Accordion.Item value="price-alerts">
         <Accordion.Header>
-          <Accordion.Trigger>Returns</Accordion.Trigger>
+          <Accordion.Trigger>Price alerts</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Unused items can be returned within 30 days.</Accordion.Content>
+        <Accordion.Content>Get a message when the price passes your limit.</Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );

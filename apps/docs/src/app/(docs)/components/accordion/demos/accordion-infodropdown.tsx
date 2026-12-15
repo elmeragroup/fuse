@@ -4,24 +4,24 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 
 export function AccordionInfodropdown() {
   return (
-    <Accordion.Root variant="infodropdown" defaultValue={["shipping"]}>
-      <Accordion.Item value="shipping">
+    <Accordion.Root variant="infodropdown" defaultValue={["price"]}>
+      <Accordion.Item value="price">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Price</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>The hourly spot price plus a fixed monthly fee.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="billing">
+      <Accordion.Item value="binding-period">
         <Accordion.Header>
-          <Accordion.Trigger>Billing</Accordion.Trigger>
+          <Accordion.Trigger>Binding period</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+        <Accordion.Content>The agreement has no binding period.</Accordion.Content>
       </Accordion.Item>
-      <Accordion.Item value="returns">
+      <Accordion.Item value="cancellation">
         <Accordion.Header>
-          <Accordion.Trigger>Returns</Accordion.Trigger>
+          <Accordion.Trigger>Cancellation</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Unused items can be returned within 30 days.</Accordion.Content>
+        <Accordion.Content>Cancel at any time with 14 days of notice.</Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );

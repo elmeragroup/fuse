@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Accordion } from "@elmeragroup/fuse/accordion";
 import { Button } from "@elmeragroup/fuse/button";
 
-const ALL = ["shipping", "billing", "returns"] as const;
+const ALL = ["meter-address", "invoice-address", "contact-person"] as const;
 
 export function AccordionControlled() {
-  const [value, setValue] = useState<string[]>(["shipping"]);
+  const [value, setValue] = useState<string[]>(["meter-address"]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -21,23 +21,23 @@ export function AccordionControlled() {
         </Button>
       </div>
       <Accordion.Root multiple value={value} onValueChange={setValue}>
-        <Accordion.Item value="shipping">
+        <Accordion.Item value="meter-address">
           <Accordion.Header>
-            <Accordion.Trigger>Shipping</Accordion.Trigger>
+            <Accordion.Trigger>Meter address</Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+          <Accordion.Content>The address the meter is installed at.</Accordion.Content>
         </Accordion.Item>
-        <Accordion.Item value="billing">
+        <Accordion.Item value="invoice-address">
           <Accordion.Header>
-            <Accordion.Trigger>Billing</Accordion.Trigger>
+            <Accordion.Trigger>Invoice address</Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Content>Invoices are issued at the start of each month.</Accordion.Content>
+          <Accordion.Content>The address the paper invoices go to.</Accordion.Content>
         </Accordion.Item>
-        <Accordion.Item value="returns">
+        <Accordion.Item value="contact-person">
           <Accordion.Header>
-            <Accordion.Trigger>Returns</Accordion.Trigger>
+            <Accordion.Trigger>Contact person</Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Content>Unused items can be returned within 30 days.</Accordion.Content>
+          <Accordion.Content>The person we call about the agreement.</Accordion.Content>
         </Accordion.Item>
       </Accordion.Root>
     </div>

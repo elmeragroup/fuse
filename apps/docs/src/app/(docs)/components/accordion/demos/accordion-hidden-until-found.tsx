@@ -5,19 +5,18 @@ import { Accordion } from "@elmeragroup/fuse/accordion";
 export function AccordionHiddenUntilFound() {
   return (
     <Accordion.Root hiddenUntilFound>
-      <Accordion.Item value="shipping">
+      <Accordion.Item value="installation">
         <Accordion.Header>
-          <Accordion.Trigger>Shipping</Accordion.Trigger>
+          <Accordion.Trigger>Installation</Accordion.Trigger>
         </Accordion.Header>
-        <Accordion.Content>Delivered within 3 to 5 business days.</Accordion.Content>
+        <Accordion.Content>A certified electrician installs the charger.</Accordion.Content>
       </Accordion.Item>
       <Accordion.Item value="warranty">
         <Accordion.Header>
           <Accordion.Trigger>Warranty</Accordion.Trigger>
         </Accordion.Header>
         <Accordion.Content>
-          Closed panels stay searchable. Find-in-page can match the words wolfram filament and expand this
-          item.
+          The charger has a five-year warranty that covers parts and labor.
         </Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>

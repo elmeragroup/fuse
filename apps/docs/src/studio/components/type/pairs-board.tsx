@@ -6,6 +6,7 @@ import { Field } from "@elmeragroup/fuse/field";
 import { Heading } from "@elmeragroup/fuse/heading";
 import { Select } from "@elmeragroup/fuse/select";
 import { TextField } from "@elmeragroup/fuse/text-field";
+import type { Density } from "@elmeragroup/fuse/theme";
 
 import { tv } from "../../../lib/tv";
 import { TypeRow } from "./type-row";
@@ -21,16 +22,26 @@ const styles = typePairsBoard();
 
 const PLANS = { spot: "Spot price", fixed: "Fixed price" } as const;
 
+export type TypePairsBoardProps = {
+  /**
+   * The density the board's artboard is named for and opens in. Each landmark here is named for
+   * that artboard, so the dense board's landmarks and its comfortable twin's differ in a landmark
+   * list. The name holds when the reader switches the artboard's density, because the artboard
+   * keeps its name.
+   */
+  density: Density;
+};
+
 /**
  * The density's two type pairs in real fields and buttons: `--control-text` over
  * `--control-leading` in a control's value, and `--label-text` over `--label-leading` in its
  * label. The artboard's density sets them, so the dense and comfortable twins differ, and each
  * row reports the pair the browser computed.
  */
-export function TypePairsBoard(): ReactElement {
+export function TypePairsBoard({ density }: TypePairsBoardProps): ReactElement {
   return (
     <div className={styles.root()}>
-      <section className={styles.section()} aria-label="Control type">
+      <section className={styles.section()} aria-label={`Control type on the ${density} artboard`}>
         <Heading level={2} size="lg">
           Control type
         </Heading>
@@ -58,7 +69,7 @@ export function TypePairsBoard(): ReactElement {
           <Button>Save changes</Button>
         </TypeRow>
       </section>
-      <section className={styles.section()} aria-label="Label type">
+      <section className={styles.section()} aria-label={`Label type on the ${density} artboard`}>
         <Heading level={2} size="lg">
           Label type
         </Heading>

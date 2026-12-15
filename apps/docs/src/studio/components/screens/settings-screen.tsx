@@ -236,7 +236,7 @@ export function SettingsScreen(): ReactElement {
     <div className={styles.root()}>
       <Toast.Provider>
         <Workspace />
-        <Toast.Viewport />
+        <Toast.Viewport aria-label="Settings notifications" />
       </Toast.Provider>
     </div>
   );

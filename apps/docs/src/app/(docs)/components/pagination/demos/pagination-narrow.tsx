@@ -5,7 +5,7 @@ import { Pagination } from "@elmeragroup/fuse/pagination";
 export function PaginationNarrow() {
   return (
     <div className="max-w-xs mx-auto">
-      <Pagination.Root>
+      <Pagination.Root label="Meter reading pages">
         <Pagination.Content>
           <Pagination.Item>
             <Pagination.Previous href="#previous" />

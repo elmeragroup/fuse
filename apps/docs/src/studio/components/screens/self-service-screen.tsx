@@ -169,7 +169,7 @@ export function SelfServiceScreen(): ReactElement {
     <div className={styles.root()}>
       <Toast.Provider>
         <Account />
-        <Toast.Viewport />
+        <Toast.Viewport aria-label="Self-service notifications" />
       </Toast.Provider>
     </div>
   );

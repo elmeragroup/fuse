@@ -46,7 +46,7 @@ export function ListDetailSplit5xl() {
               </li>
             ))}
           </ListDetail.List>
-          <ListDetail.Detail aria-label="Customer details" showCloseButton={false}>
+          <ListDetail.Detail aria-label="Customer summary" showCloseButton={false}>
             {customer === undefined ? (
               <p className="text-sm m-auto p-6 text-muted-foreground">Select a customer.</p>
             ) : (

@@ -7,6 +7,7 @@ import { Text } from "@elmeragroup/fuse/text";
 
 import { tv } from "../../../lib/tv";
 import { ROLE_TILES } from "../../lib/color-roles";
+import type { ArtboardScheme } from "../../lib/documents";
 import { PairTile } from "./pair-tile";
 
 const chartsBoard = tv({
@@ -145,13 +146,23 @@ const SCALES: readonly {
 
 const ROLES: readonly Role[] = ["chart-sentiment-positive", "chart-sentiment-negative", "chart-other"];
 
+export type ChartsBoardProps = {
+  /**
+   * The scheme the board's artboard is named for and opens in. Each landmark here is named for
+   * that artboard, so the light board's landmarks and its dark twin's differ in a landmark list.
+   * The name holds when the reader switches the artboard's scheme, because the artboard keeps its
+   * name.
+   */
+  scheme: ArtboardScheme;
+};
+
 /**
  * The chart roles. `--chart-1` to `--chart-8` as Fuse bars side by side and the first four as
  * lines, the slots and Other with the text a direct label on them takes, the sequential ramp and
  * the diverging scale as swatches and as the areas that paint them, and the sentiment pair beside
  * Other.
  */
-export function ChartsBoard(): ReactElement {
+export function ChartsBoard({ scheme }: ChartsBoardProps): ReactElement {
   return (
     <div className={styles.root()}>
       <figure className={styles.figure()}>
@@ -189,7 +200,7 @@ export function ChartsBoard(): ReactElement {
           ))}
         </Chart.Root>
       </figure>
-      <section className={styles.figure()} aria-label="Direct labels">
+      <section className={styles.figure()} aria-label={`Direct labels on the ${scheme} artboard`}>
         <Heading level={2} size="lg">
           Direct labels
         </Heading>
@@ -200,7 +211,7 @@ export function ChartsBoard(): ReactElement {
         </div>
       </section>
       {SCALES.map(({ name, caption, steps }) => (
-        <section key={name} className={styles.scale()} aria-label={name}>
+        <section key={name} className={styles.scale()} aria-label={`${name} on the ${scheme} artboard`}>
           <Text variant="muted" size="sm">
             {caption}
           </Text>
@@ -251,7 +262,7 @@ export function ChartsBoard(): ReactElement {
           <Chart.Line dataKey="price" curve="step-after" />
         </Chart.Root>
       </figure>
-      <section className={styles.scale()} aria-label="Sentiment and Other">
+      <section className={styles.scale()} aria-label={`Sentiment and Other on the ${scheme} artboard`}>
         <Text variant="muted" size="sm">
           Sentiment and Other
         </Text>

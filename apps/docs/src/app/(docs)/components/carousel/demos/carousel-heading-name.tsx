@@ -13,7 +13,7 @@ export function CarouselHeadingName() {
   return (
     <Carousel.Root aria-labelledby="carousel-offers-heading" className="max-w-md w-full">
       <h3 id="carousel-offers-heading" className="text-lg font-medium m-0">
-        Electricity offers
+        This month's offers
       </h3>
       <Carousel.Viewport>
         {OFFERS.map((offer) => (

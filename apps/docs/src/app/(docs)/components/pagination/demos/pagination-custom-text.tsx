@@ -4,7 +4,7 @@ import { Pagination } from "@elmeragroup/fuse/pagination";
 
 export function PaginationCustomText() {
   return (
-    <Pagination.Root>
+    <Pagination.Root label="Invoice pages">
       <Pagination.Content>
         <Pagination.Item>
           <Pagination.Previous href="#previous" text="Newer" label="Newer invoices" />

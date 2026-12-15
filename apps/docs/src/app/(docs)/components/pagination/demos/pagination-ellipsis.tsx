@@ -4,7 +4,7 @@ import { Pagination } from "@elmeragroup/fuse/pagination";
 
 export function PaginationEllipsis() {
   return (
-    <Pagination.Root>
+    <Pagination.Root label="Customer pages">
       <Pagination.Content>
         <Pagination.Item>
           <Pagination.Previous href="#previous" />

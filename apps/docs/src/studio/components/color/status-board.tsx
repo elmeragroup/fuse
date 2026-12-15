@@ -7,6 +7,7 @@ import { TextField } from "@elmeragroup/fuse/text-field";
 
 import { tv } from "../../../lib/tv";
 import { ROLE_TILES } from "../../lib/color-roles";
+import type { ArtboardScheme } from "../../lib/documents";
 import { PairTile } from "./pair-tile";
 
 const statusBoard = tv({
@@ -21,14 +22,24 @@ const statusBoard = tv({
 
 const styles = statusBoard();
 
+export type StatusBoardProps = {
+  /**
+   * The scheme the board's artboard is named for and opens in. Each landmark here is named for
+   * that artboard, so the light board's landmarks and its dark twin's differ in a landmark list.
+   * The name holds when the reader switches the artboard's scheme, because the artboard keeps its
+   * name.
+   */
+  scheme: ArtboardScheme;
+};
+
 /**
  * The status roles: error, info, success and warning with their soft forms, marked with live
  * contrast, then in the components that wear them: Badges, Alerts and a field's error.
  */
-export function StatusBoard(): ReactElement {
+export function StatusBoard({ scheme }: StatusBoardProps): ReactElement {
   return (
     <div className={styles.root()}>
-      <section className={styles.section()} aria-label="Status pairs">
+      <section className={styles.section()} aria-label={`Status pairs on the ${scheme} artboard`}>
         <Heading level={2} size="lg">
           Status pairs
         </Heading>
@@ -38,7 +49,7 @@ export function StatusBoard(): ReactElement {
           ))}
         </div>
       </section>
-      <section className={styles.section()} aria-label="Badges">
+      <section className={styles.section()} aria-label={`Badges on the ${scheme} artboard`}>
         <Heading level={2} size="lg">
           Badges
         </Heading>
@@ -61,7 +72,7 @@ export function StatusBoard(): ReactElement {
           <Badge variant="soft-warning">Due soon</Badge>
         </div>
       </section>
-      <section className={styles.section()} aria-label="Alerts">
+      <section className={styles.section()} aria-label={`Alerts on the ${scheme} artboard`}>
         <Heading level={2} size="lg">
           Alerts
         </Heading>
@@ -84,7 +95,7 @@ export function StatusBoard(): ReactElement {
           </Alert.Root>
         </div>
       </section>
-      <section className={styles.section()} aria-label="Field error">
+      <section className={styles.section()} aria-label={`Field error on the ${scheme} artboard`}>
         <Heading level={2} size="lg">
           Field error
         </Heading>
