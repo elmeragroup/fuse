@@ -163,9 +163,9 @@ export function CheckboxGroup({
   className,
   children,
 }: CheckboxGroupProps): ReactElement {
-  // Base UI's CheckboxGroup takes `aria-labelledby` only from a `Field.Label`, so under a legend the
+  // Base UI 1.9.0's CheckboxGroup names itself only from a `Field.Label`, so under a legend the
   // options group, which carries the error as its description, has no name. Base UI's RadioGroup
-  // falls back to the fieldset legend. Until CheckboxGroup does too (#504), point it at the legend.
+  // falls back to the fieldset legend. Until CheckboxGroup does too, point it at the legend.
   const legendId = useId();
   const labelledBy = label ? legendId : undefined;
   return (

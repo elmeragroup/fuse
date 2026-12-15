@@ -963,8 +963,8 @@ describe("the tooltip in a frame that navigates", () => {
   });
 
   it("cancels a glide still running when the glider stops watching after the frame that showed the popup navigates to another origin", async () => {
-    // Base UI's positioner runs cleanup of its own that throws after a cross-origin navigation
-    // (#1134), so the glider runs on a positioner of the test's own, which only the glider's
+    // Base UI 1.9.0's positioner runs cleanup of its own that throws after a cross-origin
+    // navigation, so the glider runs on a positioner of the test's own, which only the glider's
     // cleanup touches.
     const navigate = navigableFrame();
     const first = await navigate(SAME_ORIGIN);

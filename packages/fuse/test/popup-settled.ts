@@ -14,9 +14,9 @@ const OPENING_FRAMES = 120;
  * running animation.
  *
  * The wait counts rendered frames, not milliseconds: the attribute goes a frame after mount however
- * long that frame takes, and in GPU-less WebKit the first frames after a popup opens are slow
- * (#541), longer than a wall-clock poll allowed. With `signal`, a test
- * that timed out stops at its next frame.
+ * long that frame takes, and in GPU-less WebKit the first frames after a popup opens are slow,
+ * longer than a wall-clock poll allowed. With `signal`, a test that timed out stops at its next
+ * frame.
  *
  * @param options - The test's abort signal.
  * @returns The popup.
