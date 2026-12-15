@@ -5,11 +5,15 @@ import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as UiSchema from "effect/ui/UiSchema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import { nextFrames, pendingTimeout, pollFrames, useFakeTimeouts } from "../../fuse/test/animation-frames";
+import { settleTransitions } from "../../fuse/test/assert-invalid-ring.ts";
 import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import { hoverHeld } from "../../fuse/test/clock-neutral-input";
+import { cssVarColor } from "../../fuse/test/css-var-color.ts";
+import { roleNamed as named } from "../../fuse/test/role-named.ts";
+import { fkasBranded, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Carousel } from "../src/carousel";
@@ -239,12 +243,6 @@ const mount = (options: Partial<FixtureOptions> = {}) =>
     BrowserHost.mount(Fixture, { ...DEFAULTS, ...options }, container, { key })
   );
 
-const named = (role: Parameters<typeof page.getByRole>[0], name: string): HTMLElement => {
-  const element = page.getByRole(role, { name, exact: true }).element();
-  if (!(element instanceof HTMLElement)) throw new Error(`expected ${role} ${name}`);
-  return element;
-};
-
 const viewportOf = (): HTMLElement => {
   const viewport = named("region", "Offers").querySelector("[tabindex='0'][aria-live]");
   if (!(viewport instanceof HTMLElement)) throw new Error("expected the carousel's focusable viewport");
@@ -355,6 +353,25 @@ describe("Carousel roles and controls", () => {
     expect(indicators()).toHaveLength(2);
     expect(reports()).toBe(JSON.stringify([[1, "indicator"]]));
     await settledOn(viewportOf(), WIDTH);
+  });
+
+  // Unit under test: the three controls' resting backgrounds. Oracle: the theme's --card color.
+  it("rests Previous, Next and the rotation control on the card fill", async () => {
+    // A hovered outline button takes the muted fill, so the pointer rests off the page before
+    // the controls mount.
+    await commands.parkPointer();
+    // Fake timeouts keep rotation on the first page.
+    useFakeTimeouts();
+    const { host } = mount({ count: 3, autoplay: true });
+    stampTheme(host, fkasBranded);
+    await pollFrames(() => indicators().length, 3);
+    const controls = ["Previous slide", "Next slide", "Stop automatic slide show"].map((name) =>
+      named("button", name)
+    );
+    // The stamp restyles buttons that transition their colors, so the reads take the settled ones.
+    settleTransitions(...controls);
+    const card = cssVarColor(host, "--card");
+    expect(controls.map((control) => getComputedStyle(control).backgroundColor)).toEqual([card, card, card]);
   });
 
   it("scrolls back to its page when the consumer keeps it", async () => {

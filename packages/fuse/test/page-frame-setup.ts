@@ -7,7 +7,6 @@ declare module "vitest/browser" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
   interface BrowserCommands {
     sizePage: (width: number, height: number) => Promise<void>;
-    parkPointer: () => Promise<void>;
   }
 }
 

@@ -175,16 +175,7 @@
           "type": "string | undefined",
           "shortType": null,
           "defaultValue": null,
-          "description": "The trigger's accessible name. Unset, it is the locale dictionary's `sidebar.toggle`.",
-          "required": false
-        },
-        {
-          "name": "children",
-          "origin": "declared",
-          "type": "ReactNode",
-          "shortType": null,
-          "defaultValue": null,
-          "description": "The label and icons. Name the action with a verb and its object. Mark a leading icon with `data-icon=\"inline-start\"` and a trailing one with `data-icon=\"inline-end\"`, and that side takes the narrower icon padding. A custom icon component must pass `data-icon` through to the element it renders. An SVG without a `size-*` class renders at 16px, or 12px at the `xs` and `icon-xs` sizes. Any `size-*` class opts out, `size-auto` included, and `w-*` or `h-*` alone does not. An SVG without a `viewBox` clips at that size instead of scaling. Give it `size-auto` to keep its own `width` and `height`, or restore the `viewBox`.",
+          "description": "The trigger's accessible name. Defaults to `Sidebar.Provider`'s `labels.toggle`, then the locale dictionary's `sidebar.toggle`.",
           "required": false
         },
         {
@@ -273,53 +264,6 @@
           "defaultValue": null,
           "description": "Allows you to replace the component's HTML element with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.",
           "required": false
-        },
-        {
-          "name": "size",
-          "origin": "declared",
-          "type": "IconButtonSize | LabelButtonSize | undefined",
-          "shortType": "Union",
-          "defaultValue": null,
-          "description": "The height and padding. Use small sizes for dense rows. The square `icon*` sizes require an `aria-label`.",
-          "required": false,
-          "values": [
-            "default",
-            "icon",
-            "icon-inline",
-            "icon-lg",
-            "icon-sm",
-            "icon-xs",
-            "lg",
-            "sm",
-            "xs"
-          ],
-          "requires": {
-            "icon": [
-              [
-                "aria-label"
-              ]
-            ],
-            "icon-inline": [
-              [
-                "aria-label"
-              ]
-            ],
-            "icon-lg": [
-              [
-                "aria-label"
-              ]
-            ],
-            "icon-sm": [
-              [
-                "aria-label"
-              ]
-            ],
-            "icon-xs": [
-              [
-                "aria-label"
-              ]
-            ]
-          }
         },
         {
           "name": "style",

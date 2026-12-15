@@ -19,6 +19,7 @@ import type {
   SidebarMenuSubButtonProps,
   SidebarProviderProps,
   SidebarRootProps,
+  SidebarTriggerProps,
 } from "@elmeragroup/fuse/sidebar";
 
 test("Sidebar, useSidebar and the six constants ship from both entries; private names stay off the surface", () => {
@@ -116,7 +117,16 @@ test("the context surface and part props match the public API", () => {
       </Sidebar.Root>
       <Sidebar.Inset>
         <Sidebar.Trigger />
-        <Sidebar.Trigger aria-label="Menu" variant="outline" className="ml-2" />
+        <Sidebar.Trigger
+          aria-label="Menu"
+          variant="outline"
+          className="ml-2"
+          disabled
+          aria-keyshortcuts="Alt+S"
+          render={<a href="/menu" />}
+          nativeButton={false}
+          onClick={(event) => event.preventDefault()}
+        />
       </Sidebar.Inset>
     </Sidebar.Provider>
   );
@@ -125,6 +135,20 @@ test("the context surface and part props match the public API", () => {
   const _divInset = <Sidebar.Inset render={<div />} className="min-w-0" />;
   // @ts-expect-error render takes an element or a render function, never a tag name
   const _tagInset = <Sidebar.Inset render="div" />;
+
+  // Sidebar.Trigger is the fixed icon-sm square with its own icon, so it takes neither prop.
+  // @ts-expect-error the trigger's size is fixed
+  const _triggerLabelSize = <Sidebar.Trigger size="lg" />;
+  // @ts-expect-error the trigger's size is fixed, its own value included
+  const _triggerIconSize = <Sidebar.Trigger size="icon-sm" aria-label="Menu" />;
+  // @ts-expect-error the trigger draws its own icon and takes no children
+  const _triggerChildren = <Sidebar.Trigger>Menu</Sidebar.Trigger>;
+  // The props are one object type, which a consumer's interface can extend.
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- the case is an interface that extends the props
+  interface PinnedTriggerProps extends SidebarTriggerProps {
+    pinned: boolean;
+  }
+  ({ pinned: true, variant: "outline" }) satisfies PinnedTriggerProps;
 
   // @ts-expect-error polymorphism is never an as prop
   const _noAs = <Sidebar.MenuButton as="a" />;

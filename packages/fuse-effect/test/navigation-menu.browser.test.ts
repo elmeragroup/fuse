@@ -26,14 +26,6 @@ import {
 import type { InlineOptions } from "./navigation-menu-fixtures";
 import { byText, shadowRoot } from "./shadow-root";
 
-declare module "vitest/browser" {
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- Vitest registers custom commands by interface declaration merging; a type alias cannot augment.
-  interface BrowserCommands {
-    /** Moves the pointer off the page, from `../../fuse/test/pointer-commands.ts`. */
-    parkPointer: () => Promise<void>;
-  }
-}
-
 // Expectations come from React Fuse's navigation-menu.browser.test.tsx: the root is a named
 // navigation landmark whose trigger starts collapsed; a press, hover, Enter or ArrowDown on a trigger
 // opens its panel in the popup the trigger controls; Escape from the panel closes it and returns
