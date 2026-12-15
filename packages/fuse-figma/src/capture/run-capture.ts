@@ -1,5 +1,5 @@
 /**
- * Capture component sets in Chromium. Each set's cells render on one compare page, every cell of
+ * Capture component sets in Chromium. Each set's cells render on compare pages, every cell of
  * its matrix, with its state forced as `figma:compare` forces it. The run reads each cell's elements
  * and matched rules through DevTools, resolves each element's winning declarations with
  * `winners.ts`, and checks each winner against the browser: forcing the winning value onto the
@@ -1145,13 +1145,18 @@ function matchedSelectors(cell: readonly RawCell[]): ReadonlySet<string> {
 }
 
 /**
- * How many pages a set's cells spread over, each in a browser context of its own, which Chromium
+ * The most matrix cells a page holds, beside the resting twin each forced cell brings. Each root's
+ * measurement sweeps every mode, and each mode restyles the whole page, every other cell on it
+ * included. So a page's sweeps cost the square of its cells, and a set's grow with its page size.
+ * Toggle's 768 cells took about 700 CPU-seconds on 8 pages of 96 cells and about 120 on pages of 8.
+ */
+const CELLS_PER_PAGE = 8;
+
+/**
+ * How many of a set's pages are open at once. Each is a browser context of its own, which Chromium
  * renders in a process of its own, so the pages' DevTools reads run side by side.
  */
-const PAGES = 8;
-
-/** The fewest cells worth a page of their own, below which a set renders on one page. */
-const CELLS_PER_PAGE = 24;
+const OPEN_PAGES = 8;
 
 /**
  * Capture one set: every cell of its matrix, in matrix order.
@@ -1199,7 +1204,7 @@ export const captureSet = Effect.fn("captureSet")(function* (
     ...each,
     request: requestOf(target, renderer, each.cell, index),
   }));
-  const pages = Math.max(1, Math.min(PAGES, Math.floor(cells.length / CELLS_PER_PAGE)));
+  const pages = Math.max(1, Math.ceil(cells.length / CELLS_PER_PAGE));
   const size = Math.ceil(cells.length / pages);
   const chunks = Array.from({ length: pages }, (_, page) => cells.slice(page * size, (page + 1) * size));
   const reads = yield* Effect.forEach(
@@ -1211,7 +1216,7 @@ export const captureSet = Effect.fn("captureSet")(function* (
         PAGE_LAYOUT,
         (opened) => readCells(opened, chunk)
       ),
-    { concurrency: "unbounded" }
+    { concurrency: OPEN_PAGES }
   );
   const read: (readonly RawCell[])[] = [];
   let styled: ReadonlySet<string> = new Set();
