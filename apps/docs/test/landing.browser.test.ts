@@ -129,6 +129,52 @@ async function scrollRowToEnd(target: Locator): Promise<Box> {
   });
 }
 
+/**
+ * How much of an order number the panned-table checks hide before a key reaches it. Along the
+ * table, Chromium scrolls to a focus target only when none of it shows, so the rest of the number
+ * stays in view. Down the rows it scrolls to a partly hidden one too, flush with the edge.
+ */
+const PANNED_CLIP_PX = 8;
+
+/** A scroller edge the panned-table checks hide an order number behind. */
+type ClipEdge = "left" | "top" | "bottom";
+
+/**
+ * How many pixels of `target` the scroller around it hides behind `edge`: the table's sideways
+ * scroller for the left edge, Order search's own for the top and bottom. The count is negative
+ * when the target sits clear of the edge. Given `panTo`, it first pans the scroller to hide that
+ * many pixels, as near as a whole pixel of scroll gets.
+ */
+async function hiddenBehind(target: Locator, edge: ClipEdge, panTo?: number): Promise<number> {
+  return target.evaluate(
+    (element, { edge, panTo }) => {
+      const sideways = edge === "left";
+      // A sideways scroller computes `overflow-y: auto` too, so the check asks for room to scroll.
+      const scrolls = (candidate: HTMLElement): boolean =>
+        ["auto", "scroll"].includes(getComputedStyle(candidate)[sideways ? "overflowX" : "overflowY"]) &&
+        (sideways
+          ? candidate.scrollWidth > candidate.clientWidth
+          : candidate.scrollHeight > candidate.clientHeight);
+      let scroller = element.parentElement;
+      while (scroller !== null && !scrolls(scroller)) {
+        scroller = scroller.parentElement;
+      }
+      if (scroller === null) throw new Error(`expected the target inside a scroller with a ${edge} edge`);
+      const view = scroller.getBoundingClientRect();
+      const hidden = (): number => {
+        const bounds = element.getBoundingClientRect();
+        return edge === "bottom" ? bounds.bottom - view.bottom : view[edge] - bounds[edge];
+      };
+      if (panTo !== undefined) {
+        const delta = (hidden() - panTo) * (edge === "bottom" ? 1 : -1);
+        scroller.scrollBy(sideways ? { left: delta } : { top: delta });
+      }
+      return hidden();
+    },
+    { edge, panTo }
+  );
+}
+
 /** A screenshot of a box and the margin around it, with where the box sits in the shot. */
 type Frame = {
   readonly shot: Buffer;
@@ -571,6 +617,57 @@ describe("landing page", () => {
     expect(clip).toEqual(currentClip);
     const notCurrent = await page.screenshot({ clip, animations: "disabled" });
     expect(changedPoints(notCurrent, current).length).toBeGreaterThan(0);
+    await page.context().close();
+  });
+
+  it.each([
+    // The table is wider than a 390px phone, so it scrolls sideways.
+    { edge: "left", key: "Tab", order: "284133", from: "284133" },
+    // Ten rows are taller than the pane, so Order search scrolls them. Shift+Tab reaches a number
+    // from the next row's checkbox.
+    { edge: "top", key: "Shift+Tab", order: "284134", from: "284132" },
+    { edge: "bottom", key: "Tab", order: "284126", from: "284126" },
+  ] as const)(
+    "scrolls the order number $key reaches at the $edge edge of Order search's panned table on a phone into view and shows its full keyboard focus indicator",
+    async ({ edge, key, order, from }) => {
+      const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+      await openOrderSearch(page);
+      await page.setViewportSize(PHONE_VIEWPORT);
+      const opener = searchOpener(page, order);
+      await focusByKeyboard(tableRow(searchOpener(page, from)).getByRole("checkbox"));
+      // The rows sit on half pixels down the table and a scroller moves by whole ones.
+      expect(Math.abs((await hiddenBehind(opener, edge, PANNED_CLIP_PX)) - PANNED_CLIP_PX)).toBeLessThan(1);
+
+      await page.keyboard.press(key);
+      expect(await isFocused(opener)).toBe(true);
+      // `frame` scrolls a clipped element into view itself, so the page's own scroll is read first.
+      expect(await hiddenBehind(opener, edge)).toBeLessThanOrEqual(0);
+      const revealed = await box(opener);
+
+      const focused = await frame(opener);
+      expect(focused.box).toEqual(revealed);
+      await opener.blur();
+      const resting = await frame(opener, focused);
+      expect(strokedSides(resting, focused)).toEqual(ALL_SIDES);
+      await page.context().close();
+    }
+  );
+
+  it("keeps Order search's panned table still under a press on a partly hidden order number", async () => {
+    const page = await openLanding(DESKTOP_VIEWPORT, { search: DASHBOARD_FIRST });
+    await openOrderSearch(page);
+    await page.setViewportSize(PHONE_VIEWPORT);
+    const opener = searchOpener(page, "284133");
+    await opener.scrollIntoViewIfNeeded();
+    expect(await hiddenBehind(opener, "left", PANNED_CLIP_PX)).toBe(PANNED_CLIP_PX);
+    const bounds = await box(opener);
+
+    // The press lands on the part of the number that still shows. A table that scrolled now would
+    // move the number from under the pointer before the release.
+    await page.mouse.move(bounds.x + bounds.width - PANNED_CLIP_PX, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    expect(await isFocused(opener)).toBe(true);
+    expect(await box(opener)).toEqual(bounds);
     await page.context().close();
   });
 

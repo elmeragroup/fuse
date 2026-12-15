@@ -36,6 +36,7 @@ import { ScrollArea } from "@elmeragroup/fuse/scroll-area";
 import { Select } from "@elmeragroup/fuse/select";
 
 import { tv } from "../../../../lib/tv";
+import { revealKeyboardFocus } from "../reveal-keyboard-focus";
 import { useSideOverlay } from "../window-side";
 import { useDashboard } from "./dashboard-context";
 import { ORDER_STATUSES, relativeDate, SELLERS, STATUS_ORDER } from "./dashboard-orders";
@@ -62,7 +63,12 @@ const orderSearch = tv({
     optionCount: "text-xs ml-auto pl-3 text-muted-foreground tabular-nums",
     total: "text-xs @md:block m-0 hidden shrink-0 whitespace-nowrap text-muted-foreground tabular-nums",
     scroll: "min-h-0 flex-1",
-    body: "px-3 pb-24",
+    // Two scrollers clip a focus ring at their edges. On a narrow pane the table scrolls sideways
+    // in its viewport, whose scroll padding is the room `revealKeyboardFocus` leaves beside a
+    // focused control. The rows scroll in the ScrollArea around this slot, where Chromium scrolls
+    // to a partly hidden focus target itself. The control's scroll margin is the room above and
+    // below it after either scroll.
+    body: "px-3 pb-24 [&_:focus-visible]:scroll-my-2 [&_[data-slot=table-viewport]]:scroll-px-2",
     // The current order's opener carries `aria-current`; its row takes the highlight. Forced
     // colors drop the fill, so there the row takes Highlight lines along its top and bottom edges,
     // across every column, so the cue stays in view when the table scrolls sideways. They sit
@@ -490,7 +496,7 @@ export function OrderSearch(): ReactElement {
       </div>
       <table.AppTable>
         <ScrollArea.Root className={styles.scroll()}>
-          <div className={styles.body()}>
+          <div className={styles.body()} onFocus={revealKeyboardFocus}>
             <table.Content aria-label="Orders" loading={loading} empty={<NoMatches />}>
               {(row) => (
                 <table.Row
