@@ -109,7 +109,7 @@ The API extractor and the `elmera/*` and `anti-slop/*` lint rules come from [`@e
 
 ## Contribution flow
 
-1. **Scaffold** — `pnpm gen` for a new component; it writes the source, the entry facade, test files and demo stubs.
+1. **Scaffold** — `pnpm gen` for a new component; it writes the source, the entry facade, test files and demo stubs. Before starting a new component, a new public API or a change to public behavior, read [the agreed-scope rule](CONTRIBUTING.md#agreed-scope).
 2. **Implement** using [AGENTS.md](AGENTS.md) and the component's source and tests. Update public JSDoc and consumer docs when usage changes; keep implementation rationale beside its owner.
 3. **Tests and demos** ship in that same change. A component page follows the shape in [AGENTS.md](AGENTS.md#documentation): a default stage, Usage, one demo file per example, API reference, tokens, and no prose outside an allowlisted Composition section. Record the title and demo files in `apps/docs/test/fixtures/component-inventory.json` and regenerate API artifacts.
 4. **Changeset and labels** — `pnpm changeset` for anything user-facing. Internal-only PRs (CI, docs site, tests) carry the `no-changeset` GitHub label instead. Add `no-canary` when the packed package is unchanged and `no-preview` when the docs site is unchanged. A PR that changes only contributor docs, such as this README, carries all three. Never edit an existing changeset to move a gate; edit one only to correct what it says shipped.

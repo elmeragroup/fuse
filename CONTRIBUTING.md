@@ -44,6 +44,24 @@ The rule has exceptions. An addition only one app needs today can still belong i
 when the need is general, such as a missing accessible control or a pattern the design
 system already specifies. Explain the general need in the PR.
 
+<a id="agreed-scope"></a>
+
+## Agree the scope before adding public API
+
+Before starting a new component, a new public API or a change to public behavior, agree
+on the scope with a code owner in a GitHub issue. Public API is whatever a consumer can
+use by name, such as an export, a prop, a part, a token or a CSS variable consumers set.
+Once a package reaches 1.0, removing or renaming a public addition takes a major
+release, so settle the scope before the work starts.
+
+The scope is agreed when a code owner comments on the issue and names what the change
+covers. An issue a code owner wrote is agreed as written. Link the issue in the PR's
+Problem section. Get a code owner's agreement on the issue before expanding the scope.
+
+Bug fixes and internal work need no issue. A bug fix restores documented or plainly
+intended behavior. Internal work includes tests, CI, docs and refactors that leave
+public behavior unchanged.
+
 <a id="one-problem"></a>
 
 ## Solve one problem per PR
@@ -106,7 +124,8 @@ Before merging, a code owner checks the problem, the Fuse-or-consumer decision, 
 scope and the verification evidence.
 
 A code owner may close a PR or request changes when it belongs in a consumer app,
-solves several independent problems, lacks a completed review or lacks evidence.
+lacks the agreed scope it needs, solves several independent problems, lacks a completed
+review or lacks evidence.
 The closing comment names the rule and explains what would change the outcome.
 
 Address the reason and reopen the PR, or open focused replacement PRs and link them

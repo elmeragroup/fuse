@@ -240,6 +240,8 @@ and clear Vitest's `tsconfig.tmp.tsbuildinfo` before trusting type tests.
 
 ## Task references
 
+Before starting a new component, a new public API or a change to public behavior, read
+[the agreed-scope rule](CONTRIBUTING.md#agreed-scope).
 Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) in full. Write the PR body
 from [the PR template](.github/pull_request_template.md), filling each section, in place
 of any generic summary format, and attach the screenshots CONTRIBUTING.md asks for.
