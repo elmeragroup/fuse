@@ -8,6 +8,11 @@ import * as Wcag from "@elmeragroup/color/wcag";
 
 import "../../../dist/styles.css";
 import "../../../dist/themes.css";
+import {
+  expectActivationCanceled,
+  middleClickDefaultPrevented,
+  resetHashAroundEach,
+} from "../../../test/aria-disabled-activation";
 import { assertFocusRingAtBothDensities } from "../../../test/assert-focus-ring";
 import { toSrgb } from "../../../test/computed-srgb";
 import { flightLazyElement } from "../../../test/flight-lazy-element";
@@ -264,5 +269,69 @@ describe("Link composition", () => {
     );
     await expect.element(page.getByRole("link", { name: "Invoice 1042" })).toBeVisible();
     await assertFocusRingAtBothDensities(roleNamed("button", "Before"), roleNamed("link", "Invoice 1042"));
+  });
+});
+
+describe("Link as a button", () => {
+  it("dims a disabled button Link under the not-allowed cursor, and leaves an enabled one as it is", () => {
+    renderThemed(
+      <p>
+        You can <Link render={<button type="button" />}>change the price</Link>,{" "}
+        <Link render={<button type="button" disabled />}>pause the alert</Link> or{" "}
+        <Link render={<button type="button" aria-disabled="true" />}>delete the alert</Link>.
+      </p>
+    );
+    /** The two computed styles the state face's disabled look sets. */
+    const look = (name: string) => {
+      const { opacity, cursor } = getComputedStyle(roleNamed("button", name));
+      return { opacity, cursor };
+    };
+    // Oracle: the disabled look `styles/state-face.ts` documents, 50% opacity and the `not-allowed`
+    // cursor, for `:disabled` and for `aria-disabled="true"`.
+    expect(look("change the price")).toEqual({ opacity: "1", cursor: "pointer" });
+    expect(look("pause the alert")).toEqual({ opacity: "0.5", cursor: "not-allowed" });
+    expect(look("delete the alert")).toEqual({ opacity: "0.5", cursor: "not-allowed" });
+  });
+});
+
+describe("an aria-disabled Link", () => {
+  // A link takes no native `disabled`, so a Link announced unavailable cancels its own activation.
+  resetHashAroundEach();
+
+  it.each([
+    ["an anchor marked on Link", { href: "#invoice", "aria-disabled": "true" }],
+    [
+      "a router link marked on the render element",
+      { render: <RouterLink href="#invoice" aria-disabled="true" /> },
+    ],
+  ] as const satisfies readonly (readonly [string, LinkProps])[])(
+    "neither follows its href nor runs its onClick or onAuxClick, %s",
+    async (_name, props) => {
+      const clicks: string[] = [];
+      const auxClicks: string[] = [];
+      renderThemed(
+        <Link {...props} onClick={() => clicks.push("invoice")} onAuxClick={() => auxClicks.push("invoice")}>
+          Invoice 1042
+        </Link>
+      );
+      const link = roleNamed("link", "Invoice 1042");
+
+      await expectActivationCanceled(link, clicks);
+
+      expect(await middleClickDefaultPrevented(link)).toEqual([true]);
+      expect(auxClicks).toEqual([]);
+    }
+  );
+
+  it("follows its href and runs its onClick once aria-disabled is false", async () => {
+    const clicks: string[] = [];
+    renderThemed(
+      <Link href="#invoice" aria-disabled="false" onClick={() => clicks.push("invoice")}>
+        Invoice 1042
+      </Link>
+    );
+    await userEvent.click(roleNamed("link", "Invoice 1042"));
+    expect(location.hash).toBe("#invoice");
+    expect(clicks).toEqual(["invoice"]);
   });
 });

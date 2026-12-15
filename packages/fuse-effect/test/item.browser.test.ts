@@ -12,6 +12,7 @@ import { fkasPrivate, stampTheme } from "../../fuse/test/theme-fixtures.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Item } from "../src/item";
+import { checkpointButton, checkpointText, expectCountAtCheckpoint } from "./checkpoint";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's item.browser.test.tsx: a group's list and listitem roles, an
@@ -228,19 +229,25 @@ function resetHash() {
   onTestFinished(() => history.replaceState(null, "", `${location.pathname}${location.search}`));
 }
 
-const ClickMessage = UiSchema.TaggedEnum({ Clicked: {} });
+const ClickMessage = UiSchema.TaggedEnum({ Clicked: {}, Checked: {} });
 
 const ClickRowProps = Schema.Struct({ disabled: Schema.Literals(["true", "false"]) });
 
-/** A link row whose click counts in the model, shown in an output named "Clicks". */
+/**
+ * A link row whose click counts in the model, shown in an output named "Clicks" beside a checkpoint
+ * button.
+ */
 const ClickRow = Html.component({
   name: "ItemClickRow",
   props: ClickRowProps,
-  model: Schema.Struct({ clicks: Schema.Finite }),
+  model: Schema.Struct({ clicks: Schema.Finite, checked: Schema.Boolean }),
   message: ClickMessage,
 }).make({
-  init: () => ({ clicks: 0 }),
-  update: { Clicked: ($) => $.evolve({ clicks: (count) => count + 1 }) },
+  init: () => ({ clicks: 0, checked: false }),
+  update: {
+    Clicked: ($) => $.evolve({ clicks: (count) => count + 1 }),
+    Checked: ($) => $.evolve({ checked: () => true }),
+  },
   view: (h, model) =>
     h.div.children(
       Item.Root(h, {
@@ -249,7 +256,8 @@ const ClickRow = Html.component({
           .on("click", ClickMessage.Clicked()),
         children: Item.Title(h.div).children("Profile"),
       }),
-      h.output.attr("aria-label", "Clicks").children(String(model.clicks))
+      checkpointButton(h, ClickMessage.Checked()),
+      h.output.attr("aria-label", "Clicks").children(checkpointText(model.checked, model.clicks))
     ),
 });
 
@@ -272,7 +280,7 @@ describe("aria-disabled Item rows", () => {
   it("follows an enabled link row and sends its click message", async () => {
     mountClickRow("false");
     await userEvent.click(named("link", "Profile"));
-    await expect.element(clicks()).toHaveTextContent("1");
+    await expect.element(clicks()).toHaveTextContent(checkpointText(false, 1));
     expect(location.hash).toBe("#profile");
   });
 
@@ -283,8 +291,7 @@ describe("aria-disabled Item rows", () => {
     await userEvent.click(link, { force: true });
     link.focus();
     await userEvent.keyboard("{Enter}");
-    // The enabled case shows a click lands in the output within the same awaits.
-    await expect.element(clicks()).toHaveTextContent("0");
+    await expectCountAtCheckpoint(clicks(), 0);
     expect(location.hash).toBe("");
   });
 

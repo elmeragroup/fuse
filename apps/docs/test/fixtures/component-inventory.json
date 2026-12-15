@@ -1044,7 +1044,8 @@
       "link-bold.tsx",
       "link-truncate.tsx",
       "link-external.tsx",
-      "link-router.tsx"
+      "link-router.tsx",
+      "link-as-button.tsx"
     ]
   },
   "list-detail": {

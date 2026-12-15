@@ -1,4 +1,5 @@
 import { cn } from "@elmeragroup/fuse-core/styles/cn";
+import { nativeDisabledStateFaceClass } from "@elmeragroup/fuse-core/styles/state-face";
 import { tv } from "@elmeragroup/fuse-core/styles/tv";
 import { typographyFragments } from "@elmeragroup/fuse-core/styles/typography-fragments";
 import { restUnderlineClass, selfFocusRingClass } from "@elmeragroup/fuse-core/styles/utils";
@@ -46,11 +47,18 @@ const {
  * as on Button, and it keeps `0.25em` from the text, and the link keeps to one line. Chromium
  * breaks a line between a word and an inline SVG even with no space between them, which would
  * leave the icon alone at the start of the next line.
+ *
+ * Link renders a `<button>` for an action in a sentence, and a button can be disabled. The
+ * `enabled-hover:` classes already skip a disabled link, so the base takes the state face's
+ * disabled look, the 50% dim and the `not-allowed` cursor, for `:disabled` and
+ * `aria-disabled="true"`. It leaves out the invalid arms, since a link has no invalid state.
+ * Both cursor classes are variants, so they sort after the plain `cursor-pointer` and win.
  */
 export const linkVariants = tv({
   base: cn(
     "cursor-pointer box-decoration-clone decoration-[max(1px,0.0625em)] underline-offset-[0.2em] transition-[text-decoration-thickness] has-[>[data-icon]]:whitespace-nowrap [&_svg]:inline [&_svg]:align-[-0.125em] [&_svg:not([class*='size-'])]:size-[1em] [&>[data-icon=inline-end]]:ms-[0.25em] [&>[data-icon=inline-start]]:me-[0.25em]",
-    selfFocusRingClass
+    selfFocusRingClass,
+    nativeDisabledStateFaceClass
   ),
   variants: {
     variant: {

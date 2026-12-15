@@ -26,6 +26,8 @@ import { ariaInvalidFocusRingClass, dataInvalidFocusRingClass, withinInvalidFocu
  * Composing the arms here rather than at each call site means no control can take the gate
  * without the look.
  *
+ * - `nativeDisabled` is the `native` face without its invalid arms, for a native control that
+ *   takes no invalid face, such as a Link rendered as a `<button>`.
  * - `prop` is the disabled look alone, with no selector, for a recipe told the state through
  *   a prop, such as CheckboxCard's `isDisabled`. The recipe puts it on its own `isDisabled` arm.
  * - `within` keys off `:disabled`, `aria-disabled="true"` and `aria-invalid` on the group's own
@@ -51,12 +53,17 @@ const ariaInvalidFace = cn(
   ariaInvalidFocusRingClass
 );
 
-/** The native-target state face: `:disabled` plus the aria arms. */
-export const nativeStateFaceClass = cn(
+/**
+ * The native-target disabled face alone: `:disabled` and `aria-disabled="true"`, with no invalid
+ * arms. An element that never matches `:disabled`, such as an anchor, takes only the aria arm.
+ */
+export const nativeDisabledStateFaceClass = cn(
   "disabled:cursor-not-allowed disabled:opacity-50",
-  ariaDisabledFace,
-  ariaInvalidFace
+  ariaDisabledFace
 );
+
+/** The native-target state face: `:disabled` plus the aria arms. */
+export const nativeStateFaceClass = cn(nativeDisabledStateFaceClass, ariaInvalidFace);
 
 /** The data-target state face: Base UI's `data-disabled` and `data-invalid` plus the aria arms. */
 export const dataStateFaceClass = cn(

@@ -11,7 +11,7 @@ test("the entry exports the component, its props and the public recipe", () => {
   expectTypeOf(linkVariants({ variant: "error", underline: "hover" })).toEqualTypeOf<string>();
 });
 
-test("the element takes anchor props, the axes and a render element, and forwards a ref", () => {
+test("the element takes anchor props, the axes and a render element, such as a button, and forwards a ref", () => {
   const _anchor = (
     <Link
       href="/orders/1042"
@@ -27,7 +27,7 @@ test("the element takes anchor props, the axes and a render element, and forward
       Invoice 1042
     </Link>
   );
-  const _rendered = <Link render={<a href="/orders" />}>Orders</Link>;
+  const _action = <Link render={<button type="button" />}>Show details</Link>;
   const _refObject: Ref<HTMLAnchorElement> = null;
   const _refProp = <Link ref={_refObject} href="/orders" />;
 });
