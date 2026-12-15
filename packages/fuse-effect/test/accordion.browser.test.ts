@@ -9,6 +9,7 @@ import { assertNoAxeViolations } from "../../fuse/test/axe.ts";
 import "../dist/styles.css";
 import "../dist/themes.css";
 import { Accordion } from "../src/accordion";
+import { matchAndRunRevealTimerAfterOpen } from "./find-in-page";
 import { mountEffect } from "./mount";
 
 // Expectations come from React Fuse's accordion.browser.test.tsx.
@@ -27,6 +28,7 @@ const Faq = Html.component({
     value: Schema.Array(Schema.String),
     /** What the shipping trigger draws after its label: the caret, nothing, or a custom indicator. */
     indicator: Schema.Literals(["caret", "none", "custom"]),
+    hiddenUntilFound: Schema.Boolean,
   }),
   model: Schema.Struct({
     value: Schema.Array(Schema.String),
@@ -41,7 +43,7 @@ const Faq = Html.component({
   view: (h, model) =>
     h.div.children(
       Accordion(h, {
-        props: { value: model.value },
+        props: { value: model.value, hiddenUntilFound: h.props.hiddenUntilFound },
         onEmit: { Toggled: ({ value }) => AccordionMessage.Toggled({ value }) },
         view: (accordion) =>
           accordion.root(h.div).children(
@@ -87,8 +89,16 @@ const Faq = Html.component({
     ),
 });
 
-const mount = (value: ReadonlyArray<string>, indicator: "caret" | "none" | "custom" = "caret") =>
-  mountEffect((container, key) => BrowserHost.mount(Faq, { value, indicator }, container, { key }));
+const mount = (
+  value: ReadonlyArray<string>,
+  {
+    indicator = "caret",
+    hiddenUntilFound = false,
+  }: { readonly indicator?: "caret" | "none" | "custom"; readonly hiddenUntilFound?: boolean } = {}
+) =>
+  mountEffect((container, key) =>
+    BrowserHost.mount(Faq, { value, indicator, hiddenUntilFound }, container, { key })
+  );
 
 const [SHIPPING, RETURNS] = FAQ;
 
@@ -158,7 +168,7 @@ describe("Accordion", () => {
   // React Fuse's `indicator={null}` draws no caret and packs the label at the start, where a
   // trigger with an indicator spreads the label and the indicator across the row.
   it("draws no indicator for `indicator: null` and packs the label at the start", async () => {
-    mount([], "none");
+    mount([], { indicator: "none" });
     const trigger = page.getByRole("button", { name: SHIPPING.question, exact: true });
     await expect.element(trigger).toBeInTheDocument();
     expect(trigger.element().children).toHaveLength(0);
@@ -169,7 +179,7 @@ describe("Accordion", () => {
   });
 
   it("draws a custom indicator in its wrapper in place of the caret, at the row's end", async () => {
-    mount([], "custom");
+    mount([], { indicator: "custom" });
     const indicator = page.getByText("+", { exact: true });
     await expect.element(indicator).toHaveAttribute("data-slot", "accordion-indicator");
     const trigger = indicator.element().closest("button");
@@ -178,5 +188,24 @@ describe("Accordion", () => {
     expect(trigger.textContent).toBe(`${SHIPPING.question}+`);
     expect(trigger.querySelector("svg")).toBeNull();
     expect(getComputedStyle(trigger).justifyContent).toBe("space-between");
+  });
+
+  // The kit's item panel is its collapsible's panel, so a found item panel stays shown as a found
+  // collapsible panel does.
+  it("keeps a found item panel shown when the kit's reveal timer runs after the open is drawn", async () => {
+    const { host } = mount([], { hiddenUntilFound: true });
+    const panel = await vi.waitFor(() => {
+      const found = host.querySelector('[data-slot="accordion-content"]');
+      if (!(found instanceof HTMLElement)) throw new Error("Expected the shipping panel in the page");
+      return found;
+    });
+    expect(panel.textContent).toBe(SHIPPING.answer);
+    await matchAndRunRevealTimerAfterOpen(panel);
+    await expect
+      .element(page.getByRole("status", { name: "Reports" }))
+      .toHaveTextContent(JSON.stringify([[SHIPPING.id]]));
+    expect(
+      page.getByRole("button", { name: SHIPPING.question }).element().getAttribute("aria-expanded")
+    ).toBe("true");
   });
 });
